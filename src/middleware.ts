@@ -1,0 +1,47 @@
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+
+const protectedApps = ["vendor", "driver", "admin"] as const;
+
+export async function middleware(request: NextRequest) {
+  const host = request.headers.get("host")?.split(":")[0].toLowerCase();
+  const portalHosts = [
+    { app: "vendor", host: process.env.VENDOR_APP_HOST?.toLowerCase() },
+    { app: "driver", host: process.env.DRIVER_APP_HOST?.toLowerCase() },
+    { app: "admin", host: process.env.ADMIN_APP_HOST?.toLowerCase() },
+  ];
+  const portal = portalHosts.find((item) => item.host && item.host === host);
+  const originalPath = request.nextUrl.pathname;
+  const path = portal && !originalPath.startsWith(`/${portal.app}`) && !originalPath.startsWith("/api/")
+    ? `/${portal.app}${originalPath === "/" ? "" : originalPath}`
+    : originalPath;
+  const rewriteUrl = path === originalPath ? null : new URL(`${path}${request.nextUrl.search}`, request.url);
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return rewriteUrl ? NextResponse.rewrite(rewriteUrl) : NextResponse.next();
+
+  let response = rewriteUrl ? NextResponse.rewrite(rewriteUrl, { request }) : NextResponse.next({ request });
+  const supabase = createServerClient(url, key, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll: (cookies: { name: string; value: string; options: CookieOptions }[]) => {
+        cookies.forEach(({ name, value }) => request.cookies.set(name, value));
+        response = rewriteUrl ? NextResponse.rewrite(rewriteUrl, { request }) : NextResponse.next({ request });
+        cookies.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+      },
+    },
+  });
+  const { data: { user } } = await supabase.auth.getUser();
+  const app = protectedApps.find((name) => path === `/${name}` || path.startsWith(`/${name}/`));
+  if (!app) return response;
+  const isPublic = path === `/${app}/login` || path.startsWith(`/${app}/claim/`);
+  if (isPublic) return response;
+  if (!user) return NextResponse.redirect(new URL(`/${app}/login`, request.url));
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+  if (profile?.role !== app) return NextResponse.redirect(new URL(`/${app}/login`, request.url));
+  return response;
+}
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|sw.js|robots.txt|.*\\.(?:png|jpg|jpeg|svg|webp|webmanifest|apk)$).*)"],
+};

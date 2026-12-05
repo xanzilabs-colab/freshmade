@@ -1,0 +1,66 @@
+import { z } from "zod";
+import { requireVendor } from "@/lib/auth";
+import { HttpError, toResponse } from "@/lib/errors";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+
+const Id = z.string().uuid();
+const Update = z.object({
+  name: z.string().trim().min(2).max(80),
+  description: z.string().trim().max(500),
+  priceCents: z.number().int().min(1).max(1_000_000),
+  isAvailable: z.boolean(),
+  readyNow: z.boolean(),
+  trackStock: z.boolean(),
+  stockCount: z.number().int().min(0).max(10000).nullable(),
+  lowStockThreshold: z.number().int().min(0).max(10000).nullable(),
+});
+
+export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    const { vendor } = await requireVendor();
+    const id = Id.parse((await context.params).id);
+    const { data, error } = await supabaseAdmin().from("products")
+      .select("id,name,description,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,product_images(id,path,sort_order)")
+      .eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).single();
+    if (error || !data) throw new HttpError(404, "Menu item not found.");
+    const images = (data.product_images ?? []).map((image) => ({
+      ...image,
+      url: supabaseAdmin().storage.from("product-images").getPublicUrl(image.path).data.publicUrl,
+    })).sort((a, b) => a.sort_order - b.sort_order);
+    return Response.json({ product: { ...data, product_images: images } });
+  } catch (error) { return toResponse(error); }
+}
+
+export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    const { vendor } = await requireVendor();
+    const id = Id.parse((await context.params).id);
+    const input = Update.parse(await request.json());
+    if (input.trackStock && input.stockCount === null) throw new HttpError(400, "Enter a stock count when stock tracking is on.");
+    const { data, error } = await supabaseAdmin().from("products").update({
+      name: input.name,
+      description: input.description || null,
+      price_cents: input.priceCents,
+      is_available: input.isAvailable,
+      ready_now: input.readyNow,
+      track_stock: input.trackStock,
+      stock_count: input.trackStock ? input.stockCount : null,
+      low_stock_threshold: input.trackStock ? input.lowStockThreshold : null,
+    }).eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).select("id").maybeSingle();
+    if (error) throw error;
+    if (!data) throw new HttpError(404, "Menu item not found.");
+    return Response.json({ saved: true });
+  } catch (error) { return toResponse(error); }
+}
+
+export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    const { vendor } = await requireVendor();
+    const id = Id.parse((await context.params).id);
+    const { data, error } = await supabaseAdmin().from("products").update({ deleted_at: new Date().toISOString() })
+      .eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).select("id").maybeSingle();
+    if (error) throw error;
+    if (!data) throw new HttpError(404, "Menu item not found.");
+    return Response.json({ deleted: true });
+  } catch (error) { return toResponse(error); }
+}

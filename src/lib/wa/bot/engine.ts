@@ -1,0 +1,295 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import sharp from "sharp";
+import { createClaimLink } from "@/lib/claim";
+import { geoPointWkt } from "@/lib/geo";
+import { parseItemCaption, parsePrice, HOURS_PRESETS } from "./parse";
+import { uniqueVendorSlug } from "@/lib/slug";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import type { WaIn, WaOut } from "../types";
+import { zernioProvider } from "../zernio";
+import { vendorAccept, transitionOrder } from "@/lib/orders";
+
+type Session = { phone_e164: string; state: string; ctx: Record<string, unknown>; vendor_id: string | null };
+type Reply = (message: WaOut) => Promise<void>;
+const hint = "\n\nType *restart* or *exit* any time.";
+
+async function setState(session: Session, state: string, ctx = session.ctx) {
+  session.state = state;
+  session.ctx = ctx;
+  const { error } = await supabaseAdmin().from("wa_sessions").upsert({ phone_e164: session.phone_e164, state, ctx, vendor_id: session.vendor_id, updated_at: new Date().toISOString() }, { onConflict: "phone_e164" });
+  if (error) throw error;
+}
+
+async function replyWithLog(message: WaOut, input: WaIn) {
+  const sent = await zernioProvider.send(input.from, message);
+  const { error } = await supabaseAdmin().from("wa_messages").insert({ direction: "out", phone_e164: input.from, provider_message_id: sent.id || randomUUID(), type: message.type, body: message });
+  if (error && error.code !== "23505") throw error;
+}
+
+function buttons(body: string, list: { id: string; title: string }[]): WaOut {
+  return { type: "buttons", body: `${body}${hint}`, buttons: list.slice(0, 3) };
+}
+
+async function askCategories(reply: Reply) {
+  const { data, error } = await supabaseAdmin().from("categories").select("id,name,emoji").eq("is_active", true).order("sort_order");
+  if (error) throw error;
+  return reply({
+    type: "list",
+    body: `What do you sell? Choose your main category.${hint}`,
+    button: "Choose category",
+    sections: [{ title: "Categories", rows: (data ?? []).map((item) => ({ id: `ob:cat:${item.id}`, title: `${item.emoji ?? ""} ${item.name}`.trim() })) }],
+  });
+}
+
+async function createVendor(session: Session, input: WaIn, text: string, reply: Reply) {
+  if (text.length < 2 || text.length > 60) return reply({ type: "text", body: `Type a business name between 2 and 60 characters.${hint}` });
+  const slug = await uniqueVendorSlug(text);
+  const { data: vendor, error } = await supabaseAdmin().from("vendors").insert({ business_name: text, slug, whatsapp_e164: input.from, status: "draft" }).select("id").single();
+  if (error) throw error;
+  session.vendor_id = vendor.id;
+  await setState(session, "ob_category", { businessName: text });
+  const { error: contactError } = await supabaseAdmin().from("wa_contacts").update({ vendor_id: vendor.id }).eq("phone_e164", input.from);
+  if (contactError) throw contactError;
+  return askCategories(reply);
+}
+
+async function addItemPhoto(session: Session, input: WaIn, reply: Reply) {
+  if (input.kind !== "image") return reply({ type: "text", body: `Send a clear photo of one item. You can add a caption like “Pap and chicken 45”.${hint}` });
+  const { buffer, mime } = await zernioProvider.downloadMedia(input);
+  if (!mime.startsWith("image/")) return reply({ type: "text", body: `Please send an image file.${hint}` });
+  const image = await sharp(buffer).rotate().resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true }).webp({ quality: 78 }).toBuffer();
+  const path = `${session.vendor_id}/${randomUUID()}.webp`;
+  const { error } = await supabaseAdmin().storage.from("product-images").upload(path, image, { contentType: "image/webp", upsert: false });
+  if (error) throw error;
+  const parsed = parseItemCaption(input.caption ?? input.text);
+  await setState(session, parsed ? "ob_item_confirm" : "ob_item_name", { ...session.ctx, draft: { path, name: parsed?.name, priceCents: parsed?.priceCents } });
+  if (parsed) {
+    const { data } = supabaseAdmin().storage.from("product-images").getPublicUrl(path);
+    return reply({ type: "buttons", body: `Item: ${parsed.name}\nPrice: R${(parsed.priceCents / 100).toFixed(2)}\nSave this item?`, headerImageUrl: data.publicUrl, buttons: [{ id: "ob:item:save", title: "Save item" }, { id: "ob:item:edit", title: "Edit details" }] });
+  }
+  return reply({ type: "text", body: `What is this item called?${hint}` });
+}
+
+async function handleOnboarding(input: WaIn, session: Session, reply: Reply) {
+  const text = (input.text ?? input.caption ?? "").trim();
+  const id = input.replyId ?? "";
+  const admin = supabaseAdmin();
+  switch (session.state) {
+    case "ob_name":
+      return createVendor(session, input, text, reply);
+    case "ob_category": {
+      if (!id.startsWith("ob:cat:")) return askCategories(reply);
+      const { error } = await admin.from("vendors").update({ category_id: id.slice("ob:cat:".length) }).eq("id", session.vendor_id);
+      if (error) throw error;
+      await setState(session, "ob_location");
+      return reply(buttons("Where do you usually sell from? Send your WhatsApp location or tell me your area.", [{ id: "ob:loc:skip", title: "Set it later" }, { id: "ob:loc:away", title: "Type my area" }]));
+    }
+    case "ob_location":
+      if (input.kind === "location" && input.location && Number.isFinite(input.location.lat) && Number.isFinite(input.location.lng)) {
+        const { error } = await admin.from("vendor_private").upsert({ vendor_id: session.vendor_id, location: geoPointWkt(input.location), location_source: "whatsapp_shared", location_note: input.location.address ?? null }, { onConflict: "vendor_id" });
+        if (error) throw error;
+        await setState(session, "ob_hours");
+        return reply({ type: "text", body: `Thanks, I saved a rough location. You will confirm the exact pin in your dashboard later.${hint}` });
+      }
+      if (id === "ob:loc:away") { await setState(session, "ob_area"); return reply({ type: "text", body: `Type your area or a nearby landmark.${hint}` }); }
+      if (id === "ob:loc:skip") {
+        const { error } = await admin.from("vendor_private").upsert({ vendor_id: session.vendor_id }, { onConflict: "vendor_id" });
+        if (error) throw error;
+        await setState(session, "ob_hours");
+        return reply({ type: "text", body: `No problem. You can add it in your dashboard.${hint}` });
+      }
+      return reply({ type: "text", body: `To share a location, open the attachment menu and choose Location. Or choose an option below.${hint}` });
+    case "ob_area": {
+      if (text.length < 2 || text.length > 200) return reply({ type: "text", body: `Type an area or landmark (2–200 characters).${hint}` });
+      const { error } = await admin.from("vendor_private").upsert({ vendor_id: session.vendor_id, location_source: "whatsapp_area", location_note: text }, { onConflict: "vendor_id" });
+      if (error) throw error;
+      const { error: labelError } = await admin.from("vendors").update({ public_area_label: text.slice(0, 60) }).eq("id", session.vendor_id);
+      if (labelError) throw labelError;
+      await setState(session, "ob_hours");
+      return askHours(reply);
+    }
+    case "ob_hours": {
+      const key = id.replace("ob:hrs:", "") as keyof typeof HOURS_PRESETS;
+      const preset = HOURS_PRESETS[key];
+      if (!preset) return askHours(reply);
+      const { error: deleteError } = await admin.from("vendor_hours").delete().eq("vendor_id", session.vendor_id);
+      if (deleteError) throw deleteError;
+      const { error } = await admin.from("vendor_hours").insert(preset.days.map((dow) => ({ vendor_id: session.vendor_id, dow, open_time: preset.open, close_time: preset.close })));
+      if (error) throw error;
+      await setState(session, "ob_prep");
+      return reply(buttons("How long do you usually need to prepare an order?", [{ id: "ob:prep:0", title: "Ready now" }, { id: "ob:prep:20", title: "15–20 min" }, { id: "ob:prep:35", title: "30+ min" }]));
+    }
+    case "ob_prep": {
+      if (!id.startsWith("ob:prep:")) return reply({ type: "text", body: "Choose one of the preparation-time buttons above." });
+      const prep = Number(id.split(":")[2]);
+      const { error } = await admin.from("vendors").update({ default_prep_minutes: prep }).eq("id", session.vendor_id);
+      if (error) throw error;
+      await setState(session, "ob_item_photo", { readyNow: prep === 0 });
+      return reply({ type: "text", body: `Let's add at least one menu item. Send a photo with an optional caption like “Scones 35”.${hint}` });
+    }
+    case "ob_item_photo":
+      return addItemPhoto(session, input, reply);
+    case "ob_item_name": {
+      if (text.length < 2 || text.length > 80) return reply({ type: "text", body: `Type an item name between 2 and 80 characters.${hint}` });
+      await setState(session, "ob_item_price", { ...session.ctx, draft: { ...(session.ctx.draft as object), name: text } });
+      return reply({ type: "text", body: `What is the price in Rand? Type an amount like 45 or 45.50.` });
+    }
+    case "ob_item_price": {
+      const priceCents = parsePrice(text);
+      if (!priceCents) return reply({ type: "text", body: "Enter a valid price, for example 45 or 45.50." });
+      const currentDraft = session.ctx.draft as Record<string, unknown>;
+      const name = currentDraft.name;
+      if (typeof name !== "string" || !name) return reply({ type: "text", body: `Please enter the item name again.${hint}` });
+      const draft = { ...currentDraft, name, priceCents };
+      await setState(session, "ob_item_confirm", { ...session.ctx, draft });
+      return reply(buttons(`Save “${draft.name}” for R${(priceCents / 100).toFixed(2)}?`, [{ id: "ob:item:save", title: "Save item" }, { id: "ob:item:edit", title: "Edit details" }]));
+    }
+    case "ob_item_confirm": {
+      const draft = session.ctx.draft as { path: string; name: string; priceCents: number };
+      if (id === "ob:item:edit") {
+        await setState(session, "ob_item_name", session.ctx);
+        return reply({ type: "text", body: `Type the item name.${hint}` });
+      }
+      if (id !== "ob:item:save") return reply(buttons(`Save “${draft.name}” for R${(draft.priceCents / 100).toFixed(2)}?`, [{ id: "ob:item:save", title: "Save item" }, { id: "ob:item:edit", title: "Edit details" }]));
+      const { data: product, error } = await admin.from("products").insert({ vendor_id: session.vendor_id, name: draft.name, price_cents: draft.priceCents, ready_now: Boolean(session.ctx.readyNow) }).select("id").single();
+      if (error) throw error;
+      const { error: imageError } = await admin.from("product_images").insert({ product_id: product.id, path: draft.path, sort_order: 0 });
+      if (imageError) throw imageError;
+      await setState(session, "ob_item_more", { readyNow: session.ctx.readyNow });
+      return reply(buttons("Menu item saved. Add another?", [{ id: "ob:item:more", title: "Add another" }, { id: "ob:item:done", title: "I'm done" }]));
+    }
+    case "ob_item_more":
+      if (id === "ob:item:more") {
+        await setState(session, "ob_item_photo", session.ctx);
+        return reply({ type: "text", body: `Send a photo of your next item.${hint}` });
+      }
+      await setState(session, "ob_email");
+      return reply(buttons("Do you have an email address for statements? You can type one or skip.", [{ id: "ob:email:skip", title: "No email" }]));
+    case "ob_email": {
+      const email = text.toLowerCase();
+      if (id !== "ob:email:skip" && !/^\S+@\S+\.\S+$/.test(email)) return reply({ type: "text", body: `That email does not look right. Type it again or tap “No email”.${hint}` });
+      if (id !== "ob:email:skip") {
+        const { error } = await admin.from("vendors").update({ email }).eq("id", session.vendor_id);
+        if (error) throw error;
+      }
+      const { data: vendor, error } = await admin.from("vendors").select("business_name,whatsapp_e164").eq("id", session.vendor_id).single();
+      if (error) throw error;
+      const link = await createClaimLink(session.vendor_id!, vendor.whatsapp_e164);
+      await setState(session, "idle", {});
+      return reply({ type: "text", body: `Your business profile is saved. Claim it with this private link (valid for 24 hours):\n${link}\n\nThen confirm your exact location and submit your profile for approval. Type *menu* for vendor commands.` });
+    }
+  }
+  return reply({ type: "text", body: `Let's continue your Freshamade setup. Type *restart* to start again or *exit* to stop.${hint}` });
+}
+
+async function askHours(reply: Reply) {
+  return reply({
+    type: "list",
+    body: `When are you usually open? You can fine-tune your hours in the dashboard.${hint}`,
+    button: "Choose hours",
+    sections: [{ title: "Opening hours", rows: Object.entries(HOURS_PRESETS).map(([key, value]) => ({ id: `ob:hrs:${key}`, title: value.label })) }],
+  });
+}
+
+async function handleOrderButton(input: WaIn, reply: Reply, vendor: { id: string }) {
+  const parts = (input.replyId ?? "").split(":");
+  const action = parts[1];
+  const orderId = parts[2];
+  if (!orderId) return reply({ type: "text", body: "That order action is missing its order reference. Open the vendor dashboard." });
+  const { data: order, error } = await supabaseAdmin().from("orders").select("id,vendor_id,status,is_immediate").eq("id", orderId).eq("vendor_id", vendor.id).maybeSingle();
+  if (error) throw error;
+  if (!order) return reply({ type: "text", body: "Order not found." });
+  if (action === "acc" && order.status === "awaiting_vendor") {
+    await vendorAccept(order.id, vendor.id, 20);
+    return reply({ type: "text", body: "Order accepted. Open the vendor dashboard to update preparation time and mark it ready." });
+  }
+  if (action === "dec" && order.status === "awaiting_vendor") {
+    await transitionOrder({ orderId: order.id, to: "declined", actor: { role: "vendor", vendorId: vendor.id }, note: "Declined on WhatsApp" });
+    return reply({ type: "text", body: "Order declined. The customer will be notified." });
+  }
+  if (action === "rdy" && order.status === "preparing") {
+    await transitionOrder({ orderId: order.id, to: "ready", actor: { role: "vendor", vendorId: vendor.id } });
+    return reply({ type: "text", body: "Order marked ready. Check the dashboard for the pickup code." });
+  }
+  return reply({ type: "text", body: "This order has already been handled or the action is no longer available." });
+}
+
+async function linkCustomer(input: WaIn, code: string, reply: Reply) {
+  const admin = supabaseAdmin();
+  const { data: group, error } = await admin.from("checkout_groups").select("id,customer_id,contact_name,contact_phone_e164").eq("public_code", code).maybeSingle();
+  if (error) throw error;
+  if (!group) return reply({ type: "text", body: `I couldn't find order code ${code}. Check the code and try again.` });
+  if (group.contact_phone_e164 !== input.from) return reply({ type: "text", body: "This order code was created for a different WhatsApp number. Please contact support if you entered the wrong number at checkout." });
+  const { data: existing, error: existingError } = await admin.from("profiles").select("id").eq("phone_e164", input.from).maybeSingle();
+  if (existingError) throw existingError;
+  if (existing && existing.id !== group.customer_id) {
+    const { error: mergeError } = await admin.rpc("merge_customers", { p_from: group.customer_id, p_to: existing.id });
+    if (mergeError) throw mergeError;
+  } else {
+    const { error: profileError } = await admin.from("profiles").update({ phone_e164: input.from, phone_verified: true }).eq("id", group.customer_id);
+    if (profileError) throw profileError;
+  }
+  const { error: contactError } = await admin.from("wa_contacts").upsert({ phone_e164: input.from, user_id: existing?.id ?? group.customer_id, last_inbound_at: new Date().toISOString() }, { onConflict: "phone_e164" });
+  if (contactError) throw contactError;
+  const customerId = existing?.id ?? group.customer_id;
+  const { data: authUser, error: authError } = await admin.auth.admin.getUserById(customerId);
+  if (authError) throw authError;
+  if (authUser.user && !authUser.user.email) {
+    const { error: updateError } = await admin.auth.admin.updateUserById(customerId, { email: `c${input.from.replace(/\D/g, "")}@customers.freshamade.co.za`, email_confirm: true });
+    if (updateError) throw updateError;
+  }
+  return reply({ type: "text", body: `Thanks ${group.contact_name}. Your WhatsApp number is verified and we'll send your order updates here.` });
+}
+
+async function processInbound(input: WaIn) {
+  const admin = supabaseAdmin();
+  const { error: insertError } = await admin.from("wa_messages").insert({ direction: "in", phone_e164: input.from, provider_message_id: input.messageId, type: input.kind, body: input });
+  if (insertError?.code === "23505") return;
+  if (insertError) throw insertError;
+  const { error: contactError } = await admin.from("wa_contacts").upsert({ phone_e164: input.from, last_inbound_at: new Date(input.timestamp * 1000).toISOString(), ...(input.conversationId ? { conversation_id: input.conversationId } : {}) }, { onConflict: "phone_e164" });
+  if (contactError) throw contactError;
+  const reply: Reply = async (message) => { await replyWithLog(message, input); };
+  const text = (input.text ?? input.caption ?? "").trim();
+  const command = text.toLowerCase();
+  const orderCode = text.match(/\bFM-[A-Z0-9]{6}\b/i)?.[0].toUpperCase();
+  if (orderCode) return linkCustomer(input, orderCode, reply);
+  if (command === "exit" || command === "stop") {
+    await admin.from("wa_sessions").upsert({ phone_e164: input.from, state: "idle", ctx: {} }, { onConflict: "phone_e164" });
+    return reply({ type: "text", body: "Okay, stopped. Message us any time to continue." });
+  }
+  const { data: vendor, error: vendorError } = await admin.from("vendors").select("id,status,is_checked_in,business_name").eq("whatsapp_e164", input.from).maybeSingle();
+  if (vendorError) throw vendorError;
+  if (command === "open" || command === "closed") {
+    if (!vendor || (command === "open" && vendor.status !== "active")) return reply({ type: "text", body: "Your shop must be approved before you can open it." });
+    const isOpen = command === "open";
+    const { error } = await admin.from("vendors").update({ is_checked_in: isOpen, checked_in_at: isOpen ? new Date().toISOString() : null }).eq("id", vendor.id);
+    if (error) throw error;
+    return reply({ type: "text", body: isOpen ? "You are open for orders." : "Your shop is closed for today." });
+  }
+  if (vendor && (input.replyId ?? "").startsWith("ord:")) return handleOrderButton(input, reply, vendor);
+  const { data: sessionData, error: sessionError } = await admin.from("wa_sessions").select("*").eq("phone_e164", input.from).maybeSingle();
+  if (sessionError) throw sessionError;
+  const session: Session = sessionData ?? { phone_e164: input.from, state: vendor ? "idle" : "ob_welcome", ctx: {}, vendor_id: vendor?.id ?? null };
+  if (!sessionData) await setState(session, session.state);
+  if (session.state.startsWith("ob_") && session.state !== "ob_welcome") return handleOnboarding(input, session, reply);
+  if (!vendor) {
+    if (command === "register" || (input.replyId ?? "") === "ob:start") {
+      await setState(session, "ob_name", {});
+      return reply({ type: "text", body: `Welcome to Freshamade. What is the name of your business?${hint}` });
+    }
+    await setState(session, "ob_welcome", {});
+    return reply(buttons("Welcome to Freshamade! Register your local food business or type HELP to learn more.", [{ id: "ob:start", title: "Register my business" }, { id: "ob:help", title: "How it works" }]));
+  }
+  if (command === "login" || command === "code") {
+    const { sendLoginCode } = await import("@/lib/otp");
+    await sendLoginCode(input.from, "vendor");
+    return reply({ type: "text", body: "If this number is linked to a vendor account, a sign-in code has been sent to this chat." });
+  }
+  if (command === "help" || command === "menu") return reply({ type: "list", body: `${vendor.business_name}\nCommands: orders, open, closed, wallet, share, login, help.`, button: "Vendor menu", sections: [{ title: "Vendor menu", rows: [{ id: "m:orders", title: "Orders" }, { id: "m:open", title: "I am open" }, { id: "m:closed", title: "I am closed" }, { id: "m:help", title: "Help" }] }] });
+  return reply({ type: "text", body: "Message *menu* for vendor actions or *help* for support." });
+}
+
+export async function handleInbound(message: WaIn) {
+  await processInbound(message);
+}

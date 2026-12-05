@@ -1,0 +1,10 @@
+{
+  "name": "Freshamade Rider",
+  "short_name": "Rider",
+  "start_url": "/driver",
+  "scope": "/driver/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#14532D",
+  "icons": [{ "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

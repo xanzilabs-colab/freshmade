@@ -1,0 +1,129 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { deliveryFees, legFee } from "@/lib/fees";
+import { nearestNeighbour, parseCoordinates } from "@/lib/geo";
+import { outboxRetry } from "@/lib/notification-retry";
+import { canTransition } from "@/lib/order-transitions";
+import { priceLines, type Promo } from "@/lib/pricing";
+import { parseItemCaption, parsePrice } from "@/lib/wa/bot/parse";
+import { drivingDistances } from "@/lib/routing";
+
+vi.mock("server-only", () => ({}));
+afterEach(() => vi.unstubAllGlobals());
+
+describe("notification outbox retries", () => {
+  it("retries after one and five minutes, then fails on the third attempt", () => {
+    const now = Date.parse("2026-01-01T00:00:00.000Z");
+    expect(outboxRetry(1, now)).toEqual({ status: "pending", nextAttemptAt: "2026-01-01T00:01:00.000Z" });
+    expect(outboxRetry(2, now)).toEqual({ status: "pending", nextAttemptAt: "2026-01-01T00:05:00.000Z" });
+    expect(outboxRetry(3, now)).toEqual({ status: "failed", nextAttemptAt: null });
+  });
+});
+
+describe("order transition permissions", () => {
+  it("requires a driver to move an order through out-for-delivery before delivery", () => {
+    expect(canTransition("picked_up", "out_for_delivery", "driver")).toBe(true);
+    expect(canTransition("picked_up", "delivered", "driver")).toBe(false);
+    expect(canTransition("out_for_delivery", "delivered", "driver")).toBe(true);
+    expect(canTransition("out_for_delivery", "delivered", "vendor")).toBe(false);
+  });
+});
+
+describe("priceLines", () => {
+  it("allocates bundle savings without cent drift and applies single promos to leftover units", () => {
+    const promos: Promo[] = [
+      { id: "bundle", type: "bundle", percent_off: null, amount_off_cents: null, bundle_price_cents: 700, items: [{ product_id: "scones", quantity: 2 }, { product_id: "tea", quantity: 1 }] },
+      { id: "amount", type: "amount", percent_off: null, amount_off_cents: 10, bundle_price_cents: null, items: [{ product_id: "scones", quantity: 1 }] },
+    ];
+    const result = priceLines([{ productId: "scones", qty: 3, unitPrice: 299 }, { productId: "tea", qty: 1, unitPrice: 150 }], promos);
+    expect(result.reduce((sum, line) => sum + line.discount, 0)).toBe(58);
+  });
+
+  it("never discounts an amount-off unit below one cent", () => {
+    const promo: Promo = { id: "max", type: "amount", percent_off: null, amount_off_cents: 500, bundle_price_cents: null, items: [{ product_id: "item", quantity: 1 }] };
+    expect(priceLines([{ productId: "item", qty: 2, unitPrice: 99 }], [promo])[0].discount).toBe(196);
+  });
+});
+
+describe("deliveryFees", () => {
+  const bands = [
+    { max_m: 3500, fee_cents: 1200 },
+    { max_m: 6500, fee_cents: 1800 },
+    { max_m: 9500, fee_cents: 2500 },
+    { min_m: 9600, max_m: 12000, min_fee_cents: 3200, max_fee_cents: 3500 },
+  ];
+  it("charges the highest leg its band and extra stops the lower legs", () => {
+    expect(deliveryFees({ far: 6500, near: 1200 }, bands, 700)).toEqual({ far: 1800, near: 700 });
+  });
+  it("uses the supplied tier boundaries and interpolates Tier 4 in integer cents", () => {
+    expect(legFee(3500, bands)).toBe(1200);
+    expect(legFee(3501, bands)).toBe(1800);
+    expect(legFee(6501, bands)).toBe(2500);
+    expect(legFee(9500, bands)).toBe(2500);
+    expect(legFee(9501, bands)).toBe(3200);
+    expect(legFee(9600, bands)).toBe(3200);
+    expect(legFee(10800, bands)).toBe(3350);
+    expect(legFee(12000, bands)).toBe(3500);
+  });
+  it("returns null beyond the final band", () => {
+    expect(legFee(12001, bands)).toBeNull();
+    expect(deliveryFees({ far: 12001 }, bands, 700)).toBeNull();
+    expect(legFee(Number.POSITIVE_INFINITY, bands)).toBeNull();
+  });
+});
+
+describe("drivingDistances", () => {
+  it("requests driving distance from each vendor pickup to the customer", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      code: "Ok",
+      distances: [[12345], [23456]],
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const destinations = [
+      { id: "vendor-a", lat: -24.21, lng: 29.51 },
+      { id: "vendor-b", lat: -24.22, lng: 29.52 },
+    ];
+
+    await expect(drivingDistances({ lat: -24.2, lng: 29.5 }, destinations)).resolves.toEqual({
+      "vendor-a": 12345,
+      "vendor-b": 23456,
+    });
+
+    const url = new URL(fetchMock.mock.calls[0][0] as string);
+    expect(url.pathname).toContain("-24.2");
+    expect(url.searchParams.get("sources")).toBe("1;2");
+    expect(url.searchParams.get("destinations")).toBe("0");
+    expect(url.searchParams.get("annotations")).toBe("distance");
+  });
+});
+
+describe("WhatsApp item captions", () => {
+  it.each([
+    ["Pap & Chicken - 45", { name: "Pap & Chicken", priceCents: 4500 }],
+    ["Cupcakes R60", { name: "Cupcakes", priceCents: 6000 }],
+    ["Scones 35,50", { name: "Scones", priceCents: 3550 }],
+    ["45", null],
+    ["Item2 45", { name: "Item2", priceCents: 4500 }],
+  ])("parses %s", (caption, expected) => expect(parseItemCaption(caption)).toEqual(expected));
+  it("rejects malformed or zero prices", () => {
+    expect(parsePrice("0")).toBeNull();
+    expect(parsePrice("tomatoes 20")).toBeNull();
+  });
+});
+
+describe("nearestNeighbour", () => {
+  it("orders the nearest stop from the current location", () => {
+    const points = [{ name: "far", lat: -24.21, lng: 29.5 }, { name: "near", lat: -24.2, lng: 29.51 }];
+    expect(nearestNeighbour({ lat: -24.2, lng: 29.5 }, points).map((point) => point.name)).toEqual(["near", "far"]);
+  });
+
+  describe("parseCoordinates", () => {
+    it("uses unlocated marketplace discovery when coordinates are absent", () => {
+      expect(parseCoordinates(null, null)).toBeNull();
+      expect(parseCoordinates("0", "0")).toEqual({ lat: 0, lng: 0 });
+    });
+    it("rejects incomplete or out-of-range coordinates", () => {
+      expect(parseCoordinates("0", null)).toBeNull();
+      expect(parseCoordinates("91", "0")).toBeNull();
+    });
+  });
+});

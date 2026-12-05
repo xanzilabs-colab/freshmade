@@ -1,0 +1,213 @@
+"use client";
+
+import Link from "next/link";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase/browser";
+import { zar } from "@/lib/money";
+
+type Product = {
+  id: string;
+  name: string;
+  description: string | null;
+  price_cents: number;
+  is_available: boolean;
+  track_stock: boolean;
+  stock_count: number | null;
+  low_stock_threshold: number | null;
+  ready_now: boolean;
+  product_images: { id: string; path: string; sort_order: number; url: string }[];
+};
+
+async function compress(file: File): Promise<Blob> {
+  const image = await createImageBitmap(file);
+  const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not prepare this image.");
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close();
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.82));
+  if (!blob) throw new Error("Could not compress this image.");
+  if (blob.size > 5 * 1024 * 1024) throw new Error("The compressed image is larger than 5 MB.");
+  return blob;
+}
+
+export function MenuItemEditor({ itemId }: { itemId: string }) {
+  const router = useRouter();
+  const isNew = itemId === "new";
+  const [product, setProduct] = useState<Product | null>(null);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [price, setPrice] = useState("");
+  const [available, setAvailable] = useState(true);
+  const [readyNow, setReadyNow] = useState(false);
+  const [trackStock, setTrackStock] = useState(false);
+  const [stockCount, setStockCount] = useState(0);
+  const [lowStock, setLowStock] = useState(5);
+  const [files, setFiles] = useState<File[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(!isNew);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (isNew) return;
+    void fetch(`/api/vendor/menu/${itemId}`).then(async (response) => {
+      const body = await response.json() as { product?: Product; error?: string };
+      if (!response.ok || !body.product) throw new Error(body.error ?? "Could not load this item.");
+      const row = body.product;
+      setProduct(row);
+      setName(row.name);
+      setDescription(row.description ?? "");
+      setPrice((row.price_cents / 100).toFixed(2));
+      setAvailable(row.is_available);
+      setReadyNow(row.ready_now);
+      setTrackStock(row.track_stock);
+      setStockCount(row.stock_count ?? 0);
+      setLowStock(row.low_stock_threshold ?? 5);
+    }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load this item."))
+      .finally(() => setLoading(false));
+  }, [isNew, itemId]);
+
+  async function uploadImages(productId: string) {
+    const client = supabaseBrowser();
+    for (const file of files) {
+      const blob = await compress(file);
+      const signedResponse = await fetch(`/api/vendor/menu/${productId}/images`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ size: blob.size }),
+      });
+      const signed = await signedResponse.json() as { path?: string; token?: string; error?: string };
+      if (!signedResponse.ok || !signed.path || !signed.token) throw new Error(signed.error ?? "Could not prepare image upload.");
+      const { error: uploadError } = await client.storage.from("product-images")
+        .uploadToSignedUrl(signed.path, signed.token, blob, { contentType: "image/webp", cacheControl: "31536000" });
+      if (uploadError) throw new Error(`Image upload failed: ${uploadError.message}`);
+      const completeResponse = await fetch(`/api/vendor/menu/${productId}/images/complete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: signed.path }),
+      });
+      const complete = await completeResponse.json() as { error?: string };
+      if (!completeResponse.ok) throw new Error(complete.error ?? "Image uploaded but could not be attached to the item.");
+    }
+  }
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const priceCents = Math.round(Number(price.replace(",", ".")) * 100);
+      if (!Number.isSafeInteger(priceCents) || priceCents < 1) throw new Error("Enter a valid price greater than zero.");
+      const payload = {
+        name, description, priceCents, isAvailable: available, readyNow,
+        trackStock, stockCount: trackStock ? stockCount : null,
+        lowStockThreshold: trackStock ? lowStock : null,
+      };
+      let productId = itemId;
+      if (isNew) {
+        const response = await fetch("/api/vendor/menu", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name, description, priceCents, readyNow, trackStock,
+            stockCount: trackStock ? stockCount : null,
+            lowStockThreshold: trackStock ? lowStock : null,
+          }),
+        });
+        const result = await response.json() as { productId?: string; error?: string };
+        if (!response.ok || !result.productId) throw new Error(result.error ?? "Could not create this item.");
+        productId = result.productId;
+      } else {
+        const response = await fetch(`/api/vendor/menu/${itemId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const result = await response.json() as { error?: string };
+        if (!response.ok) throw new Error(result.error ?? "Could not save this item.");
+      }
+      if (files.length) await uploadImages(productId);
+      setMessage("Menu item saved.");
+      if (isNew) router.replace(`/vendor/menu/${productId}`);
+      else {
+        setFiles([]);
+        const response = await fetch(`/api/vendor/menu/${productId}`);
+        const result = await response.json() as { product?: Product };
+        if (response.ok && result.product) setProduct(result.product);
+      }
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not save this item."); }
+    finally { setBusy(false); }
+  }
+
+  async function deleteItem() {
+    if (!window.confirm(`Delete “${name}” from your menu?`)) return;
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/vendor/menu/${itemId}`, { method: "DELETE" });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not delete this item.");
+      router.replace("/vendor/menu");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not delete this item."); }
+    finally { setBusy(false); }
+  }
+
+  async function deleteImage(imageId: string) {
+    setError("");
+    const response = await fetch(`/api/vendor/menu/${itemId}/images/${imageId}`, { method: "DELETE" });
+    const result = await response.json() as { error?: string };
+    if (!response.ok) { setError(result.error ?? "Could not remove this photo."); return; }
+    setProduct((current) => current ? { ...current, product_images: current.product_images.filter((image) => image.id !== imageId) } : current);
+  }
+
+  if (loading) return <p className="card p-5 text-sm text-[var(--muted)]">Loading menu item...</p>;
+
+  return <main className="mx-auto min-h-screen max-w-xl px-4 py-6 pb-32">
+    <Link href="/vendor/menu" className="font-bold text-[var(--primary-700)]">← Menu</Link>
+    <h1 className="my-5 text-3xl font-black">{isNew ? "Add menu item" : "Edit menu item"}</h1>
+    {error && <p className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}
+    {message && <p className="mb-4 rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]" role="status">{message}</p>}
+    <form className="space-y-4" onSubmit={(event) => void save(event)}>
+      {!isNew && <section className="card p-4">
+        <h2 className="mb-3 font-bold">Photos <span className="text-sm font-normal text-[var(--muted)]">(first photo is the cover)</span></h2>
+        <div className="flex flex-wrap gap-3">
+          {product?.product_images.map((image, index) => <div className="relative" key={image.id}>
+            <Image className="h-24 w-24 rounded-xl object-cover" src={image.url} alt={`${name} photo ${index + 1}`} width={96} height={96} unoptimized />
+            {index === 0 && <span className="absolute inset-x-1 bottom-1 rounded bg-black/70 px-1 text-center text-xs text-white">Cover</span>}
+            <button type="button" aria-label="Remove photo" className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full bg-[var(--danger)] text-white" onClick={() => void deleteImage(image.id)}>×</button>
+          </div>)}
+          <label className="grid h-24 w-24 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-[var(--line)] text-center text-xs text-[var(--text-2)]">+ Add photo<input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => setFiles((current) => [...current, ...Array.from(event.target.files ?? [])].slice(0, 8))} /></label>
+        </div>
+        {files.length > 0 && <p className="mt-3 text-sm">{files.length} photo(s) ready to upload</p>}
+      </section>}
+      {isNew && <section className="card p-4">
+        <label className="block text-sm font-semibold">Photos<input className="field mt-2" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 8))} /></label>
+        <p className="mt-2 text-xs text-[var(--muted)]">Images are compressed to WebP and 1200 px before upload. Up to eight photos.</p>
+        {files.length > 0 && <p className="mt-2 text-sm">{files.length} photo(s) selected</p>}
+      </section>}
+      <section className="card space-y-4 p-4">
+        <label className="block text-sm font-semibold">Item name<input className="field mt-1" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
+        <label className="block text-sm font-semibold">Description<textarea className="field mt-1" rows={3} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+        <label className="block text-sm font-semibold">Price in Rand<div className="relative mt-1"><span className="absolute left-3 top-3 text-[var(--muted)]">R</span><input className="field pl-8" required inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} /></div></label>
+        {price && Number(price.replace(",", ".")) > 0 && <p className="text-sm text-[var(--muted)]">Customer price: {zar(Math.round(Number(price.replace(",", ".")) * 100))}</p>}
+      </section>
+      <section className="card space-y-4 p-4">
+        <label className="flex items-center justify-between gap-4 font-semibold">Available for orders<input type="checkbox" checked={available} onChange={(event) => setAvailable(event.target.checked)} /></label>
+        <label className="flex items-center justify-between gap-4 font-semibold">Ready now<span className="text-sm font-normal text-[var(--muted)]">No cooking time; alerts riders straight away.<input className="ml-3" type="checkbox" checked={readyNow} onChange={(event) => setReadyNow(event.target.checked)} /></span></label>
+        <label className="flex items-center justify-between gap-4 font-semibold">Track stock<input type="checkbox" checked={trackStock} onChange={(event) => setTrackStock(event.target.checked)} /></label>
+        {trackStock && <div className="grid grid-cols-2 gap-3">
+          <label className="text-sm font-semibold">Stock count<input className="field mt-1" type="number" min={0} max={10000} required value={stockCount} onChange={(event) => setStockCount(Number(event.target.value))} /></label>
+          <label className="text-sm font-semibold">Warn at<input className="field mt-1" type="number" min={0} max={10000} value={lowStock} onChange={(event) => setLowStock(Number(event.target.value))} /></label>
+        </div>}
+      </section>
+      <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Saving..." : "Save item"}</button>
+      {!isNew && <button className="w-full py-3 text-sm font-bold text-[var(--danger)] underline" type="button" disabled={busy} onClick={() => void deleteItem()}>Delete item</button>}
+    </form>
+  </main>;
+}

@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /vendor
+Disallow: /driver
+Disallow: /admin
+Disallow: /api
+Disallow: /dev

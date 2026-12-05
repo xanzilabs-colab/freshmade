@@ -1,0 +1,53 @@
+import { hasSupabaseEnv } from "@/lib/env";
+import { parseCoordinates } from "@/lib/geo";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  if (!hasSupabaseEnv()) return Response.json({ vendors: [] });
+  const url = new URL(request.url);
+  const location = parseCoordinates(url.searchParams.get("lat"), url.searchParams.get("lng"));
+  const admin = supabaseAdmin();
+  let ids: string[] | null = null;
+  if (location) {
+    const { data, error } = await admin.rpc("nearby_vendors", { p_lat: location.lat, p_lng: location.lng, p_radius_m: 6000 });
+    if (error) return Response.json({ error: "Could not load nearby vendors." }, { status: 500 });
+    const nearbyIds = (data ?? []).filter((vendor: { is_open: boolean }) => vendor.is_open).map((vendor: { vendor_id: string }) => vendor.vendor_id);
+    if (!nearbyIds.length) return Response.json({ vendors: [] });
+    ids = nearbyIds;
+  }
+  let query = admin.from("vendors")
+    .select("id,slug,business_name,description,public_area_label,categories(name,emoji),products!inner(id,name,price_cents,product_images(path,sort_order))")
+    .eq("status", "active")
+    .eq("is_checked_in", true)
+    .eq("products.is_available", true)
+    .is("products.deleted_at", null)
+    .order("sort_order", { referencedTable: "products", ascending: true })
+    .limit(3, { referencedTable: "products" })
+    .order("business_name");
+  if (ids) query = query.in("id", ids);
+  const { data, error } = await query;
+  if (error) return Response.json({ error: "Could not load vendors." }, { status: 500 });
+  let visibleRows = data ?? [];
+  if (!ids) {
+    const statuses = await Promise.all(visibleRows.map((vendor) => admin.rpc("vendor_is_open_now", { p_vendor: vendor.id })));
+    if (statuses.some((status) => status.error)) return Response.json({ error: "Could not load vendor availability." }, { status: 500 });
+    visibleRows = visibleRows.filter((_vendor, index) => {
+      return statuses[index].data === true;
+    });
+  }
+  const vendors = visibleRows.map((vendor: Record<string, unknown>) => {
+    return {
+      ...vendor,
+      category: vendor.categories,
+      products: ((vendor.products as { id: string; name: string; price_cents: number; product_images?: { path: string; sort_order: number }[] }[] | null) ?? []).map((product) => ({
+        id: product.id,
+        name: product.name,
+        price_cents: product.price_cents,
+        image: product.product_images?.sort((a, b) => a.sort_order - b.sort_order)[0]?.path ?? null,
+      })),
+    };
+  });
+  return Response.json({ vendors });
+}

@@ -1,0 +1,14 @@
+export type OrderActorRole = "vendor" | "driver" | "customer" | "admin" | "system";
+
+const transitions: Record<string, Record<string, OrderActorRole[]>> = {
+  pending_payment: { awaiting_vendor: ["system"], cancelled: ["customer", "admin"], expired: ["system"] },
+  awaiting_vendor: { preparing: ["vendor"], ready: ["vendor"], declined: ["vendor", "admin"], cancelled: ["customer", "admin"], expired: ["system"] },
+  preparing: { ready: ["vendor", "admin"], cancelled: ["vendor", "admin"] },
+  ready: { picked_up: ["driver", "admin"], collected: ["vendor", "admin"], no_show: ["vendor", "admin"], cancelled: ["admin"] },
+  picked_up: { out_for_delivery: ["driver", "admin"] },
+  out_for_delivery: { delivered: ["driver", "admin"] },
+};
+
+export function canTransition(from: string, to: string, actor: OrderActorRole) {
+  return transitions[from]?.[to]?.includes(actor) ?? false;
+}

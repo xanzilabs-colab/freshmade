@@ -1,0 +1,16 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { ActiveOrderBar } from "./active-order-bar";
+import { CustomerBottomNav } from "./bottom-nav";
+import { CustomerSession } from "./cart-store";
+
+export function CustomerChrome() {
+  const path = usePathname();
+  if (path.startsWith("/vendor") || path.startsWith("/driver") || path.startsWith("/admin") || path.startsWith("/api/")) return null;
+  return <>
+    <CustomerSession />
+    <ActiveOrderBar />
+    <CustomerBottomNav />
+  </>;
+}

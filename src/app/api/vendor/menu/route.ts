@@ -1,0 +1,69 @@
+import { z } from "zod";
+import { requireVendor } from "@/lib/auth";
+import { HttpError, toResponse } from "@/lib/errors";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+
+const Update = z.object({
+  productId: z.string().uuid(),
+  is_available: z.boolean().optional(),
+  track_stock: z.boolean().optional(),
+  stock_count: z.number().int().min(0).max(10000).nullable().optional(),
+  ready_now: z.boolean().optional(),
+});
+const Create = z.object({
+  name: z.string().trim().min(2).max(80),
+  description: z.string().trim().max(500).default(""),
+  priceCents: z.number().int().min(1).max(1_000_000),
+  trackStock: z.boolean().default(false),
+  stockCount: z.number().int().min(0).max(10000).nullable().default(null),
+  lowStockThreshold: z.number().int().min(0).max(10000).nullable().default(null),
+  readyNow: z.boolean().default(false),
+});
+export async function GET() {
+  try {
+    const { vendor } = await requireVendor();
+    const { data, error } = await supabaseAdmin().from("products").select("id,name,description,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,product_images(path,sort_order)").eq("vendor_id", vendor.id).is("deleted_at", null).order("sort_order");
+    if (error) throw error;
+    const admin = supabaseAdmin();
+    return Response.json({ products: (data ?? []).map((product) => ({
+      ...product,
+      product_images: product.product_images.map((image) => ({
+        ...image,
+        url: admin.storage.from("product-images").getPublicUrl(image.path).data.publicUrl,
+      })).sort((a, b) => a.sort_order - b.sort_order),
+    })) });
+  } catch (error) { return toResponse(error); }
+}
+export async function POST(request: Request) {
+  try {
+    const { vendor } = await requireVendor();
+    const input = Create.parse(await request.json());
+    if (input.trackStock && input.stockCount === null) throw new HttpError(400, "Enter a stock count when stock tracking is on.");
+    const { data: product, error } = await supabaseAdmin().from("products").insert({
+      vendor_id: vendor.id,
+      name: input.name,
+      description: input.description || null,
+      price_cents: input.priceCents,
+      track_stock: input.trackStock,
+      stock_count: input.trackStock ? input.stockCount : null,
+      low_stock_threshold: input.trackStock ? input.lowStockThreshold : null,
+      ready_now: input.readyNow,
+    }).select("id").single();
+    if (error) throw error;
+    return Response.json({ productId: product.id }, { status: 201 });
+  } catch (error) { return toResponse(error); }
+}
+export async function PATCH(request: Request) {
+  try {
+    const { vendor } = await requireVendor();
+    const input = Update.parse(await request.json());
+    const patch: Record<string, unknown> = {};
+    for (const key of ["is_available", "track_stock", "stock_count", "ready_now"] as const) {
+      if (input[key] !== undefined) patch[key] = input[key];
+    }
+    if (!Object.keys(patch).length) throw new HttpError(400, "No changes supplied.");
+    const { data, error } = await supabaseAdmin().from("products").update(patch).eq("id", input.productId).eq("vendor_id", vendor.id).select("id,is_available,track_stock,stock_count,ready_now").single();
+    if (error) throw error;
+    return Response.json({ product: data });
+  } catch (error) { return toResponse(error); }
+}

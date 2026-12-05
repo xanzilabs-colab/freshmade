@@ -1,0 +1,50 @@
+# Freshamade
+
+Freshamade is a Next.js marketplace for local vendors, customers, and delivery drivers. The customer storefront, vendor portal, driver portal, and admin portal live in one app under separate route groups.
+
+## Apps and routes
+
+- Customer marketplace: `/`, `/v/[slug]`, `/cart`, `/checkout`, `/orders`
+- Vendor app: `/vendor/login`, `/vendor/claim`, `/vendor`
+- Driver app: `/driver/login`, `/driver`, `/driver/active`, `/driver/map`
+- Admin app: `/admin/login`, `/admin`, `/admin/vendors`, `/admin/orders`, `/admin/payouts`
+- Zernio WhatsApp webhook: `/api/webhooks/whatsapp`
+
+In production, point the optional `VENDOR_APP_HOST`, `DRIVER_APP_HOST`, and `ADMIN_APP_HOST` hostnames at the same Next.js deployment. Middleware rewrites each portal hostname to its matching route group. Local development uses `http://localhost:3000`.
+
+## Local setup
+
+1. Use Node.js 20 or newer. Install packages with `npm ci`.
+2. Copy `.env.example` to `.env.local` and fill in the required Supabase and app values.
+3. Create a Supabase project. Apply the numbered SQL files in `supabase/migrations/` in order using the Supabase SQL editor. Enable the required database extensions as described in the migration comments. The cron job in `0007_cron.sql` is optional; add the named Vault secrets before applying it if scheduled cleanup is needed. Migrations `0015_customer_addresses.sql` and `0016_payment_failure.sql` are required for customer address management and mock payment failure handling.
+4. Configure Supabase Auth redirect URLs for your local and production app URLs. Enable Google under **Auth → Providers** if Google sign-in is wanted.
+5. Run `npm run seed:staff` after setting the admin and driver values in `.env.local`.
+6. Start the app using `npm run dev`, then open `http://localhost:3000`.
+
+The app requires the Supabase URL, anon key, service-role key, `CRON_SECRET`, and `BANK_DETAILS_ENCRYPTION_KEY` for full operation. Never expose the service-role key or commit `.env.local`.
+
+For browser push, generate a VAPID key pair with `npx web-push generate-vapid-keys` and set `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` in the local/deployment environment. Apply every migration, including `0014_notification_dedupe.sql`, before enabling notification dispatch.
+
+## WhatsApp
+
+WhatsApp is integrated through Zernio; there is no Meta Cloud API implementation or fallback. Configure the Zernio API key, account/profile IDs, chosen webhook secret, and public app URL in `.env.local`, then run `npm run wa:register` to register the webhook. Verify the actual sender, location, template, and signed-webhook payloads with the Zernio sandbox before production use; see [docs/zernio-gaps.md](./docs/zernio-gaps.md).
+
+## Maps
+
+The driver map uses OpenStreetMap raster tiles and displays customer drop-off locations only for orders claimed by the signed-in driver. Review the tile provider's usage policy and attribution requirements before launch.
+
+Delivery quotes use driving distances from the public OSRM demo service and the distance bands in migration `0017_lebowakgomo_delivery_bands.sql`. The demo service is free and requires no API key, but has no availability guarantee and may withdraw access. For production reliability, run a permitted OSRM instance or select a hosted routing provider; routing failures are surfaced and never silently replaced with straight-line estimates.
+
+## Payments and production
+
+`PAYMENT_PROVIDER=mock` is only a development path. No real payment gateway has been integrated because its API documentation and credentials have not been supplied. Production checkout deliberately refuses the mock flow. Add and test the selected provider before accepting live payments.
+
+Before deploying, run:
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
+Also apply and verify the SQL migrations in a non-production Supabase project, configure production auth redirect URLs, and exercise the Zernio webhook and delivery flows with sandbox credentials.

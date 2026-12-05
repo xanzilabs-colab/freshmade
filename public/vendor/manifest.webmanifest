@@ -1,0 +1,10 @@
+{
+  "name": "Freshamade Vendor",
+  "short_name": "Vendor",
+  "start_url": "/vendor",
+  "scope": "/vendor/",
+  "display": "standalone",
+  "background_color": "#F9FAFB",
+  "theme_color": "#14532D",
+  "icons": [{ "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

@@ -1,0 +1,23 @@
+import { z } from "zod";
+import { requireRole } from "@/lib/auth";
+import { toResponse } from "@/lib/errors";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+
+const Input = z.object({ is_on_duty: z.boolean() });
+export async function GET() {
+  try {
+    const user = await requireRole("driver");
+    const { data, error } = await supabaseAdmin().from("driver_profiles").select("display_name,vehicle_type,is_on_duty").eq("user_id", user.id).single();
+    if (error) throw error;
+    return Response.json({ profile: data });
+  } catch (error) { return toResponse(error); }
+}
+export async function PATCH(request: Request) {
+  try {
+    const user = await requireRole("driver");
+    const { is_on_duty } = Input.parse(await request.json());
+    const { data, error } = await supabaseAdmin().from("driver_profiles").update({ is_on_duty }).eq("user_id", user.id).select("is_on_duty").single();
+    if (error) throw error;
+    return Response.json({ profile: data });
+  } catch (error) { return toResponse(error); }
+}

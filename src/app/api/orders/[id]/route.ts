@@ -1,0 +1,37 @@
+import { z } from "zod";
+import { requireCustomer } from "@/lib/auth";
+import { HttpError, toResponse } from "@/lib/errors";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { transitionOrder } from "@/lib/orders";
+
+const Action = z.object({ action: z.literal("cancel") });
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await requireCustomer();
+    const { id } = await params;
+    const admin = supabaseAdmin();
+    const { data: order, error } = await admin.from("orders")
+      .select("id,number,status,fulfilment,total_cents,subtotal_cents,discount_cents,delivery_fee_cents,created_at,ready_eta,ready_at,driver_id,cancel_reason,vendor_id,group_id,vendors(business_name),order_items(name_snapshot,quantity,unit_price_cents,line_total_cents)")
+      .eq("id", id).eq("customer_id", user.id).single();
+    if (error || !order) throw new HttpError(404, "Order not found.");
+    const { data: group } = await admin.from("checkout_groups").select("service_fee_cents,contact_phone_e164,public_code,payment_method,payment_status").eq("id", order.group_id).eq("customer_id", user.id).single();
+    const codeVisible = ["ready", "picked_up", "out_for_delivery", "delivered", "collected"].includes(order.status);
+    const [{ data: pin }, { data: location }] = codeVisible ? await Promise.all([
+      admin.from("order_pins").select("pin").eq("order_id", id).eq("kind", "customer").maybeSingle(),
+      order.fulfilment === "collection" && order.status !== "awaiting_vendor" && order.status !== "pending_payment"
+        ? admin.from("vendor_pin_v").select("lat,lng,landmark_note,entrance_photo_path").eq("vendor_id", order.vendor_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]) : [{ data: null }, { data: null }];
+    return Response.json({ order, group, pin: pin?.pin ?? null, collectionLocation: location });
+  } catch (error) { return toResponse(error); }
+}
+
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await requireCustomer();
+    const { id } = await params;
+    Action.parse(await request.json());
+    const order = await transitionOrder({ orderId: id, to: "cancelled", actor: { role: "customer", userId: user.id }, note: "cancelled by customer" });
+    return Response.json({ order });
+  } catch (error) { return toResponse(error); }
+}

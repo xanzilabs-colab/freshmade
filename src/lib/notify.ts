@@ -1,0 +1,144 @@
+import "server-only";
+import webpush from "web-push";
+import { supabaseAdmin } from "./supabase/admin";
+import { sendWa } from "./wa/send";
+import { outboxRetry } from "./notification-retry";
+
+async function enqueue(phone: string, event: string, payload: Record<string, unknown>, dedupeKey?: string) {
+  const row = { channel: "whatsapp", phone_e164: phone, event, payload, ...(dedupeKey ? { dedupe_key: dedupeKey } : {}) };
+  const { error } = dedupeKey
+    ? await supabaseAdmin().from("notification_outbox").upsert(row, { onConflict: "dedupe_key", ignoreDuplicates: true })
+    : await supabaseAdmin().from("notification_outbox").insert(row);
+  if (error) throw error;
+}
+
+async function enqueuePush(userId: string, event: string, payload: Record<string, unknown>, dedupeKey: string) {
+  const { error } = await supabaseAdmin().from("notification_outbox").upsert({
+    channel: "push",
+    user_id: userId,
+    event,
+    payload,
+    dedupe_key: dedupeKey,
+  }, { onConflict: "dedupe_key", ignoreDuplicates: true });
+  if (error) throw error;
+}
+
+export async function notifyOrderEvent(orderId: string, event: string) {
+  const { data: order, error } = await supabaseAdmin().from("orders")
+    .select("id,number,status,fulfilment,total_cents,customer_id,vendor_id,group_id,prep_minutes,vendors(business_name,whatsapp_e164,owner_id),checkout_groups(contact_name,contact_phone_e164,public_code),order_items(name_snapshot,quantity)")
+    .eq("id", orderId).single();
+  if (error || !order) throw error ?? new Error("Order notification target was not found.");
+  const vendor = order.vendors?.[0];
+  const group = order.checkout_groups?.[0];
+  if (!vendor || !group) throw new Error("Order notification details are incomplete.");
+  const items = (order.order_items as { name_snapshot: string; quantity: number }[]).map((item) => `${item.quantity}× ${item.name_snapshot}`).join(", ");
+  if (event === "awaiting_vendor") {
+    await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", orderId, number: order.number, items, total: order.total_cents }, `wa:${orderId}:vendor:${event}`);
+    await enqueue(group.contact_phone_e164, event, { text: `${vendor.business_name} received your order #${order.number}. We’ll keep you updated.`, template: "customer_order_confirmed", vars: [group.contact_name, `#${order.number}`] }, `wa:${orderId}:customer:${event}`);
+    if (vendor.owner_id) {
+      await enqueuePush(vendor.owner_id, event, { title: "New order", body: `Order #${order.number} · ${items}`, url: "/vendor/orders" }, `push:${orderId}:vendor:${event}`);
+    }
+    await enqueuePush(order.customer_id, event, { title: "Order received", body: `${vendor.business_name} received order #${order.number}.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
+  } else if (event === "vendor_reminder") {
+    await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", orderId, number: order.number, items, total: order.total_cents }, `wa:${orderId}:vendor_reminder`);
+    if (vendor.owner_id) {
+      await enqueuePush(vendor.owner_id, event, { title: "Order needs your response", body: `Order #${order.number} is waiting.`, url: "/vendor/orders" }, `push:${orderId}:vendor_reminder`);
+    }
+  } else if (event === "ready") {
+    const { data: pin, error: pinError } = await supabaseAdmin().from("order_pins").select("pin").eq("order_id", orderId).eq("kind", "customer").single();
+    if (pinError) throw pinError;
+    await enqueue(group.contact_phone_e164, event, {
+      text: order.fulfilment === "collection"
+        ? `Your order #${order.number} is ready at ${vendor.business_name}. Your collection code is ${pin.pin}. Show it to the vendor.`
+        : `Your order #${order.number} is ready. Your delivery code is ${pin.pin}. Give it to the rider only when your food arrives.`,
+      template: "customer_order_ready",
+      vars: [group.contact_name, `#${order.number}`, pin.pin],
+    }, `wa:${orderId}:customer:${event}`);
+    await enqueuePush(order.customer_id, event, { title: "Your food is ready", body: `${vendor.business_name} has your order ready.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
+  } else if (event === "preparing") {
+    await enqueue(group.contact_phone_e164, event, { text: `${vendor.business_name} accepted your order #${order.number}${order.prep_minutes ? ` (about ${order.prep_minutes} minutes)` : ""}.` }, `wa:${orderId}:customer:${event}`);
+    await enqueuePush(order.customer_id, event, { title: "Order accepted", body: `${vendor.business_name} is preparing order #${order.number}.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
+  } else if (event === "out_for_delivery") {
+    await enqueue(group.contact_phone_e164, event, { text: `Your rider is on the way with order #${order.number}.`, template: "customer_on_the_way", vars: [group.contact_name, `#${order.number}`] }, `wa:${orderId}:customer:${event}`);
+    await enqueuePush(order.customer_id, event, { title: "Your rider is on the way", body: `Order #${order.number} is on its way.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
+  } else if (["delivered", "collected", "declined", "cancelled", "expired"].includes(event)) {
+    const text = event === "declined" || event === "cancelled" || event === "expired"
+      ? `${vendor.business_name} could not fulfil order #${order.number}. Any payment will be refunded.`
+      : `Order #${order.number} has been ${event}. Thanks for ordering with Freshamade.`;
+    await enqueue(group.contact_phone_e164, event, { text, ...(event === "declined" || event === "cancelled" || event === "expired" ? { template: "customer_order_declined", vars: [group.contact_name, `#${order.number}`] } : {}) }, `wa:${orderId}:customer:${event}`);
+    await enqueuePush(order.customer_id, event, { title: "Order update", body: text, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
+  }
+}
+
+export async function dispatchOutbox(limit = 50) {
+  const admin = supabaseAdmin();
+  const { data: messages, error } = await admin.from("notification_outbox").select("*").eq("status", "pending")
+    .lte("next_attempt_at", new Date().toISOString()).order("created_at").limit(limit);
+  if (error) throw error;
+  for (const message of messages ?? []) {
+    try {
+      const payload = message.payload as { text?: string; template?: string; vars?: string[]; kind?: string; orderId?: string; number?: number; items?: string; total?: number };
+      if (message.channel === "push") {
+        if (!message.user_id) throw new Error("Push notification is missing its recipient.");
+        const { data: subscriptions, error: subscriptionsError } = await admin.from("push_subscriptions")
+          .select("id,endpoint,keys").eq("user_id", message.user_id).eq("kind", "webpush");
+        if (subscriptionsError) throw subscriptionsError;
+        if (!subscriptions?.length) {
+          const { error: skippedError } = await admin.from("notification_outbox").update({ status: "skipped" }).eq("id", message.id);
+          if (skippedError) throw skippedError;
+          continue;
+        }
+        const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+        const privateKey = process.env.VAPID_PRIVATE_KEY;
+        if (!publicKey || !privateKey) throw new Error("Web Push VAPID keys are not configured.");
+        webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:you@freshamade.co.za", publicKey, privateKey);
+        for (const subscription of subscriptions) {
+          try {
+            await webpush.sendNotification(
+              { endpoint: subscription.endpoint, keys: subscription.keys as { p256dh: string; auth: string } },
+              JSON.stringify(payload),
+            );
+          } catch (sendError) {
+            const statusCode = sendError instanceof Error && "statusCode" in sendError ? sendError.statusCode : undefined;
+            if (statusCode === 404 || statusCode === 410) {
+              const { error: deleteError } = await admin.from("push_subscriptions").delete().eq("id", subscription.id);
+              if (deleteError) throw deleteError;
+              continue;
+            }
+            throw sendError;
+          }
+        }
+      } else {
+        const { data: contact, error: contactError } = await admin.from("wa_contacts")
+          .select("opted_in").eq("phone_e164", message.phone_e164).maybeSingle();
+        if (contactError) throw contactError;
+        if (contact && !contact.opted_in) {
+          const { error: skippedError } = await admin.from("notification_outbox").update({ status: "skipped" }).eq("id", message.id);
+          if (skippedError) throw skippedError;
+          continue;
+        }
+        if (payload.kind === "vendor_new_order") {
+        await sendWa(message.phone_e164!, {
+          type: "buttons",
+          body: `New Freshamade order #${payload.number}\n${payload.items}\nOpen your dashboard to respond.`,
+          buttons: [{ id: `ord:acc:${payload.orderId}`, title: "Accept" }, { id: `ord:dec:${payload.orderId}`, title: "Decline" }],
+        }, { name: "vendor_new_order", vars: [String(payload.number), String(payload.items?.split(",").length ?? 0), String(Math.round(Number(payload.total) / 100))] });
+        } else {
+          await sendWa(message.phone_e164!, { type: "text", body: payload.text ?? "Freshamade has an update for your order." }, payload.template ? { name: payload.template, vars: payload.vars ?? [] } : undefined);
+        }
+      }
+      const { error: updateError } = await admin.from("notification_outbox").update({ status: "sent", sent_at: new Date().toISOString(), attempts: message.attempts + 1 }).eq("id", message.id);
+      if (updateError) throw updateError;
+    } catch (sendError) {
+      const attempt = message.attempts + 1;
+      const retry = outboxRetry(attempt);
+      const { error: updateError } = await admin.from("notification_outbox").update({
+        attempts: attempt,
+        error: String(sendError).slice(0, 500),
+        status: retry.status,
+        ...(retry.nextAttemptAt ? { next_attempt_at: retry.nextAttemptAt } : {}),
+      }).eq("id", message.id);
+      if (updateError) throw updateError;
+    }
+  }
+}
