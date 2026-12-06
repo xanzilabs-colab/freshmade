@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { HttpError } from "./errors";
 import { supabaseAdmin } from "./supabase/admin";
 import { supabaseServer } from "./supabase/server";
+import { oneRelation } from "./supabase/relations";
 
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
 export async function createClaimLink(vendorId: string, phone: string) {
@@ -19,7 +20,7 @@ export async function completeClaim(token: string, password?: string) {
     .select("vendor_id,phone_e164,expires_at,used_at,vendors(id,business_name,email,owner_id)")
     .eq("token_hash", digest(token)).maybeSingle();
   if (claimError || !claim || claim.used_at || new Date(claim.expires_at) < new Date()) throw new HttpError(410, "This claim link has expired.");
-  const vendor = claim.vendors?.[0];
+  const vendor = oneRelation(claim.vendors);
   if (!vendor) throw new HttpError(404, "Business profile not found.");
   if (vendor.owner_id) throw new HttpError(409, "This business is already claimed.");
   const email = vendor.email ?? `v${claim.phone_e164.replace(/\D/g, "")}@vendors.freshamade.co.za`;

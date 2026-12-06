@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createHash } from "node:crypto";
 import { hasSupabaseEnv } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { oneRelation } from "@/lib/supabase/relations";
 import { ClaimForm } from "@/components/vendor/claim-form";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ export default async function ClaimVendor({ params }: { params: Promise<{ token:
     console.error("Could not verify vendor claim link.", error);
     return <ClaimMessage title="Could not verify this link">The app could not check this claim link with Supabase. Check the production Supabase configuration and database availability, then generate a fresh link.</ClaimMessage>;
   }
-  const vendor = claim?.vendors?.[0] ?? null;
+  const vendor = oneRelation(claim?.vendors);
   if (!claim || !vendor) {
     return <ClaimMessage title="This claim link was not found">This link does not exist in the database connected to this deployment. Make sure the claim-link script and Vercel use the same Supabase project, then generate a new link.</ClaimMessage>;
   }

@@ -8,6 +8,7 @@ import { parseItemCaption, parsePrice } from "@/lib/wa/bot/parse";
 import { demoVendorsEnabled } from "@/lib/env";
 import { customerSessionErrorMessage } from "@/lib/customer-session-error";
 import { drivingDistances } from "@/lib/routing";
+import { oneRelation } from "@/lib/supabase/relations";
 
 vi.mock("server-only", () => ({}));
 afterEach(() => vi.unstubAllGlobals());
@@ -17,6 +18,16 @@ describe("demo vendor visibility setting", () => {
     expect(demoVendorsEnabled("true")).toBe(true);
     expect(demoVendorsEnabled("false")).toBe(false);
     expect(demoVendorsEnabled(undefined)).toBe(false);
+  });
+});
+
+describe("Supabase to-one relations", () => {
+  it("normalizes object and array relation responses", () => {
+    const vendor = { business_name: "Mma's Home Kitchen" };
+    expect(oneRelation(vendor)).toEqual(vendor);
+    expect(oneRelation([vendor])).toEqual(vendor);
+    expect(oneRelation([])).toBeNull();
+    expect(oneRelation(null)).toBeNull();
   });
 });
 

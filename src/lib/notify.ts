@@ -3,6 +3,7 @@ import webpush from "web-push";
 import { supabaseAdmin } from "./supabase/admin";
 import { sendWa } from "./wa/send";
 import { outboxRetry } from "./notification-retry";
+import { oneRelation } from "./supabase/relations";
 
 async function enqueue(phone: string, event: string, payload: Record<string, unknown>, dedupeKey?: string) {
   const row = { channel: "whatsapp", phone_e164: phone, event, payload, ...(dedupeKey ? { dedupe_key: dedupeKey } : {}) };
@@ -28,8 +29,8 @@ export async function notifyOrderEvent(orderId: string, event: string) {
     .select("id,number,status,fulfilment,total_cents,customer_id,vendor_id,group_id,prep_minutes,vendors(business_name,whatsapp_e164,owner_id),checkout_groups(contact_name,contact_phone_e164,public_code),order_items(name_snapshot,quantity)")
     .eq("id", orderId).single();
   if (error || !order) throw error ?? new Error("Order notification target was not found.");
-  const vendor = order.vendors?.[0];
-  const group = order.checkout_groups?.[0];
+  const vendor = oneRelation(order.vendors);
+  const group = oneRelation(order.checkout_groups);
   if (!vendor || !group) throw new Error("Order notification details are incomplete.");
   const items = (order.order_items as { name_snapshot: string; quantity: number }[]).map((item) => `${item.quantity}× ${item.name_snapshot}`).join(", ");
   if (event === "awaiting_vendor") {

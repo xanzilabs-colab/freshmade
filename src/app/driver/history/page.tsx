@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { zar } from "@/lib/money";
+import { oneRelation } from "@/lib/supabase/relations";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export default async function DriverHistoryPage() {
     {profile.is_demo && <p className="mb-5 rounded-xl bg-[var(--warn-bg)] p-3 text-sm text-[var(--warn)]">Fictional demo deliveries. They do not represent real customers or payouts.</p>}
     {orders?.length ? <div className="space-y-3">{orders.map((order) => <article className="card p-4" key={order.id}>
       <div className="flex items-start justify-between gap-4">
-        <div><p className="font-extrabold">{order.vendors?.[0]?.business_name} · #{order.number}</p><p className="mt-1 text-sm capitalize text-[var(--text-2)]">{order.status}</p></div>
+        <div><p className="font-extrabold">{oneRelation(order.vendors)?.business_name} · #{order.number}</p><p className="mt-1 text-sm capitalize text-[var(--text-2)]">{order.status}</p></div>
         {profile.is_demo && <strong className="whitespace-nowrap">{zar(earnings.get(order.id) ?? 0)}</strong>}
       </div>
       <ul className="mt-3 space-y-1 text-sm">{order.order_items.map((item, index) => <li key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}</li>)}</ul>
