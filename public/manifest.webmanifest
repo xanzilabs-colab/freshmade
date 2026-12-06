@@ -1,7 +1,7 @@
 {
   "name": "Freshamade",
   "short_name": "Freshamade",
-  "start_url": "/",
+  "start_url": "/order",
   "scope": "/",
   "display": "standalone",
   "background_color": "#F9FAFB",

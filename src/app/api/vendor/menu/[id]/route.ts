@@ -8,6 +8,7 @@ const Id = z.string().uuid();
 const Update = z.object({
   name: z.string().trim().min(2).max(80),
   description: z.string().trim().max(500),
+  menuCategory: z.string().trim().min(1).max(40),
   priceCents: z.number().int().min(1).max(1_000_000),
   isAvailable: z.boolean(),
   readyNow: z.boolean(),
@@ -21,7 +22,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const { vendor } = await requireVendor();
     const id = Id.parse((await context.params).id);
     const { data, error } = await supabaseAdmin().from("products")
-      .select("id,name,description,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,product_images(id,path,sort_order)")
+      .select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,product_images(id,path,sort_order)")
       .eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).single();
     if (error || !data) throw new HttpError(404, "Menu item not found.");
     const images = (data.product_images ?? []).map((image) => ({
@@ -41,6 +42,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const { data, error } = await supabaseAdmin().from("products").update({
       name: input.name,
       description: input.description || null,
+      menu_category: input.menuCategory,
       price_cents: input.priceCents,
       is_available: input.isAvailable,
       ready_now: input.readyNow,

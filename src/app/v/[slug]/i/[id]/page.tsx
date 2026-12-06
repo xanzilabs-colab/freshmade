@@ -11,12 +11,12 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
   if (!hasSupabaseEnv()) return <main className="mx-auto max-w-xl p-6"><Link href="/">← Freshamade</Link><p className="mt-8">Set up Supabase to load this item.</p></main>;
   const { slug, id } = await params;
   const admin = supabaseAdmin();
-  let vendorQuery = admin.from("vendors").select("id,slug,business_name,status,is_demo").eq("slug", slug).eq("status", "active");
+  let vendorQuery = admin.from("vendors").select("id,slug,business_name,status,is_demo,compliance_documents_due_at").eq("slug", slug).eq("status", "active");
   if (!demoVendorsEnabled()) vendorQuery = vendorQuery.eq("is_demo", false);
   const { data: vendor, error: vendorError } = await vendorQuery.single();
-  if (vendorError || !vendor) notFound();
+  if (vendorError || !vendor || (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now())) notFound();
   const { data: product, error: productError } = await admin.from("products")
-    .select("id,name,description,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order)")
+    .select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order)")
     .eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).single();
   if (productError || !product) notFound();
   const { data: isOpen, error: openError } = await admin.rpc("vendor_is_open_now", { p_vendor: vendor.id });

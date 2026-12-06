@@ -12,10 +12,16 @@ export async function middleware(request: NextRequest) {
   ];
   const portal = portalHosts.find((item) => item.host && item.host === host);
   const originalPath = request.nextUrl.pathname;
-  const path = portal && !originalPath.startsWith(`/${portal.app}`) && !originalPath.startsWith("/api/")
-    ? `/${portal.app}${originalPath === "/" ? "" : originalPath}`
-    : originalPath;
+  const orderHost = process.env.ORDER_APP_HOST?.toLowerCase();
+  const path = orderHost && orderHost === host && originalPath === "/"
+    ? "/order"
+    : portal && !originalPath.startsWith(`/${portal.app}`) && !originalPath.startsWith("/api/")
+      ? `/${portal.app}${originalPath === "/" ? "" : originalPath}`
+      : originalPath;
   const rewriteUrl = path === originalPath ? null : new URL(`${path}${request.nextUrl.search}`, request.url);
+  const app = protectedApps.find((name) => path === `/${name}` || path.startsWith(`/${name}/`));
+  if (!app) return rewriteUrl ? NextResponse.rewrite(rewriteUrl) : NextResponse.next();
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return rewriteUrl ? NextResponse.rewrite(rewriteUrl) : NextResponse.next();
@@ -32,8 +38,6 @@ export async function middleware(request: NextRequest) {
     },
   });
   const { data: { user } } = await supabase.auth.getUser();
-  const app = protectedApps.find((name) => path === `/${name}` || path.startsWith(`/${name}/`));
-  if (!app) return response;
   const isPublic = path === `/${app}/login` || path.startsWith(`/${app}/claim/`);
   if (isPublic) return response;
   if (!user) return NextResponse.redirect(new URL(`/${app}/login`, request.url));

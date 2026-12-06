@@ -33,12 +33,15 @@ export async function POST(request: Request) {
     }
     const vendorIds = [...new Set(products.map((product) => product.vendor_id))];
     const { data: vendors, error: vendorError } = await admin.from("vendors")
-      .select("id,status,accepts_delivery,accepts_collection").in("id", vendorIds);
+      .select("id,status,accepts_delivery,accepts_collection,compliance_documents_due_at").in("id", vendorIds);
     if (vendorError) throw vendorError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A vendor is no longer available.", "vendor_closed");
     for (const vendor of vendors) {
       const { data: open, error: openError } = await admin.rpc("vendor_is_open_now", { p_vendor: vendor.id });
       if (openError) throw openError;
+      if (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now()) {
+        throw new HttpError(409, "This shop needs to complete verification before accepting new orders.", "vendor_compliance_required");
+      }
       if (vendor.status !== "active" || !open) throw new HttpError(409, "A vendor is closed right now.", "vendor_closed");
       if (input.fulfilment === "delivery" && !vendor.accepts_delivery) throw new HttpError(409, "A vendor does not offer delivery.");
       if (input.fulfilment === "collection" && !vendor.accepts_collection) throw new HttpError(409, "A vendor does not offer collection.");

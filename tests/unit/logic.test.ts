@@ -9,6 +9,9 @@ import { demoVendorsEnabled } from "@/lib/env";
 import { customerSessionErrorMessage } from "@/lib/customer-session-error";
 import { drivingDistances } from "@/lib/routing";
 import { oneRelation } from "@/lib/supabase/relations";
+import { groupByMenuCategory } from "@/lib/menu-categories";
+import { validateVendorPrivateDocument } from "@/lib/vendor-private-documents";
+import { zernioProvider } from "@/lib/wa/zernio";
 
 vi.mock("server-only", () => ({}));
 afterEach(() => vi.unstubAllGlobals());
@@ -28,6 +31,46 @@ describe("Supabase to-one relations", () => {
     expect(oneRelation([vendor])).toEqual(vendor);
     expect(oneRelation([])).toBeNull();
     expect(oneRelation(null)).toBeNull();
+  });
+});
+
+describe("menu category grouping", () => {
+  it("groups products by category in their original display order", () => {
+    expect(groupByMenuCategory([
+      { name: "Kota", menu_category: "Kotas" },
+      { name: "Chips", menu_category: "Sides" },
+      { name: "Another kota", menu_category: "Kotas" },
+      { name: "Unsorted item", menu_category: null },
+    ])).toEqual([
+      { category: "Kotas", products: [{ name: "Kota", menu_category: "Kotas" }, { name: "Another kota", menu_category: "Kotas" }] },
+      { category: "Sides", products: [{ name: "Chips", menu_category: "Sides" }] },
+      { category: "Other", products: [{ name: "Unsorted item", menu_category: null }] },
+    ]);
+  });
+
+  describe("private vendor document validation", () => {
+    it("accepts PDF evidence and image selfies only", () => {
+      expect(validateVendorPrivateDocument("id_document", Buffer.from("%PDF-1.7"), "application/pdf")).toBe("pdf");
+      expect(validateVendorPrivateDocument("bank_proof", Buffer.from("%PDF-1.7"), "application/pdf")).toBe("pdf");
+      expect(validateVendorPrivateDocument("selfie", Buffer.from([0xff, 0xd8, 0xff]), "image/jpeg")).toBe("jpg");
+      expect(() => validateVendorPrivateDocument("selfie", Buffer.from("%PDF-1.7"), "application/pdf")).toThrow("selfie as a JPEG");
+      expect(() => validateVendorPrivateDocument("id_document", Buffer.from("%PDF-1.7"), "image/png")).toThrow("contents do not match");
+    });
+
+    describe("Zernio onboarding attachments", () => {
+      it("recognizes PDF attachments as documents for identity verification", () => {
+        const [message] = zernioProvider.parseWebhook(JSON.stringify({
+          event: "message.received",
+          timestamp: "2026-01-01T00:00:00.000Z",
+          message: {
+            platformMessageId: "provider-message-1",
+            sender: { phoneNumber: "+27820000000" },
+            attachments: [{ url: "/media/private-file", mimeType: "application/pdf" }],
+          },
+        }));
+        expect(message).toMatchObject({ kind: "document", mediaUrl: "/media/private-file", mime: "application/pdf" });
+      });
+    });
   });
 });
 

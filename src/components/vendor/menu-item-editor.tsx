@@ -6,11 +6,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { zar } from "@/lib/money";
+import { CUSTOM_MENU_CATEGORY, MENU_CATEGORY_OPTIONS } from "@/lib/menu-categories";
 
 type Product = {
   id: string;
   name: string;
   description: string | null;
+  menu_category: string;
   price_cents: number;
   is_available: boolean;
   track_stock: boolean;
@@ -42,6 +44,8 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   const [product, setProduct] = useState<Product | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [categoryChoice, setCategoryChoice] = useState<string>(MENU_CATEGORY_OPTIONS[0]);
+  const [customCategory, setCustomCategory] = useState("");
   const [price, setPrice] = useState("");
   const [available, setAvailable] = useState(true);
   const [readyNow, setReadyNow] = useState(false);
@@ -63,6 +67,13 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       setProduct(row);
       setName(row.name);
       setDescription(row.description ?? "");
+      if (MENU_CATEGORY_OPTIONS.includes(row.menu_category as typeof MENU_CATEGORY_OPTIONS[number])) {
+        setCategoryChoice(row.menu_category);
+        setCustomCategory("");
+      } else {
+        setCategoryChoice(CUSTOM_MENU_CATEGORY);
+        setCustomCategory(row.menu_category);
+      }
       setPrice((row.price_cents / 100).toFixed(2));
       setAvailable(row.is_available);
       setReadyNow(row.ready_now);
@@ -106,7 +117,8 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       const priceCents = Math.round(Number(price.replace(",", ".")) * 100);
       if (!Number.isSafeInteger(priceCents) || priceCents < 1) throw new Error("Enter a valid price greater than zero.");
       const payload = {
-        name, description, priceCents, isAvailable: available, readyNow,
+        name, description, menuCategory: categoryChoice === CUSTOM_MENU_CATEGORY ? customCategory.trim() : categoryChoice,
+        priceCents, isAvailable: available, readyNow,
         trackStock, stockCount: trackStock ? stockCount : null,
         lowStockThreshold: trackStock ? lowStock : null,
       };
@@ -116,7 +128,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            name, description, priceCents, readyNow, trackStock,
+            name, description, menuCategory: payload.menuCategory, priceCents, readyNow, trackStock,
             stockCount: trackStock ? stockCount : null,
             lowStockThreshold: trackStock ? lowStock : null,
           }),
@@ -194,6 +206,15 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       <section className="card space-y-4 p-4">
         <label className="block text-sm font-semibold">Item name<input className="field mt-1" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
         <label className="block text-sm font-semibold">Description<textarea className="field mt-1" rows={3} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+        <label className="block text-sm font-semibold">Menu category
+          <select className="field mt-1" required value={categoryChoice} onChange={(event) => setCategoryChoice(event.target.value)}>
+            {MENU_CATEGORY_OPTIONS.map((category) => <option key={category} value={category}>{category}</option>)}
+            <option value={CUSTOM_MENU_CATEGORY}>Custom category…</option>
+          </select>
+        </label>
+        {categoryChoice === CUSTOM_MENU_CATEGORY && <label className="block text-sm font-semibold">Custom category name
+          <input className="field mt-1" required minLength={1} maxLength={40} value={customCategory} onChange={(event) => setCustomCategory(event.target.value)} placeholder="e.g. Family combos" />
+        </label>}
         <label className="block text-sm font-semibold">Price in Rand<div className="relative mt-1"><span className="absolute left-3 top-3 text-[var(--muted)]">R</span><input className="field pl-8" required inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} /></div></label>
         {price && Number(price.replace(",", ".")) > 0 && <p className="text-sm text-[var(--muted)]">Customer price: {zar(Math.round(Number(price.replace(",", ".")) * 100))}</p>}
       </section>

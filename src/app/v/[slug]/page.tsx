@@ -13,13 +13,13 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
   const { slug } = await params;
   const admin = supabaseAdmin();
   let vendorQuery = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,categories(name,emoji),products(id,name,description,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,categories(name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order))")
     .eq("slug", slug).eq("status", "active").single();
   if (!demoVendorsEnabled()) vendorQuery = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,categories(name,emoji),products(id,name,description,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,categories(name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order))")
     .eq("slug", slug).eq("status", "active").eq("is_demo", false).single();
   const { data: vendor, error } = await vendorQuery;
-  if (error || !vendor) notFound();
+  if (error || !vendor || (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now())) notFound();
   const { data: isOpen, error: openError } = await supabaseAdmin().rpc("vendor_is_open_now", { p_vendor: vendor.id });
   if (openError) throw openError;
   const products = (vendor.products ?? []).filter((product) => !product.deleted_at).map((product) => ({

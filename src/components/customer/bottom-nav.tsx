@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { useCart } from "./cart-store";
 
 const items = [
-  { href: "/", label: "Home", icon: "⌂" },
+  { href: "/order", label: "Home", icon: "⌂" },
   { href: "/orders", label: "Orders", icon: "▤" },
   { href: "/cart", label: "Cart", icon: "🛒" },
   { href: "/account", label: "Account", icon: "●" },

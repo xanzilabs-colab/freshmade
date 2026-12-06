@@ -85,7 +85,8 @@ export const zernioProvider: WaProvider = {
     const attachment = Array.isArray(message.attachments) ? message.attachments[0] as Record<string, unknown> | undefined : undefined;
     const id = String(message.platformMessageId ?? message.id ?? "");
     if (!id) throw new Error("Zernio message is missing its provider message ID.");
-    const kind = interactiveId ? (meta.interactiveType === "list_reply" ? "list" : "button") : location ? "location" : attachment ? "image" : text ? "text" : "other";
+    const attachmentMime = typeof attachment?.mimeType === "string" ? attachment.mimeType : undefined;
+    const kind = interactiveId ? (meta.interactiveType === "list_reply" ? "list" : "button") : location ? "location" : attachment ? (attachmentMime === "application/pdf" ? "document" : "image") : text ? "text" : "other";
     return [{
       messageId: id,
       from: e164,
@@ -94,7 +95,7 @@ export const zernioProvider: WaProvider = {
       kind,
       ...(text ? { text } : {}),
       ...(interactiveId ? { replyId: interactiveId } : {}),
-      ...(kind === "image" && attachment ? {
+      ...((kind === "image" || kind === "document") && attachment ? {
         mediaUrl: typeof attachment.url === "string" ? attachment.url : undefined,
         mime: typeof attachment.mimeType === "string" ? attachment.mimeType : undefined,
         caption: text,
@@ -103,10 +104,27 @@ export const zernioProvider: WaProvider = {
     }];
   },
   async downloadMedia(message) {
-    if (!message.mediaUrl) throw new Error("Zernio image message did not include a media URL.");
+    if (!message.mediaUrl) throw new Error("Zernio media message did not include a media URL.");
     const url = message.mediaUrl.startsWith("http") ? message.mediaUrl : `${baseUrl().replace(/\/v1$/, "")}${message.mediaUrl}`;
     const response = await fetch(url, { headers: { Authorization: `Bearer ${process.env.ZERNIO_API_KEY}` }, signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error(`Zernio media download returned ${response.status}.`);
-    return { buffer: Buffer.from(await response.arrayBuffer()), mime: response.headers.get("content-type") ?? message.mime ?? "image/jpeg" };
+    const maxBytes = 8 * 1024 * 1024;
+    const contentLength = Number(response.headers.get("content-length"));
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) throw new Error("Zernio media file exceeds the 8 MB limit.");
+    if (!response.body) throw new Error("Zernio media response did not include a file body.");
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel();
+        throw new Error("Zernio media file exceeds the 8 MB limit.");
+      }
+      chunks.push(value);
+    }
+    return { buffer: Buffer.concat(chunks, size), mime: response.headers.get("content-type") ?? message.mime ?? "image/jpeg" };
   },
 };

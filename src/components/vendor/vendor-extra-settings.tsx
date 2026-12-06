@@ -2,26 +2,53 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { uploadVendorDocument } from "@/lib/vendor-document-upload";
 
 type Category = { id: string; name: string; emoji: string | null };
-type Profile = { businessName: string; description: string; categoryId: string; email: string; idDocumentOnFile: boolean };
+type Profile = { businessName: string; description: string; categoryId: string; email: string };
+type VendorDocuments = { idDocumentOnFile: boolean; selfieOnFile: boolean; idDocumentUrl: string | null; selfieUrl: string | null };
 type Fulfilment = { acceptsDelivery: boolean; acceptsCollection: boolean; defaultPrepMinutes: number; autoAccept: boolean };
 
 export function VendorProfileSettings() {
-  const [profile, setProfile] = useState<Profile>({ businessName: "", description: "", categoryId: "", email: "", idDocumentOnFile: false });
+  const [profile, setProfile] = useState<Profile>({ businessName: "", description: "", categoryId: "", email: "" });
+  const [documents, setDocuments] = useState<VendorDocuments>({ idDocumentOnFile: false, selfieOnFile: false, idDocumentUrl: null, selfieUrl: null });
   const [categories, setCategories] = useState<Category[]>([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState("");
 
   useEffect(() => {
-    void fetch("/api/vendor/settings/profile").then(async (response) => {
-      const body = await response.json() as { profile?: Profile; categories?: Category[]; error?: string };
-      if (!response.ok) throw new Error(body.error ?? "Could not load profile.");
-      if (body.profile) setProfile(body.profile);
-      setCategories(body.categories ?? []);
-    }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load profile."));
+    void Promise.all([
+      fetch("/api/vendor/settings/profile").then(async (response) => {
+        const body = await response.json() as { profile?: Profile; categories?: Category[]; error?: string };
+        if (!response.ok) throw new Error(body.error ?? "Could not load profile.");
+        if (body.profile) setProfile(body.profile);
+        setCategories(body.categories ?? []);
+      }),
+      fetch("/api/vendor/settings/documents", { cache: "no-store" }).then(async (response) => {
+        const body = await response.json() as VendorDocuments & { error?: string };
+        if (!response.ok) throw new Error(body.error ?? "Could not load identity documents.");
+        setDocuments(body);
+      }),
+    ]).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load profile."));
   }, []);
+
+  async function uploadDocument(kind: "id_document" | "selfie", file?: File) {
+    if (!file) return;
+    setError("");
+    setMessage("");
+    setUploading(kind);
+    try {
+      await uploadVendorDocument(kind, file);
+      const refresh = await fetch("/api/vendor/settings/documents", { cache: "no-store" });
+      const documentsBody = await refresh.json() as VendorDocuments & { error?: string };
+      if (!refresh.ok) throw new Error(documentsBody.error ?? "Uploaded file, but could not refresh document status.");
+      setDocuments(documentsBody);
+      setMessage(kind === "id_document" ? "Identity document uploaded." : "Selfie uploaded.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not upload this file."); }
+    finally { setUploading(""); }
+  }
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,7 +74,18 @@ export function VendorProfileSettings() {
       <label className="block text-sm font-semibold">Category<select className="field mt-1" required value={profile.categoryId} onChange={(event) => setProfile((current) => ({ ...current, categoryId: event.target.value }))}><option value="">Choose category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.emoji ? `${category.emoji} ` : ""}{category.name}</option>)}</select></label>
       <label className="block text-sm font-semibold">Description<textarea className="field mt-1" rows={4} maxLength={500} value={profile.description} onChange={(event) => setProfile((current) => ({ ...current, description: event.target.value }))} /></label>
       <label className="block text-sm font-semibold">Email (optional, for statements only)<input className="field mt-1" type="email" maxLength={254} value={profile.email} onChange={(event) => setProfile((current) => ({ ...current, email: event.target.value }))} /></label>
-      <p className="rounded-xl bg-[var(--info-bg)] p-3 text-sm text-[var(--info)]">Identity document: {profile.idDocumentOnFile ? "on file" : "not on file"}. Document verification is handled by Freshamade support.</p>
+      <section className="space-y-4 rounded-xl border border-[var(--line)] p-4">
+        <div><h2 className="font-bold">Identity verification (required before approval)</h2><p className="mt-1 text-sm text-[var(--text-2)]">Upload a clear government ID as a PDF or image, and a clear front-facing selfie. These private files are visible only to you and authorized Freshamade reviewers, and are kept until replaced or your vendor account is deleted.</p></div>
+        <label className="block text-sm font-semibold">Government ID document (PDF or image)
+          <input className="field mt-1" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={Boolean(uploading)} onChange={(event) => { void uploadDocument("id_document", event.target.files?.[0]); event.currentTarget.value = ""; }} />
+        </label>
+        <p className="text-xs text-[var(--muted)]">{documents.idDocumentOnFile ? "ID document on file." : "ID document required."} {documents.idDocumentUrl && <a className="font-bold underline" href={documents.idDocumentUrl} target="_blank" rel="noreferrer">View current file</a>}</p>
+        <label className="block text-sm font-semibold">Front-facing selfie
+          <input className="field mt-1" type="file" accept="image/jpeg,image/png,image/webp" capture="user" disabled={Boolean(uploading)} onChange={(event) => { void uploadDocument("selfie", event.target.files?.[0]); event.currentTarget.value = ""; }} />
+        </label>
+        <p className="text-xs text-[var(--muted)]">{documents.selfieOnFile ? "Selfie on file." : "A front-facing selfie is required."} {documents.selfieUrl && <a className="font-bold underline" href={documents.selfieUrl} target="_blank" rel="noreferrer">View current file</a>}</p>
+        {uploading && <p className="text-sm text-[var(--text-2)]">Uploading {uploading === "id_document" ? "ID document" : "selfie"}…</p>}
+      </section>
       {error && <p className="text-sm text-[var(--danger)]" role="alert">{error}</p>}
       {message && <p className="text-sm text-[var(--success)]" role="status">{message}</p>}
       <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Saving..." : "Save profile"}</button>

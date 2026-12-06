@@ -7,7 +7,7 @@ import { CustomerSession } from "./cart-store";
 
 export function CustomerChrome() {
   const path = usePathname();
-  if (path.startsWith("/vendor") || path.startsWith("/driver") || path.startsWith("/admin") || path.startsWith("/api/")) return null;
+  if (path === "/" || path.startsWith("/vendor") || path.startsWith("/driver") || path.startsWith("/admin") || path.startsWith("/api/")) return null;
   return <>
     <CustomerSession />
     <ActiveOrderBar />

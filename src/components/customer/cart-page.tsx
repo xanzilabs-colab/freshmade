@@ -79,9 +79,9 @@ export function CartPage() {
 
   return (
     <><main className="mx-auto min-h-screen max-w-xl px-4 pb-40">
-      <header className="flex h-14 items-center border-b border-[var(--line)]"><Link className="font-bold text-[var(--primary-700)]" href="/">← Keep shopping</Link></header>
+      <header className="flex h-14 items-center border-b border-[var(--line)]"><Link className="font-bold text-[var(--primary-700)]" href="/order">← Keep shopping</Link></header>
       <h1 className="my-6 text-3xl font-black">Your cart</h1>
-      {!lines.length ? <section className="card p-8 text-center"><div className="text-5xl">🛍️</div><h2 className="mt-4 text-xl font-bold">Your cart is waiting</h2><p className="mt-2 text-sm text-[var(--text-2)]">Add something delicious from a local shop.</p><Link className="btn btn-primary mt-5 w-full" href="/">Browse local food</Link></section> : <>
+      {!lines.length ? <section className="card p-8 text-center"><div className="text-5xl">🛍️</div><h2 className="mt-4 text-xl font-bold">Your cart is waiting</h2><p className="mt-2 text-sm text-[var(--text-2)]">Add something delicious from a local shop.</p><Link className="btn btn-primary mt-5 w-full" href="/order">Browse local food</Link></section> : <>
         {new Set(lines.map((line) => line.vendorId)).size > 1 && <div className="mb-4 rounded-2xl bg-[var(--warn-bg)] p-3 text-sm text-[var(--warn)]">Multiple shops may add an extra delivery stop fee.</div>}
         <div className="space-y-3">{lines.map((line) => <article key={line.productId} className="card flex items-center justify-between gap-3 p-4">
           <div className="min-w-0"><p className="text-xs font-bold text-[var(--primary-700)]">{line.vendorName}</p><h2 className="truncate font-bold">{line.name}</h2><p className="mt-1 text-sm text-[var(--text-2)]">{zar(line.priceCents)} each</p></div>

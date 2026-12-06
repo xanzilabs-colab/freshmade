@@ -4,13 +4,14 @@ Freshamade is a Next.js marketplace for local vendors, customers, and delivery d
 
 ## Apps and routes
 
-- Customer marketplace: `/`, `/v/[slug]`, `/cart`, `/checkout`, `/orders`
+- Public landing page: `/`
+- Customer marketplace: `/order`, `/v/[slug]`, `/cart`, `/checkout`, `/orders`
 - Vendor app: `/vendor/login`, `/vendor/claim`, `/vendor`
 - Driver app: `/driver/login`, `/driver`, `/driver/active`, `/driver/map`
 - Admin app: `/admin/login`, `/admin`, `/admin/vendors`, `/admin/orders`, `/admin/payouts`
 - Zernio WhatsApp webhook: `/api/webhooks/whatsapp`
 
-In production, point the optional `VENDOR_APP_HOST`, `DRIVER_APP_HOST`, and `ADMIN_APP_HOST` hostnames at the same Next.js deployment. Middleware rewrites each portal hostname to its matching route group. Local development uses `http://localhost:3000`.
+In production, point the optional `VENDOR_APP_HOST`, `DRIVER_APP_HOST`, `ADMIN_APP_HOST`, and `ORDER_APP_HOST` hostnames at the same Next.js deployment. Middleware rewrites each portal hostname to its matching route group and the ordering hostname root to `/order`. The canonical customer app URL is `/order`; a separate ordering subdomain is optional and requires DNS/Vercel domain configuration. Local development uses `http://localhost:3000`.
 
 ## Local setup
 
@@ -48,6 +49,14 @@ To claim it with a phone number you control, set `NEXT_PUBLIC_APP_URL` to the de
 ### Authenticated demo driver
 
 Apply `0020_demo_driver_workspace.sql` after `0019_vendor_demo_workspace.sql` and before deploying this code. Set `DEMO_DRIVER_EMAIL`, a private `DEMO_DRIVER_PASSWORD` of at least 12 characters, and optionally `DEMO_DRIVER_NAME` / `DEMO_DRIVER_VEHICLE` in `.env.local`. With the Supabase URL and service-role key configured, run `npm run seed:demo-driver`; sign in at `/driver/login` with those credentials. It seeds a current delivery, an inbound delivery to claim, 14 completed deliveries, and fictional pending/available earnings. Demo jobs are isolated from real driver offers, notifications, GPS collection, and withdrawable payouts.
+
+### Menu item categories
+
+Apply `0021_product_menu_categories.sql` after the demo workspace migrations. Vendors can choose a standard or custom category for each menu item; vendor menu management and customer storefronts group items under those category headings.
+
+### Vendor verification documents
+
+Apply `0022_vendor_compliance_documents.sql` after `0021_product_menu_categories.sql`. WhatsApp onboarding accepts an ID document (PDF/image) and a front-facing selfie, with an option to upload later in the vendor app. Vendors also upload a proof-of-account letter or statement from bank settings. All three are required before a new vendor can be submitted for review or approved. Existing active vendors missing any of the files receive a 30-day deadline; after that, their store is hidden from discovery and new checkout/quote requests are blocked until they upload the missing files. Documents are stored in the private `vendor-private` bucket and signed access is restricted to the vendor and authorized admins.
 
 ## Payments and production
 

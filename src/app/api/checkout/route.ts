@@ -46,13 +46,16 @@ export async function POST(request: Request) {
     const vendorIds = [...new Set(products.map((product) => product.vendor_id))];
     const quantities = new Map(body.lines.map((line) => [line.productId, line.qty]));
     const { data: vendors, error: vendorError } = await admin.from("vendors")
-      .select("id,status,is_checked_in,accepts_delivery,accepts_collection,category_id,products!inner(id)")
+      .select("id,status,is_checked_in,accepts_delivery,accepts_collection,category_id,compliance_documents_due_at,products!inner(id)")
       .in("id", vendorIds);
     if (vendorError) throw vendorError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A shop is no longer accepting orders.", "vendor_closed");
     for (const vendor of vendors) {
       const { data: open, error } = await admin.rpc("vendor_is_open_now", { p_vendor: vendor.id });
       if (error) throw error;
+      if (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now()) {
+        throw new HttpError(409, "This shop needs to complete verification before accepting new orders.", "vendor_compliance_required");
+      }
       if (!open) throw new HttpError(409, "A shop has just closed. Please update your cart.", "vendor_closed");
       if (body.fulfilment === "delivery" && !vendor.accepts_delivery) throw new HttpError(409, "A shop does not offer delivery.", "no_delivery");
       if (body.fulfilment === "collection" && !vendor.accepts_collection) throw new HttpError(409, "A shop does not offer collection.", "no_collection");

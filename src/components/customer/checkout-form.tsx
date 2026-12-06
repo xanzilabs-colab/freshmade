@@ -90,7 +90,7 @@ export function CheckoutForm() {
     }
   }
 
-  if (!cart.lines.length) return <section className="card p-8 text-center"><h2 className="text-xl font-bold">Your cart is empty</h2><Link className="btn btn-primary mt-4 w-full" href="/">Find local food</Link></section>;
+  if (!cart.lines.length) return <section className="card p-8 text-center"><h2 className="text-xl font-bold">Your cart is empty</h2><Link className="btn btn-primary mt-4 w-full" href="/order">Find local food</Link></section>;
   return (
     <><form onSubmit={submit} className="space-y-5">
       <fieldset className="card p-4"><legend className="px-1 font-bold">How would you like your order?</legend><div className="mt-3 grid grid-cols-2 gap-3">{(["delivery", "collection"] as const).map((value) => <button type="button" key={value} onClick={() => { setFulfilment(value); if (value === "delivery" && paymentMethod === "cash") setPaymentMethod("card"); }} className={`btn ${fulfilment === value ? "btn-primary" : "btn-secondary"}`}>{value === "delivery" ? "Delivery" : "Collection"}</button>)}</div></fieldset>

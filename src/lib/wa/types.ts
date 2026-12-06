@@ -4,7 +4,7 @@ export type WaOut =
   | { type: "buttons"; body: string; buttons: WaButton[]; footer?: string; headerImageUrl?: string }
   | { type: "list"; body: string; button: string; sections: { title: string; rows: { id: string; title: string; description?: string }[] }[] }
   | { type: "image"; url: string; caption?: string };
-export type WaIn = { messageId: string; from: string; conversationId?: string; timestamp: number; kind: "text" | "button" | "list" | "image" | "location" | "other"; text?: string; replyId?: string; mediaUrl?: string; mime?: string; caption?: string; location?: { lat: number; lng: number; address?: string } };
+export type WaIn = { messageId: string; from: string; conversationId?: string; timestamp: number; kind: "text" | "button" | "list" | "image" | "document" | "location" | "other"; text?: string; replyId?: string; mediaUrl?: string; mime?: string; caption?: string; location?: { lat: number; lng: number; address?: string } };
 export interface WaProvider {
   send(to: string, message: WaOut): Promise<{ id: string }>;
   sendTemplate(to: string, template: { name: string; lang: string; vars: string[] }): Promise<{ id: string }>;

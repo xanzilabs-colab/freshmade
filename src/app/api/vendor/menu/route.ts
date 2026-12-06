@@ -6,6 +6,7 @@ import { catalogImageUrl } from "@/lib/catalog-images";
 
 const Update = z.object({
   productId: z.string().uuid(),
+  menu_category: z.string().trim().min(1).max(40).optional(),
   is_available: z.boolean().optional(),
   track_stock: z.boolean().optional(),
   stock_count: z.number().int().min(0).max(10000).nullable().optional(),
@@ -14,6 +15,7 @@ const Update = z.object({
 const Create = z.object({
   name: z.string().trim().min(2).max(80),
   description: z.string().trim().max(500).default(""),
+  menuCategory: z.string().trim().min(1).max(40).default("Other"),
   priceCents: z.number().int().min(1).max(1_000_000),
   trackStock: z.boolean().default(false),
   stockCount: z.number().int().min(0).max(10000).nullable().default(null),
@@ -23,7 +25,7 @@ const Create = z.object({
 export async function GET() {
   try {
     const { vendor } = await requireVendor();
-    const { data, error } = await supabaseAdmin().from("products").select("id,name,description,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,product_images(path,sort_order)").eq("vendor_id", vendor.id).is("deleted_at", null).order("sort_order");
+    const { data, error } = await supabaseAdmin().from("products").select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,product_images(path,sort_order)").eq("vendor_id", vendor.id).is("deleted_at", null).order("sort_order");
     if (error) throw error;
     const admin = supabaseAdmin();
     return Response.json({ products: (data ?? []).map((product) => ({
@@ -44,6 +46,7 @@ export async function POST(request: Request) {
       vendor_id: vendor.id,
       name: input.name,
       description: input.description || null,
+      menu_category: input.menuCategory,
       price_cents: input.priceCents,
       track_stock: input.trackStock,
       stock_count: input.trackStock ? input.stockCount : null,
@@ -59,7 +62,7 @@ export async function PATCH(request: Request) {
     const { vendor } = await requireVendor();
     const input = Update.parse(await request.json());
     const patch: Record<string, unknown> = {};
-    for (const key of ["is_available", "track_stock", "stock_count", "ready_now"] as const) {
+    for (const key of ["menu_category", "is_available", "track_stock", "stock_count", "ready_now"] as const) {
       if (input[key] !== undefined) patch[key] = input[key];
     }
     if (!Object.keys(patch).length) throw new HttpError(400, "No changes supplied.");

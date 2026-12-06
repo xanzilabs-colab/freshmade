@@ -11,6 +11,7 @@ type Product = {
   id: string;
   name: string;
   description: string | null;
+  menu_category: string;
   price_cents: number;
   is_available: boolean;
   track_stock: boolean;
@@ -35,6 +36,7 @@ export function CustomerItemDetail({ vendor, product, isOpen }: { vendor: Vendor
     {product.images[0] ? <Image src={product.images[0]} alt={product.name} width={480} height={256} unoptimized className="h-64 w-full rounded-2xl object-cover" /> : <div className="grid h-64 place-items-center rounded-2xl bg-[var(--primary-50)] text-6xl" aria-hidden>🍲</div>}
     <h1 className="mt-5 text-2xl font-black">{product.name}</h1>
     <div className="mt-2 flex flex-wrap gap-2">
+      <span className="rounded-full bg-[var(--primary-50)] px-3 py-1 text-sm font-semibold text-[var(--primary-800)]">{product.menu_category}</span>
       {product.ready_now && <span className="rounded-full bg-[var(--success-bg)] px-3 py-1 text-sm font-semibold text-[var(--success)]">Ready now</span>}
       {soldOut ? <span className="rounded-full bg-[var(--danger-bg)] px-3 py-1 text-sm font-semibold text-[var(--danger)]">Sold out</span> : product.track_stock && (product.stock_count ?? 0) <= 5 && <span className="rounded-full bg-[var(--warn-bg)] px-3 py-1 text-sm font-semibold text-[var(--warn)]">Only {product.stock_count} left</span>}
     </div>

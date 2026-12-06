@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     ids = nearbyIds;
   }
   let query = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,categories(name,emoji),products!inner(id,name,price_cents,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,categories(name,emoji),products!inner(id,name,price_cents,product_images(path,sort_order))")
     .eq("status", "active")
     .eq("is_checked_in", true)
     .eq("products.is_available", true)
@@ -35,7 +35,8 @@ export async function GET(request: Request) {
   if (ids) query = query.in("id", ids);
   const { data, error } = await query;
   if (error) return Response.json({ error: "Could not load vendors." }, { status: 500 });
-  let visibleRows = data ?? [];
+  const now = Date.now();
+  let visibleRows = (data ?? []).filter((vendor) => !vendor.compliance_documents_due_at || Date.parse(vendor.compliance_documents_due_at) > now);
   if (!ids) {
     const statuses = await Promise.all(visibleRows.map((vendor) => admin.rpc("vendor_is_open_now", { p_vendor: vendor.id })));
     if (statuses.some((status) => status.error)) return Response.json({ error: "Could not load vendor availability." }, { status: 500 });

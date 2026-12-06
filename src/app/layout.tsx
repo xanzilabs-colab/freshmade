@@ -5,8 +5,8 @@ import "leaflet/dist/leaflet.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Freshamade | Local food, made nearby",
-  description: "Order fresh food from local Lebowakgomo businesses.",
+  title: "Freshamade | Good food, made close to home",
+  description: "Discover local cooks, bakers, and growers around Lebowakgomo. Order for delivery or collection.",
   manifest: "/manifest.webmanifest",
   applicationName: "Freshamade",
 };

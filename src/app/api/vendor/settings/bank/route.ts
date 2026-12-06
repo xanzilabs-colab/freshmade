@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireVendor } from "@/lib/auth";
 import { decryptBankAccount, encryptBankAccount } from "@/lib/crypto";
 import { toResponse } from "@/lib/errors";
+import { signedVendorPrivateDocument } from "@/lib/vendor-private-documents";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const Bank = z.object({
@@ -14,10 +15,11 @@ const Bank = z.object({
 export async function GET() {
   try {
     const { vendor } = await requireVendor();
-    const { data, error } = await supabaseAdmin().from("vendor_private").select("bank_name,account_holder,account_number_enc,branch_code").eq("vendor_id", vendor.id).maybeSingle();
+    const { data, error } = await supabaseAdmin().from("vendor_private").select("bank_name,account_holder,account_number_enc,branch_code,bank_proof_path").eq("vendor_id", vendor.id).maybeSingle();
     if (error) throw error;
     const accountNumber = data?.account_number_enc ? decryptBankAccount(data.account_number_enc) : null;
-    return Response.json({ bank: data ? { bankName: data.bank_name, accountHolder: data.account_holder, branchCode: data.branch_code, accountLast4: accountNumber?.slice(-4) ?? null } : null });
+    const bankProofUrl = await signedVendorPrivateDocument(data?.bank_proof_path ?? null);
+    return Response.json({ bank: data ? { bankName: data.bank_name, accountHolder: data.account_holder, branchCode: data.branch_code, accountLast4: accountNumber?.slice(-4) ?? null, bankProofOnFile: Boolean(data.bank_proof_path), bankProofUrl } : null }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return toResponse(error); }
 }
 

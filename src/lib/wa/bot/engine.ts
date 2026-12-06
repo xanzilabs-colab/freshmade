@@ -9,6 +9,8 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { WaIn, WaOut } from "../types";
 import { zernioProvider } from "../zernio";
 import { vendorAccept, transitionOrder } from "@/lib/orders";
+import { replaceVendorPrivateDocument } from "@/lib/vendor-private-documents";
+import { HttpError } from "@/lib/errors";
 
 type Session = { phone_e164: string; state: string; ctx: Record<string, unknown>; vendor_id: string | null };
 type Reply = (message: WaOut) => Promise<void>;
@@ -69,6 +71,33 @@ async function addItemPhoto(session: Session, input: WaIn, reply: Reply) {
     return reply({ type: "buttons", body: `Item: ${parsed.name}\nPrice: R${(parsed.priceCents / 100).toFixed(2)}\nSave this item?`, headerImageUrl: data.publicUrl, buttons: [{ id: "ob:item:save", title: "Save item" }, { id: "ob:item:edit", title: "Edit details" }] });
   }
   return reply({ type: "text", body: `What is this item called?${hint}` });
+}
+
+async function saveOnboardingDocument(session: Session, input: WaIn, kind: "id_document" | "selfie", reply: Reply) {
+  const acceptedKind = kind === "selfie" ? input.kind === "image" : input.kind === "image" || input.kind === "document";
+  if (!acceptedKind) {
+    const prompt = kind === "selfie" ? "Send a clear front-facing selfie as an image." : "Send your ID as a PDF or image.";
+    return reply({ type: "text", body: `${prompt} You can also choose “Upload later”.${hint}` });
+  }
+  try {
+    const { buffer, mime } = await zernioProvider.downloadMedia(input);
+    await replaceVendorPrivateDocument(session.vendor_id!, kind, buffer, mime);
+  } catch (error) {
+    if (error instanceof HttpError) return reply({ type: "text", body: `${error.message} Please try again or choose “Upload later”.${hint}` });
+    if (error instanceof Error && error.message === "Zernio media file exceeds the 8 MB limit.") {
+      return reply({ type: "text", body: `That file is larger than 8 MB. Please send a smaller file or choose “Upload later”.${hint}` });
+    }
+    throw error;
+  }
+  return true;
+}
+
+async function finishOnboarding(session: Session, reply: Reply) {
+  const { data: vendor, error } = await supabaseAdmin().from("vendors").select("business_name,whatsapp_e164").eq("id", session.vendor_id).single();
+  if (error) throw error;
+  const link = await createClaimLink(session.vendor_id!, vendor.whatsapp_e164);
+  await setState(session, "idle", {});
+  return reply({ type: "text", body: `Your business profile is saved. Claim it with this private link (valid for 24 hours):\n${link}\n\nThen use your vendor app to upload any documents you skipped, add bank details and proof of account, confirm your location, and submit for approval. Your shop cannot become active until your ID, front-facing selfie, and proof of account are on file. Type *menu* for vendor commands.` });
 }
 
 async function handleOnboarding(input: WaIn, session: Session, reply: Reply) {
@@ -173,11 +202,24 @@ async function handleOnboarding(input: WaIn, session: Session, reply: Reply) {
         const { error } = await admin.from("vendors").update({ email }).eq("id", session.vendor_id);
         if (error) throw error;
       }
-      const { data: vendor, error } = await admin.from("vendors").select("business_name,whatsapp_e164").eq("id", session.vendor_id).single();
-      if (error) throw error;
-      const link = await createClaimLink(session.vendor_id!, vendor.whatsapp_e164);
-      await setState(session, "idle", {});
-      return reply({ type: "text", body: `Your business profile is saved. Claim it with this private link (valid for 24 hours):\n${link}\n\nThen confirm your exact location and submit your profile for approval. Type *menu* for vendor commands.` });
+      await setState(session, "ob_id_document");
+      return reply(buttons("Upload your government ID as a PDF or JPEG, PNG, or WebP image. It is stored privately for vendor verification. You may upload it later in your vendor app.", [{ id: "ob:id:skip", title: "Upload later" }]));
+    }
+    case "ob_id_document": {
+      if (id === "ob:id:skip") {
+        await setState(session, "ob_selfie");
+        return reply(buttons("Please send a clear, front-facing selfie as an image. You may upload it later in your vendor app.", [{ id: "ob:selfie:skip", title: "Upload later" }]));
+      }
+      const saved = await saveOnboardingDocument(session, input, "id_document", reply);
+      if (saved !== true) return;
+      await setState(session, "ob_selfie");
+      return reply(buttons("ID saved privately. Now send a clear, front-facing selfie as an image. You may upload it later in your vendor app.", [{ id: "ob:selfie:skip", title: "Upload later" }]));
+    }
+    case "ob_selfie": {
+      if (id === "ob:selfie:skip") return finishOnboarding(session, reply);
+      const saved = await saveOnboardingDocument(session, input, "selfie", reply);
+      if (saved !== true) return;
+      return finishOnboarding(session, reply);
     }
   }
   return reply({ type: "text", body: `Let's continue your Freshamade setup. Type *restart* to start again or *exit* to stop.${hint}` });
@@ -244,7 +286,8 @@ async function linkCustomer(input: WaIn, code: string, reply: Reply) {
 
 async function processInbound(input: WaIn) {
   const admin = supabaseAdmin();
-  const { error: insertError } = await admin.from("wa_messages").insert({ direction: "in", phone_e164: input.from, provider_message_id: input.messageId, type: input.kind, body: input });
+  const loggedInput = input.mediaUrl ? { ...input, mediaUrl: undefined } : input;
+  const { error: insertError } = await admin.from("wa_messages").insert({ direction: "in", phone_e164: input.from, provider_message_id: input.messageId, type: input.kind, body: loggedInput });
   if (insertError?.code === "23505") return;
   if (insertError) throw insertError;
   const { error: contactError } = await admin.from("wa_contacts").upsert({ phone_e164: input.from, last_inbound_at: new Date(input.timestamp * 1000).toISOString(), ...(input.conversationId ? { conversation_id: input.conversationId } : {}) }, { onConflict: "phone_e164" });
@@ -258,10 +301,13 @@ async function processInbound(input: WaIn) {
     await admin.from("wa_sessions").upsert({ phone_e164: input.from, state: "idle", ctx: {} }, { onConflict: "phone_e164" });
     return reply({ type: "text", body: "Okay, stopped. Message us any time to continue." });
   }
-  const { data: vendor, error: vendorError } = await admin.from("vendors").select("id,status,is_checked_in,business_name").eq("whatsapp_e164", input.from).maybeSingle();
+  const { data: vendor, error: vendorError } = await admin.from("vendors").select("id,status,is_checked_in,business_name,compliance_documents_due_at").eq("whatsapp_e164", input.from).maybeSingle();
   if (vendorError) throw vendorError;
   if (command === "open" || command === "closed") {
     if (!vendor || (command === "open" && vendor.status !== "active")) return reply({ type: "text", body: "Your shop must be approved before you can open it." });
+    if (command === "open" && vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now()) {
+      return reply({ type: "text", body: "Your verification documents are overdue. Upload your ID, front-facing selfie, and proof of account in the vendor app before opening your shop." });
+    }
     const isOpen = command === "open";
     const { error } = await admin.from("vendors").update({ is_checked_in: isOpen, checked_in_at: isOpen ? new Date().toISOString() : null }).eq("id", vendor.id);
     if (error) throw error;
