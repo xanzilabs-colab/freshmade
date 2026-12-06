@@ -17,7 +17,7 @@ In production, point the optional `VENDOR_APP_HOST`, `DRIVER_APP_HOST`, and `ADM
 1. Use Node.js 20 or newer. Install packages with `npm ci`.
 2. Copy `.env.example` to `.env.local` and fill in the required Supabase and app values.
 3. Create a Supabase project. Apply the numbered SQL files in `supabase/migrations/` in order using the Supabase SQL editor. Enable the required database extensions as described in the migration comments. The cron job in `0007_cron.sql` is optional; add the named Vault secrets before applying it if scheduled cleanup is needed. Migrations `0015_customer_addresses.sql` and `0016_payment_failure.sql` are required for customer address management and mock payment failure handling.
-4. Configure Supabase Auth redirect URLs for your local and production app URLs. Enable Google under **Auth → Providers** if Google sign-in is wanted.
+4. In Supabase **Authentication → Sign In / Providers**, enable **Allow anonymous sign-ins** for guest ordering. Configure Auth redirect URLs for local and production app URLs; enable Google if Google sign-in is wanted.
 5. Run `npm run seed:staff` after setting the admin and driver values in `.env.local`.
 6. Start the app using `npm run dev`, then open `http://localhost:3000`.
 
@@ -38,6 +38,16 @@ Delivery quotes use driving distances from the public OSRM demo service and the 
 ## Demo marketplace listings
 
 Set `DEMO_VENDORS=true` to include the 10 seeded sample shops (two each for Hot Plates, Fresh Bakes, Kotas, Garden Fresh, and Drinks & Snacks) in marketplace discovery and storefronts. Set it to `false` to hide sample shops and their products; it defaults to `false` when unset. Apply `0018_demo_vendors.sql` after the earlier migrations. Demo logos and menu/cover artwork are local SVG assets under `public/demo/`, not external image links. All sample shop locations and phone values are fictional; confirm real vendor details and locations before launch.
+
+### Authenticated vendor demo
+
+Apply `0019_vendor_demo_workspace.sql` after `0018_demo_vendors.sql`. It prepares Mma's Home Kitchen as the editable vendor-portal demo; its 28 fictional completed orders are seeded automatically when the shop is claimed. They use the `demo` payment provider and create no wallet ledger entries or withdrawable balance.
+
+To claim it with a phone number you control, set `NEXT_PUBLIC_APP_URL` to the deployed app URL and `DEMO_VENDOR_PHONE` to your South African number in your private `.env.local`, with the production Supabase URL and service-role key configured. Run `npm run vendor:demo:claim-link`, then open the one-time link it prints within 24 hours. The claim signs you in; your authenticated workspace URL is `/vendor/demo/18000000-0000-4000-8000-000000000001`. The vendor ID is not an access credential: only the account that claims the shop can open and edit the workspace. Menu edits persist in Supabase.
+
+### Authenticated demo driver
+
+Apply `0020_demo_driver_workspace.sql` after `0019_vendor_demo_workspace.sql` and before deploying this code. Set `DEMO_DRIVER_EMAIL`, a private `DEMO_DRIVER_PASSWORD` of at least 12 characters, and optionally `DEMO_DRIVER_NAME` / `DEMO_DRIVER_VEHICLE` in `.env.local`. With the Supabase URL and service-role key configured, run `npm run seed:demo-driver`; sign in at `/driver/login` with those credentials. It seeds a current delivery, an inbound delivery to claim, 14 completed deliveries, and fictional pending/available earnings. Demo jobs are isolated from real driver offers, notifications, GPS collection, and withdrawable payouts.
 
 ## Payments and production
 

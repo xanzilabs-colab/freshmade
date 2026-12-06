@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CustomerSession, useCart } from "./cart-store";
+import { useCart } from "./cart-store";
 
 export function CheckoutForm() {
   const cart = useCart();
@@ -92,7 +92,7 @@ export function CheckoutForm() {
 
   if (!cart.lines.length) return <section className="card p-8 text-center"><h2 className="text-xl font-bold">Your cart is empty</h2><Link className="btn btn-primary mt-4 w-full" href="/">Find local food</Link></section>;
   return (
-    <><CustomerSession /><form onSubmit={submit} className="space-y-5">
+    <><form onSubmit={submit} className="space-y-5">
       <fieldset className="card p-4"><legend className="px-1 font-bold">How would you like your order?</legend><div className="mt-3 grid grid-cols-2 gap-3">{(["delivery", "collection"] as const).map((value) => <button type="button" key={value} onClick={() => { setFulfilment(value); if (value === "delivery" && paymentMethod === "cash") setPaymentMethod("card"); }} className={`btn ${fulfilment === value ? "btn-primary" : "btn-secondary"}`}>{value === "delivery" ? "Delivery" : "Collection"}</button>)}</div></fieldset>
       <fieldset className="card space-y-3 p-4"><legend className="px-1 font-bold">Your details</legend><label className="block text-sm font-semibold">Name<input required minLength={2} maxLength={60} className="field mt-1" value={contactName} onChange={(event) => setContactName(event.target.value)} autoComplete="name" /></label><label className="block text-sm font-semibold">WhatsApp number<input required className="field mt-1" value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} placeholder="082 123 4567" inputMode="tel" autoComplete="tel" /></label></fieldset>
       {fulfilment === "delivery" && <fieldset className="card space-y-3 p-4"><legend className="px-1 font-bold">Delivery address</legend><p className="text-sm text-[var(--text-2)]">Your current location is used to calculate delivery distance.</p><label className="block text-sm font-semibold">Gate, landmark or directions<input required maxLength={200} className="field mt-1" value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="e.g. Blue gate opposite the clinic" /></label><label className="block text-sm font-semibold">Extra note (optional)<textarea className="field mt-1" value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} rows={2} /></label></fieldset>}

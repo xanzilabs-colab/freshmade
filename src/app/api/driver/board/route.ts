@@ -8,11 +8,17 @@ export async function GET() {
   try {
     const user = await requireRole("driver");
     const admin = supabaseAdmin();
+    const { data: driverProfile, error: profileError } = await admin.from("driver_profiles")
+      .select("is_demo").eq("user_id", user.id).single();
+    if (profileError) throw profileError;
+    const isDemo = driverProfile.is_demo;
+    let availableQuery = admin.from("orders").select("id,number,status,fulfilment,total_cents,delivery_fee_cents,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity)")
+      .is("driver_id", null).eq("is_demo", isDemo).eq("fulfilment", "delivery").in("status", ["preparing", "ready"]).order("ready_eta", { ascending: true }).limit(50);
+    if (isDemo) availableQuery = availableQuery.eq("customer_id", user.id);
     const [{ data: board, error }, { data: active, error: activeError }] = await Promise.all([
-      admin.from("orders").select("id,number,status,fulfilment,total_cents,delivery_fee_cents,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity)")
-        .is("driver_id", null).eq("fulfilment", "delivery").in("status", ["preparing", "ready"]).order("ready_eta", { ascending: true }).limit(50),
+      availableQuery,
       admin.from("orders").select("id,number,status,fulfilment,total_cents,ready_eta,vendor_id,group_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity),checkout_groups(contact_name,contact_phone_e164,delivery_landmark,delivery_note)")
-        .eq("driver_id", user.id).in("status", ["preparing", "ready", "picked_up", "out_for_delivery"]).order("driver_claimed_at", { ascending: true }),
+        .eq("driver_id", user.id).eq("is_demo", isDemo).in("status", ["preparing", "ready", "picked_up", "out_for_delivery"]).order("driver_claimed_at", { ascending: true }),
     ]);
     if (error) throw error;
     if (activeError) throw activeError;
@@ -25,16 +31,28 @@ export async function GET() {
       : { data: [], error: null };
     if (dropoffError) throw dropoffError;
     const activeIds = (active ?? []).filter((order) => ["ready", "picked_up", "out_for_delivery"].includes(order.status)).map((order) => order.id);
-    const { data: pickupPins, error: pickupPinError } = activeIds.length
-      ? await admin.from("order_pins").select("order_id,pin").eq("kind", "pickup").in("order_id", activeIds)
-      : { data: [], error: null };
+    const [{ data: pickupPins, error: pickupPinError }, { data: deliveryPins, error: deliveryPinError }] = activeIds.length
+      ? await Promise.all([
+        admin.from("order_pins").select("order_id,pin").eq("kind", "pickup").in("order_id", activeIds),
+        isDemo ? admin.from("order_pins").select("order_id,pin").eq("kind", "customer").in("order_id", activeIds) : Promise.resolve({ data: [], error: null }),
+      ])
+      : [{ data: [], error: null }, { data: [], error: null }];
     if (pickupPinError) throw pickupPinError;
+    if (deliveryPinError) throw deliveryPinError;
     const byVendor = new Map((pins ?? []).map((pin) => [pin.vendor_id, pin]));
     const byGroup = new Map((dropoffs ?? []).map((dropoff) => [dropoff.group_id, dropoff]));
     const byPickupPin = new Map((pickupPins ?? []).map((pin) => [pin.order_id, pin.pin]));
+    const byDeliveryPin = new Map((deliveryPins ?? []).map((pin) => [pin.order_id, pin.pin]));
     return Response.json({
+      isDemo,
       board: (board ?? []).map((order) => ({ ...order, pickup: byVendor.get(order.vendor_id) ?? null })),
-      active: (active ?? []).map((order) => ({ ...order, pickup: byVendor.get(order.vendor_id) ?? null, dropoff: byGroup.get(order.group_id) ?? null, pickupPin: byPickupPin.get(order.id) ?? null })),
+      active: (active ?? []).map((order) => ({
+        ...order,
+        pickup: byVendor.get(order.vendor_id) ?? null,
+        dropoff: byGroup.get(order.group_id) ?? null,
+        pickupPin: byPickupPin.get(order.id) ?? null,
+        demoDeliveryPin: isDemo ? byDeliveryPin.get(order.id) ?? null : null,
+      })),
     });
   } catch (error) { return toResponse(error); }
 }
@@ -44,12 +62,28 @@ export async function POST(request: Request) {
     const user = await requireRole("driver");
     const { orderId } = Claim.parse(await request.json());
     const admin = supabaseAdmin();
-    const { data: order, error } = await admin.from("orders").update({ driver_id: user.id, driver_claimed_at: new Date().toISOString() })
-      .eq("id", orderId).is("driver_id", null).eq("fulfilment", "delivery").in("status", ["preparing", "ready"]).select("id,status").maybeSingle();
+    const { data: driverProfile, error: profileError } = await admin.from("driver_profiles")
+      .select("is_demo").eq("user_id", user.id).single();
+    if (profileError) throw profileError;
+    const isDemo = driverProfile.is_demo;
+    let claimQuery = admin.from("orders").update({ driver_id: user.id, driver_claimed_at: new Date().toISOString() })
+      .eq("id", orderId).eq("is_demo", isDemo).is("driver_id", null).eq("fulfilment", "delivery").in("status", ["preparing", "ready"]);
+    if (isDemo) claimQuery = claimQuery.eq("customer_id", user.id);
+    const { data: order, error } = await claimQuery.select("id,status").maybeSingle();
     if (error) throw error;
     if (!order) throw new HttpError(409, "Another rider has already claimed this order. Refresh the board.");
     const { error: eventError } = await admin.from("order_events").insert({ order_id: orderId, actor_id: user.id, actor_role: "driver", from_status: order.status, to_status: order.status, note: "claimed" });
     if (eventError) throw eventError;
+    if (isDemo) {
+      const { error: walletError } = await admin.from("driver_demo_wallet_entries").upsert({
+        driver_id: user.id,
+        order_id: orderId,
+        amount_cents: 2000,
+        status: "pending",
+        memo: "Fictional demo delivery estimate; not withdrawable.",
+      }, { onConflict: "driver_id,order_id", ignoreDuplicates: true });
+      if (walletError) throw walletError;
+    }
     return Response.json({ order });
   } catch (error) { return toResponse(error); }
 }

@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { customerSessionErrorMessage } from "@/lib/customer-session-error";
 
 export type CartLine = { productId: string; vendorId: string; vendorSlug: string; vendorName: string; name: string; priceCents: number; qty: number };
 type CartContextValue = { lines: CartLine[]; add: (line: Omit<CartLine, "qty">) => void; setQty: (productId: string, qty: number) => void; clear: () => void };
@@ -33,6 +35,9 @@ export function useCart() {
 }
 
 export function CustomerSession() {
+  const [sessionError, setSessionError] = useState("");
+  const [dismissed, setDismissed] = useState(false);
+
   useEffect(() => {
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return;
     import("@/lib/supabase/browser").then(({ supabaseBrowser }) => {
@@ -46,10 +51,18 @@ export function CustomerSession() {
             if (signInError) throw signInError;
           }
         } catch (error) {
-          console.error("Could not start customer session.", error);
+          setSessionError(customerSessionErrorMessage(error));
         }
       })();
-    }).catch((error: unknown) => console.error("Could not start customer session.", error));
+    }).catch((error: unknown) => setSessionError(customerSessionErrorMessage(error)));
   }, []);
-  return null;
+
+  if (!sessionError || dismissed) return null;
+  return <aside role="alert" className="fixed inset-x-3 top-3 z-[100] mx-auto max-w-xl rounded-2xl border border-[var(--warn)] bg-[var(--warn-bg)] p-4 text-sm text-[var(--warn)] shadow-lg">
+    <p>{sessionError}</p>
+    <div className="mt-3 flex items-center gap-3">
+      <Link href="/account/sign-in" className="btn btn-secondary min-h-11 bg-white">Sign in</Link>
+      <button type="button" className="min-h-11 px-3 font-semibold underline" onClick={() => setDismissed(true)}>Dismiss</button>
+    </div>
+  </aside>;
 }

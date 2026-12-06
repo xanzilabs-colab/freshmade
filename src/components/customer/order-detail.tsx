@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { zar } from "@/lib/money";
-import { CustomerSession } from "./cart-store";
 import { PushSubscribe } from "./push-subscribe";
 
 type Details = {
@@ -41,7 +40,7 @@ export function OrderDetail({ id }: { id: string }) {
   const active = ["pending_payment", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"].includes(order.status);
   const pinTitle = order.fulfilment === "collection" ? "Show this collection code to the vendor" : "Give this code to your rider only when your food arrives";
   return (
-    <><CustomerSession /><main className="mx-auto min-h-screen max-w-xl px-4 pb-40">
+    <><main className="mx-auto min-h-screen max-w-xl px-4 pb-40">
       <header className="flex h-14 items-center border-b border-[var(--line)]"><Link className="font-bold text-[var(--primary-700)]" href="/orders">← Your orders</Link></header>
       <div className="my-6 rounded-3xl bg-[var(--primary-900)] p-6 text-white"><p className="text-sm opacity-80">Order #{order.number}</p><h1 className="mt-2 text-2xl font-black">{order.status === "out_for_delivery" ? "On the way" : order.status.replaceAll("_", " ")}</h1><p className="mt-2">{order.vendors?.business_name}</p></div>
       {["ready", "picked_up", "out_for_delivery"].includes(order.status) && data.pin && <section className="rounded-2xl border-2 border-[var(--primary-600)] bg-[var(--primary-50)] p-4 text-center"><p className="text-sm font-bold text-[var(--primary-900)]">{pinTitle}</p><p className="mt-1 font-mono text-4xl font-black tracking-[.15em] text-[var(--primary-900)]">{data.pin.slice(0, 3)} {data.pin.slice(3)}</p></section>}

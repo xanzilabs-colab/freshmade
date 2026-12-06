@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { catalogImageUrl } from "@/lib/catalog-images";
 
 const Update = z.object({
   productId: z.string().uuid(),
@@ -29,7 +30,7 @@ export async function GET() {
       ...product,
       product_images: product.product_images.map((image) => ({
         ...image,
-        url: admin.storage.from("product-images").getPublicUrl(image.path).data.publicUrl,
+        url: catalogImageUrl(image.path, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl),
       })).sort((a, b) => a.sort_order - b.sort_order),
     })) });
   } catch (error) { return toResponse(error); }

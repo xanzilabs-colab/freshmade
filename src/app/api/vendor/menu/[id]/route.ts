@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { catalogImageUrl } from "@/lib/catalog-images";
 
 const Id = z.string().uuid();
 const Update = z.object({
@@ -25,7 +26,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     if (error || !data) throw new HttpError(404, "Menu item not found.");
     const images = (data.product_images ?? []).map((image) => ({
       ...image,
-      url: supabaseAdmin().storage.from("product-images").getPublicUrl(image.path).data.publicUrl,
+      url: catalogImageUrl(image.path, (path) => supabaseAdmin().storage.from("product-images").getPublicUrl(path).data.publicUrl),
     })).sort((a, b) => a.sort_order - b.sort_order);
     return Response.json({ product: { ...data, product_images: images } });
   } catch (error) { return toResponse(error); }

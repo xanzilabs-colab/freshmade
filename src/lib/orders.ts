@@ -40,6 +40,12 @@ export async function transitionOrder(input: { orderId: string; to: OrderStatus;
   if (input.actor.role === "vendor" && current.vendor_id !== input.actor.vendorId) throw new HttpError(403, "This is not your order.");
   if (input.actor.role === "customer" && current.customer_id !== input.actor.userId) throw new HttpError(403, "This is not your order.");
   if (input.actor.role === "driver" && current.driver_id !== input.actor.userId) throw new HttpError(403, "Claim this delivery first.");
+  if (input.actor.role === "driver") {
+    const { data: driver, error: driverError } = await admin.from("driver_profiles")
+      .select("is_demo").eq("user_id", input.actor.userId).single();
+    if (driverError) throw driverError;
+    if (driver.is_demo !== current.is_demo) throw new HttpError(403, "This delivery is not available in your driver workspace.");
+  }
   if (input.to === "picked_up" && current.fulfilment !== "delivery") throw new HttpError(409, "This is not a delivery order.");
   if (input.to === "collected" && current.fulfilment !== "collection") throw new HttpError(409, "This is not a collection order.");
   if (input.to === "delivered" && input.actor.role === "driver") {
@@ -106,7 +112,12 @@ export async function transitionOrder(input: { orderId: string; to: OrderStatus;
       .eq("order_id", current.id).eq("type", "sale").is("available_at", null);
     if (error) throw error;
   }
-  await notifyOrderEvent(current.id, input.to);
+  if (input.to === "delivered" && input.actor.role === "driver" && current.is_demo) {
+    const { error } = await admin.from("driver_demo_wallet_entries").update({ status: "available", memo: "Fictional demo delivery completed; not withdrawable." })
+      .eq("driver_id", input.actor.userId).eq("order_id", current.id).eq("status", "pending");
+    if (error) throw error;
+  }
+  if (!current.is_demo) await notifyOrderEvent(current.id, input.to);
   return updated;
 }
 

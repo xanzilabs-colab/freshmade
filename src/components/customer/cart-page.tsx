@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { zar } from "@/lib/money";
-import { CustomerSession, useCart } from "./cart-store";
+import { useCart } from "./cart-store";
 
 type Quote = { subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number };
 
@@ -78,7 +78,7 @@ export function CartPage() {
   }, [lines]);
 
   return (
-    <><CustomerSession /><main className="mx-auto min-h-screen max-w-xl px-4 pb-40">
+    <><main className="mx-auto min-h-screen max-w-xl px-4 pb-40">
       <header className="flex h-14 items-center border-b border-[var(--line)]"><Link className="font-bold text-[var(--primary-700)]" href="/">← Keep shopping</Link></header>
       <h1 className="my-6 text-3xl font-black">Your cart</h1>
       {!lines.length ? <section className="card p-8 text-center"><div className="text-5xl">🛍️</div><h2 className="mt-4 text-xl font-bold">Your cart is waiting</h2><p className="mt-2 text-sm text-[var(--text-2)]">Add something delicious from a local shop.</p><Link className="btn btn-primary mt-5 w-full" href="/">Browse local food</Link></section> : <>

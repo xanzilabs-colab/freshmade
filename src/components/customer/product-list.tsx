@@ -3,14 +3,13 @@
 import Link from "next/link";
 import Image from "next/image";
 import { zar } from "@/lib/money";
-import { CustomerSession, useCart } from "./cart-store";
+import { useCart } from "./cart-store";
 
 type Product = { id: string; name: string; description: string | null; price_cents: number; ready_now: boolean; is_available: boolean; track_stock: boolean; stock_count: number | null; image: string | null };
 export function ProductList({ vendor, products, isOpen }: { vendor: { id: string; slug: string; business_name: string }; products: Product[]; isOpen: boolean }) {
   const cart = useCart();
   return (
     <>
-      <CustomerSession />
       {products.length ? <div className="grid gap-3 sm:grid-cols-2">{products.map((product) => (
         <article className="card p-4" key={product.id}>
           <div className="flex items-start justify-between gap-3"><div><Link href={`/v/${vendor.slug}/i/${product.id}`} className="font-bold">{product.name}</Link><p className="mt-1 text-sm text-[var(--text-2)]">{product.description}</p></div>{product.image && <Link href={`/v/${vendor.slug}/i/${product.id}`}><Image src={product.image} alt="" width={80} height={80} unoptimized className="h-20 w-20 rounded-xl object-cover" /></Link>}<strong className="whitespace-nowrap">{zar(product.price_cents)}</strong></div>

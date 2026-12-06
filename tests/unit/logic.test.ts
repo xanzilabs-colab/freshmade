@@ -6,6 +6,7 @@ import { canTransition } from "@/lib/order-transitions";
 import { priceLines, type Promo } from "@/lib/pricing";
 import { parseItemCaption, parsePrice } from "@/lib/wa/bot/parse";
 import { demoVendorsEnabled } from "@/lib/env";
+import { customerSessionErrorMessage } from "@/lib/customer-session-error";
 import { drivingDistances } from "@/lib/routing";
 
 vi.mock("server-only", () => ({}));
@@ -16,6 +17,16 @@ describe("demo vendor visibility setting", () => {
     expect(demoVendorsEnabled("true")).toBe(true);
     expect(demoVendorsEnabled("false")).toBe(false);
     expect(demoVendorsEnabled(undefined)).toBe(false);
+  });
+});
+
+describe("customer session failures", () => {
+  it("explains how to restore guest ordering when anonymous sign-in is disabled", () => {
+    expect(customerSessionErrorMessage(new Error("Anonymous sign-ins are disabled"))).toContain("Enable Anonymous Sign-Ins");
+  });
+
+  it("provides an actionable fallback for other session failures", () => {
+    expect(customerSessionErrorMessage(new Error("Network error"))).toContain("sign in");
   });
 });
 

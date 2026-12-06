@@ -4,7 +4,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { zar } from "@/lib/money";
-import { CustomerSession } from "./cart-store";
 
 type Vendor = {
   id: string;
@@ -72,7 +71,7 @@ export function MarketHome() {
   }), [category, query, vendors]);
 
   return (
-    <><CustomerSession /><main className="mx-auto min-h-screen max-w-3xl px-4 pb-40">
+    <><main className="mx-auto min-h-screen max-w-3xl px-4 pb-40">
       <header className="sticky top-0 z-10 -mx-4 flex h-14 items-center justify-between border-b border-[var(--line)] bg-white/95 px-4 backdrop-blur">
         <Link href="/" className="flex items-center gap-2 font-extrabold tracking-tight text-[var(--primary-900)]">
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary-100)]">🌿</span>
