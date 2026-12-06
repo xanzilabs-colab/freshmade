@@ -35,6 +35,10 @@ The driver map uses OpenStreetMap raster tiles and displays customer drop-off lo
 
 Delivery quotes use driving distances from the public OSRM demo service and the distance bands in migration `0017_lebowakgomo_delivery_bands.sql`. The demo service is free and requires no API key, but has no availability guarantee and may withdraw access. For production reliability, run a permitted OSRM instance or select a hosted routing provider; routing failures are surfaced and never silently replaced with straight-line estimates.
 
+## Demo marketplace listings
+
+Set `DEMO_VENDORS=true` to include the 10 seeded sample shops (two each for Hot Plates, Fresh Bakes, Kotas, Garden Fresh, and Drinks & Snacks) in marketplace discovery and storefronts. Set it to `false` to hide sample shops and their products; it defaults to `false` when unset. Apply `0018_demo_vendors.sql` after the earlier migrations. Demo logos and menu/cover artwork are local SVG assets under `public/demo/`, not external image links. All sample shop locations and phone values are fictional; confirm real vendor details and locations before launch.
+
 ## Payments and production
 
 `PAYMENT_PROVIDER=mock` is only a development path. No real payment gateway has been integrated because its API documentation and credentials have not been supplied. Production checkout deliberately refuses the mock flow. Add and test the selected provider before accepting live payments.

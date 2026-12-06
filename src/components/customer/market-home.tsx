@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { zar } from "@/lib/money";
 import { CustomerSession } from "./cart-store";
@@ -11,14 +12,18 @@ type Vendor = {
   business_name: string;
   description: string | null;
   public_area_label: string | null;
+  logo: string | null;
+  cover: string | null;
+  is_demo: boolean;
   category: { name: string; emoji: string | null } | null;
   products: { id: string; name: string; price_cents: number; image: string | null }[];
 };
 
-const categories = ["All", "Hot Plates", "Fresh Bakes", "Garden Fresh", "Drinks & Snacks"];
+type Category = { slug: string; name: string; emoji: string | null };
 
 export function MarketHome() {
   const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [area, setArea] = useState("Lebowakgomo");
@@ -36,9 +41,10 @@ export function MarketHome() {
         }
         const result = await fetch(`/api/market?${params.toString()}`, { cache: "no-store" });
         if (!result.ok) throw new Error("Could not load local shops.");
-        const body = await result.json() as { vendors: Vendor[]; area?: string };
+        const body = await result.json() as { vendors: Vendor[]; categories?: Category[]; area?: string };
         if (active) {
           setVendors(body.vendors);
+          setCategories(body.categories ?? []);
           if (body.area) setArea(body.area);
         }
       } catch {
@@ -85,7 +91,7 @@ export function MarketHome() {
         </label>
       </section>
       <nav className="flex gap-2 overflow-x-auto pb-5" aria-label="Food categories">
-        {categories.map((name) => (
+        {["All", ...categories.map((item) => item.name)].map((name) => (
           <button key={name} onClick={() => setCategory(name)} className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold ${category === name ? "bg-[var(--primary-600)] text-white" : "border border-[var(--line)] bg-white"}`}>
             {name}
           </button>
@@ -97,13 +103,14 @@ export function MarketHome() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {visible.map((vendor) => (
             <Link href={`/v/${vendor.slug}`} key={vendor.id} className="card overflow-hidden transition hover:-translate-y-0.5">
-              <div className="grid h-36 place-items-center bg-gradient-to-br from-[var(--primary-100)] to-[var(--accent-100)] text-6xl">
-                {vendor.category?.emoji ?? "🍲"}
+              <div className="relative grid h-36 place-items-center overflow-hidden bg-gradient-to-br from-[var(--primary-100)] to-[var(--accent-100)] text-6xl">
+                {vendor.cover ? <Image src={vendor.cover} alt="" fill sizes="(max-width: 640px) 100vw, 33vw" unoptimized className="object-cover" /> : <span>{vendor.category?.emoji ?? "🍲"}</span>}
+                {vendor.logo && <Image src={vendor.logo} alt="" width={54} height={54} unoptimized className="absolute bottom-3 left-3 h-14 w-14 rounded-full border-2 border-white bg-white object-cover shadow-md" />}
               </div>
               <div className="p-4">
                 <div className="flex items-start justify-between gap-2">
                   <h2 className="text-lg font-extrabold">{vendor.business_name}</h2>
-                  <span className="rounded-full bg-[var(--success-bg)] px-2 py-1 text-xs font-bold text-[var(--success)]">Open</span>
+                  <span className="rounded-full bg-[var(--success-bg)] px-2 py-1 text-xs font-bold text-[var(--success)]">{vendor.is_demo ? "Open · demo" : "Open"}</span>
                 </div>
                 <p className="mt-1 text-sm text-[var(--text-2)]">{vendor.category?.name ?? vendor.public_area_label ?? "Local favourite"}</p>
                 <div className="mt-4 flex gap-2 overflow-hidden">

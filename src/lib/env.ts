@@ -3,6 +3,7 @@ import { z } from "zod";
 const schema = z.object({
   NEXT_PUBLIC_APP_URL: z.string().url(),
   NEXT_PUBLIC_APP_NAME: z.string().default("Freshamade"),
+  DEMO_VENDORS: z.enum(["true", "false"]).default("false"),
   CRON_SECRET: z.string().min(32),
   BANK_DETAILS_ENCRYPTION_KEY: z.string().min(1),
   NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
@@ -34,4 +35,8 @@ export function getEnv(): AppEnv {
 
 export function hasSupabaseEnv() {
   return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY && process.env.SUPABASE_SERVICE_ROLE_KEY);
+}
+
+export function demoVendorsEnabled(value = process.env.DEMO_VENDORS) {
+  return value === "true";
 }

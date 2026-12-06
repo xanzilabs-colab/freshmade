@@ -5,10 +5,19 @@ import { outboxRetry } from "@/lib/notification-retry";
 import { canTransition } from "@/lib/order-transitions";
 import { priceLines, type Promo } from "@/lib/pricing";
 import { parseItemCaption, parsePrice } from "@/lib/wa/bot/parse";
+import { demoVendorsEnabled } from "@/lib/env";
 import { drivingDistances } from "@/lib/routing";
 
 vi.mock("server-only", () => ({}));
 afterEach(() => vi.unstubAllGlobals());
+
+describe("demo vendor visibility setting", () => {
+  it("only enables demo vendors for the explicit true value", () => {
+    expect(demoVendorsEnabled("true")).toBe(true);
+    expect(demoVendorsEnabled("false")).toBe(false);
+    expect(demoVendorsEnabled(undefined)).toBe(false);
+  });
+});
 
 describe("notification outbox retries", () => {
   it("retries after one and five minutes, then fails on the third attempt", () => {

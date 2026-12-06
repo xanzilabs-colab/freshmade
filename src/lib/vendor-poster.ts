@@ -1,13 +1,15 @@
 import "server-only";
 import QRCode from "qrcode";
+import { demoVendorsEnabled } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export async function renderVendorPoster(slug: string, format: "portrait" | "landscape") {
   const { data: vendor, error } = await supabaseAdmin().from("vendors")
-    .select("business_name,slug,status,categories(name,emoji)")
+    .select("business_name,slug,status,is_demo,categories(name,emoji)")
     .eq("slug", slug).maybeSingle();
   if (error) throw error;
   if (!vendor || !["active", "pending_review", "draft"].includes(vendor.status)) return null;
+  if (vendor.is_demo && !demoVendorsEnabled()) return null;
 
   const base = process.env.NEXT_PUBLIC_APP_URL;
   if (!base) throw new Error("NEXT_PUBLIC_APP_URL is required to create a vendor poster.");
