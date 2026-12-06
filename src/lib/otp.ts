@@ -7,14 +7,14 @@ import { supabaseServer } from "./supabase/server";
 import { sendWa } from "./wa/send";
 
 type Purpose = "vendor" | "customer";
+type CodePurpose = Purpose | "vendor_signup";
 const hash = (phone: string, code: string) => {
   const secret = process.env.CRON_SECRET;
   if (!secret || secret.length < 32) throw new Error("CRON_SECRET must be configured before WhatsApp login can be used.");
   return createHash("sha256").update(`${phone}:${code}:${secret}`).digest("hex");
 };
-export async function sendLoginCode(inputPhone: string, purpose: Purpose) {
-  const phone = normalizePhone(inputPhone);
-  if (!phone) throw new HttpError(400, "Enter a valid South African number.");
+
+async function createCode(phone: string, purpose: CodePurpose) {
   const admin = supabaseAdmin();
   const since = new Date(Date.now() - 15 * 60_000).toISOString();
   const { count, error: countError } = await admin.from("login_codes").select("id", { count: "exact", head: true })
@@ -22,22 +22,33 @@ export async function sendLoginCode(inputPhone: string, purpose: Purpose) {
   if (countError) throw countError;
   if ((count ?? 0) >= 3) throw new HttpError(429, "Too many codes requested. Try again later.");
 
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const { error } = await admin.from("login_codes").insert({
+    phone_e164: phone,
+    purpose,
+    code_hash: hash(phone, code),
+    expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+  });
+  if (error) throw error;
+  await sendWa(phone, { type: "text", body: `Your Freshamade sign-in code is ${code}. It expires in 10 minutes. Never share it.` }, { name: "login_code", vars: [code] });
+}
+
+export async function sendLoginCode(inputPhone: string, purpose: Purpose) {
+  const phone = normalizePhone(inputPhone);
+  if (!phone) throw new HttpError(400, "Enter a valid South African number.");
+  const admin = supabaseAdmin();
   const identity = purpose === "vendor"
     ? await admin.from("vendors").select("id").eq("whatsapp_e164", phone).not("owner_id", "is", null).maybeSingle()
     : await admin.from("profiles").select("id").eq("phone_e164", phone).eq("phone_verified", true).maybeSingle();
   if (identity.error) throw identity.error;
-  const userExists = Boolean(identity.data);
-  if (userExists) {
-    const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-    const { error } = await admin.from("login_codes").insert({
-      phone_e164: phone,
-      purpose,
-      code_hash: hash(phone, code),
-      expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
-    });
-    if (error) throw error;
-    await sendWa(phone, { type: "text", body: `Your Freshamade sign-in code is ${code}. It expires in 10 minutes. Never share it.` }, { name: "login_code", vars: [code] });
-  }
+  if (identity.data) await createCode(phone, purpose);
+  return { phone };
+}
+
+export async function sendVendorSignupCode(inputPhone: string) {
+  const phone = normalizePhone(inputPhone);
+  if (!phone) throw new HttpError(400, "Enter a valid South African number.");
+  await createCode(phone, "vendor_signup");
   return { phone };
 }
 
@@ -45,7 +56,7 @@ export async function verifyVendorCode(inputPhone: string, inputCode: string) {
   return verifyLoginCode(inputPhone, inputCode, "vendor");
 }
 
-export async function verifyLoginCode(inputPhone: string, inputCode: string, purpose: Purpose) {
+async function readValidCode(inputPhone: string, inputCode: string, purpose: CodePurpose) {
   const phone = normalizePhone(inputPhone);
   const code = inputCode.replace(/\D/g, "");
   if (!phone || !/^\d{6}$/.test(code)) throw new HttpError(400, "Invalid or expired code.");
@@ -62,6 +73,24 @@ export async function verifyLoginCode(inputPhone: string, inputCode: string, pur
     if (updateError) throw updateError;
     throw new HttpError(400, "Invalid or expired code.");
   }
+  return { phone, admin, row };
+}
+
+async function consumeCode(admin: ReturnType<typeof supabaseAdmin>, id: string) {
+  const { data, error } = await admin.from("login_codes").update({ consumed_at: new Date().toISOString() })
+    .eq("id", id).is("consumed_at", null).select("id").maybeSingle();
+  if (error) throw error;
+  if (!data) throw new HttpError(400, "Invalid or expired code.");
+}
+
+export async function verifyVendorSignupCode(inputPhone: string, inputCode: string) {
+  const { phone, admin, row } = await readValidCode(inputPhone, inputCode, "vendor_signup");
+  await consumeCode(admin, row.id);
+  return { phone };
+}
+
+export async function verifyLoginCode(inputPhone: string, inputCode: string, purpose: Purpose) {
+  const { phone, admin, row } = await readValidCode(inputPhone, inputCode, purpose);
   let userId: string | null = null;
   if (purpose === "vendor") {
     const { data, error: identityError } = await admin.from("vendors").select("owner_id").eq("whatsapp_e164", phone).single();
@@ -87,7 +116,6 @@ export async function verifyLoginCode(inputPhone: string, inputCode: string, pur
   const supabase = await supabaseServer();
   const { error: signInError } = await supabase.auth.verifyOtp({ token_hash: link.properties.hashed_token, type: "magiclink" });
   if (signInError) throw new HttpError(500, "Could not sign in.");
-  const { error: consumeError } = await admin.from("login_codes").update({ consumed_at: new Date().toISOString() }).eq("id", row.id);
-  if (consumeError) throw consumeError;
+  await consumeCode(admin, row.id);
   return { phone };
 }

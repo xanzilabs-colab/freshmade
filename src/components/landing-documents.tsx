@@ -382,7 +382,9 @@ export function landingDocumentTitle(route: LandingRoute): string {
   return `${getDocument(route).title} — Freshamade`;
 }
 
-export function LandingDocument({ route }: { route: LandingRoute }) {
+export function LandingDocument({ route }: { route: LandingRoute | null }) {
+  if (!route) return null;
+
   const page = getDocument(route);
   const sideLinks = [
     { heading: "Privacy", label: "Customers", href: "/privacy/customers" },

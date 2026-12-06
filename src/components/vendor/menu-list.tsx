@@ -44,16 +44,16 @@ export function MenuList() {
   const search = query.trim().toLowerCase();
   const visible = products.filter((product) => product.name.toLowerCase().includes(search) || product.menu_category.toLowerCase().includes(search));
   const groups = groupByMenuCategory(visible);
-  return <section>
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+  return <section className="vendor-menu-list">
+    <div className="vendor-menu-toolbar mb-4 flex flex-wrap items-center justify-between gap-3">
       <input className="field min-w-48 flex-1" aria-label="Search menu" placeholder="Search menu" value={query} onChange={(event) => setQuery(event.target.value)} />
       <Link className="btn btn-primary" href="/vendor/menu/new">+ Add item</Link>
     </div>
     {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
     {products.length ? <>
-      {visible.length ? <div className="space-y-6">{groups.map((group) => <section key={group.category}>
+      {visible.length ? <div className="vendor-menu-categories space-y-6">{groups.map((group) => <section className="vendor-menu-category" key={group.category}>
         <h2 className="mb-3 text-lg font-extrabold">{group.category}</h2>
-        <div className="space-y-3">{group.products.map((product) => <article key={product.id} className="card flex flex-wrap items-center justify-between gap-4 p-4">
+        <div className="space-y-3">{group.products.map((product) => <article key={product.id} className="vendor-menu-item card flex flex-wrap items-center justify-between gap-4 p-4">
           <Link className="flex min-w-0 flex-1 items-center gap-3" href={`/vendor/menu/${product.id}`}>
             {product.product_images[0]?.url
               ? <Image className="h-16 w-16 rounded-xl object-cover" src={product.product_images[0].url} alt="" width={64} height={64} unoptimized />

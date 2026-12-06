@@ -180,8 +180,9 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
 
   if (loading) return <p className="card p-5 text-sm text-[var(--muted)]">Loading menu item...</p>;
 
-  return <main className="mx-auto min-h-screen max-w-xl px-4 py-6 pb-32">
+  return <main className="vendor-page mx-auto min-h-screen max-w-xl px-4 py-6 pb-32">
     <Link href="/vendor/menu" className="font-bold text-[var(--primary-700)]">← Menu</Link>
+    <p className="vendor-page-kicker">Your storefront</p>
     <h1 className="my-5 text-3xl font-black">{isNew ? "Add menu item" : "Edit menu item"}</h1>
     {error && <p className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}
     {message && <p className="mb-4 rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]" role="status">{message}</p>}

@@ -140,5 +140,5 @@ export function VendorFulfilmentSettings() {
 }
 
 function SettingsShell({ title, children }: { title: string; children: React.ReactNode }) {
-  return <main className="mx-auto max-w-xl px-4 py-6 pb-32"><Link href="/vendor" className="font-bold text-[var(--primary-700)]">← Vendor home</Link><h1 className="my-5 text-3xl font-black">{title}</h1>{children}</main>;
+  return <main className="vendor-page vendor-settings-page mx-auto max-w-xl px-4 py-6 pb-32"><Link href="/vendor" className="font-bold text-[var(--primary-700)]">← Vendor home</Link><p className="vendor-page-kicker">Shop details</p><h1 className="my-5 text-3xl font-black">{title}</h1><p className="vendor-page-intro">Keep your shop information up to date so customers know what to expect.</p>{children}</main>;
 }

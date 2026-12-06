@@ -279,7 +279,7 @@ export default function Page() {
       <MobileLandingHeader />
 
       <main id="app">
-        {route && <LandingDocument route={route} />}
+        <LandingDocument route={route} />
         <div className="dv" hidden={route !== null} style={route ? { display: "none" } : undefined}>
           {/* HERO */}
           <section className="hero">

@@ -9,5 +9,5 @@ const settings = [
 ];
 
 export default function VendorSettingsPage() {
-  return <main className="mx-auto max-w-xl px-4 py-6 pb-32"><Link href="/vendor" className="font-bold text-[var(--primary-700)]">← Vendor home</Link><h1 className="my-5 text-3xl font-black">Settings</h1><div className="space-y-3">{settings.map(([label, href]) => <Link className="card flex items-center justify-between p-4 font-semibold" key={href} href={href}>{label}<span aria-hidden>›</span></Link>)}</div></main>;
+  return <main className="vendor-page vendor-settings-index mx-auto max-w-xl px-4 py-6 pb-32"><Link href="/vendor" className="font-bold text-[var(--primary-700)]">← Vendor home</Link><p className="vendor-page-kicker">Shop details</p><h1 className="my-2 text-3xl font-black">Settings</h1><p className="vendor-page-intro">Set up the details customers see and how you want to receive and prepare orders.</p><div className="vendor-settings-links space-y-3">{settings.map(([label, href]) => <Link className="vendor-settings-link card flex items-center justify-between p-4 font-semibold" key={href} href={href}>{label}<span aria-hidden>›</span></Link>)}</div></main>;
 }

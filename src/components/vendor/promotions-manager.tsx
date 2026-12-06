@@ -96,12 +96,13 @@ export function PromotionsManager() {
     return `Bundle for ${zar(promotion.bundle_price_cents ?? 0)}`;
   }
 
-  return <main className="mx-auto max-w-3xl px-4 py-6 pb-32">
+  return <main className="vendor-page vendor-promotions-page mx-auto max-w-3xl px-4 py-6 pb-32">
     <Link href="/vendor" className="font-bold text-[var(--primary-700)]">← Vendor home</Link>
+    <p className="vendor-page-kicker">Bring customers back</p>
     <div className="my-5 flex items-center justify-between gap-3"><h1 className="text-3xl font-black">Promotions</h1><button className="btn btn-primary" onClick={() => setOpen((value) => !value)}>+ New</button></div>
     {error && <p className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}
     {message && <p className="mb-4 rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]" role="status">{message}</p>}
-    {open && <form className="card mb-5 space-y-4 p-4" onSubmit={(event) => void create(event)}>
+    {open && <form className="vendor-promotion-form card mb-5 space-y-4 p-4" onSubmit={(event) => void create(event)}>
       <h2 className="text-lg font-bold">Create promotion</h2>
       <label className="block text-sm font-semibold">Name<input className="field mt-1" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
       <fieldset><legend className="mb-2 text-sm font-semibold">Promotion type</legend><div className="grid grid-cols-3 gap-2">{(["percent", "amount", "bundle"] as const).map((choice) => <button key={choice} type="button" className={`btn ${type === choice ? "btn-primary" : "btn-secondary"}`} onClick={() => setType(choice)}>{choice === "percent" ? "% Off" : choice === "amount" ? "R Off" : "Bundle"}</button>)}</div></fieldset>
@@ -114,7 +115,7 @@ export function PromotionsManager() {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><label className="block text-sm font-semibold">Starts<input className="field mt-1" type="datetime-local" required value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label><label className="block text-sm font-semibold">Ends (optional)<input className="field mt-1" type="datetime-local" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} /></label></div>
       <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Saving..." : "Save promotion"}</button>
     </form>}
-    {promotions.length ? <div className="space-y-3">{promotions.map((promotion) => <article key={promotion.id} className="card p-4">
+    {promotions.length ? <div className="vendor-promotion-list space-y-3">{promotions.map((promotion) => <article key={promotion.id} className="vendor-promotion-card card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-bold">{promotion.name}</h2><p className="mt-1 text-sm text-[var(--text-2)]">{offer(promotion)} · {promotion.status}</p><p className="mt-1 text-xs text-[var(--muted)]">{new Date(promotion.starts_at).toLocaleDateString()} – {promotion.ends_at ? new Date(promotion.ends_at).toLocaleDateString() : "No end date"}</p></div><button className="btn btn-secondary" type="button" onClick={() => void toggle(promotion)}>{promotion.is_active ? "Pause" : "Resume"}</button></div>
       <p className="mt-3 text-sm">{promotion.performance.uses} uses · {zar(promotion.performance.discount_given_cents)} discount in last 30 days</p>
       <p className="mt-2 text-xs text-[var(--muted)]">{promotion.promotion_items.map((row) => `${row.quantity}× ${row.products.name}`).join(" · ")}</p>

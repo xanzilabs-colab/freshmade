@@ -34,7 +34,12 @@ const { data: vendor, error: vendorError } = await admin.from("vendors")
   .single();
 if (vendorError) throw vendorError;
 if (!vendor.is_demo) throw new Error("Mma's Home Kitchen is not marked as a demo vendor.");
-if (vendor.owner_id) throw new Error("The demo vendor is already claimed.");
+if (vendor.owner_id) {
+  console.log("The demo vendor is already claimed; no new claim link was created.");
+  console.log(`Public read-only preview: ${new URL(`/vendor/demo/${vendor.id}`, baseUrl)}`);
+  console.log("To edit it, sign in with the WhatsApp number that claimed the vendor.");
+  return;
+}
 
 const { data: phoneOwner, error: phoneError } = await admin.from("vendors")
   .select("id")

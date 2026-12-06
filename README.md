@@ -40,11 +40,11 @@ Delivery quotes use driving distances from the public OSRM demo service and the 
 
 Set `DEMO_VENDORS=true` to include the 10 seeded sample shops (two each for Hot Plates, Fresh Bakes, Kotas, Garden Fresh, and Drinks & Snacks) in marketplace discovery and storefronts. Set it to `false` to hide sample shops and their products; it defaults to `false` when unset. Apply `0018_demo_vendors.sql` after the earlier migrations. Demo logos and menu/cover artwork are local SVG assets under `public/demo/`, not external image links. All sample shop locations and phone values are fictional; confirm real vendor details and locations before launch.
 
-### Authenticated vendor demo
+### Vendor demo workspace
 
 Apply `0019_vendor_demo_workspace.sql` after `0018_demo_vendors.sql`. It prepares Mma's Home Kitchen as the editable vendor-portal demo; its 28 fictional completed orders are seeded automatically when the shop is claimed. They use the `demo` payment provider and create no wallet ledger entries or withdrawable balance.
 
-To claim it with a phone number you control, set `NEXT_PUBLIC_APP_URL` to the deployed app URL and `DEMO_VENDOR_PHONE` to your South African number in your private `.env.local`, with the production Supabase URL and service-role key configured. Run `npm run vendor:demo:claim-link`, then open the one-time link it prints within 24 hours. The claim signs you in; your authenticated workspace URL is `/vendor/demo/18000000-0000-4000-8000-000000000001`. The vendor ID is not an access credential: only the account that claims the shop can open and edit the workspace. Menu edits persist in Supabase.
+To claim it with a phone number you control, set `NEXT_PUBLIC_APP_URL` to the deployed app URL and `DEMO_VENDOR_PHONE` to your South African number in your private `.env.local`, with the production Supabase URL and service-role key configured. Run `npm run vendor:demo:claim-link`, then open the one-time link it prints within 24 hours. The claim signs you in on the same host where you opened that link. `/vendor/demo/18000000-0000-4000-8000-000000000001` is also available as a public, read-only preview; the owner sees the editable workspace when signed in. If the demo is already claimed, the script prints the preview URL instead of failing. Menu edits persist in Supabase.
 
 ### Authenticated demo driver
 

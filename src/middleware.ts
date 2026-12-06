@@ -38,7 +38,8 @@ export async function middleware(request: NextRequest) {
     },
   });
   const { data: { user } } = await supabase.auth.getUser();
-  const isPublic = path === `/${app}/login` || path.startsWith(`/${app}/claim/`);
+  const isPublicDemo = app === "vendor" && path === "/vendor/demo/18000000-0000-4000-8000-000000000001";
+  const isPublic = path === `/${app}/login` || path.startsWith(`/${app}/claim/`) || isPublicDemo;
   if (isPublic) return response;
   if (!user) return NextResponse.redirect(new URL(`/${app}/login`, request.url));
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();

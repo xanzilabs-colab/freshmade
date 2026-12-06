@@ -9,6 +9,11 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
   const router = useRouter();
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [businessName, setBusinessName] = useState("");
+  const [businessEmail, setBusinessEmail] = useState("");
+  const [vendorMode, setVendorMode] = useState<"sign_in" | "sign_up">("sign_in");
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [sent, setSent] = useState(false);
@@ -21,16 +26,25 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
     setError("");
     try {
       if (role === "vendor") {
-        const response = await fetch(`/api/${role}/auth/${sent ? "verify-code" : "request-code"}`, {
+        const signingUp = vendorMode === "sign_up";
+        const endpoint = signingUp
+          ? `/api/vendor/auth/signup/${sent ? "verify-code" : "request-code"}`
+          : `/api/vendor/auth/${sent ? "verify-code" : "request-code"}`;
+        const payload = sent
+          ? signingUp
+            ? { phone, code, fullName, businessName, email: businessEmail, privacyAccepted }
+            : { phone, code }
+          : { phone };
+        const response = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(sent ? { phone, code } : { phone }),
+          body: JSON.stringify(payload),
         });
-        const result = await response.json() as { error?: string; verified?: boolean };
-        if (!response.ok) throw new Error(result.error ?? "Could not sign in.");
+        const result = await response.json() as { error?: string; verified?: boolean; created?: boolean };
+        if (!response.ok) throw new Error(result.error ?? "Could not continue.");
         if (!sent) {
           setSent(true);
-        } else if (result.verified) {
+        } else if (result.verified || result.created) {
           router.push("/vendor");
           router.refresh();
         }
@@ -47,27 +61,59 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
     }
   }
 
+  function changeVendorMode(mode: "sign_in" | "sign_up") {
+    setVendorMode(mode);
+    setSent(false);
+    setCode("");
+    setError("");
+  }
+
   return (
-    <main className="grid min-h-screen place-items-center px-4 py-8">
-      <section className="card w-full max-w-md p-6 sm:p-8">
+    <main className={role === "vendor" ? "vendor-centered-page vendor-auth-page" : "vendor-centered-page grid min-h-screen place-items-center px-4 py-8"}>
+      <div className={role === "vendor" ? "vendor-auth-layout" : "w-full max-w-md"}>
+        {role === "vendor" && <aside className="vendor-auth-story">
+          <Link href="/" className="vendor-auth-brand"><span className="vendor-brand-mark" aria-hidden="true" />freshamade</Link>
+          <p className="vendor-tag">{vendorMode === "sign_up" ? "For the makers" : "Your shop, all in one place"}</p>
+          <h2>{vendorMode === "sign_up" ? <>Good food deserves<br />a place to <em>grow.</em></> : <>Your neighbourhood<br />shop starts <em>here.</em></>}</h2>
+          <p className="vendor-auth-story-copy">{vendorMode === "sign_up"
+            ? "Create your vendor account, add your menu and bring the good things you make to more neighbours."
+            : "Sign in to manage your menu, keep orders moving and stay close to the people who love what you make."}</p>
+          <div className="vendor-auth-note"><span className="vendor-auth-note-mark" aria-hidden="true">✓</span><span><strong>WhatsApp verified</strong><small>One trusted number connects your shop with your Freshamade conversations.</small></span></div>
+          <div className="vendor-auth-board" aria-hidden="true"><span className="vendor-auth-board-kicker">Fresh from the neighbourhood</span><strong>Made with care.<br />Shared nearby.</strong><span className="vendor-auth-board-rule" /><small>MENU&nbsp;&nbsp; · &nbsp;&nbsp;ORDERS&nbsp;&nbsp; · &nbsp;&nbsp;PAYOUTS</small><span className="vendor-auth-board-sticker">Good<br />food!</span></div>
+        </aside>}
+        <section className={`card vendor-auth-card w-full ${role === "vendor" ? "vendor-auth-form-card" : ""} p-6 sm:p-8`}>
         <Link href="/" className="font-bold text-[var(--primary-700)]">← Freshamade</Link>
         <p className="mt-8 text-sm font-bold uppercase tracking-widest text-[var(--primary-700)]">{role} portal</p>
-        <h1 className="mt-2 text-3xl font-black">{title}</h1>
-        <p className="mt-2 text-sm text-[var(--text-2)]">{role === "vendor" ? "Sign in with the WhatsApp number linked to your business." : "Use the staff account created for you."}</p>
+        <h1 className="mt-2 text-3xl font-black">{role === "vendor" ? vendorMode === "sign_up" ? "Create your account" : title : title}</h1>
+        <p className="mt-2 text-sm text-[var(--text-2)]">{role === "vendor" ? vendorMode === "sign_up" ? "Set up your shop account and verify the WhatsApp number you use to contact Freshamade." : "Sign in with the verified WhatsApp number linked to your business." : "Use the staff account created for you."}</p>
+        {role === "vendor" && (
+          <div className="vendor-auth-modes" role="tablist" aria-label="Vendor account options">
+            <button type="button" role="tab" aria-selected={vendorMode === "sign_in"} onClick={() => changeVendorMode("sign_in")}>Sign in</button>
+            <button type="button" role="tab" aria-selected={vendorMode === "sign_up"} onClick={() => changeVendorMode("sign_up")}>Create an account</button>
+          </div>
+        )}
         <form className="mt-6 space-y-4" onSubmit={submit}>
           {role === "vendor" ? <>
-            <label className="block text-sm font-semibold">WhatsApp number<input className="field mt-1" required type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
+            {vendorMode === "sign_up" && !sent && <>
+              <label className="block text-sm font-semibold">Your name<input className="field mt-1" required autoComplete="name" minLength={2} maxLength={80} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
+              <label className="block text-sm font-semibold">Business name<input className="field mt-1" required autoComplete="organization" minLength={2} maxLength={60} value={businessName} onChange={(event) => setBusinessName(event.target.value)} /></label>
+              <label className="block text-sm font-semibold">Business email <span className="font-normal text-[var(--muted)]">(optional)</span><input className="field mt-1" type="email" autoComplete="email" maxLength={254} value={businessEmail} onChange={(event) => setBusinessEmail(event.target.value)} /></label>
+            </>}
+            <label className="block text-sm font-semibold">WhatsApp number<input className="field mt-1" required readOnly={sent} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
             {sent && <label className="block text-sm font-semibold">6-digit WhatsApp code<input className="field mt-1 text-center text-xl tracking-[.3em]" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
-            {!sent && <p className="text-xs text-[var(--muted)]">If this number has a vendor account, a code is on its way.</p>}
+            {!sent && <p className="text-xs text-[var(--muted)]">{vendorMode === "sign_up" ? "We’ll send a one-time verification code to this WhatsApp number." : "If this number has a vendor account, a sign-in code is on its way."}</p>}
+            {vendorMode === "sign_up" && !sent && <label className="vendor-consent"><input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and understand this verified number will identify my Freshamade vendor and WhatsApp conversations.</span></label>}
+            {sent && <button type="button" className="vendor-auth-change" onClick={() => { setSent(false); setCode(""); }}>Change number or resend code</button>}
           </> : <>
             <label className="block text-sm font-semibold">Email<input className="field mt-1" required type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
             <label className="block text-sm font-semibold">Password<input className="field mt-1" required type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
           </>}
           {error && <p role="alert" className="rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
-          <button disabled={busy} className="btn btn-primary w-full">{busy ? "Please wait…" : role === "vendor" ? sent ? "Verify and sign in" : "Send WhatsApp code" : "Sign in"}</button>
+          <button disabled={busy} className="btn btn-primary w-full">{busy ? "Please wait…" : role === "vendor" ? sent ? vendorMode === "sign_up" ? "Create vendor account" : "Verify and sign in" : vendorMode === "sign_up" ? "Send verification code" : "Send WhatsApp code" : "Sign in"}</button>
         </form>
-        <p className="mt-6 border-t border-[var(--line)] pt-4 text-xs text-[var(--muted)]">Private staff portal. There is no public registration for this app.</p>
-      </section>
+        <p className="mt-6 border-t border-[var(--line)] pt-4 text-xs text-[var(--muted)]">{role === "vendor" ? vendorMode === "sign_up" ? "Already have a vendor account? Choose Sign in above." : "Your vendor dashboard and shop information are private to your account." : "Private staff portal. There is no public registration for this app."}</p>
+        </section>
+      </div>
     </main>
   );
 }
