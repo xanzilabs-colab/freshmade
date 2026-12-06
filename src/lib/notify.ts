@@ -123,9 +123,9 @@ export async function dispatchOutbox(limit = 50) {
           type: "buttons",
           body: `New Freshamade order #${payload.number}\n${payload.items}\nOpen your dashboard to respond.`,
           buttons: [{ id: `ord:acc:${payload.orderId}`, title: "Accept" }, { id: `ord:dec:${payload.orderId}`, title: "Decline" }],
-        }, { name: "vendor_new_order", vars: [String(payload.number), String(payload.items?.split(",").length ?? 0), String(Math.round(Number(payload.total) / 100))] });
+        }, { name: "vendor_new_order", vars: [String(payload.number), String(payload.items?.split(",").length ?? 0), String(Math.round(Number(payload.total) / 100))] }, message.id);
         } else {
-          await sendWa(message.phone_e164!, { type: "text", body: payload.text ?? "Freshamade has an update for your order." }, payload.template ? { name: payload.template, vars: payload.vars ?? [] } : undefined);
+          await sendWa(message.phone_e164!, { type: "text", body: payload.text ?? "Freshamade has an update for your order." }, payload.template ? { name: payload.template, vars: payload.vars ?? [] } : undefined, message.id);
         }
       }
       const { error: updateError } = await admin.from("notification_outbox").update({ status: "sent", sent_at: new Date().toISOString(), attempts: message.attempts + 1 }).eq("id", message.id);

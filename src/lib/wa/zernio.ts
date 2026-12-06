@@ -1,57 +1,76 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { e164ToWaDigits, waDigitsToE164 } from "../phone";
+import { getZernioWhatsAppAccountId, zernioApiBaseUrl, zernioRequest } from "./zernio-client";
 import type { WaOut, WaProvider } from "./types";
 
-const baseUrl = () => (process.env.ZERNIO_BASE_URL ?? "https://zernio.com/api/v1").replace(/\/$/, "");
-const accountId = () => process.env.ZERNIO_ACCOUNT_ID;
+type ZernioMessageResult = { data?: { conversationId?: string; messageId?: string } };
 
-async function post(path: string, payload: unknown) {
-  if (!process.env.ZERNIO_API_KEY || !accountId()) throw new Error("Zernio API key and account ID must be configured.");
-  const response = await fetch(`${baseUrl()}${path}`, {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseMessageResult(value: unknown): ZernioMessageResult {
+  if (!isRecord(value)) throw new Error("Zernio returned an unexpected message response.");
+  if (value.data === undefined) return {};
+  if (!isRecord(value.data)) throw new Error("Zernio returned an unexpected message response.");
+  return {
+    data: {
+      ...(typeof value.data.conversationId === "string" ? { conversationId: value.data.conversationId } : {}),
+      ...(typeof value.data.messageId === "string" ? { messageId: value.data.messageId } : {}),
+    },
+  };
+}
+
+async function post(path: string, payload: unknown, idempotencyKey?: string): Promise<ZernioMessageResult> {
+  const result = await zernioRequest(path, {
     method: "POST",
-    headers: { Authorization: `Bearer ${process.env.ZERNIO_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(10_000),
+    body: payload,
+    idempotencyKey: idempotencyKey ?? randomUUID(),
   });
-  const result = await response.text();
-  if (!response.ok) throw new Error(`Zernio returned ${response.status}: ${result.slice(0, 400)}`);
-  return result ? JSON.parse(result) as { data?: { conversationId?: string; messageId?: string } } : {};
+  return parseMessageResult(result);
 }
 
 function outBody(message: WaOut) {
   if (message.type === "text") return { message: message.body };
-  if (message.type === "image") return { attachmentUrl: message.url, message: message.caption ?? "" };
+  if (message.type === "image") return { attachmentUrl: message.url, attachmentType: "image", message: message.caption ?? "" };
   if (message.type === "list") return { interactive: { type: "list", body: { text: message.body }, action: { button: message.button.slice(0, 20), sections: message.sections.map((section) => ({ title: section.title.slice(0, 24), rows: section.rows.slice(0, 10).map((row) => ({ id: row.id, title: row.title.slice(0, 24), ...(row.description ? { description: row.description.slice(0, 72) } : {}) })) })) } } };
-  return { interactive: { type: "button", ...(message.headerImageUrl ? { header: { type: "image", image: { link: message.headerImageUrl } } } : {}), body: { text: message.body }, ...(message.footer ? { footer: { text: message.footer } } : {}),
-    action: { buttons: message.buttons.slice(0, 3).map((button) => ({ type: "reply", reply: { id: button.id, title: button.title.slice(0, 20) } })) } } };
+  return {
+    message: message.body,
+    ...(message.headerImageUrl ? { attachmentUrl: message.headerImageUrl, attachmentType: "image" } : {}),
+    buttons: message.buttons.slice(0, 3).map((button) => ({ type: "postback", title: button.title.slice(0, 20), payload: button.id })),
+  };
 }
 
 export const zernioProvider: WaProvider = {
-  async send(to, message) {
+  async send(to, message, idempotencyKey) {
     // Zernio conversation IDs must be persisted when templates open the conversation.
     const { supabaseAdmin } = await import("../supabase/admin");
-    const { data: contact } = await supabaseAdmin().from("wa_contacts").select("conversation_id").eq("phone_e164", to).maybeSingle();
+    const { data: contact, error } = await supabaseAdmin().from("wa_contacts").select("conversation_id").eq("phone_e164", to).maybeSingle();
+    if (error) throw error;
     if (!contact?.conversation_id) throw new Error(`No Zernio conversation is open for ${to}.`);
-    const result = await post(`/inbox/conversations/${contact.conversation_id}/messages`, { accountId: accountId(), ...outBody(message) });
-    return { id: result.data?.messageId ?? "" };
+    const accountId = await getZernioWhatsAppAccountId();
+    const result = await post(`/inbox/conversations/${contact.conversation_id}/messages`, { accountId, ...outBody(message) }, idempotencyKey);
+    if (!result.data?.messageId) throw new Error("Zernio sent the message but did not return a message ID.");
+    return { id: result.data.messageId };
   },
-  async sendTemplate(to, template) {
+  async sendTemplate(to, template, idempotencyKey) {
+    const accountId = await getZernioWhatsAppAccountId();
     const result = await post("/inbox/conversations", {
-      accountId: accountId(),
+      accountId,
       participantId: e164ToWaDigits(to),
       templateName: template.name,
       templateLanguage: template.lang,
       templateParams: template.vars,
-    });
-    if (result.data?.conversationId) {
-      const { supabaseAdmin } = await import("../supabase/admin");
-      const { error } = await supabaseAdmin().from("wa_contacts").upsert(
-        { phone_e164: to, conversation_id: result.data.conversationId }, { onConflict: "phone_e164" },
-      );
-      if (error) throw error;
-    }
-    return { id: result.data?.messageId ?? result.data?.conversationId ?? "" };
+    }, idempotencyKey);
+    if (!result.data?.conversationId) throw new Error("Zernio did not return a conversation ID for the template message.");
+    const { supabaseAdmin } = await import("../supabase/admin");
+    const { error } = await supabaseAdmin().from("wa_contacts").upsert(
+      { phone_e164: to, conversation_id: result.data.conversationId }, { onConflict: "phone_e164" },
+    );
+    if (error) throw error;
+    if (!result.data.messageId) throw new Error("Zernio sent the template but did not return a message ID.");
+    return { id: result.data.messageId };
   },
   verifySignature(raw, headers) {
     const secret = process.env.ZERNIO_WEBHOOK_SECRET;
@@ -66,14 +85,15 @@ export const zernioProvider: WaProvider = {
     const event = JSON.parse(raw) as Record<string, unknown>;
     if (event.event !== "message.received") return [];
     const message = (event.message ?? {}) as Record<string, unknown>;
+    if (message.platform !== "whatsapp") return [];
     const sender = (message.sender ?? {}) as Record<string, unknown>;
     const meta = (message.metadata ?? event.metadata ?? {}) as Record<string, unknown>;
-    const rawPhone = sender.phoneNumber ?? sender.phone ?? sender.platformId ?? sender.id;
-    if (!rawPhone) {
-      console.error("Zernio inbound message has no sender phone number.");
+    const rawPhone = sender.phoneNumber;
+    if (typeof rawPhone !== "string" || !rawPhone) {
+      console.error("Zernio inbound WhatsApp message has no phoneNumber; business-scoped IDs cannot be used as phone numbers.");
       return [];
     }
-    const phone = String(rawPhone).replace(/[^\d+]/g, "");
+    const phone = rawPhone.replace(/[^\d+]/g, "");
     const e164 = /^\+/.test(phone) ? phone : waDigitsToE164(phone);
     if (!/^\+\d{8,15}$/.test(e164)) {
       console.error("Zernio message did not include a usable phone-number identity.");
@@ -86,12 +106,25 @@ export const zernioProvider: WaProvider = {
     const id = String(message.platformMessageId ?? message.id ?? "");
     if (!id) throw new Error("Zernio message is missing its provider message ID.");
     const attachmentMime = typeof attachment?.mimeType === "string" ? attachment.mimeType : undefined;
-    const kind = interactiveId ? (meta.interactiveType === "list_reply" ? "list" : "button") : location ? "location" : attachment ? (attachmentMime === "application/pdf" ? "document" : "image") : text ? "text" : "other";
+    const attachmentType = typeof attachment?.type === "string" ? attachment.type : undefined;
+    const timestamp = Math.floor(Date.parse(String(event.timestamp ?? message.sentAt ?? "")) / 1000);
+    if (!Number.isFinite(timestamp)) throw new Error("Zernio message is missing a valid timestamp.");
+    const kind = interactiveId
+      ? (meta.interactiveType === "list_reply" ? "list" : "button")
+      : location
+        ? "location"
+        : attachmentType === "image" || attachmentMime?.startsWith("image/")
+          ? "image"
+          : attachmentMime === "application/pdf"
+            ? "document"
+            : text
+              ? "text"
+              : "other";
     return [{
       messageId: id,
       from: e164,
       conversationId: typeof message.conversationId === "string" ? message.conversationId : undefined,
-      timestamp: Math.floor(Date.parse(String(event.timestamp ?? "")) / 1000) || Math.floor(Date.now() / 1000),
+      timestamp,
       kind,
       ...(text ? { text } : {}),
       ...(interactiveId ? { replyId: interactiveId } : {}),
@@ -105,8 +138,18 @@ export const zernioProvider: WaProvider = {
   },
   async downloadMedia(message) {
     if (!message.mediaUrl) throw new Error("Zernio media message did not include a media URL.");
-    const url = message.mediaUrl.startsWith("http") ? message.mediaUrl : `${baseUrl().replace(/\/v1$/, "")}${message.mediaUrl}`;
-    const response = await fetch(url, { headers: { Authorization: `Bearer ${process.env.ZERNIO_API_KEY}` }, signal: AbortSignal.timeout(15000) });
+    const apiBase = new URL(zernioApiBaseUrl());
+    const apiPrefix = apiBase.pathname.replace(/\/v1\/?$/, "");
+    const mediaPath = message.mediaUrl.startsWith("/v1/")
+      ? `${apiPrefix}${message.mediaUrl}`
+      : message.mediaUrl;
+    const url = new URL(mediaPath, apiBase.origin);
+    if (url.origin !== apiBase.origin || !url.pathname.startsWith(`${apiPrefix}/v1/whatsapp/media/`)) {
+      throw new Error("Zernio returned an invalid WhatsApp media URL.");
+    }
+    const apiKey = process.env.ZERNIO_API_KEY;
+    if (!apiKey) throw new Error("ZERNIO_API_KEY must be configured.");
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error(`Zernio media download returned ${response.status}.`);
     const maxBytes = 8 * 1024 * 1024;
     const contentLength = Number(response.headers.get("content-length"));

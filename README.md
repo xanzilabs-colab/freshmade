@@ -28,7 +28,7 @@ For browser push, generate a VAPID key pair with `npx web-push generate-vapid-ke
 
 ## WhatsApp
 
-WhatsApp is integrated through Zernio; there is no Meta Cloud API implementation or fallback. Configure the Zernio API key, account/profile IDs, chosen webhook secret, and public app URL in `.env.local`, then run `npm run wa:register` to register the webhook. Verify the actual sender, location, template, and signed-webhook payloads with the Zernio sandbox before production use; see [docs/zernio-gaps.md](./docs/zernio-gaps.md).
+WhatsApp is integrated through Zernio; this app does not call Meta APIs directly. Set `ZERNIO_API_KEY` and `ZERNIO_WEBHOOK_SECRET` in `.env.local` (the general app setting `NEXT_PUBLIC_APP_URL` is also needed to register the callback). Connect exactly one healthy WhatsApp account in Zernio; the app discovers its account ID automatically. Then run `npm run wa:register` to create or update the account-scoped `message.received` webhook and test it. Approved WhatsApp templates named `login_code` and `vendor_new_order` must be available in the connected account. Vendor sign-in requests send a code to existing vendors; unknown numbers receive a signup code and are moved into vendor onboarding. See [docs/zernio-gaps.md](./docs/zernio-gaps.md) for the live-provider checks that still require credentials.
 
 ## Maps
 

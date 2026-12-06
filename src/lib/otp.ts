@@ -41,8 +41,10 @@ export async function sendLoginCode(inputPhone: string, purpose: Purpose) {
     ? await admin.from("vendors").select("id").eq("whatsapp_e164", phone).not("owner_id", "is", null).maybeSingle()
     : await admin.from("profiles").select("id").eq("phone_e164", phone).eq("phone_verified", true).maybeSingle();
   if (identity.error) throw identity.error;
+  const needsSignup = purpose === "vendor" && !identity.data;
   if (identity.data) await createCode(phone, purpose);
-  return { phone };
+  else if (needsSignup) await createCode(phone, "vendor_signup");
+  return { phone, needsSignup };
 }
 
 export async function sendVendorSignupCode(inputPhone: string) {

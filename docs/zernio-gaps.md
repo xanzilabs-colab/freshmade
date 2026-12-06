@@ -1,10 +1,7 @@
-# Zernio sandbox verification
+# Zernio production checks
 
-The adapter follows the supplied Zernio API notes, but no Zernio credentials or sandbox webhook were available in this workspace. Before production, test with the shared sandbox and inspect actual signed payloads for:
+The adapter follows the current Zernio API documentation: Bearer API-key authentication, automatic discovery of one connected WhatsApp account, approved templates for conversation-opening messages, HMAC-SHA256 webhook verification, and Zernio-hosted authenticated media downloads. It does not call the Meta API directly.
 
-- The exact sender phone field (the adapter currently accepts `phoneNumber`, `phone`, `platformId`, or `id`).
-- The location message shape and its latitude/longitude property names.
-- How template quick-reply payloads are passed when opening a conversation. The current adapter sends template parameters only.
-- Confirm conversation ID response shape, inbound interactive metadata fields, and webhook signature header against one real event.
+Before production, configure `ZERNIO_API_KEY`, `ZERNIO_WEBHOOK_SECRET`, and the general `NEXT_PUBLIC_APP_URL`; connect exactly one healthy WhatsApp account in Zernio; ensure approved `login_code` and `vendor_new_order` templates exist; then run `npm run wa:register`. The script scopes the webhook to that account, subscribes only to `message.received`, and sends a test event. Vendor sign-in sends the signup-purpose code and transitions an unrecognized number into onboarding. If recent inbound activity has no locally stored Zernio conversation ID, the app uses the approved template endpoint, which opens or reuses the thread.
 
-Run `npm run wa:register` only after setting the Zernio API key, account details, public app URL, and webhook secret. Keep the provider configured as Zernio; there is no Meta Cloud API fallback in this implementation.
+A live Zernio account was not available for end-to-end verification in this workspace. Test an inbound text, button/list reply, location, image, and PDF through the connected number. WhatsApp messages without `sender.phoneNumber` (including business-scoped user IDs) are intentionally skipped: the app stores WhatsApp contacts by phone number and must not mistake a provider-scoped ID for one.

@@ -24,7 +24,7 @@ async function setState(session: Session, state: string, ctx = session.ctx) {
 }
 
 async function replyWithLog(message: WaOut, input: WaIn) {
-  const sent = await zernioProvider.send(input.from, message);
+  const sent = await zernioProvider.send(input.from, message, input.messageId);
   const { error } = await supabaseAdmin().from("wa_messages").insert({ direction: "out", phone_e164: input.from, provider_message_id: sent.id || randomUUID(), type: message.type, body: message });
   if (error && error.code !== "23505") throw error;
 }

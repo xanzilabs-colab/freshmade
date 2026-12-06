@@ -63,12 +63,13 @@ describe("menu category grouping", () => {
           event: "message.received",
           timestamp: "2026-01-01T00:00:00.000Z",
           message: {
+            platform: "whatsapp",
             platformMessageId: "provider-message-1",
             sender: { phoneNumber: "+27820000000" },
-            attachments: [{ url: "/media/private-file", mimeType: "application/pdf" }],
+            attachments: [{ type: "file", url: "/v1/whatsapp/media/private-file", mimeType: "application/pdf" }],
           },
         }));
-        expect(message).toMatchObject({ kind: "document", mediaUrl: "/media/private-file", mime: "application/pdf" });
+        expect(message).toMatchObject({ kind: "document", mediaUrl: "/v1/whatsapp/media/private-file", mime: "application/pdf" });
       });
     });
   });

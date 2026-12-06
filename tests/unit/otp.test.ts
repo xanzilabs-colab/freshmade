@@ -1,0 +1,77 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sendLoginCode } from "@/lib/otp";
+
+const mocks = vi.hoisted(() => ({
+  supabaseAdmin: vi.fn(),
+  from: vi.fn(),
+  select: vi.fn(),
+  eq: vi.fn(),
+  not: vi.fn(),
+  gte: vi.fn(),
+  insert: vi.fn(),
+  maybeSingle: vi.fn(),
+  sendWa: vi.fn(),
+}));
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/supabase/admin", () => ({ supabaseAdmin: mocks.supabaseAdmin }));
+vi.mock("@/lib/wa/send", () => ({ sendWa: mocks.sendWa }));
+
+const previousCronSecret = process.env.CRON_SECRET;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  process.env.CRON_SECRET = "test-cron-secret-that-is-long-enough";
+  const query = {
+    select: mocks.select,
+    eq: mocks.eq,
+    not: mocks.not,
+    gte: mocks.gte,
+    insert: mocks.insert,
+    maybeSingle: mocks.maybeSingle,
+  };
+  mocks.select.mockReturnValue(query);
+  mocks.eq.mockReturnValue(query);
+  mocks.not.mockReturnValue(query);
+  mocks.gte.mockReturnValue(query);
+  mocks.insert.mockResolvedValue({ error: null });
+  mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
+  mocks.from.mockReturnValue(query);
+  mocks.supabaseAdmin.mockReturnValue({ from: mocks.from });
+  mocks.sendWa.mockResolvedValue({ id: "message-1" });
+});
+
+afterEach(() => {
+  if (previousCronSecret === undefined) delete process.env.CRON_SECRET;
+  else process.env.CRON_SECRET = previousCronSecret;
+});
+
+describe("vendor WhatsApp code requests", () => {
+  it("sends a sign-in code to an existing vendor", async () => {
+    mocks.maybeSingle.mockResolvedValue({ data: { id: "vendor-1" }, error: null });
+
+    const result = await sendLoginCode("+27815918802", "vendor");
+
+    expect(result).toEqual({ phone: "+27815918802", needsSignup: false });
+    expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ purpose: "vendor" }));
+    expect(mocks.sendWa).toHaveBeenCalledWith(
+      "+27815918802",
+      expect.objectContaining({ type: "text", body: expect.stringContaining("sign-in code") }),
+      { name: "login_code", vars: [expect.stringMatching(/^\d{6}$/)] },
+    );
+  });
+
+  it("sends a signup code and marks an unrecognized vendor number for onboarding", async () => {
+    mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
+
+    const result = await sendLoginCode("+27815918802", "vendor");
+
+    expect(result).toEqual({ phone: "+27815918802", needsSignup: true });
+    expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ purpose: "vendor_signup" }));
+    expect(mocks.sendWa).toHaveBeenCalledWith(
+      "+27815918802",
+      expect.objectContaining({ type: "text" }),
+      expect.objectContaining({ name: "login_code" }),
+    );
+  });
+});

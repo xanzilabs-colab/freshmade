@@ -18,6 +18,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
   const [password, setPassword] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
+  const [signupNotice, setSignupNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function submit(event: React.FormEvent) {
@@ -40,10 +41,14 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        const result = await response.json() as { error?: string; verified?: boolean; created?: boolean };
+        const result = await response.json() as { error?: string; verified?: boolean; created?: boolean; needsSignup?: boolean };
         if (!response.ok) throw new Error(result.error ?? "Could not continue.");
         if (!sent) {
           setSent(true);
+          if (!signingUp && result.needsSignup) {
+            setVendorMode("sign_up");
+            setSignupNotice("This number is not linked to an existing vendor. Enter your details below to start onboarding; the verification code has been sent.");
+          }
         } else if (result.verified || result.created) {
           router.push("/vendor");
           router.refresh();
@@ -66,6 +71,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
     setSent(false);
     setCode("");
     setError("");
+    setSignupNotice("");
   }
 
   return (
@@ -94,15 +100,16 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
         )}
         <form className="mt-6 space-y-4" onSubmit={submit}>
           {role === "vendor" ? <>
-            {vendorMode === "sign_up" && !sent && <>
+            {vendorMode === "sign_up" && <>
               <label className="block text-sm font-semibold">Your name<input className="field mt-1" required autoComplete="name" minLength={2} maxLength={80} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
               <label className="block text-sm font-semibold">Business name<input className="field mt-1" required autoComplete="organization" minLength={2} maxLength={60} value={businessName} onChange={(event) => setBusinessName(event.target.value)} /></label>
               <label className="block text-sm font-semibold">Business email <span className="font-normal text-[var(--muted)]">(optional)</span><input className="field mt-1" type="email" autoComplete="email" maxLength={254} value={businessEmail} onChange={(event) => setBusinessEmail(event.target.value)} /></label>
             </>}
             <label className="block text-sm font-semibold">WhatsApp number<input className="field mt-1" required readOnly={sent} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
             {sent && <label className="block text-sm font-semibold">6-digit WhatsApp code<input className="field mt-1 text-center text-xl tracking-[.3em]" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
+            {signupNotice && <p role="status" className="rounded-xl bg-[var(--primary-50)] p-3 text-sm text-[var(--primary-800)]">{signupNotice}</p>}
             {!sent && <p className="text-xs text-[var(--muted)]">{vendorMode === "sign_up" ? "We’ll send a one-time verification code to this WhatsApp number." : "If this number has a vendor account, a sign-in code is on its way."}</p>}
-            {vendorMode === "sign_up" && !sent && <label className="vendor-consent"><input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and understand this verified number will identify my Freshamade vendor and WhatsApp conversations.</span></label>}
+            {vendorMode === "sign_up" && <label className="vendor-consent"><input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and understand this verified number will identify my Freshamade vendor and WhatsApp conversations.</span></label>}
             {sent && <button type="button" className="vendor-auth-change" onClick={() => { setSent(false); setCode(""); }}>Change number or resend code</button>}
           </> : <>
             <label className="block text-sm font-semibold">Email<input className="field mt-1" required type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
