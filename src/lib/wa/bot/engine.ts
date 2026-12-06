@@ -14,7 +14,7 @@ import { HttpError } from "@/lib/errors";
 
 type Session = { phone_e164: string; state: string; ctx: Record<string, unknown>; vendor_id: string | null };
 type Reply = (message: WaOut) => Promise<void>;
-const hint = "\n\nType *restart* or *exit* any time.";
+const hint = "\n\nType *exit* any time to stop.";
 
 async function setState(session: Session, state: string, ctx = session.ctx) {
   session.state = state;
@@ -119,14 +119,14 @@ async function handleOnboarding(input: WaIn, session: Session, reply: Reply) {
         const { error } = await admin.from("vendor_private").upsert({ vendor_id: session.vendor_id, location: geoPointWkt(input.location), location_source: "whatsapp_shared", location_note: input.location.address ?? null }, { onConflict: "vendor_id" });
         if (error) throw error;
         await setState(session, "ob_hours");
-        return reply({ type: "text", body: `Thanks, I saved a rough location. You will confirm the exact pin in your dashboard later.${hint}` });
+        return askHours(reply, "Thanks, I saved a rough location. You can confirm the exact pin in your dashboard later.");
       }
       if (id === "ob:loc:away") { await setState(session, "ob_area"); return reply({ type: "text", body: `Type your area or a nearby landmark.${hint}` }); }
       if (id === "ob:loc:skip") {
         const { error } = await admin.from("vendor_private").upsert({ vendor_id: session.vendor_id }, { onConflict: "vendor_id" });
         if (error) throw error;
         await setState(session, "ob_hours");
-        return reply({ type: "text", body: `No problem. You can add it in your dashboard.${hint}` });
+        return askHours(reply, "No problem. You can add your location in the dashboard.");
       }
       return reply({ type: "text", body: `To share a location, open the attachment menu and choose Location. Or choose an option below.${hint}` });
     case "ob_area": {
@@ -222,13 +222,13 @@ async function handleOnboarding(input: WaIn, session: Session, reply: Reply) {
       return finishOnboarding(session, reply);
     }
   }
-  return reply({ type: "text", body: `Let's continue your Freshamade setup. Type *restart* to start again or *exit* to stop.${hint}` });
+  return reply({ type: "text", body: `Let's continue your Freshamade setup. Type *exit* to stop.${hint}` });
 }
 
-async function askHours(reply: Reply) {
+async function askHours(reply: Reply, intro?: string) {
   return reply({
     type: "list",
-    body: `When are you usually open? You can fine-tune your hours in the dashboard.${hint}`,
+    body: `${intro ? `${intro}\n\n` : ""}When are you usually open? You can fine-tune your hours in the dashboard.${hint}`,
     button: "Choose hours",
     sections: [{ title: "Opening hours", rows: Object.entries(HOURS_PRESETS).map(([key, value]) => ({ id: `ob:hrs:${key}`, title: value.label })) }],
   });
@@ -323,6 +323,13 @@ async function processInbound(input: WaIn) {
     if (command === "register" || (input.replyId ?? "") === "ob:start") {
       await setState(session, "ob_name", {});
       return reply({ type: "text", body: `Welcome to Freshamade. What is the name of your business?${hint}` });
+    }
+    if (command === "help" || command === "menu" || (input.replyId ?? "") === "ob:help") {
+      await setState(session, "ob_welcome", {});
+      return reply(buttons(
+        "I’ll guide you through your business name, category, selling area, hours, menu, contact details, and optional verification uploads. At the end, I’ll send a private link to claim your vendor account in the app.",
+        [{ id: "ob:start", title: "Register my business" }],
+      ));
     }
     await setState(session, "ob_welcome", {});
     return reply(buttons("Welcome to Freshamade! Register your local food business or type HELP to learn more.", [{ id: "ob:start", title: "Register my business" }, { id: "ob:help", title: "How it works" }]));
