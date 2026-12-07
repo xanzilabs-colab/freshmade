@@ -1279,3 +1279,152 @@ footer,.mfoot{background:#17210f;color:#dce8c8;padding:65px 0 25px}
 @media(prefers-reduced-motion:reduce){
   .ticker-track,.photo-label,.m-sticker{animation:none!important}.reveal,.mr{transform:none!important;opacity:1!important}.image-reveal,.mw{clip-path:none!important}.m-pimg img{transform:none!important}
 }
+
+/* =====================================================================
+   CUSTOMER ORDERING APP: HTML-EXACT PATCH
+   PASTE THIS AT THE VERY BOTTOM of globals.css (it must come last).
+   Covers: address sheet, item options sheet, store page, menu rows,
+   menu tabs, floating cart bar, session alert, form inputs.
+   ===================================================================== */
+
+/* ---------- Inputs: 50px high, 16px text (stops iOS zoom) ---------- */
+.cm-input{min-height:50px;font-size:16px}
+textarea.cm-input{min-height:80px}
+
+/* ---------- Session alert (replaces the old Tailwind block) ---------- */
+.cm-session-alert{position:fixed;left:12px;right:12px;top:12px;z-index:100;max-width:560px;margin:0 auto;padding:16px;border-radius:16px;background:var(--fm-warn-bg);color:var(--fm-warn-ink);box-shadow:var(--fm-shadow-md);font-size:14px;line-height:1.45}
+.cm-session-alert p{margin:0}
+.cm-session-alert-actions{display:flex;align-items:center;gap:14px;margin-top:12px}
+
+/* ---------- Address bottom sheet (matches .asheet in the HTML) ---------- */
+.cm-address-sheet-heading{padding:18px 20px 12px}
+.cm-address-sheet-heading h2{font-size:22px;letter-spacing:-.03em}
+.cm-address-close{width:40px;height:40px;background:var(--fm-soft);color:var(--fm-ink);padding:0;display:grid;place-items:center}
+.cm-address-close svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.cm-address-close:hover{background:#e8e5d9}
+.cm-address-heading-spacer{width:40px;flex:none}
+.cm-address-sheet-body{padding:0 20px calc(20px + env(safe-area-inset-bottom))}
+.cm-address-row{padding:14px 0;border-top:1px solid var(--fm-line)}
+.cm-address-row:first-child{border-top:0}
+.cm-address-row-copy strong{font-size:15.5px;letter-spacing:-.01em}
+.cm-address-row-copy small{font-size:13.5px}
+.cm-address-row-icon{width:40px;height:40px}
+.cm-address-row.is-selected .cm-address-row-icon{background:#000;color:#fff}
+.cm-address-add .cm-address-row-icon svg{width:20px;height:20px}
+.cm-address-sheet-footer{padding:0 20px calc(18px + env(safe-area-inset-bottom));border-top:1px solid var(--fm-line)}
+.cm-address-sheet-footer a{display:inline-block;padding-top:14px}
+
+/* form view */
+.cm-address-quick-form{gap:0;padding-bottom:4px}
+.cm-address-quick-form .cm-form-field{margin-top:14px}
+.cm-address-quick-form .cm-form-field:first-child{margin-top:4px}
+.cm-address-search-consent{margin-top:8px;font-size:12px;color:var(--fm-mute)}
+.cm-address-map-confirmation{margin-top:8px;color:var(--fm-green-dark);font-weight:700;font-size:13px}
+.cm-address-suggestions{border:0;border-radius:0;background:transparent;margin-top:4px}
+.cm-address-suggestions button{gap:12px;padding:11px 2px;font-size:14.5px;line-height:1.3}
+.cm-address-suggestions button+button{border-top:1px solid var(--fm-line)}
+.cm-address-suggestions svg{width:18px;height:18px;fill:none;stroke:var(--fm-mute);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cm-address-label-field{margin-top:16px}
+.cm-address-label-field legend{font-size:13px;font-weight:600}
+.cm-address-label-field>div{gap:8px}
+.cm-address-label-field button{height:40px;min-height:40px;padding:0 16px;font-size:14px;font-weight:600;transition:background .15s,color .15s}
+.cm-address-label-field button:hover{background:#e8e5d9}
+.cm-address-label-field button.is-selected{background:var(--fm-green);color:#fff}
+.cm-address-save{margin-top:16px;width:100%}
+.cm-address-quick-form .cm-form-error{margin:14px 0 0}
+
+/* ---------- Item options bottom sheet (matches .sheet in the HTML) ---------- */
+.cm-item-sheet-image{height:230px}
+.cm-item-sheet-content{padding:24px 20px 4px}
+.cm-item-sheet-content.has-image{padding-top:18px}
+.cm-item-sheet-content h2{font-size:27px;letter-spacing:-.035em}
+.cm-item-sheet-price{font-weight:600}
+.cm-item-sheet-meta{padding:16px 20px 18px;gap:8px}
+.cm-item-sheet-chip{height:34px;min-height:34px;font-size:13.5px;letter-spacing:-.01em}
+
+/* each option group is separated by the soft 8px divider */
+.cm-item-option-group{margin:0;padding:20px 20px 6px;border:0;border-top:8px solid var(--fm-soft)}
+.cm-item-option-group legend{margin-bottom:2px}
+.cm-item-option-group legend strong{font-size:17px;font-weight:700;letter-spacing:-.02em}
+.cm-item-option-group legend span{font-size:13px;font-weight:500}
+.cm-item-option-group legend span.is-required{background:var(--fm-soft);color:#000;font-weight:600}
+
+/* rows: label left, price, check/radio on the right */
+.cm-item-option{min-height:0;padding:14px 0;border-bottom:0;font-size:15px}
+.cm-item-option+.cm-item-option{border-top:1px solid var(--fm-line)}
+.cm-item-option>span{font-size:15px;font-weight:500}
+.cm-item-option small{font-size:14.5px;font-weight:500;color:var(--fm-mute)}
+.cm-item-option i{width:22px;height:22px}
+.cm-item-option i{color:#fff}
+
+/* segmented size picker */
+.cm-item-option-list--segmented{gap:4px;margin-top:14px;padding:4px;border-radius:18px;background:var(--fm-soft)}
+.cm-item-option--segmented{min-height:0;gap:1px;padding:11px 6px 10px;border-radius:14px}
+.cm-item-option--segmented+.cm-item-option--segmented{border-top:0}
+.cm-item-option--segmented>span:first-child{font-size:14.5px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.cm-item-option--segmented small{font-size:12.5px;font-weight:500}
+.cm-item-option--segmented.is-selected{background:var(--fm-green);box-shadow:0 2px 8px rgba(70,110,30,.35)}
+.cm-item-option--segmented:not(.is-selected):hover{background:rgba(0,0,0,.05)}
+.cm-item-option-error{margin:6px 0 4px}
+
+/* sticky add bar */
+.cm-item-sheet-footer{gap:12px;padding:14px 20px calc(14px + env(safe-area-inset-bottom));background:#fff}
+.cm-item-sheet-footer .cm-button{min-height:54px;padding:0 20px}
+.cm-item-sheet-footer .cm-button strong{font-size:15px}
+.cm-quantity button{width:32px;height:32px}
+.cm-quantity span{min-width:26px;font-size:14.5px}
+
+/* ---------- Store page cover (logo no longer clipped) ---------- */
+.cm-store-cover{position:relative;height:190px;margin:0 -16px;overflow:visible;background:none;border-radius:0}
+.cm-store-cover-media{position:absolute;inset:0;overflow:hidden;background:linear-gradient(135deg,#eeece1,#e3e0d0);border-radius:0}
+.cm-store-cover-media>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cm-store-cover-shade{position:absolute;inset:0;background:linear-gradient(0deg,rgba(18,29,19,.25),transparent 60%)}
+.cm-store-logo{bottom:-30px;left:16px;width:72px!important;height:72px!important;border:4px solid #fff;z-index:2}
+.cm-store-info{padding:42px 0 6px}
+.cm-store-stats b{white-space:normal;line-height:1.25}
+@media(min-width:640px){
+  .cm-store-cover{height:260px;margin:0;border-radius:0}
+  .cm-store-cover-media{border-radius:16px}
+  .cm-store-logo{left:16px}
+}
+@media(min-width:1024px){
+  .cm-store-cover{height:300px}
+}
+
+/* ---------- Menu tabs: underline on mobile/tablet, side list on desktop ---------- */
+.cm-menu-tabs{position:sticky;top:60px;z-index:20;display:flex;flex-direction:row;width:auto;max-width:none;gap:0;align-self:auto;margin:0 -16px;padding:0 10px;overflow-x:auto;border:0;border-bottom:1px solid var(--fm-line);border-radius:0;background:var(--fm-bg)}
+.cm-menu-tabs a{flex:none;padding:15px 12px 13px;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:var(--fm-mute);font-size:14.5px;font-weight:600;white-space:nowrap}
+.cm-menu-tabs a:hover{background:transparent;color:var(--fm-ink);border-bottom-color:transparent}
+.cm-menu-tabs a.is-active{background:transparent;color:var(--fm-ink);border-bottom-color:var(--fm-green)}
+.cm-menu{display:block}
+.cm-menu-section{scroll-margin-top:130px;padding-top:24px}
+@media(min-width:640px){
+  .cm-menu-tabs{top:64px;margin:0;padding:0}
+}
+@media(min-width:1024px){
+  .cm-menu{display:grid;grid-template-columns:220px minmax(0,1fr);gap:36px;margin-top:16px}
+  .cm-menu-tabs{top:96px;flex-direction:column;align-self:start;margin:0;padding:8px 0;border:0;background:transparent;overflow:visible}
+  .cm-menu-tabs a{padding:11px 14px;border:0;border-radius:10px;font-size:15px}
+  .cm-menu-tabs a:hover{background:var(--fm-soft2);border-bottom-color:transparent}
+  .cm-menu-tabs a.is-active{background:var(--fm-soft);border:0}
+  .cm-menu-section{scroll-margin-top:100px;padding-top:8px;margin-bottom:28px}
+}
+
+/* ---------- Menu rows ---------- */
+.cm-product-row{border-radius:16px}
+.cm-product-row--noimg{grid-template-columns:minmax(0,1fr) auto}
+.cm-add-button{background:#fff;color:#000;box-shadow:0 1px 6px rgba(0,0,0,.22)}
+.cm-add-button--inline{position:static;flex:none}
+.cm-product-name{font-size:16px;font-weight:600}
+.cm-product-price{font-size:15px;font-weight:600}
+.cm-product-description{font-size:13.5px}
+
+/* ---------- Floating "View cart" bar (orange, 12px radius) ---------- */
+.cm-floating-cart{justify-content:space-between;gap:12px;min-height:56px;padding:0 20px;border-radius:12px;background:var(--fm-orange);box-shadow:0 8px 24px rgba(0,0,0,.28);bottom:calc(86px + env(safe-area-inset-bottom));font-size:16px;font-weight:700}
+.cm-floating-cart:hover{background:var(--fm-orange-hover)}
+.cm-floating-cart-label{display:flex;align-items:center;gap:10px}
+.cm-floating-cart-count{background:#1a1205;color:#fff;font-size:13px}
+.cm-floating-cart strong{margin-left:0;font-size:16px}
+@media(min-width:1024px){
+  .cm-floating-cart{bottom:24px}
+}

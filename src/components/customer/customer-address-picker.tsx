@@ -89,6 +89,44 @@ export function CustomerAddressPicker() {
     };
   }, [open]);
 
+  /* Live address suggestions while typing (debounced), like the HTML design. */
+  useEffect(() => {
+    if (!formOpen || point) { setSearching(false); return; }
+    const query = addressText.trim();
+    if (query.length < 4) { setSuggestions([]); setSearching(false); return; }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setSearching(true);
+      try {
+        const params = new URLSearchParams({
+          format: "jsonv2",
+          limit: "5",
+          countrycodes: "za",
+          "accept-language": "en",
+          q: query,
+        });
+        const response = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, { signal: controller.signal });
+        if (!response.ok) throw new Error("Address search is temporarily unavailable.");
+        const results = await response.json() as Array<{ display_name?: string; lat?: string; lon?: string }>;
+        setSuggestions(results.flatMap((result) => {
+          const lat = Number(result.lat);
+          const lng = Number(result.lon);
+          if (!result.display_name || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
+          return [{
+            label: result.display_name.split(",").map((part) => part.trim()).filter((part) => part !== "South Africa").slice(0, 4).join(", "),
+            lat,
+            lng,
+          }];
+        }));
+      } catch {
+        if (!controller.signal.aborted) setSuggestions([]);
+      } finally {
+        if (!controller.signal.aborted) setSearching(false);
+      }
+    }, 450);
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [addressText, formOpen, point]);
+
   function chooseAddress(address: Address) {
     const detail = { lat: address.lat, lng: address.lng, label: address.landmark || address.label };
     try {
@@ -132,43 +170,21 @@ export function CustomerAddressPicker() {
     );
   }
 
-  async function searchAddress() {
-    const query = addressText.trim();
-    if (query.length < 4) {
-      setError("Enter at least four characters to search for an address.");
-      return;
-    }
-    setSearching(true);
+  function openForm() {
+    setFormOpen(true);
     setError("");
-    try {
-      const params = new URLSearchParams({
-        format: "jsonv2",
-        limit: "5",
-        countrycodes: "za",
-        "accept-language": "en",
-        q: query,
-      });
-      const response = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`);
-      if (!response.ok) throw new Error("Address search is temporarily unavailable.");
-      const results = await response.json() as Array<{ display_name?: string; lat?: string; lon?: string }>;
-      setSuggestions(results.flatMap((result) => {
-        const lat = Number(result.lat);
-        const lng = Number(result.lon);
-        if (!result.display_name || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
-        return [{ label: result.display_name.split(",").map((part) => part.trim()).filter((part) => part !== "South Africa").slice(0, 4).join(", "), lat, lng }];
-      }));
-      if (!results.length) setError("No matching address found. Try a street, area, or nearby landmark.");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not search for that address.");
-    } finally {
-      setSearching(false);
-    }
+    setAddressText("");
+    setNote("");
+    setCustomLabel("");
+    setKind("Home");
+    setPoint(null);
+    setSuggestions([]);
   }
 
   async function saveAddress(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!point) {
-      setError("Choose a matching address suggestion to set its map location.");
+      setError("Choose a matching address from the suggestions to set its map location.");
       return;
     }
     const label = kind === "Other" ? customLabel.trim() : kind;
@@ -217,43 +233,68 @@ export function CustomerAddressPicker() {
   }}>
     <section className="cm-address-sheet" role="dialog" aria-modal="true" aria-labelledby="cm-address-title">
       <header className="cm-address-sheet-heading">
+        {formOpen && <button className="cm-address-close" type="button" aria-label="Back to saved addresses" onClick={() => { setFormOpen(false); setError(""); }}><BackIcon /></button>}
         <h2 id="cm-address-title">{formOpen ? "Add address" : "Delivery address"}</h2>
-        <button className="cm-address-close" type="button" aria-label="Close address picker" onClick={() => setOpen(false)}>×</button>
+        {formOpen
+          ? <span className="cm-address-heading-spacer" aria-hidden />
+          : <button className="cm-address-close" type="button" aria-label="Close address picker" onClick={() => setOpen(false)}><CloseIcon /></button>}
       </header>
+
       <div className="cm-address-sheet-body">
         {formOpen ? <form className="cm-address-quick-form" onSubmit={(event) => void saveAddress(event)}>
-          <label className="cm-form-field">Address<input className="cm-input" value={addressText} onChange={(event) => { setAddressText(event.target.value); setPoint(null); setSuggestions([]); }} placeholder="Street, section, town" autoComplete="street-address" required /></label>
-          <p className="cm-address-search-consent">Searching shares this address text with OpenStreetMap.</p>
-          <button className="cm-button cm-button--secondary" type="button" disabled={searching} onClick={() => void searchAddress()}>{searching ? "Searching..." : "Search address"}</button>
+          <label className="cm-form-field">Address
+            <input
+              className="cm-input"
+              value={addressText}
+              onChange={(event) => { setAddressText(event.target.value); setPoint(null); setError(""); }}
+              placeholder="Street, section, town"
+              autoComplete="off"
+              required
+            />
+          </label>
+          {searching && <p className="cm-address-search-consent" role="status">Searching…</p>}
           {suggestions.length > 0 && <div className="cm-address-suggestions" aria-label="Address search results">
-            {suggestions.map((suggestion, index) => <button key={`${suggestion.lat}-${suggestion.lng}-${index}`} type="button" onClick={() => { setAddressText(suggestion.label); setPoint({ lat: suggestion.lat, lng: suggestion.lng }); setSuggestions([]); setError(""); }}>
+            {suggestions.map((suggestion, index) => <button
+              key={`${suggestion.lat}-${suggestion.lng}-${index}`}
+              type="button"
+              onClick={() => { setAddressText(suggestion.label); setPoint({ lat: suggestion.lat, lng: suggestion.lng }); setSuggestions([]); setError(""); }}
+            >
               <AddressPinIcon /><span>{suggestion.label}</span>
             </button>)}
           </div>}
-          {point && <p className="cm-address-map-confirmation" role="status">Map point selected for this address.</p>}
+          {point
+            ? <p className="cm-address-map-confirmation" role="status">✓ Map point selected for this address.</p>
+            : <p className="cm-address-search-consent">Suggestions come from OpenStreetMap. Pick one so we can find your door.</p>}
+
           <fieldset className="cm-address-label-field">
             <legend>Save as</legend>
             <div>{kinds.map((value) => <button key={value} className={kind === value ? "is-selected" : ""} type="button" onClick={() => setKind(value)}>{value}</button>)}</div>
           </fieldset>
-          {kind === "Other" && <label className="cm-form-field">Name this place<input className="cm-input" maxLength={24} value={customLabel} onChange={(event) => setCustomLabel(event.target.value)} placeholder="e.g. Gran's house" required /></label>}
-          <label className="cm-form-field">Directions for the driver <span>Optional</span><input className="cm-input" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Gate colour, landmark, flat number" /></label>
+          {kind === "Other" && <label className="cm-form-field">Name this place
+            <input className="cm-input" maxLength={24} value={customLabel} onChange={(event) => setCustomLabel(event.target.value)} placeholder="e.g. Gran's house" required />
+          </label>}
+          <label className="cm-form-field">Directions for the driver (optional)
+            <input className="cm-input" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Gate colour, landmark, flat number" />
+          </label>
           {error && <p className="cm-form-error" role="alert">{error}</p>}
           <button className="cm-button cm-address-save" type="submit" disabled={saving || !point}>{saving ? "Saving..." : "Save address"}</button>
-          <button className="cm-link-button" type="button" onClick={() => { setFormOpen(false); setError(""); }}>Back to saved addresses</button>
         </form> : <>
           <button className={`cm-address-row ${selected?.label === "Current location" ? "is-selected" : ""}`} type="button" disabled={locationBusy} onClick={useCurrentLocation}>
-            <span className="cm-address-row-icon"><AddressPinIcon /></span>
-            <span className="cm-address-row-copy"><strong>{selected?.label === "Current location" ? "Current location" : "Use my current location"}</strong><small>{locationBusy ? "Finding you..." : selected?.label === "Current location" ? "Selected for delivery" : "Find me automatically"}</small></span>
+            <span className="cm-address-row-icon"><LocateIcon /></span>
+            <span className="cm-address-row-copy">
+              <strong>{selected?.label === "Current location" ? "Current location" : "Use my current location"}</strong>
+              <small>{locationBusy ? "Finding you…" : selected?.label === "Current location" ? "Selected for delivery" : "Find me automatically"}</small>
+            </span>
             {selected?.label === "Current location" && <span className="cm-address-row-check" aria-label="Selected">✓</span>}
           </button>
-          {loading ? <p className="cm-address-loading">Loading saved addresses...</p> : addresses.map((address) => {
+          {loading ? <p className="cm-address-loading">Loading saved addresses…</p> : addresses.map((address) => {
             const isSelected = selected !== null && Math.abs(selected.lat - address.lat) < 0.00001 && Math.abs(selected.lng - address.lng) < 0.00001;
             return <AddressRow key={address.id} label={address.label} detail={address.landmark ?? ""} selected={isSelected} onClick={() => chooseAddress(address)} />;
           })}
           {error && <p className="cm-form-error" role="alert">{error}</p>}
-          <button className="cm-address-row cm-address-add" type="button" onClick={() => { setFormOpen(true); setError(""); }}>
-            <span className="cm-address-row-icon"><span aria-hidden>＋</span></span>
-            <span className="cm-address-row-copy"><strong>Add new address</strong><small>Search for a street, area, or landmark</small></span>
+          <button className="cm-address-row cm-address-add" type="button" onClick={openForm}>
+            <span className="cm-address-row-icon"><PlusIcon /></span>
+            <span className="cm-address-row-copy"><strong>Add new address</strong><small>Type it in and give it a name</small></span>
           </button>
         </>}
       </div>
@@ -263,8 +304,9 @@ export function CustomerAddressPicker() {
 }
 
 function AddressRow({ label, detail, selected, onClick }: { label: string; detail: string; selected: boolean; onClick: () => void }) {
+  const Icon = label === "Home" ? HomeIcon : label === "Work" ? WorkIcon : label === "School" ? SchoolIcon : AddressPinIcon;
   return <button className={`cm-address-row ${selected ? "is-selected" : ""}`} type="button" onClick={onClick}>
-    <span className="cm-address-row-icon"><AddressPinIcon /></span>
+    <span className="cm-address-row-icon"><Icon /></span>
     <span className="cm-address-row-copy"><strong>{label}</strong><small>{detail || "Saved delivery location"}</small></span>
     {selected && <span className="cm-address-row-check" aria-label="Selected">✓</span>}
   </button>;
@@ -272,4 +314,25 @@ function AddressRow({ label, detail, selected, onClick }: { label: string; detai
 
 function AddressPinIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
+}
+function HomeIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8" /><path d="M5 10v10h14V10" /></svg>;
+}
+function WorkIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18" /></svg>;
+}
+function SchoolIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z" /><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5" /></svg>;
+}
+function LocateIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><circle cx="12" cy="12" r="8" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>;
+}
+function PlusIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
+}
+function CloseIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>;
+}
+function BackIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>;
 }

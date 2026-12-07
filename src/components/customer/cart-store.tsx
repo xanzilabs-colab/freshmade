@@ -131,11 +131,11 @@ export function CustomerSession() {
   }, []);
 
   if (!sessionError || dismissed) return null;
-  return <aside role="alert" className="fixed inset-x-3 top-3 z-[100] mx-auto max-w-xl rounded-2xl border border-[var(--warn)] bg-[var(--warn-bg)] p-4 text-sm text-[var(--warn)] shadow-lg">
-    <p>{sessionError}</p>
-    <div className="mt-3 flex items-center gap-3">
-      <Link href="/account/sign-in" className="btn btn-secondary min-h-11 bg-white">Sign in</Link>
-      <button type="button" className="min-h-11 px-3 font-semibold underline" onClick={() => setDismissed(true)}>Dismiss</button>
-    </div>
-  </aside>;
+ return <aside role="alert" className="cm-session-alert">
+  <p>{sessionError}</p>
+  <div className="cm-session-alert-actions">
+    <Link href="/account/sign-in" className="cm-button cm-button--small">Sign in</Link>
+    <button type="button" className="cm-link-button" onClick={() => setDismissed(true)}>Dismiss</button>
+  </div>
+</aside>;
 }

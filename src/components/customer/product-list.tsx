@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { zar } from "@/lib/money";
 import { groupByMenuCategory } from "@/lib/menu-categories";
 import { useCart } from "./cart-store";
@@ -24,19 +25,42 @@ type Product = {
 export function ProductList({ products, isOpen }: { products: Product[]; isOpen: boolean }) {
   const cart = useCart();
   const groups = groupByMenuCategory(products);
+  const groupCount = groups.length;
+  const [active, setActive] = useState(0);
   const quantity = cart.lines.reduce((sum, line) => sum + line.qty, 0);
   const unavailable = (product: Product) => !product.is_available || (product.track_stock && (product.stock_count ?? 0) <= 0);
+
+  /* Highlight the menu tab for the section currently under the header (same as the HTML design). */
+  useEffect(() => {
+    const onScroll = () => {
+      let current = 0;
+      for (let index = 0; index < groupCount; index += 1) {
+        const section = document.getElementById(`menu-section-${index}`);
+        if (section && section.getBoundingClientRect().top <= 150) current = index;
+      }
+      setActive(current);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [groupCount]);
 
   return <div className="cm-menu">
     {products.length ? <>
       <nav className="cm-menu-tabs" aria-label="Menu sections">
-        {groups.map((group, index) => <a key={group.category} className={index === 0 ? "is-active" : ""} href={`#menu-section-${index}`}>{group.category}</a>)}
+        {groups.map((group, index) => <a
+          key={group.category}
+          className={index === active ? "is-active" : ""}
+          href={`#menu-section-${index}`}
+          aria-current={index === active ? "true" : undefined}
+        >{group.category}</a>)}
       </nav>
       <div className="cm-menu-sections">{groups.map((group, index) => <section key={group.category} id={`menu-section-${index}`} className="cm-menu-section">
-        <div className="cm-section-heading"><h2>{group.category}</h2><span>{group.products.length} items</span></div>
+        <div className="cm-section-heading"><h2>{group.category}</h2><span>{group.products.length} {group.products.length === 1 ? "item" : "items"}</span></div>
         <div className="cm-product-grid">{group.products.map((product) => {
           const soldOut = unavailable(product);
-          return <article className="cm-product-row" key={product.id}>
+          const addDisabled = !isOpen || soldOut;
+          return <article className={`cm-product-row ${product.image ? "" : "cm-product-row--noimg"}`} key={product.id}>
             <button type="button" className="cm-product-copy" onClick={() => cart.openOptions(product.id)}>
               <span className="cm-product-name">{product.name}</span>
               <span className="cm-product-price">{zar(product.price_cents)}</span>
@@ -49,16 +73,21 @@ export function ProductList({ products, isOpen }: { products: Product[]; isOpen:
                   : product.track_stock && product.stock_count !== null && product.stock_count <= 5 && <span className="cm-status-tag cm-status-tag--warning">Only {product.stock_count} left</span>}
               </span>
             </button>
-            <div className="cm-product-media">
-              <button type="button" className="cm-product-image" onClick={() => cart.openOptions(product.id)} aria-label={`Choose options for ${product.name}`}>
-                {product.image ? <Image src={product.image} alt="" fill sizes="112px" unoptimized /> : <span aria-hidden>🍲</span>}
-              </button>
-              <button type="button" className="cm-add-button" disabled={!isOpen || soldOut} aria-label={`Choose options for ${product.name}`} onClick={() => cart.openOptions(product.id)}>+</button>
-            </div>
+            {product.image
+              ? <div className="cm-product-media">
+                <button type="button" className="cm-product-image" onClick={() => cart.openOptions(product.id)} aria-label={`Choose options for ${product.name}`}>
+                  <Image src={product.image} alt="" fill sizes="112px" unoptimized />
+                </button>
+                <button type="button" className="cm-add-button" disabled={addDisabled} aria-label={`Choose options for ${product.name}`} onClick={() => cart.openOptions(product.id)}>+</button>
+              </div>
+              : <button type="button" className="cm-add-button cm-add-button--inline" disabled={addDisabled} aria-label={`Choose options for ${product.name}`} onClick={() => cart.openOptions(product.id)}>+</button>}
           </article>;
         })}</div>
       </section>)}</div>
     </> : <p className="cm-empty-inline">This shop has no menu items right now.</p>}
-    {quantity > 0 && <Link href="/cart" className="cm-floating-cart"><span className="cm-floating-cart-count">{quantity}</span><span>View cart</span><strong>{zar(cart.lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0))}</strong></Link>}
+    {quantity > 0 && <Link href="/cart" className="cm-floating-cart">
+      <span className="cm-floating-cart-label"><span className="cm-floating-cart-count">{quantity}</span>View cart</span>
+      <strong>{zar(cart.lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0))}</strong>
+    </Link>}
   </div>;
 }
