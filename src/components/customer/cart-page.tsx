@@ -58,24 +58,8 @@ export function CartPage() {
     } catch {
       setQuoteError("Saved location could not be read. Set it again at checkout.");
     }
-    if (!navigator.geolocation) {
-      setQuoting(false);
-      setQuoteError("Add a delivery location at checkout to confirm fees.");
-    } else {
-      navigator.geolocation.getCurrentPosition(
-        ({ coords }) => {
-          try { localStorage.setItem("freshamade-location", JSON.stringify({ lat: coords.latitude, lng: coords.longitude })); } catch { /* Location storage is optional. */ }
-          void requestQuote(coords.latitude, coords.longitude);
-        },
-        () => {
-          if (active) {
-            setQuoting(false);
-            setQuoteError("Add a delivery location at checkout to confirm fees.");
-          }
-        },
-        { timeout: 8000, maximumAge: 300000 },
-      );
-    }
+    setQuoting(false);
+    setQuoteError("Choose a saved address to confirm your delivery fees.");
     return () => { active = false; };
   }, [lines]);
 
@@ -117,7 +101,7 @@ export function CartPage() {
             <div className="cm-summary-row cm-summary-total"><span>Total</span><strong>{zar(quote.totalCents)}</strong></div>
           </>}
           {quoting && <p className="cm-summary-note">Checking prices, stock and delivery fees…</p>}
-          {quoteError && <p role="status" className="cm-cart-warning">{quoteError}</p>}
+          {quoteError && <p role="status" className="cm-cart-warning">{quoteError} <Link className="cm-link-button" href="/account/addresses">Add or choose an address</Link></p>}
           <p className="cm-summary-note">Prices and stock are confirmed again when you pay.</p>
           <button className="cm-button cm-checkout-button" onClick={() => router.push("/checkout")}>Continue to checkout <span aria-hidden>→</span></button>
         </section>

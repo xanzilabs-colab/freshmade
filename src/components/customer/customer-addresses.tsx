@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ensureCustomerSession } from "@/lib/customer-session";
+import { CustomerHeader } from "./customer-header";
 
 type Address = {
   id: string;
@@ -15,6 +16,7 @@ type Address = {
 
 export function CustomerAddresses() {
   const [addresses, setAddresses] = useState<Address[]>([]);
+  const [editingAddress, setEditingAddress] = useState<Address | null>(null);
   const [label, setLabel] = useState("");
   const [landmark, setLandmark] = useState("");
   const [note, setNote] = useState("");
@@ -28,20 +30,52 @@ export function CustomerAddresses() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch("/api/account/addresses");
+      await ensureCustomerSession();
+      const response = await fetch("/api/account/addresses", { cache: "no-store" });
       const result = await response.json() as { addresses?: Address[]; error?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not load saved addresses.");
-      setAddresses(result.addresses ?? []);
-      const preferred = (result.addresses ?? []).find((address) => address.is_default);
+      const saved = result.addresses ?? [];
+      setAddresses(saved);
+      const preferred = saved.find((address) => address.is_default);
       if (preferred) {
-        try { localStorage.setItem("freshamade-location", JSON.stringify({ lat: preferred.lat, lng: preferred.lng })); }
-        catch { /* Saved address can still be selected for this visit. */ }
+        try {
+          const current = JSON.parse(localStorage.getItem("freshamade-location") ?? "null") as { lat?: number; lng?: number } | null;
+          if (!current || !Number.isFinite(current.lat) || !Number.isFinite(current.lng)) {
+            localStorage.setItem("freshamade-location", JSON.stringify({
+              lat: preferred.lat,
+              lng: preferred.lng,
+              label: preferred.landmark || preferred.label,
+            }));
+          }
+        } catch { /* Saved address can still be selected for this visit. */ }
       }
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load saved addresses."); }
-    finally { setLoading(false); }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load saved addresses.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => { void load(); }, []);
+
+  function resetForm() {
+    setEditingAddress(null);
+    setLabel("");
+    setLandmark("");
+    setNote("");
+    setPoint(null);
+  }
+
+  function startEditing(address: Address) {
+    setEditingAddress(address);
+    setLabel(address.label);
+    setLandmark(address.landmark ?? "");
+    setNote(address.note ?? "");
+    setPoint({ lat: address.lat, lng: address.lng });
+    setError("");
+    setMessage("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   function locate() {
     setError("");
@@ -60,78 +94,147 @@ export function CustomerAddresses() {
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!point) {
-      setError("Set the address location before saving.");
+      setError("Set the map location before saving.");
       return;
     }
     setBusy(true);
     setError("");
     setMessage("");
     try {
+      await ensureCustomerSession();
       const response = await fetch("/api/account/addresses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ label, landmark, note, lat: point.lat, lng: point.lng, isDefault: addresses.length === 0 }),
+        body: JSON.stringify({
+          ...(editingAddress ? { id: editingAddress.id } : {}),
+          label,
+          landmark,
+          note,
+          lat: point.lat,
+          lng: point.lng,
+          isDefault: editingAddress?.is_default ?? addresses.length === 0,
+        }),
       });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not save this address.");
-      setLabel("");
-      setLandmark("");
-      setNote("");
-      setPoint(null);
-      setMessage("Address saved.");
+      setMessage(editingAddress ? "Address updated." : "Address saved.");
+      resetForm();
       await load();
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not save this address."); }
-    finally { setBusy(false); }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save this address.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setDefault(address: Address) {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await ensureCustomerSession();
+      const response = await fetch("/api/account/addresses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: address.id,
+          label: address.label,
+          landmark: address.landmark ?? "",
+          note: address.note ?? "",
+          lat: address.lat,
+          lng: address.lng,
+          isDefault: true,
+        }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not update your default address.");
+      const detail = { lat: address.lat, lng: address.lng, label: address.landmark || address.label };
+      try { localStorage.setItem("freshamade-location", JSON.stringify(detail)); } catch { /* The default remains saved on the account. */ }
+      window.dispatchEvent(new CustomEvent("freshmade:location-updated", { detail }));
+      setMessage(`${address.label} is now your default address.`);
+      await load();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not update your default address.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function remove(id: string) {
     if (!window.confirm("Remove this saved address?")) return;
+    setBusy(true);
     setError("");
     try {
+      await ensureCustomerSession();
       const response = await fetch(`/api/account/addresses/${id}`, { method: "DELETE" });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not remove this address.");
       await load();
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not remove this address."); }
-  }
-
-  function selectAddress(address: Address) {
-    try {
-      localStorage.setItem("freshamade-location", JSON.stringify({ lat: address.lat, lng: address.lng }));
-      window.location.assign("/cart");
-    } catch {
-      setError("Could not select this address in browser storage.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not remove this address.");
+    } finally {
+      setBusy(false);
     }
   }
 
-  return <main className="mx-auto min-h-screen max-w-xl px-4 py-8 pb-40">
-    <Link className="font-bold text-[var(--primary-700)]" href="/account">← Account</Link>
-    <h1 className="my-7 text-3xl font-black">Saved addresses</h1>
-    <form className="card space-y-4 p-5" onSubmit={(event) => void save(event)}>
-      <h2 className="font-bold">Add an address</h2>
-      <label className="block text-sm font-semibold">Label<input className="field mt-1" required maxLength={40} value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Home, work..." /></label>
-      <label className="block text-sm font-semibold">Landmark<input className="field mt-1" maxLength={200} value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="Nearby landmark" /></label>
-      <label className="block text-sm font-semibold">Delivery note<textarea className="field mt-1" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Gate, directions, or other delivery details" /></label>
-      <button className="btn btn-secondary w-full" type="button" onClick={locate}>{point ? "Location captured" : "Use my current location"}</button>
-      {point && <p className="text-xs text-[var(--muted)]">Coordinates captured: {point.lat.toFixed(5)}, {point.lng.toFixed(5)}</p>}
-      <button className="btn btn-primary w-full" disabled={busy || !point}>{busy ? "Saving..." : "Save address"}</button>
-    </form>
-    {message && <p className="mt-4 text-sm text-[var(--primary-700)]" role="status">{message}</p>}
-    {error && <p className="mt-4 text-sm text-[var(--danger)]" role="alert">{error}</p>}
-    <section className="mt-7 space-y-3">
-      <h2 className="text-lg font-bold">Your addresses</h2>
-      {loading ? <p className="text-sm text-[var(--muted)]">Loading addresses...</p> : addresses.length === 0
-        ? <p className="text-sm text-[var(--muted)]">No saved addresses yet.</p>
-        : addresses.map((address) => <article className="card p-4" key={address.id}>
-          <div className="flex items-start justify-between gap-3">
-            <div><h3 className="font-bold">{address.label}{address.is_default ? " · Default" : ""}</h3>
-              {address.landmark && <p className="mt-1 text-sm text-[var(--text-2)]">{address.landmark}</p>}
-              {address.note && <p className="mt-1 text-sm text-[var(--muted)]">{address.note}</p>}
+  function selectAddress(address: Address) {
+    const label = address.landmark || address.label;
+    try {
+      localStorage.setItem("freshamade-location", JSON.stringify({ lat: address.lat, lng: address.lng, label }));
+    } catch {
+      setError("Could not select this address in browser storage.");
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("freshmade:location-updated", {
+      detail: { lat: address.lat, lng: address.lng, label },
+    }));
+    window.location.assign("/cart");
+  }
+
+  return <div className="customer-app cm-account-page">
+    <CustomerHeader backHref="/account" backLabel="Account" />
+    <main className="cm-page">
+      <div className="cm-page-heading">
+        <p className="cm-eyebrow">DELIVERY DETAILS</p>
+        <h1>Saved addresses</h1>
+        <p>Save a delivery point and the directions your driver will need.</p>
+      </div>
+      <form className="cm-settings-card cm-address-form" onSubmit={(event) => void save(event)}>
+        <h2>{editingAddress ? "Edit address" : "Add an address"}</h2>
+        <label className="cm-form-field">Address label<input className="cm-input" required maxLength={40} value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Home, work..." /></label>
+        <label className="cm-form-field">Street / area or landmark<input className="cm-input" required minLength={2} maxLength={200} value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="Street, township, nearby landmark" /></label>
+        <label className="cm-form-field">Delivery note <span>Optional</span><textarea className="cm-input" maxLength={500} rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Gate, directions, or other delivery details" /></label>
+        <div className="cm-address-location">
+          <div><strong>Map location</strong><p>{point ? "Coordinates saved for delivery distance." : "Required to calculate delivery distance."}</p></div>
+          <button className="cm-button cm-button--secondary cm-button--small" type="button" onClick={locate}>Use my location</button>
+        </div>
+        {point && <p className="cm-address-coordinates">Location captured: {point.lat.toFixed(5)}, {point.lng.toFixed(5)}</p>}
+        {error && <p className="cm-form-error" role="alert">{error}</p>}
+        {message && <p className="cm-form-success" role="status">{message}</p>}
+        <div className="cm-address-actions">
+          <button className="cm-button" type="submit" disabled={busy || !point}>{busy ? "Saving..." : editingAddress ? "Save changes" : "Save address"}</button>
+          {editingAddress && <button className="cm-button cm-button--secondary" type="button" onClick={resetForm}>Cancel</button>}
+        </div>
+      </form>
+
+      <section className="cm-address-list">
+        <h2>Your addresses</h2>
+        {loading ? <p className="cm-settings-note">Loading saved addresses...</p> : addresses.length === 0
+          ? <div className="cm-empty-state"><span className="cm-empty-icon" aria-hidden>⌖</span><h2>No saved addresses yet</h2><p>Add your home or work delivery point above.</p></div>
+          : addresses.map((address) => <article className="cm-settings-card cm-address-card" key={address.id}>
+            <div className="cm-address-card-heading">
+              <div><h3>{address.label}</h3>{address.is_default && <span className="cm-status-tag">Default address</span>}</div>
+              <button className="cm-link-button" type="button" disabled={busy} onClick={() => startEditing(address)}>Edit</button>
             </div>
-            <button className="text-sm font-bold text-[var(--danger)] underline" type="button" onClick={() => void remove(address.id)}>Remove</button>
-          </div>
-          <button className="btn btn-secondary mt-4 w-full" type="button" onClick={() => selectAddress(address)}>Use for my next order</button>
-        </article>)}
-    </section>
-  </main>;
+            {address.landmark && <p className="cm-address-text">{address.landmark}</p>}
+            {address.note && <p className="cm-address-note">{address.note}</p>}
+            <div className="cm-address-card-actions">
+              <button className="cm-button" type="button" disabled={busy} onClick={() => selectAddress(address)}>Use for my next order</button>
+              {!address.is_default && <button className="cm-button cm-button--secondary" type="button" disabled={busy} onClick={() => void setDefault(address)}>Set as default</button>}
+              <button className="cm-link-button cm-link-button--danger" type="button" disabled={busy} onClick={() => void remove(address.id)}>Remove</button>
+            </div>
+          </article>)}
+      </section>
+    </main>
+  </div>;
 }

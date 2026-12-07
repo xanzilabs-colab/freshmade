@@ -60,13 +60,13 @@ export function MarketHome() {
 
   useEffect(() => {
     let active = true;
-    const load = async (lat?: number, lng?: number) => {
+    const load = async (lat?: number, lng?: number, savedLabel?: string) => {
       try {
         const params = new URLSearchParams();
         if (lat !== undefined && lng !== undefined) {
           params.set("lat", String(lat));
           params.set("lng", String(lng));
-          try { localStorage.setItem("freshamade-location", JSON.stringify({ lat, lng })); } catch { /* Location storage is optional. */ }
+          try { localStorage.setItem("freshamade-location", JSON.stringify({ lat, lng, label: savedLabel })); } catch { /* Location storage is optional. */ }
         }
         const result = await fetch(`/api/market?${params.toString()}`, { cache: "no-store" });
         if (!result.ok) throw new Error("Could not load local shops.");
@@ -75,7 +75,7 @@ export function MarketHome() {
           setVendors(body.vendors);
           setCategories(body.categories ?? []);
           setPromotions(body.promotions ?? []);
-          if (body.area) setArea(body.area);
+          setArea(savedLabel ?? body.area ?? (lat !== undefined && lng !== undefined ? "Near you" : "Lebowakgomo"));
         }
       } catch {
         if (active) {
@@ -86,16 +86,24 @@ export function MarketHome() {
         if (active) setLoading(false);
       }
     };
-    if ("geolocation" in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        ({ coords }) => { void load(coords.latitude, coords.longitude); },
-        () => { void load(); },
-        { timeout: 5000, maximumAge: 300000 },
-      );
-    } else {
-      void load();
-    }
-    return () => { active = false; };
+    const onLocationUpdated = (event: Event) => {
+      const { lat, lng, label } = (event as CustomEvent<{ lat: number; lng: number; label?: string }>).detail;
+      if (Number.isFinite(lat) && Number.isFinite(lng)) void load(lat, lng, label);
+    };
+    let savedLocation: { lat: number; lng: number; label?: string } | null = null;
+    try {
+      const stored = JSON.parse(localStorage.getItem("freshamade-location") ?? "null") as { lat?: number; lng?: number; label?: string } | null;
+      if (stored && Number.isFinite(stored.lat) && Number.isFinite(stored.lng)) {
+        savedLocation = { lat: stored.lat as number, lng: stored.lng as number, label: stored.label };
+      }
+    } catch { /* Location storage is optional. */ }
+    window.addEventListener("freshmade:location-updated", onLocationUpdated);
+    if (savedLocation) void load(savedLocation.lat, savedLocation.lng, savedLocation.label);
+    else void load();
+    return () => {
+      active = false;
+      window.removeEventListener("freshmade:location-updated", onLocationUpdated);
+    };
   }, []);
 
   const visible = useMemo(() => vendors.filter((vendor) => {
@@ -112,9 +120,7 @@ export function MarketHome() {
     <main className="cm-page cm-home-page">
       <section className="cm-hero">
         <div>
-          <p className="cm-eyebrow">FRESH FROM YOUR NEIGHBOURHOOD</p>
           <h1>Good food, made <span>close to home.</span></h1>
-          <p className="cm-hero-copy">Discover local cooks, bakers and growers around {area}.</p>
         </div>
         <label className="cm-search">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>

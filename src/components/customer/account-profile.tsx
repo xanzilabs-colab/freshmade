@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ensureCustomerSession } from "@/lib/customer-session";
 
 type Profile = { full_name: string | null; phone_e164: string | null; phone_verified: boolean; is_guest: boolean; email: string | null };
 
@@ -13,7 +14,7 @@ export function AccountProfile() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    void fetch("/api/account/profile").then(async (response) => {
+    void ensureCustomerSession().then(() => fetch("/api/account/profile")).then(async (response) => {
       const body = await response.json() as { profile?: Profile; error?: string };
       if (!response.ok || !body.profile) throw new Error(body.error ?? "Could not load your profile.");
       setProfile(body.profile);
@@ -27,6 +28,7 @@ export function AccountProfile() {
     setError("");
     setMessage("");
     try {
+      await ensureCustomerSession();
       const response = await fetch("/api/account/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },

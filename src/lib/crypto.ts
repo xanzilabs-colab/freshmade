@@ -1,11 +1,12 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { HttpError } from "./errors";
 
 function bankKey() {
   const encoded = process.env.BANK_DETAILS_ENCRYPTION_KEY;
-  if (!encoded) throw new Error("BANK_DETAILS_ENCRYPTION_KEY must be configured.");
+  if (!encoded) throw new HttpError(503, "Bank account storage is not configured. Please contact support.", "bank_encryption_unavailable");
   const key = Buffer.from(encoded, "base64");
-  if (key.length !== 32) throw new Error("BANK_DETAILS_ENCRYPTION_KEY must be base64 for exactly 32 bytes.");
+  if (key.length !== 32) throw new HttpError(503, "Bank account storage is not configured. Please contact support.", "bank_encryption_unavailable");
   return key;
 }
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PushSubscribe } from "./push-subscribe";
+import { ensureCustomerSession } from "@/lib/customer-session";
 
 type Preferences = { pushEnabled: boolean; whatsappLinked: boolean; whatsappUpdates: boolean };
 
@@ -12,6 +13,7 @@ export function AccountNotifications() {
   const [busy, setBusy] = useState(false);
 
   async function load() {
+    await ensureCustomerSession();
     const response = await fetch("/api/account/notifications");
     const body = await response.json() as Preferences & { error?: string };
     if (!response.ok) throw new Error(body.error ?? "Could not load notification settings.");
@@ -27,6 +29,7 @@ export function AccountNotifications() {
     setBusy(true);
     setError("");
     try {
+      await ensureCustomerSession();
       const response = await fetch("/api/account/notifications", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },

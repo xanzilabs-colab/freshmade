@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useEffect } from "react";
+import { ensureCustomerSession } from "@/lib/customer-session";
 
 function applicationKey(value: string) {
   const padding = "=".repeat((4 - value.length % 4) % 4);
@@ -10,7 +11,7 @@ function applicationKey(value: string) {
   return Uint8Array.from(raw, (character) => character.charCodeAt(0));
 }
 
-export function PushSubscribe() {
+export function PushSubscribe({ embedded = false, onEnabled }: { embedded?: boolean; onEnabled?: () => void }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [enabled, setEnabled] = useState(false);
@@ -26,6 +27,7 @@ export function PushSubscribe() {
     setBusy(true);
     setMessage("");
     try {
+      await ensureCustomerSession();
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
         throw new Error("This browser does not support push notifications.");
       }
@@ -52,6 +54,7 @@ export function PushSubscribe() {
       }
       setEnabled(true);
       setMessage("Notifications are on for this device.");
+      onEnabled?.();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not enable notifications.");
     } finally {
@@ -63,6 +66,7 @@ export function PushSubscribe() {
     setBusy(true);
     setMessage("");
     try {
+      await ensureCustomerSession();
       const registration = await navigator.serviceWorker.getRegistration();
       const subscription = await registration?.pushManager.getSubscription();
       if (!subscription) {
@@ -85,7 +89,7 @@ export function PushSubscribe() {
     } finally { setBusy(false); }
   }
 
-  return <section className="card mt-4 p-4">
+  return <section className={embedded ? "cm-push-settings" : "card mt-4 p-4"}>
     <h2 className="font-bold">Get order updates</h2>
     <p className="mt-1 text-sm text-[var(--text-2)]">Allow notifications so you know when your food is ready.</p>
     <button className="btn btn-secondary mt-3 w-full" disabled={busy} onClick={() => void (enabled ? disable() : enable())}>

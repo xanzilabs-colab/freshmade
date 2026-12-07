@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { customerSessionErrorMessage } from "@/lib/customer-session-error";
+import { ensureCustomerSession } from "@/lib/customer-session";
 
 export type CartLine = { productId: string; vendorId: string; vendorSlug: string; vendorName: string; name: string; priceCents: number; qty: number; image?: string | null };
 type CartContextValue = { lines: CartLine[]; add: (line: Omit<CartLine, "qty">) => void; setQty: (productId: string, qty: number) => void; clear: () => void };
@@ -40,21 +41,7 @@ export function CustomerSession() {
 
   useEffect(() => {
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return;
-    import("@/lib/supabase/browser").then(({ supabaseBrowser }) => {
-      void (async () => {
-        try {
-          const supabase = supabaseBrowser();
-          const { data, error } = await supabase.auth.getSession();
-          if (error) throw error;
-          if (!data.session) {
-            const { error: signInError } = await supabase.auth.signInAnonymously();
-            if (signInError) throw signInError;
-          }
-        } catch (error) {
-          setSessionError(customerSessionErrorMessage(error));
-        }
-      })();
-    }).catch((error: unknown) => setSessionError(customerSessionErrorMessage(error)));
+    void ensureCustomerSession().catch((error: unknown) => setSessionError(customerSessionErrorMessage(error)));
   }, []);
 
   if (!sessionError || dismissed) return null;
