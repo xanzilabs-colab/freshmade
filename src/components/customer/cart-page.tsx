@@ -73,8 +73,9 @@ export function CartPage() {
 
   const vendors = [...new Set(lines.map((line) => line.vendorName))];
   return <div className="customer-app cm-cart-page">
-    <CustomerHeader backHref="/order" backLabel="Keep shopping" />
+    <CustomerHeader />
     <main className="cm-page">
+      <Link className="cm-page-back" href="/order"><span aria-hidden>←</span> Back</Link>
       <div className="cm-page-heading"><h1>Cart</h1></div>
       {!lines.length ? <section className="cm-empty-state">
         <span className="cm-empty-icon" aria-hidden>🛍️</span><h2>Your cart is waiting</h2>

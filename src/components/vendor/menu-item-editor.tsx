@@ -309,11 +309,32 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
           options: [{ key: editorKey(), name: "", priceDeltaCents: 0 }],
         }])}>+ Add choices or extras group</button>
       </section>
-      <section className="card space-y-4 p-4">
-        <label className="flex items-center justify-between gap-4 font-semibold">Available for orders<input type="checkbox" checked={available} onChange={(event) => setAvailable(event.target.checked)} /></label>
-        <label className="flex items-center justify-between gap-4 font-semibold">Ready now<span className="text-sm font-normal text-[var(--muted)]">No cooking time; alerts riders straight away.<input className="ml-3" type="checkbox" checked={readyNow} onChange={(event) => setReadyNow(event.target.checked)} /></span></label>
-        <label className="flex items-center justify-between gap-4 font-semibold">Track stock<input type="checkbox" checked={trackStock} onChange={(event) => setTrackStock(event.target.checked)} /></label>
-        {trackStock && <div className="grid grid-cols-2 gap-3">
+      <section className="vendor-item-settings card">
+        <div className="vendor-item-settings-heading">
+          <h2>Ordering &amp; preparation</h2>
+          <p>Control whether customers can order this item and how quickly it is prepared.</p>
+        </div>
+        <div className="vendor-item-setting-list">
+          <label className="vendor-item-setting">
+            <span className="vendor-item-setting-copy"><strong>Available to order</strong><small>{available ? "Visible on your customer menu and open for orders." : "Hidden from the customer menu."}</small></span>
+            <span className="vendor-item-setting-control"><span className={`vendor-item-setting-status ${available ? "is-on" : ""}`}>{available ? "On menu" : "Hidden"}</span><input type="checkbox" aria-label="Available to order" checked={available} onChange={(event) => setAvailable(event.target.checked)} /></span>
+          </label>
+          <label className="vendor-item-setting">
+            <span className="vendor-item-setting-copy"><strong>Ready now</strong><small>{readyNow ? "Skip the usual preparation wait for this item." : "Use the shop's normal preparation time."}</small></span>
+            <span className="vendor-item-setting-control"><span className={`vendor-item-setting-status ${readyNow ? "is-on" : ""}`}>{readyNow ? "Ready now" : "Prep time"}</span><input type="checkbox" aria-label="Ready now" checked={readyNow} onChange={(event) => setReadyNow(event.target.checked)} /></span>
+          </label>
+        </div>
+      </section>
+      <section className="vendor-item-settings card">
+        <div className="vendor-item-settings-heading">
+          <h2>Stock management</h2>
+          <p>Keep item availability in sync with what you have on hand.</p>
+        </div>
+        <label className="vendor-item-setting vendor-item-setting--standalone">
+          <span className="vendor-item-setting-copy"><strong>Track stock</strong><small>{trackStock ? "Orders are limited to the quantity below." : "No stock limit is applied to this item."}</small></span>
+          <span className="vendor-item-setting-control"><span className={`vendor-item-setting-status ${trackStock ? "is-on" : ""}`}>{trackStock ? "Tracking" : "Unlimited"}</span><input type="checkbox" aria-label="Track stock" checked={trackStock} onChange={(event) => setTrackStock(event.target.checked)} /></span>
+        </label>
+        {trackStock && <div className="vendor-item-stock-fields">
           <label className="text-sm font-semibold">Stock count<input className="field mt-1" type="number" min={0} max={10000} required value={stockCount} onChange={(event) => setStockCount(Number(event.target.value))} /></label>
           <label className="text-sm font-semibold">Warn at<input className="field mt-1" type="number" min={0} max={10000} value={lowStock} onChange={(event) => setLowStock(Number(event.target.value))} /></label>
         </div>}

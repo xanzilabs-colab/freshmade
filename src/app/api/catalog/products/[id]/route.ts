@@ -17,7 +17,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     if (productError || !product) throw new HttpError(404, "This menu item is no longer available.");
 
     let vendorQuery = admin.from("vendors")
-      .select("id,slug,business_name,status,is_demo,compliance_documents_due_at")
+      .select("id,slug,business_name,status,is_demo,compliance_documents_due_at,default_prep_minutes,accepts_delivery,accepts_collection")
       .eq("id", product.vendor_id).eq("status", "active");
     if (!demoVendorsEnabled()) vendorQuery = vendorQuery.eq("is_demo", false);
     const { data: vendor, error: vendorError } = await vendorQuery.single();
@@ -49,7 +49,14 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         readyNow: product.ready_now,
         image,
       },
-      vendor: { id: vendor.id, slug: vendor.slug, businessName: vendor.business_name },
+      vendor: {
+        id: vendor.id,
+        slug: vendor.slug,
+        businessName: vendor.business_name,
+        prepMinutes: vendor.default_prep_minutes,
+        acceptsDelivery: vendor.accepts_delivery,
+        acceptsCollection: vendor.accepts_collection,
+      },
       isOpen: Boolean(isOpen),
       optionGroups: (optionRows ?? []).map((group) => ({
         ...group,

@@ -84,6 +84,7 @@ export async function renderVendorPoster(slug: string, format: "portrait" | "lan
       <text x="${qrX + qrBox / 2}" y="${qrY + qrBox + (isLandscape ? 65 : 76)}" text-anchor="middle" fill="#5c6554" font-family="system-ui, sans-serif" font-size="${isLandscape ? 14 : 16}">Order on FreshMade</text>
       <text x="${isLandscape ? 72 : width / 2}" y="${isLandscape ? 594 : 1320}" text-anchor="${isLandscape ? "start" : "middle"}" fill="#5c6554" font-family="system-ui, sans-serif" font-size="16" font-weight="600">${escape(base.replace(/^https?:\/\//, ""))} · ${categoryName} · FreshMade</text>
     </svg>`,
+    qrSvg: qr,
     businessName,
     url,
     status: vendor.status,

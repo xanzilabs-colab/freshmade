@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -44,12 +45,15 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
   const cover = catalogImageUrl(vendor.cover_path, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl);
   return (
     <div className="customer-app cm-store">
-      <CustomerHeader backHref="/order" backLabel="FreshMade" />
+      <CustomerHeader />
       <main className="cm-page cm-store-page">
         <section className="cm-store-cover">
           {cover && <Image src={cover} alt="" fill sizes="100vw" unoptimized />}
           <div className="cm-store-cover-shade" />
           {logo && <Image src={logo} alt="" width={76} height={76} unoptimized className="cm-store-logo" />}
+          <Link className="cm-store-back" href="/order" aria-label="Back to shops">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+          </Link>
         </section>
         <section className="cm-store-info">
           <div>

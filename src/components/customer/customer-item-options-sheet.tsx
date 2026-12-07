@@ -21,7 +21,14 @@ type ItemDetails = {
     readyNow: boolean;
     image: string | null;
   };
-  vendor: { id: string; slug: string; businessName: string };
+  vendor: {
+    id: string;
+    slug: string;
+    businessName: string;
+    prepMinutes: number;
+    acceptsDelivery: boolean;
+    acceptsCollection: boolean;
+  };
   isOpen: boolean;
   optionGroups: ProductOptionGroup[];
 };
@@ -129,66 +136,99 @@ export function CustomerItemOptionsSheet({
     onClose();
   }
 
+  const fulfilmentLabel = [
+    details?.vendor.acceptsDelivery ? "Delivery" : null,
+    details?.vendor.acceptsCollection ? "Collection" : null,
+  ].filter(Boolean).join(" · ");
+
   return <div
     className="cm-item-sheet-backdrop"
     role="presentation"
     onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
   >
     <section className="cm-item-sheet" role="dialog" aria-modal="true" aria-labelledby="cm-item-sheet-title">
-      <button className="cm-item-sheet-close" type="button" onClick={onClose} aria-label="Close item options">×</button>
-      {loading ? <div className="cm-item-sheet-loading"><LoadingIndicator label="Loading item options…" /></div>
-        : error ? <div className="cm-item-sheet-message"><p role="alert">{error}</p><button className="cm-button cm-button--secondary" type="button" onClick={onClose}>Close</button></div>
-          : details ? <>
-            {details.product.image && <div className="cm-item-sheet-image"><Image src={details.product.image} alt="" fill sizes="(max-width: 720px) 100vw, 560px" unoptimized /></div>}
-            <div className={`cm-item-sheet-content ${details.product.image ? "has-image" : ""}`}>
-              <p className="cm-eyebrow">{details.product.menuCategory}</p>
-              <h2 id="cm-item-sheet-title">{details.product.name}</h2>
-              <p className="cm-item-sheet-price">{zar(details.product.priceCents)}</p>
-              {details.product.description && <p className="cm-item-sheet-description">{details.product.description}</p>}
-              <div className="cm-item-sheet-status">
-                {details.product.readyNow && <span className="cm-status-tag">Ready now</span>}
-                {cartQty > 0 && <span className="cm-status-tag">{cartQty} in your order</span>}
-                {!details.isOpen && <span className="cm-status-tag cm-status-tag--danger">Shop closed</span>}
-                {soldOut && <span className="cm-status-tag cm-status-tag--danger">Sold out</span>}
-                {!soldOut && maxQuantity === 0 && <span className="cm-status-tag cm-status-tag--danger">Cart limit reached</span>}
+      <button className="cm-item-sheet-close" type="button" onClick={onClose} aria-label="Close item options">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+      </button>
+      <div className="cm-item-sheet-scroll">
+        {loading ? <div className="cm-item-sheet-loading"><LoadingIndicator label="Loading item options…" /></div>
+          : error ? <div className="cm-item-sheet-message">
+            <h2>Could not load this item</h2>
+            <p role="alert">{error}</p>
+            <button className="cm-button cm-button--secondary" type="button" onClick={onClose}>Back to menu</button>
+          </div>
+            : details ? <>
+              {details.product.image && <div className="cm-item-sheet-image"><Image src={details.product.image} alt="" fill sizes="(max-width: 720px) 100vw, 560px" unoptimized /></div>}
+              <div className={`cm-item-sheet-content ${details.product.image ? "has-image" : ""}`}>
+                <h2 id="cm-item-sheet-title">{details.product.name}</h2>
+                <p className="cm-item-sheet-price">{zar(details.product.priceCents)}</p>
+                {details.product.description && <p className="cm-item-sheet-description">{details.product.description}</p>}
+                {(!details.isOpen || soldOut || (!soldOut && maxQuantity === 0) || cartQty > 0) && <p className={`cm-item-sheet-notice ${!details.isOpen || soldOut ? "is-unavailable" : ""}`}>
+                  {!details.isOpen ? "This shop is closed right now."
+                    : soldOut ? "This item is currently sold out."
+                      : maxQuantity === 0 ? "You have reached the order limit for this item."
+                        : `${cartQty} ${cartQty === 1 ? "is" : "are"} already in your cart`}
+                </p>}
               </div>
-            </div>
-            {details.optionGroups.map((group) => {
-              const selectedInGroup = group.product_options.filter((option) => selectedIds.includes(option.id));
-              return <fieldset className="cm-item-option-group" key={group.id}>
-                <legend><strong>{group.name}</strong><span className={group.is_required ? "is-required" : ""}>{group.is_required ? "Required" : "Optional"}</span></legend>
-                <div className={`cm-item-option-list ${group.selection_type === "single" && group.product_options.length <= 3 ? "cm-item-option-list--segmented" : ""}`}>
-                  {group.product_options.map((option) => {
-                    const selected = selectedIds.includes(option.id);
-                    return <button
-                      type="button"
-                      key={option.id}
-                      className={`cm-item-option ${group.selection_type === "single" && group.product_options.length <= 3 ? "cm-item-option--segmented" : ""} ${selected ? "is-selected" : ""}`}
-                      role={group.selection_type === "single" ? "radio" : "checkbox"}
-                      aria-checked={selected}
-                      onClick={() => toggleOption(group, option.id)}
-                    >
-                      <span>{option.name}</span>
-                      {option.price_delta_cents > 0 && <small>+{zar(option.price_delta_cents)}</small>}
-                      <i aria-hidden>{selected ? "✓" : ""}</i>
-                    </button>;
-                  })}
-                </div>
-                {group.is_required && selectedInGroup.length === 0 && <p className="cm-item-option-error">Choose one to continue.</p>}
-              </fieldset>;
-            })}
-            <div className="cm-item-sheet-footer">
-              <div className="cm-quantity" aria-label="Quantity">
-                <button type="button" disabled={quantity <= 1} aria-label="Decrease quantity" onClick={() => setQuantity((value) => Math.max(1, value - 1))}>−</button>
-                <span>{quantity}</span>
-                <button type="button" disabled={quantity >= maxQuantity} aria-label="Increase quantity" onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}>+</button>
+              <div className="cm-item-sheet-meta" aria-label="Item details">
+                <span className="cm-item-sheet-chip cm-item-sheet-chip--category">{details.product.menuCategory}</span>
+                <span className="cm-item-sheet-chip">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                  {details.product.readyNow || details.vendor.prepMinutes === 0 ? "Ready now" : `${details.vendor.prepMinutes} min prep`}
+                </span>
+                {fulfilmentLabel && <span className="cm-item-sheet-chip">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v11H3zM14 11h4l3 3v4h-7z" /><circle cx="7.5" cy="19" r="1.5" /><circle cx="17.5" cy="19" r="1.5" /></svg>
+                  {fulfilmentLabel}
+                </span>}
               </div>
-              <button className="cm-button" type="button" disabled={!details.isOpen || soldOut || requiredChoiceMissing || !selection || quantity > maxQuantity} onClick={addToCart}>
-                <span>{!details.isOpen ? "Shop closed" : soldOut ? "Sold out" : "Add to order"}</span>
-                <strong>{zar(unitPriceCents * quantity)}</strong>
-              </button>
-            </div>
-          </> : null}
+              {details.optionGroups.map((group) => {
+                const selectedInGroup = group.product_options.filter((option) => selectedIds.includes(option.id));
+                const segmented = group.selection_type === "single" && group.is_required && group.product_options.length <= 3;
+                return <fieldset className="cm-item-option-group" key={group.id}>
+                  <legend>
+                    <strong>{group.name}</strong>
+                    <span className={group.is_required ? "is-required" : ""}>{group.is_required ? "Required" : "Optional"}</span>
+                  </legend>
+                  <div
+                    className={`cm-item-option-list ${segmented ? "cm-item-option-list--segmented" : ""}`}
+                    role={group.selection_type === "single" ? "radiogroup" : "group"}
+                    aria-label={group.name}
+                  >
+                    {group.product_options.map((option) => {
+                      const selected = selectedIds.includes(option.id);
+                      const optionPrice = details.product.priceCents + option.price_delta_cents;
+                      return <button
+                        type="button"
+                        key={option.id}
+                        className={`cm-item-option ${segmented ? "cm-item-option--segmented" : ""} ${selected ? "is-selected" : ""}`}
+                        role={group.selection_type === "single" ? "radio" : "checkbox"}
+                        aria-checked={selected}
+                        onClick={() => toggleOption(group, option.id)}
+                      >
+                        <span>{option.name}</span>
+                        {segmented
+                          ? <small>{zar(optionPrice)}</small>
+                          : option.price_delta_cents > 0 && <small>+{zar(option.price_delta_cents)}</small>}
+                        <i aria-hidden>{selected && group.selection_type === "multiple" ? "✓" : ""}</i>
+                      </button>;
+                    })}
+                  </div>
+                  {group.is_required && selectedInGroup.length === 0 && <p className="cm-item-option-error">Choose one to continue.</p>}
+                </fieldset>;
+              })}
+            </> : null}
+      </div>
+      {details && !loading && !error && <div className="cm-item-sheet-footer">
+        <div className="cm-quantity" aria-label="Quantity">
+          <button type="button" disabled={quantity <= 1} aria-label="Decrease quantity" onClick={() => setQuantity((value) => Math.max(1, value - 1))}>−</button>
+          <span>{quantity}</span>
+          <button type="button" disabled={quantity >= maxQuantity} aria-label="Increase quantity" onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}>+</button>
+        </div>
+        <button className="cm-button" type="button" disabled={!details.isOpen || soldOut || requiredChoiceMissing || !selection || quantity > maxQuantity} onClick={addToCart}>
+          <span>{!details.isOpen ? "Shop closed" : soldOut ? "Sold out" : "Add to order"}</span>
+          <strong>{zar(unitPriceCents * quantity)}</strong>
+        </button>
+      </div>}
     </section>
   </div>;
 }
