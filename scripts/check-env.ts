@@ -1,5 +1,7 @@
-import "dotenv/config";
+import { loadEnvConfig } from "@next/env";
 import { getEnv } from "../src/lib/env";
+
+loadEnvConfig(process.cwd());
 
 try {
   getEnv();
