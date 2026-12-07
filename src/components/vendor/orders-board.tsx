@@ -1,13 +1,31 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { zar } from "@/lib/money";
 
 type CheckoutGroup = { contact_name: string; payment_method: string; payment_status: string };
 export type VendorDemoOrder = { id: string; number: number; status: string; fulfilment: string; total_cents: number; created_at: string; ready_eta: string | null; ready_at: string | null; prep_minutes: number; is_immediate: boolean; handoverPin?: string | null; checkout_groups?: CheckoutGroup | CheckoutGroup[] | null; order_items: { name_snapshot: string; quantity: number; line_total_cents: number }[] };
+
+const tabs = [
+  ["new", "New", ["awaiting_vendor"]],
+  ["preparing", "Preparing", ["preparing"]],
+  ["ready", "Ready", ["ready"]],
+  ["history", "History", ["delivered", "collected", "declined", "cancelled", "expired", "no_show"]],
+] as const;
+const LABEL: Record<string, string> = { awaiting_vendor: "New order", preparing: "Preparing", ready: "Ready", delivered: "Completed", collected: "Completed", declined: "Declined", cancelled: "Cancelled", expired: "Expired", no_show: "No-show" };
+const EMPTY: Record<string, [string, string]> = {
+  new: ["No new orders", "New orders appear here. Keep the app open while you are trading."],
+  preparing: ["Nothing being prepared", "Accepted orders show here until you mark them ready."],
+  ready: ["No orders waiting", "Ready orders wait here for the rider or customer."],
+  history: ["No history yet", "Completed orders will appear here."],
+};
+const ago = (iso: string) => { const m = Math.max(0, (Date.now() - new Date(iso).getTime()) / 60000); return m < 1 ? "Just now" : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString("en-ZA", { day: "numeric", month: "short" }); };
+
 export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { readOnly?: boolean; initialOrders?: VendorDemoOrder[] }) {
   const [orders, setOrders] = useState<VendorDemoOrder[]>(initialOrders);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(!readOnly);
+  const [tab, setTab] = useState<(typeof tabs)[number][0]>("new");
   const reload = () => fetch("/api/vendor/orders", { cache: "no-store" }).then(async (response) => {
     const body = await response.json() as { orders?: VendorDemoOrder[]; error?: string };
     if (!response.ok) throw new Error(body.error ?? "Could not load orders.");
@@ -22,10 +40,31 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { re
     if (!response.ok) setError(body.error ?? "Could not update order.");
     await reload();
   }
-  const groups = [["New", ["awaiting_vendor"]], ["Preparing", ["preparing"]], ["Ready", ["ready"]], ["History", ["delivered", "collected", "declined", "cancelled", "expired", "no_show"]]] as const;
-  return <div className="vendor-orders-board">{error && <p role="alert" className="vendor-orders-error mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}{loading && <div className="skeleton h-32" />}{groups.map(([label, states]) => {
-    const list = orders.filter((order) => states.includes(order.status as never));
-    if (!list.length && label !== "New" && label !== "Preparing" && label !== "Ready") return null;
-    return <section key={label} className={`vendor-order-group vendor-order-group--${label.toLowerCase()}`}><h2 className="mb-3 text-lg font-extrabold">{label} <span className="text-sm text-[var(--muted)]">{list.length}</span></h2>{list.length ? <div className="space-y-3">{list.map((order) => { const checkoutGroup = Array.isArray(order.checkout_groups) ? order.checkout_groups[0] : order.checkout_groups; return <article key={order.id} className="card p-4"><div className="flex items-start justify-between"><div><h3 className="font-bold">Order #{order.number}</h3><p className="text-sm text-[var(--text-2)]">{checkoutGroup?.contact_name} · {order.fulfilment}</p></div><strong>{checkoutGroup?.payment_method === "cash" ? "Cash" : checkoutGroup?.payment_status}</strong></div><ul className="my-3 text-sm">{order.order_items.map((item, index) => <li key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}</li>)}</ul>{!readOnly && order.status === "ready" && order.handoverPin && <section className="mb-3 rounded-xl border-2 border-[var(--accent-500)] bg-[var(--accent-100)] p-3 text-center"><p className="text-xs font-bold">{order.fulfilment === "delivery" ? "RIDER CODE · check the rider's phone" : "CUSTOMER CODE · check the customer's phone"}</p><p className="font-mono text-3xl font-extrabold tracking-widest">{order.handoverPin.slice(0, 3)} {order.handoverPin.slice(3)}</p></section>}{!readOnly && <div className="flex flex-wrap gap-2">{order.status === "awaiting_vendor" && <><button className="btn btn-primary flex-1" onClick={() => void act(order.id, "accept")}>Accept · {order.is_immediate ? "Ready now" : "20 min"}</button><button className="btn btn-secondary flex-1" onClick={() => void act(order.id, "decline")}>Decline</button></>}{order.status === "preparing" && <button className="btn btn-primary w-full" onClick={() => void act(order.id, "ready")}>Mark ready</button>}{order.status === "ready" && order.fulfilment === "collection" && <><button className="btn btn-primary flex-1" onClick={() => { const pin = window.prompt("Optional: enter the customer's code."); void act(order.id, "collected", pin?.trim() || undefined); }}>Customer collected</button>{order.ready_at && Date.now() - new Date(order.ready_at).getTime() >= 45 * 60_000 && <button className="btn btn-secondary flex-1" onClick={() => { if (window.confirm("Mark as not collected? You will still be paid if the customer paid online.")) void act(order.id, "no_show"); }}>No-show</button>}</>}</div>}</article>; })}</div> : <p className="card p-4 text-sm text-[var(--muted)]">No {label.toLowerCase()} orders.</p>}</section>;
-  })}</div>;
+
+  const inTab = (key: string) => orders.filter((o) => (tabs.find((t) => t[0] === key)![2] as readonly string[]).includes(o.status));
+  const list = inTab(tab);
+
+  return <div className="vendor-orders-board">
+    <div className="vendor-seg" role="tablist">{tabs.map(([key, label]) => { const n = key === "history" ? 0 : inTab(key).length; return <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? "on" : ""} onClick={() => setTab(key)}>{label}{n > 0 && <i className={key === "new" ? "hot" : ""}>{n}</i>}</button>; })}</div>
+    {error && <p role="alert" className="vendor-note" style={{ background: "var(--danger-bg)", color: "var(--danger)" }}>{error}</p>}
+    {loading && <div className="skeleton" style={{ height: 128, borderRadius: 12, background: "var(--soft)" }} />}
+    {!loading && !list.length && <div className="vendor-empty"><h3>{EMPTY[tab][0]}</h3><p>{EMPTY[tab][1]}</p></div>}
+    {list.map((order) => {
+      const g = Array.isArray(order.checkout_groups) ? order.checkout_groups[0] : order.checkout_groups;
+      const cash = g?.payment_method === "cash";
+      return <article key={order.id} className={`oc ${order.status}`}>
+        <div className="oc-h"><span className="oc-id">Order #{order.number}</span><span className="oc-st">{LABEL[order.status] ?? order.status}</span></div>
+        <div className="oc-sub">{g?.contact_name} · {ago(order.created_at)}</div>
+        <div className="oc-meta"><span>{order.fulfilment === "delivery" ? "Delivery" : "Collection"}</span>{cash ? <span className="due">{order.fulfilment === "delivery" ? "Cash on delivery" : "Pay at collection"}</span> : <span className="ok">{g?.payment_status === "paid" ? "Paid online" : g?.payment_status}</span>}</div>
+        <div className="oc-items">{order.order_items.map((item, i) => <div key={`${item.name_snapshot}-${i}`}><span className="q">{item.quantity}</span><span>{item.name_snapshot}</span></div>)}</div>
+        <div className="oc-foot"><span>Total</span><b>{zar(order.total_cents)}</b></div>
+        {!readOnly && (order.status === "awaiting_vendor" || order.status === "preparing" || order.status === "ready") && <div className="oc-b">
+          {order.status === "ready" && order.handoverPin && <div className="rcode"><small>{order.fulfilment === "delivery" ? "RIDER CODE · CHECK THE RIDER'S PHONE" : "CUSTOMER COLLECTION CODE"}</small><b>{order.handoverPin.slice(0, 3)} {order.handoverPin.slice(3)}</b></div>}
+          {order.status === "awaiting_vendor" && <div className="acts"><button className="btn btn-secondary" onClick={() => void act(order.id, "decline")}>Decline</button><button className="btn btn-primary" onClick={() => void act(order.id, "accept")}>Accept · {order.is_immediate ? "Ready now" : "20 min"}</button></div>}
+          {order.status === "preparing" && <div className="acts one"><button className="btn btn-primary" onClick={() => void act(order.id, "ready")}>Mark as ready</button></div>}
+          {order.status === "ready" && order.fulfilment === "collection" && <div className="acts one"><button className="btn green" onClick={() => { const pin = window.prompt("Optional: enter the customer's code."); void act(order.id, "collected", pin?.trim() || undefined); }}>Handed to customer</button>{order.ready_at && Date.now() - new Date(order.ready_at).getTime() >= 45 * 60_000 && <button className="btn btn-secondary" style={{ marginTop: 10 }} onClick={() => { if (window.confirm("Mark as not collected? You will still be paid if the customer paid online.")) void act(order.id, "no_show"); }}>No-show</button>}</div>}
+        </div>}
+      </article>;
+    })}
+  </div>;
 }

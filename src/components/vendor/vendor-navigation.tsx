@@ -4,116 +4,88 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-const primaryLinks = [
-  { href: "/vendor", label: "Overview" },
-  { href: "/vendor/orders", label: "Orders" },
-  { href: "/vendor/menu", label: "Menu" },
-  { href: "/vendor/promotions", label: "Promotions" },
-  { href: "/vendor/wallet", label: "Wallet" },
+const I = (d: string) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+);
+
+const tabs = [
+  { href: "/vendor", label: "Home", icon: "M3 11l9-8 9 8M5 10v10h14V10" },
+  { href: "/vendor/orders", label: "Orders", icon: "M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4" },
+  { href: "/vendor/menu", label: "Menu", icon: "M4 10a8 5.5 0 0 1 16 0zM3 13h18M5 19h14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" },
+  { href: "/vendor/analytics", label: "Insights", icon: "M4 20V10M10 20V4M16 20v-8M22 20H2" },
 ];
 
-const moreLinks = [
-  { href: "/vendor/analytics", label: "Analytics" },
-  { href: "/vendor/reports", label: "Reports" },
-  { href: "/vendor/share", label: "Share your shop" },
-  { href: "/vendor/settings/hours", label: "Opening hours" },
-  { href: "/vendor/settings/fulfilment", label: "Delivery & collection" },
-  { href: "/vendor/settings/location", label: "Pickup location" },
-  { href: "/vendor/settings/bank", label: "Bank details" },
-  { href: "/vendor/settings/profile", label: "Business profile" },
-];
+const moreGroups = [
+  { title: "GROW YOUR SHOP", links: [["/vendor/promotions", "Promotions"], ["/vendor/share", "Share your shop"]] },
+  { title: "MONEY", links: [["/vendor/wallet", "Wallet and payouts"], ["/vendor/reports", "Reports"]] },
+  { title: "SHOP SETTINGS", links: [["/vendor/settings/profile", "Business profile"], ["/vendor/settings/hours", "Opening hours"], ["/vendor/settings/fulfilment", "Delivery and collection"], ["/vendor/settings/location", "Location"], ["/vendor/settings/bank", "Bank details"]] },
+] as const;
 
-const allLinks = [...primaryLinks, ...moreLinks];
-
-function isActive(pathname: string, href: string) {
-  return href === "/vendor" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+function isActive(path: string, href: string) {
+  return href === "/vendor" ? path === href : path === href || path.startsWith(`${href}/`);
 }
 
 export function VendorNavigation() {
-  const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname() ?? "/vendor";
+  const [more, setMore] = useState(false);
 
+  useEffect(() => { setMore(false); }, [pathname]);
   useEffect(() => {
-    if (!mobileOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileOpen(false);
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [mobileOpen]);
+    if (!more) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMore(false); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [more]);
 
-  const activePath = pathname ?? "/vendor";
-  if (activePath.startsWith("/vendor/demo/")) {
-    return (
-      <header className="vendor-header">
-        <div className="vendor-nav wrap">
-          <Link className="vendor-brand" href="/" aria-label="FreshMade home">
-            <span className="vendor-brand-mark" aria-hidden="true" />
-            <span>FreshMade</span>
-          </Link>
-          <Link className="vendor-nav-cta" href="/vendor">Open workspace</Link>
-        </div>
-      </header>
-    );
+  const brand = (
+    <>
+      <span className="vendor-brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 19C5 10 10 5 20 4c0 10-4 15-13 15z" /><path d="M5 19l7-7" /></svg>
+      </span>
+      Freshamade <em>Vendor</em>
+    </>
+  );
+
+  if (pathname.startsWith("/vendor/demo/")) {
+    return <header className="vendor-header"><div className="vendor-nav"><Link className="vendor-brand" href="/">{brand}</Link><span className="vendor-sp" /><Link className="vendor-nav-cta" href="/vendor">Open workspace</Link></div></header>;
   }
 
+  const moreActive = !tabs.some((t) => isActive(pathname, t.href));
+
   return (
-    <header className="vendor-header">
-      <div className="vendor-nav wrap">
-        <Link className="vendor-brand" href="/vendor" aria-label="FreshMade vendor home">
-          <span className="vendor-brand-mark" aria-hidden="true" />
-          <span>FreshMade</span>
-        </Link>
-        <nav className="vendor-desktop-nav" aria-label="Vendor workspace">
-          {primaryLinks.map((item) => (
-            <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)} className={isActive(activePath, item.href) ? "active" : undefined} aria-current={isActive(activePath, item.href) ? "page" : undefined}>
-              {item.label}
-            </Link>
-          ))}
-          <details className="vendor-more">
-            <summary className={moreLinks.some((item) => isActive(activePath, item.href)) ? "active" : undefined}>Manage</summary>
-            <nav className="vendor-more-menu" aria-label="Manage your shop">
-              {moreLinks.map((item) => (
-                <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)} className={isActive(activePath, item.href) ? "active" : undefined} aria-current={isActive(activePath, item.href) ? "page" : undefined}>
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
-          </details>
-        </nav>
-        <div className="vendor-nav-actions">
-          <Link className="vendor-nav-cta" href="/vendor/settings">Shop settings</Link>
-          <button
-            type="button"
-            className="vendor-menu-toggle"
-            aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
-            aria-expanded={mobileOpen}
-            aria-controls="vendor-mobile-drawer"
-            onClick={() => setMobileOpen((open) => !open)}
-          >
-            <span /><span /><span />
-          </button>
+    <>
+      <header className="vendor-header">
+        <div className="vendor-nav">
+          <Link className="vendor-brand" href="/vendor" aria-label="Freshamade Vendor home">{brand}</Link>
+          <span className="vendor-sp" />
         </div>
-      </div>
-      {mobileOpen && (
-        <>
-          <button className="vendor-mobile-scrim" type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />
-          <aside className="vendor-mobile-drawer" id="vendor-mobile-drawer" role="dialog" aria-modal="true" aria-label="Vendor navigation">
-            <div className="vendor-mobile-top">
-              <span className="vendor-brand"><span className="vendor-brand-mark" aria-hidden="true" />FreshMade</span>
-              <button type="button" className="vendor-mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close navigation">×</button>
-            </div>
-            <nav aria-label="Vendor workspace">
-              {allLinks.map((item) => (
-                <Link key={item.href} href={item.href} className={isActive(activePath, item.href) ? "active" : undefined} aria-current={isActive(activePath, item.href) ? "page" : undefined}>
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
-            <Link className="button vendor-mobile-settings" href="/vendor/settings" onClick={() => setMobileOpen(false)}>Shop settings</Link>
-          </aside>
-        </>
+      </header>
+      <nav className="vendor-tabbar" aria-label="Primary">
+        {tabs.map((t) => (
+          <Link key={t.href} href={t.href} className={`vendor-tab ${isActive(pathname, t.href) ? "on" : ""}`} aria-current={isActive(pathname, t.href) ? "page" : undefined}>
+            {I(t.icon)}{t.label}
+          </Link>
+        ))}
+        <button type="button" className={`vendor-tab ${moreActive || more ? "on" : ""}`} onClick={() => setMore(true)} aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>More
+        </button>
+      </nav>
+      {more && (
+        <button type="button" className="vendor-ov" aria-label="Close menu" onClick={() => setMore(false)}>
+          <div className="vendor-sheet" role="dialog" aria-modal="true" aria-label="More" onClick={(e) => e.stopPropagation()}>
+            <div className="grab" />
+            <h2 style={{ fontFamily: '"Bricolage Grotesque",sans-serif', fontWeight: 800, fontSize: 23, letterSpacing: "-.03em" }}>More</h2>
+            {moreGroups.map((g) => (
+              <div key={g.title}>
+                <div className="vendor-grp">{g.title}</div>
+                {g.links.map(([href, label]) => (
+                  <Link key={href} href={href} className="vendor-lr">{label}<span className="ch">›</span></Link>
+                ))}
+              </div>
+            ))}
+          </div>
+        </button>
       )}
-    </header>
+    </>
   );
 }
