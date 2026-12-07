@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { zar } from "@/lib/money";
 import { VendorOrdersBoard, type VendorDemoOrder } from "./orders-board";
 
-type Vendor = { business_name: string; status: string; is_checked_in: boolean; is_demo?: boolean };
+type Vendor = { business_name: string; status: string; status_reason?: string | null; is_checked_in: boolean; is_demo?: boolean };
 type Checklist = { items: boolean; hours: boolean; location: boolean; bank: boolean; idDocument: boolean; selfie: boolean; bankProof: boolean; complianceDueAt: string | null };
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
@@ -55,6 +55,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
   return <main className="vendor-page vendor-home">
     <h1>{greet()}, {first}</h1>
     <p className="vendor-sub">{vendor.business_name} · {vendor.status === "active" ? "Verified shop" : <span style={{ textTransform: "capitalize" }}>{vendor.status.replace("_", " ")}</span>}</p>
+    {["suspended", "revoked"].includes(vendor.status) && <p className="vendor-note" role="status">{vendor.status === "revoked" ? "Your vendor account has been revoked." : "Your vendor account is suspended."}{vendor.status_reason ? ` Reason: ${vendor.status_reason}` : ""} Contact FreshMade support if you believe this is a mistake.</p>}
 
     <div className="card vendor-openc">
       <div className="t"><b>{vendor.is_checked_in ? "You are taking orders" : "You are closed"}</b><small>{vendor.is_checked_in ? "Customers can order from you now" : "Customers cannot order until you open"}</small></div>

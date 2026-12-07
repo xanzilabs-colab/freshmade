@@ -4,16 +4,54 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { oneRelation } from "@/lib/supabase/relations";
 
-const Action = z.object({ vendorId: z.string().uuid(), action: z.enum(["approve", "suspend", "return_to_draft"]), note: z.string().max(500).optional() });
+const VendorId = z.string().uuid();
+const Action = z.discriminatedUnion("action", [
+  z.object({ vendorId: VendorId, action: z.literal("approve"), note: z.string().trim().max(500).optional() }),
+  z.object({ vendorId: VendorId, action: z.literal("suspend"), reason: z.string().trim().min(1).max(500) }),
+  z.object({ vendorId: VendorId, action: z.literal("revoke"), reason: z.string().trim().min(1).max(500) }),
+  z.object({ vendorId: VendorId, action: z.literal("reinstate"), note: z.string().trim().max(500).optional() }),
+  z.object({ vendorId: VendorId, action: z.literal("return_to_draft"), note: z.string().trim().max(500).optional() }),
+]);
+type VendorMetric = {
+  vendor_id: string;
+  order_count: number;
+  completed_order_count: number;
+  completion_rate: number;
+  completed_sales_cents: number;
+  recorded_fee_cents: number;
+};
+function isVendorMetric(value: unknown): value is VendorMetric {
+  if (!value || typeof value !== "object") return false;
+  const metric = value as Record<string, unknown>;
+  return typeof metric.vendor_id === "string"
+    && typeof metric.order_count === "number"
+    && typeof metric.completed_order_count === "number"
+    && typeof metric.completion_rate === "number"
+    && typeof metric.completed_sales_cents === "number"
+    && typeof metric.recorded_fee_cents === "number";
+}
+
 export async function GET() {
   try {
     await requireRole("admin");
-    const { data, error } = await supabaseAdmin().from("vendors").select("id,business_name,slug,status,whatsapp_e164,created_at,compliance_documents_due_at,categories(name),vendor_private(location_confirmed_at,bank_name,id_doc_path,selfie_path,bank_proof_path)").order("created_at", { ascending: false });
-    if (error) throw error;
-    return Response.json({ vendors: (data ?? []).map((vendor) => {
+    const admin = supabaseAdmin();
+    const [vendorsResult, metricsResult] = await Promise.all([
+      admin.from("vendors").select("id,business_name,slug,status,status_reason,status_changed_at,whatsapp_e164,created_at,compliance_documents_due_at,fee_plan,is_demo,categories(name),vendor_private(location_confirmed_at,bank_name,id_doc_path,selfie_path,bank_proof_path)").order("created_at", { ascending: false }),
+      admin.rpc("admin_vendor_metrics"),
+    ]);
+    if (vendorsResult.error) throw vendorsResult.error;
+    if (metricsResult.error) throw metricsResult.error;
+    if (!Array.isArray(metricsResult.data) || !metricsResult.data.every(isVendorMetric)) {
+      throw new Error("Vendor metrics returned an invalid response.");
+    }
+    const metrics = new Map(metricsResult.data.map((metric) => [metric.vendor_id, metric]));
+    return Response.json({ vendors: (vendorsResult.data ?? []).map((vendor) => {
       const privateDetails = oneRelation(vendor.vendor_private);
+      const vendorMetrics = metrics.get(vendor.id);
+      if (!vendorMetrics) throw new Error("Vendor metrics are missing for a listed vendor.");
       return {
         ...vendor,
+        metrics: vendorMetrics,
         vendor_private: privateDetails ? {
           location_confirmed_at: privateDetails.location_confirmed_at,
           bank_name: privateDetails.bank_name,
@@ -29,8 +67,16 @@ export async function POST(request: Request) {
   try {
     const user = await requireRole("admin");
     const input = Action.parse(await request.json());
-    const status = input.action === "approve" ? "active" : input.action === "suspend" ? "suspended" : "draft";
     const admin = supabaseAdmin();
+    const { data: current, error: currentError } = await admin.from("vendors")
+      .select("id,status").eq("id", input.vendorId).maybeSingle();
+    if (currentError) throw currentError;
+    if (!current) throw new HttpError(404, "Vendor not found.");
+    if (input.action === "approve" && current.status !== "pending_review") throw new HttpError(409, "Only vendors awaiting review can be approved.");
+    if (input.action === "suspend" && !["active", "pending_review"].includes(current.status)) throw new HttpError(409, "Only active or pending vendors can be suspended.");
+    if (input.action === "revoke" && current.status === "revoked") throw new HttpError(409, "This vendor account is already revoked.");
+    if (input.action === "reinstate" && !["suspended", "revoked"].includes(current.status)) throw new HttpError(409, "Only suspended or revoked vendors can be reinstated.");
+    if (input.action === "return_to_draft" && current.status !== "pending_review") throw new HttpError(409, "Only vendors awaiting review can be returned to draft.");
     if (input.action === "approve") {
       const { data: documents, error: documentError } = await admin.from("vendor_private")
         .select("id_doc_path,selfie_path,bank_proof_path").eq("vendor_id", input.vendorId).maybeSingle();
@@ -39,9 +85,20 @@ export async function POST(request: Request) {
         throw new HttpError(409, "This vendor needs an ID document, a front-facing selfie, and proof of account before approval.");
       }
     }
+    const status = input.action === "approve" || input.action === "reinstate"
+      ? "active"
+      : input.action === "suspend"
+        ? "suspended"
+        : input.action === "revoke"
+          ? "revoked"
+          : "draft";
+    const reason = "reason" in input ? input.reason : null;
+    const note = "note" in input ? input.note ?? null : reason;
     const { data: vendor, error } = await admin.from("vendors").update({
       status,
       is_checked_in: false,
+      status_reason: reason,
+      status_changed_at: new Date().toISOString(),
       ...(input.action === "approve" ? { compliance_documents_due_at: null } : {}),
     }).eq("id", input.vendorId).select("id,status").single();
     if (error) throw error;
@@ -49,7 +106,12 @@ export async function POST(request: Request) {
       const { error: verifyError } = await admin.from("vendor_private").update({ location_verified_by: user.id }).eq("vendor_id", input.vendorId);
       if (verifyError) throw verifyError;
     }
-    const { error: auditError } = await admin.from("admin_audit").insert({ actor_id: user.id, action: input.action, target: input.vendorId, details: { note: input.note ?? null } });
+    const { error: auditError } = await admin.from("admin_audit").insert({
+      actor_id: user.id,
+      action: input.action,
+      target: input.vendorId,
+      details: { note, previousStatus: current.status, newStatus: status },
+    });
     if (auditError) throw auditError;
     return Response.json({ vendor });
   } catch (error) { return toResponse(error); }

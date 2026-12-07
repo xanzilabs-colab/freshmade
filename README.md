@@ -8,7 +8,7 @@ FreshMade is a Next.js marketplace for local vendors, customers, and delivery dr
 - Customer marketplace: `/order`, `/v/[slug]`, `/cart`, `/checkout`, `/orders`
 - Vendor app: `/vendor/login`, `/vendor/claim`, `/vendor`
 - Driver app: `/driver/login`, `/driver`, `/driver/active`, `/driver/map`
-- Admin app: `/admin/login`, `/admin`, `/admin/vendors`, `/admin/orders`, `/admin/payouts`
+- Admin app: `/admin/login`, `/admin`, `/admin/vendors`, `/admin/customers`, `/admin/orders`, `/admin/payouts`
 - Zernio WhatsApp webhook: `/api/webhooks/whatsapp`
 
 In production, point the optional `VENDOR_APP_HOST`, `DRIVER_APP_HOST`, `ADMIN_APP_HOST`, and `ORDER_APP_HOST` hostnames at the same Next.js deployment. Middleware rewrites each portal hostname to its matching route group and the ordering hostname root to `/order`. The canonical customer app URL is `/order`; a separate ordering subdomain is optional and requires DNS/Vercel domain configuration. Local development uses `http://localhost:3000`.
@@ -19,8 +19,10 @@ In production, point the optional `VENDOR_APP_HOST`, `DRIVER_APP_HOST`, `ADMIN_A
 2. Copy `.env.example` to `.env.local` and fill in the required Supabase and app values.
 3. Create a Supabase project. Apply the numbered SQL files in `supabase/migrations/` in order using the Supabase SQL editor. Enable the required database extensions as described in the migration comments. The cron job in `0007_cron.sql` is optional; add the named Vault secrets before applying it if scheduled cleanup is needed. Migrations `0015_customer_addresses.sql` and `0016_payment_failure.sql` are required for customer address management and mock payment failure handling.
 4. In Supabase **Authentication → Sign In / Providers**, enable **Allow anonymous sign-ins** for guest ordering. Configure Auth redirect URLs for local and production app URLs; enable Google if Google sign-in is wanted.
-5. Run `npm run seed:staff` after setting the admin and driver values in `.env.local`.
+5. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env.local`, then run `npm run seed:staff` to create the admin sign-in. Driver accounts are seeded too when their email and password values are set.
 6. Start the app using `npm run dev`, then open `http://localhost:3000`.
+
+Vendor submissions are reviewed manually in `/admin/vendors`; submitting does not approve a shop automatically. Approvals require the vendor's ID document, front-facing selfie, and proof of account. Admins can suspend or revoke an account with a recorded reason, and reinstate it later. The admin overview and vendor/customer lists use completed orders (`delivered` or `collected`) for completion and sales metrics; demo/sample vendor history is excluded. Sales/spend are item totals after discounts and exclude delivery and service fees. Vendor fee plans and ledger fee entries are displayed as recorded; this app does not automatically charge vendor fees.
 
 The app requires the Supabase URL, anon key, service-role key, `CRON_SECRET`, and `BANK_DETAILS_ENCRYPTION_KEY` for full operation. Never expose the service-role key or commit `.env.local`.
 

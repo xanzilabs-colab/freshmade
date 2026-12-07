@@ -1,5 +1,7 @@
-import "dotenv/config";
+import { loadEnvConfig } from "@next/env";
 import { createClient } from "@supabase/supabase-js";
+
+loadEnvConfig(process.cwd());
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -30,5 +32,11 @@ async function seed(role: "admin" | "driver", email?: string, password?: string,
 }
 
 await seed("admin", process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD, process.env.ADMIN_NAME);
-await seed("driver", process.env.DRIVER1_EMAIL, process.env.DRIVER1_PASSWORD, process.env.DRIVER1_NAME, process.env.DRIVER1_VEHICLE);
-await seed("driver", process.env.DRIVER2_EMAIL, process.env.DRIVER2_PASSWORD, process.env.DRIVER2_NAME, process.env.DRIVER2_VEHICLE);
+for (const driver of [
+  { email: process.env.DRIVER1_EMAIL, password: process.env.DRIVER1_PASSWORD, name: process.env.DRIVER1_NAME, vehicle: process.env.DRIVER1_VEHICLE },
+  { email: process.env.DRIVER2_EMAIL, password: process.env.DRIVER2_PASSWORD, name: process.env.DRIVER2_NAME, vehicle: process.env.DRIVER2_VEHICLE },
+]) {
+  if (driver.email || driver.password) {
+    await seed("driver", driver.email, driver.password, driver.name, driver.vehicle);
+  }
+}
