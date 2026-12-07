@@ -362,8 +362,19 @@ button[aria-busy="true"]{cursor:progress}
 .cm-item-sheet-scroll{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain}
 .cm-item-sheet-close{position:absolute;top:14px;right:14px;z-index:3;display:grid;width:40px;height:40px;place-items:center;border:0;border-radius:50%;background:#fff;box-shadow:var(--fm-shadow-sm)}
 .cm-item-sheet-close svg{width:20px;height:20px;fill:none;stroke:#111;stroke-width:2.2;stroke-linecap:round}
-.cm-item-sheet-image{position:relative;flex:none;height:230px;background:var(--fm-soft)}
+.cm-item-sheet-gallery{position:relative;flex:none;background:var(--fm-soft)}
+.cm-item-sheet-gallery-track{display:flex;width:100%;overflow-x:auto;overscroll-behavior-x:contain;scroll-behavior:smooth;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x pinch-zoom}
+.cm-item-sheet-gallery-track::-webkit-scrollbar{display:none}
+.cm-item-sheet-image{position:relative;flex:0 0 100%;height:230px;background:var(--fm-soft);scroll-snap-align:start;scroll-snap-stop:always}
 .cm-item-sheet-image img{object-fit:cover}
+.cm-item-sheet-gallery-arrow{position:absolute;top:50%;z-index:2;display:grid;width:38px;height:38px;place-items:center;transform:translateY(-50%);border:0;border-radius:50%;background:rgba(255,255,255,.94);box-shadow:var(--fm-shadow-sm);color:var(--fm-ink);transition:opacity .15s,background .15s}
+.cm-item-sheet-gallery-arrow svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cm-item-sheet-gallery-arrow:disabled{opacity:.42}
+.cm-item-sheet-gallery-arrow--previous{left:12px}.cm-item-sheet-gallery-arrow--next{right:12px}
+.cm-item-sheet-gallery-indicators{position:absolute;right:0;bottom:12px;left:0;z-index:2;display:flex;justify-content:center;gap:7px;pointer-events:none}
+.cm-item-sheet-gallery-indicators button{width:7px;height:7px;padding:0;border:0;border-radius:99px;background:rgba(255,255,255,.68);box-shadow:0 1px 3px rgba(0,0,0,.24);pointer-events:auto;transition:width .2s,background .2s}
+.cm-item-sheet-gallery-indicators button.is-active{width:20px;background:#fff}
+.cm-item-sheet-gallery-count{position:absolute;right:12px;bottom:12px;z-index:2;padding:4px 8px;border-radius:999px;background:rgba(0,0,0,.5);color:#fff;font-size:11px;font-weight:700}
 .cm-item-sheet-content{padding:24px 20px 6px}.cm-item-sheet-content.has-image{padding-top:18px}
 .cm-item-sheet-content h2{margin:0 52px 0 0;font-size:27px;line-height:1.1}
 .cm-item-sheet-price{margin:8px 0 0;font-size:17px;font-weight:700}

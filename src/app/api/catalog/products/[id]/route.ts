@@ -33,8 +33,11 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     ]);
     if (openError) throw openError;
     if (optionError) throw optionError;
-    const images = (product.product_images ?? []).slice().sort((a, b) => a.sort_order - b.sort_order);
-    const image = catalogImageUrl(images[0]?.path ?? null, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl);
+    const images = (product.product_images ?? []).slice().sort((a, b) => a.sort_order - b.sort_order)
+      .flatMap(({ path }) => {
+        const url = catalogImageUrl(path, (imagePath) => admin.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl);
+        return url ? [url] : [];
+      });
 
     return Response.json({
       product: {
@@ -47,7 +50,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         trackStock: product.track_stock,
         stockCount: product.stock_count,
         readyNow: product.ready_now,
-        image,
+        image: images[0] ?? null,
+        images,
       },
       vendor: {
         id: vendor.id,

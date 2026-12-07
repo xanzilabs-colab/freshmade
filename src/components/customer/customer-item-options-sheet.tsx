@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { zar } from "@/lib/money";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
@@ -20,6 +20,7 @@ type ItemDetails = {
     stockCount: number | null;
     readyNow: boolean;
     image: string | null;
+    images: string[];
   };
   vendor: {
     id: string;
@@ -49,12 +50,15 @@ export function CustomerItemOptionsSheet({
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [galleryIndex, setGalleryIndex] = useState(0);
+  const galleryRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
     setDetails(null);
     setSelectedIds([]);
     setQuantity(1);
+    setGalleryIndex(0);
     setLoading(true);
     setError("");
     cachedFetch(`/api/catalog/products/${productId}`, {}, { maxAgeMs: 30_000, staleWhileRevalidateMs: 60_000 }).then(async (response) => {
@@ -128,7 +132,7 @@ export function CustomerItemOptionsSheet({
       vendorName: details.vendor.businessName,
       name: details.product.name,
       priceCents: unitPriceCents,
-      image: details.product.image,
+      image: details.product.images[0] ?? details.product.image,
       qty: quantity,
       optionIds: [...selectedIds].sort(),
       optionSnapshot: selection.snapshot,
@@ -140,6 +144,15 @@ export function CustomerItemOptionsSheet({
     details?.vendor.acceptsDelivery ? "Delivery" : null,
     details?.vendor.acceptsCollection ? "Collection" : null,
   ].filter(Boolean).join(" · ");
+  const galleryImages = details?.product.images.length
+    ? details.product.images
+    : details?.product.image ? [details.product.image] : [];
+
+  function scrollGallery(direction: -1 | 1) {
+    const gallery = galleryRef.current;
+    if (!gallery) return;
+    gallery.scrollBy({ left: gallery.clientWidth * direction, behavior: "smooth" });
+  }
 
   return <div
     className="cm-item-sheet-backdrop"
@@ -158,8 +171,42 @@ export function CustomerItemOptionsSheet({
             <button className="cm-button cm-button--secondary" type="button" onClick={onClose}>Back to menu</button>
           </div>
             : details ? <>
-              {details.product.image && <div className="cm-item-sheet-image"><Image src={details.product.image} alt="" fill sizes="(max-width: 720px) 100vw, 560px" unoptimized /></div>}
-              <div className={`cm-item-sheet-content ${details.product.image ? "has-image" : ""}`}>
+              {galleryImages.length > 0 && <div className={`cm-item-sheet-gallery ${galleryImages.length > 1 ? "has-multiple" : ""}`}>
+                <div
+                  className="cm-item-sheet-gallery-track"
+                  ref={galleryRef}
+                  role="region"
+                  aria-label={`${details.product.name} photos`}
+                  onScroll={(event) => {
+                    const width = event.currentTarget.clientWidth;
+                    if (width > 0) setGalleryIndex(Math.round(event.currentTarget.scrollLeft / width));
+                  }}
+                >
+                  {galleryImages.map((image, index) => <div className="cm-item-sheet-image" key={`${image}-${index}`} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${galleryImages.length}`}>
+                    <Image src={image} alt={`${details.product.name} photo ${index + 1}`} fill sizes="(max-width: 720px) 100vw, 560px" unoptimized />
+                  </div>)}
+                </div>
+                {galleryImages.length > 1 && <>
+                  <button className="cm-item-sheet-gallery-arrow cm-item-sheet-gallery-arrow--previous" type="button" aria-label="Previous photo" onClick={() => scrollGallery(-1)} disabled={galleryIndex === 0}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+                  </button>
+                  <button className="cm-item-sheet-gallery-arrow cm-item-sheet-gallery-arrow--next" type="button" aria-label="Next photo" onClick={() => scrollGallery(1)} disabled={galleryIndex >= galleryImages.length - 1}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                  </button>
+                  <div className="cm-item-sheet-gallery-indicators" aria-label={`Photo ${galleryIndex + 1} of ${galleryImages.length}`}>
+                    {galleryImages.map((_, index) => <button
+                      key={index}
+                      type="button"
+                      className={index === galleryIndex ? "is-active" : ""}
+                      aria-label={`Show photo ${index + 1}`}
+                      aria-current={index === galleryIndex ? "true" : undefined}
+                      onClick={() => galleryRef.current?.scrollTo({ left: galleryRef.current.clientWidth * index, behavior: "smooth" })}
+                    />)}
+                  </div>
+                  <span className="cm-item-sheet-gallery-count" aria-live="polite">{galleryIndex + 1} / {galleryImages.length}</span>
+                </>}
+              </div>}
+              <div className={`cm-item-sheet-content ${galleryImages.length ? "has-image" : ""}`}>
                 <h2 id="cm-item-sheet-title">{details.product.name}</h2>
                 <p className="cm-item-sheet-price">{zar(details.product.priceCents)}</p>
                 {details.product.description && <p className="cm-item-sheet-description">{details.product.description}</p>}
