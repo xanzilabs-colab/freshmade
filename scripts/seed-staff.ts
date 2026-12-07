@@ -31,12 +31,19 @@ async function seed(role: "admin" | "driver", email?: string, password?: string,
   console.log(`Seeded ${role} account: ${email}`);
 }
 
-await seed("admin", process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD, process.env.ADMIN_NAME);
-for (const driver of [
-  { email: process.env.DRIVER1_EMAIL, password: process.env.DRIVER1_PASSWORD, name: process.env.DRIVER1_NAME, vehicle: process.env.DRIVER1_VEHICLE },
-  { email: process.env.DRIVER2_EMAIL, password: process.env.DRIVER2_PASSWORD, name: process.env.DRIVER2_NAME, vehicle: process.env.DRIVER2_VEHICLE },
-]) {
-  if (driver.email || driver.password) {
-    await seed("driver", driver.email, driver.password, driver.name, driver.vehicle);
+async function main() {
+  await seed("admin", process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD, process.env.ADMIN_NAME);
+  for (const driver of [
+    { email: process.env.DRIVER1_EMAIL, password: process.env.DRIVER1_PASSWORD, name: process.env.DRIVER1_NAME, vehicle: process.env.DRIVER1_VEHICLE },
+    { email: process.env.DRIVER2_EMAIL, password: process.env.DRIVER2_PASSWORD, name: process.env.DRIVER2_NAME, vehicle: process.env.DRIVER2_VEHICLE },
+  ]) {
+    if (driver.email || driver.password) {
+      await seed("driver", driver.email, driver.password, driver.name, driver.vehicle);
+    }
   }
 }
+
+main().catch((error: unknown) => {
+  console.error("Could not seed staff accounts:", error);
+  process.exitCode = 1;
+});

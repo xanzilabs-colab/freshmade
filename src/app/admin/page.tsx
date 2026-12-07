@@ -20,7 +20,7 @@ type PlatformMetrics = {
 };
 
 export default async function AdminHome() {
-  if (!hasSupabaseEnv()) return <main className="mx-auto max-w-5xl p-6">Configure Supabase to use the admin portal.</main>;
+  if (!hasSupabaseEnv()) return <main className="admin-main"><p className="card p-6">Configure Supabase to use the admin portal.</p></main>;
   try {
     await requireRole("admin");
     const admin = supabaseAdmin();
@@ -45,11 +45,14 @@ export default async function AdminHome() {
       ["Payout queue", payoutsResult.count ?? 0],
       ["Suspended / revoked", `${metrics.suspended_vendor_count} / ${metrics.revoked_vendor_count}`],
     ];
-    return <main className="mx-auto max-w-6xl px-4 py-8">
-      <h1 className="text-3xl font-black">Platform overview</h1>
-      <p className="mt-1 text-[var(--text-2)]">Operations, approvals and all-time marketplace performance.</p>
+    return <main className="admin-main">
+      <div className="admin-page-heading">
+        <p className="admin-eyebrow">Overview</p>
+        <h1 className="text-3xl font-black">Platform overview</h1>
+        <p className="mt-1 text-[var(--text-2)]">Operations, approvals and all-time marketplace performance.</p>
+      </div>
       <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {cards.map(([label, value]) => <article key={label} className="card p-5">
+        {cards.map(([label, value]) => <article key={label} className="card admin-metric-card p-5">
           <p className="text-sm text-[var(--text-2)]">{label}</p>
           <strong className="mt-2 block text-2xl">{value}</strong>
         </article>)}
@@ -64,8 +67,8 @@ export default async function AdminHome() {
     </main>;
   } catch (error) {
     if (error instanceof HttpError && (error.status === 401 || error.status === 403)) {
-      return <main className="mx-auto max-w-5xl p-6">Admin sign in is required.</main>;
+      return <main className="admin-main"><article className="card p-6"><h1 className="text-2xl font-bold">Admin sign in is required</h1><p className="mt-2 text-[var(--text-2)]">Sign in with an authorized staff account to access operations.</p><Link className="btn btn-primary mt-4" href="/admin/login">Go to sign in</Link></article></main>;
     }
-    return <main className="mx-auto max-w-5xl p-6"><p role="alert">Could not load admin metrics. Confirm that the latest Supabase migration has been applied.</p></main>;
+    return <main className="admin-main"><p role="alert" className="card p-6">Could not load admin metrics. Confirm that the latest Supabase migration has been applied.</p></main>;
   }
 }

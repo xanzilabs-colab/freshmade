@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
 export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin"; title: string }) {
+  const isAdmin = role === "admin";
   const router = useRouter();
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
@@ -55,7 +56,11 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
         }
       } else {
         const { error: authError } = await supabaseBrowser().auth.signInWithPassword({ email, password });
-        if (authError) throw new Error("Email or password is incorrect.");
+        if (authError) {
+          throw new Error(isAdmin
+            ? "Sign-in failed. Check the email and password, and confirm this admin account was seeded in the Supabase project used by this site."
+            : "Email or password is incorrect.");
+        }
         router.push(`/${role}`);
         router.refresh();
       }
@@ -75,8 +80,19 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
   }
 
   return (
-    <main className={role === "vendor" ? "vendor-centered-page vendor-auth-page" : "vendor-centered-page grid min-h-screen place-items-center px-4 py-8"}>
-      <div className={role === "vendor" ? "vendor-auth-layout" : "w-full max-w-md"}>
+    <main className={isAdmin ? "admin-login-page" : role === "vendor" ? "vendor-centered-page vendor-auth-page" : "vendor-centered-page grid min-h-screen place-items-center px-4 py-8"}>
+      <div className={isAdmin ? "admin-login-layout" : role === "vendor" ? "vendor-auth-layout" : "w-full max-w-md"}>
+        {isAdmin && <aside className="admin-login-intro">
+          <Link href="/" className="admin-login-brand"><span className="admin-login-brand-mark" aria-hidden="true">F</span>FreshMade</Link>
+          <div className="admin-login-copy">
+            <small>Platform operations</small>
+            <h2>Run your marketplace with confidence.</h2>
+            <p>Review new vendors, monitor orders and keep your local food community moving.</p>
+          </div>
+          <div className="admin-login-permissions" aria-label="Admin tools">
+            <span>Vendor reviews</span><span>Customer insights</span><span>Order operations</span>
+          </div>
+        </aside>}
         {role === "vendor" && <aside className="vendor-auth-story">
           <Link href="/" className="vendor-auth-brand"><span className="vendor-brand-mark" aria-hidden="true" />FreshMade</Link>
           <p className="vendor-tag">{vendorMode === "sign_up" ? "For the makers" : "Your shop, all in one place"}</p>
@@ -87,11 +103,13 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
           <div className="vendor-auth-note"><span className="vendor-auth-note-mark" aria-hidden="true">✓</span><span><strong>WhatsApp verified</strong><small>One trusted number connects your shop with your FreshMade conversations.</small></span></div>
           <div className="vendor-auth-board" aria-hidden="true"><span className="vendor-auth-board-kicker">Fresh from the neighbourhood</span><strong>Made with care.<br />Shared nearby.</strong><span className="vendor-auth-board-rule" /><small>MENU&nbsp;&nbsp; · &nbsp;&nbsp;ORDERS&nbsp;&nbsp; · &nbsp;&nbsp;PAYOUTS</small><span className="vendor-auth-board-sticker">Good<br />food!</span></div>
         </aside>}
-        <section className={`card vendor-auth-card w-full ${role === "vendor" ? "vendor-auth-form-card" : ""} p-6 sm:p-8`}>
-        <Link href="/" className="font-bold text-[var(--primary-700)]">← FreshMade</Link>
-        <p className="mt-8 text-sm font-bold uppercase tracking-widest text-[var(--primary-700)]">{role} portal</p>
+        <section className={`${isAdmin ? "admin-login-card" : `card vendor-auth-card w-full ${role === "vendor" ? "vendor-auth-form-card" : ""} p-6 sm:p-8`}`}>
+        {isAdmin
+          ? <Link href="/" className="admin-login-home">← FreshMade home</Link>
+          : <Link href="/" className="font-bold text-[var(--primary-700)]">← FreshMade</Link>}
+        <p className={isAdmin ? "admin-login-kicker" : "mt-8 text-sm font-bold uppercase tracking-widest text-[var(--primary-700)]"}>{isAdmin ? "Secure staff access" : `${role} portal`}</p>
         <h1 className="mt-2 text-3xl font-black">{role === "vendor" ? vendorMode === "sign_up" ? "Create your account" : title : title}</h1>
-        <p className="mt-2 text-sm text-[var(--text-2)]">{role === "vendor" ? vendorMode === "sign_up" ? "Set up your shop account and verify the WhatsApp number you use to contact FreshMade." : "Sign in with the verified WhatsApp number linked to your business." : "Use the staff account created for you."}</p>
+        <p className={isAdmin ? "admin-login-description" : "mt-2 text-sm text-[var(--text-2)]"}>{role === "vendor" ? vendorMode === "sign_up" ? "Set up your shop account and verify the WhatsApp number you use to contact FreshMade." : "Sign in with the verified WhatsApp number linked to your business." : isAdmin ? "Sign in with your FreshMade administrator account." : "Use the staff account created for you."}</p>
         {role === "vendor" && (
           <div className="vendor-auth-modes" role="tablist" aria-label="Vendor account options">
             <button type="button" role="tab" aria-selected={vendorMode === "sign_in"} onClick={() => changeVendorMode("sign_in")}>Sign in</button>
@@ -118,7 +136,9 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
           {error && <p role="alert" className="rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
           <button disabled={busy} className="btn btn-primary w-full">{busy ? "Please wait…" : role === "vendor" ? sent ? vendorMode === "sign_up" ? "Create vendor account" : "Verify and sign in" : vendorMode === "sign_up" ? "Send verification code" : "Send WhatsApp code" : "Sign in"}</button>
         </form>
-        <p className="mt-6 border-t border-[var(--line)] pt-4 text-xs text-[var(--muted)]">{role === "vendor" ? vendorMode === "sign_up" ? "Already have a vendor account? Choose Sign in above." : "Your vendor dashboard and shop information are private to your account." : "Private staff portal. There is no public registration for this app."}</p>
+        {isAdmin
+          ? <p className="admin-login-help">Private staff portal. If you have the right credentials but still cannot sign in, ensure this account was seeded in the same Supabase project used by this deployment.</p>
+          : <p className="mt-6 border-t border-[var(--line)] pt-4 text-xs text-[var(--muted)]">{role === "vendor" ? vendorMode === "sign_up" ? "Already have a vendor account? Choose Sign in above." : "Your vendor dashboard and shop information are private to your account." : "Private staff portal. There is no public registration for this app."}</p>}
         </section>
       </div>
     </main>
