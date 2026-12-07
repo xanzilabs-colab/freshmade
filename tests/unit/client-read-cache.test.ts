@@ -1,0 +1,51 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cachedFetch, clearClientReadCache, peekCachedJson } from "@/lib/client-read-cache";
+
+afterEach(() => {
+  clearClientReadCache();
+  vi.unstubAllGlobals();
+});
+
+describe("client read cache", () => {
+  it("reuses successful JSON GETs in memory", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ value: 42 }), {
+      headers: { "Content-Type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const first = await cachedFetch("/api/vendor/menu");
+    const second = await cachedFetch("/api/vendor/menu");
+
+    expect(await first.json()).toEqual({ value: 42 });
+    expect(await second.json()).toEqual({ value: 42 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(peekCachedJson("/api/vendor/menu")).toEqual({ value: 42 });
+  });
+
+  it("never caches explicit no-store reads or mutations", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ value: 1 }), {
+      headers: { "Content-Type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await cachedFetch("/api/orders", { cache: "no-store" });
+    await cachedFetch("/api/orders", { cache: "no-store" });
+    await cachedFetch("/api/vendor/menu", { method: "POST" });
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(peekCachedJson("/api/orders")).toBeNull();
+  });
+
+  it("does not cache responses marked no-store and clears account-scoped reads", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ secret: "private" }), {
+      headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await cachedFetch("/api/vendor/menu");
+    expect(peekCachedJson("/api/vendor/menu")).toBeNull();
+    clearClientReadCache();
+
+    expect(peekCachedJson("/api/vendor/menu")).toBeNull();
+  });
+});

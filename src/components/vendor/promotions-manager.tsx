@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { zar } from "@/lib/money";
+import { cachedFetch, clearClientReadCache } from "@/lib/client-read-cache";
 
 type MenuItem = { id: string; name: string; price_cents: number };
 type Promotion = {
@@ -33,7 +34,7 @@ export function PromotionsManager() {
   const [message, setMessage] = useState("");
 
   async function load() {
-    const [itemResponse, promotionResponse] = await Promise.all([fetch("/api/vendor/menu"), fetch("/api/vendor/promotions")]);
+    const [itemResponse, promotionResponse] = await Promise.all([cachedFetch("/api/vendor/menu"), cachedFetch("/api/vendor/promotions")]);
     const itemBody = await itemResponse.json() as { products?: MenuItem[]; error?: string };
     const promotionBody = await promotionResponse.json() as { promotions?: Promotion[]; error?: string };
     if (!itemResponse.ok || !promotionResponse.ok) throw new Error(itemBody.error ?? promotionBody.error ?? "Could not load promotions.");
@@ -68,6 +69,7 @@ export function PromotionsManager() {
       });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not create promotion.");
+      clearClientReadCache();
       setName("");
       setValue("");
       setSelected({});
@@ -87,6 +89,7 @@ export function PromotionsManager() {
     });
     const result = await response.json() as { error?: string };
     if (!response.ok) { setError(result.error ?? "Could not update promotion."); return; }
+    clearClientReadCache();
     await load();
   }
 

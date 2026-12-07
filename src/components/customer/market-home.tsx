@@ -9,6 +9,7 @@ import { PromotionBanners, type MarketPromotion } from "./promotion-banners";
 import { PromotionTag } from "./promotion-tag";
 import { CategoryIcon } from "@/components/category-icon";
 import { useCart } from "./cart-store";
+import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
 
 type Product = {
   id: string;
@@ -36,6 +37,7 @@ type Vendor = {
 
 type Category = { slug: string; name: string };
 type MarketFilter = "all" | "offers";
+const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 120_000 };
 
 const categoryLabel = (name: string) => ({
   "Hot Plates": "Plates",
@@ -59,14 +61,15 @@ function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) 
 }
 
 export function MarketHome() {
-  const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [promotions, setPromotions] = useState<MarketPromotion[]>([]);
+  const cachedMarket = peekCachedJson<{ vendors?: Vendor[]; categories?: Category[]; promotions?: MarketPromotion[] }>("/api/market", MARKET_CACHE_POLICY);
+  const [vendors, setVendors] = useState<Vendor[]>(cachedMarket?.vendors ?? []);
+  const [categories, setCategories] = useState<Category[]>(cachedMarket?.categories ?? []);
+  const [promotions, setPromotions] = useState<MarketPromotion[]>(cachedMarket?.promotions ?? []);
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [area, setArea] = useState("Lebowakgomo");
   const [filter, setFilter] = useState<MarketFilter>("all");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedMarket);
   const [loadError, setLoadError] = useState("");
   const [reloadCount, setReloadCount] = useState(0);
 
@@ -77,7 +80,7 @@ export function MarketHome() {
         if (lat !== undefined && lng !== undefined) {
           try { localStorage.setItem("freshamade-location", JSON.stringify({ lat, lng, label: savedLabel })); } catch { /* Location storage is optional. */ }
         }
-        const result = await fetch("/api/market", { cache: "no-store" });
+        const result = await cachedFetch("/api/market", {}, MARKET_CACHE_POLICY);
         if (!result.ok) {
           const errorBody = await result.json().catch(() => null) as { error?: string } | null;
           throw new Error(errorBody?.error ?? "Could not load local shops.");

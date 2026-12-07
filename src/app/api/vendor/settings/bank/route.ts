@@ -7,7 +7,8 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { SOUTH_AFRICAN_ACCOUNT_TYPES, SOUTH_AFRICAN_BANKS } from "@/lib/vendor-banking";
 
 const Bank = z.object({
-  bankName: z.enum(SOUTH_AFRICAN_BANKS),
+  bankName: z.string().trim().min(2).max(100),
+  bankCode: z.string().trim().min(2).max(20),
   accountType: z.enum(SOUTH_AFRICAN_ACCOUNT_TYPES),
   accountHolder: z.string().trim().min(2).max(80),
   accountNumber: z.string().trim().regex(/^\d{6,20}$/),
@@ -17,11 +18,11 @@ const Bank = z.object({
 export async function GET() {
   try {
     const { vendor } = await requireVendor();
-    const { data, error } = await supabaseAdmin().from("vendor_private").select("bank_name,account_type,account_holder,account_number_enc,branch_code,bank_proof_path").eq("vendor_id", vendor.id).maybeSingle();
+    const { data, error } = await supabaseAdmin().from("vendor_private").select("bank_name,bank_code,account_type,account_holder,account_number_enc,branch_code,bank_proof_path").eq("vendor_id", vendor.id).maybeSingle();
     if (error) throw error;
     const accountNumber = data?.account_number_enc ? decryptBankAccount(data.account_number_enc) : null;
     const bankProofUrl = await signedVendorPrivateDocument(data?.bank_proof_path ?? null);
-    return Response.json({ bank: data ? { bankName: data.bank_name, accountType: data.account_type, accountHolder: data.account_holder, branchCode: data.branch_code, accountLast4: accountNumber?.slice(-4) ?? null, bankProofOnFile: Boolean(data.bank_proof_path), bankProofUrl } : null }, { headers: { "Cache-Control": "private, no-store" } });
+    return Response.json({ bank: data ? { bankName: data.bank_name, bankCode: data.bank_code, accountType: data.account_type, accountHolder: data.account_holder, branchCode: data.branch_code, accountLast4: accountNumber?.slice(-4) ?? null, bankProofOnFile: Boolean(data.bank_proof_path), bankProofUrl } : null }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return toResponse(error); }
 }
 
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
     const { error } = await supabaseAdmin().from("vendor_private").upsert({
       vendor_id: vendor.id,
       bank_name: input.bankName,
+      bank_code: input.bankCode,
       account_type: input.accountType,
       account_holder: input.accountHolder,
       account_number_enc: encryptBankAccount(input.accountNumber),

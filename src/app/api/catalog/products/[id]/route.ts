@@ -55,7 +55,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         ...group,
         product_options: (group.product_options ?? []).slice().sort((a, b) => a.sort_order - b.sort_order),
       })),
-    });
+    }, { headers: { "Cache-Control": "public, max-age=30, stale-while-revalidate=60" } });
   } catch (error) {
     return toResponse(error);
   }

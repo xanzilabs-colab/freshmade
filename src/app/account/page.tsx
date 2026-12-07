@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { CustomerHeader } from "@/components/customer/customer-header";
+import { clearClientReadCache } from "@/lib/client-read-cache";
 
 type Profile = { full_name: string | null; phone_e164: string | null; phone_verified: boolean; is_guest: boolean };
 type IconName = "profile" | "address" | "notifications" | "help" | "data" | "privacy" | "delete";
@@ -52,6 +53,7 @@ export default function Account() {
     try {
       const { error } = await supabaseBrowser().auth.signOut();
       if (error) throw error;
+      clearClientReadCache();
       window.location.assign("/order");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not sign out.");

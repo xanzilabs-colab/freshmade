@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { clearClientReadCache } from "@/lib/client-read-cache";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { startGoogleAuth } from "@/lib/supabase/google";
 import { CustomerHeader } from "./customer-header";
@@ -53,6 +54,7 @@ export function CustomerSignIn() {
         if (data.session?.user.is_anonymous) {
           const { error: signOutError } = await supabase.auth.signOut();
           if (signOutError) throw signOutError;
+          clearClientReadCache();
         }
       }
       await startGoogleAuth("customer", linkCurrentAccount);

@@ -14,6 +14,7 @@ export function CheckoutForm() {
   const [paymentMethod, setPaymentMethod] = useState<"card" | "eft" | "cash">("card");
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [landmark, setLandmark] = useState("");
   const [note, setNote] = useState("");
   const [consent, setConsent] = useState(false);
@@ -144,7 +145,7 @@ export function CheckoutForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           lines: cart.lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })),
-          fulfilment, paymentMethod, contactName, contactPhone, landmark, note, consent, ...coords,
+          fulfilment, paymentMethod, contactName, contactPhone, ...(paymentMethod !== "cash" && email ? { email } : {}), landmark, note, consent, ...coords,
           ref: typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("ref") : null,
         }),
       });
@@ -182,6 +183,7 @@ export function CheckoutForm() {
             </div>
             <label className="cm-form-field">Full name<input required minLength={2} maxLength={60} className="cm-input" value={contactName} onChange={(event) => setContactName(event.target.value)} autoComplete="name" placeholder="Your full name" /></label>
             <label className="cm-form-field">WhatsApp number<input required className="cm-input" value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} placeholder="e.g. 082 123 4567" inputMode="tel" autoComplete="tel" /></label>
+            {paymentMethod !== "cash" && <label className="cm-form-field">Email for your payment receipt<input className="cm-input" required type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>}
             {fulfilment === "delivery" && <>
               <button type="button" className="cm-checkout-address" onClick={() => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"))}>
                 <span className="cm-checkout-address-icon" aria-hidden>⌖</span>
@@ -197,7 +199,7 @@ export function CheckoutForm() {
           <fieldset className="cm-checkout-section"><legend>Payment</legend><div className="cm-payment-grid">{paymentOptions.map((value) => {
             const disabled = value === "cash" && !cashAllowed;
             return <button type="button" key={value} disabled={disabled} aria-pressed={paymentMethod === value} onClick={() => setPaymentMethod(value)} className={`cm-payment-option ${paymentMethod === value ? "is-selected" : ""}`}>{value === "eft" ? "Instant EFT" : value === "cash" ? "Cash at the vendor" : "Card"}{value === "cash" && <span>{cashAllowed ? "Pay when you collect. Bring your code." : "Cash unlocks after 2 completed orders and WhatsApp verification."}</span>}</button>;
-          })}</div><p className="mt-3 text-xs text-[var(--muted)]">Online payments are in mock mode until a gateway is selected.</p></fieldset>
+          })}</div><p className="mt-3 text-xs text-[var(--muted)]">Card and EFT payments continue through secure checkout.</p></fieldset>
         </div>
         <aside className="cm-checkout-summary">
           <h2>Order summary</h2>

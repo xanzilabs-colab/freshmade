@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { zar } from "@/lib/money";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
+import { cachedFetch } from "@/lib/client-read-cache";
 import type { AddCartLine, CartLine } from "./cart-store";
 
 type ItemDetails = {
@@ -49,7 +50,7 @@ export function CustomerItemOptionsSheet({
     setQuantity(1);
     setLoading(true);
     setError("");
-    fetch(`/api/catalog/products/${productId}`, { cache: "no-store" }).then(async (response) => {
+    cachedFetch(`/api/catalog/products/${productId}`, {}, { maxAgeMs: 30_000, staleWhileRevalidateMs: 60_000 }).then(async (response) => {
       const body = await response.json() as ItemDetails & { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load this menu item.");
       if (active) {

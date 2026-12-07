@@ -21,6 +21,7 @@ const Body = z.object({
   paymentMethod: z.enum(["card", "eft", "cash"]),
   contactName: z.string().trim().min(2).max(60),
   contactPhone: z.string().min(5).max(30),
+  email: z.string().trim().email().max(254).optional(),
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
   landmark: z.string().trim().max(200).optional(),
@@ -184,6 +185,8 @@ export async function POST(request: Request) {
       for (const id of result.order_ids as string[]) await notifyOrderEvent(id, "awaiting_vendor");
       return Response.json({ groupId: result.group_id, orderIds: result.order_ids, publicCode: result.code });
     }
+    const customerEmail = body.email ?? user.email;
+    if (!customerEmail) throw new HttpError(400, "Enter an email address for your online payment.");
     const requestOrigin = new URL(request.url).origin;
     const appUrl = process.env.NODE_ENV !== "production" && process.env.PAYMENT_PROVIDER === "mock"
       ? requestOrigin
@@ -196,14 +199,14 @@ export async function POST(request: Request) {
       reference: result.group_id,
       amountCents: group.total_cents,
       paymentMethod: body.paymentMethod,
-      customer: { name: body.contactName, phone },
-      returnUrl: `${appUrl}/orders?paid=${result.group_id}`,
+      customer: { name: body.contactName, phone, email: customerEmail },
+      returnUrl: `${appUrl}/api/payments/return?reference=${result.group_id}`,
       cancelUrl: `${appUrl}/cart`,
       notifyUrl: `${appUrl}/api/webhooks/payments`,
     });
     if (payment.providerRef) {
       const { error: referenceError } = await admin.from("checkout_groups")
-        .update({ provider: "mock", provider_reference: payment.providerRef }).eq("id", result.group_id);
+        .update({ provider: getPayments().name, provider_reference: payment.providerRef }).eq("id", result.group_id);
       if (referenceError) throw referenceError;
     }
     return Response.json({

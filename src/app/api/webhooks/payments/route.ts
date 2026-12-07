@@ -2,6 +2,7 @@ import { getPayments } from "@/lib/payments";
 import { toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { notifyOrderEvent } from "@/lib/notify";
+import { encryptBankAccount } from "@/lib/crypto";
 
 export const runtime = "nodejs";
 
@@ -12,10 +13,20 @@ export async function POST(request: Request) {
     const event = await provider.parseWebhook(raw, request.headers);
     if (!event) return new Response("invalid payment webhook", { status: 400 });
     const admin = supabaseAdmin();
+    const [{ data: group, error: groupError }, { data: campaign, error: campaignError }, { data: subscription, error: subscriptionError }] = await Promise.all([
+      admin.from("checkout_groups").select("id,total_cents,payment_status").eq("id", event.reference).maybeSingle(),
+      admin.from("vendor_campaigns").select("id,amount_cents,status,duration_hours").eq("payment_reference", event.reference).maybeSingle(),
+      admin.from("vendor_subscriptions").select("id,vendor_id,interval,amount_cents,status,provider_mode").eq("payment_reference", event.reference).maybeSingle(),
+    ]);
+    if (groupError) throw groupError;
+    if (campaignError) throw campaignError;
+    if (subscriptionError) throw subscriptionError;
     const { error: insertError } = await admin.from("payment_events").insert({
       provider: provider.name,
       provider_event_id: event.eventId,
-      group_id: event.reference,
+      group_id: group?.id ?? null,
+      campaign_id: campaign?.id ?? null,
+      reference_key: event.reference,
       payload: JSON.parse(raw),
     });
     if (insertError?.code === "23505") {
@@ -25,16 +36,17 @@ export async function POST(request: Request) {
       if (priorEvent?.processed_at) return new Response("duplicate", { status: 200 });
     } else if (insertError) throw insertError;
 
-    const { data: group, error: groupError } = await admin.from("checkout_groups")
-      .select("id,total_cents,payment_status").eq("id", event.reference).maybeSingle();
-    if (groupError) throw groupError;
-    if (!group) return new Response("unknown payment reference", { status: 200 });
-    if (event.amountCents !== group.total_cents) {
-      console.error("Payment amount mismatch; manual review required.", { eventId: event.eventId, groupId: group.id, expected: group.total_cents, received: event.amountCents });
+    if (!group && !campaign && !subscription) return new Response("unknown payment reference", { status: 200 });
+    const expectedAmount = group?.total_cents ?? campaign?.amount_cents ?? subscription?.amount_cents;
+    if (event.amountCents !== expectedAmount || (event.currency && event.currency !== "ZAR")) {
+      console.error("Paystack payment amount mismatch; manual review required.", {
+        eventId: event.eventId, reference: event.reference, expected: expectedAmount,
+        received: event.amountCents, currency: event.currency,
+      });
       return new Response("amount mismatch; manual review required", { status: 200 });
     }
 
-    if (event.status === "paid") {
+    if (group && event.status === "paid") {
       const { data: result, error } = await admin.rpc("mark_group_paid", {
         p_group: group.id, p_provider: provider.name, p_reference: event.providerRef ?? event.eventId,
       });
@@ -53,10 +65,62 @@ export async function POST(request: Request) {
         const { error: updateError } = await admin.from("checkout_groups").update({ payment_status: "refunded" }).eq("id", group.id);
         if (updateError) throw updateError;
       }
-    } else if (event.status === "failed") {
+    } else if (campaign && event.status === "paid") {
+      const start = new Date();
+      const end = new Date(start.getTime() + campaign.duration_hours * 60 * 60_000);
+      const { error } = await admin.from("vendor_campaigns").update({
+        status: "active",
+        paid_at: start.toISOString(),
+        starts_at: start.toISOString(),
+        ends_at: end.toISOString(),
+        provider: provider.name,
+      }).eq("id", campaign.id).eq("status", "pending_payment");
+      if (error) throw error;
+    } else if (subscription && event.status === "paid") {
+      if (subscription.status !== "pending_payment") return new Response("subscription payment already processed", { status: 200 });
+      if (!event.authorizationCode || !event.authorizationReusable || !event.customerCode || !provider.createPlan || !provider.createSubscription) {
+        const { error } = await admin.from("vendor_subscriptions").update({ status: "activation_failed" }).eq("id", subscription.id);
+        if (error) throw error;
+        console.error("Paystack payment succeeded but no reusable authorization was returned for recurring billing.", { subscriptionId: subscription.id });
+      } else {
+        try {
+          const plan = await provider.createPlan({
+            name: `FreshMade ${subscription.interval} vendor plan`,
+            amountCents: subscription.amount_cents,
+            interval: subscription.interval,
+          });
+          const recurring = await provider.createSubscription({
+            customerCode: event.customerCode,
+            planCode: plan.planCode,
+            authorizationCode: event.authorizationCode,
+          });
+          const { error } = await admin.from("vendor_subscriptions").update({
+            status: "active",
+            customer_code: event.customerCode,
+            plan_code: plan.planCode,
+            subscription_code: recurring.subscriptionCode,
+            authorization_code_enc: encryptBankAccount(event.authorizationCode),
+            starts_at: new Date().toISOString(),
+          }).eq("id", subscription.id).eq("status", "pending_payment");
+          if (error) throw error;
+        } catch (reason) {
+          const { error } = await admin.from("vendor_subscriptions").update({ status: "activation_failed" }).eq("id", subscription.id);
+          if (error) throw error;
+          console.error("Paystack took the first subscription payment, but recurring activation failed.", { subscriptionId: subscription.id, error: reason });
+        }
+      }
+    } else if (group && event.status === "failed") {
       const { error } = await admin.rpc("fail_group_payment", {
         p_group: group.id, p_provider: provider.name, p_reference: event.providerRef ?? event.eventId,
       });
+      if (error) throw error;
+    } else if (campaign && event.status === "failed") {
+      const { error } = await admin.from("vendor_campaigns").update({ status: "failed" })
+        .eq("id", campaign.id).eq("status", "pending_payment");
+      if (error) throw error;
+    } else if (subscription && event.status === "failed") {
+      const { error } = await admin.from("vendor_subscriptions").update({ status: "cancelled" })
+        .eq("id", subscription.id).eq("status", "pending_payment");
       if (error) throw error;
     }
 

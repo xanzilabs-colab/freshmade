@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useDriverPortal } from "@/components/driver/driver-shell";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { GoogleIdentitySettings } from "@/components/auth/google-identity-settings";
+import { clearClientReadCache } from "@/lib/client-read-cache";
 
 const vehicleLabels: Record<string, string> = { bike: "Bicycle", car: "Car" };
 
@@ -21,6 +22,7 @@ export default function DriverAccountPage() {
     try {
       const { error } = await supabaseBrowser().auth.signOut();
       if (error) throw error;
+      clearClientReadCache();
       router.replace("/driver/login");
       router.refresh();
     } catch (error) {

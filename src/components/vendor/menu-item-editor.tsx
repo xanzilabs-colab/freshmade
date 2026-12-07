@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { zar } from "@/lib/money";
 import { CUSTOM_MENU_CATEGORY, MENU_CATEGORY_OPTIONS } from "@/lib/menu-categories";
+import { cachedFetch, clearClientReadCache } from "@/lib/client-read-cache";
 import type { VendorOptionGroupInput } from "@/lib/vendor-menu-options";
 
 type EditorOption = VendorOptionGroupInput["options"][number] & { key: string };
@@ -78,7 +79,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
 
   useEffect(() => {
     if (isNew) return;
-    void fetch(`/api/vendor/menu/${itemId}`).then(async (response) => {
+    void cachedFetch(`/api/vendor/menu/${itemId}`).then(async (response) => {
       const body = await response.json() as { product?: Product; error?: string };
       if (!response.ok || !body.product) throw new Error(body.error ?? "Could not load this item.");
       const row = body.product;
@@ -177,11 +178,12 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         if (!response.ok) throw new Error(result.error ?? "Could not save this item.");
       }
       if (files.length) await uploadImages(productId);
+      clearClientReadCache();
       setMessage("Menu item saved.");
       if (isNew) router.replace(`/vendor/menu/${productId}`);
       else {
         setFiles([]);
-        const response = await fetch(`/api/vendor/menu/${productId}`);
+        const response = await cachedFetch(`/api/vendor/menu/${productId}`);
         const result = await response.json() as { product?: Product };
         if (response.ok && result.product) setProduct(result.product);
       }
@@ -196,6 +198,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       const response = await fetch(`/api/vendor/menu/${itemId}`, { method: "DELETE" });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not delete this item.");
+      clearClientReadCache();
       router.replace("/vendor/menu");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not delete this item."); }
     finally { setBusy(false); }
@@ -206,6 +209,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
     const response = await fetch(`/api/vendor/menu/${itemId}/images/${imageId}`, { method: "DELETE" });
     const result = await response.json() as { error?: string };
     if (!response.ok) { setError(result.error ?? "Could not remove this photo."); return; }
+    clearClientReadCache();
     setProduct((current) => current ? { ...current, product_images: current.product_images.filter((image) => image.id !== imageId) } : current);
   }
 

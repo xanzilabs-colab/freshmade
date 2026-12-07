@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { zar } from "@/lib/money";
+import { cachedFetch } from "@/lib/client-read-cache";
 
 type Analytics = {
   days: { day: string; orders: number; revenue_cents: number }[];
@@ -44,7 +45,7 @@ export function VendorAnalytics() {
     if (range === "today") from.setHours(0, 0, 0, 0);
     setBusy(true);
     setError("");
-    void fetch(`/api/vendor/analytics?from=${encodeURIComponent(dateParam(from))}&to=${encodeURIComponent(dateParam(to))}`)
+    void cachedFetch(`/api/vendor/analytics?from=${encodeURIComponent(dateParam(from))}&to=${encodeURIComponent(dateParam(to))}`)
       .then(async (response) => {
         const body = await response.json() as Analytics & { error?: string };
         if (!response.ok) throw new Error(body.error ?? "Could not load analytics.");

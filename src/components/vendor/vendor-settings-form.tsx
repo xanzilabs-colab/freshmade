@@ -4,7 +4,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { uploadVendorDocument } from "@/lib/vendor-document-upload";
-import { SOUTH_AFRICAN_ACCOUNT_TYPES, SOUTH_AFRICAN_BANKS } from "@/lib/vendor-banking";
+import { SOUTH_AFRICAN_ACCOUNT_TYPES } from "@/lib/vendor-banking";
 import type { MapBounds, MapPoint, MapSelection } from "./vendor-location-map-picker";
 
 const VendorLocationMapPicker = dynamic(() => import("./vendor-location-map-picker"), {
@@ -15,6 +15,7 @@ const VendorLocationMapPicker = dynamic(() => import("./vendor-location-map-pick
 type Kind = "hours" | "location" | "bank";
 type Hour = { dow: number; open_time: string; close_time: string; open: boolean };
 type Location = { lat: string; lng: string; landmark: string; area: string };
+type PaymentBank = { name: string; code: string };
 const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const endpoint = (kind: Kind) => `/api/vendor/settings/${kind}`;
 const defaultHours = (): Hour[] => days.map((_day, dow) => ({ dow, open_time: "09:00", close_time: "17:00", open: dow > 0 && dow < 6 }));
@@ -25,7 +26,8 @@ export function VendorSettingsForm({ kind }: { kind: Kind }) {
   const [locationConfirmed, setLocationConfirmed] = useState(false);
   const [locationSelection, setLocationSelection] = useState<{ mode: "pin" | "area"; areaBounds?: MapBounds }>({ mode: "pin" });
   const [mapPickerOpen, setMapPickerOpen] = useState(false);
-  const [bank, setBank] = useState({ bankName: "", accountType: "", accountHolder: "", accountNumber: "", branchCode: "", accountLast4: "" });
+  const [bank, setBank] = useState({ bankName: "", bankCode: "", accountType: "", accountHolder: "", accountNumber: "", branchCode: "", accountLast4: "" });
+  const [banks, setBanks] = useState<PaymentBank[]>([]);
   const [bankProof, setBankProof] = useState({ onFile: false, url: null as string | null });
   const [uploadingProof, setUploadingProof] = useState(false);
   const [error, setError] = useState("");
@@ -42,7 +44,7 @@ export function VendorSettingsForm({ kind }: { kind: Kind }) {
           hours?: Omit<Hour, "open">[];
           location?: { lat: number; lng: number; landmark_note: string | null; location_confirmed_at: string | null; area_bounds: MapBounds | null } | null;
           area?: string;
-          bank?: { bankName: string | null; accountType: string | null; accountHolder: string | null; branchCode: string | null; accountLast4: string | null; bankProofOnFile?: boolean; bankProofUrl?: string | null } | null;
+          bank?: { bankName: string | null; bankCode: string | null; accountType: string | null; accountHolder: string | null; branchCode: string | null; accountLast4: string | null; bankProofOnFile?: boolean; bankProofUrl?: string | null } | null;
         };
         if (!response.ok) throw new Error(result.error ?? "Could not load settings.");
         if (!active) return;
@@ -58,13 +60,26 @@ export function VendorSettingsForm({ kind }: { kind: Kind }) {
             ? { mode: "area", areaBounds: result.location.area_bounds }
             : { mode: "pin" });
         } else if (kind === "bank" && result.bank) {
-          setBank({ bankName: result.bank.bankName ?? "", accountType: result.bank.accountType ?? "", accountHolder: result.bank.accountHolder ?? "", accountNumber: "", branchCode: result.bank.branchCode ?? "", accountLast4: result.bank.accountLast4 ?? "" });
+          setBank({ bankName: result.bank.bankName ?? "", bankCode: result.bank.bankCode ?? "", accountType: result.bank.accountType ?? "", accountHolder: result.bank.accountHolder ?? "", accountNumber: "", branchCode: result.bank.branchCode ?? "", accountLast4: result.bank.accountLast4 ?? "" });
           setBankProof({ onFile: Boolean(result.bank.bankProofOnFile), url: result.bank.bankProofUrl ?? null });
         }
       } catch (reason) {
         if (active) setError(reason instanceof Error ? reason.message : "Could not load settings.");
       }
     })();
+    return () => { active = false; };
+  }, [kind]);
+
+  useEffect(() => {
+    if (kind !== "bank") return;
+    let active = true;
+    void fetch("/api/payments/banks", { cache: "no-store" }).then(async (response) => {
+      const result = await response.json() as { banks?: PaymentBank[]; error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not load payout banks.");
+      if (active) setBanks(result.banks ?? []);
+    }).catch((reason: unknown) => {
+      if (active) setError(reason instanceof Error ? reason.message : "Could not load payout banks.");
+    });
     return () => { active = false; };
   }, [kind]);
 
@@ -109,7 +124,7 @@ export function VendorSettingsForm({ kind }: { kind: Kind }) {
           areaBounds: locationSelection.mode === "area" ? locationSelection.areaBounds : null,
         };
       } else {
-        payload = { bankName: bank.bankName, accountType: bank.accountType, accountHolder: bank.accountHolder, accountNumber: bank.accountNumber, branchCode: bank.branchCode };
+        payload = { bankName: bank.bankName, bankCode: bank.bankCode, accountType: bank.accountType, accountHolder: bank.accountHolder, accountNumber: bank.accountNumber, branchCode: bank.branchCode };
       }
 
       const response = await fetch(endpoint(kind), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
@@ -172,7 +187,7 @@ export function VendorSettingsForm({ kind }: { kind: Kind }) {
       <label className="block text-sm font-semibold">Area shown to customers<input className="field mt-1" required minLength={2} maxLength={60} value={location.area} onChange={(event) => setLocation((current) => ({ ...current, area: event.target.value }))} placeholder="e.g. Lebowakgomo Zone A" /></label>
       <label className="block text-sm font-semibold">Pickup directions or landmark<textarea className="field mt-1" required minLength={2} maxLength={200} rows={3} value={location.landmark} onChange={(event) => setLocation((current) => ({ ...current, landmark: event.target.value }))} placeholder="Gate, landmark or directions" /></label>
     </>}
-    {kind === "bank" && <><p className="text-sm text-[var(--text-2)]">Bank account numbers are encrypted before storage. Only the last four digits of a saved account are shown here. Proof-of-account files are private and visible only to you and authorized FreshMade reviewers.</p>{bank.accountLast4 && <p className="rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]">Saved account ending in {bank.accountLast4}.</p>}<label className="block text-sm font-semibold">Bank name<select className="field mt-1" required value={bank.bankName} onChange={(event) => setBank({ ...bank, bankName: event.target.value })}><option value="">Choose a bank</option>{SOUTH_AFRICAN_BANKS.map((bankName) => <option key={bankName} value={bankName}>{bankName}</option>)}</select></label><label className="block text-sm font-semibold">Account type<select className="field mt-1" required value={bank.accountType} onChange={(event) => setBank({ ...bank, accountType: event.target.value })}><option value="">Choose an account type</option>{SOUTH_AFRICAN_ACCOUNT_TYPES.map((accountType) => <option key={accountType} value={accountType}>{accountType}</option>)}</select></label><label className="block text-sm font-semibold">Account holder<input className="field mt-1" required minLength={2} maxLength={80} value={bank.accountHolder} onChange={(event) => setBank({ ...bank, accountHolder: event.target.value })} /></label><label className="block text-sm font-semibold">Account number<input className="field mt-1" type="password" inputMode="numeric" autoComplete="new-password" required minLength={6} maxLength={20} value={bank.accountNumber} onChange={(event) => setBank({ ...bank, accountNumber: event.target.value.replace(/\D/g, "").slice(0, 20) })} /></label><label className="block text-sm font-semibold">Branch code<input className="field mt-1" inputMode="numeric" autoComplete="off" required minLength={3} maxLength={10} value={bank.branchCode} onChange={(event) => setBank({ ...bank, branchCode: event.target.value.replace(/\D/g, "").slice(0, 10) })} /></label><section className="rounded-xl border border-[var(--line)] p-4"><h2 className="font-bold">Proof of account (required before approval)</h2><p className="mt-1 text-sm text-[var(--text-2)]">Upload a recent bank confirmation letter or statement as a PDF or image. It is kept until replaced or your vendor account is deleted.</p><input className="field mt-3" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={uploadingProof} onChange={(event) => { void uploadBankProof(event.target.files?.[0]); event.currentTarget.value = ""; }} />{uploadingProof && <p className="mt-2 text-sm text-[var(--text-2)]">Uploading proof of account…</p>}<p className="mt-2 text-xs text-[var(--muted)]">{bankProof.onFile ? "Proof of account on file." : "Proof of account required."} {bankProof.url && <a className="font-bold underline" href={bankProof.url} target="_blank" rel="noreferrer">View current file</a>}</p></section></>}
+    {kind === "bank" && <><p className="text-sm text-[var(--text-2)]">Bank account numbers are encrypted before storage. Only the last four digits are shown. Payouts use Paystack and require the account-holder name and matching bank.</p>{bank.accountLast4 && <p className="rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]">Saved account ending in {bank.accountLast4}.</p>}<label className="block text-sm font-semibold">Bank<select className="field mt-1" required value={bank.bankCode} onChange={(event) => { const selectedBank = banks.find((candidate) => candidate.code === event.target.value); setBank({ ...bank, bankCode: selectedBank?.code ?? "", bankName: selectedBank?.name ?? "" }); }}><option value="">Choose your bank</option>{banks.map((candidate) => <option key={candidate.code} value={candidate.code}>{candidate.name}</option>)}</select></label>{!banks.length && <p className="text-xs text-[var(--muted)]">Loading supported payout banks…</p>}<label className="block text-sm font-semibold">Account type<select className="field mt-1" required value={bank.accountType} onChange={(event) => setBank({ ...bank, accountType: event.target.value })}><option value="">Choose an account type</option>{SOUTH_AFRICAN_ACCOUNT_TYPES.map((accountType) => <option key={accountType} value={accountType}>{accountType}</option>)}</select></label><label className="block text-sm font-semibold">Account holder<input className="field mt-1" required minLength={2} maxLength={80} value={bank.accountHolder} onChange={(event) => setBank({ ...bank, accountHolder: event.target.value })} /></label><label className="block text-sm font-semibold">Account number<input className="field mt-1" type="password" inputMode="numeric" autoComplete="new-password" required minLength={6} maxLength={20} value={bank.accountNumber} onChange={(event) => setBank({ ...bank, accountNumber: event.target.value.replace(/\D/g, "").slice(0, 20) })} /></label><label className="block text-sm font-semibold">Branch code<input className="field mt-1" inputMode="numeric" autoComplete="off" required minLength={3} maxLength={10} value={bank.branchCode} onChange={(event) => setBank({ ...bank, branchCode: event.target.value.replace(/\D/g, "").slice(0, 10) })} /></label><section className="rounded-xl border border-[var(--line)] p-4"><h2 className="font-bold">Proof of account (required before approval)</h2><p className="mt-1 text-sm text-[var(--text-2)]">Upload a recent bank confirmation letter or statement as a PDF or image. It is kept until replaced or your vendor account is deleted.</p><input className="field mt-3" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={uploadingProof} onChange={(event) => { void uploadBankProof(event.target.files?.[0]); event.currentTarget.value = ""; }} />{uploadingProof && <p className="mt-2 text-sm text-[var(--text-2)]">Uploading proof of account…</p>}<p className="mt-2 text-xs text-[var(--muted)]">{bankProof.onFile ? "Proof of account on file." : "Proof of account required."} {bankProof.url && <a className="font-bold underline" href={bankProof.url} target="_blank" rel="noreferrer">View current file</a>}</p></section></>}
     {error && <p role="alert" className="rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
     {message && <p role="status" className="rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]">{message}</p>}
     <button className="btn btn-primary w-full" disabled={busy || (kind === "bank" && uploadingProof)}>{busy ? "Saving…" : uploadingProof && kind === "bank" ? "Uploading proof…" : "Save settings"}</button>

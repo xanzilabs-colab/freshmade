@@ -6,7 +6,7 @@ import { getActiveVendorPromotions, promotionValueLabel } from "@/lib/vendor-pro
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  if (!hasSupabaseEnv()) return Response.json({ vendors: [] });
+  if (!hasSupabaseEnv()) return Response.json({ vendors: [] }, { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=120" } });
   const admin = supabaseAdmin();
   const demoEnabled = demoVendorsEnabled();
   const { data: categories, error: categoryError } = await admin.from("categories")
@@ -75,5 +75,7 @@ export async function GET() {
       image: product?.image ?? vendor.cover,
     };
   }).filter((promotion) => promotion !== null);
-  return Response.json({ vendors, categories: categories ?? [], promotions: marketPromotions });
+  return Response.json({ vendors, categories: categories ?? [], promotions: marketPromotions }, {
+    headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=120" },
+  });
 }

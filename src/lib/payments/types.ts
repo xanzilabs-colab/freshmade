@@ -4,6 +4,7 @@ export type CheckoutInput = {
   amountCents: number;
   paymentMethod: "card" | "eft";
   customer: { name: string; phone: string; email?: string };
+  metadata?: Record<string, string | number | boolean>;
   returnUrl: string;
   cancelUrl: string;
   notifyUrl: string;
@@ -15,6 +16,11 @@ export type PaymentEvent = {
   status: "paid" | "failed" | "refunded";
   amountCents: number;
   providerRef?: string;
+  currency?: string;
+  metadata?: Record<string, unknown>;
+  authorizationCode?: string;
+  authorizationReusable?: boolean;
+  customerCode?: string;
 };
 
 export interface PaymentProvider {
@@ -22,5 +28,10 @@ export interface PaymentProvider {
   createCheckout(input: CheckoutInput): Promise<{ redirectUrl: string; providerRef?: string }>;
   parseWebhook(raw: string, headers: Headers): Promise<PaymentEvent | null>;
   refund(input: { providerRef: string; amountCents: number; reason: string }): Promise<{ refundRef: string }>;
-  payout?(input: { reference: string; amountCents: number; account: { holder: string; bank: string; number: string; branch?: string } }): Promise<{ providerRef: string }>;
+  listBanks?(): Promise<{ name: string; code: string }[]>;
+  createTransferRecipient?(input: { name: string; accountNumber: string; bankCode: string }): Promise<{ recipientCode: string }>;
+  transfer?(input: { reference: string; amountCents: number; recipientCode: string; reason: string }): Promise<{ providerRef: string }>;
+  createPlan?(input: { name: string; amountCents: number; interval: "daily" | "weekly" }): Promise<{ planCode: string }>;
+  createSubscription?(input: { customerCode: string; planCode: string; authorizationCode: string }): Promise<{ subscriptionCode: string }>;
+  verifyTransaction?(reference: string): Promise<PaymentEvent>;
 }
