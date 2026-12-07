@@ -310,6 +310,7 @@
 
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { searchAddressSuggestions, type AddressSuggestion } from "@/lib/address-search";
 import { CustomerHeader } from "./customer-header";
 
 type Address = {
@@ -321,8 +322,6 @@ type Address = {
   note: string | null;
   is_default: boolean;
 };
-type AddressSuggestion = { label: string; lat: number; lng: number };
-
 export function CustomerAddresses() {
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
@@ -414,28 +413,9 @@ export function CustomerAddresses() {
     setSearching(true);
     setError("");
     try {
-      const params = new URLSearchParams({
-        format: "jsonv2",
-        limit: "5",
-        countrycodes: "za",
-        "accept-language": "en",
-        q: query,
-      });
-      const response = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`);
-      if (!response.ok) throw new Error("Address search is temporarily unavailable.");
-      const results = await response.json() as Array<{ display_name?: string; lat?: string; lon?: string }>;
-      const matches = results.flatMap((result) => {
-        const lat = Number(result.lat);
-        const lng = Number(result.lon);
-        if (!result.display_name || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
-        return [{
-          label: result.display_name.split(",").map((part) => part.trim()).filter((part) => part !== "South Africa").slice(0, 4).join(", "),
-          lat,
-          lng,
-        }];
-      });
+      const matches = await searchAddressSuggestions(query);
       setSuggestions(matches);
-      if (!matches.length) setError("No matching address found. Try a street, area, or nearby landmark.");
+      if (!matches.length) setError("No matching address found. Try adding your town or a nearby landmark.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not search for that address.");
     } finally {
@@ -591,7 +571,7 @@ export function CustomerAddresses() {
         <form className="cm-settings-card cm-address-form" onSubmit={(event) => void save(event)}>
           <label className="cm-form-field">Address label<input className="cm-input" required maxLength={40} value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Home, work..." /></label>
           <label className="cm-form-field">Street / area or landmark<input className="cm-input" required minLength={2} maxLength={200} value={landmark} onChange={(event) => { setLandmark(event.target.value); setPoint(null); setSuggestions([]); }} placeholder="Street, township, nearby landmark" autoComplete="street-address" /></label>
-          <p className="cm-address-search-consent">Searching shares this address text with OpenStreetMap.</p>
+          <p className="cm-address-search-consent">Searching shares this text with Photon (Komoot), which uses OpenStreetMap data.</p>
           <button className="cm-button cm-button--secondary cm-button--small cm-address-search" type="button" disabled={searching} onClick={() => void searchAddress()}>{searching ? "Searching..." : "Search address"}</button>
           {suggestions.length > 0 && <div className="cm-address-suggestions" aria-label="Address search results">
             {suggestions.map((suggestion, index) => <button key={`${suggestion.lat}-${suggestion.lng}-${index}`} type="button" onClick={() => { setLandmark(suggestion.label); setPoint({ lat: suggestion.lat, lng: suggestion.lng }); setSuggestions([]); setError(""); }}><AddressLocationIcon /><span>{suggestion.label}</span></button>)}

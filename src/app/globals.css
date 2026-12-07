@@ -21,7 +21,7 @@
 /* ---------- 1. TOKENS ---------- */
 :root{
   /* surfaces */
-  --fm-bg:#fdfdfb;          /* page background (near white) */
+  --fm-bg:#fff;             /* page background */
   --fm-surface:#fff;        /* cards, sheets */
   --fm-soft:#f4f3ec;        /* chips, inputs, inactive tracks */
   --fm-soft2:#f9f8f3;

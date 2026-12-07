@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { searchAddressSuggestions, type AddressSuggestion } from "@/lib/address-search";
 
 type Address = {
   id: string;
@@ -15,7 +16,6 @@ type Address = {
 };
 
 type SavedPoint = { lat: number; lng: number; label?: string };
-type Suggestion = { label: string; lat: number; lng: number };
 type AddressKind = "Home" | "Work" | "School" | "Other";
 
 const kinds: AddressKind[] = ["Home", "Work", "School", "Other"];
@@ -42,7 +42,7 @@ export function CustomerAddressPicker() {
   const [addressText, setAddressText] = useState("");
   const [note, setNote] = useState("");
   const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [locationBusy, setLocationBusy] = useState(false);
@@ -98,28 +98,14 @@ export function CustomerAddressPicker() {
     const timer = window.setTimeout(async () => {
       setSearching(true);
       try {
-        const params = new URLSearchParams({
-          format: "jsonv2",
-          limit: "5",
-          countrycodes: "za",
-          "accept-language": "en",
-          q: query,
-        });
-        const response = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, { signal: controller.signal });
-        if (!response.ok) throw new Error("Address search is temporarily unavailable.");
-        const results = await response.json() as Array<{ display_name?: string; lat?: string; lon?: string }>;
-        setSuggestions(results.flatMap((result) => {
-          const lat = Number(result.lat);
-          const lng = Number(result.lon);
-          if (!result.display_name || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
-          return [{
-            label: result.display_name.split(",").map((part) => part.trim()).filter((part) => part !== "South Africa").slice(0, 4).join(", "),
-            lat,
-            lng,
-          }];
-        }));
-      } catch {
-        if (!controller.signal.aborted) setSuggestions([]);
+        const results = await searchAddressSuggestions(query, controller.signal);
+        setSuggestions(results);
+        if (!results.length) setError("No matching address found. Try adding your town or a nearby landmark.");
+      } catch (reason) {
+        if (!controller.signal.aborted) {
+          setSuggestions([]);
+          setError(reason instanceof Error ? reason.message : "Could not search for that address.");
+        }
       } finally {
         if (!controller.signal.aborted) setSearching(false);
       }
@@ -264,7 +250,7 @@ export function CustomerAddressPicker() {
           </div>}
           {point
             ? <p className="cm-address-map-confirmation" role="status">✓ Map point selected for this address.</p>
-            : <p className="cm-address-search-consent">Suggestions come from OpenStreetMap. Pick one so we can find your door.</p>}
+            : <p className="cm-address-search-consent">Search shares this text with Photon (Komoot), which uses OpenStreetMap data. Pick a result for the delivery location.</p>}
 
           <fieldset className="cm-address-label-field">
             <legend>Save as</legend>
