@@ -65,7 +65,7 @@ export async function notifyOrderEvent(orderId: string, event: string) {
   } else if (["delivered", "collected", "declined", "cancelled", "expired"].includes(event)) {
     const text = event === "declined" || event === "cancelled" || event === "expired"
       ? `${vendor.business_name} could not fulfil order #${order.number}. Any payment will be refunded.`
-      : `Order #${order.number} has been ${event}. Thanks for ordering with Freshamade.`;
+      : `Order #${order.number} has been ${event}. Thanks for ordering with FreshMade.`;
     await enqueue(group.contact_phone_e164, event, { text, ...(event === "declined" || event === "cancelled" || event === "expired" ? { template: "customer_order_declined", vars: [group.contact_name, `#${order.number}`] } : {}) }, `wa:${orderId}:customer:${event}`);
     await enqueuePush(order.customer_id, event, { title: "Order update", body: text, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
   }
@@ -121,11 +121,11 @@ export async function dispatchOutbox(limit = 50) {
         if (payload.kind === "vendor_new_order") {
         await sendWa(message.phone_e164!, {
           type: "buttons",
-          body: `New Freshamade order #${payload.number}\n${payload.items}\nOpen your dashboard to respond.`,
+          body: `New FreshMade order #${payload.number}\n${payload.items}\nOpen your dashboard to respond.`,
           buttons: [{ id: `ord:acc:${payload.orderId}`, title: "Accept" }, { id: `ord:dec:${payload.orderId}`, title: "Decline" }],
         }, { name: "vendor_new_order", vars: [String(payload.number), String(payload.items?.split(",").length ?? 0), String(Math.round(Number(payload.total) / 100))] }, message.id);
         } else {
-          await sendWa(message.phone_e164!, { type: "text", body: payload.text ?? "Freshamade has an update for your order." }, payload.template ? { name: payload.template, vars: payload.vars ?? [] } : undefined, message.id);
+          await sendWa(message.phone_e164!, { type: "text", body: payload.text ?? "FreshMade has an update for your order." }, payload.template ? { name: payload.template, vars: payload.vars ?? [] } : undefined, message.id);
         }
       }
       const { error: updateError } = await admin.from("notification_outbox").update({ status: "sent", sent_at: new Date().toISOString(), attempts: message.attempts + 1 }).eq("id", message.id);

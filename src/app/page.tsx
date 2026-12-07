@@ -31,7 +31,7 @@ export default function Page() {
   useEffect(() => {
     document.body.classList.toggle("is-legal", route !== null);
     document.body.classList.toggle("is-landing", route === null);
-    document.title = route ? landingDocumentTitle(route) : "Freshamade | Good food, made close to home";
+    document.title = route ? landingDocumentTitle(route) : "FreshMade | Good food, made close to home";
     if (route) window.scrollTo(0, 0);
 
     return () => {
@@ -242,7 +242,7 @@ export default function Page() {
       {/* ===== DESKTOP ===== */}
       <header id="header">
         <div className="wrap nav">
-          <a className="brand" href="#/"><span className="brand-mark" />freshamade</a>
+          <a className="brand" href="#/"><span className="brand-mark" />FreshMade</a>
           <nav className="navlinks">
             <a href="#market">The neighbourhood</a>
             <a href="#how">How it works</a>
@@ -290,7 +290,7 @@ export default function Page() {
                 <p className="hero-intro reveal" data-delay="2">The best thing on your plate might be coming from just around the corner. Meet the home cooks, independent bakers and local growers making your neighbourhood taste better.</p>
                 <div className="hero-actions reveal" data-delay="3">
                   <a className="button" href="#market">Explore your neighbourhood</a>
-                  <a className="text-link" href="#how">See how Freshamade works</a>
+                  <a className="text-link" href="#how">See how FreshMade works</a>
                 </div>
                 <div className="hero-meta reveal" data-delay="3">
                   <div><b>01</b>Find your people</div>
@@ -311,7 +311,7 @@ export default function Page() {
             </div>
           </section>
 
-          <div className="ticker" aria-label="Freshamade food marketplace">
+          <div className="ticker" aria-label="FreshMade food marketplace">
             <div className="ticker-track">
               {Array(2).fill(null).map((_, k) => (
                 <span key={k}>
@@ -376,7 +376,7 @@ export default function Page() {
               </div>
               <div className="manifesto-copy reveal" data-delay="2">
                 <p>Behind the gate down the road, someone is making the best ginger biscuits you&apos;ve ever tasted. Around the corner, a home cook is turning a family recipe into a little business. Somewhere nearby, a grower has just picked this week&apos;s harvest.</p>
-                <p>But finding these people — and making a living from what they make — hasn&apos;t always been easy. Freshamade brings the neighbourhood to one place. A simpler way to discover, order, sell and deliver the good things being made around you.</p>
+                <p>But finding these people — and making a living from what they make — hasn&apos;t always been easy. FreshMade brings the neighbourhood to one place. A simpler way to discover, order, sell and deliver the good things being made around you.</p>
                 <div className="manifesto-sign">Good food. Good neighbours. That&apos;s the whole idea.</div>
               </div>
             </div>
@@ -448,7 +448,7 @@ export default function Page() {
               <div className="reveal">
                 <span className="eyebrow">Your neighbourhood, in your pocket</span>
                 <h2>Come hungry.<br />Leave <em>happy.</em></h2>
-                <p>Find the good food being made around you. Freshamade is available on Android, with iPhone coming soon.</p>
+                <p>Find the good food being made around you. FreshMade is available on Android, with iPhone coming soon.</p>
                 <a className="button" href="/order">Get the customer app</a>
                 <p style={{ fontSize: 12, marginTop: 14 }}>Also making food or delivering? Vendor and rider apps are below.</p>
               </div>
@@ -464,14 +464,14 @@ export default function Page() {
               <div className="faq-intro reveal">
                 <span className="eyebrow">A few good questions</span>
                 <h2>Before you<br />dig in.</h2>
-                <p>Something on your mind? Here&apos;s a little more about how Freshamade works.</p>
+                <p>Something on your mind? Here&apos;s a little more about how FreshMade works.</p>
               </div>
               <div className="faq-list reveal" data-delay="1">
-                <details><summary>Is Freshamade only for restaurants?</summary><p>Not at all. Freshamade is built for home kitchens, small bakeries, market stalls and growers, as well as established food businesses.</p></details>
+                <details><summary>Is FreshMade only for restaurants?</summary><p>Not at all. FreshMade is built for home kitchens, small bakeries, market stalls and growers, as well as established food businesses.</p></details>
                 <details><summary>Which areas do you serve?</summary><p>We&apos;re launching neighbourhood by neighbourhood. Open the app and enter your suburb to see who&apos;s cooking near you.</p></details>
                 <details><summary>How can I pay?</summary><p>Pay online, or choose cash or pay-at-collection where the vendor offers it. Full card details are handled by the payment provider.</p></details>
                 <details><summary>How do vendors get paid?</summary><p>Completed online orders are added to the vendor wallet. Vendors can request a payout to their verified bank account; payouts are processed in 1–2 business days.</p></details>
-                <details><summary>Is my data safe?</summary><p>Freshamade is designed with South Africa&apos;s Protection of Personal Information Act (POPIA) in mind. See the privacy notices and data-rights information for details.</p></details>
+                <details><summary>Is my data safe?</summary><p>FreshMade is designed with South Africa&apos;s Protection of Personal Information Act (POPIA) in mind. See the privacy notices and data-rights information for details.</p></details>
               </div>
             </div>
           </section>
@@ -488,7 +488,7 @@ export default function Page() {
         <div className="wrap">
           <div className="footer-top">
             <div className="footer-brand">
-              <a className="brand" href="#/"><span className="brand-mark" />freshamade</a>
+              <a className="brand" href="#/"><span className="brand-mark" />FreshMade</a>
               <p>Real food from real people, close to home.</p>
             </div>
             <div className="footer-links">
@@ -499,7 +499,7 @@ export default function Page() {
             </div>
           </div>
           <div className="footer-bottom">
-            <span>© 2026 Freshamade (Pty) Ltd. Made in South Africa.</span>
+            <span>© 2026 FreshMade (Pty) Ltd. Made in South Africa.</span>
             <span>Registered in South Africa · Company no. [add registration number]</span>
           </div>
         </div>
@@ -507,7 +507,7 @@ export default function Page() {
 
       {/* MOBILE FOOTER */}
       <footer className="mfoot">
-        <a className="brand" href="#/"><span className="brand-mark" />freshamade</a>
+        <a className="brand" href="#/"><span className="brand-mark" />FreshMade</a>
         <p className="tag">Real food from real people, close to home.</p>
         <a className="m-btn" href="#m-download">Get the app</a>
         <div className="mf-grid">
@@ -517,7 +517,7 @@ export default function Page() {
           <div><h4>Company</h4><a href="#/terms">Terms of service</a><a href="#/compliance">Trust &amp; compliance</a><a href="mailto:support@freshamade.app">Contact us</a></div>
         </div>
         <div className="mf-bot">
-          <small>© 2026 Freshamade (Pty) Ltd. Made in South Africa.</small>
+          <small>© 2026 FreshMade (Pty) Ltd. Made in South Africa.</small>
           <small>Registered in South Africa · Company no. [add registration number]</small>
         </div>
       </footer>

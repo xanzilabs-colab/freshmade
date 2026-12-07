@@ -38,7 +38,7 @@ export async function drivingDistances(origin: Point, destinations: Destination[
     response = await fetch(url, {
       cache: "no-store",
       headers: {
-        "User-Agent": "Freshamade Marketplace (delivery routing)",
+        "User-Agent": "FreshMade Marketplace (delivery routing)",
         ...(process.env.NEXT_PUBLIC_APP_URL ? { Referer: process.env.NEXT_PUBLIC_APP_URL } : {}),
       },
       signal: AbortSignal.timeout(8_000),

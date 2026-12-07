@@ -1,6 +1,6 @@
-# Freshamade
+# FreshMade
 
-Freshamade is a Next.js marketplace for local vendors, customers, and delivery drivers. The customer storefront, vendor portal, driver portal, and admin portal live in one app under separate route groups.
+FreshMade is a Next.js marketplace for local vendors, customers, and delivery drivers. The customer storefront, vendor portal, driver portal, and admin portal live in one app under separate route groups.
 
 ## Apps and routes
 
@@ -52,11 +52,13 @@ Apply `0020_demo_driver_workspace.sql` after `0019_vendor_demo_workspace.sql` an
 
 ### Menu item categories
 
-Apply `0021_product_menu_categories.sql` after the demo workspace migrations. Vendors can choose a standard or custom category for each menu item; vendor menu management and customer storefronts group items under those category headings.
+Apply `0021_product_menu_categories.sql` after the demo workspace migrations. Vendors can choose a standard or custom category for each menu item; vendor menu management and customer storefronts group items under those category headings. `Chickens` is available as a menu category for livestock vendors and is assigned automatically during WhatsApp onboarding.
 
 ### Vendor verification documents
 
 Apply `0022_vendor_compliance_documents.sql` after `0021_product_menu_categories.sql`. WhatsApp onboarding accepts an ID document (PDF/image) and a front-facing selfie, with an option to upload later in the vendor app. Vendors also upload a proof-of-account letter or statement from bank settings. All three are required before a new vendor can be submitted for review or approved. Existing active vendors missing any of the files receive a 30-day deadline; after that, their store is hidden from discovery and new checkout/quote requests are blocked until they upload the missing files. Documents are stored in the private `vendor-private` bucket and signed access is restricted to the vendor and authorized admins.
+
+Apply `0023_vendor_app_signup.sql` after `0022_vendor_compliance_documents.sql`, then apply `0024_livestock_category.sql` to add the Livestock vendor category. WhatsApp onboarding assigns Livestock menu items to the `Chickens` menu category; the same category is available in the vendor menu editor and customer storefront.
 
 ## Payments and production
 

@@ -9,7 +9,7 @@ import { catalogImageUrl } from "@/lib/catalog-images";
 export const dynamic = "force-dynamic";
 
 export default async function Storefront({ params }: { params: Promise<{ slug: string }> }) {
-  if (!hasSupabaseEnv()) return <main className="mx-auto max-w-xl p-6"><Link href="/" className="text-[var(--primary-700)]">← Freshamade</Link><h1 className="mt-8 text-3xl font-black">Set up Freshamade first</h1><p className="mt-2 text-[var(--text-2)]">Add your Supabase project keys to load vendor storefronts.</p></main>;
+  if (!hasSupabaseEnv()) return <main className="mx-auto max-w-xl p-6"><Link href="/" className="text-[var(--primary-700)]">← FreshMade</Link><h1 className="mt-8 text-3xl font-black">Set up FreshMade first</h1><p className="mt-2 text-[var(--text-2)]">Add your Supabase project keys to load vendor storefronts.</p></main>;
   const { slug } = await params;
   const admin = supabaseAdmin();
   let vendorQuery = admin.from("vendors")
@@ -33,7 +33,7 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
   const cover = catalogImageUrl(vendor.cover_path, (path) => admin.storage.from("vendor-assets").getPublicUrl(path).data.publicUrl);
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-4 pb-40">
-      <header className="flex h-14 items-center justify-between border-b border-[var(--line)]"><Link className="font-bold text-[var(--primary-800)]" href="/">← Freshamade</Link><Link href="/cart" className="btn btn-secondary">Cart</Link></header>
+      <header className="flex h-14 items-center justify-between border-b border-[var(--line)]"><Link className="font-bold text-[var(--primary-800)]" href="/">← FreshMade</Link><Link href="/cart" className="btn btn-secondary">Cart</Link></header>
       <section className="relative my-6 overflow-hidden rounded-3xl bg-gradient-to-br from-[var(--primary-900)] to-[var(--primary-600)] p-7 text-white">
         {cover && <Image src={cover} alt="" fill sizes="100vw" unoptimized className="object-cover opacity-35" />}
         <div className="relative">

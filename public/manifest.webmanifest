@@ -1,6 +1,6 @@
 {
-  "name": "Freshamade",
-  "short_name": "Freshamade",
+  "name": "FreshMade",
+  "short_name": "FreshMade",
   "start_url": "/order",
   "scope": "/",
   "display": "standalone",

@@ -20,17 +20,17 @@ type DocumentPage = {
 const audiences: Record<Audience, { name: string; app: string; description: string }> = {
   customers: {
     name: "Customers",
-    app: "Freshamade",
+    app: "FreshMade",
     description: "Order food and fresh produce from cooks, bakers and growers near you.",
   },
   vendors: {
     name: "Vendors",
-    app: "Freshamade Vendor",
+    app: "FreshMade Vendor",
     description: "Run your home kitchen or shop: take orders, manage your menu and get paid.",
   },
   riders: {
     name: "Riders",
-    app: "Freshamade Rider",
+    app: "FreshMade Rider",
     description: "Deliver nearby orders on your own schedule and keep your earnings in one wallet.",
   },
 };
@@ -88,7 +88,7 @@ const commonPrivacySections = (audience: Audience): DocumentSection[] => {
     {
       heading: "Who we are",
       paragraphs: [
-        `Freshamade (Pty) Ltd (“Freshamade”, “we”) is the responsible party under the Protection of Personal Information Act 4 of 2013 (POPIA). This notice explains how we handle the personal information of ${details.who}s who use the ${audiences[audience].app} app and website.`,
+        `FreshMade (Pty) Ltd (“FreshMade”, “we”) is the responsible party under the Protection of Personal Information Act 4 of 2013 (POPIA). This notice explains how we handle the personal information of ${details.who}s who use the ${audiences[audience].app} app and website.`,
       ],
     },
     { heading: "Information we collect", list: details.collected },
@@ -131,7 +131,7 @@ const commonPrivacySections = (audience: Audience): DocumentSection[] => {
     },
     {
       heading: "Children",
-      paragraphs: ["Freshamade is for people aged 18 and over. We do not knowingly collect information from children."],
+      paragraphs: ["FreshMade is for people aged 18 and over. We do not knowingly collect information from children."],
     },
     {
       heading: "Cookies and local storage",
@@ -157,7 +157,7 @@ const termsPage: DocumentPage = {
     {
       heading: "1. About these terms",
       paragraphs: [
-        "These terms govern your use of the Freshamade apps and website. By creating an account or placing, accepting or delivering an order, you agree to them. Freshamade is a marketplace: we connect customers, vendors and riders but do not prepare food or employ vendors or riders.",
+        "These terms govern your use of the FreshMade apps and website. By creating an account or placing, accepting or delivering an order, you agree to them. FreshMade is a marketplace: we connect customers, vendors and riders but do not prepare food or employ vendors or riders.",
       ],
     },
     {
@@ -260,7 +260,7 @@ const compliancePage: DocumentPage = {
   sections: [
     {
       heading: "Our commitments",
-      paragraphs: ["Freshamade is built for South African law and South African communities. This page summarises the frameworks we work within."],
+      paragraphs: ["FreshMade is built for South African law and South African communities. This page summarises the frameworks we work within."],
     },
     {
       heading: "Privacy (POPIA)",
@@ -379,7 +379,7 @@ export function resolveLandingRoute(hash: string): LandingRoute | null {
 }
 
 export function landingDocumentTitle(route: LandingRoute): string {
-  return `${getDocument(route).title} — Freshamade`;
+  return `${getDocument(route).title} — FreshMade`;
 }
 
 export function LandingDocument({ route }: { route: LandingRoute | null }) {

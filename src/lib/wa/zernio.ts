@@ -105,17 +105,24 @@ export const zernioProvider: WaProvider = {
     const attachment = Array.isArray(message.attachments) ? message.attachments[0] as Record<string, unknown> | undefined : undefined;
     const id = String(message.platformMessageId ?? message.id ?? "");
     if (!id) throw new Error("Zernio message is missing its provider message ID.");
-    const attachmentMime = typeof attachment?.mimeType === "string" ? attachment.mimeType : undefined;
-    const attachmentType = typeof attachment?.type === "string" ? attachment.type : undefined;
+    const attachmentMime = typeof attachment?.mimeType === "string"
+      ? attachment.mimeType.split(";")[0].trim().toLowerCase()
+      : undefined;
+    const attachmentType = typeof attachment?.type === "string" ? attachment.type.toLowerCase() : undefined;
+    const attachmentUrl = typeof attachment?.url === "string" ? attachment.url : undefined;
     const timestamp = Math.floor(Date.parse(String(event.timestamp ?? message.sentAt ?? "")) / 1000);
     if (!Number.isFinite(timestamp)) throw new Error("Zernio message is missing a valid timestamp.");
+    const isImageAttachment = attachmentType === "image" || attachmentMime?.startsWith("image/");
+    const isDocumentAttachment = ["document", "file", "pdf"].includes(attachmentType ?? "")
+      || attachmentMime === "application/pdf"
+      || Boolean(attachmentUrl);
     const kind = interactiveId
       ? (meta.interactiveType === "list_reply" ? "list" : "button")
       : location
         ? "location"
-        : attachmentType === "image" || attachmentMime?.startsWith("image/")
+        : isImageAttachment
           ? "image"
-          : attachmentMime === "application/pdf"
+          : isDocumentAttachment
             ? "document"
             : text
               ? "text"
@@ -129,8 +136,8 @@ export const zernioProvider: WaProvider = {
       ...(text ? { text } : {}),
       ...(interactiveId ? { replyId: interactiveId } : {}),
       ...((kind === "image" || kind === "document") && attachment ? {
-        mediaUrl: typeof attachment.url === "string" ? attachment.url : undefined,
-        mime: typeof attachment.mimeType === "string" ? attachment.mimeType : undefined,
+        mediaUrl: attachmentUrl,
+        mime: attachmentMime,
         caption: text,
       } : {}),
       ...(kind === "location" && location ? { location: { lat: Number(location.latitude ?? location.lat), lng: Number(location.longitude ?? location.lng ?? location.lon), address: location.address } } : {}),
@@ -168,6 +175,7 @@ export const zernioProvider: WaProvider = {
       }
       chunks.push(value);
     }
-    return { buffer: Buffer.concat(chunks, size), mime: response.headers.get("content-type") ?? message.mime ?? "image/jpeg" };
+    const responseMime = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+    return { buffer: Buffer.concat(chunks, size), mime: responseMime ?? message.mime ?? "image/jpeg" };
   },
 };

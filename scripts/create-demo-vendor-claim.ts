@@ -55,7 +55,7 @@ const { data: existingProfile, error: profileError } = await admin.from("profile
   .maybeSingle();
 if (profileError) throw profileError;
 if (existingProfile) {
-  throw new Error("That phone number is already linked to an account. The claim flow creates a separate vendor account, so use a number not already registered in Freshamade.");
+  throw new Error("That phone number is already linked to an account. The claim flow creates a separate vendor account, so use a number not already registered in FreshMade.");
 }
 
 const { data: updatedVendor, error: updateError } = await admin.from("vendors")

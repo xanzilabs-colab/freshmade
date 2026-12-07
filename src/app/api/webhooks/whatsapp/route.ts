@@ -20,7 +20,7 @@ export async function POST(request: Request) {
       try {
         await handleInbound(message);
       } catch (error) {
-        console.error("Freshamade WhatsApp processing failed.", error);
+        console.error("FreshMade WhatsApp processing failed.", error);
       }
     }
   });

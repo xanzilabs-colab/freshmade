@@ -44,6 +44,14 @@ async function askCategories(reply: Reply) {
   });
 }
 
+function onboardingMenuCategory(session: Session) {
+  return session.ctx.menuCategory === "Chickens" ? "Chickens" : "Other";
+}
+
+function onboardingItemType(session: Session) {
+  return onboardingMenuCategory(session) === "Chickens" ? "chicken product" : "menu item";
+}
+
 async function createVendor(session: Session, input: WaIn, text: string, reply: Reply) {
   if (text.length < 2 || text.length > 60) return reply({ type: "text", body: `Type a business name between 2 and 60 characters.${hint}` });
   const slug = await uniqueVendorSlug(text);
@@ -57,7 +65,7 @@ async function createVendor(session: Session, input: WaIn, text: string, reply: 
 }
 
 async function addItemPhoto(session: Session, input: WaIn, reply: Reply) {
-  if (input.kind !== "image") return reply({ type: "text", body: `Send a clear photo of one item. You can add a caption like “Pap and chicken 45”.${hint}` });
+  if (input.kind !== "image") return reply({ type: "text", body: `Send a clear photo of one ${onboardingItemType(session)}. You can add a caption with the item and price.${hint}` });
   const { buffer, mime } = await zernioProvider.downloadMedia(input);
   if (!mime.startsWith("image/")) return reply({ type: "text", body: `Please send an image file.${hint}` });
   const image = await sharp(buffer).rotate().resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true }).webp({ quality: 78 }).toBuffer();
@@ -109,9 +117,17 @@ async function handleOnboarding(input: WaIn, session: Session, reply: Reply) {
       return createVendor(session, input, text, reply);
     case "ob_category": {
       if (!id.startsWith("ob:cat:")) return askCategories(reply);
-      const { error } = await admin.from("vendors").update({ category_id: id.slice("ob:cat:".length) }).eq("id", session.vendor_id);
+      const categoryId = id.slice("ob:cat:".length);
+      const { data: category, error: categoryError } = await admin.from("categories")
+        .select("slug").eq("id", categoryId).eq("is_active", true).maybeSingle();
+      if (categoryError) throw categoryError;
+      if (!category) return askCategories(reply);
+      const { error } = await admin.from("vendors").update({ category_id: categoryId }).eq("id", session.vendor_id);
       if (error) throw error;
-      await setState(session, "ob_location");
+      await setState(session, "ob_location", {
+        ...session.ctx,
+        menuCategory: category.slug === "livestock" ? "Chickens" : "Other",
+      });
       return reply(buttons("Where do you usually sell from? Send your WhatsApp location or tell me your area.", [{ id: "ob:loc:skip", title: "Set it later" }, { id: "ob:loc:away", title: "Type my area" }]));
     }
     case "ob_location":
@@ -154,8 +170,8 @@ async function handleOnboarding(input: WaIn, session: Session, reply: Reply) {
       const prep = Number(id.split(":")[2]);
       const { error } = await admin.from("vendors").update({ default_prep_minutes: prep }).eq("id", session.vendor_id);
       if (error) throw error;
-      await setState(session, "ob_item_photo", { readyNow: prep === 0 });
-      return reply({ type: "text", body: `Let's add at least one menu item. Send a photo with an optional caption like “Scones 35”.${hint}` });
+      await setState(session, "ob_item_photo", { menuCategory: onboardingMenuCategory(session), readyNow: prep === 0 });
+      return reply({ type: "text", body: `Let's add at least one ${onboardingItemType(session)}. Send a photo with an optional caption like “Scones 35”.${hint}` });
     }
     case "ob_item_photo":
       return addItemPhoto(session, input, reply);
@@ -181,17 +197,26 @@ async function handleOnboarding(input: WaIn, session: Session, reply: Reply) {
         return reply({ type: "text", body: `Type the item name.${hint}` });
       }
       if (id !== "ob:item:save") return reply(buttons(`Save “${draft.name}” for R${(draft.priceCents / 100).toFixed(2)}?`, [{ id: "ob:item:save", title: "Save item" }, { id: "ob:item:edit", title: "Edit details" }]));
-      const { data: product, error } = await admin.from("products").insert({ vendor_id: session.vendor_id, name: draft.name, price_cents: draft.priceCents, ready_now: Boolean(session.ctx.readyNow) }).select("id").single();
+      const { data: product, error } = await admin.from("products").insert({
+        vendor_id: session.vendor_id,
+        name: draft.name,
+        price_cents: draft.priceCents,
+        menu_category: onboardingMenuCategory(session),
+        ready_now: Boolean(session.ctx.readyNow),
+      }).select("id").single();
       if (error) throw error;
       const { error: imageError } = await admin.from("product_images").insert({ product_id: product.id, path: draft.path, sort_order: 0 });
       if (imageError) throw imageError;
-      await setState(session, "ob_item_more", { readyNow: session.ctx.readyNow });
+      await setState(session, "ob_item_more", {
+        menuCategory: onboardingMenuCategory(session),
+        readyNow: session.ctx.readyNow,
+      });
       return reply(buttons("Menu item saved. Add another?", [{ id: "ob:item:more", title: "Add another" }, { id: "ob:item:done", title: "I'm done" }]));
     }
     case "ob_item_more":
       if (id === "ob:item:more") {
         await setState(session, "ob_item_photo", session.ctx);
-        return reply({ type: "text", body: `Send a photo of your next item.${hint}` });
+        return reply({ type: "text", body: `Send a photo of your next ${onboardingItemType(session)}.${hint}` });
       }
       await setState(session, "ob_email");
       return reply(buttons("Do you have an email address for statements? You can type one or skip.", [{ id: "ob:email:skip", title: "No email" }]));
@@ -222,7 +247,7 @@ async function handleOnboarding(input: WaIn, session: Session, reply: Reply) {
       return finishOnboarding(session, reply);
     }
   }
-  return reply({ type: "text", body: `Let's continue your Freshamade setup. Type *exit* to stop.${hint}` });
+  return reply({ type: "text", body: `Let's continue your FreshMade setup. Type *exit* to stop.${hint}` });
 }
 
 async function askHours(reply: Reply, intro?: string) {
@@ -322,7 +347,7 @@ async function processInbound(input: WaIn) {
   if (!vendor) {
     if (command === "register" || (input.replyId ?? "") === "ob:start") {
       await setState(session, "ob_name", {});
-      return reply({ type: "text", body: `Welcome to Freshamade. What is the name of your business?${hint}` });
+      return reply({ type: "text", body: `Welcome to FreshMade. What is the name of your business?${hint}` });
     }
     if (command === "help" || command === "menu" || (input.replyId ?? "") === "ob:help") {
       await setState(session, "ob_welcome", {});
@@ -332,7 +357,7 @@ async function processInbound(input: WaIn) {
       ));
     }
     await setState(session, "ob_welcome", {});
-    return reply(buttons("Welcome to Freshamade! Register your local food business or type HELP to learn more.", [{ id: "ob:start", title: "Register my business" }, { id: "ob:help", title: "How it works" }]));
+    return reply(buttons("Welcome to FreshMade! Register your local food business or type HELP to learn more.", [{ id: "ob:start", title: "Register my business" }, { id: "ob:help", title: "How it works" }]));
   }
   if (command === "login" || command === "code") {
     const { sendLoginCode } = await import("@/lib/otp");

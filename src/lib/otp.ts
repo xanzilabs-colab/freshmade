@@ -30,7 +30,7 @@ async function createCode(phone: string, purpose: CodePurpose) {
     expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
   });
   if (error) throw error;
-  await sendWa(phone, { type: "text", body: `Your Freshamade sign-in code is ${code}. It expires in 10 minutes. Never share it.` }, { name: "login_code", vars: [code] });
+  await sendWa(phone, { type: "text", body: `Your FreshMade sign-in code is ${code}. It expires in 10 minutes. Never share it.` }, { name: "login_code", vars: [code] });
 }
 
 export async function sendLoginCode(inputPhone: string, purpose: Purpose) {

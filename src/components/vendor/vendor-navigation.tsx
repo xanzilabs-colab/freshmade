@@ -47,9 +47,9 @@ export function VendorNavigation() {
     return (
       <header className="vendor-header">
         <div className="vendor-nav wrap">
-          <Link className="vendor-brand" href="/" aria-label="Freshamade home">
+          <Link className="vendor-brand" href="/" aria-label="FreshMade home">
             <span className="vendor-brand-mark" aria-hidden="true" />
-            <span>freshamade</span>
+            <span>FreshMade</span>
           </Link>
           <Link className="vendor-nav-cta" href="/vendor">Open workspace</Link>
         </div>
@@ -60,9 +60,9 @@ export function VendorNavigation() {
   return (
     <header className="vendor-header">
       <div className="vendor-nav wrap">
-        <Link className="vendor-brand" href="/vendor" aria-label="Freshamade vendor home">
+        <Link className="vendor-brand" href="/vendor" aria-label="FreshMade vendor home">
           <span className="vendor-brand-mark" aria-hidden="true" />
-          <span>freshamade</span>
+          <span>FreshMade</span>
         </Link>
         <nav className="vendor-desktop-nav" aria-label="Vendor workspace">
           {primaryLinks.map((item) => (
@@ -100,7 +100,7 @@ export function VendorNavigation() {
           <button className="vendor-mobile-scrim" type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />
           <aside className="vendor-mobile-drawer" id="vendor-mobile-drawer" role="dialog" aria-modal="true" aria-label="Vendor navigation">
             <div className="vendor-mobile-top">
-              <span className="vendor-brand"><span className="vendor-brand-mark" aria-hidden="true" />freshamade</span>
+              <span className="vendor-brand"><span className="vendor-brand-mark" aria-hidden="true" />FreshMade</span>
               <button type="button" className="vendor-mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close navigation">×</button>
             </div>
             <nav aria-label="Vendor workspace">

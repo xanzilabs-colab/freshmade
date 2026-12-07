@@ -72,6 +72,36 @@ describe("menu category grouping", () => {
         expect(message).toMatchObject({ kind: "document", mediaUrl: "/v1/whatsapp/media/private-file", mime: "application/pdf" });
       });
     });
+
+    it("recognizes WhatsApp file/document attachments even when Zernio omits the MIME type", () => {
+      const [message] = zernioProvider.parseWebhook(JSON.stringify({
+        event: "message.received",
+        timestamp: "2026-01-01T00:00:00.000Z",
+        message: {
+          platform: "whatsapp",
+          platformMessageId: "provider-document-1",
+          sender: { phoneNumber: "+27820000000" },
+          attachments: [{ type: "document", url: "/v1/whatsapp/media/private-file" }],
+        },
+      }));
+
+      expect(message).toMatchObject({ kind: "document", mediaUrl: "/v1/whatsapp/media/private-file" });
+    });
+
+    it("normalizes document MIME parameters before classifying attachments", () => {
+      const [message] = zernioProvider.parseWebhook(JSON.stringify({
+        event: "message.received",
+        timestamp: "2026-01-01T00:00:00.000Z",
+        message: {
+          platform: "whatsapp",
+          platformMessageId: "provider-document-2",
+          sender: { phoneNumber: "+27820000000" },
+          attachments: [{ type: "file", url: "/v1/whatsapp/media/private-file", mimeType: "application/pdf; charset=binary" }],
+        },
+      }));
+
+      expect(message).toMatchObject({ kind: "document", mime: "application/pdf" });
+    });
   });
 });
 

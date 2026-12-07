@@ -75,7 +75,7 @@ export function MarketHome() {
       <header className="sticky top-0 z-10 -mx-4 flex h-14 items-center justify-between border-b border-[var(--line)] bg-white/95 px-4 backdrop-blur">
         <Link href="/order" className="flex items-center gap-2 font-extrabold tracking-tight text-[var(--primary-900)]">
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary-100)]">🌿</span>
-          Freshamade
+          FreshMade
         </Link>
         <div className="text-sm font-semibold">📍 {area}</div>
         <Link href="/cart" className="btn btn-secondary relative min-w-12 px-3" aria-label="View cart">🛒</Link>
@@ -133,7 +133,7 @@ export function MarketHome() {
         </section>
       )}
       <footer className="mt-12 border-t border-[var(--line)] py-5 text-center text-xs text-[var(--muted)]">
-        Freshamade · Lebowakgomo · <Link href="/privacy" className="underline">Privacy</Link>
+        FreshMade · Lebowakgomo · <Link href="/privacy" className="underline">Privacy</Link>
       </footer>
     </main></>
   );

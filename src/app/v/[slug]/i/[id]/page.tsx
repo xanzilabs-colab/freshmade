@@ -8,7 +8,7 @@ import { catalogImageUrl } from "@/lib/catalog-images";
 export const dynamic = "force-dynamic";
 
 export default async function ItemPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
-  if (!hasSupabaseEnv()) return <main className="mx-auto max-w-xl p-6"><Link href="/">← Freshamade</Link><p className="mt-8">Set up Supabase to load this item.</p></main>;
+  if (!hasSupabaseEnv()) return <main className="mx-auto max-w-xl p-6"><Link href="/">← FreshMade</Link><p className="mt-8">Set up Supabase to load this item.</p></main>;
   const { slug, id } = await params;
   const admin = supabaseAdmin();
   let vendorQuery = admin.from("vendors").select("id,slug,business_name,status,is_demo,compliance_documents_due_at").eq("slug", slug).eq("status", "active");

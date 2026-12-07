@@ -84,7 +84,7 @@ describe("Zernio WhatsApp integration", () => {
     });
     const templateResult = await sendWa(
       "+27820000000",
-      { type: "text", body: "Your Freshamade sign-in code is 123456." },
+      { type: "text", body: "Your FreshMade sign-in code is 123456." },
       { name: "login_code", vars: ["123456"] },
       "login-code-row",
     );

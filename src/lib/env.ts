@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const schema = z.object({
   NEXT_PUBLIC_APP_URL: z.string().url(),
-  NEXT_PUBLIC_APP_NAME: z.string().default("Freshamade"),
+  NEXT_PUBLIC_APP_NAME: z.string().default("FreshMade"),
   DEMO_VENDORS: z.enum(["true", "false"]).default("false"),
   CRON_SECRET: z.string().min(32),
   BANK_DETAILS_ENCRYPTION_KEY: z.string().min(1),

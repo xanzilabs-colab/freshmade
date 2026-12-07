@@ -14,9 +14,9 @@ export function MobileLandingHeader() {
   return (
     <>
       <header className="mhead" id="mHead">
-        <a className="brand" href="#/" aria-label="Freshamade home">
+        <a className="brand" href="#/" aria-label="FreshMade home">
           <span className="brand-mark" aria-hidden="true" />
-          <span>freshamade</span>
+          <span>FreshMade</span>
         </a>
         <button className="burger" id="mBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mMenu">
           <i /><i /><i />
@@ -27,9 +27,9 @@ export function MobileLandingHeader() {
         <div className="mscrim" id="mScrim" />
         <aside className="mpanel" role="dialog" aria-modal="true" aria-label="Mobile navigation">
           <div className="mmenu-top">
-            <a className="brand" href="#/" aria-label="Freshamade home">
+            <a className="brand" href="#/" aria-label="FreshMade home">
               <span className="brand-mark" aria-hidden="true" />
-              <span>freshamade</span>
+              <span>FreshMade</span>
             </a>
             <button className="mclose" id="mClose" type="button" aria-label="Close menu"><i /><i /></button>
           </div>
@@ -122,7 +122,7 @@ export default function MobileLanding({ img }: Props) {
         <div className="m-pad">
           <h2 className="m-h2">There&apos;s more to your neighbourhood <span>than you know.</span></h2>
           <p>Behind the gate down the road, someone is making the best ginger biscuits you&apos;ve ever tasted. Around the corner, a home cook is turning a family recipe into a little business. Somewhere nearby, a grower has just picked this week&apos;s harvest.</p>
-          <p>But finding these people, and making a living from what they make, hasn&apos;t always been easy. Freshamade brings the neighbourhood to one place: a simpler way to discover, order, sell and deliver the good things being made around you.</p>
+          <p>But finding these people, and making a living from what they make, hasn&apos;t always been easy. FreshMade brings the neighbourhood to one place: a simpler way to discover, order, sell and deliver the good things being made around you.</p>
         </div>
         <div className="m-sign">Good food. Good neighbours. That&apos;s the whole idea.</div>
       </section>
@@ -183,7 +183,7 @@ export default function MobileLanding({ img }: Props) {
         </div>
         <div className="m-dl-body">
           <h2>Come hungry. Leave happy.</h2>
-          <p>Find the good food being made around you. Freshamade is on Android now, with iPhone coming soon.</p>
+          <p>Find the good food being made around you. FreshMade is on Android now, with iPhone coming soon.</p>
           <div className="m-apps">
             <a href="/order">Customer app<span>Open</span></a>
             <a href="/vendor/login">Vendor app<span>Open</span></a>
@@ -198,11 +198,11 @@ export default function MobileLanding({ img }: Props) {
         <div className="m-pad">
           <h2 className="m-h2">Before you dig in.</h2>
           <div className="m-faq-list">
-            <details><summary>Is Freshamade only for restaurants?</summary><p>Not at all. Freshamade is built for home kitchens, small bakeries, market stalls and growers, as well as established food businesses.</p></details>
+            <details><summary>Is FreshMade only for restaurants?</summary><p>Not at all. FreshMade is built for home kitchens, small bakeries, market stalls and growers, as well as established food businesses.</p></details>
             <details><summary>Which areas do you serve?</summary><p>We&apos;re launching neighbourhood by neighbourhood. Open the app and enter your suburb to see who&apos;s cooking near you.</p></details>
             <details><summary>How can I pay?</summary><p>Pay online, or choose cash or pay-at-collection where the vendor offers it. Full card details are handled by the payment provider.</p></details>
             <details><summary>How do vendors get paid?</summary><p>Completed online orders are added to the vendor wallet. Vendors can request a payout to their verified bank account; payouts are processed in 1–2 business days.</p></details>
-            <details><summary>Is my data safe?</summary><p>Freshamade is designed with South Africa&apos;s Protection of Personal Information Act (POPIA) in mind. See the privacy notices and data-rights information for details.</p></details>
+            <details><summary>Is my data safe?</summary><p>FreshMade is designed with South Africa&apos;s Protection of Personal Information Act (POPIA) in mind. See the privacy notices and data-rights information for details.</p></details>
           </div>
         </div>
       </section>

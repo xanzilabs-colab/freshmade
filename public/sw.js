@@ -12,8 +12,8 @@ self.addEventListener("fetch", (event) => {
 });
 self.addEventListener("push", (event) => {
   let payload = {};
-  try { payload = event.data ? event.data.json() : {}; } catch { payload = { title: "Freshamade", body: event.data?.text() ?? "" }; }
-  event.waitUntil(self.registration.showNotification(payload.title || "Freshamade", { body: payload.body || "", data: { url: payload.url || "/" } }));
+  try { payload = event.data ? event.data.json() : {}; } catch { payload = { title: "FreshMade", body: event.data?.text() ?? "" }; }
+  event.waitUntil(self.registration.showNotification(payload.title || "FreshMade", { body: payload.body || "", data: { url: payload.url || "/" } }));
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();

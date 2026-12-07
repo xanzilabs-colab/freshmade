@@ -1,5 +1,6 @@
 export const MENU_CATEGORY_OPTIONS = [
   "Main Meals",
+  "Chickens",
   "Kotas",
   "Sides",
   "Drinks",

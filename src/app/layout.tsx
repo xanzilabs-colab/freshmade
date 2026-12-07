@@ -5,10 +5,10 @@ import "leaflet/dist/leaflet.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Freshamade | Good food, made close to home",
+  title: "FreshMade | Good food, made close to home",
   description: "Discover local cooks, bakers, and growers around Lebowakgomo. Order for delivery or collection.",
   manifest: "/manifest.webmanifest",
-  applicationName: "Freshamade",
+  applicationName: "FreshMade",
 };
 
 export const viewport: Viewport = { themeColor: "#14532D" };

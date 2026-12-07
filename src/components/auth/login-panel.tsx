@@ -78,20 +78,20 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
     <main className={role === "vendor" ? "vendor-centered-page vendor-auth-page" : "vendor-centered-page grid min-h-screen place-items-center px-4 py-8"}>
       <div className={role === "vendor" ? "vendor-auth-layout" : "w-full max-w-md"}>
         {role === "vendor" && <aside className="vendor-auth-story">
-          <Link href="/" className="vendor-auth-brand"><span className="vendor-brand-mark" aria-hidden="true" />freshamade</Link>
+          <Link href="/" className="vendor-auth-brand"><span className="vendor-brand-mark" aria-hidden="true" />FreshMade</Link>
           <p className="vendor-tag">{vendorMode === "sign_up" ? "For the makers" : "Your shop, all in one place"}</p>
           <h2>{vendorMode === "sign_up" ? <>Good food deserves<br />a place to <em>grow.</em></> : <>Your neighbourhood<br />shop starts <em>here.</em></>}</h2>
           <p className="vendor-auth-story-copy">{vendorMode === "sign_up"
             ? "Create your vendor account, add your menu and bring the good things you make to more neighbours."
             : "Sign in to manage your menu, keep orders moving and stay close to the people who love what you make."}</p>
-          <div className="vendor-auth-note"><span className="vendor-auth-note-mark" aria-hidden="true">✓</span><span><strong>WhatsApp verified</strong><small>One trusted number connects your shop with your Freshamade conversations.</small></span></div>
+          <div className="vendor-auth-note"><span className="vendor-auth-note-mark" aria-hidden="true">✓</span><span><strong>WhatsApp verified</strong><small>One trusted number connects your shop with your FreshMade conversations.</small></span></div>
           <div className="vendor-auth-board" aria-hidden="true"><span className="vendor-auth-board-kicker">Fresh from the neighbourhood</span><strong>Made with care.<br />Shared nearby.</strong><span className="vendor-auth-board-rule" /><small>MENU&nbsp;&nbsp; · &nbsp;&nbsp;ORDERS&nbsp;&nbsp; · &nbsp;&nbsp;PAYOUTS</small><span className="vendor-auth-board-sticker">Good<br />food!</span></div>
         </aside>}
         <section className={`card vendor-auth-card w-full ${role === "vendor" ? "vendor-auth-form-card" : ""} p-6 sm:p-8`}>
-        <Link href="/" className="font-bold text-[var(--primary-700)]">← Freshamade</Link>
+        <Link href="/" className="font-bold text-[var(--primary-700)]">← FreshMade</Link>
         <p className="mt-8 text-sm font-bold uppercase tracking-widest text-[var(--primary-700)]">{role} portal</p>
         <h1 className="mt-2 text-3xl font-black">{role === "vendor" ? vendorMode === "sign_up" ? "Create your account" : title : title}</h1>
-        <p className="mt-2 text-sm text-[var(--text-2)]">{role === "vendor" ? vendorMode === "sign_up" ? "Set up your shop account and verify the WhatsApp number you use to contact Freshamade." : "Sign in with the verified WhatsApp number linked to your business." : "Use the staff account created for you."}</p>
+        <p className="mt-2 text-sm text-[var(--text-2)]">{role === "vendor" ? vendorMode === "sign_up" ? "Set up your shop account and verify the WhatsApp number you use to contact FreshMade." : "Sign in with the verified WhatsApp number linked to your business." : "Use the staff account created for you."}</p>
         {role === "vendor" && (
           <div className="vendor-auth-modes" role="tablist" aria-label="Vendor account options">
             <button type="button" role="tab" aria-selected={vendorMode === "sign_in"} onClick={() => changeVendorMode("sign_in")}>Sign in</button>
@@ -109,7 +109,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             {sent && <label className="block text-sm font-semibold">6-digit WhatsApp code<input className="field mt-1 text-center text-xl tracking-[.3em]" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
             {signupNotice && <p role="status" className="rounded-xl bg-[var(--primary-50)] p-3 text-sm text-[var(--primary-800)]">{signupNotice}</p>}
             {!sent && <p className="text-xs text-[var(--muted)]">{vendorMode === "sign_up" ? "We’ll send a one-time verification code to this WhatsApp number." : "If this number has a vendor account, a sign-in code is on its way."}</p>}
-            {vendorMode === "sign_up" && <label className="vendor-consent"><input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and understand this verified number will identify my Freshamade vendor and WhatsApp conversations.</span></label>}
+            {vendorMode === "sign_up" && <label className="vendor-consent"><input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and understand this verified number will identify my FreshMade vendor and WhatsApp conversations.</span></label>}
             {sent && <button type="button" className="vendor-auth-change" onClick={() => { setSent(false); setCode(""); }}>Change number or resend code</button>}
           </> : <>
             <label className="block text-sm font-semibold">Email<input className="field mt-1" required type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
