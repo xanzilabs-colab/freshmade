@@ -17,7 +17,9 @@ type Order = {
   created_at: string;
   vendor: { business_name: string } | null;
   customer: { full_name: string | null; phone_e164: string | null } | null;
+  driver: { full_name?: string | null; phone_e164?: string | null; display_name?: string | null } | null;
   payment: { payment_method: string; payment_status: string } | null;
+  supportTickets: { id: string; number: number; reporter_role: string; subject: string; status: string; created_at: string }[];
 };
 
 export function AdminOrders() {
@@ -58,7 +60,18 @@ export function AdminOrders() {
           </div>
           <p className="mt-1 text-sm">{order.vendor?.business_name ?? "Vendor unavailable"} · {order.fulfilment}</p>
           <p className="mt-1 text-sm text-[var(--text-2)]">{order.customer?.full_name || "Customer"}{order.customer?.phone_e164 ? ` · ${order.customer.phone_e164}` : ""}</p>
+          {order.driver && <p className="mt-1 text-sm text-[var(--text-2)]">Driver: {order.driver.display_name || order.driver.full_name || "Assigned"}{order.driver.phone_e164 ? ` · ${order.driver.phone_e164}` : ""}</p>}
           <p className="mt-1 text-xs text-[var(--muted)]">{new Date(order.created_at).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg" })}</p>
+          <div className="mt-3 border-t border-[var(--border)] pt-3">
+            <h3 className="text-sm font-extrabold">Parties and complaints</h3>
+            {order.supportTickets.length ? <ul className="mt-2 space-y-1">
+              {order.supportTickets.map((ticket) => <li key={ticket.id}>
+                <a className="text-sm font-bold text-[var(--primary-700)] underline" href={`/admin/support/${encodeURIComponent(ticket.id)}`}>
+                  T-{ticket.number} · {ticket.reporter_role} · {ticket.subject} · {ticket.status.replaceAll("_", " ")}
+                </a>
+              </li>)}
+            </ul> : <p className="mt-1 text-xs text-[var(--text-2)]">No support requests linked to this order.</p>}
+          </div>
         </div>
         <div className="sm:text-right">
           <p className="text-xl font-black">{zar(order.total_cents)}</p>

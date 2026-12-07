@@ -18,6 +18,7 @@ const tabs = [
 const moreGroups = [
   { title: "GROW YOUR SHOP", links: [["/vendor/promotions", "Promotions"], ["/vendor/share", "Share your shop"]] },
   { title: "MONEY", links: [["/vendor/wallet", "Wallet and payouts"], ["/vendor/reports", "Reports"]] },
+  { title: "HELP", links: [["/vendor/help", "Help and reports"]] },
   { title: "SHOP SETTINGS", links: [["/vendor/settings/profile", "Business profile"], ["/vendor/settings/hours", "Opening hours"], ["/vendor/settings/fulfilment", "Delivery and collection"], ["/vendor/settings/location", "Location"], ["/vendor/settings/bank", "Bank details"]] },
 ] as const;
 

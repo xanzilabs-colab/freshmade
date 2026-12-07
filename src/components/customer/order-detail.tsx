@@ -35,6 +35,7 @@ type Details = {
   pin: string | null;
   collectionLocation: { landmark_note: string | null } | null;
 };
+type SupportStatus = { eligible: boolean; existingTicket: { id: string; number: number } | null };
 
 const STEPS = ["Order placed", "Being prepared", "On the way", "Delivered"];
 
@@ -57,6 +58,7 @@ function statusTitle(order: Order) {
 
 export function OrderDetail({ id }: { id: string }) {
   const [data, setData] = useState<Details | null>(null);
+  const [supportStatus, setSupportStatus] = useState<SupportStatus | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const cart = useCart();
@@ -73,6 +75,17 @@ export function OrderDetail({ id }: { id: string }) {
     const timer = window.setInterval(() => { void reload(); }, 10000);
     return () => window.clearInterval(timer);
   }, [reload]);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/support/order-status?orderId=${encodeURIComponent(id)}`, { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const body = await response.json() as SupportStatus;
+        if (active) setSupportStatus(body);
+      }).catch(() => undefined);
+    return () => { active = false; };
+  }, [id]);
 
   async function cancel() {
     setBusy(true);
@@ -183,7 +196,9 @@ export function OrderDetail({ id }: { id: string }) {
       {error && <p className="cm-form-error" role="alert">{error}</p>}
       {active && ["pending_payment", "awaiting_vendor"].includes(order.status) && <button className="cm-button cm-button--secondary w-full" disabled={busy} onClick={() => void cancel()}>{busy ? "Cancelling…" : "Cancel order"}</button>}
       {terminal && order.status !== "cancelled" && <button className="cm-button w-full cm-order-reorder" onClick={reorder}>Reorder</button>}
-      <a className="cm-button cm-button--secondary w-full cm-order-help" href={`mailto:support@freshamade.app?subject=${encodeURIComponent(`Help with Freshamade order #${order.number}`)}`}>Get help with this order</a>
+      {supportStatus?.eligible && <Link className="cm-button cm-button--secondary w-full cm-order-help" href={supportStatus.existingTicket ? `/account/help/${supportStatus.existingTicket.id}` : `/orders/${id}/help`}>
+        {supportStatus.existingTicket ? `View your request (T-${supportStatus.existingTicket.number})` : "Help with this order"}
+      </Link>}
       <PushSubscribe />
       <Link href="/orders" className="cm-link-button cm-order-return">All my orders</Link>
     </main>

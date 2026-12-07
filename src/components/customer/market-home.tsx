@@ -14,6 +14,7 @@ type Product = {
   id: string;
   name: string;
   price_cents: number;
+  is_available: boolean;
   image: string | null;
   promotionLabel: string | null;
 };
@@ -27,6 +28,7 @@ type Vendor = {
   logo: string | null;
   cover: string | null;
   is_demo: boolean;
+  is_open: boolean;
   promotionLabel: string | null;
   category: { name: string } | null;
   products: Product[];
@@ -43,7 +45,7 @@ const categoryLabel = (name: string) => ({
 
 function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) {
   const cart = useCart();
-  return <button type="button" className="cm-dish-card" onClick={() => cart.openOptions(product.id)}>
+  return     <button type="button" className="cm-dish-card" onClick={() => cart.openOptions(product.id)} disabled={!vendor.is_open || !product.is_available}>
     <div className="cm-dish-image">
       {product.image
         ? <Image src={product.image} alt="" fill sizes="(max-width: 639px) 42vw, (max-width: 1023px) 25vw, 220px" unoptimized />
@@ -52,7 +54,7 @@ function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) 
     </div>
     <strong>{product.name}</strong>
     <span className="cm-dish-meta"><b>{zar(product.price_cents)}</b> · {vendor.business_name}</span>
-    <span className="cm-dish-location">{vendor.public_area_label ?? "Lebowakgomo"}</span>
+    <span className="cm-dish-location">{!product.is_available ? "Currently unavailable" : !vendor.is_open ? "Shop closed" : vendor.public_area_label ?? "Lebowakgomo"}</span>
   </button>;
 }
 
@@ -65,30 +67,34 @@ export function MarketHome() {
   const [area, setArea] = useState("Lebowakgomo");
   const [filter, setFilter] = useState<MarketFilter>("all");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
     let active = true;
     const load = async (lat?: number, lng?: number, savedLabel?: string) => {
       try {
-        const params = new URLSearchParams();
         if (lat !== undefined && lng !== undefined) {
-          params.set("lat", String(lat));
-          params.set("lng", String(lng));
           try { localStorage.setItem("freshamade-location", JSON.stringify({ lat, lng, label: savedLabel })); } catch { /* Location storage is optional. */ }
         }
-        const result = await fetch(`/api/market?${params.toString()}`, { cache: "no-store" });
-        if (!result.ok) throw new Error("Could not load local shops.");
+        const result = await fetch("/api/market", { cache: "no-store" });
+        if (!result.ok) {
+          const errorBody = await result.json().catch(() => null) as { error?: string } | null;
+          throw new Error(errorBody?.error ?? "Could not load local shops.");
+        }
         const body = await result.json() as { vendors: Vendor[]; categories?: Category[]; area?: string; promotions?: MarketPromotion[] };
         if (active) {
+          setLoadError("");
           setVendors(body.vendors);
           setCategories(body.categories ?? []);
           setPromotions(body.promotions ?? []);
           setArea(savedLabel ?? body.area ?? (lat !== undefined && lng !== undefined ? "Near you" : "Lebowakgomo"));
         }
-      } catch {
+      } catch (reason) {
         if (active) {
           setVendors([]);
           setPromotions([]);
+          setLoadError(reason instanceof Error ? reason.message : "Could not load local shops. Check your connection and try again.");
         }
       } finally {
         if (active) setLoading(false);
@@ -112,7 +118,7 @@ export function MarketHome() {
       active = false;
       window.removeEventListener("freshmade:location-updated", onLocationUpdated);
     };
-  }, []);
+  }, [reloadCount]);
 
   const visible = useMemo(() => vendors.filter((vendor) => {
     const matchesCategory = category === "All" || vendor.category?.name === category;
@@ -153,7 +159,9 @@ export function MarketHome() {
       </div>
 
       <div id="market-results">
-        {loading ? <div className="cm-vendor-grid">{[1, 2, 3].map((item) => <div key={item} className="cm-loading-card" />)}</div> : visible.length ? <>
+        {loading ? <div className="cm-vendor-grid">{[1, 2, 3].map((item) => <div key={item} className="cm-loading-card" />)}</div> : loadError ? <section className="cm-empty-state" role="alert">
+          <h2>Shops couldn’t load</h2><p>{loadError}</p><button type="button" className="cm-button cm-button--small" onClick={() => { setLoading(true); setReloadCount((count) => count + 1); }}>Try again</button>
+        </section> : visible.length ? <>
           {dishes.length > 0 && <section className="cm-section">
             <div className="cm-section-heading"><h2>From local menus</h2><span>{dishes.length} dishes</span></div>
             <div className="cm-dish-rail">{dishes.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
@@ -167,7 +175,7 @@ export function MarketHome() {
                   {vendor.promotionLabel && <PromotionTag label={vendor.promotionLabel} />}
                   {vendor.logo && <Image src={vendor.logo} alt="" width={64} height={64} unoptimized className="cm-vendor-logo" />}
                 </div>
-                <div className="cm-vendor-heading"><h3>{vendor.business_name}</h3><span className="cm-open-status">Open now</span></div>
+                <div className="cm-vendor-heading"><h3>{vendor.business_name}</h3><span className={`cm-open-status ${vendor.is_open ? "is-open" : "is-closed"}`}>{vendor.is_open ? "Open now" : "Closed now"}</span></div>
                 <p className="cm-vendor-subtitle"><CategoryIcon name={vendor.category?.name} className="mr-1 inline h-4 w-4 align-[-3px]" />{vendor.category?.name ?? "Local favourite"} · {vendor.public_area_label ?? "Lebowakgomo"}</p>
                 {vendor.products.length > 0 && <div className="cm-vendor-menu-preview">{vendor.products.slice(0, 3).map((product) => <span key={product.id}>{product.name}<b>{zar(product.price_cents)}</b></span>)}</div>}
                 {vendor.is_demo && <span className="cm-demo-note">Sample shop</span>}

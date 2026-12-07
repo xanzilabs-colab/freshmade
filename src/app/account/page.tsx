@@ -12,6 +12,7 @@ type IconName = "profile" | "address" | "notifications" | "help" | "data" | "pri
 export default function Account() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [message, setMessage] = useState("");
+  const [hasUnreadSupport, setHasUnreadSupport] = useState(false);
 
   useEffect(() => {
     void ensureCustomerSession()
@@ -22,6 +23,15 @@ export default function Account() {
         setProfile(result.profile ?? null);
       })
       .catch((error: unknown) => setMessage(error instanceof Error ? error.message : "Could not load your account details."));
+  }, []);
+
+  useEffect(() => {
+    void ensureCustomerSession().then(() => fetch("/api/support/tickets", { cache: "no-store" }))
+      .then(async (response) => {
+        if (!response.ok) return;
+        const body = await response.json() as { tickets?: { unread?: boolean }[] };
+        setHasUnreadSupport((body.tickets ?? []).some((ticket) => ticket.unread));
+      }).catch(() => undefined);
   }, []);
 
   async function requestDeletion() {
@@ -66,7 +76,7 @@ export default function Account() {
         <Link className="cm-account-row" href="/account/profile"><AccountIcon name="profile" /><span>Profile</span><ChevronIcon /></Link>
         <Link className="cm-account-row" href="/account/addresses"><AccountIcon name="address" /><span>Saved addresses</span><ChevronIcon /></Link>
         <Link className="cm-account-row" href="/account/notifications"><AccountIcon name="notifications" /><span>Notifications and location</span><ChevronIcon /></Link>
-        <a className="cm-account-row" href="mailto:support@freshamade.app"><AccountIcon name="help" /><span>Help</span><ChevronIcon /></a>
+        <Link className="cm-account-row" href="/account/help"><AccountIcon name="help" /><span>Help and complaints</span>{hasUnreadSupport && <i className="cm-account-unread" aria-label="Unread support reply" />}<ChevronIcon /></Link>
       </section>
       <section className="cm-account-menu cm-account-privacy-menu">
         <h2>Privacy and data</h2>

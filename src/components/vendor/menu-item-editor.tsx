@@ -291,12 +291,12 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
               <button type="button" className="grid h-11 w-9 place-items-center rounded-lg border border-[var(--line)] text-xl" aria-label={`Remove ${option.name || "option"}`} disabled={group.options.length <= 1} onClick={() => setOptionGroups((current) => current.map((item, index) => index === groupIndex ? { ...item, options: item.options.filter((_, entryIndex) => entryIndex !== optionIndex) } : item))}>×</button>
             </div>)}
           </div>
-          <div className="flex flex-wrap gap-3">
-            <button type="button" className="text-sm font-bold underline" disabled={group.options.length >= 20} onClick={() => setOptionGroups((current) => current.map((item, index) => index === groupIndex ? { ...item, options: [...item.options, { key: editorKey(), name: "", priceDeltaCents: 0 }] } : item))}>+ Add option</button>
-            <button type="button" className="text-sm font-bold text-[var(--danger)] underline" onClick={() => setOptionGroups((current) => current.filter((_, index) => index !== groupIndex))}>Remove group</button>
+          <div className="vendor-option-actions">
+            <button type="button" className="vendor-option-add" disabled={group.options.length >= 20} onClick={() => setOptionGroups((current) => current.map((item, index) => index === groupIndex ? { ...item, options: [...item.options, { key: editorKey(), name: "", priceDeltaCents: 0 }] } : item))}><span aria-hidden="true">＋</span> Add option</button>
+            <button type="button" className="vendor-option-remove" onClick={() => setOptionGroups((current) => current.filter((_, index) => index !== groupIndex))}><span aria-hidden="true">−</span> Remove group</button>
           </div>
         </fieldset>)}
-        <button type="button" className="btn btn-secondary w-full" disabled={optionGroups.length >= 8} onClick={() => setOptionGroups((current) => [...current, {
+        <button type="button" className="vendor-option-add-group" disabled={optionGroups.length >= 8} onClick={() => setOptionGroups((current) => [...current, {
           key: editorKey(),
           name: "",
           selectionType: "single",

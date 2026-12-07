@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { zar } from "@/lib/money";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 
@@ -59,6 +60,7 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { re
         <div className="oc-meta"><span>{order.fulfilment === "delivery" ? "Delivery" : "Collection"}</span>{cash ? <span className="due">{order.fulfilment === "delivery" ? "Cash on delivery" : "Pay at collection"}</span> : <span className="ok">{g?.payment_status === "paid" ? "Paid online" : g?.payment_status}</span>}</div>
         <div className="oc-items">{order.order_items.map((item, i) => { const options = optionSummary(item.options_snapshot ?? []); return <div key={`${item.name_snapshot}-${i}`}><span className="q">{item.quantity}</span><span>{item.name_snapshot}{options && <small className="oc-item-options">{options}</small>}</span></div>; })}</div>
         <div className="oc-foot"><span>Total</span><b>{zar(order.total_cents)}</b></div>
+        {!readOnly && <Link className="vendor-order-help" href={`/vendor/help/new?orderId=${order.id}`}>Report a problem</Link>}
         {!readOnly && (order.status === "awaiting_vendor" || order.status === "preparing" || order.status === "ready") && <div className="oc-b">
           {order.status === "ready" && order.handoverPin && <div className="rcode"><small>{order.fulfilment === "delivery" ? "RIDER CODE · CHECK THE RIDER'S PHONE" : "CUSTOMER COLLECTION CODE"}</small><b>{order.handoverPin.slice(0, 3)} {order.handoverPin.slice(3)}</b></div>}
           {order.status === "awaiting_vendor" && <div className="acts"><button className="btn btn-secondary" onClick={() => void act(order.id, "decline")}>Decline</button><button className="btn btn-primary" onClick={() => void act(order.id, "accept")}>Accept · {order.is_immediate ? "Ready now" : "20 min"}</button></div>}

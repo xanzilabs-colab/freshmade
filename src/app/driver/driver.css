@@ -250,6 +250,166 @@
   margin-bottom: 12px;
 }
 
+.driver-account-profile {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-top: 20px;
+  padding: 18px 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+}
+
+.driver-account-avatar {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--greenbg);
+  color: var(--greendk);
+  font-family: "Bricolage Grotesque", "DM Sans", sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.driver-account-identity {
+  min-width: 0;
+  flex: 1;
+}
+
+.driver-account-identity h2 {
+  overflow: hidden;
+  margin: 0;
+  font-family: "Bricolage Grotesque", "DM Sans", sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.driver-account-identity p {
+  margin: 3px 0 0;
+  color: var(--mute);
+  font-size: 14px;
+}
+
+.driver-account-duty {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 999px;
+  background: #f1f0eb;
+  color: var(--mute);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.driver-account-duty > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #9a9d92;
+}
+
+.driver-account-duty.is-on-duty {
+  background: var(--greenbg);
+  color: var(--greendk);
+}
+
+.driver-account-duty.is-on-duty > span {
+  background: var(--green);
+}
+
+.driver-account-section {
+  margin-top: 25px;
+}
+
+.driver-account-menu {
+  padding: 0 16px;
+}
+
+.driver-account-link {
+  display: flex;
+  min-height: 72px;
+  align-items: center;
+  gap: 13px;
+}
+
+.driver-account-link + .driver-account-link {
+  border-top: 1px solid var(--line);
+}
+
+.driver-account-icon {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: var(--greendk);
+}
+
+.driver-account-link > span {
+  min-width: 0;
+  flex: 1;
+}
+
+.driver-account-link b,
+.driver-account-link small {
+  display: block;
+}
+
+.driver-account-link b {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.driver-account-link small {
+  margin-top: 2px;
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.driver-account-chevron {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--faint);
+}
+
+.driver-account-signout {
+  display: flex;
+  width: 100%;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 20px;
+  border: 1px solid #efd9d5;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--red);
+  font-weight: 700;
+}
+
+.driver-account-signout:disabled {
+  cursor: wait;
+  opacity: .7;
+}
+
+.driver-account-signout .driver-account-icon {
+  color: inherit;
+}
+
+.driver-account-message {
+  margin: 14px 0 0;
+  color: var(--red);
+  font-size: 14px;
+}
+
 .driver-history-card .driver-items {
   margin-top: 14px;
 }
@@ -1153,7 +1313,7 @@
   display: grid;
   width: min(460px, calc(100vw - 24px));
   height: 62px;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 2px;
   padding: 6px;
   transform: translateX(-50%);
@@ -1205,6 +1365,17 @@
   color: #fff;
   font-size: 10px;
   font-weight: 700;
+}
+
+@media (max-width: 390px) {
+  .driver-tab {
+    font-size: 9px;
+  }
+
+  .driver-tab svg {
+    width: 19px;
+    height: 19px;
+  }
 }
 
 .driver-toast {

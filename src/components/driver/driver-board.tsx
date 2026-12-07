@@ -215,6 +215,7 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
     {order.status === "ready" && <button type="button" className="driver-button driver-button-green driver-action-button" disabled={busy} onClick={() => void act("picked_up")}>{busy ? "Updating…" : "Picked up"}</button>}
     {order.status === "picked_up" && <button type="button" className="driver-button driver-button-green driver-action-button" disabled={busy} onClick={() => void act("on_the_way")}>{busy ? "Updating…" : "On my way"}</button>}
     {order.status === "out_for_delivery" && <button type="button" className="driver-button driver-action-button" onClick={() => setKeypadOpen(true)}>Delivered · enter customer code</button>}
+    <Link className="driver-order-help" href={`/driver/help/new?orderId=${order.id}`}>Report a problem</Link>
     {error && <p role="alert" className="driver-notice driver-notice-error">{error}</p>}
     {keypadOpen && <div className="driver-overlay" role="dialog" aria-modal="true" aria-labelledby={`delivery-code-title-${order.id}`}>
       <section className="driver-sheet">
