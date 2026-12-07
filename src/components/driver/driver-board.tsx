@@ -1,98 +1,243 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { useDriverPortal } from "./driver-shell";
 
 type Stop = { lat: number; lng: number; landmark_note?: string | null; delivery_landmark?: string | null; delivery_note?: string | null; contact_name?: string | null; contact_phone_e164?: string | null };
-type Order = { id: string; number: number; status: string; total_cents: number; delivery_fee_cents?: number; ready_eta: string | null; pickupPin?: string | null; demoDeliveryPin?: string | null; vendors?: { business_name: string }; order_items: { name_snapshot: string; quantity: number }[]; pickup?: Stop | null; dropoff?: Stop | null };
-export function DriverBoard() {
+type Order = {
+  id: string;
+  number: number;
+  status: string;
+  total_cents: number;
+  delivery_fee_cents?: number;
+  ready_eta: string | null;
+  pickupPin?: string | null;
+  demoDeliveryPin?: string | null;
+  vendors?: { business_name: string; whatsapp_e164?: string | null };
+  order_items: { name_snapshot: string; quantity: number }[];
+  pickup?: Stop | null;
+  dropoff?: Stop | null;
+};
+type BoardResponse = { board?: Order[]; active?: Order[]; isDemo?: boolean; error?: string };
+
+const money = (cents: number) => new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(cents / 100);
+const mapsUrl = (stop: Stop) => `https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}&travelmode=driving`;
+
+export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
+  const { setActiveCount, profile } = useDriverPortal();
   const [board, setBoard] = useState<Order[]>([]);
   const [active, setActive] = useState<Order[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
-  const [onDuty, setOnDuty] = useState(false);
   const [isDemo, setIsDemo] = useState(false);
   const [locationError, setLocationError] = useState("");
-  const reload = () => fetch("/api/driver/board", { cache: "no-store" }).then(async (response) => {
-    const body = await response.json() as { board?: Order[]; active?: Order[]; isDemo?: boolean; error?: string };
-    if (!response.ok) throw new Error(body.error ?? "Could not load delivery orders.");
-    setBoard(body.board ?? []); setActive(body.active ?? []); setIsDemo(Boolean(body.isDemo)); setError("");
-  }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load the board."));
+
+  const reload = useCallback(async () => {
+    try {
+      const response = await fetch("/api/driver/board", { cache: "no-store" });
+      const body = await response.json() as BoardResponse;
+      if (!response.ok) throw new Error(body.error ?? "Could not load delivery orders.");
+      const nextBoard = body.board ?? [];
+      const nextActive = body.active ?? [];
+      setBoard(nextBoard);
+      setActive(nextActive);
+      setIsDemo(Boolean(body.isDemo));
+      setActiveCount(nextActive.length);
+      setError("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load the board.");
+    }
+  }, [setActiveCount]);
+
   useEffect(() => {
     void reload();
-    void fetch("/api/driver/profile").then((response) => response.json()).then((body: { profile?: { is_on_duty?: boolean; is_demo?: boolean } }) => {
-      setOnDuty(Boolean(body.profile?.is_on_duty));
-      setIsDemo(Boolean(body.profile?.is_demo));
-    }).catch(() => undefined);
-    const timer = setInterval(() => { void reload(); }, 10000);
-    return () => clearInterval(timer);
-  }, []);
+    const timer = window.setInterval(() => void reload(), 10000);
+    return () => window.clearInterval(timer);
+  }, [reload]);
+
   useEffect(() => {
-    if (!onDuty || isDemo) return;
+    if (!profile?.is_on_duty || profile.is_demo || isDemo) {
+      setLocationError("");
+      return;
+    }
     const sendLocation = () => navigator.geolocation.getCurrentPosition(async ({ coords }) => {
       if (coords.accuracy > 100) return;
-      const response = await fetch("/api/driver/ping", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy }) });
-      if (!response.ok) setLocationError("Location update failed. Check your connection.");
-      else setLocationError("");
-    }, () => setLocationError("Location permission is off. Turn it on to receive delivery offers."), { enableHighAccuracy: true, maximumAge: 10000, timeout: 10000 });
-    if (!navigator.geolocation) { setLocationError("This device does not support location sharing."); return; }
+      try {
+        const response = await fetch("/api/driver/ping", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy }),
+        });
+        if (!response.ok) setLocationError("Location update failed. Check your connection.");
+        else setLocationError("");
+      } catch {
+        setLocationError("Location update failed. Check your connection.");
+      }
+    }, () => setLocationError("Location permission is off. Turn it on to receive delivery offers."), {
+      enableHighAccuracy: true,
+      maximumAge: 10000,
+      timeout: 10000,
+    });
+    if (!navigator.geolocation) {
+      setLocationError("This device does not support location sharing.");
+      return;
+    }
     sendLocation();
     const timer = window.setInterval(sendLocation, 20000);
     return () => window.clearInterval(timer);
-  }, [onDuty, isDemo]);
-  async function toggleDuty() {
-    const response = await fetch("/api/driver/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_on_duty: !onDuty }) });
-    const body = await response.json() as { error?: string; profile?: { is_on_duty: boolean } };
-    if (!response.ok) setError(body.error ?? "Could not update duty status.");
-    else { setOnDuty(Boolean(body.profile?.is_on_duty)); setLocationError(""); }
-  }
+  }, [profile?.is_on_duty, profile?.is_demo, isDemo]);
+
   async function claim(orderId: string) {
     setBusy(orderId);
-    const response = await fetch("/api/driver/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId }) });
-    const body = await response.json() as { error?: string };
-    if (!response.ok) setError(body.error ?? "Could not claim this order.");
-    else { if ("vibrate" in navigator) navigator.vibrate(40); await reload(); }
-    setBusy("");
+    setError("");
+    try {
+      const response = await fetch("/api/driver/board", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId }),
+      });
+      const body = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not claim this order.");
+      if ("vibrate" in navigator) navigator.vibrate(40);
+      await reload();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not claim this order.");
+    } finally {
+      setBusy("");
+    }
   }
-  return <main className="mx-auto max-w-3xl px-4 py-6"><div className="flex items-center justify-between gap-4"><div><h1 className="text-3xl font-black">Delivery board</h1><p className="mt-1 text-[var(--text-2)]">Claim a delivery when you are ready to collect it.</p></div><button className={`btn ${onDuty ? "btn-primary" : "btn-secondary"}`} onClick={() => void toggleDuty()}>{onDuty ? "On duty" : "Off duty"}</button></div>{isDemo && <p className="mt-4 rounded-xl bg-[var(--warn-bg)] p-3 text-sm text-[var(--warn)]">Demo driver: all deliveries, history, and earnings below are fictional. Demo jobs are isolated from real driver offers. GPS sharing, customer notifications, and real payouts are disabled.</p>}{locationError && <p className="mt-4 rounded-xl bg-[var(--warn-bg)] p-3 text-sm text-[var(--warn)]">{locationError}</p>}{error && <p role="alert" className="mt-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
-    {active.length > 0 && <section className="mt-6"><h2 className="mb-3 text-xl font-extrabold">Your deliveries · {active.length}</h2><div className="space-y-3">{active.map((order) => <DriverOrder key={order.id} order={order} reload={reload} />)}</div></section>}
-    <section className="mt-7"><h2 className="mb-3 text-xl font-extrabold">Available orders · {board.length}</h2>{board.length ? <div className="space-y-3">{board.map((order) => <article key={order.id} className="card p-5"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-bold text-[var(--primary-700)]">{order.vendors?.business_name}</p><h3 className="mt-1 text-lg font-extrabold">Order #{order.number}</h3></div><span className={`rounded-full px-3 py-1 text-sm font-bold ${order.status === "ready" ? "bg-[var(--success-bg)] text-[var(--success)]" : "bg-[var(--warn-bg)] text-[var(--warn)]"}`}>{order.status === "ready" ? "✅ Ready" : "⏱ Preparing"}</span></div>{order.pickup && <MapLink stop={order.pickup} label="Navigate to pickup" />}<ul className="my-4 space-y-1 text-sm">{order.order_items.map((item, index) => <li key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}</li>)}</ul><button className="btn w-full bg-[var(--accent-500)] text-lg font-extrabold text-gray-950" disabled={busy === order.id} onClick={() => void claim(order.id)}>{busy === order.id ? "Claiming…" : "Claim delivery"}</button></article>)}</div> : <p className="card p-5 text-[var(--text-2)]">No unassigned deliveries right now. Check back soon.</p>}</section>
-  </main>;
-}
 
-function MapLink({ stop, label }: { stop: Stop; label: string }) {
-  return <a className="mt-3 inline-flex text-sm font-bold text-[var(--primary-700)] underline" href={`geo:${stop.lat},${stop.lng}?q=${stop.lat},${stop.lng}`}>{label} ↗ <span className="ml-2 font-normal text-[var(--text-2)]">{stop.lat.toFixed(5)}, {stop.lng.toFixed(5)}</span></a>;
+  const activeView = view === "active";
+  return <main className="driver-main">
+    <div className="driver-page">
+      <h1 className="driver-h1">{activeView ? "Active deliveries" : "Delivery board"}</h1>
+      <p className="driver-sub">{activeView ? "Your claimed orders and the next step for each." : "Claim a delivery when you are ready to collect it."}</p>
+      {isDemo && <p className="driver-notice">Demo driver: all deliveries, history, and earnings are fictional. Demo jobs are isolated from real driver offers. GPS sharing, customer notifications, and real payouts are disabled.</p>}
+      {locationError && <p className="driver-notice">{locationError}</p>}
+      {error && <p role="alert" className="driver-notice driver-notice-error">{error}</p>}
+
+      {activeView ? <section className="driver-section">
+        <div className="driver-section-heading"><h2>Your deliveries</h2><span>{active.length} active</span></div>
+        {active.length ? active.map((order) => <DriverOrder key={order.id} order={order} reload={reload} />) : <div className="driver-card driver-empty">
+          <span className="driver-empty-icon" aria-hidden="true"><BikeIcon /></span>
+          <h3>No active deliveries</h3>
+          <p>Claim an available delivery from your board to see it here.</p>
+          <Link className="driver-button driver-button-small driver-button-green" href="/driver">View delivery board</Link>
+        </div>}
+      </section> : <>
+        {active.length > 0 && <section className="driver-section">
+          <div className="driver-section-heading"><h2>Your deliveries</h2><span>{active.length} active</span></div>
+          {active.map((order) => <DriverOrder key={order.id} order={order} reload={reload} />)}
+        </section>}
+        <section className="driver-section">
+          <div className="driver-section-heading"><h2>Available orders</h2><span>{board.length} nearby</span></div>
+          {board.length ? board.map((order) => <article key={order.id} className="driver-card driver-job">
+            <div className="driver-job-head">
+              <div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>Order #{order.number} · {order.status === "ready" ? "Ready for pickup" : "Preparing"}</small></div>
+              <span className={`driver-chip ${order.status === "ready" ? "driver-chip-green" : "driver-chip-yellow"}`}>{order.status === "ready" ? "Ready" : "Preparing"}</span>
+            </div>
+            {order.pickup && <div className="driver-route"><div className="driver-stop">
+              <span className="driver-pin driver-pin-pickup">P</span><div><b>Pickup location</b><small>{order.pickup.landmark_note ?? "Vendor pickup point"}</small></div>
+            </div></div>}
+            <div className="driver-items">{order.order_items.map((item, index) => <div key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}</div>)}</div>
+            <div className="driver-facts"><span className="driver-chip">Order total · {money(order.total_cents)}</span></div>
+            <button type="button" className="driver-button" disabled={busy === order.id} onClick={() => void claim(order.id)}>{busy === order.id ? "Claiming…" : "Claim delivery"}</button>
+          </article>) : <div className="driver-card driver-empty">
+            <span className="driver-empty-icon" aria-hidden="true"><BikeIcon /></span>
+            <h3>All caught up</h3>
+            <p>No unassigned deliveries right now. Check back soon.</p>
+          </div>}
+        </section>
+      </>}
+    </div>
+  </main>;
 }
 
 function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<void> }) {
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const [keypadOpen, setKeypadOpen] = useState(false);
+  const steps = ["preparing", "ready", "picked_up", "out_for_delivery"];
+  const currentStep = order.status === "out_for_delivery" ? 3 : order.status === "picked_up" ? 2 : order.status === "ready" ? 1 : 0;
+
   async function act(action: string) {
-    const response = await fetch(`/api/driver/orders/${order.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, pin }) });
-    const body = await response.json() as { error?: string };
-    if (!response.ok) setError(body.error ?? "Could not update delivery.");
-    else await reload();
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/driver/orders/${order.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, pin }),
+      });
+      const body = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not update delivery.");
+      setKeypadOpen(false);
+      setPin("");
+      await reload();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not update delivery.");
+    } finally {
+      setBusy(false);
+    }
   }
-  return <article className="card border-l-4 border-l-[var(--primary-600)] p-5">
-    <h3 className="font-extrabold">{order.vendors?.business_name} · #{order.number}</h3>
-    <p className="mt-1 text-sm capitalize text-[var(--text-2)]">{order.status.replaceAll("_", " ")}</p>
-    {order.demoDeliveryPin && <p className="mt-3 rounded-lg bg-[var(--warn-bg)] p-3 text-sm text-[var(--warn)]">Demo customer handover code: <strong className="font-mono">{order.demoDeliveryPin}</strong></p>}
-    {order.pickup && <section className="mt-3 rounded-xl bg-[var(--bg)] p-3"><p className="text-sm font-bold">Pickup</p>{order.pickup.landmark_note && <p className="mt-1 text-sm">{order.pickup.landmark_note}</p>}<MapLink stop={order.pickup} label="Navigate to pickup" /></section>}
-    {order.status === "ready" && order.pickupPin && <section className="mt-3 rounded-xl border-2 border-[var(--primary-600)] bg-[var(--primary-50)] p-3 text-center"><p className="text-xs font-bold">PICKUP CODE · show this to the vendor</p><p className="font-mono text-3xl font-extrabold tracking-widest">{order.pickupPin.slice(0, 3)} {order.pickupPin.slice(3)}</p></section>}
-    {order.dropoff && <section className="mt-3 rounded-xl bg-[var(--bg)] p-3">
-      <p className="text-sm font-bold">Deliver to {order.dropoff.contact_name}</p>
-      <p className="mt-1 text-sm">{order.dropoff.delivery_landmark}</p>
-      {order.dropoff.delivery_note && <p className="mt-1 text-sm text-[var(--text-2)]">{order.dropoff.delivery_note}</p>}
-      {!order.demoDeliveryPin && order.dropoff.contact_phone_e164 && <a className="mt-2 block text-sm font-bold underline" href={`tel:${order.dropoff.contact_phone_e164}`}>Call customer</a>}
-      <MapLink stop={order.dropoff} label="Navigate to customer" />
+
+  return <article className="driver-card driver-job driver-job-active">
+    <div className="driver-job-head"><div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>Order #{order.number}</small></div><span className="driver-chip driver-chip-green">{order.status.replaceAll("_", " ")}</span></div>
+    <div className="driver-steps" aria-label={`Delivery progress: ${currentStep + 1} of 4`}>
+      {steps.map((step, index) => <i key={step} className={index <= currentStep ? "done" : ""} />)}
+    </div>
+    {order.demoDeliveryPin && <p className="driver-notice">Demo customer handover code: <strong>{order.demoDeliveryPin}</strong></p>}
+    <div className="driver-timeline">
+      <div className={currentStep >= 0 ? "done" : ""}><i className="driver-timeline-dot" />Order confirmed</div>
+      <div className={currentStep >= 1 ? "done" : ""}><i className="driver-timeline-dot" />Ready for pickup</div>
+      <div className={currentStep >= 2 ? "done" : currentStep === 1 ? "current" : ""}><i className="driver-timeline-dot" />Picked up</div>
+      <div className={currentStep >= 3 ? "current" : ""}><i className="driver-timeline-dot" />On the way</div>
+    </div>
+    {order.pickup && <section className="driver-destination driver-card">
+      <div><span className="driver-chip driver-chip-green">Pickup</span><h3>{order.pickup.landmark_note ?? order.vendors?.business_name}</h3></div>
+      <div className="driver-actions"><a className="driver-circle-link" href={mapsUrl(order.pickup)} aria-label="Navigate to pickup"><NavIcon /></a>
+        {order.vendors?.whatsapp_e164 && <a className="driver-circle-link" href={`https://wa.me/${order.vendors.whatsapp_e164.replace(/\D/g, "")}`} aria-label="Message vendor"><ChatIcon /></a>}</div>
     </section>}
-    {order.status === "preparing" && <p className="mt-3 text-sm">The vendor is preparing the order. The pickup code appears when it is ready.</p>}
-    {order.status === "ready" && <button className="btn btn-primary mt-3 w-full" onClick={() => void act("picked_up")}>Picked up</button>}
-    {order.status === "picked_up" && <button className="btn btn-primary mt-3 w-full" onClick={() => void act("on_the_way")}>On my way</button>}
-    {order.status === "out_for_delivery" && <>
-      <button className="btn btn-primary mt-3 w-full" onClick={() => setKeypadOpen(true)}>Delivered · enter customer code</button>
-      {keypadOpen && <section className="fixed inset-0 z-50 grid place-items-end bg-black/40"><div className="w-full max-w-[480px] rounded-t-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"><h2 className="text-lg font-bold">Ask the customer for their delivery code</h2><p className="my-3 text-center font-mono text-3xl tracking-[.3em]">{pin.padEnd(6, "•")}</p><div className="grid grid-cols-3 gap-2">{["1","2","3","4","5","6","7","8","9","⌫","0","✓"].map((key) => <button key={key} className="h-14 rounded-xl border border-[var(--line)] text-xl font-bold" onClick={() => key === "⌫" ? setPin((value) => value.slice(0, -1)) : key === "✓" ? void act("delivered") : setPin((value) => value.length < 6 ? value + key : value)}>{key}</button>)}</div><button className="btn btn-secondary mt-3 w-full" onClick={() => setKeypadOpen(false)}>Cancel</button></div></section>}
-    </>}
-    {error && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{error}</p>}
+    {order.status === "ready" && order.pickupPin && <div className="driver-code-box">
+      <label>Pickup code · show this to the vendor</label><div className="driver-pickup-code">{order.pickupPin.slice(0, 3)} {order.pickupPin.slice(3)}</div>
+    </div>}
+    {order.dropoff && <section className="driver-destination driver-card">
+      <div><span className="driver-chip driver-chip-orange">Drop-off</span><h3>{order.dropoff.contact_name ?? "Customer"}</h3><p>{order.dropoff.delivery_landmark}</p>
+        {order.dropoff.delivery_note && <p>{order.dropoff.delivery_note}</p>}
+        {!order.demoDeliveryPin && order.dropoff.contact_phone_e164 && <a className="driver-contact-link" href={`tel:${order.dropoff.contact_phone_e164}`}>Call customer</a>}
+      </div>
+      <div className="driver-actions"><a className="driver-circle-link" href={mapsUrl(order.dropoff)} aria-label="Navigate to customer"><NavIcon /></a>
+        {!order.demoDeliveryPin && order.dropoff.contact_phone_e164 && <a className="driver-circle-link" href={`tel:${order.dropoff.contact_phone_e164}`} aria-label="Call customer"><PhoneIcon /></a>}</div>
+    </section>}
+    {order.status === "preparing" && <p className="driver-sub driver-preparing">The vendor is preparing the order. The pickup code appears when it is ready.</p>}
+    {order.status === "ready" && <button type="button" className="driver-button driver-button-green driver-action-button" disabled={busy} onClick={() => void act("picked_up")}>{busy ? "Updating…" : "Picked up"}</button>}
+    {order.status === "picked_up" && <button type="button" className="driver-button driver-button-green driver-action-button" disabled={busy} onClick={() => void act("on_the_way")}>{busy ? "Updating…" : "On my way"}</button>}
+    {order.status === "out_for_delivery" && <button type="button" className="driver-button driver-action-button" onClick={() => setKeypadOpen(true)}>Delivered · enter customer code</button>}
+    {error && <p role="alert" className="driver-notice driver-notice-error">{error}</p>}
+    {keypadOpen && <div className="driver-overlay" role="dialog" aria-modal="true" aria-labelledby={`delivery-code-title-${order.id}`}>
+      <section className="driver-sheet">
+        <h2 id={`delivery-code-title-${order.id}`}>Confirm delivery</h2>
+        <p>Ask the customer for their six-digit delivery code.</p>
+        <div className={`driver-code ${error ? "error" : ""}`}><input aria-label="Six-digit delivery code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 6))} /></div>
+        {error && <p role="alert" className="driver-code-error">{error}</p>}
+        <button type="button" className="driver-button driver-button-green driver-action-button" disabled={busy || pin.length !== 6} onClick={() => void act("delivered")}>{busy ? "Confirming…" : "Confirm delivery"}</button>
+        <button type="button" className="driver-button driver-button-light driver-action-button" onClick={() => { setKeypadOpen(false); setError(""); }}>Cancel</button>
+      </section>
+    </div>}
   </article>;
+}
+
+function BikeIcon() {
+  return <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="m5.5 17 4-8h5l4 8M9.5 9 8 6H5m8 3-1.5 8"/></svg>;
+}
+function NavIcon() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 11 18-8-8 18-2-8z"/></svg>;
+}
+function ChatIcon() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>;
+}
+function PhoneIcon() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>;
 }

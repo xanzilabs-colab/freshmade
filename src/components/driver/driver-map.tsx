@@ -46,13 +46,16 @@ export function DriverMap() {
     };
   }, []);
 
-  return <main className="mx-auto max-w-5xl px-4 py-6">
-    <h1 className="text-3xl font-black">Delivery map</h1>
-    <p className="mt-1 text-[var(--text-2)]">Pickup points for available orders. Customer drop-offs appear only after you claim an order.</p>
-    {error && <p role="alert" className="mt-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
-    <div className="mt-5 overflow-hidden rounded-2xl border border-[var(--line)]">
+  const activeCount = orders.filter((order) => order.dropoff).length;
+  return <main className="driver-main"><div className="driver-page">
+    <h1 className="driver-h1">Delivery map</h1>
+    <p className="driver-sub">Pickup points for available orders. Customer drop-offs appear only after you claim an order.</p>
+    <section className="driver-section">
+      <div className="driver-section-heading"><h2>Nearby orders</h2><span>{orders.length} locations</span></div>
+      {error && <p role="alert" className="driver-notice driver-notice-error">{error}</p>}
       <DeliveryMapCanvas orders={orders} />
-    </div>
-    <p className="mt-3 text-xs text-[var(--text-2)]">Map data © OpenStreetMap contributors.</p>
-  </main>;
+      <div className="driver-map-legend"><span><i className="driver-map-pickup" />Pickup</span><span><i className="driver-map-dropoff" />Customer drop-off ({activeCount})</span></div>
+      <p className="driver-map-credit">Map data © OpenStreetMap contributors.</p>
+    </section>
+  </div></main>;
 }

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getDriverWallet } from "@/lib/driver-wallet";
@@ -13,20 +12,27 @@ export default async function DriverEarningsPage() {
   if (error) throw error;
   const wallet = await getDriverWallet(user.id, profile.is_demo);
 
-  return <main className="mx-auto max-w-3xl px-4 py-6">
-    <Link href="/driver" className="text-sm font-bold text-[var(--primary-700)]">← Delivery board</Link>
-    <h1 className="my-5 text-3xl font-black">{profile.is_demo ? "Demo earnings wallet" : "Earnings"}</h1>
-    {profile.is_demo
-      ? <p className="mb-5 rounded-xl bg-[var(--warn-bg)] p-3 text-sm text-[var(--warn)]">These are fictional delivery estimates for demonstration only. They are not real earnings and cannot be withdrawn.</p>
-      : <p className="mb-5 rounded-xl bg-[var(--info-bg)] p-3 text-sm text-[var(--info)]">Driver payouts are not enabled for this account yet.</p>}
-    <div className="grid gap-3 sm:grid-cols-2">
-      <section className="card p-4"><p className="text-sm text-[var(--text-2)]">{profile.is_demo ? "Demo earnings" : "Available"}</p><strong className="mt-2 block text-2xl">{zar(wallet.available_cents)}</strong></section>
-      <section className="card p-4"><p className="text-sm text-[var(--text-2)]">{profile.is_demo ? "Pending demo deliveries" : "Pending"}</p><strong className="mt-2 block text-2xl">{zar(wallet.pending_cents)}</strong></section>
-    </div>
-    <h2 className="mb-3 mt-7 text-xl font-extrabold">Earning activity</h2>
-    {wallet.entries.length ? <div className="space-y-3">{wallet.entries.map((entry) => <article className="card flex items-start justify-between gap-4 p-4" key={entry.order_id}>
-      <div><p className="font-bold">Order #{entry.order_number ?? entry.order_id.slice(0, 8)}</p><p className="mt-1 text-sm text-[var(--text-2)]">{entry.memo}</p><p className="mt-1 text-xs capitalize text-[var(--muted)]">{entry.status}</p></div>
-      <strong className="whitespace-nowrap">{zar(entry.amount_cents)}</strong>
-    </article>)}</div> : <p className="card p-5 text-[var(--text-2)]">No earnings activity yet.</p>}
-  </main>;
+  return <main className="driver-main"><div className="driver-page">
+    <h1 className="driver-h1">Earnings</h1>
+    <p className="driver-sub">Your delivery wallet and recent activity.</p>
+    <section className="driver-hero">
+      <small className="driver-hero-label">{profile.is_demo ? "DEMO ONLY · NOT WITHDRAWABLE" : "PAYOUTS NOT ENABLED"}</small>
+      <div className="driver-big">{zar(wallet.available_cents)}</div>
+      <div className="driver-hero-row">
+        <div className="driver-hero-stat"><b>{wallet.entries.filter((entry) => entry.status === "available").length}</b><span>Completed</span></div>
+        <div className="driver-hero-stat"><b>{zar(wallet.pending_cents)}</b><span>Pending</span></div>
+        <div className="driver-hero-stat"><b>{wallet.entries.length}</b><span>Entries</span></div>
+      </div>
+    </section>
+    <p className="driver-notice">{profile.is_demo
+      ? "These are fictional delivery estimates for demonstration only. They are not real earnings and cannot be withdrawn."
+      : "Driver payouts are not enabled for this account yet. No real earnings are being calculated."}</p>
+    <section className="driver-section">
+      <div className="driver-section-heading"><h2>Earning activity</h2><span>{wallet.entries.length} entries</span></div>
+      {wallet.entries.length ? <div className="driver-card">{wallet.entries.map((entry) => <article className="driver-list-row" key={entry.order_id}>
+        <div><b>Order #{entry.order_number ?? entry.order_id.slice(0, 8)}</b><small>{entry.memo}</small><small>{entry.status} · {new Intl.DateTimeFormat("en-ZA", { dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.created_at))}</small></div>
+        <span>{zar(entry.amount_cents)}</span>
+      </article>)}</div> : <div className="driver-card driver-empty"><span className="driver-empty-icon">R</span><h3>No earnings activity yet</h3><p>Completed delivery wallet entries will appear here.</p></div>}
+    </section>
+  </div></main>;
 }

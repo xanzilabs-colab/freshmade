@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { zar } from "@/lib/money";
@@ -27,17 +26,20 @@ export default async function DriverHistoryPage() {
   if (walletError) throw walletError;
   const earnings = new Map((walletEntries ?? []).map((entry) => [entry.order_id, entry.amount_cents]));
 
-  return <main className="mx-auto max-w-3xl px-4 py-6">
-    <Link href="/driver" className="text-sm font-bold text-[var(--primary-700)]">← Delivery board</Link>
-    <h1 className="my-5 text-3xl font-black">Delivery history</h1>
-    {profile.is_demo && <p className="mb-5 rounded-xl bg-[var(--warn-bg)] p-3 text-sm text-[var(--warn)]">Fictional demo deliveries. They do not represent real customers or payouts.</p>}
-    {orders?.length ? <div className="space-y-3">{orders.map((order) => <article className="card p-4" key={order.id}>
-      <div className="flex items-start justify-between gap-4">
-        <div><p className="font-extrabold">{oneRelation(order.vendors)?.business_name} · #{order.number}</p><p className="mt-1 text-sm capitalize text-[var(--text-2)]">{order.status}</p></div>
-        {profile.is_demo && <strong className="whitespace-nowrap">{zar(earnings.get(order.id) ?? 0)}</strong>}
-      </div>
-      <ul className="mt-3 space-y-1 text-sm">{order.order_items.map((item, index) => <li key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}</li>)}</ul>
-      <time className="mt-3 block text-xs text-[var(--muted)]">{new Intl.DateTimeFormat("en-ZA", { dateStyle: "medium", timeStyle: "short" }).format(new Date(order.created_at))}</time>
-    </article>)}</div> : <p className="card p-5 text-[var(--text-2)]">No completed deliveries yet.</p>}
-  </main>;
+  return <main className="driver-main"><div className="driver-page">
+    <h1 className="driver-h1">Delivery history</h1>
+    <p className="driver-sub">Your completed deliveries.</p>
+    {profile.is_demo && <p className="driver-notice">Fictional demo deliveries. They do not represent real customers or payouts.</p>}
+    <section className="driver-section">
+      <div className="driver-section-heading"><h2>Completed orders</h2><span>{orders?.length ?? 0} deliveries</span></div>
+      {orders?.length ? orders.map((order) => <article className="driver-card driver-history-card" key={order.id}>
+        <div className="driver-job-head">
+          <div><b>{oneRelation(order.vendors)?.business_name ?? "Local vendor"}</b><small>Order #{order.number} · <time>{new Intl.DateTimeFormat("en-ZA", { dateStyle: "medium", timeStyle: "short" }).format(new Date(order.created_at))}</time></small></div>
+          {profile.is_demo && <span className="driver-earn">{zar(earnings.get(order.id) ?? 0)}<small>demo estimate</small></span>}
+        </div>
+        <div className="driver-items">{order.order_items.map((item, index) => <div key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}</div>)}</div>
+        <span className="driver-chip driver-chip-green">{order.status === "collected" ? "Collection completed" : "Delivered"}</span>
+      </article>) : <div className="driver-card driver-empty"><span className="driver-empty-icon">↻</span><h3>No completed deliveries yet</h3><p>Once you complete a delivery, it will show up here.</p></div>}
+    </section>
+  </div></main>;
 }
