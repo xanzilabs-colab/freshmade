@@ -66,7 +66,7 @@ export default function Account() {
         <Link className="cm-account-row" href="/account/profile"><AccountIcon name="profile" /><span>Profile</span><ChevronIcon /></Link>
         <Link className="cm-account-row" href="/account/addresses"><AccountIcon name="address" /><span>Saved addresses</span><ChevronIcon /></Link>
         <Link className="cm-account-row" href="/account/notifications"><AccountIcon name="notifications" /><span>Notifications and location</span><ChevronIcon /></Link>
-        <button className="cm-account-row" type="button" onClick={() => setMessage("Help is coming soon.")}><AccountIcon name="help" /><span>Help</span><ChevronIcon /></button>
+        <a className="cm-account-row" href="mailto:support@freshamade.app"><AccountIcon name="help" /><span>Help</span><ChevronIcon /></a>
       </section>
       <section className="cm-account-menu cm-account-privacy-menu">
         <h2>Privacy and data</h2>

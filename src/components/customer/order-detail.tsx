@@ -2,65 +2,187 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { zar } from "@/lib/money";
+import { useCart } from "./cart-store";
 import { PushSubscribe } from "./push-subscribe";
 import { CustomerHeader } from "./customer-header";
 
+type OrderLine = { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; line_total_cents: number };
+type Order = {
+  id: string;
+  number: number;
+  status: string;
+  fulfilment: string;
+  total_cents: number;
+  subtotal_cents: number;
+  discount_cents: number;
+  delivery_fee_cents: number;
+  delivery_landmark: string | null;
+  delivery_note: string | null;
+  contact_name: string;
+  created_at: string;
+  ready_eta: string | null;
+  cancel_reason: string | null;
+  vendor_id: string;
+  vendors?: { business_name: string; slug: string } | null;
+  order_items: OrderLine[];
+};
 type Details = {
-  order: { id: string; number: number; status: string; fulfilment: string; subtotal_cents: number; discount_cents: number; delivery_fee_cents: number; ready_eta: string | null; cancel_reason: string | null; vendors?: { business_name: string } | null; order_items: { name_snapshot: string; quantity: number; line_total_cents: number }[] };
+  order: Order;
   group: { service_fee_cents: number; payment_method: string; payment_status: string } | null;
   pin: string | null;
   collectionLocation: { landmark_note: string | null } | null;
 };
+
+const STEPS = ["Order placed", "Being prepared", "On the way", "Delivered"];
+
+function currentStep(order: Order) {
+  if (order.status === "preparing") return 1;
+  if (order.status === "ready") return order.fulfilment === "collection" ? 1 : 2;
+  if (["picked_up", "out_for_delivery"].includes(order.status)) return 2;
+  if (["delivered", "collected"].includes(order.status)) return 3;
+  return 0;
+}
+
+function statusTitle(order: Order) {
+  if (order.status === "cancelled") return "Cancelled";
+  if (order.status === "awaiting_vendor") return "Waiting for the shop";
+  if (order.status === "pending_payment") return "Payment required";
+  if (order.status === "ready" && order.fulfilment === "collection") return "Ready for collection";
+  if (order.status === "collected") return "Collected";
+  return STEPS[currentStep(order)];
+}
+
 export function OrderDetail({ id }: { id: string }) {
   const [data, setData] = useState<Details | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const cart = useCart();
+  const router = useRouter();
   const reload = useCallback(() => fetch(`/api/orders/${id}`, { cache: "no-store" }).then(async (response) => {
     const body = await response.json() as Details & { error?: string };
     if (!response.ok) throw new Error(body.error ?? "Could not load this order.");
     setData(body);
     setError("");
   }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load this order.")), [id]);
+
   useEffect(() => {
     void reload();
     const timer = window.setInterval(() => { void reload(); }, 10000);
     return () => window.clearInterval(timer);
   }, [reload]);
+
   async function cancel() {
     setBusy(true);
-    const response = await fetch(`/api/orders/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "cancel" }) });
-    const body = await response.json() as { error?: string };
-    if (!response.ok) setError(body.error ?? "Could not cancel this order.");
-    else await reload();
-    setBusy(false);
+    setError("");
+    try {
+      const response = await fetch(`/api/orders/${id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "cancel" }),
+      });
+      const body = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not cancel this order.");
+      await reload();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not cancel this order.");
+    } finally {
+      setBusy(false);
+    }
   }
-  if (error && !data) return <div className="customer-app cm-order-detail-page"><CustomerHeader backHref="/orders" backLabel="Orders" /><main className="cm-page"><p className="cm-form-error">{error}</p></main></div>;
+
+  function reorder() {
+    const order = data?.order;
+    if (!order?.vendors?.slug || !order.order_items.length) {
+      setError("This order can’t be added again. Browse the shop to check its current menu.");
+      return;
+    }
+    cart.clear();
+    for (const item of order.order_items) {
+      for (let count = 0; count < item.quantity; count += 1) {
+        cart.add({
+          productId: item.product_id,
+          vendorId: order.vendor_id,
+          vendorSlug: order.vendors.slug,
+          vendorName: order.vendors.business_name,
+          name: item.name_snapshot,
+          priceCents: item.unit_price_cents,
+        });
+      }
+    }
+    router.push("/cart");
+  }
+
+  if (error && !data) return <div className="customer-app cm-order-detail-page"><CustomerHeader backHref="/orders" backLabel="Orders" /><main className="cm-page"><p className="cm-form-error" role="alert">{error}</p></main></div>;
   if (!data) return <div className="customer-app cm-order-detail-page"><CustomerHeader backHref="/orders" backLabel="Orders" /><main className="cm-page"><div className="cm-order-skeleton" /></main></div>;
+
   const order = data.order;
+  const step = currentStep(order);
   const active = ["pending_payment", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"].includes(order.status);
-  const pinTitle = order.fulfilment === "collection" ? "Show this collection code to the vendor" : "Give this code to your rider only when your food arrives";
+  const terminal = ["delivered", "collected", "cancelled"].includes(order.status);
+  const labels = [
+    "We sent your order to the shop.",
+    "The shop is preparing your food.",
+    order.fulfilment === "collection" ? "Your order is ready to collect." : "Your rider is heading to you.",
+    order.fulfilment === "collection" ? "Enjoy your meal!" : "Enjoy your meal!",
+  ];
+  const paymentLabel = data.group?.payment_method === "eft" ? "Instant EFT" : data.group?.payment_method === "cash" ? "Cash at the shop" : data.group?.payment_method ?? "Card";
+  const subtotal = order.subtotal_cents;
+  const serviceFee = data.group?.service_fee_cents ?? 0;
+  const total = subtotal - order.discount_cents + order.delivery_fee_cents + serviceFee;
+
   return <div className="customer-app cm-order-detail-page">
     <CustomerHeader backHref="/orders" backLabel="Your orders" />
     <main className="cm-page">
-      <section className="cm-order-hero"><p>ORDER #{order.number}</p><h1>{order.status === "out_for_delivery" ? "On the way" : order.status.replaceAll("_", " ")}</h1><span>{order.vendors?.business_name}</span></section>
-      {["ready", "picked_up", "out_for_delivery"].includes(order.status) && data.pin && <section className="cm-dropoff-pin"><p>{pinTitle}</p><strong>{data.pin.slice(0, 3)} {data.pin.slice(3)}</strong></section>}
+      <div className="cm-order-detail-heading">
+        <div><h1>{order.vendors?.business_name ?? "Your order"}</h1><small>Order #{order.number} · {new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(order.created_at))}</small></div>
+        <strong>{zar(order.total_cents)}</strong>
+      </div>
+      <section className={`cm-order-hero ${order.status === "cancelled" ? "is-cancelled" : ""}`}>
+        <p>ORDER #{order.number}</p><h2>{statusTitle(order)}</h2>
+        {order.status === "preparing" && order.ready_eta && <span>Ready around {new Intl.DateTimeFormat("en-ZA", { hour: "2-digit", minute: "2-digit" }).format(new Date(order.ready_eta))}</span>}
+      </section>
+      {order.status !== "cancelled" && <section className="cm-order-section cm-order-tracking">
+        <div className="cm-order-progress" aria-label={`Order progress: ${statusTitle(order)}`}>{STEPS.map((label, index) => <i key={label} className={index <= step ? "is-done" : ""} />)}</div>
+        <div className="cm-order-timeline">{STEPS.map((label, index) => <div key={label} className={index < step || order.status === "delivered" || order.status === "collected" ? "is-done" : index === step ? "is-current" : ""}>
+          <i aria-hidden>{index < step || order.status === "delivered" || order.status === "collected" ? "✓" : ""}</i>
+          <span>{label}{index === step && active && <small>{labels[index]}</small>}</span>
+        </div>)}</div>
+      </section>}
+      {["ready", "picked_up", "out_for_delivery"].includes(order.status) && data.pin && <section className="cm-dropoff-pin"><p>{order.fulfilment === "collection" ? "SHOW THIS COLLECTION CODE TO THE SHOP" : "DROP-OFF PIN"}</p><strong>{data.pin.slice(0, 3)} {data.pin.slice(3)}</strong><small>{order.fulfilment === "collection" ? "Show this code when you collect your order." : "Give this code to your rider only when your food arrives."}</small></section>}
       {order.fulfilment === "collection" && data.collectionLocation?.landmark_note && <p className="cm-order-note">Pickup: {data.collectionLocation.landmark_note}</p>}
-      <section className="cm-order-section"><h2>Your items</h2>{order.order_items.map((item, index) => <div key={`${item.name_snapshot}-${index}`} className="cm-order-line"><span>{item.quantity} × {item.name_snapshot}</span><strong>{zar(item.line_total_cents)}</strong></div>)}</section>
+
       <section className="cm-order-section">
-        <h2>Payment summary</h2>
-        <div className="cm-summary-row"><span>Items</span><strong>{zar(order.subtotal_cents - order.discount_cents)}</strong></div>
+        <h2>Your items</h2>
+        {order.order_items.map((item, index) => <div key={`${item.name_snapshot}-${index}`} className="cm-order-line">
+          <span><b>{item.quantity} × {item.name_snapshot}</b><small>{zar(item.unit_price_cents)} each</small></span><strong>{zar(item.line_total_cents)}</strong>
+        </div>)}
+      </section>
+      <section className="cm-order-section">
+        <h2>Receipt</h2>
+        <div className="cm-summary-row"><span>Subtotal</span><strong>{zar(subtotal)}</strong></div>
         {order.discount_cents > 0 && <div className="cm-summary-row cm-summary-row--saving"><span>Promotions</span><strong>−{zar(order.discount_cents)}</strong></div>}
-        <div className="cm-summary-row"><span>Delivery</span><strong>{zar(order.delivery_fee_cents)}</strong></div>
-        <div className="cm-summary-row"><span>Service</span><strong>{zar(data.group?.service_fee_cents ?? 0)}</strong></div>
-        <div className="cm-summary-row cm-summary-total"><span>Total</span><strong>{zar(order.subtotal_cents - order.discount_cents + order.delivery_fee_cents + (data.group?.service_fee_cents ?? 0))}</strong></div>
-        <p className="cm-order-payment">Payment: {data.group?.payment_method === "eft" ? "Instant EFT" : data.group?.payment_method} · {data.group?.payment_status}</p>
+        <div className="cm-summary-row"><span>Delivery fee</span><strong>{order.delivery_fee_cents ? zar(order.delivery_fee_cents) : "Free"}</strong></div>
+        <div className="cm-summary-row"><span>Service fee</span><strong>{zar(serviceFee)}</strong></div>
+        <div className="cm-summary-row cm-summary-total"><span>Total</span><strong>{zar(total)}</strong></div>
+      </section>
+      <section className="cm-order-section">
+        <h2>Order details</h2>
+        <dl className="cm-order-details">
+          {order.fulfilment === "delivery" && <><div><dt>Delivery address</dt><dd>{order.delivery_landmark || "Address saved with this order"}</dd></div>{order.delivery_note && <div><dt>Note for the driver</dt><dd>{order.delivery_note}</dd></div>}</>}
+          <div><dt>Fulfilment</dt><dd>{order.fulfilment === "collection" ? "Collection" : "Delivery"}</dd></div>
+          <div><dt>Payment</dt><dd>{paymentLabel} · {data.group?.payment_status ?? "pending"}</dd></div>
+          <div><dt>Order number</dt><dd>#{order.number}</dd></div>
+        </dl>
       </section>
       {order.cancel_reason && <p className="cm-cart-warning">{order.cancel_reason}</p>}
-      {active && ["pending_payment", "awaiting_vendor"].includes(order.status) && <button className="cm-button cm-button--secondary" disabled={busy} onClick={cancel}>{busy ? "Cancelling…" : "Cancel order"}</button>}
       {error && <p className="cm-form-error" role="alert">{error}</p>}
+      {active && ["pending_payment", "awaiting_vendor"].includes(order.status) && <button className="cm-button cm-button--secondary w-full" disabled={busy} onClick={() => void cancel()}>{busy ? "Cancelling…" : "Cancel order"}</button>}
+      {terminal && order.status !== "cancelled" && <button className="cm-button w-full cm-order-reorder" onClick={reorder}>Reorder</button>}
+      <a className="cm-button cm-button--secondary w-full cm-order-help" href={`mailto:support@freshamade.app?subject=${encodeURIComponent(`Help with Freshamade order #${order.number}`)}`}>Get help with this order</a>
       <PushSubscribe />
-      <Link href="/orders" className="cm-button cm-order-return">All my orders</Link>
+      <Link href="/orders" className="cm-link-button cm-order-return">All my orders</Link>
     </main>
   </div>;
 }

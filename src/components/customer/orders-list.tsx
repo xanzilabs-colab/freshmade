@@ -2,44 +2,124 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { zar } from "@/lib/money";
+import { useCart } from "./cart-store";
 import { CustomerHeader } from "./customer-header";
 
-type Order = { id: string; number: number; status: string; fulfilment: string; total_cents: number; vendors?: { business_name: string } | null };
+type Order = {
+  id: string;
+  number: number;
+  status: string;
+  fulfilment: string;
+  total_cents: number;
+  created_at: string;
+  ready_eta: string | null;
+  vendor_id: string;
+  vendors?: { business_name: string; slug: string } | null;
+  order_items: { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number }[];
+};
 
-function readableStatus(status: string) {
-  return status.replaceAll("_", " ");
+const STEPS = ["Order placed", "Being prepared", "On the way", "Delivered"];
+
+function stepFor(order: Order) {
+  if (order.status === "preparing") return 1;
+  if (order.status === "ready") return order.fulfilment === "collection" ? 1 : 2;
+  if (["picked_up", "out_for_delivery"].includes(order.status)) return 2;
+  if (["delivered", "collected"].includes(order.status)) return 3;
+  return 0;
+}
+
+function statusLabel(order: Order) {
+  if (order.status === "awaiting_vendor") return "Waiting for the shop to accept";
+  if (order.status === "pending_payment") return "Payment required";
+  if (order.status === "ready" && order.fulfilment === "collection") return "Ready for collection";
+  if (order.status === "collected") return "Collected";
+  if (order.status === "cancelled") return "Cancelled";
+  return STEPS[stepFor(order)];
+}
+
+function orderDate(value: string) {
+  return new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 }
 
 export function OrdersList() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const cart = useCart();
+  const router = useRouter();
 
   useEffect(() => {
-    fetch("/api/orders").then(async (response) => {
-      if (!response.ok) throw new Error("Could not load orders.");
-      const body = await response.json() as { orders: Order[] };
-      setOrders(body.orders);
-    }).catch(() => setOrders([])).finally(() => setLoaded(true));
+    let active = true;
+    fetch("/api/orders", { cache: "no-store" }).then(async (response) => {
+      const body = await response.json() as { orders?: Order[]; error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not load orders.");
+      if (active) setOrders(body.orders ?? []);
+    }).catch((reason: unknown) => {
+      if (active) setError(reason instanceof Error ? reason.message : "Could not load orders.");
+    }).finally(() => {
+      if (active) setLoaded(true);
+    });
+    return () => { active = false; };
   }, []);
+
+  function reorder(order: Order) {
+    const slug = order.vendors?.slug;
+    if (!slug || !order.order_items.length) {
+      setMessage("This order can’t be added again. Browse the shop to check its current menu.");
+      return;
+    }
+    cart.clear();
+    for (const item of order.order_items) {
+      for (let count = 0; count < item.quantity; count += 1) {
+        cart.add({
+          productId: item.product_id,
+          vendorId: order.vendor_id,
+          vendorSlug: slug,
+          vendorName: order.vendors?.business_name ?? "Local shop",
+          name: item.name_snapshot,
+          priceCents: item.unit_price_cents,
+        });
+      }
+    }
+    router.push("/cart");
+  }
 
   return <div className="customer-app cm-orders-page">
     <CustomerHeader />
     <main className="cm-page">
-      <div className="cm-page-heading"><p className="cm-eyebrow">YOUR FRESHMADE ACTIVITY</p><h1>Your orders</h1></div>
-      {!loaded ? <div className="cm-order-skeleton" aria-label="Loading orders" /> : orders.length ? <div className="cm-orders-list">{orders.map((order) => (
-        <Link key={order.id} href={`/orders/${order.id}`} className="cm-order-card">
-          <span className="cm-order-icon" aria-hidden>▤</span>
-          <span className="cm-order-copy">
-            <strong>{order.vendors?.business_name ?? "Local shop"} · #{order.number}</strong>
-            <span>{readableStatus(order.status)} · {order.fulfilment}</span>
-          </span>
-          <strong className="cm-order-total">{zar(order.total_cents)}</strong>
-          <span className="cm-order-chevron" aria-hidden>›</span>
-        </Link>
-      ))}</div> : <section className="cm-empty-state">
+      <div className="cm-page-heading"><h1>Your orders</h1></div>
+      {message && <p className="cm-form-error" role="status">{message}</p>}
+      {error ? <section className="cm-empty-state" role="alert"><h2>We couldn’t load your orders</h2><p>{error}</p><button className="cm-button" type="button" onClick={() => window.location.reload()}>Try again</button></section>
+        : !loaded ? <div className="cm-order-skeleton" aria-label="Loading orders" /> : orders.length ? <div className="cm-orders-list">
+        {orders.map((order) => {
+          const currentStep = stepFor(order);
+          const items = order.order_items.map((item) => `${item.quantity} × ${item.name_snapshot}`).join(", ");
+          return <article key={order.id} className="cm-order-card">
+            <Link href={`/orders/${order.id}`} className="cm-order-main">
+              <span className="cm-order-heading">
+                <span><strong>{order.vendors?.business_name ?? "Local shop"}</strong><small>Order #{order.number} · {orderDate(order.created_at)}</small></span>
+                <span className="cm-order-card-total">{zar(order.total_cents)} <span aria-hidden>›</span></span>
+              </span>
+              <p className="cm-order-items">{items || "Order details"}</p>
+              {order.status !== "cancelled" && <span className="cm-order-progress" aria-label={`Order progress: ${statusLabel(order)}`}>
+                {STEPS.map((step, index) => <i key={step} className={index <= currentStep ? "is-done" : ""} />)}
+              </span>}
+              <span className={`cm-order-status ${order.status === "cancelled" ? "is-cancelled" : ""}`}>{statusLabel(order)}
+                {order.status === "preparing" && order.ready_eta && <small> · Ready around {new Intl.DateTimeFormat("en-ZA", { hour: "2-digit", minute: "2-digit" }).format(new Date(order.ready_eta))}</small>}
+              </span>
+            </Link>
+            {order.status !== "cancelled" && <div className="cm-order-actions">
+              <button type="button" className="cm-button cm-button--secondary cm-button--small" onClick={() => reorder(order)}>Reorder</button>
+              <Link className="cm-link-button" href={`/orders/${order.id}`}>Order details</Link>
+            </div>}
+          </article>;
+        })}
+      </div> : <section className="cm-empty-state">
         <span className="cm-empty-icon" aria-hidden>🧾</span><h2>No orders yet</h2>
-        <p>Your local food orders will show up here.</p>
+        <p>When you order from a local shop, it will show up here.</p>
         <Link className="cm-button" href="/order">Browse local food</Link>
       </section>}
     </main>

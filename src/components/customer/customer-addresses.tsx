@@ -13,6 +13,7 @@ type Address = {
   note: string | null;
   is_default: boolean;
 };
+type AddressSuggestion = { label: string; lat: number; lng: number };
 
 export function CustomerAddresses() {
   const [addresses, setAddresses] = useState<Address[]>([]);
@@ -21,6 +22,8 @@ export function CustomerAddresses() {
   const [landmark, setLandmark] = useState("");
   const [note, setNote] = useState("");
   const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
+  const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
+  const [searching, setSearching] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -64,6 +67,7 @@ export function CustomerAddresses() {
     setLandmark("");
     setNote("");
     setPoint(null);
+    setSuggestions([]);
   }
 
   function startEditing(address: Address) {
@@ -89,6 +93,44 @@ export function CustomerAddresses() {
       () => setError("Could not read your location. Allow location access and try again."),
       { enableHighAccuracy: true, timeout: 15_000 },
     );
+  }
+
+  async function searchAddress() {
+    const query = landmark.trim();
+    if (query.length < 4) {
+      setError("Enter at least four characters to search for an address.");
+      return;
+    }
+    setSearching(true);
+    setError("");
+    try {
+      const params = new URLSearchParams({
+        format: "jsonv2",
+        limit: "5",
+        countrycodes: "za",
+        "accept-language": "en",
+        q: query,
+      });
+      const response = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`);
+      if (!response.ok) throw new Error("Address search is temporarily unavailable.");
+      const results = await response.json() as Array<{ display_name?: string; lat?: string; lon?: string }>;
+      const matches = results.flatMap((result) => {
+        const lat = Number(result.lat);
+        const lng = Number(result.lon);
+        if (!result.display_name || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
+        return [{
+          label: result.display_name.split(",").map((part) => part.trim()).filter((part) => part !== "South Africa").slice(0, 4).join(", "),
+          lat,
+          lng,
+        }];
+      });
+      setSuggestions(matches);
+      if (!matches.length) setError("No matching address found. Try a street, area, or nearby landmark.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not search for that address.");
+    } finally {
+      setSearching(false);
+    }
   }
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
@@ -202,7 +244,17 @@ export function CustomerAddresses() {
       <form className="cm-settings-card cm-address-form" onSubmit={(event) => void save(event)}>
         <h2>{editingAddress ? "Edit address" : "Add an address"}</h2>
         <label className="cm-form-field">Address label<input className="cm-input" required maxLength={40} value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Home, work..." /></label>
-        <label className="cm-form-field">Street / area or landmark<input className="cm-input" required minLength={2} maxLength={200} value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="Street, township, nearby landmark" /></label>
+        <label className="cm-form-field">Street / area or landmark<input className="cm-input" required minLength={2} maxLength={200} value={landmark} onChange={(event) => { setLandmark(event.target.value); setPoint(null); setSuggestions([]); }} placeholder="Street, township, nearby landmark" autoComplete="street-address" /></label>
+        <p className="cm-address-search-consent">Searching shares this address text with OpenStreetMap.</p>
+        <button className="cm-button cm-button--secondary cm-button--small cm-address-search" type="button" disabled={searching} onClick={() => void searchAddress()}>{searching ? "Searching..." : "Search address"}</button>
+        {suggestions.length > 0 && <div className="cm-address-suggestions" aria-label="Address search results">
+          {suggestions.map((suggestion, index) => <button key={`${suggestion.lat}-${suggestion.lng}-${index}`} type="button" onClick={() => {
+            setLandmark(suggestion.label);
+            setPoint({ lat: suggestion.lat, lng: suggestion.lng });
+            setSuggestions([]);
+            setError("");
+          }}><AddressLocationIcon /><span>{suggestion.label}</span></button>)}
+        </div>}
         <label className="cm-form-field">Delivery note <span>Optional</span><textarea className="cm-input" maxLength={500} rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Gate, directions, or other delivery details" /></label>
         <div className="cm-address-location">
           <div><strong>Map location</strong><p>{point ? "Coordinates saved for delivery distance." : "Required to calculate delivery distance."}</p></div>
@@ -237,4 +289,8 @@ export function CustomerAddresses() {
       </section>
     </main>
   </div>;
+}
+
+function AddressLocationIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
 }

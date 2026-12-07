@@ -6,7 +6,7 @@ export async function GET() {
   try {
     const user = await requireCustomer();
     const { data, error } = await supabaseAdmin().from("orders")
-      .select("id,number,status,fulfilment,total_cents,created_at,ready_eta,vendors(business_name)")
+      .select("id,number,status,fulfilment,total_cents,created_at,ready_eta,vendor_id,vendors(business_name,slug),order_items(product_id,name_snapshot,quantity,unit_price_cents)")
       .eq("customer_id", user.id).order("created_at", { ascending: false }).limit(50);
     if (error) throw error;
     return Response.json({ orders: data ?? [] });

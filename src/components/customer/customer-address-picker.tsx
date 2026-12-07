@@ -241,10 +241,10 @@ export function CustomerAddressPicker() {
           <button className="cm-button cm-address-save" type="submit" disabled={saving || !point}>{saving ? "Saving..." : "Save address"}</button>
           <button className="cm-link-button" type="button" onClick={() => { setFormOpen(false); setError(""); }}>Back to saved addresses</button>
         </form> : <>
-          {selected?.label === "Current location" && <AddressRow label="Current location" detail="Device location" selected onClick={() => setOpen(false)} />}
-          <button className="cm-address-row" type="button" disabled={locationBusy} onClick={useCurrentLocation}>
+          <button className={`cm-address-row ${selected?.label === "Current location" ? "is-selected" : ""}`} type="button" disabled={locationBusy} onClick={useCurrentLocation}>
             <span className="cm-address-row-icon"><AddressPinIcon /></span>
-            <span className="cm-address-row-copy"><strong>Use my current location</strong><small>{locationBusy ? "Finding you..." : "Find me automatically"}</small></span>
+            <span className="cm-address-row-copy"><strong>{selected?.label === "Current location" ? "Current location" : "Use my current location"}</strong><small>{locationBusy ? "Finding you..." : selected?.label === "Current location" ? "Selected for delivery" : "Find me automatically"}</small></span>
+            {selected?.label === "Current location" && <span className="cm-address-row-check" aria-label="Selected">✓</span>}
           </button>
           {loading ? <p className="cm-address-loading">Loading saved addresses...</p> : addresses.map((address) => {
             const isSelected = selected !== null && Math.abs(selected.lat - address.lat) < 0.00001 && Math.abs(selected.lng - address.lng) < 0.00001;

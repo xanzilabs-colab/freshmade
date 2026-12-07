@@ -17,10 +17,78 @@ export function CheckoutForm() {
   const [note, setNote] = useState("");
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState("");
+  const [quoteError, setQuoteError] = useState("");
+  const [quote, setQuote] = useState<{ subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number } | null>(null);
+  const [location, setLocation] = useState<{ lat: number; lng: number; label?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [cashAllowed, setCashAllowed] = useState(false);
   const paymentOptions: ("card" | "eft" | "cash")[] = fulfilment === "collection" ? ["card", "eft", "cash"] : ["card", "eft"];
   const subtotalCents = cart.lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0);
+
+  useEffect(() => {
+    function readLocation() {
+      try {
+        const saved = JSON.parse(localStorage.getItem("freshamade-location") ?? "null") as { lat?: number; lng?: number; label?: string } | null;
+        if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lng)) {
+          setLocation({ lat: saved.lat as number, lng: saved.lng as number, label: saved.label });
+        } else setLocation(null);
+      } catch {
+        setLocation(null);
+      }
+    }
+    const onLocationUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ lat: number; lng: number; label?: string }>).detail;
+      if (Number.isFinite(detail?.lat) && Number.isFinite(detail?.lng)) {
+        setLocation({ lat: detail.lat, lng: detail.lng, label: detail.label });
+      } else readLocation();
+    };
+    readLocation();
+    window.addEventListener("freshmade:location-updated", onLocationUpdated);
+    return () => window.removeEventListener("freshmade:location-updated", onLocationUpdated);
+  }, []);
+
+  useEffect(() => {
+    if (!cart.lines.length || (fulfilment === "delivery" && !location)) {
+      setQuote(null);
+      setQuoteError(fulfilment === "delivery" && cart.lines.length ? "Choose a saved delivery address to check delivery fees." : "");
+      return;
+    }
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void fetch("/api/cart/quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lines: cart.lines.map(({ productId, qty }) => ({ productId, qty })),
+          fulfilment,
+          ...(location ? { lat: location.lat, lng: location.lng } : {}),
+          ...(fulfilment === "collection" && contactPhone.trim() ? { phone: contactPhone } : {}),
+        }),
+      }).then(async (response) => {
+        const result = await response.json() as { subtotalCents?: number; discountCents?: number; deliveryFeeCents?: number; serviceFeeCents?: number; totalCents?: number; error?: string };
+        if (!response.ok) throw new Error(result.error ?? "Could not confirm your order total.");
+        if (active) {
+          setQuote({
+            subtotalCents: result.subtotalCents ?? subtotalCents,
+            discountCents: result.discountCents ?? 0,
+            deliveryFeeCents: result.deliveryFeeCents ?? 0,
+            serviceFeeCents: result.serviceFeeCents ?? 0,
+            totalCents: result.totalCents ?? subtotalCents,
+          });
+          setQuoteError("");
+        }
+      }).catch((reason: unknown) => {
+        if (active) {
+          setQuote(null);
+          setQuoteError(reason instanceof Error ? reason.message : "Could not confirm your order total.");
+        }
+      });
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [cart.lines, contactPhone, fulfilment, location, subtotalCents]);
 
   useEffect(() => {
     if (fulfilment !== "collection" || !contactPhone.trim() || !cart.lines.length) {
@@ -54,9 +122,9 @@ export function CheckoutForm() {
       let coords: { lat: number; lng: number } | undefined;
       if (fulfilment === "delivery") {
         try {
-          const saved = localStorage.getItem("freshamade-location");
-          const location = saved ? JSON.parse(saved) as { lat?: number; lng?: number } : null;
-          if (location && Number.isFinite(location.lat) && Number.isFinite(location.lng)) coords = { lat: location.lat!, lng: location.lng! };
+        const saved = localStorage.getItem("freshamade-location");
+        const savedLocation = saved ? JSON.parse(saved) as { lat?: number; lng?: number } : null;
+        if (savedLocation && Number.isFinite(savedLocation.lat) && Number.isFinite(savedLocation.lng)) coords = { lat: savedLocation.lat!, lng: savedLocation.lng! };
         } catch { /* Fall back to the browser location picker. */ }
         if (!coords) {
           coords = await new Promise((resolve, reject) => {
@@ -99,7 +167,17 @@ export function CheckoutForm() {
         <div className="cm-checkout-fields">
       <fieldset className="cm-checkout-section"><legend>How would you like your order?</legend><div className="cm-choice-grid">{(["delivery", "collection"] as const).map((value) => <button type="button" key={value} aria-pressed={fulfilment === value} onClick={() => { setFulfilment(value); if (value === "delivery" && paymentMethod === "cash") setPaymentMethod("card"); }} className={`cm-choice ${fulfilment === value ? "is-selected" : ""}`}><span className="cm-choice-icon" aria-hidden>{value === "delivery" ? "⌖" : "⌂"}</span><span>{value === "delivery" ? "Delivery" : "Collection"}</span></button>)}</div></fieldset>
       <fieldset className="cm-checkout-section"><legend>Your details</legend><label className="cm-form-field">Name<input required minLength={2} maxLength={60} className="cm-input" value={contactName} onChange={(event) => setContactName(event.target.value)} autoComplete="name" placeholder="Your full name" /></label><label className="cm-form-field">WhatsApp number<input required className="cm-input" value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} placeholder="082 123 4567" inputMode="tel" autoComplete="tel" /></label></fieldset>
-      {fulfilment === "delivery" && <fieldset className="cm-checkout-section"><legend>Delivery address</legend><p className="cm-checkout-hint">Your current location is used to calculate delivery distance.</p><label className="cm-form-field">Gate, landmark or directions<input required maxLength={200} className="cm-input" value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="e.g. Blue gate opposite the clinic" /></label><label className="cm-form-field">Extra note <span>Optional</span><textarea className="cm-input" value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} rows={2} /></label></fieldset>}
+      {fulfilment === "delivery" && <fieldset className="cm-checkout-section"><legend>Delivery details</legend>
+        <button type="button" className="cm-checkout-address" onClick={() => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"))}>
+          <span className="cm-checkout-address-icon" aria-hidden>⌖</span>
+          <span><strong>{location?.label || "Choose a delivery address"}</strong><small>{location ? "Saved location for delivery fees" : "Choose or search for your address"}</small></span>
+          <span className="cm-checkout-address-change">Change</span>
+        </button>
+        <p className="cm-checkout-hint">Searching for an address lets us calculate your delivery fee and route.</p>
+        <label className="cm-form-field">Gate, landmark or directions<input required maxLength={200} className="cm-input" value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="e.g. Blue gate opposite the clinic" /></label>
+        <label className="cm-form-field">Note for the driver <span>Optional</span><textarea className="cm-input" value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} rows={2} placeholder="Gate colour, call on arrival…" /></label>
+      </fieldset>}
+      <fieldset className="cm-checkout-section"><legend>Delivery time</legend><div className="cm-checkout-standard"><strong>Standard</strong><span>Timing is confirmed by the shop after your order is accepted.</span></div></fieldset>
       <fieldset className="cm-checkout-section"><legend>Payment</legend><div className="cm-payment-grid">{paymentOptions.map((value) => {
         const disabled = value === "cash" && !cashAllowed;
         return <button type="button" key={value} disabled={disabled} aria-pressed={paymentMethod === value} onClick={() => setPaymentMethod(value)} className={`cm-payment-option ${paymentMethod === value ? "is-selected" : ""}`}>{value === "eft" ? "Instant EFT" : value === "cash" ? "Cash at the vendor" : "Card"}{value === "cash" && <span>{cashAllowed ? "Pay when you collect. Bring your code." : "Cash unlocks after 2 completed orders and WhatsApp verification."}</span>}</button>;
@@ -109,13 +187,21 @@ export function CheckoutForm() {
           <h2>Order summary</h2>
           <p className="cm-summary-shop">{cart.lines[0]?.vendorName}</p>
           {cart.lines.map((line) => <div key={line.productId} className="cm-summary-row"><span>{line.qty} × {line.name}</span><strong>{zar(line.qty * line.priceCents)}</strong></div>)}
-          <div className="cm-summary-row cm-summary-total"><span>Items subtotal</span><strong>{zar(subtotalCents)}</strong></div>
-          <p className="cm-summary-note">Delivery and service fees are confirmed when your order is placed.</p>
+          <div className="cm-summary-row"><span>Subtotal</span><strong>{zar(quote?.subtotalCents ?? subtotalCents)}</strong></div>
+          {quote && <>
+            {quote.discountCents > 0 && <div className="cm-summary-row cm-summary-row--saving"><span>Promotions</span><strong>−{zar(quote.discountCents)}</strong></div>}
+            <div className="cm-summary-row"><span>Delivery fee</span><strong>{quote.deliveryFeeCents ? zar(quote.deliveryFeeCents) : "Free"}</strong></div>
+            <div className="cm-summary-row"><span>Service fee</span><strong>{zar(quote.serviceFeeCents)}</strong></div>
+            <div className="cm-summary-row cm-summary-total"><span>Total</span><strong>{zar(quote.totalCents)}</strong></div>
+          </>}
+          {quoteError && <p className="cm-cart-warning" role="status">{quoteError}</p>}
+          {!quoteError && !quote && <p className="cm-summary-note">Checking prices, stock and delivery fees…</p>}
           <label className="cm-consent"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and consent to using my details to fulfil this order.</span></label>
           {error && <p role="alert" className="cm-form-error">{error}</p>}
-          <button disabled={busy || !consent} className="cm-button cm-checkout-button">{busy ? "Placing your order…" : "Place order"} <span aria-hidden>→</span></button>
+          <button disabled={busy || !consent} className="cm-button cm-checkout-button cm-checkout-desktop-submit">{busy ? "Placing your order…" : "Place order"} <span aria-hidden>→</span></button>
         </aside>
       </div>
+      <div className="cm-checkout-mobile-bar"><button type="submit" className="cm-button" disabled={busy || !consent}><span>{busy ? "Placing order…" : "Place order"}</span><strong>{quote ? zar(quote.totalCents) : "Price at checkout"}</strong></button></div>
     </form>
   );
 }

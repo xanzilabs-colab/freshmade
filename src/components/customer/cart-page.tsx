@@ -16,7 +16,14 @@ export function CartPage() {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState("");
   const [quoting, setQuoting] = useState(false);
+  const [locationRevision, setLocationRevision] = useState(0);
   const subtotal = lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0);
+
+  useEffect(() => {
+    const onLocationUpdated = () => setLocationRevision((revision) => revision + 1);
+    window.addEventListener("freshmade:location-updated", onLocationUpdated);
+    return () => window.removeEventListener("freshmade:location-updated", onLocationUpdated);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -61,51 +68,55 @@ export function CartPage() {
     setQuoting(false);
     setQuoteError("Choose a saved address to confirm your delivery fees.");
     return () => { active = false; };
-  }, [lines]);
+  }, [lines, locationRevision]);
 
+  const vendors = [...new Set(lines.map((line) => line.vendorName))];
   return <div className="customer-app cm-cart-page">
     <CustomerHeader backHref="/order" backLabel="Keep shopping" />
     <main className="cm-page">
-      <div className="cm-page-heading"><p className="cm-eyebrow">YOUR ORDER</p><h1>Your cart</h1></div>
+      <div className="cm-page-heading"><h1>Cart</h1></div>
       {!lines.length ? <section className="cm-empty-state">
         <span className="cm-empty-icon" aria-hidden>🛍️</span><h2>Your cart is waiting</h2>
         <p>Add something delicious from a local shop.</p>
         <Link className="cm-button" href="/order">Browse local food</Link>
-      </section> : <div className="cm-cart-layout">
-        <section className="cm-cart-items" aria-label="Items in your cart">
-          {new Set(lines.map((line) => line.vendorId)).size > 1 && <p className="cm-cart-warning">Your order includes more than one shop. Delivery fees may include an extra stop.</p>}
+      </section> : <section className="cm-cart-panel" aria-label="Your cart">
+        <header className="cm-cart-heading">
+          <div><small>Your order from</small><h2>{vendors.length === 1 ? vendors[0] : `${vendors.length} local shops`}</h2></div>
+          {vendors.length > 1 && <p className="cm-cart-warning">Delivery fees may include an extra stop.</p>}
+        </header>
+        <div className="cm-cart-items">
           {lines.map((line) => <article key={line.productId} className="cm-cart-line">
             <div className="cm-cart-thumb">
               {line.image ? <Image src={line.image} alt="" fill sizes="76px" unoptimized /> : <span aria-hidden>🍲</span>}
             </div>
             <div className="cm-cart-line-copy">
-              <span className="cm-cart-vendor">{line.vendorName}</span><h2>{line.name}</h2>
+              {vendors.length > 1 && <span className="cm-cart-vendor">{line.vendorName}</span>}<h2>{line.name}</h2>
               <span className="cm-cart-unit">{zar(line.priceCents)} each</span>
+              <strong className="cm-cart-line-total">{zar(line.qty * line.priceCents)}</strong>
             </div>
             <div className="cm-quantity">
               <button type="button" onClick={() => setQty(line.productId, line.qty - 1)} aria-label={`Remove one ${line.name}`}>−</button>
               <span>{line.qty}</span>
-              <button type="button" onClick={() => setQty(line.productId, line.qty + 1)} aria-label={`Add one ${line.name}`}>+</button>
+              <button type="button" disabled={line.qty >= 50} onClick={() => setQty(line.productId, line.qty + 1)} aria-label={`Add one ${line.name}`}>+</button>
             </div>
           </article>)}
           <Link className="cm-continue-shopping" href="/order"><span aria-hidden>＋</span> Add more local food</Link>
-        </section>
-        <section className="cm-summary-card">
-          <h2>Order summary</h2>
+        </div>
+        <div className="cm-cart-offers"><strong>Promotions</strong><span>Eligible shop offers are applied automatically.</span></div>
+        <div className="cm-cart-summary">
           <div className="cm-summary-row"><span>Subtotal</span><strong>{zar(quote?.subtotalCents ?? subtotal)}</strong></div>
           {quote && <>
-            <div className="cm-summary-row cm-summary-row--saving"><span>Promotions</span><strong>−{zar(quote.discountCents)}</strong></div>
-            <div className="cm-summary-row"><span>Delivery</span><strong>{zar(quote.deliveryFeeCents)}</strong></div>
-            <p className="cm-map-attribution">Driving distance by <a href="https://project-osrm.org/" target="_blank" rel="noreferrer">OSRM</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a></p>
+            {quote.discountCents > 0 && <div className="cm-summary-row cm-summary-row--saving"><span>Promotions</span><strong>−{zar(quote.discountCents)}</strong></div>}
+            <div className="cm-summary-row"><span>Delivery fee</span><strong>{quote.deliveryFeeCents ? zar(quote.deliveryFeeCents) : "Free"}</strong></div>
             <div className="cm-summary-row"><span>Service fee</span><strong>{zar(quote.serviceFeeCents)}</strong></div>
             <div className="cm-summary-row cm-summary-total"><span>Total</span><strong>{zar(quote.totalCents)}</strong></div>
           </>}
-          {quoting && <p className="cm-summary-note">Checking prices, stock and delivery fees…</p>}
-          {quoteError && <p role="status" className="cm-cart-warning">{quoteError} <Link className="cm-link-button" href="/account/addresses">Add or choose an address</Link></p>}
-          <p className="cm-summary-note">Prices and stock are confirmed again when you pay.</p>
-          <button className="cm-button cm-checkout-button" onClick={() => router.push("/checkout")}>Continue to checkout <span aria-hidden>→</span></button>
-        </section>
-      </div>}
+          {quoting && <p className="cm-summary-note" role="status">Checking prices, stock and delivery fees…</p>}
+          {quoteError && <p role="alert" className="cm-cart-warning">{quoteError} <Link className="cm-link-button" href="/account/addresses">Add or choose an address</Link></p>}
+          <p className="cm-summary-note">Prices and stock are confirmed again at checkout.</p>
+          <button className="cm-button cm-checkout-button" onClick={() => router.push("/checkout")}>Go to checkout <span aria-hidden>→</span></button>
+        </div>
+      </section>}
     </main>
   </div>;
 }

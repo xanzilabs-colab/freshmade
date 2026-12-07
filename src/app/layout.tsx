@@ -5,13 +5,13 @@ import "leaflet/dist/leaflet.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "FreshMade | Good food, made close to home",
+  title: "Freshamade – Order from local cooks, bakers and growers",
   description: "Discover local cooks, bakers, and growers around Lebowakgomo. Order for delivery or collection.",
   manifest: "/manifest.webmanifest",
   applicationName: "FreshMade",
 };
 
-export const viewport: Viewport = { themeColor: "#14532D" };
+export const viewport: Viewport = { themeColor: "#fbfaf5" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="en" data-scroll-behavior="smooth"><body><CartProvider>{children}<CustomerChrome /></CartProvider></body></html>;
