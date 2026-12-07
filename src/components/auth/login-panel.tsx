@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { startGoogleAuth } from "@/lib/supabase/google";
 
 export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin"; title: string }) {
   const isAdmin = role === "admin";
@@ -22,6 +23,24 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
   const [error, setError] = useState("");
   const [signupNotice, setSignupNotice] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("oauth")) {
+      setError("Google sign-in could not be completed. Check your Google account and try again.");
+    }
+  }, []);
+
+  async function google() {
+    if (isAdmin) return;
+    setBusy(true);
+    setError("");
+    try {
+      await startGoogleAuth(role);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Google sign-in could not be started.");
+      setBusy(false);
+    }
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -117,6 +136,12 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             <button type="button" role="tab" aria-selected={vendorMode === "sign_up"} onClick={() => changeVendorMode("sign_up")}>Create an account</button>
           </div>
         )}
+        {!isAdmin && <div className={isDriver ? "mt-5" : "mt-6"}>
+          <button type="button" disabled={busy} onClick={() => void google()} className={isDriver ? "driver-button w-full" : "btn btn-primary w-full"}>
+            {busy ? "Please wait…" : "Continue with Google"}
+          </button>
+          <p className={isDriver ? "mt-3 text-center text-xs text-[var(--muted)]" : "mt-3 text-center text-xs text-[var(--muted)]"}>OR USE YOUR EXISTING SIGN-IN</p>
+        </div>}
         <form className={isDriver ? "driver-login-form" : "mt-6 space-y-4"} onSubmit={submit}>
           {role === "vendor" ? <>
             {vendorMode === "sign_up" && <>

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { startGoogleAuth } from "@/lib/supabase/google";
 import { CustomerHeader } from "./customer-header";
 
 export function CustomerSignIn() {
@@ -12,6 +13,11 @@ export function CustomerSignIn() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("oauth")) {
+      setError("Google sign-in could not be completed. Check your Google account and try again.");
+    }
+  }, []);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -31,18 +37,25 @@ export function CustomerSignIn() {
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not continue."); }
     finally { setBusy(false); }
   }
-  async function google() {
+  async function google(linkCurrentAccount: boolean) {
     setBusy(true);
     setError("");
     try {
-      await ensureCustomerSession();
       const supabase = supabaseBrowser();
-      const { data } = await supabase.auth.getSession();
-      const options = { redirectTo: `${window.location.origin}/orders` };
-      const result = data.session?.user.is_anonymous
-        ? await supabase.auth.linkIdentity({ provider: "google", options })
-        : await supabase.auth.signInWithOAuth({ provider: "google", options });
-      if (result.error) throw result.error;
+      if (linkCurrentAccount) {
+        await ensureCustomerSession();
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        if (!data.session?.user.is_anonymous) throw new Error("This account is already linked. Use Google sign-in instead.");
+      } else {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        if (data.session?.user.is_anonymous) {
+          const { error: signOutError } = await supabase.auth.signOut();
+          if (signOutError) throw signOutError;
+        }
+      }
+      await startGoogleAuth("customer", linkCurrentAccount);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Google sign-in could not be started. Please try WhatsApp code sign-in.");
       setBusy(false);
@@ -53,7 +66,8 @@ export function CustomerSignIn() {
     <main className="cm-page cm-settings-page">
       <div className="cm-page-heading"><p className="cm-eyebrow">KEEP YOUR ORDERS</p><h1>Save your account</h1><p>Recover your order history when you change phones.</p></div>
       <section className="cm-settings-card cm-settings-form">
-        <button className="cm-button cm-button--secondary w-full" disabled={busy} onClick={() => void google()}>Continue with Google</button>
+        <button type="button" className="cm-button cm-button--secondary w-full" disabled={busy} onClick={() => void google(false)}>Continue with Google</button>
+        <button type="button" className="cm-button cm-button--secondary w-full" disabled={busy} onClick={() => void google(true)}>Link Google to this guest account</button>
         <div className="cm-settings-divider">OR WHATSAPP</div>
         <form className="cm-settings-form" onSubmit={(event) => void submit(event)}>
           <label className="cm-form-field">Verified WhatsApp number<input className="cm-input" required type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>

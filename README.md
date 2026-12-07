@@ -6,9 +6,9 @@ FreshMade is a Next.js marketplace for local vendors, customers, and delivery dr
 
 - Public landing page: `/`
 - Customer marketplace: `/order`, `/v/[slug]`, `/cart`, `/checkout`, `/orders`
-- Vendor app: `/vendor/login`, `/vendor/claim`, `/vendor`
-- Driver app: `/driver/login`, `/driver`, `/driver/active`, `/driver/map`
-- Admin app: `/admin/login`, `/admin`, `/admin/vendors`, `/admin/customers`, `/admin/orders`, `/admin/payouts`
+- Vendor app: `/vendor/login`, `/vendor/google-signup`, `/vendor/claim`, `/vendor`
+- Driver app: `/driver/login`, `/driver/apply`, `/driver`, `/driver/active`, `/driver/map`
+- Admin app: `/admin/login`, `/admin`, `/admin/vendors`, `/admin/drivers`, `/admin/customers`, `/admin/orders`, `/admin/payouts`
 - Zernio WhatsApp webhook: `/api/webhooks/whatsapp`
 
 In production, point the optional `VENDOR_APP_HOST`, `DRIVER_APP_HOST`, `ADMIN_APP_HOST`, and `ORDER_APP_HOST` hostnames at the same Next.js deployment. Middleware rewrites each portal hostname to its matching route group and the ordering hostname root to `/order`. The canonical customer app URL is `/order`; a separate ordering subdomain is optional and requires DNS/Vercel domain configuration. Local development uses `http://localhost:3000`.
@@ -18,13 +18,30 @@ In production, point the optional `VENDOR_APP_HOST`, `DRIVER_APP_HOST`, `ADMIN_A
 1. Use Node.js 20 or newer. Install packages with `npm ci`.
 2. Copy `.env.example` to `.env.local` and fill in the required Supabase and app values.
 3. Create a Supabase project. Apply the numbered SQL files in `supabase/migrations/` in order using the Supabase SQL editor. Enable the required database extensions as described in the migration comments. The cron job in `0007_cron.sql` is optional; add the named Vault secrets before applying it if scheduled cleanup is needed. Migrations `0015_customer_addresses.sql` and `0016_payment_failure.sql` are required for customer address management and mock payment failure handling.
-4. In Supabase **Authentication → Sign In / Providers**, enable **Allow anonymous sign-ins** for guest ordering. Configure Auth redirect URLs for local and production app URLs; enable Google if Google sign-in is wanted.
+4. In Supabase **Authentication → Sign In / Providers**, enable **Allow anonymous sign-ins** for guest ordering and configure Google as described below.
 5. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env.local`, then run `npm run seed:staff` to create the admin sign-in. Driver accounts are seeded too when their email and password values are set.
 6. Start the app using `npm run dev`, then open `http://localhost:3000`.
 
 Vendor submissions are reviewed manually in `/admin/vendors`; submitting does not approve a shop automatically. Approvals require the vendor's ID document, front-facing selfie, and proof of account. Admins can suspend or revoke an account with a recorded reason, and reinstate it later. The admin overview and vendor/customer lists use completed orders (`delivered` or `collected`) for completion and sales metrics; demo/sample vendor history is excluded. Sales/spend are item totals after discounts and exclude delivery and service fees. Vendor fee plans and ledger fee entries are displayed as recorded; this app does not automatically charge vendor fees.
 
 The app requires the Supabase URL, anon key, service-role key, `CRON_SECRET`, and `BANK_DETAILS_ENCRYPTION_KEY` for full operation. Never expose the service-role key or commit `.env.local`.
+
+## Google sign-in
+
+Google OAuth is handled by Supabase. In Google Cloud, add the Supabase callback URL as an **Authorized redirect URI**:
+
+`https://ydlwbvxpxjpehxvlslqp.supabase.co/auth/v1/callback`
+
+In Supabase **Authentication → Sign In / Providers → Google**, enable the provider and enter the Google OAuth client ID and client secret. In **Authentication → URL Configuration**, set the Site URL to the customer app origin and add these **Redirect URLs**:
+
+- `http://localhost:3000/auth/callback`
+- `https://itsfreshmade.vercel.app/auth/callback`
+- `https://vendor.freshamade.co.za/auth/callback`
+- `https://driver.freshamade.co.za/auth/callback`
+
+Add any other production/preview app origins that users will visit. The Google callback above is for Google Cloud; the app callback paths are the separate Supabase redirect allowlist. Keep the client secret in Supabase, not in browser code or committed files. `.env.local` is ignored, and Google credential JSON files are ignored as well.
+
+Customers can sign in or link Google to a guest account. New vendors must also verify a WhatsApp number and complete shop details before vendor access is created. Driver Google sign-ups submit a WhatsApp-verified application; an admin must approve it in `/admin/drivers` before driver access is provisioned. Apply `0030_google_auth.sql` before enabling driver applications.
 
 For browser push, generate a VAPID key pair with `npx web-push generate-vapid-keys` and set `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` in the local/deployment environment. Apply every migration, including `0014_notification_dedupe.sql`, before enabling notification dispatch.
 

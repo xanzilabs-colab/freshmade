@@ -1,0 +1,84 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+type Application = {
+  id: string;
+  full_name: string;
+  email: string;
+  phone_e164: string;
+  vehicle_type: "car" | "bike";
+  status: "pending" | "approved" | "rejected";
+  admin_note: string | null;
+  created_at: string;
+};
+
+const dateLabel = (value: string) => new Intl.DateTimeFormat("en-ZA", {
+  dateStyle: "medium",
+  timeStyle: "short",
+}).format(new Date(value));
+
+export function DriverApplications() {
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [note, setNote] = useState("");
+  const [busyId, setBusyId] = useState("");
+  const [error, setError] = useState("");
+
+  async function load() {
+    const response = await fetch("/api/admin/driver-applications", { cache: "no-store" });
+    const result = await response.json() as { applications?: Application[]; error?: string };
+    if (!response.ok) throw new Error(result.error ?? "Could not load driver applications.");
+    setApplications(result.applications ?? []);
+  }
+
+  useEffect(() => {
+    void load().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load driver applications."));
+  }, []);
+
+  async function review(application: Application, decision: "approve" | "reject") {
+    setBusyId(application.id);
+    setError("");
+    try {
+      const response = await fetch(`/api/admin/driver-applications/${application.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision, note }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not update this application.");
+      setNote("");
+      await load();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not update this application.");
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  return <section className="mt-6">
+    {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
+    {applications.length === 0
+      ? <article className="card p-6 text-[var(--text-2)]">No driver applications have been submitted.</article>
+      : <div className="grid gap-4">
+        {applications.map((application) => <article key={application.id} className="card p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold">{application.full_name}</h2>
+              <p className="text-sm text-[var(--text-2)]">{application.email} · {application.phone_e164}</p>
+            </div>
+            <span className="rounded-full bg-[var(--primary-50)] px-3 py-1 text-xs font-bold uppercase text-[var(--primary-800)]">{application.status}</span>
+          </div>
+          <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
+            <div><dt className="text-[var(--text-2)]">Vehicle</dt><dd className="font-semibold capitalize">{application.vehicle_type}</dd></div>
+            <div><dt className="text-[var(--text-2)]">Applied</dt><dd className="font-semibold">{dateLabel(application.created_at)}</dd></div>
+            {application.admin_note && <div className="sm:col-span-2"><dt className="text-[var(--text-2)]">Review note</dt><dd>{application.admin_note}</dd></div>}
+          </dl>
+          {application.status === "pending" && <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+            <input aria-label="Optional review note" className="field" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Optional review note" />
+            <button type="button" className="btn btn-primary" disabled={busyId === application.id} onClick={() => void review(application, "approve")}>{busyId === application.id ? "Saving…" : "Approve driver"}</button>
+            <button type="button" className="btn btn-light" disabled={busyId === application.id} onClick={() => void review(application, "reject")}>Reject</button>
+          </div>}
+        </article>)}
+      </div>}
+  </section>;
+}

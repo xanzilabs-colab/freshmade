@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDriverPortal } from "@/components/driver/driver-shell";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { GoogleIdentitySettings } from "@/components/auth/google-identity-settings";
 
 const vehicleLabels: Record<string, string> = { bike: "Bicycle", car: "Car" };
 
@@ -65,6 +66,7 @@ export default function DriverAccountPage() {
         </nav>
       </section>
 
+      <GoogleIdentitySettings app="driver" />
       {message && <p className="driver-account-message" role="alert">{message}</p>}
       <button className="driver-account-signout" type="button" disabled={signingOut} onClick={() => void signOut()}>
         <AccountMenuIcon name="signout" />{signingOut ? "Signing out…" : "Sign out"}

@@ -7,7 +7,7 @@ import { supabaseServer } from "./supabase/server";
 import { sendWa } from "./wa/send";
 
 type Purpose = "vendor" | "customer";
-type CodePurpose = Purpose | "vendor_signup";
+type CodePurpose = Purpose | "vendor_signup" | "driver_signup";
 const hash = (phone: string, code: string) => {
   const secret = process.env.CRON_SECRET;
   if (!secret || secret.length < 32) throw new Error("CRON_SECRET must be configured before WhatsApp login can be used.");
@@ -54,6 +54,13 @@ export async function sendVendorSignupCode(inputPhone: string) {
   return { phone };
 }
 
+export async function sendDriverSignupCode(inputPhone: string) {
+  const phone = normalizePhone(inputPhone);
+  if (!phone) throw new HttpError(400, "Enter a valid South African number.");
+  await createCode(phone, "driver_signup");
+  return { phone };
+}
+
 export async function verifyVendorCode(inputPhone: string, inputCode: string) {
   return verifyLoginCode(inputPhone, inputCode, "vendor");
 }
@@ -87,6 +94,12 @@ async function consumeCode(admin: ReturnType<typeof supabaseAdmin>, id: string) 
 
 export async function verifyVendorSignupCode(inputPhone: string, inputCode: string) {
   const { phone, admin, row } = await readValidCode(inputPhone, inputCode, "vendor_signup");
+  await consumeCode(admin, row.id);
+  return { phone };
+}
+
+export async function verifyDriverSignupCode(inputPhone: string, inputCode: string) {
+  const { phone, admin, row } = await readValidCode(inputPhone, inputCode, "driver_signup");
   await consumeCode(admin, row.id);
   return { phone };
 }

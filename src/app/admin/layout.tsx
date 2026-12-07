@@ -14,6 +14,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <nav className="admin-nav" aria-label="Admin navigation">
           <Link href="/admin">Overview</Link>
           <Link href="/admin/vendors">Vendors</Link>
+          <Link href="/admin/drivers">Drivers</Link>
           <Link href="/admin/customers">Customers</Link>
           <Link href="/admin/payouts">Payouts</Link>
           <Link href="/admin/orders">Orders</Link>

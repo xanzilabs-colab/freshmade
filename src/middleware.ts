@@ -15,7 +15,7 @@ export async function middleware(request: NextRequest) {
   const orderHost = process.env.ORDER_APP_HOST?.toLowerCase();
   const path = orderHost && orderHost === host && originalPath === "/"
     ? "/order"
-    : portal && !originalPath.startsWith(`/${portal.app}`) && !originalPath.startsWith("/api/")
+    : portal && originalPath !== "/auth/callback" && !originalPath.startsWith(`/${portal.app}`) && !originalPath.startsWith("/api/")
       ? `/${portal.app}${originalPath === "/" ? "" : originalPath}`
       : originalPath;
   const rewriteUrl = path === originalPath ? null : new URL(`${path}${request.nextUrl.search}`, request.url);
@@ -39,10 +39,16 @@ export async function middleware(request: NextRequest) {
   });
   const { data: { user } } = await supabase.auth.getUser();
   const isPublicDemo = app === "vendor" && path === "/vendor/demo/18000000-0000-4000-8000-000000000001";
+  const isOnboarding = (app === "vendor" && path === "/vendor/google-signup")
+    || (app === "driver" && path === "/driver/apply");
   const isPublic = path === `/${app}/login` || path.startsWith(`/${app}/claim/`) || isPublicDemo;
   if (isPublic) return response;
   if (!user) return NextResponse.redirect(new URL(`/${app}/login`, request.url));
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+  if (isOnboarding) {
+    if (profile?.role === "customer") return response;
+    if (profile?.role === app) return NextResponse.redirect(new URL(`/${app}`, request.url));
+  }
   if (profile?.role !== app) return NextResponse.redirect(new URL(`/${app}/login`, request.url));
   return response;
 }

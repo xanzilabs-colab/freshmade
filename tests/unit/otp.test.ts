@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sendLoginCode } from "@/lib/otp";
+import { sendDriverSignupCode, sendLoginCode } from "@/lib/otp";
 
 const mocks = vi.hoisted(() => ({
   supabaseAdmin: vi.fn(),
@@ -71,6 +71,19 @@ describe("vendor WhatsApp code requests", () => {
     expect(mocks.sendWa).toHaveBeenCalledWith(
       "+27815918802",
       expect.objectContaining({ type: "text" }),
+      expect.objectContaining({ name: "login_code" }),
+    );
+  });
+});
+
+describe("driver application WhatsApp codes", () => {
+  it("uses a separate signup purpose for verified driver applications", async () => {
+    await sendDriverSignupCode("+27815918802");
+
+    expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ purpose: "driver_signup" }));
+    expect(mocks.sendWa).toHaveBeenCalledWith(
+      "+27815918802",
+      expect.objectContaining({ type: "text", body: expect.stringContaining("sign-in code") }),
       expect.objectContaining({ name: "login_code" }),
     );
   });
