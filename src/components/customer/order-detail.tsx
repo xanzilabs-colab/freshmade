@@ -7,8 +7,9 @@ import { zar } from "@/lib/money";
 import { useCart } from "./cart-store";
 import { PushSubscribe } from "./push-subscribe";
 import { CustomerHeader } from "./customer-header";
+import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 
-type OrderLine = { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; line_total_cents: number };
+type OrderLine = { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; line_total_cents: number; options_snapshot: OptionSnapshot[] };
 type Order = {
   id: string;
   number: number;
@@ -100,16 +101,18 @@ export function OrderDetail({ id }: { id: string }) {
     }
     cart.clear();
     for (const item of order.order_items) {
-      for (let count = 0; count < item.quantity; count += 1) {
-        cart.add({
-          productId: item.product_id,
-          vendorId: order.vendor_id,
-          vendorSlug: order.vendors.slug,
-          vendorName: order.vendors.business_name,
-          name: item.name_snapshot,
-          priceCents: item.unit_price_cents,
-        });
-      }
+      const optionSnapshot = item.options_snapshot ?? [];
+      cart.add({
+        productId: item.product_id,
+        vendorId: order.vendor_id,
+        vendorSlug: order.vendors.slug,
+        vendorName: order.vendors.business_name,
+        name: item.name_snapshot,
+        priceCents: item.unit_price_cents,
+        qty: item.quantity,
+        optionIds: optionSnapshot.flatMap((group) => group.options.flatMap((option) => option.option_id ? [option.option_id] : [])),
+        optionSnapshot,
+      });
     }
     router.push("/cart");
   }
@@ -156,7 +159,7 @@ export function OrderDetail({ id }: { id: string }) {
       <section className="cm-order-section">
         <h2>Your items</h2>
         {order.order_items.map((item, index) => <div key={`${item.name_snapshot}-${index}`} className="cm-order-line">
-          <span><b>{item.quantity} × {item.name_snapshot}</b><small>{zar(item.unit_price_cents)} each</small></span><strong>{zar(item.line_total_cents)}</strong>
+          <span><b>{item.quantity} × {item.name_snapshot}</b>{optionSummary(item.options_snapshot ?? []) && <small>{optionSummary(item.options_snapshot ?? [])}</small>}<small>{zar(item.unit_price_cents)} each</small></span><strong>{zar(item.line_total_cents)}</strong>
         </div>)}
       </section>
       <section className="cm-order-section">

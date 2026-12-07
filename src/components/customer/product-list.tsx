@@ -21,7 +21,7 @@ type Product = {
   promotionLabel: string | null;
 };
 
-export function ProductList({ vendor, products, isOpen }: { vendor: { id: string; slug: string; business_name: string }; products: Product[]; isOpen: boolean }) {
+export function ProductList({ products, isOpen }: { products: Product[]; isOpen: boolean }) {
   const cart = useCart();
   const groups = groupByMenuCategory(products);
   const quantity = cart.lines.reduce((sum, line) => sum + line.qty, 0);
@@ -37,7 +37,7 @@ export function ProductList({ vendor, products, isOpen }: { vendor: { id: string
         <div className="cm-product-grid">{group.products.map((product) => {
           const soldOut = unavailable(product);
           return <article className="cm-product-row" key={product.id}>
-            <Link className="cm-product-copy" href={`/v/${vendor.slug}/i/${product.id}`}>
+            <button type="button" className="cm-product-copy" onClick={() => cart.openOptions(product.id)}>
               <span className="cm-product-name">{product.name}</span>
               <span className="cm-product-price">{zar(product.price_cents)}</span>
               {product.description && <span className="cm-product-description">{product.description}</span>}
@@ -48,19 +48,11 @@ export function ProductList({ vendor, products, isOpen }: { vendor: { id: string
                   ? <span className="cm-status-tag cm-status-tag--danger">Sold out</span>
                   : product.track_stock && product.stock_count !== null && product.stock_count <= 5 && <span className="cm-status-tag cm-status-tag--warning">Only {product.stock_count} left</span>}
               </span>
-            </Link>
-            <Link className="cm-product-image" href={`/v/${vendor.slug}/i/${product.id}`} aria-label={`View ${product.name}`}>
+            </button>
+            <button type="button" className="cm-product-image" onClick={() => cart.openOptions(product.id)} aria-label={`Choose options for ${product.name}`}>
               {product.image ? <Image src={product.image} alt="" fill sizes="112px" unoptimized /> : <span aria-hidden>🍲</span>}
-            </Link>
-            <button type="button" className="cm-add-button" disabled={!isOpen || soldOut} aria-label={`Add ${product.name} to cart`} onClick={() => cart.add({
-              productId: product.id,
-              vendorId: vendor.id,
-              vendorSlug: vendor.slug,
-              vendorName: vendor.business_name,
-              name: product.name,
-              priceCents: product.price_cents,
-              image: product.image,
-            })}>+</button>
+            </button>
+            <button type="button" className="cm-add-button" disabled={!isOpen || soldOut} aria-label={`Choose options for ${product.name}`} onClick={() => cart.openOptions(product.id)}>+</button>
           </article>;
         })}</div>
       </section>)}</div>

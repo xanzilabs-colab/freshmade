@@ -15,7 +15,7 @@ export async function GET() {
   try {
     const { vendor } = await requireVendor();
     const { data, error } = await supabaseAdmin().from("orders")
-      .select("id,number,status,fulfilment,total_cents,created_at,ready_eta,ready_at,prep_minutes,is_immediate,checkout_groups(contact_name,payment_method,payment_status),order_items(name_snapshot,quantity,line_total_cents)")
+      .select("id,number,status,fulfilment,total_cents,created_at,ready_eta,ready_at,prep_minutes,is_immediate,checkout_groups(contact_name,payment_method,payment_status),order_items(name_snapshot,quantity,line_total_cents,options_snapshot)")
       .eq("vendor_id", vendor.id).order("created_at", { ascending: false }).limit(100);
     if (error) throw error;
     const ids = (data ?? []).map((order) => order.id);

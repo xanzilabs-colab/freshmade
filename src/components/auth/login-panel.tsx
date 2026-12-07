@@ -129,13 +129,13 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             {signupNotice && <p role="status" className="rounded-xl bg-[var(--primary-50)] p-3 text-sm text-[var(--primary-800)]">{signupNotice}</p>}
             {!sent && <p className="text-xs text-[var(--muted)]">{vendorMode === "sign_up" ? "We’ll send a one-time verification code to this WhatsApp number." : "If this number has a vendor account, a sign-in code is on its way."}</p>}
             {vendorMode === "sign_up" && <label className="vendor-consent"><input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and understand this verified number will identify my FreshMade vendor and WhatsApp conversations.</span></label>}
-            {sent && <button type="button" className="vendor-auth-change" onClick={() => { setSent(false); setCode(""); }}>Change number or resend code</button>}
+            {sent && <button type="button" className="vendor-auth-change" disabled={busy} onClick={() => { setSent(false); setCode(""); }}>Change number or resend code</button>}
           </> : <>
             <label className={isDriver ? undefined : "block text-sm font-semibold"}>Email<input className={isDriver ? "driver-field" : "field mt-1"} required type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
             <label className={isDriver ? undefined : "block text-sm font-semibold"}>Password<input className={isDriver ? "driver-field" : "field mt-1"} required type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
           </>}
           {error && <p role="alert" className={isDriver ? "driver-login-error" : "rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]"}>{error}</p>}
-          <button disabled={busy} className={isDriver ? "driver-button" : "btn btn-primary w-full"}>{busy ? "Please wait…" : role === "vendor" ? sent ? vendorMode === "sign_up" ? "Create vendor account" : "Verify and sign in" : vendorMode === "sign_up" ? "Send verification code" : "Send WhatsApp code" : "Sign in"}</button>
+          <button aria-busy={busy} disabled={busy} className={isDriver ? "driver-button" : "btn btn-primary w-full"}>{busy ? "Please wait…" : role === "vendor" ? sent ? vendorMode === "sign_up" ? "Create vendor account" : "Verify and sign in" : vendorMode === "sign_up" ? "Send verification code" : "Send WhatsApp code" : "Sign in"}</button>
         </form>
         {isAdmin
           ? <p className="admin-login-help">Private staff portal. If you have the right credentials but still cannot sign in, ensure this account was seeded in the same Supabase project used by this deployment.</p>

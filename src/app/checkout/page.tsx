@@ -5,7 +5,7 @@ export default function Checkout() {
   return <div className="customer-app cm-checkout-app">
     <CustomerHeader backHref="/cart" backLabel="Cart" />
     <main className="cm-page cm-checkout-page">
-      <div className="cm-page-heading"><p className="cm-eyebrow">ALMOST THERE</p><h1>Checkout</h1><p>Choose how you would like to receive your order.</p></div>
+      <div className="cm-page-heading"><h1>Checkout</h1></div>
       <CheckoutForm />
     </main>
   </div>;

@@ -10,6 +10,7 @@ import { customerSessionErrorMessage } from "@/lib/customer-session-error";
 import { drivingDistances } from "@/lib/routing";
 import { oneRelation } from "@/lib/supabase/relations";
 import { groupByMenuCategory } from "@/lib/menu-categories";
+import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
 import { validateVendorPrivateDocument } from "@/lib/vendor-private-documents";
 import { zernioProvider } from "@/lib/wa/zernio";
 
@@ -146,6 +147,52 @@ describe("priceLines", () => {
   it("never discounts an amount-off unit below one cent", () => {
     const promo: Promo = { id: "max", type: "amount", percent_off: null, amount_off_cents: 500, bundle_price_cents: null, items: [{ product_id: "item", quantity: 1 }] };
     expect(priceLines([{ productId: "item", qty: 2, unitPrice: 99 }], [promo])[0].discount).toBe(196);
+  });
+
+  it("prices two configurations of one product independently", () => {
+    const promo: Promo = { id: "ten-percent", type: "percent", percent_off: 10, amount_off_cents: null, bundle_price_cents: null, items: [{ product_id: "item", quantity: 1 }] };
+    const result = priceLines([
+      { productId: "item", qty: 1, unitPrice: 1000 },
+      { productId: "item", qty: 1, unitPrice: 1500 },
+    ], [promo]);
+    expect(result.map((line) => line.discount)).toEqual([100, 150]);
+  });
+});
+
+describe("product option selections", () => {
+  const groups: ProductOptionGroup[] = [
+    {
+      id: "sizes",
+      name: "Size",
+      selection_type: "single",
+      is_required: true,
+      max_selections: null,
+      product_options: [
+        { id: "regular", name: "Regular", price_delta_cents: 0 },
+        { id: "large", name: "Large", price_delta_cents: 1500 },
+      ],
+    },
+    {
+      id: "extras",
+      name: "Extras",
+      selection_type: "multiple",
+      is_required: false,
+      max_selections: null,
+      product_options: [{ id: "egg", name: "Fried egg", price_delta_cents: 800 }],
+    },
+  ];
+
+  it("requires the mandatory choice and totals chosen extras", () => {
+    expect(() => resolveProductOptions(groups, ["egg"])).toThrow("Choose an option for Size.");
+    expect(resolveProductOptions(groups, ["large", "egg"])).toMatchObject({
+      priceDeltaCents: 2300,
+      snapshot: [{ group_name: "Size" }, { group_name: "Extras" }],
+    });
+  });
+
+  it("rejects stale option IDs and identifies cart lines by their chosen options", () => {
+    expect(() => resolveProductOptions(groups, ["regular", "removed-option"])).toThrow("no longer available");
+    expect(cartLineKey("product", ["large", "egg"])).toBe(cartLineKey("product", ["egg", "large"]));
   });
 });
 

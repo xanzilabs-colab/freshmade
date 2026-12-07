@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { zar } from "@/lib/money";
 import { useCart } from "./cart-store";
 import { CustomerHeader } from "./customer-header";
+import { optionSummary } from "@/lib/product-options";
 
 type Quote = { subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number };
 
@@ -39,7 +40,7 @@ export function CartPage() {
         const response = await fetch("/api/cart/quote", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ lines: lines.map(({ productId, qty }) => ({ productId, qty })), fulfilment: "delivery", ...(lat === undefined ? {} : { lat, lng }) }),
+          body: JSON.stringify({ lines: lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })), fulfilment: "delivery", ...(lat === undefined ? {} : { lat, lng }) }),
         });
         const result = await response.json() as Quote & { error?: string };
         if (!response.ok) throw new Error(result.error ?? "Could not confirm your cart.");
@@ -85,19 +86,20 @@ export function CartPage() {
           {vendors.length > 1 && <p className="cm-cart-warning">Delivery fees may include an extra stop.</p>}
         </header>
         <div className="cm-cart-items">
-          {lines.map((line) => <article key={line.productId} className="cm-cart-line">
+          {lines.map((line) => <article key={line.lineKey} className="cm-cart-line">
             <div className="cm-cart-thumb">
               {line.image ? <Image src={line.image} alt="" fill sizes="76px" unoptimized /> : <span aria-hidden>🍲</span>}
             </div>
             <div className="cm-cart-line-copy">
               {vendors.length > 1 && <span className="cm-cart-vendor">{line.vendorName}</span>}<h2>{line.name}</h2>
+              {optionSummary(line.optionSnapshot) && <small className="cm-cart-options">{optionSummary(line.optionSnapshot)}</small>}
               <span className="cm-cart-unit">{zar(line.priceCents)} each</span>
               <strong className="cm-cart-line-total">{zar(line.qty * line.priceCents)}</strong>
             </div>
             <div className="cm-quantity">
-              <button type="button" onClick={() => setQty(line.productId, line.qty - 1)} aria-label={`Remove one ${line.name}`}>−</button>
+              <button type="button" onClick={() => setQty(line.lineKey, line.qty - 1)} aria-label={`Remove one ${line.name}`}>−</button>
               <span>{line.qty}</span>
-              <button type="button" disabled={line.qty >= 50} onClick={() => setQty(line.productId, line.qty + 1)} aria-label={`Add one ${line.name}`}>+</button>
+              <button type="button" disabled={line.qty >= 50} onClick={() => setQty(line.lineKey, line.qty + 1)} aria-label={`Add one ${line.name}`}>+</button>
             </div>
           </article>)}
           <Link className="cm-continue-shopping" href="/order"><span aria-hidden>＋</span> Add more local food</Link>

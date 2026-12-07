@@ -1,0 +1,193 @@
+"use client";
+
+import Image from "next/image";
+import { useEffect, useMemo, useState } from "react";
+import { zar } from "@/lib/money";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
+import type { AddCartLine, CartLine } from "./cart-store";
+
+type ItemDetails = {
+  product: {
+    id: string;
+    name: string;
+    description: string | null;
+    menuCategory: string;
+    priceCents: number;
+    isAvailable: boolean;
+    trackStock: boolean;
+    stockCount: number | null;
+    readyNow: boolean;
+    image: string | null;
+  };
+  vendor: { id: string; slug: string; businessName: string };
+  isOpen: boolean;
+  optionGroups: ProductOptionGroup[];
+};
+
+export function CustomerItemOptionsSheet({
+  productId,
+  lines,
+  add,
+  onClose,
+}: {
+  productId: string;
+  lines: CartLine[];
+  add: (line: AddCartLine) => void;
+  onClose: () => void;
+}) {
+  const [details, setDetails] = useState<ItemDetails | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [quantity, setQuantity] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setDetails(null);
+    setSelectedIds([]);
+    setQuantity(1);
+    setLoading(true);
+    setError("");
+    fetch(`/api/catalog/products/${productId}`, { cache: "no-store" }).then(async (response) => {
+      const body = await response.json() as ItemDetails & { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not load this menu item.");
+      if (active) {
+        setDetails(body);
+        const defaults = body.optionGroups
+          .filter((group) => group.is_required && group.selection_type === "single")
+          .flatMap((group) => group.product_options[0] ? [group.product_options[0].id] : []);
+        setSelectedIds(defaults);
+      }
+    }).catch((reason: unknown) => {
+      if (active) setError(reason instanceof Error ? reason.message : "Could not load this menu item.");
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [productId]);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [onClose]);
+
+  const selection = useMemo(() => {
+    if (!details) return null;
+    try {
+      return resolveProductOptions(details.optionGroups, selectedIds);
+    } catch {
+      return null;
+    }
+  }, [details, selectedIds]);
+  const requiredChoiceMissing = Boolean(details?.optionGroups.some((group) => (
+    group.is_required && !group.product_options.some((option) => selectedIds.includes(option.id))
+  )));
+  const soldOut = Boolean(details && (!details.product.isAvailable || (details.product.trackStock && (details.product.stockCount ?? 0) <= 0)));
+  const cartQty = lines.filter((line) => line.productId === productId).reduce((sum, line) => sum + line.qty, 0);
+  const maxQuantity = details
+    ? Math.max(0, details.product.trackStock ? (details.product.stockCount ?? 0) - cartQty : 50 - cartQty)
+    : 1;
+  const unitPriceCents = details ? details.product.priceCents + (selection?.priceDeltaCents ?? 0) : 0;
+
+  function toggleOption(group: ProductOptionGroup, optionId: string) {
+    setSelectedIds((current) => {
+      const groupIds = new Set(group.product_options.map((option) => option.id));
+      const selectedInGroup = current.filter((id) => groupIds.has(id));
+      if (group.selection_type === "single") {
+        return [...current.filter((id) => !groupIds.has(id)), optionId];
+      }
+      return selectedInGroup.includes(optionId)
+        ? current.filter((id) => id !== optionId)
+        : [...current, optionId];
+    });
+  }
+
+  function addToCart() {
+    if (!details || !selection || !details.isOpen || soldOut) return;
+    add({
+      productId: details.product.id,
+      vendorId: details.vendor.id,
+      vendorSlug: details.vendor.slug,
+      vendorName: details.vendor.businessName,
+      name: details.product.name,
+      priceCents: unitPriceCents,
+      image: details.product.image,
+      qty: quantity,
+      optionIds: [...selectedIds].sort(),
+      optionSnapshot: selection.snapshot,
+    });
+    onClose();
+  }
+
+  return <div
+    className="cm-item-sheet-backdrop"
+    role="presentation"
+    onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+  >
+    <section className="cm-item-sheet" role="dialog" aria-modal="true" aria-labelledby="cm-item-sheet-title">
+      <button className="cm-item-sheet-close" type="button" onClick={onClose} aria-label="Close item options">×</button>
+      {loading ? <div className="cm-item-sheet-loading"><LoadingIndicator label="Loading item options…" /></div>
+        : error ? <div className="cm-item-sheet-message"><p role="alert">{error}</p><button className="cm-button cm-button--secondary" type="button" onClick={onClose}>Close</button></div>
+          : details ? <>
+            {details.product.image && <div className="cm-item-sheet-image"><Image src={details.product.image} alt="" fill sizes="(max-width: 720px) 100vw, 560px" unoptimized /></div>}
+            <div className={`cm-item-sheet-content ${details.product.image ? "has-image" : ""}`}>
+              <p className="cm-eyebrow">{details.product.menuCategory} · {details.vendor.businessName}</p>
+              <h2 id="cm-item-sheet-title">{details.product.name}</h2>
+              <p className="cm-item-sheet-price">{zar(details.product.priceCents)}</p>
+              {details.product.description && <p className="cm-item-sheet-description">{details.product.description}</p>}
+              <div className="cm-item-sheet-status">
+                {details.product.readyNow && <span className="cm-status-tag">Ready now</span>}
+                {cartQty > 0 && <span className="cm-status-tag">{cartQty} in your order</span>}
+                {!details.isOpen && <span className="cm-status-tag cm-status-tag--danger">Shop closed</span>}
+                {soldOut && <span className="cm-status-tag cm-status-tag--danger">Sold out</span>}
+                {!soldOut && maxQuantity === 0 && <span className="cm-status-tag cm-status-tag--danger">Cart limit reached</span>}
+              </div>
+            </div>
+            {details.optionGroups.map((group) => {
+              const selectedInGroup = group.product_options.filter((option) => selectedIds.includes(option.id));
+              return <fieldset className="cm-item-option-group" key={group.id}>
+                <legend><strong>{group.name}</strong><span className={group.is_required ? "is-required" : ""}>{group.is_required ? "Required" : "Optional"}</span></legend>
+                <div className="cm-item-option-list">
+                  {group.product_options.map((option) => {
+                    const selected = selectedIds.includes(option.id);
+                    return <button
+                      type="button"
+                      key={option.id}
+                      className={`cm-item-option ${selected ? "is-selected" : ""}`}
+                      role={group.selection_type === "single" ? "radio" : "checkbox"}
+                      aria-checked={selected}
+                      onClick={() => toggleOption(group, option.id)}
+                    >
+                      <span>{option.name}</span>
+                      {option.price_delta_cents > 0 && <small>+{zar(option.price_delta_cents)}</small>}
+                      <i aria-hidden>{selected ? "✓" : ""}</i>
+                    </button>;
+                  })}
+                </div>
+                {group.is_required && selectedInGroup.length === 0 && <p className="cm-item-option-error">Choose one to continue.</p>}
+              </fieldset>;
+            })}
+            <div className="cm-item-sheet-footer">
+              <div className="cm-quantity" aria-label="Quantity">
+                <button type="button" disabled={quantity <= 1} aria-label="Decrease quantity" onClick={() => setQuantity((value) => Math.max(1, value - 1))}>−</button>
+                <span>{quantity}</span>
+                <button type="button" disabled={quantity >= maxQuantity} aria-label="Increase quantity" onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}>+</button>
+              </div>
+              <button className="cm-button" type="button" disabled={!details.isOpen || soldOut || requiredChoiceMissing || !selection || quantity > maxQuantity} onClick={addToCart}>
+                <span>{!details.isOpen ? "Shop closed" : soldOut ? "Sold out" : "Add to order"}</span>
+                <strong>{zar(unitPriceCents * quantity)}</strong>
+              </button>
+            </div>
+          </> : null}
+    </section>
+  </div>;
+}

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "./cart-store";
 import { zar } from "@/lib/money";
+import { optionSummary } from "@/lib/product-options";
 
 export function CheckoutForm() {
   const cart = useCart();
@@ -59,7 +60,7 @@ export function CheckoutForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          lines: cart.lines.map(({ productId, qty }) => ({ productId, qty })),
+          lines: cart.lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })),
           fulfilment,
           ...(location ? { lat: location.lat, lng: location.lng } : {}),
           ...(fulfilment === "collection" && contactPhone.trim() ? { phone: contactPhone } : {}),
@@ -100,7 +101,7 @@ export function CheckoutForm() {
       void fetch("/api/cart/quote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lines: cart.lines.map(({ productId, qty }) => ({ productId, qty })), fulfilment: "collection", phone: contactPhone }),
+        body: JSON.stringify({ lines: cart.lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })), fulfilment: "collection", phone: contactPhone }),
       }).then(async (response) => {
         const result = await response.json() as { cashAllowed?: boolean };
         if (active && response.ok) setCashAllowed(Boolean(result.cashAllowed));
@@ -142,7 +143,7 @@ export function CheckoutForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          lines: cart.lines.map(({ productId, qty }) => ({ productId, qty })),
+          lines: cart.lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })),
           fulfilment, paymentMethod, contactName, contactPhone, landmark, note, consent, ...coords,
           ref: typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("ref") : null,
         }),
@@ -165,28 +166,43 @@ export function CheckoutForm() {
     <form onSubmit={submit} className="cm-checkout-form">
       <div className="cm-checkout-layout">
         <div className="cm-checkout-fields">
-      <fieldset className="cm-checkout-section"><legend>How would you like your order?</legend><div className="cm-choice-grid">{(["delivery", "collection"] as const).map((value) => <button type="button" key={value} aria-pressed={fulfilment === value} onClick={() => { setFulfilment(value); if (value === "delivery" && paymentMethod === "cash") setPaymentMethod("card"); }} className={`cm-choice ${fulfilment === value ? "is-selected" : ""}`}><span className="cm-choice-icon" aria-hidden>{value === "delivery" ? "⌖" : "⌂"}</span><span>{value === "delivery" ? "Delivery" : "Collection"}</span></button>)}</div></fieldset>
-      <fieldset className="cm-checkout-section"><legend>Your details</legend><label className="cm-form-field">Name<input required minLength={2} maxLength={60} className="cm-input" value={contactName} onChange={(event) => setContactName(event.target.value)} autoComplete="name" placeholder="Your full name" /></label><label className="cm-form-field">WhatsApp number<input required className="cm-input" value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} placeholder="082 123 4567" inputMode="tel" autoComplete="tel" /></label></fieldset>
-      {fulfilment === "delivery" && <fieldset className="cm-checkout-section"><legend>Delivery details</legend>
-        <button type="button" className="cm-checkout-address" onClick={() => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"))}>
-          <span className="cm-checkout-address-icon" aria-hidden>⌖</span>
-          <span><strong>{location?.label || "Choose a delivery address"}</strong><small>{location ? "Saved location for delivery fees" : "Choose or search for your address"}</small></span>
-          <span className="cm-checkout-address-change">Change</span>
-        </button>
-        <p className="cm-checkout-hint">Searching for an address lets us calculate your delivery fee and route.</p>
-        <label className="cm-form-field">Gate, landmark or directions<input required maxLength={200} className="cm-input" value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="e.g. Blue gate opposite the clinic" /></label>
-        <label className="cm-form-field">Note for the driver <span>Optional</span><textarea className="cm-input" value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} rows={2} placeholder="Gate colour, call on arrival…" /></label>
-      </fieldset>}
-      <fieldset className="cm-checkout-section"><legend>Delivery time</legend><div className="cm-checkout-standard"><strong>Standard</strong><span>Timing is confirmed by the shop after your order is accepted.</span></div></fieldset>
-      <fieldset className="cm-checkout-section"><legend>Payment</legend><div className="cm-payment-grid">{paymentOptions.map((value) => {
-        const disabled = value === "cash" && !cashAllowed;
-        return <button type="button" key={value} disabled={disabled} aria-pressed={paymentMethod === value} onClick={() => setPaymentMethod(value)} className={`cm-payment-option ${paymentMethod === value ? "is-selected" : ""}`}>{value === "eft" ? "Instant EFT" : value === "cash" ? "Cash at the vendor" : "Card"}{value === "cash" && <span>{cashAllowed ? "Pay when you collect. Bring your code." : "Cash unlocks after 2 completed orders and WhatsApp verification."}</span>}</button>;
-      })}</div><p className="mt-3 text-xs text-[var(--muted)]">Online payments are in mock mode until a gateway is selected.</p></fieldset>
+          <fieldset className="cm-checkout-section">
+            <legend>Delivery details</legend>
+            <div className="cm-choice-grid" aria-label="Fulfilment method">
+              {(["delivery", "collection"] as const).map((value) => <button
+                type="button"
+                key={value}
+                aria-pressed={fulfilment === value}
+                onClick={() => { setFulfilment(value); if (value === "delivery" && paymentMethod === "cash") setPaymentMethod("card"); }}
+                className={`cm-choice ${fulfilment === value ? "is-selected" : ""}`}
+              >
+                <span className="cm-choice-icon" aria-hidden>{value === "delivery" ? "⌖" : "⌂"}</span>
+                <span>{value === "delivery" ? "Delivery" : "Collection"}</span>
+              </button>)}
+            </div>
+            <label className="cm-form-field">Full name<input required minLength={2} maxLength={60} className="cm-input" value={contactName} onChange={(event) => setContactName(event.target.value)} autoComplete="name" placeholder="Your full name" /></label>
+            <label className="cm-form-field">WhatsApp number<input required className="cm-input" value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} placeholder="e.g. 082 123 4567" inputMode="tel" autoComplete="tel" /></label>
+            {fulfilment === "delivery" && <>
+              <button type="button" className="cm-checkout-address" onClick={() => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"))}>
+                <span className="cm-checkout-address-icon" aria-hidden>⌖</span>
+                <span><strong>{location?.label || "Choose a delivery address"}</strong><small>{location ? "Saved location for delivery fees" : "Choose or search for your address"}</small></span>
+                <span className="cm-checkout-address-change">Change</span>
+              </button>
+              <p className="cm-checkout-hint">Searching for an address lets us calculate your delivery fee and route.</p>
+              <label className="cm-form-field">Gate, landmark or directions<input required maxLength={200} className="cm-input" value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="e.g. Blue gate opposite the clinic" /></label>
+              <label className="cm-form-field">Note for the driver <span>Optional</span><textarea className="cm-input" value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} rows={2} placeholder="Gate colour, call on arrival…" /></label>
+            </>}
+          </fieldset>
+          <fieldset className="cm-checkout-section"><legend>Delivery time</legend><div className="cm-checkout-standard"><strong>Standard</strong><span>Timing is confirmed by the shop after your order is accepted.</span></div></fieldset>
+          <fieldset className="cm-checkout-section"><legend>Payment</legend><div className="cm-payment-grid">{paymentOptions.map((value) => {
+            const disabled = value === "cash" && !cashAllowed;
+            return <button type="button" key={value} disabled={disabled} aria-pressed={paymentMethod === value} onClick={() => setPaymentMethod(value)} className={`cm-payment-option ${paymentMethod === value ? "is-selected" : ""}`}>{value === "eft" ? "Instant EFT" : value === "cash" ? "Cash at the vendor" : "Card"}{value === "cash" && <span>{cashAllowed ? "Pay when you collect. Bring your code." : "Cash unlocks after 2 completed orders and WhatsApp verification."}</span>}</button>;
+          })}</div><p className="mt-3 text-xs text-[var(--muted)]">Online payments are in mock mode until a gateway is selected.</p></fieldset>
         </div>
         <aside className="cm-checkout-summary">
           <h2>Order summary</h2>
           <p className="cm-summary-shop">{cart.lines[0]?.vendorName}</p>
-          {cart.lines.map((line) => <div key={line.productId} className="cm-summary-row"><span>{line.qty} × {line.name}</span><strong>{zar(line.qty * line.priceCents)}</strong></div>)}
+          {cart.lines.map((line) => <div key={line.lineKey} className="cm-summary-row"><span>{line.qty} × {line.name}{optionSummary(line.optionSnapshot) && <small className="cm-summary-options">{optionSummary(line.optionSnapshot)}</small>}</span><strong>{zar(line.qty * line.priceCents)}</strong></div>)}
           <div className="cm-summary-row"><span>Subtotal</span><strong>{zar(quote?.subtotalCents ?? subtotalCents)}</strong></div>
           {quote && <>
             {quote.discountCents > 0 && <div className="cm-summary-row cm-summary-row--saving"><span>Promotions</span><strong>−{zar(quote.discountCents)}</strong></div>}

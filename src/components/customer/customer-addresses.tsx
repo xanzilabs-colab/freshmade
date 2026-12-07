@@ -238,15 +238,9 @@ export function CustomerAddresses() {
       .cm-saved-addresses .cm-address-card-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}
       .cm-saved-addresses .cm-address-card-actions .cm-button{min-height:40px}
       .cm-saved-addresses .cm-status-tag{display:inline-flex;background:#edf4e5;color:#4a7324;border-radius:6px;padding:4px 7px;font-size:11px;font-weight:750}
-      .cm-saved-addresses .cm-address-modal{position:fixed;inset:0;z-index:1000;background:rgba(18,20,16,.42);display:flex;align-items:flex-end;justify-content:center;padding-top:24px}
-      .cm-saved-addresses .cm-address-modal-panel{background:#fff;width:min(100%,620px);max-height:92dvh;overflow:auto;border-radius:22px 22px 0 0;padding:22px 22px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.12)}
-      .cm-saved-addresses .cm-modal-grab{height:4px;width:38px;border-radius:9px;background:#d8d8d4;margin:-8px auto 18px}
-      .cm-saved-addresses .cm-modal-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
-      .cm-saved-addresses .cm-modal-heading h2{font-size:21px;margin:0;font-weight:800}
-      .cm-saved-addresses .cm-modal-close{width:38px;height:38px;border:0;border-radius:50%;background:#f3f3f0;font-size:22px;cursor:pointer}
-      .cm-saved-addresses .cm-address-form{border:0;box-shadow:none;padding:0;margin:0}
-      .cm-saved-addresses .cm-address-form>h2{display:none}
-      @media(min-width:700px){.cm-saved-addresses .cm-address-modal{align-items:center;padding:24px}.cm-saved-addresses .cm-address-modal-panel{border-radius:22px;max-height:88vh}}
+      .cm-saved-addresses .cm-address-sheet{--cm-ink:#141414;--cm-muted:#5e5e5e;--cm-faint:#8a8a8a;--cm-line:#e6e6e6;--cm-soft:#f3f3f3;--cm-soft2:#f8f8f8;--cm-bg:#fff}
+      .cm-saved-addresses .cm-address-form{display:grid;gap:14px;padding-bottom:8px}
+      .cm-saved-addresses .cm-address-form .cm-form-field{margin-top:0}
     `}</style>
     <CustomerHeader backHref="/account" backLabel="Account" />
     <main className="cm-page">
@@ -276,11 +270,11 @@ export function CustomerAddresses() {
       {error && !formOpen && <p className="cm-form-error" role="alert">{error}</p>}
       {message && !formOpen && <p className="cm-form-success" role="status">{message}</p>}
     </main>
-    {formOpen && <div className="cm-address-modal" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) resetForm(); }}>
-      <section className="cm-address-modal-panel" role="dialog" aria-modal="true" aria-labelledby="cm-address-modal-title">
-        <div className="cm-modal-grab" />
-        <div className="cm-modal-heading"><h2 id="cm-address-modal-title">{editingAddress ? "Edit address" : "Add an address"}</h2><button className="cm-modal-close" type="button" aria-label="Close" onClick={resetForm}>×</button></div>
-        <form className="cm-settings-card cm-address-form" onSubmit={(event) => void save(event)}>
+    {formOpen && <div className="cm-address-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) resetForm(); }}>
+      <section className="cm-address-sheet" role="dialog" aria-modal="true" aria-labelledby="cm-address-modal-title">
+        <header className="cm-address-sheet-heading"><h2 id="cm-address-modal-title">{editingAddress ? "Edit address" : "Add an address"}</h2><button className="cm-address-close" type="button" aria-label="Close" onClick={resetForm}>×</button></header>
+        <div className="cm-address-sheet-body">
+        <form className="cm-address-form" onSubmit={(event) => void save(event)}>
           <label className="cm-form-field">Address label<input className="cm-input" required maxLength={40} value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Home, work..." /></label>
           <label className="cm-form-field">Street / area or landmark<input className="cm-input" required minLength={2} maxLength={200} value={landmark} onChange={(event) => { setLandmark(event.target.value); setPoint(null); setSuggestions([]); }} placeholder="Street, township, nearby landmark" autoComplete="street-address" /></label>
           <p className="cm-address-search-consent">Searching shares this address text with OpenStreetMap.</p>
@@ -301,6 +295,7 @@ export function CustomerAddresses() {
             {editingAddress && <button className="cm-button cm-button--secondary" type="button" onClick={resetForm}>Cancel</button>}
           </div>
         </form>
+          </div>
       </section>
     </div>}
   </div>;

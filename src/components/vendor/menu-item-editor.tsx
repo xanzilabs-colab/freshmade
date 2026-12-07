@@ -7,6 +7,10 @@ import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { zar } from "@/lib/money";
 import { CUSTOM_MENU_CATEGORY, MENU_CATEGORY_OPTIONS } from "@/lib/menu-categories";
+import type { VendorOptionGroupInput } from "@/lib/vendor-menu-options";
+
+type EditorOption = VendorOptionGroupInput["options"][number] & { key: string };
+type EditorOptionGroup = Omit<VendorOptionGroupInput, "options"> & { key: string; options: EditorOption[] };
 
 type Product = {
   id: string;
@@ -20,7 +24,20 @@ type Product = {
   low_stock_threshold: number | null;
   ready_now: boolean;
   product_images: { id: string; path: string; sort_order: number; url: string }[];
+  optionGroups: VendorOptionGroupInput[];
 };
+
+function editorKey() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function editorGroups(groups: VendorOptionGroupInput[]): EditorOptionGroup[] {
+  return groups.map((group) => ({
+    ...group,
+    key: editorKey(),
+    options: group.options.map((option) => ({ ...option, key: editorKey() })),
+  }));
+}
 
 async function compress(file: File): Promise<Blob> {
   const image = await createImageBitmap(file);
@@ -52,6 +69,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   const [trackStock, setTrackStock] = useState(false);
   const [stockCount, setStockCount] = useState(0);
   const [lowStock, setLowStock] = useState(5);
+  const [optionGroups, setOptionGroups] = useState<EditorOptionGroup[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(!isNew);
@@ -80,6 +98,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       setTrackStock(row.track_stock);
       setStockCount(row.stock_count ?? 0);
       setLowStock(row.low_stock_threshold ?? 5);
+      setOptionGroups(editorGroups(row.optionGroups ?? []));
     }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load this item."))
       .finally(() => setLoading(false));
   }, [isNew, itemId]);
@@ -121,6 +140,16 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         priceCents, isAvailable: available, readyNow,
         trackStock, stockCount: trackStock ? stockCount : null,
         lowStockThreshold: trackStock ? lowStock : null,
+        optionGroups: optionGroups.map((group) => ({
+          name: group.name,
+          selectionType: group.selectionType,
+          required: group.required,
+          maxSelections: group.maxSelections,
+          options: group.options.map((option) => ({
+            name: option.name,
+            priceDeltaCents: option.priceDeltaCents,
+          })),
+        })),
       };
       let productId = itemId;
       if (isNew) {
@@ -131,6 +160,8 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
             name, description, menuCategory: payload.menuCategory, priceCents, readyNow, trackStock,
             stockCount: trackStock ? stockCount : null,
             lowStockThreshold: trackStock ? lowStock : null,
+            isAvailable: available,
+            optionGroups: payload.optionGroups,
           }),
         });
         const result = await response.json() as { productId?: string; error?: string };
@@ -218,6 +249,61 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         </label>}
         <label className="block text-sm font-semibold">Price in Rand<div className="relative mt-1"><span className="absolute left-3 top-3 text-[var(--muted)]">R</span><input className="field pl-8" required inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} /></div></label>
         {price && Number(price.replace(",", ".")) > 0 && <p className="text-sm text-[var(--muted)]">Customer price: {zar(Math.round(Number(price.replace(",", ".")) * 100))}</p>}
+      </section>
+      <section className="card space-y-4 p-4">
+        <div>
+          <h2 className="font-bold">Required choices and extras</h2>
+          <p className="mt-1 text-sm text-[var(--muted)]">Customers choose required options before adding this item. Optional extras are multi-select.</p>
+        </div>
+        {optionGroups.map((group, groupIndex) => <fieldset key={group.key} className="space-y-3 rounded-xl border border-[var(--line)] p-3">
+          <legend className="px-1 text-sm font-bold">Option group {groupIndex + 1}</legend>
+          <label className="block text-sm font-semibold">Group name
+            <input className="field mt-1" required maxLength={60} value={group.name} onChange={(event) => setOptionGroups((current) => current.map((item, index) => index === groupIndex ? { ...item, name: event.target.value } : item))} placeholder="e.g. Choose a size" />
+          </label>
+          <label className="block text-sm font-semibold">Customer selection
+            <select className="field mt-1" value={group.selectionType === "single" ? "required" : "extras"} onChange={(event) => setOptionGroups((current) => current.map((item, index) => index === groupIndex ? {
+              ...item,
+              selectionType: event.target.value === "required" ? "single" : "multiple",
+              required: event.target.value === "required",
+              maxSelections: null,
+            } : item))}>
+              <option value="required">Required · choose one</option>
+              <option value="extras">Optional · choose any extras</option>
+            </select>
+          </label>
+          <div className="space-y-2">
+            {group.options.map((option, optionIndex) => <div key={option.key} className="grid grid-cols-[minmax(0,1fr)_112px_36px] items-end gap-2">
+              <label className="block min-w-0 text-sm font-semibold">Option
+                <input className="field mt-1" required maxLength={60} value={option.name} onChange={(event) => setOptionGroups((current) => current.map((item, index) => index === groupIndex ? {
+                  ...item,
+                  options: item.options.map((entry, entryIndex) => entryIndex === optionIndex ? { ...entry, name: event.target.value } : entry),
+                } : item))} placeholder="e.g. Large" />
+              </label>
+              <label className="block text-sm font-semibold">Extra (R)
+                <input className="field mt-1" type="number" min="0" max="10000" step="0.01" value={(option.priceDeltaCents / 100).toFixed(2)} onChange={(event) => {
+                  const cents = Math.round(Number(event.target.value) * 100);
+                  setOptionGroups((current) => current.map((item, index) => index === groupIndex ? {
+                    ...item,
+                    options: item.options.map((entry, entryIndex) => entryIndex === optionIndex ? { ...entry, priceDeltaCents: Number.isFinite(cents) ? Math.max(0, cents) : 0 } : entry),
+                  } : item));
+                }} />
+              </label>
+              <button type="button" className="grid h-11 w-9 place-items-center rounded-lg border border-[var(--line)] text-xl" aria-label={`Remove ${option.name || "option"}`} disabled={group.options.length <= 1} onClick={() => setOptionGroups((current) => current.map((item, index) => index === groupIndex ? { ...item, options: item.options.filter((_, entryIndex) => entryIndex !== optionIndex) } : item))}>×</button>
+            </div>)}
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <button type="button" className="text-sm font-bold underline" disabled={group.options.length >= 20} onClick={() => setOptionGroups((current) => current.map((item, index) => index === groupIndex ? { ...item, options: [...item.options, { key: editorKey(), name: "", priceDeltaCents: 0 }] } : item))}>+ Add option</button>
+            <button type="button" className="text-sm font-bold text-[var(--danger)] underline" onClick={() => setOptionGroups((current) => current.filter((_, index) => index !== groupIndex))}>Remove group</button>
+          </div>
+        </fieldset>)}
+        <button type="button" className="btn btn-secondary w-full" disabled={optionGroups.length >= 8} onClick={() => setOptionGroups((current) => [...current, {
+          key: editorKey(),
+          name: "",
+          selectionType: "single",
+          required: true,
+          maxSelections: null,
+          options: [{ key: editorKey(), name: "", priceDeltaCents: 0 }],
+        }])}>+ Add choices or extras group</button>
       </section>
       <section className="card space-y-4 p-4">
         <label className="flex items-center justify-between gap-4 font-semibold">Available for orders<input type="checkbox" checked={available} onChange={(event) => setAvailable(event.target.checked)} /></label>

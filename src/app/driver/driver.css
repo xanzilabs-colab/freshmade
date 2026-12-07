@@ -464,7 +464,7 @@
   font-size: 12px;
 }
 
-.driver-button {
+.driver-shell .driver-button {
   display: inline-flex;
   width: 100%;
   min-height: 50px;
@@ -496,7 +496,7 @@
   cursor: not-allowed;
 }
 
-.driver-button-light {
+.driver-shell .driver-button-light {
   background: var(--soft);
   color: var(--ink);
 }
@@ -505,26 +505,32 @@
   background: #e8e5d9;
 }
 
-.driver-button-green {
+.driver-shell .driver-button-green {
   background: var(--green);
+  color: #fff;
 }
 
-.driver-button-green:hover:not(:disabled) {
+.driver-shell .driver-button-green:hover:not(:disabled) {
   background: var(--greenhov);
 }
 
-.driver-button-outline {
+.driver-shell .driver-button-outline {
   border: 1.5px solid var(--green);
   background: #fff;
   color: var(--greendk);
 }
 
-.driver-button-small {
+.driver-shell .driver-button-small {
   width: auto;
   min-height: 38px;
   padding: 0 16px;
   border-radius: 999px;
   font-size: 14px;
+}
+
+.driver-shell .driver-button:disabled {
+  background: #e6e4da;
+  color: #9b9b90;
 }
 
 .driver-chip {

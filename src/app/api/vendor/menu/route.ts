@@ -3,6 +3,7 @@ import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { catalogImageUrl } from "@/lib/catalog-images";
+import { optionGroupsForRpc, VendorOptionGroupsSchema } from "@/lib/vendor-menu-options";
 
 const Update = z.object({
   productId: z.string().uuid(),
@@ -21,6 +22,8 @@ const Create = z.object({
   stockCount: z.number().int().min(0).max(10000).nullable().default(null),
   lowStockThreshold: z.number().int().min(0).max(10000).nullable().default(null),
   readyNow: z.boolean().default(false),
+  isAvailable: z.boolean().default(true),
+  optionGroups: VendorOptionGroupsSchema.default([]),
 });
 export async function GET() {
   try {
@@ -42,19 +45,25 @@ export async function POST(request: Request) {
     const { vendor } = await requireVendor();
     const input = Create.parse(await request.json());
     if (input.trackStock && input.stockCount === null) throw new HttpError(400, "Enter a stock count when stock tracking is on.");
-    const { data: product, error } = await supabaseAdmin().from("products").insert({
-      vendor_id: vendor.id,
-      name: input.name,
-      description: input.description || null,
-      menu_category: input.menuCategory,
-      price_cents: input.priceCents,
-      track_stock: input.trackStock,
-      stock_count: input.trackStock ? input.stockCount : null,
-      low_stock_threshold: input.trackStock ? input.lowStockThreshold : null,
-      ready_now: input.readyNow,
-    }).select("id").single();
+    const { data: productId, error } = await supabaseAdmin().rpc("save_vendor_menu_item", {
+      p_product_id: null,
+      p_vendor_id: vendor.id,
+      p_product: {
+        name: input.name,
+        description: input.description,
+        menu_category: input.menuCategory,
+        price_cents: input.priceCents,
+        is_available: input.isAvailable,
+        ready_now: input.readyNow,
+        track_stock: input.trackStock,
+        stock_count: input.trackStock ? input.stockCount : null,
+        low_stock_threshold: input.trackStock ? input.lowStockThreshold : null,
+      },
+      p_groups: optionGroupsForRpc(input.optionGroups),
+    });
     if (error) throw error;
-    return Response.json({ productId: product.id }, { status: 201 });
+    if (!productId) throw new HttpError(500, "The menu item could not be saved.");
+    return Response.json({ productId }, { status: 201 });
   } catch (error) { return toResponse(error); }
 }
 export async function PATCH(request: Request) {

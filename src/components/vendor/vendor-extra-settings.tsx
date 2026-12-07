@@ -1,23 +1,28 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { uploadVendorDocument } from "@/lib/vendor-document-upload";
 import { CategoryIcon } from "@/components/category-icon";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 
 type Category = { id: string; name: string };
 type Profile = { businessName: string; description: string; categoryId: string; email: string };
+type VendorMedia = { logoUrl: string | null; coverUrl: string | null };
 type VendorDocuments = { idDocumentOnFile: boolean; selfieOnFile: boolean; idDocumentUrl: string | null; selfieUrl: string | null };
 type Fulfilment = { acceptsDelivery: boolean; acceptsCollection: boolean; defaultPrepMinutes: number; autoAccept: boolean };
 
 export function VendorProfileSettings() {
   const [profile, setProfile] = useState<Profile>({ businessName: "", description: "", categoryId: "", email: "" });
+  const [media, setMedia] = useState<VendorMedia>({ logoUrl: null, coverUrl: null });
   const [documents, setDocuments] = useState<VendorDocuments>({ idDocumentOnFile: false, selfieOnFile: false, idDocumentUrl: null, selfieUrl: null });
   const [categories, setCategories] = useState<Category[]>([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState("");
+  const [uploadingMedia, setUploadingMedia] = useState<"logo" | "cover" | "">("");
   const selectedCategory = categories.find((category) => category.id === profile.categoryId);
 
   useEffect(() => {
@@ -33,8 +38,31 @@ export function VendorProfileSettings() {
         if (!response.ok) throw new Error(body.error ?? "Could not load identity documents.");
         setDocuments(body);
       }),
+      fetch("/api/vendor/settings/media", { cache: "no-store" }).then(async (response) => {
+        const body = await response.json() as VendorMedia & { error?: string };
+        if (!response.ok) throw new Error(body.error ?? "Could not load shop images.");
+        setMedia({ logoUrl: body.logoUrl, coverUrl: body.coverUrl });
+      }),
     ]).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load profile."));
   }, []);
+
+  async function uploadMedia(kind: "logo" | "cover", file?: File) {
+    if (!file) return;
+    setError("");
+    setMessage("");
+    setUploadingMedia(kind);
+    try {
+      const formData = new FormData();
+      formData.set("kind", kind);
+      formData.set("file", file);
+      const response = await fetch("/api/vendor/settings/media", { method: "POST", body: formData });
+      const body = await response.json() as VendorMedia & { error?: string; warning?: string | null };
+      if (!response.ok) throw new Error(body.error ?? "Could not upload this image.");
+      setMedia({ logoUrl: body.logoUrl, coverUrl: body.coverUrl });
+      setMessage(body.warning ?? `${kind === "cover" ? "Cover image" : "Logo"} saved.`);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not upload this image."); }
+    finally { setUploadingMedia(""); }
+  }
 
   async function uploadDocument(kind: "id_document" | "selfie", file?: File) {
     if (!file) return;
@@ -77,6 +105,24 @@ export function VendorProfileSettings() {
       <label className="block text-sm font-semibold">Description<textarea className="field mt-1" rows={4} maxLength={500} value={profile.description} onChange={(event) => setProfile((current) => ({ ...current, description: event.target.value }))} /></label>
       <label className="block text-sm font-semibold">Email (optional, for statements only)<input className="field mt-1" type="email" maxLength={254} value={profile.email} onChange={(event) => setProfile((current) => ({ ...current, email: event.target.value }))} /></label>
       <section className="space-y-4 rounded-xl border border-[var(--line)] p-4">
+        <div><h2 className="font-bold">Shop images</h2><p className="mt-1 text-sm text-[var(--text-2)]">Your cover appears on the marketplace and storefront. Your logo helps customers recognize your shop. Use a JPEG, PNG or WebP image up to 5 MB.</p></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block text-sm font-semibold">Cover image
+            <div className="relative mt-2 aspect-[16/7] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--bg)]">
+              {media.coverUrl ? <Image src={media.coverUrl} alt={`${profile.businessName || "Shop"} cover`} fill sizes="(max-width: 640px) 100vw, 280px" unoptimized className="object-cover" /> : <span className="grid h-full place-items-center text-sm text-[var(--muted)]">No cover image yet</span>}
+            </div>
+            <input className="field mt-2" type="file" accept="image/jpeg,image/png,image/webp" disabled={Boolean(uploadingMedia)} onChange={(event) => { void uploadMedia("cover", event.target.files?.[0]); event.currentTarget.value = ""; }} />
+          </label>
+          <label className="block text-sm font-semibold">Shop logo
+            <div className="mt-2 grid h-[calc((100vw-5rem)*.44)] max-h-[126px] min-h-[96px] place-items-center overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--bg)] sm:h-[126px]">
+              {media.logoUrl ? <Image src={media.logoUrl} alt={`${profile.businessName || "Shop"} logo`} width={112} height={112} unoptimized className="h-full w-full object-contain p-2" /> : <span className="text-sm text-[var(--muted)]">No logo yet</span>}
+            </div>
+            <input className="field mt-2" type="file" accept="image/jpeg,image/png,image/webp" disabled={Boolean(uploadingMedia)} onChange={(event) => { void uploadMedia("logo", event.target.files?.[0]); event.currentTarget.value = ""; }} />
+          </label>
+        </div>
+        {uploadingMedia && <p className="text-sm text-[var(--text-2)]"><LoadingIndicator label={`Uploading ${uploadingMedia}…`} /></p>}
+      </section>
+      <section className="space-y-4 rounded-xl border border-[var(--line)] p-4">
         <div><h2 className="font-bold">Identity verification (required before approval)</h2><p className="mt-1 text-sm text-[var(--text-2)]">Upload a clear government ID as a PDF or image, and a clear front-facing selfie. These private files are visible only to you and authorized FreshMade reviewers, and are kept until replaced or your vendor account is deleted.</p></div>
         <label className="block text-sm font-semibold">Government ID document (PDF or image)
           <input className="field mt-1" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={Boolean(uploading)} onChange={(event) => { void uploadDocument("id_document", event.target.files?.[0]); event.currentTarget.value = ""; }} />
@@ -90,7 +136,7 @@ export function VendorProfileSettings() {
       </section>
       {error && <p className="text-sm text-[var(--danger)]" role="alert">{error}</p>}
       {message && <p className="text-sm text-[var(--success)]" role="status">{message}</p>}
-      <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Saving..." : "Save profile"}</button>
+      <button aria-busy={busy} className="btn btn-primary w-full" disabled={busy}>{busy ? "Saving..." : "Save profile"}</button>
     </form>
   </SettingsShell>;
 }
@@ -136,7 +182,7 @@ export function VendorFulfilmentSettings() {
       <p className="text-sm text-[var(--muted)]">Automatic acceptance moves eligible orders into preparation without waiting for a manual tap.</p>
       {error && <p className="text-sm text-[var(--danger)]" role="alert">{error}</p>}
       {message && <p className="text-sm text-[var(--success)]" role="status">{message}</p>}
-      <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Saving..." : "Save settings"}</button>
+      <button aria-busy={busy} className="btn btn-primary w-full" disabled={busy}>{busy ? "Saving..." : "Save settings"}</button>
     </form>
   </SettingsShell>;
 }

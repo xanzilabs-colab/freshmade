@@ -66,8 +66,8 @@ export async function GET(request: Request) {
     const promotion = promotionByVendor.get(vendor.id);
     return {
       ...vendor,
-      logo: catalogImageUrl(logoPath, (path) => admin.storage.from("vendor-assets").getPublicUrl(path).data.publicUrl),
-      cover: catalogImageUrl(coverPath, (path) => admin.storage.from("vendor-assets").getPublicUrl(path).data.publicUrl),
+      logo: catalogImageUrl(logoPath, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
+      cover: catalogImageUrl(coverPath, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
       category: vendor.categories,
       promotionLabel: promotion?.name ?? null,
       products: ((vendor.products as { id: string; name: string; price_cents: number; product_images?: { path: string; sort_order: number }[] }[] | null) ?? []).map((product) => ({

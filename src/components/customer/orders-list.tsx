@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { zar } from "@/lib/money";
 import { useCart } from "./cart-store";
 import { CustomerHeader } from "./customer-header";
+import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 
 type Order = {
   id: string;
@@ -17,7 +18,7 @@ type Order = {
   ready_eta: string | null;
   vendor_id: string;
   vendors?: { business_name: string; slug: string } | null;
-  order_items: { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number }[];
+  order_items: { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; options_snapshot: OptionSnapshot[] }[];
 };
 
 const STEPS = ["Order placed", "Being prepared", "On the way", "Delivered"];
@@ -73,16 +74,18 @@ export function OrdersList() {
     }
     cart.clear();
     for (const item of order.order_items) {
-      for (let count = 0; count < item.quantity; count += 1) {
-        cart.add({
-          productId: item.product_id,
-          vendorId: order.vendor_id,
-          vendorSlug: slug,
-          vendorName: order.vendors?.business_name ?? "Local shop",
-          name: item.name_snapshot,
-          priceCents: item.unit_price_cents,
-        });
-      }
+      const optionSnapshot = item.options_snapshot ?? [];
+      cart.add({
+        productId: item.product_id,
+        vendorId: order.vendor_id,
+        vendorSlug: slug,
+        vendorName: order.vendors?.business_name ?? "Local shop",
+        name: item.name_snapshot,
+        priceCents: item.unit_price_cents,
+        qty: item.quantity,
+        optionIds: optionSnapshot.flatMap((group) => group.options.flatMap((option) => option.option_id ? [option.option_id] : [])),
+        optionSnapshot,
+      });
     }
     router.push("/cart");
   }
@@ -96,7 +99,7 @@ export function OrdersList() {
         : !loaded ? <div className="cm-order-skeleton" aria-label="Loading orders" /> : orders.length ? <div className="cm-orders-list">
         {orders.map((order) => {
           const currentStep = stepFor(order);
-          const items = order.order_items.map((item) => `${item.quantity} × ${item.name_snapshot}`).join(", ");
+          const items = order.order_items.map((item) => `${item.quantity} × ${item.name_snapshot}${optionSummary(item.options_snapshot ?? []) ? ` (${optionSummary(item.options_snapshot ?? [])})` : ""}`).join(", ");
           return <article key={order.id} className="cm-order-card">
             <Link href={`/orders/${order.id}`} className="cm-order-main">
               <span className="cm-order-heading">

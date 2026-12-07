@@ -1,0 +1,62 @@
+import { z } from "zod";
+import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
+import { HttpError, toResponse } from "@/lib/errors";
+import { catalogImageUrl } from "@/lib/catalog-images";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+
+const Id = z.string().uuid();
+
+export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    if (!hasSupabaseEnv()) throw new HttpError(503, "The menu is temporarily unavailable.");
+    const id = Id.parse((await context.params).id);
+    const admin = supabaseAdmin();
+    const { data: product, error: productError } = await admin.from("products")
+      .select("id,vendor_id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order)")
+      .eq("id", id).is("deleted_at", null).single();
+    if (productError || !product) throw new HttpError(404, "This menu item is no longer available.");
+
+    let vendorQuery = admin.from("vendors")
+      .select("id,slug,business_name,status,is_demo,compliance_documents_due_at")
+      .eq("id", product.vendor_id).eq("status", "active");
+    if (!demoVendorsEnabled()) vendorQuery = vendorQuery.eq("is_demo", false);
+    const { data: vendor, error: vendorError } = await vendorQuery.single();
+    if (vendorError || !vendor || (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now())) {
+      throw new HttpError(404, "This shop is no longer accepting orders.");
+    }
+
+    const [{ data: isOpen, error: openError }, { data: optionRows, error: optionError }] = await Promise.all([
+      admin.rpc("vendor_is_open_now", { p_vendor: vendor.id }),
+      admin.from("product_option_groups")
+        .select("id,product_id,name,selection_type,is_required,max_selections,sort_order,product_options(id,name,price_delta_cents,sort_order)")
+        .eq("product_id", product.id).order("sort_order"),
+    ]);
+    if (openError) throw openError;
+    if (optionError) throw optionError;
+    const images = (product.product_images ?? []).slice().sort((a, b) => a.sort_order - b.sort_order);
+    const image = catalogImageUrl(images[0]?.path ?? null, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl);
+
+    return Response.json({
+      product: {
+        id: product.id,
+        name: product.name,
+        description: product.description,
+        menuCategory: product.menu_category,
+        priceCents: product.price_cents,
+        isAvailable: product.is_available,
+        trackStock: product.track_stock,
+        stockCount: product.stock_count,
+        readyNow: product.ready_now,
+        image,
+      },
+      vendor: { id: vendor.id, slug: vendor.slug, businessName: vendor.business_name },
+      isOpen: Boolean(isOpen),
+      optionGroups: (optionRows ?? []).map((group) => ({
+        ...group,
+        product_options: (group.product_options ?? []).slice().sort((a, b) => a.sort_order - b.sort_order),
+      })),
+    });
+  } catch (error) {
+    return toResponse(error);
+  }
+}

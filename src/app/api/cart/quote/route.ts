@@ -8,9 +8,14 @@ import { priceLines, type Promo } from "@/lib/pricing";
 import { normalizePhone } from "@/lib/phone";
 import { getSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
 
 const Input = z.object({
-  lines: z.array(z.object({ productId: z.string().uuid(), qty: z.number().int().min(1).max(50) })).min(1).max(40),
+  lines: z.array(z.object({
+    productId: z.string().uuid(),
+    qty: z.number().int().min(1).max(50),
+    optionIds: z.array(z.string().uuid()).max(160).default([]),
+  })).min(1).max(40),
   fulfilment: z.enum(["delivery", "collection"]).default("delivery"),
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
@@ -23,14 +28,49 @@ export async function POST(request: Request) {
     const admin = supabaseAdmin();
     const settings = await getSettings();
     const ids = [...new Set(input.lines.map((line) => line.productId))];
-    if (ids.length !== input.lines.length) throw new HttpError(400, "Remove duplicate cart items.");
+    const lineKeys = input.lines.map((line) => cartLineKey(line.productId, line.optionIds));
+    if (new Set(lineKeys).size !== lineKeys.length) throw new HttpError(400, "Remove duplicate cart items.");
     const { data: products, error } = await admin.from("products").select("id,vendor_id,name,price_cents,is_available,track_stock,stock_count,deleted_at").in("id", ids);
     if (error) throw error;
     if (!products || products.length !== ids.length || products.some((product) => product.deleted_at || !product.is_available)) throw new HttpError(409, "An item is unavailable.", "unavailable");
-    const qty = new Map(input.lines.map((line) => [line.productId, line.qty]));
+    const qty = new Map<string, number>();
+    input.lines.forEach((line) => qty.set(line.productId, (qty.get(line.productId) ?? 0) + line.qty));
     for (const product of products) {
+      if (qty.get(product.id)! > 50) throw new HttpError(400, "You can order up to 50 of each item.");
       if (product.track_stock && (product.stock_count ?? 0) < qty.get(product.id)!) throw new HttpError(409, `${product.name} does not have enough stock.`, "insufficient_stock");
     }
+    const { data: optionRows, error: optionError } = await admin.from("product_option_groups")
+      .select("id,product_id,name,selection_type,is_required,max_selections,sort_order,product_options(id,name,price_delta_cents,sort_order)")
+      .in("product_id", ids).order("sort_order");
+    if (optionError) throw optionError;
+    const groupsByProduct = new Map<string, ProductOptionGroup[]>();
+    for (const row of optionRows ?? []) {
+      const groups = groupsByProduct.get(row.product_id) ?? [];
+      groups.push({
+        id: row.id,
+        name: row.name,
+        selection_type: row.selection_type as "single" | "multiple",
+        is_required: row.is_required,
+        max_selections: row.max_selections,
+        sort_order: row.sort_order,
+        product_options: (row.product_options ?? []).slice().sort((a, b) => a.sort_order - b.sort_order),
+      });
+      groupsByProduct.set(row.product_id, groups);
+    }
+    const productById = new Map(products.map((product) => [product.id, product]));
+    const selectedLines = input.lines.map((line) => {
+      const product = productById.get(line.productId)!;
+      try {
+        const options = resolveProductOptions(groupsByProduct.get(line.productId) ?? [], line.optionIds);
+        return {
+          ...line,
+          unitPrice: product.price_cents + options.priceDeltaCents,
+          optionSnapshot: options.snapshot,
+        };
+      } catch (reason) {
+        throw new HttpError(400, reason instanceof Error ? reason.message : "Choose valid options for each item.", "invalid_options");
+      }
+    });
     const vendorIds = [...new Set(products.map((product) => product.vendor_id))];
     const { data: vendors, error: vendorError } = await admin.from("vendors")
       .select("id,status,accepts_delivery,accepts_collection,compliance_documents_due_at").in("id", vendorIds);
@@ -52,7 +92,7 @@ export async function POST(request: Request) {
       .or(`ends_at.is.null,ends_at.gt.${new Date().toISOString()}`);
     if (promoError) throw promoError;
     const promos = ((promoRows ?? []) as unknown as (Promo & { promotion_items: Promo["items"] })[]).map((promo) => ({ ...promo, items: promo.promotion_items }));
-    const priced = priceLines(products.map((product) => ({ productId: product.id, qty: qty.get(product.id)!, unitPrice: product.price_cents })), promos);
+    const priced = priceLines(selectedLines.map((line) => ({ productId: line.productId, qty: line.qty, unitPrice: line.unitPrice })), promos);
     let deliveryFeeCents = 0;
     if (input.fulfilment === "delivery") {
       if (input.lat === undefined || input.lng === undefined) throw new HttpError(400, "Add your delivery location to check the delivery fee.");
@@ -81,6 +121,14 @@ export async function POST(request: Request) {
         cashAllowed = Boolean(data);
       }
     }
-    return Response.json({ lines: priced, subtotalCents, discountCents, deliveryFeeCents, serviceFeeCents, totalCents: subtotalCents - discountCents + deliveryFeeCents + serviceFeeCents, cashAllowed });
+    return Response.json({
+      lines: priced.map((line, index) => ({ ...line, optionSnapshot: selectedLines[index].optionSnapshot })),
+      subtotalCents,
+      discountCents,
+      deliveryFeeCents,
+      serviceFeeCents,
+      totalCents: subtotalCents - discountCents + deliveryFeeCents + serviceFeeCents,
+      cashAllowed,
+    });
   } catch (error) { return toResponse(error); }
 }

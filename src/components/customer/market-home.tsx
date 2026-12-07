@@ -8,6 +8,7 @@ import { CustomerHeader } from "./customer-header";
 import { PromotionBanners, type MarketPromotion } from "./promotion-banners";
 import { PromotionTag } from "./promotion-tag";
 import { CategoryIcon } from "@/components/category-icon";
+import { useCart } from "./cart-store";
 
 type Product = {
   id: string;
@@ -34,8 +35,15 @@ type Vendor = {
 type Category = { slug: string; name: string };
 type MarketFilter = "all" | "offers";
 
+const categoryLabel = (name: string) => ({
+  "Hot Plates": "Plates",
+  "Fresh Bakes": "Bakes",
+  "Garden Fresh": "Garden",
+}[name] ?? name);
+
 function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) {
-  return <Link className="cm-dish-card" href={`/v/${vendor.slug}/i/${product.id}`}>
+  const cart = useCart();
+  return <button type="button" className="cm-dish-card" onClick={() => cart.openOptions(product.id)}>
     <div className="cm-dish-image">
       {product.image
         ? <Image src={product.image} alt="" fill sizes="(max-width: 639px) 42vw, (max-width: 1023px) 25vw, 220px" unoptimized />
@@ -45,7 +53,7 @@ function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) 
     <strong>{product.name}</strong>
     <span className="cm-dish-meta"><b>{zar(product.price_cents)}</b> · {vendor.business_name}</span>
     <span className="cm-dish-location">{vendor.public_area_label ?? "Lebowakgomo"}</span>
-  </Link>;
+  </button>;
 }
 
 export function MarketHome() {
@@ -132,7 +140,7 @@ export function MarketHome() {
       <nav className="cm-categories" aria-label="Food categories">
         {[{ slug: "All", name: "All" }, ...categories].map((item) => (
           <button key={item.slug} type="button" className={`cm-category ${category === item.name ? "is-active" : ""}`} aria-pressed={category === item.name} onClick={() => setCategory(item.name)}>
-            <span className="cm-category-icon"><CategoryIcon name={item.name} /></span><span>{item.name}</span>
+            <span className="cm-category-icon"><CategoryIcon name={item.name} /></span><span>{categoryLabel(item.name)}</span>
           </button>
         ))}
       </nav>

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { optionGroupsForRpc, VendorOptionGroupsSchema } from "@/lib/vendor-menu-options";
 import { catalogImageUrl } from "@/lib/catalog-images";
 
 const Id = z.string().uuid();
@@ -15,6 +16,7 @@ const Update = z.object({
   trackStock: z.boolean(),
   stockCount: z.number().int().min(0).max(10000).nullable(),
   lowStockThreshold: z.number().int().min(0).max(10000).nullable(),
+  optionGroups: VendorOptionGroupsSchema,
 });
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
@@ -22,14 +24,24 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const { vendor } = await requireVendor();
     const id = Id.parse((await context.params).id);
     const { data, error } = await supabaseAdmin().from("products")
-      .select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,product_images(id,path,sort_order)")
+      .select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,product_images(id,path,sort_order),product_option_groups(id,name,selection_type,is_required,max_selections,sort_order,product_options(id,name,price_delta_cents,sort_order))")
       .eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).single();
     if (error || !data) throw new HttpError(404, "Menu item not found.");
     const images = (data.product_images ?? []).map((image) => ({
       ...image,
       url: catalogImageUrl(image.path, (path) => supabaseAdmin().storage.from("product-images").getPublicUrl(path).data.publicUrl),
     })).sort((a, b) => a.sort_order - b.sort_order);
-    return Response.json({ product: { ...data, product_images: images } });
+    const optionGroups = (data.product_option_groups ?? []).slice().sort((a, b) => a.sort_order - b.sort_order).map((group) => ({
+      name: group.name,
+      selectionType: group.selection_type,
+      required: group.is_required,
+      maxSelections: group.max_selections,
+      options: (group.product_options ?? []).slice().sort((a, b) => a.sort_order - b.sort_order).map((option) => ({
+        name: option.name,
+        priceDeltaCents: option.price_delta_cents,
+      })),
+    }));
+    return Response.json({ product: { ...data, product_images: images, optionGroups } });
   } catch (error) { return toResponse(error); }
 }
 
@@ -39,19 +51,24 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const id = Id.parse((await context.params).id);
     const input = Update.parse(await request.json());
     if (input.trackStock && input.stockCount === null) throw new HttpError(400, "Enter a stock count when stock tracking is on.");
-    const { data, error } = await supabaseAdmin().from("products").update({
-      name: input.name,
-      description: input.description || null,
-      menu_category: input.menuCategory,
-      price_cents: input.priceCents,
-      is_available: input.isAvailable,
-      ready_now: input.readyNow,
-      track_stock: input.trackStock,
-      stock_count: input.trackStock ? input.stockCount : null,
-      low_stock_threshold: input.trackStock ? input.lowStockThreshold : null,
-    }).eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).select("id").maybeSingle();
+    const { error } = await supabaseAdmin().rpc("save_vendor_menu_item", {
+      p_product_id: id,
+      p_vendor_id: vendor.id,
+      p_product: {
+        name: input.name,
+        description: input.description,
+        menu_category: input.menuCategory,
+        price_cents: input.priceCents,
+        is_available: input.isAvailable,
+        ready_now: input.readyNow,
+        track_stock: input.trackStock,
+        stock_count: input.trackStock ? input.stockCount : null,
+        low_stock_threshold: input.trackStock ? input.lowStockThreshold : null,
+      },
+      p_groups: optionGroupsForRpc(input.optionGroups),
+    });
+    if (error?.message.includes("product_not_found")) throw new HttpError(404, "Menu item not found.");
     if (error) throw error;
-    if (!data) throw new HttpError(404, "Menu item not found.");
     return Response.json({ saved: true });
   } catch (error) { return toResponse(error); }
 }

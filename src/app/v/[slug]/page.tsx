@@ -40,8 +40,8 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
       (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl,
     ),
   }));
-  const logo = catalogImageUrl(vendor.logo_path, (path) => admin.storage.from("vendor-assets").getPublicUrl(path).data.publicUrl);
-  const cover = catalogImageUrl(vendor.cover_path, (path) => admin.storage.from("vendor-assets").getPublicUrl(path).data.publicUrl);
+  const logo = catalogImageUrl(vendor.logo_path, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl);
+  const cover = catalogImageUrl(vendor.cover_path, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl);
   return (
     <div className="customer-app cm-store">
       <CustomerHeader backHref="/order" backLabel="FreshMade" />
@@ -66,7 +66,7 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
             <div><b>{vendor.public_area_label ?? "Local"}</b><span>Pickup area</span></div>
           </div>
         </section>
-        <ProductList vendor={{ id: vendor.id, slug: vendor.slug, business_name: vendor.business_name }} products={products} isOpen={Boolean(isOpen)} />
+        <ProductList products={products} isOpen={Boolean(isOpen)} />
       </main>
     </div>
   );
