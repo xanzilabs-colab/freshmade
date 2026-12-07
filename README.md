@@ -60,6 +60,8 @@ Apply `0022_vendor_compliance_documents.sql` after `0021_product_menu_categories
 
 Apply `0023_vendor_app_signup.sql` after `0022_vendor_compliance_documents.sql`, then apply `0024_livestock_category.sql` to add the Livestock vendor category. WhatsApp onboarding assigns Livestock menu items to the `Chickens` menu category; the same category is available in the vendor menu editor and customer storefront.
 
+Apply `0025_vendor_operating_area.sql` after the earlier migrations to enable the vendor map picker’s private operating-area boundary. The location settings page supports street and satellite maps, pin selection, and drawing an operating-area box.
+
 ## Payments and production
 
 `PAYMENT_PROVIDER=mock` is only a development path. No real payment gateway has been integrated because its API documentation and credentials have not been supplied. Production checkout deliberately refuses the mock flow. Add and test the selected provider before accepting live payments.
