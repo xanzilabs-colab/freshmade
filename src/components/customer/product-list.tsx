@@ -49,10 +49,12 @@ export function ProductList({ products, isOpen }: { products: Product[]; isOpen:
                   : product.track_stock && product.stock_count !== null && product.stock_count <= 5 && <span className="cm-status-tag cm-status-tag--warning">Only {product.stock_count} left</span>}
               </span>
             </button>
-            <button type="button" className="cm-product-image" onClick={() => cart.openOptions(product.id)} aria-label={`Choose options for ${product.name}`}>
-              {product.image ? <Image src={product.image} alt="" fill sizes="112px" unoptimized /> : <span aria-hidden>🍲</span>}
-            </button>
-            <button type="button" className="cm-add-button" disabled={!isOpen || soldOut} aria-label={`Choose options for ${product.name}`} onClick={() => cart.openOptions(product.id)}>+</button>
+            <div className="cm-product-media">
+              <button type="button" className="cm-product-image" onClick={() => cart.openOptions(product.id)} aria-label={`Choose options for ${product.name}`}>
+                {product.image ? <Image src={product.image} alt="" fill sizes="112px" unoptimized /> : <span aria-hidden>🍲</span>}
+              </button>
+              <button type="button" className="cm-add-button" disabled={!isOpen || soldOut} aria-label={`Choose options for ${product.name}`} onClick={() => cart.openOptions(product.id)}>+</button>
+            </div>
           </article>;
         })}</div>
       </section>)}</div>

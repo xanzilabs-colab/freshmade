@@ -15,10 +15,10 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
   const { slug } = await params;
   const admin = supabaseAdmin();
   let vendorQuery = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,categories(name),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,accepts_delivery,accepts_collection,default_prep_minutes,categories(name),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order))")
     .eq("slug", slug).eq("status", "active").single();
   if (!demoVendorsEnabled()) vendorQuery = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,categories(name),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,accepts_delivery,accepts_collection,default_prep_minutes,categories(name),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order))")
     .eq("slug", slug).eq("status", "active").eq("is_demo", false).single();
   const { data: vendor, error } = await vendorQuery;
   if (error || !vendor || (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now())) notFound();
@@ -61,9 +61,9 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
             {vendorPromotion && <p className="cm-store-promo">{vendorPromotion}</p>}
           </div>
           <div className="cm-store-stats">
-            <div><b>{isOpen ? "Open" : "Closed"}</b><span>Today</span></div>
+            <div><b>{vendor.default_prep_minutes ? `${vendor.default_prep_minutes} min` : "Ready now"}</b><span>Prep time</span></div>
+            <div><b>{[vendor.accepts_delivery && "Delivery", vendor.accepts_collection && "Collection"].filter(Boolean).join(" · ") || "Unavailable"}</b><span>Order types</span></div>
             <div><b>{products.length}</b><span>Menu items</span></div>
-            <div><b>{vendor.public_area_label ?? "Local"}</b><span>Pickup area</span></div>
           </div>
         </section>
         <ProductList products={products} isOpen={Boolean(isOpen)} />

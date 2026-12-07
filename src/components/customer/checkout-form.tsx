@@ -198,7 +198,14 @@ export function CheckoutForm() {
           <fieldset className="cm-checkout-section"><legend>Delivery time</legend><div className="cm-checkout-standard"><strong>Standard</strong><span>Timing is confirmed by the shop after your order is accepted.</span></div></fieldset>
           <fieldset className="cm-checkout-section"><legend>Payment</legend><div className="cm-payment-grid">{paymentOptions.map((value) => {
             const disabled = value === "cash" && !cashAllowed;
-            return <button type="button" key={value} disabled={disabled} aria-pressed={paymentMethod === value} onClick={() => setPaymentMethod(value)} className={`cm-payment-option ${paymentMethod === value ? "is-selected" : ""}`}>{value === "eft" ? "Instant EFT" : value === "cash" ? "Cash at the vendor" : "Card"}{value === "cash" && <span>{cashAllowed ? "Pay when you collect. Bring your code." : "Cash unlocks after 2 completed orders and WhatsApp verification."}</span>}</button>;
+            const title = value === "eft" ? "Instant EFT" : value === "cash" ? "Cash at the vendor" : "Card";
+            const description = value === "cash"
+              ? cashAllowed ? "Pay in person when you collect your order." : "Available after two completed orders and WhatsApp verification."
+              : value === "eft" ? "Pay securely from your bank account." : "Pay securely with your card.";
+            return <button type="button" key={value} disabled={disabled} aria-pressed={paymentMethod === value} onClick={() => setPaymentMethod(value)} className={`cm-payment-option ${paymentMethod === value ? "is-selected" : ""}`}>
+              <span className="cm-payment-copy"><strong>{title}</strong><small>{description}</small></span>
+              <i className="cm-payment-radio" aria-hidden="true" />
+            </button>;
           })}</div><p className="mt-3 text-xs text-[var(--muted)]">Card and EFT payments continue through secure checkout.</p></fieldset>
         </div>
         <aside className="cm-checkout-summary">

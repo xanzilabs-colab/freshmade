@@ -141,7 +141,7 @@ export function CustomerItemOptionsSheet({
           : details ? <>
             {details.product.image && <div className="cm-item-sheet-image"><Image src={details.product.image} alt="" fill sizes="(max-width: 720px) 100vw, 560px" unoptimized /></div>}
             <div className={`cm-item-sheet-content ${details.product.image ? "has-image" : ""}`}>
-              <p className="cm-eyebrow">{details.product.menuCategory} · {details.vendor.businessName}</p>
+              <p className="cm-eyebrow">{details.product.menuCategory}</p>
               <h2 id="cm-item-sheet-title">{details.product.name}</h2>
               <p className="cm-item-sheet-price">{zar(details.product.priceCents)}</p>
               {details.product.description && <p className="cm-item-sheet-description">{details.product.description}</p>}
@@ -157,13 +157,13 @@ export function CustomerItemOptionsSheet({
               const selectedInGroup = group.product_options.filter((option) => selectedIds.includes(option.id));
               return <fieldset className="cm-item-option-group" key={group.id}>
                 <legend><strong>{group.name}</strong><span className={group.is_required ? "is-required" : ""}>{group.is_required ? "Required" : "Optional"}</span></legend>
-                <div className="cm-item-option-list">
+                <div className={`cm-item-option-list ${group.selection_type === "single" && group.product_options.length <= 3 ? "cm-item-option-list--segmented" : ""}`}>
                   {group.product_options.map((option) => {
                     const selected = selectedIds.includes(option.id);
                     return <button
                       type="button"
                       key={option.id}
-                      className={`cm-item-option ${selected ? "is-selected" : ""}`}
+                      className={`cm-item-option ${group.selection_type === "single" && group.product_options.length <= 3 ? "cm-item-option--segmented" : ""} ${selected ? "is-selected" : ""}`}
                       role={group.selection_type === "single" ? "radio" : "checkbox"}
                       aria-checked={selected}
                       onClick={() => toggleOption(group, option.id)}
