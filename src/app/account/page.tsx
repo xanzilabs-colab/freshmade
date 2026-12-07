@@ -7,6 +7,7 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 import { CustomerHeader } from "@/components/customer/customer-header";
 
 type Profile = { full_name: string | null; phone_e164: string | null; phone_verified: boolean; is_guest: boolean };
+type IconName = "profile" | "address" | "notifications" | "help" | "data" | "privacy" | "delete";
 
 export default function Account() {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -24,8 +25,7 @@ export default function Account() {
   }, []);
 
   async function requestDeletion() {
-    const okay = window.confirm("Request deletion of your account data? Some order records may need to be retained for legal reasons.");
-    if (!okay) return;
+    if (!window.confirm("Request deletion of your account data? Some order records may need to be retained for legal reasons.")) return;
     try {
       await ensureCustomerSession();
       const response = await fetch("/api/account/delete", { method: "POST" });
@@ -48,28 +48,51 @@ export default function Account() {
     }
   }
 
+  const name = profile?.full_name?.trim() || "Guest";
+  const phone = profile?.phone_e164
+    ? `${profile.phone_e164}${profile.phone_verified ? " · Verified WhatsApp" : " · Not verified"}`
+    : "Your WhatsApp number is saved with your orders";
+
   return <div className="customer-app cm-account-page">
     <CustomerHeader />
     <main className="cm-page">
-      <section className="cm-account-hero">
-        <p className="cm-eyebrow">YOUR FRESHMADE</p>
-        <h1>{profile?.full_name ? `Hello, ${profile.full_name.split(" ")[0]}` : "Your account"}</h1>
-        <p>{profile?.phone_e164 ? `${profile.phone_e164}${profile.phone_verified ? " · WhatsApp verified" : " · WhatsApp not verified"}` : "Manage your profile, delivery addresses and order updates."}</p>
+      <div className="cm-page-heading"><h1>Account</h1></div>
+      <section className="cm-account-who">
+        <span className="cm-account-avatar" aria-hidden>{name.charAt(0).toUpperCase()}</span>
+        <span><strong>{name}</strong><small>{phone}</small></span>
       </section>
-      <section className="cm-account-links" aria-label="Account settings">
-        <Link className="cm-account-link" href="/account/profile"><span className="cm-account-link-icon" aria-hidden>◉</span><span><strong>Profile</strong><small>Your name and WhatsApp details</small></span><b aria-hidden>→</b></Link>
-        <Link className="cm-account-link" href="/account/addresses"><span className="cm-account-link-icon" aria-hidden>⌖</span><span><strong>Saved addresses</strong><small>Delivery points and driver directions</small></span><b aria-hidden>→</b></Link>
-        <Link className="cm-account-link" href="/account/notifications"><span className="cm-account-link-icon" aria-hidden>♧</span><span><strong>Notifications</strong><small>Push and WhatsApp order updates</small></span><b aria-hidden>→</b></Link>
-        <Link className="cm-account-link" href="/account/sign-in"><span className="cm-account-link-icon" aria-hidden>↗</span><span><strong>Save or recover your account</strong><small>Keep your order history when you change phones</small></span><b aria-hidden>→</b></Link>
+      {!profile?.full_name && <Link className="cm-button cm-account-save" href="/account/sign-in">Sign in or save my account</Link>}
+      <section className="cm-account-menu" aria-label="Account settings">
+        <Link className="cm-account-row" href="/account/profile"><AccountIcon name="profile" /><span>Profile</span><ChevronIcon /></Link>
+        <Link className="cm-account-row" href="/account/addresses"><AccountIcon name="address" /><span>Saved addresses</span><ChevronIcon /></Link>
+        <Link className="cm-account-row" href="/account/notifications"><AccountIcon name="notifications" /><span>Notifications and location</span><ChevronIcon /></Link>
+        <button className="cm-account-row" type="button" onClick={() => setMessage("Help is coming soon.")}><AccountIcon name="help" /><span>Help</span><ChevronIcon /></button>
       </section>
-      <section className="cm-settings-card cm-account-privacy">
+      <section className="cm-account-menu cm-account-privacy-menu">
         <h2>Privacy and data</h2>
-        <p>Review how your information is used or request deletion of your account data.</p>
-        <div><Link className="cm-link-button" href="/account/privacy">Manage my data</Link><Link className="cm-link-button" href="/privacy">Privacy notice</Link></div>
-        <button className="cm-link-button cm-link-button--danger" type="button" onClick={() => void requestDeletion()}>Request account deletion</button>
+        <Link className="cm-account-row" href="/account/privacy"><AccountIcon name="data" /><span>Manage my data</span><ChevronIcon /></Link>
+        <Link className="cm-account-row" href="/privacy"><AccountIcon name="privacy" /><span>Read the privacy notice</span><ChevronIcon /></Link>
+        <button className="cm-account-row is-danger" type="button" onClick={() => void requestDeletion()}><AccountIcon name="delete" /><span>Request account deletion</span><ChevronIcon /></button>
       </section>
-      {message && <p className="cm-settings-note" role="status">{message}</p>}
-      <button className="cm-button cm-button--secondary cm-account-signout" type="button" onClick={() => void signOut()}>Sign out</button>
+      {message && <p className="cm-account-message" role="status">{message}</p>}
+      <button className="cm-button cm-button--secondary cm-account-signout" type="button" onClick={() => void signOut()}><AccountIcon name="profile" /> Sign out</button>
     </main>
   </div>;
+}
+
+function AccountIcon({ name }: { name: IconName }) {
+  const paths: Record<IconName, React.ReactNode> = {
+    profile: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></>,
+    address: <><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.5" /></>,
+    notifications: <><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4l2-2z" /><path d="M10 21h4" /></>,
+    help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.3a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01" /></>,
+    data: <><ellipse cx="12" cy="6" rx="8" ry="3" /><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" /></>,
+    privacy: <><path d="M12 3 20 6v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z" /><path d="m9 12 2 2 4-4" /></>,
+    delete: <><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /><path d="M10 10v6m4-6v6" /></>,
+  };
+  return <svg className="cm-account-row-icon" viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>;
+}
+
+function ChevronIcon() {
+  return <svg className="cm-account-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>;
 }

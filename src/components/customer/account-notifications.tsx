@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PushSubscribe } from "./push-subscribe";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { CustomerHeader } from "./customer-header";
 
 type Preferences = { pushEnabled: boolean; whatsappLinked: boolean; whatsappUpdates: boolean };
 
@@ -42,15 +42,17 @@ export function AccountNotifications() {
     finally { setBusy(false); }
   }
 
-  return <main className="mx-auto max-w-xl px-4 py-8 pb-40">
-    <Link href="/account" className="font-bold text-[var(--primary-700)]">← Account</Link>
-    <h1 className="my-7 text-3xl font-black">Notifications</h1>
-    <PushSubscribe />
-    <section className="card mt-4 p-5">
-      <h2 className="font-bold">WhatsApp order updates</h2>
-      <p className="mt-2 text-sm text-[var(--text-2)]">{preferences?.whatsappLinked ? "Your verified number can receive order updates." : "Link your WhatsApp from an order tracking page before managing updates."}</p>
-      <button className="btn btn-secondary mt-4 w-full" disabled={!preferences?.whatsappLinked || busy} onClick={() => void toggleWhatsapp()}>{preferences?.whatsappUpdates ? "Turn off WhatsApp updates" : "Turn on WhatsApp updates"}</button>
-    </section>
-    {error && <p className="mt-4 text-sm text-[var(--danger)]" role="alert">{error}</p>}
-  </main>;
+  return <div className="customer-app">
+    <CustomerHeader backHref="/account" backLabel="Account" />
+    <main className="cm-page cm-settings-page">
+      <div className="cm-page-heading"><p className="cm-eyebrow">STAY IN THE LOOP</p><h1>Notifications and location</h1></div>
+      <PushSubscribe />
+      <section className="cm-settings-card cm-settings-section">
+        <h2>WhatsApp order updates</h2>
+        <p>{preferences?.whatsappLinked ? "Your verified number can receive order updates." : "Link your WhatsApp from an order tracking page before managing updates."}</p>
+        <button className="cm-button cm-button--secondary w-full" disabled={!preferences?.whatsappLinked || busy} onClick={() => void toggleWhatsapp()}>{preferences?.whatsappUpdates ? "Turn off WhatsApp updates" : "Turn on WhatsApp updates"}</button>
+      </section>
+      {error && <p className="cm-form-error mt-4" role="alert">{error}</p>}
+    </main>
+  </div>;
 }

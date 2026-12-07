@@ -173,7 +173,6 @@ export function MarketHome() {
           {(query || filter === "offers") && <button type="button" className="cm-button cm-button--small" onClick={() => { setQuery(""); setFilter("all"); setCategory("All"); }}>Show all shops</button>}
         </section>}
       </div>
-      <footer className="cm-footer"><span>FreshMade · {area}</span><Link href="/privacy">Privacy</Link></footer>
     </main>
   </div>;
 }

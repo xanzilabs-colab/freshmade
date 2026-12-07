@@ -89,10 +89,10 @@ export function PushSubscribe({ embedded = false, onEnabled }: { embedded?: bool
     } finally { setBusy(false); }
   }
 
-  return <section className={embedded ? "cm-push-settings" : "card mt-4 p-4"}>
+  return <section className={embedded ? "cm-push-settings" : "cm-settings-card cm-settings-section"}>
     <h2 className="font-bold">Get order updates</h2>
     <p className="mt-1 text-sm text-[var(--text-2)]">Allow notifications so you know when your food is ready.</p>
-    <button className="btn btn-secondary mt-3 w-full" disabled={busy} onClick={() => void (enabled ? disable() : enable())}>
+    <button className="cm-button cm-button--secondary w-full" disabled={busy} onClick={() => void (enabled ? disable() : enable())}>
       {busy ? "Please wait…" : enabled ? "Turn off notifications" : "Turn on notifications"}
     </button>
     {message && <p className="mt-2 text-sm" role="status">{message}</p>}

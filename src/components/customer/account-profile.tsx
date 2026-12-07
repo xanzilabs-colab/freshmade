@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { CustomerHeader } from "./customer-header";
 
 type Profile = { full_name: string | null; phone_e164: string | null; phone_verified: boolean; is_guest: boolean; email: string | null };
 
@@ -41,18 +42,20 @@ export function AccountProfile() {
     finally { setBusy(false); }
   }
 
-  return <main className="mx-auto max-w-xl px-4 py-8 pb-40">
-    <Link href="/account" className="font-bold text-[var(--primary-700)]">← Account</Link>
-    <h1 className="my-7 text-3xl font-black">Profile</h1>
-    <form className="card space-y-4 p-5" onSubmit={(event) => void save(event)}>
-      <label className="block text-sm font-semibold">Name<input className="field mt-1" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
-      <div className="text-sm"><span className="font-semibold">WhatsApp</span><p className="mt-1 text-[var(--text-2)]">{profile?.phone_e164 ?? "Not linked"} {profile?.phone_verified ? "· Verified" : "· Not verified"}</p></div>
-      {profile?.email && <div className="text-sm"><span className="font-semibold">Email</span><p className="mt-1 text-[var(--text-2)]">{profile.email}</p></div>}
-      {!profile?.phone_verified && <p className="rounded-xl bg-[var(--warn-bg)] p-3 text-sm text-[var(--warn)]">Verify your WhatsApp number to recover your order history on another phone.</p>}
-      {error && <p className="text-sm text-[var(--danger)]" role="alert">{error}</p>}
-      {message && <p className="text-sm text-[var(--success)]" role="status">{message}</p>}
-      <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Saving..." : "Save profile"}</button>
-      <Link className="block text-center text-sm font-bold underline" href="/account/sign-in">Sign in or recover your account</Link>
-    </form>
-  </main>;
+  return <div className="customer-app">
+    <CustomerHeader backHref="/account" backLabel="Account" />
+    <main className="cm-page cm-settings-page">
+      <div className="cm-page-heading"><p className="cm-eyebrow">YOUR DETAILS</p><h1>Profile</h1></div>
+      <form className="cm-settings-card cm-settings-form" onSubmit={(event) => void save(event)}>
+        <label className="cm-form-field">Name<input className="cm-input" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
+        <div><strong className="text-sm">WhatsApp</strong><p className="cm-settings-field-value">{profile?.phone_e164 ?? "Not linked"} {profile?.phone_verified ? "· Verified" : "· Not verified"}</p></div>
+        {profile?.email && <div><strong className="text-sm">Email</strong><p className="cm-settings-field-value">{profile.email}</p></div>}
+        {!profile?.phone_verified && <p className="cm-settings-warning">Verify your WhatsApp number to recover your order history on another phone.</p>}
+        {error && <p className="cm-form-error" role="alert">{error}</p>}
+        {message && <p className="cm-form-success" role="status">{message}</p>}
+        <button className="cm-button" disabled={busy}>{busy ? "Saving..." : "Save profile"}</button>
+        <Link className="cm-settings-inline text-center" href="/account/sign-in">Sign in or recover your account</Link>
+      </form>
+    </main>
+  </div>;
 }

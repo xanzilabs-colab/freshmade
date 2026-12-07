@@ -28,9 +28,9 @@ export function CustomerHeader({ locationLabel, backHref, backLabel }: Props) {
       {backHref
         ? <Link className="cm-back-link" href={backHref}><span aria-hidden>←</span><span>{backLabel ?? "Back"}</span></Link>
         : <Link className="cm-brand" href="/order"><span className="cm-brand-mark" aria-hidden>✳</span>FreshMade</Link>}
-      {locationLabel && <Link className="cm-location" href="/account/addresses" aria-label="Change delivery address">
+      {locationLabel && <button className="cm-location" type="button" onClick={() => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"))} aria-label="Change delivery address">
         <PinIcon /><span className="cm-location-text"><small>Deliver to</small><strong>{locationLabel}</strong></span><span className="cm-chevron" aria-hidden>⌄</span>
-      </Link>}
+      </button>}
       <nav className="cm-desktop-nav" aria-label="Customer navigation">
         <Link className={path === "/order" ? "is-active" : ""} href="/order">Home</Link>
         <Link className={path.startsWith("/orders") ? "is-active" : ""} href="/orders">Orders</Link>

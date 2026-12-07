@@ -5,6 +5,8 @@ import { ActiveOrderBar } from "./active-order-bar";
 import { CustomerBottomNav } from "./bottom-nav";
 import { CustomerSession } from "./cart-store";
 import { CustomerPermissionPrompt } from "./customer-permission-prompt";
+import { CustomerAddressPicker } from "./customer-address-picker";
+import { CustomerFooter } from "./customer-footer";
 
 export function CustomerChrome() {
   const path = usePathname();
@@ -12,7 +14,9 @@ export function CustomerChrome() {
   return <>
     <CustomerSession />
     {path === "/order" && <CustomerPermissionPrompt />}
+    <CustomerAddressPicker />
     <ActiveOrderBar />
     <CustomerBottomNav />
+    <CustomerFooter />
   </>;
 }

@@ -32,7 +32,7 @@ export function CustomerBottomNav() {
   return <nav aria-label="Customer navigation" className="cm-tabbar">
     {items.map((item) => {
       const active = path === item.href || path.startsWith(`${item.href}/`);
-      return <Link key={item.href} href={item.href} className={`cm-tab ${active ? "is-active" : ""}`}>
+      return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`cm-tab ${active ? "is-active" : ""}`}>
         <span className="cm-tab-icon"><NavIcon name={item.icon} />{item.href === "/cart" && cartCount > 0 && <span className="cm-tab-count">{cartCount}</span>}</span>
         <span>{item.label}</span>
       </Link>;

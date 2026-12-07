@@ -1,0 +1,275 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { ensureCustomerSession } from "@/lib/customer-session";
+
+type Address = {
+  id: string;
+  label: string;
+  lat: number;
+  lng: number;
+  landmark: string | null;
+  note: string | null;
+  is_default: boolean;
+};
+
+type SavedPoint = { lat: number; lng: number; label?: string };
+type Suggestion = { label: string; lat: number; lng: number };
+type AddressKind = "Home" | "Work" | "School" | "Other";
+
+const kinds: AddressKind[] = ["Home", "Work", "School", "Other"];
+
+function readSavedPoint(): SavedPoint | null {
+  try {
+    const value = JSON.parse(localStorage.getItem("freshamade-location") ?? "null") as Partial<SavedPoint> | null;
+    if (value && Number.isFinite(value.lat) && Number.isFinite(value.lng)) {
+      return { lat: value.lat as number, lng: value.lng as number, label: value.label };
+    }
+  } catch { /* No selected address has been saved yet. */ }
+  return null;
+}
+
+export function CustomerAddressPicker() {
+  const [open, setOpen] = useState(false);
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [selected, setSelected] = useState<SavedPoint | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
+  const [kind, setKind] = useState<AddressKind>("Home");
+  const [customLabel, setCustomLabel] = useState("");
+  const [addressText, setAddressText] = useState("");
+  const [note, setNote] = useState("");
+  const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [locationBusy, setLocationBusy] = useState(false);
+
+  async function loadAddresses() {
+    setLoading(true);
+    setError("");
+    try {
+      await ensureCustomerSession();
+      const response = await fetch("/api/account/addresses", { cache: "no-store" });
+      const body = await response.json() as { addresses?: Address[]; error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not load your saved addresses.");
+      setAddresses(body.addresses ?? []);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load your saved addresses.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    const onOpen = () => {
+      setSelected(readSavedPoint());
+      setFormOpen(false);
+      setError("");
+      setOpen(true);
+      void loadAddresses();
+    };
+    window.addEventListener("freshmade:open-addresses", onOpen);
+    return () => window.removeEventListener("freshmade:open-addresses", onOpen);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  function chooseAddress(address: Address) {
+    const detail = { lat: address.lat, lng: address.lng, label: address.landmark || address.label };
+    try {
+      localStorage.setItem("freshamade-location", JSON.stringify(detail));
+    } catch {
+      setError("Could not save your selected delivery address in this browser.");
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("freshmade:location-updated", { detail }));
+    setSelected(detail);
+    setOpen(false);
+  }
+
+  function useCurrentLocation() {
+    setError("");
+    if (!navigator.geolocation) {
+      setError("Location is not available in this browser.");
+      return;
+    }
+    setLocationBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const detail = { lat: coords.latitude, lng: coords.longitude, label: "Current location" };
+        try {
+          localStorage.setItem("freshamade-location", JSON.stringify(detail));
+        } catch {
+          setError("Could not save this location in your browser.");
+          setLocationBusy(false);
+          return;
+        }
+        window.dispatchEvent(new CustomEvent("freshmade:location-updated", { detail }));
+        setSelected(detail);
+        setLocationBusy(false);
+        setOpen(false);
+      },
+      () => {
+        setError("Could not get your location. Allow access or search for an address.");
+        setLocationBusy(false);
+      },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 300_000 },
+    );
+  }
+
+  async function searchAddress() {
+    const query = addressText.trim();
+    if (query.length < 4) {
+      setError("Enter at least four characters to search for an address.");
+      return;
+    }
+    setSearching(true);
+    setError("");
+    try {
+      const params = new URLSearchParams({
+        format: "jsonv2",
+        limit: "5",
+        countrycodes: "za",
+        "accept-language": "en",
+        q: query,
+      });
+      const response = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`);
+      if (!response.ok) throw new Error("Address search is temporarily unavailable.");
+      const results = await response.json() as Array<{ display_name?: string; lat?: string; lon?: string }>;
+      setSuggestions(results.flatMap((result) => {
+        const lat = Number(result.lat);
+        const lng = Number(result.lon);
+        if (!result.display_name || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
+        return [{ label: result.display_name.split(",").map((part) => part.trim()).filter((part) => part !== "South Africa").slice(0, 4).join(", "), lat, lng }];
+      }));
+      if (!results.length) setError("No matching address found. Try a street, area, or nearby landmark.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not search for that address.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  async function saveAddress(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!point) {
+      setError("Choose a matching address suggestion to set its map location.");
+      return;
+    }
+    const label = kind === "Other" ? customLabel.trim() : kind;
+    if (!label) {
+      setError("Enter a name for this address.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await ensureCustomerSession();
+      const response = await fetch("/api/account/addresses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          label,
+          landmark: addressText.trim(),
+          note: note.trim(),
+          lat: point.lat,
+          lng: point.lng,
+          isDefault: addresses.length === 0,
+        }),
+      });
+      const body = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not save this address.");
+      const detail = { ...point, label: addressText.trim() || label };
+      try {
+        localStorage.setItem("freshamade-location", JSON.stringify(detail));
+      } catch {
+        throw new Error("Address was saved, but this browser could not remember the selected location.");
+      }
+      window.dispatchEvent(new CustomEvent("freshmade:location-updated", { detail }));
+      setSelected(detail);
+      setOpen(false);
+      void loadAddresses();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save this address.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!open) return null;
+  return <div className="cm-address-overlay" onMouseDown={(event) => {
+    if (event.target === event.currentTarget) setOpen(false);
+  }}>
+    <section className="cm-address-sheet" role="dialog" aria-modal="true" aria-labelledby="cm-address-title">
+      <header className="cm-address-sheet-heading">
+        <h2 id="cm-address-title">{formOpen ? "Add address" : "Delivery address"}</h2>
+        <button className="cm-address-close" type="button" aria-label="Close address picker" onClick={() => setOpen(false)}>×</button>
+      </header>
+      <div className="cm-address-sheet-body">
+        {formOpen ? <form className="cm-address-quick-form" onSubmit={(event) => void saveAddress(event)}>
+          <label className="cm-form-field">Address<input className="cm-input" value={addressText} onChange={(event) => { setAddressText(event.target.value); setPoint(null); setSuggestions([]); }} placeholder="Street, section, town" autoComplete="street-address" required /></label>
+          <p className="cm-address-search-consent">Searching shares this address text with OpenStreetMap.</p>
+          <button className="cm-button cm-button--secondary" type="button" disabled={searching} onClick={() => void searchAddress()}>{searching ? "Searching..." : "Search address"}</button>
+          {suggestions.length > 0 && <div className="cm-address-suggestions" aria-label="Address search results">
+            {suggestions.map((suggestion, index) => <button key={`${suggestion.lat}-${suggestion.lng}-${index}`} type="button" onClick={() => { setAddressText(suggestion.label); setPoint({ lat: suggestion.lat, lng: suggestion.lng }); setSuggestions([]); setError(""); }}>
+              <AddressPinIcon /><span>{suggestion.label}</span>
+            </button>)}
+          </div>}
+          {point && <p className="cm-address-map-confirmation" role="status">Map point selected for this address.</p>}
+          <fieldset className="cm-address-label-field">
+            <legend>Save as</legend>
+            <div>{kinds.map((value) => <button key={value} className={kind === value ? "is-selected" : ""} type="button" onClick={() => setKind(value)}>{value}</button>)}</div>
+          </fieldset>
+          {kind === "Other" && <label className="cm-form-field">Name this place<input className="cm-input" maxLength={24} value={customLabel} onChange={(event) => setCustomLabel(event.target.value)} placeholder="e.g. Gran's house" required /></label>}
+          <label className="cm-form-field">Directions for the driver <span>Optional</span><input className="cm-input" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Gate colour, landmark, flat number" /></label>
+          {error && <p className="cm-form-error" role="alert">{error}</p>}
+          <button className="cm-button cm-address-save" type="submit" disabled={saving || !point}>{saving ? "Saving..." : "Save address"}</button>
+          <button className="cm-link-button" type="button" onClick={() => { setFormOpen(false); setError(""); }}>Back to saved addresses</button>
+        </form> : <>
+          {selected?.label === "Current location" && <AddressRow label="Current location" detail="Device location" selected onClick={() => setOpen(false)} />}
+          <button className="cm-address-row" type="button" disabled={locationBusy} onClick={useCurrentLocation}>
+            <span className="cm-address-row-icon"><AddressPinIcon /></span>
+            <span className="cm-address-row-copy"><strong>Use my current location</strong><small>{locationBusy ? "Finding you..." : "Find me automatically"}</small></span>
+          </button>
+          {loading ? <p className="cm-address-loading">Loading saved addresses...</p> : addresses.map((address) => {
+            const isSelected = selected !== null && Math.abs(selected.lat - address.lat) < 0.00001 && Math.abs(selected.lng - address.lng) < 0.00001;
+            return <AddressRow key={address.id} label={address.label} detail={address.landmark ?? ""} selected={isSelected} onClick={() => chooseAddress(address)} />;
+          })}
+          {error && <p className="cm-form-error" role="alert">{error}</p>}
+          <button className="cm-address-row cm-address-add" type="button" onClick={() => { setFormOpen(true); setError(""); }}>
+            <span className="cm-address-row-icon"><span aria-hidden>＋</span></span>
+            <span className="cm-address-row-copy"><strong>Add new address</strong><small>Search for a street, area, or landmark</small></span>
+          </button>
+        </>}
+      </div>
+      {!formOpen && <footer className="cm-address-sheet-footer"><Link href="/account/addresses" onClick={() => setOpen(false)}>Manage saved addresses</Link></footer>}
+    </section>
+  </div>;
+}
+
+function AddressRow({ label, detail, selected, onClick }: { label: string; detail: string; selected: boolean; onClick: () => void }) {
+  return <button className={`cm-address-row ${selected ? "is-selected" : ""}`} type="button" onClick={onClick}>
+    <span className="cm-address-row-icon"><AddressPinIcon /></span>
+    <span className="cm-address-row-copy"><strong>{label}</strong><small>{detail || "Saved delivery location"}</small></span>
+    {selected && <span className="cm-address-row-check" aria-label="Selected">✓</span>}
+  </button>;
+}
+
+function AddressPinIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
+}
