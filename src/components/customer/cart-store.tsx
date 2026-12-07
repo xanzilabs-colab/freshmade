@@ -4,7 +4,7 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { customerSessionErrorMessage } from "@/lib/customer-session-error";
 
-export type CartLine = { productId: string; vendorId: string; vendorSlug: string; vendorName: string; name: string; priceCents: number; qty: number };
+export type CartLine = { productId: string; vendorId: string; vendorSlug: string; vendorName: string; name: string; priceCents: number; qty: number; image?: string | null };
 type CartContextValue = { lines: CartLine[]; add: (line: Omit<CartLine, "qty">) => void; setQty: (productId: string, qty: number) => void; clear: () => void };
 const CartContext = createContext<CartContextValue | null>(null);
 

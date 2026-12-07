@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { zar } from "@/lib/money";
 import { useCart } from "./cart-store";
+import { PromotionTag } from "./promotion-tag";
 
 type Vendor = { id: string; slug: string; business_name: string };
 type Product = {
@@ -18,6 +19,7 @@ type Product = {
   stock_count: number | null;
   ready_now: boolean;
   images: string[];
+  promotionLabel?: string | null;
 };
 
 export function CustomerItemDetail({ vendor, product, isOpen }: { vendor: Vendor; product: Product; isOpen: boolean }) {
@@ -28,28 +30,35 @@ export function CustomerItemDetail({ vendor, product, isOpen }: { vendor: Vendor
 
   function add() {
     for (let count = 0; count < quantity; count += 1) {
-      cart.add({ productId: product.id, vendorId: vendor.id, vendorSlug: vendor.slug, vendorName: vendor.business_name, name: product.name, priceCents: product.price_cents });
+      cart.add({ productId: product.id, vendorId: vendor.id, vendorSlug: vendor.slug, vendorName: vendor.business_name, name: product.name, priceCents: product.price_cents, image: product.images[0] ?? null });
     }
   }
 
-  return <article className="pt-4">
-    {product.images[0] ? <Image src={product.images[0]} alt={product.name} width={480} height={256} unoptimized className="h-64 w-full rounded-2xl object-cover" /> : <div className="grid h-64 place-items-center rounded-2xl bg-[var(--primary-50)] text-6xl" aria-hidden>🍲</div>}
-    <h1 className="mt-5 text-2xl font-black">{product.name}</h1>
-    <div className="mt-2 flex flex-wrap gap-2">
-      <span className="rounded-full bg-[var(--primary-50)] px-3 py-1 text-sm font-semibold text-[var(--primary-800)]">{product.menu_category}</span>
-      {product.ready_now && <span className="rounded-full bg-[var(--success-bg)] px-3 py-1 text-sm font-semibold text-[var(--success)]">Ready now</span>}
-      {soldOut ? <span className="rounded-full bg-[var(--danger-bg)] px-3 py-1 text-sm font-semibold text-[var(--danger)]">Sold out</span> : product.track_stock && (product.stock_count ?? 0) <= 5 && <span className="rounded-full bg-[var(--warn-bg)] px-3 py-1 text-sm font-semibold text-[var(--warn)]">Only {product.stock_count} left</span>}
+  return <article className="cm-item-detail">
+    <div className="cm-item-hero">
+      {product.images[0]
+        ? <Image src={product.images[0]} alt={product.name} fill sizes="(max-width: 720px) 100vw, 560px" unoptimized />
+        : <span aria-hidden>🍲</span>}
     </div>
-    {product.description && <p className="mt-4 whitespace-pre-wrap leading-6 text-[var(--text-2)]">{product.description}</p>}
-    <p className="mt-5 text-2xl font-extrabold">{zar(product.price_cents)}</p>
-    <Link href={`/v/${vendor.slug}`} className="mt-3 block text-sm font-semibold text-[var(--primary-700)]">{vendor.business_name} · View shop</Link>
-    <div className="fixed inset-x-0 z-20 mx-auto flex max-w-[480px] items-center gap-3 border-t border-[var(--line)] bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]" style={{ bottom: "calc(var(--nav-h) + var(--bar-h) + env(safe-area-inset-bottom))" }}>
-      <div className="flex items-center rounded-full border border-[var(--line)]">
-        <button className="h-11 w-11 rounded-full" aria-label="Remove one" disabled={quantity <= 1} onClick={() => setQuantity((value) => Math.max(1, value - 1))}>−</button>
-        <span className="min-w-8 text-center font-bold">{quantity}</span>
-        <button className="h-11 w-11 rounded-full" aria-label="Add one" disabled={quantity >= max || soldOut} onClick={() => setQuantity((value) => Math.min(max, value + 1))}>+</button>
+    <div className="cm-item-content">
+      <p className="cm-eyebrow">{product.menu_category}</p>
+      <h1>{product.name}</h1>
+      <div className="cm-product-tags">
+        {product.promotionLabel && <PromotionTag label={product.promotionLabel} />}
+        {product.ready_now && <span className="cm-status-tag">Ready now</span>}
+        {soldOut ? <span className="cm-status-tag cm-status-tag--danger">Sold out</span> : product.track_stock && (product.stock_count ?? 0) <= 5 && <span className="cm-status-tag cm-status-tag--warning">Only {product.stock_count} left</span>}
       </div>
-      <button className="btn btn-primary flex-1" disabled={!isOpen || soldOut} onClick={add}>
+      <p className="cm-item-price">{zar(product.price_cents)}</p>
+      {product.description && <p className="cm-item-description">{product.description}</p>}
+      <Link href={`/v/${vendor.slug}`} className="cm-item-vendor">From {vendor.business_name} <span aria-hidden>→</span></Link>
+    </div>
+    <div className="cm-item-add-bar">
+      <div className="cm-quantity">
+        <button type="button" aria-label="Remove one" disabled={quantity <= 1} onClick={() => setQuantity((value) => Math.max(1, value - 1))}>−</button>
+        <span>{quantity}</span>
+        <button type="button" aria-label="Add one" disabled={quantity >= max || soldOut} onClick={() => setQuantity((value) => Math.min(max, value + 1))}>+</button>
+      </div>
+      <button className="cm-button" disabled={!isOpen || soldOut} onClick={add}>
         {!isOpen ? "Shop closed" : soldOut ? "Sold out today" : `Add to cart · ${zar(product.price_cents * quantity)}`}
       </button>
     </div>

@@ -1,14 +1,15 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { CustomerItemDetail } from "@/components/customer/customer-item-detail";
 import { catalogImageUrl } from "@/lib/catalog-images";
+import { CustomerHeader } from "@/components/customer/customer-header";
+import { getActiveVendorPromotions } from "@/lib/vendor-promotions";
 
 export const dynamic = "force-dynamic";
 
 export default async function ItemPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
-  if (!hasSupabaseEnv()) return <main className="mx-auto max-w-xl p-6"><Link href="/">← FreshMade</Link><p className="mt-8">Set up Supabase to load this item.</p></main>;
+  if (!hasSupabaseEnv()) return <div className="customer-app"><CustomerHeader backHref="/order" backLabel="FreshMade" /><main className="cm-page"><section className="cm-empty-state"><p>Set up Supabase to load this item.</p></section></main></div>;
   const { slug, id } = await params;
   const admin = supabaseAdmin();
   let vendorQuery = admin.from("vendors").select("id,slug,business_name,status,is_demo,compliance_documents_due_at").eq("slug", slug).eq("status", "active");
@@ -25,8 +26,10 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((image) => catalogImageUrl(image.path, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl))
     .filter((image): image is string => image !== null);
-  return <main className="mx-auto min-h-screen max-w-[480px] px-4 pb-40">
-    <header className="flex h-14 items-center border-b border-[var(--line)]"><Link className="font-bold text-[var(--primary-700)]" href={`/v/${vendor.slug}`}>← {vendor.business_name}</Link></header>
-    <CustomerItemDetail vendor={{ id: vendor.id, slug: vendor.slug, business_name: vendor.business_name }} product={{ ...product, images }} isOpen={Boolean(isOpen)} />
-  </main>;
+  const promotions = await getActiveVendorPromotions([vendor.id]);
+  const promotionLabel = promotions.find((promotion) => promotion.productIds.includes(product.id))?.name ?? null;
+  return <div className="customer-app cm-item-page">
+    <CustomerHeader backHref={`/v/${vendor.slug}`} backLabel={vendor.business_name} />
+    <main className="cm-page"><CustomerItemDetail vendor={{ id: vendor.id, slug: vendor.slug, business_name: vendor.business_name }} product={{ ...product, images, promotionLabel }} isOpen={Boolean(isOpen)} /></main>
+  </div>;
 }

@@ -15,13 +15,13 @@ export async function GET() {
     const [{ count: items, error: itemsError }, { count: hours, error: hoursError }, { data: pin, error: pinError }, { data: wallet, error: walletError }, { data: orders, error: ordersError }] = await Promise.all([
       admin.from("products").select("id,product_images!inner(id)", { count: "exact", head: true }).eq("vendor_id", vendor.id).is("deleted_at", null).eq("is_available", true),
       admin.from("vendor_hours").select("id", { count: "exact", head: true }).eq("vendor_id", vendor.id),
-      admin.from("vendor_private").select("location_confirmed_at,bank_name,account_holder,account_number_enc,branch_code,id_doc_path,selfie_path,bank_proof_path").eq("vendor_id", vendor.id).maybeSingle(),
+      admin.from("vendor_private").select("location_confirmed_at,bank_name,account_type,account_holder,account_number_enc,branch_code,id_doc_path,selfie_path,bank_proof_path").eq("vendor_id", vendor.id).maybeSingle(),
       admin.rpc("vendor_wallet", { p_vendor: vendor.id }).single(),
       admin.from("orders").select("id,status,total_cents").eq("vendor_id", vendor.id).gte("created_at", new Date(new Date().setHours(0, 0, 0, 0)).toISOString()),
     ]);
     const queryError = itemsError ?? hoursError ?? pinError ?? walletError ?? ordersError;
     if (queryError) throw queryError;
-    const bank = Boolean(pin?.bank_name && pin.account_holder && pin.account_number_enc && pin.branch_code);
+    const bank = Boolean(pin?.bank_name && pin.account_type && pin.account_holder && pin.account_number_enc && pin.branch_code);
     return Response.json({
       vendor,
       completeness: {

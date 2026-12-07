@@ -63,13 +63,13 @@ export function ActiveOrderBar() {
   const top = orders[0];
   if (orders.length === 1 && path === `/orders/${top.id}`) return null;
   const href = orders.length === 1 ? `/orders/${top.id}` : "/orders";
-  return <Link href={href} className="fixed inset-x-0 z-30 mx-auto flex h-[var(--bar-h)] max-w-[480px] items-center gap-3 bg-[var(--primary-900)] px-4 text-white shadow-[var(--shadow-sheet)]" style={{ bottom: "calc(var(--nav-h) + env(safe-area-inset-bottom))" }}>
-    <span className="text-2xl" aria-hidden>🛵</span>
+  return <Link href={href} className="cm-active-order">
+    <span className="cm-active-order-icon" aria-hidden>🛵</span>
     <span className="min-w-0 flex-1">
       <span className="block truncate text-sm font-semibold">{orders.length === 1 ? top.vendors?.business_name ?? `Order #${top.number}` : `${orders.length} active orders`}</span>
       <span className="block truncate text-xs opacity-90">{statusLine(top)}</span>
     </span>
-    {top.status === "ready" && <span className="rounded-full bg-[var(--accent-500)] px-2 py-1 text-xs font-bold text-black">Code ready</span>}
+    {top.status === "ready" && <span className="cm-active-order-badge">Code ready</span>}
     <span aria-hidden>›</span>
   </Link>;
 }

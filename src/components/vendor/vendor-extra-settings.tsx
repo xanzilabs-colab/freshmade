@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { uploadVendorDocument } from "@/lib/vendor-document-upload";
+import { CategoryIcon } from "@/components/category-icon";
 
-type Category = { id: string; name: string; emoji: string | null };
+type Category = { id: string; name: string };
 type Profile = { businessName: string; description: string; categoryId: string; email: string };
 type VendorDocuments = { idDocumentOnFile: boolean; selfieOnFile: boolean; idDocumentUrl: string | null; selfieUrl: string | null };
 type Fulfilment = { acceptsDelivery: boolean; acceptsCollection: boolean; defaultPrepMinutes: number; autoAccept: boolean };
@@ -17,6 +18,7 @@ export function VendorProfileSettings() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState("");
+  const selectedCategory = categories.find((category) => category.id === profile.categoryId);
 
   useEffect(() => {
     void Promise.all([
@@ -71,7 +73,7 @@ export function VendorProfileSettings() {
   return <SettingsShell title="Business profile">
     <form className="card space-y-4 p-5" onSubmit={(event) => void save(event)}>
       <label className="block text-sm font-semibold">Business name<input className="field mt-1" required minLength={2} maxLength={60} value={profile.businessName} onChange={(event) => setProfile((current) => ({ ...current, businessName: event.target.value }))} /></label>
-      <label className="block text-sm font-semibold">Category<select className="field mt-1" required value={profile.categoryId} onChange={(event) => setProfile((current) => ({ ...current, categoryId: event.target.value }))}><option value="">Choose category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.emoji ? `${category.emoji} ` : ""}{category.name}</option>)}</select></label>
+      <label className="block text-sm font-semibold">Category<div className="mt-1 flex items-center gap-2"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--bg)] text-[var(--primary-700)]"><CategoryIcon name={selectedCategory?.name} className="h-5 w-5" /></span><select className="field min-w-0 flex-1" required value={profile.categoryId} onChange={(event) => setProfile((current) => ({ ...current, categoryId: event.target.value }))}><option value="">Choose category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></div></label>
       <label className="block text-sm font-semibold">Description<textarea className="field mt-1" rows={4} maxLength={500} value={profile.description} onChange={(event) => setProfile((current) => ({ ...current, description: event.target.value }))} /></label>
       <label className="block text-sm font-semibold">Email (optional, for statements only)<input className="field mt-1" type="email" maxLength={254} value={profile.email} onChange={(event) => setProfile((current) => ({ ...current, email: event.target.value }))} /></label>
       <section className="space-y-4 rounded-xl border border-[var(--line)] p-4">

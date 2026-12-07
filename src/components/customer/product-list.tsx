@@ -1,31 +1,70 @@
 "use client";
 
-import Link from "next/link";
 import Image from "next/image";
+import Link from "next/link";
 import { zar } from "@/lib/money";
-import { useCart } from "./cart-store";
 import { groupByMenuCategory } from "@/lib/menu-categories";
+import { useCart } from "./cart-store";
+import { PromotionTag } from "./promotion-tag";
 
-type Product = { id: string; name: string; description: string | null; menu_category: string; price_cents: number; ready_now: boolean; is_available: boolean; track_stock: boolean; stock_count: number | null; image: string | null };
+type Product = {
+  id: string;
+  name: string;
+  description: string | null;
+  menu_category: string;
+  price_cents: number;
+  ready_now: boolean;
+  is_available: boolean;
+  track_stock: boolean;
+  stock_count: number | null;
+  image: string | null;
+  promotionLabel: string | null;
+};
+
 export function ProductList({ vendor, products, isOpen }: { vendor: { id: string; slug: string; business_name: string }; products: Product[]; isOpen: boolean }) {
   const cart = useCart();
   const groups = groupByMenuCategory(products);
-  return (
-    <>
-      {products.length ? <div className="space-y-8">{groups.map((group) => <section key={group.category}>
-        <h2 className="mb-3 border-b border-[var(--line)] pb-2 text-xl font-extrabold">{group.category}</h2>
-        <div className="grid gap-3 sm:grid-cols-2">{group.products.map((product) => (
-          <article className="card p-4" key={product.id}>
-            <div className="flex items-start justify-between gap-3"><div><Link href={`/v/${vendor.slug}/i/${product.id}`} className="font-bold">{product.name}</Link><p className="mt-1 text-sm text-[var(--text-2)]">{product.description}</p></div>{product.image && <Link href={`/v/${vendor.slug}/i/${product.id}`}><Image src={product.image} alt="" width={80} height={80} unoptimized className="h-20 w-20 rounded-xl object-cover" /></Link>}<strong className="whitespace-nowrap">{zar(product.price_cents)}</strong></div>
-            {product.ready_now && <span className="mt-3 inline-block rounded-full bg-[var(--success-bg)] px-3 py-1 text-xs font-bold text-[var(--success)]">Ready now</span>}
-            {!product.is_available || (product.track_stock && (product.stock_count ?? 0) <= 0) ? <p className="mt-2 text-sm font-semibold text-[var(--danger)]">Sold out</p> : product.track_stock && product.stock_count !== null && product.stock_count <= 5 && <p className="mt-2 text-sm text-[var(--accent-600)]">Only {product.stock_count} left</p>}
-            <button className="btn btn-primary mt-4 w-full" disabled={!isOpen || !product.is_available || (product.track_stock && (product.stock_count ?? 0) <= 0)} onClick={() => cart.add({ productId: product.id, vendorId: vendor.id, vendorSlug: vendor.slug, vendorName: vendor.business_name, name: product.name, priceCents: product.price_cents })}>
-              {!isOpen ? "Closed now" : !product.is_available || (product.track_stock && (product.stock_count ?? 0) <= 0) ? "Sold out" : "Add to cart"}
-            </button>
-          </article>
-        ))}</div>
-      </section>)}</div> : <p className="card p-6 text-center text-[var(--text-2)]">This shop has no available items right now.</p>}
-      <Link href="/cart" className="btn btn-primary fixed inset-x-4 z-20 mx-auto max-w-lg shadow-lg" style={{ bottom: "calc(var(--nav-h) + var(--bar-h) + env(safe-area-inset-bottom) + 1rem)" }}>View cart · {cart.lines.reduce((sum, line) => sum + line.qty, 0)} items</Link>
-    </>
-  );
+  const quantity = cart.lines.reduce((sum, line) => sum + line.qty, 0);
+  const unavailable = (product: Product) => !product.is_available || (product.track_stock && (product.stock_count ?? 0) <= 0);
+
+  return <div className="cm-menu">
+    {products.length ? <>
+      <nav className="cm-menu-tabs" aria-label="Menu sections">
+        {groups.map((group, index) => <a key={group.category} className={index === 0 ? "is-active" : ""} href={`#menu-section-${index}`}>{group.category}</a>)}
+      </nav>
+      <div className="cm-menu-sections">{groups.map((group, index) => <section key={group.category} id={`menu-section-${index}`} className="cm-menu-section">
+        <div className="cm-section-heading"><h2>{group.category}</h2><span>{group.products.length} items</span></div>
+        <div className="cm-product-grid">{group.products.map((product) => {
+          const soldOut = unavailable(product);
+          return <article className="cm-product-row" key={product.id}>
+            <Link className="cm-product-copy" href={`/v/${vendor.slug}/i/${product.id}`}>
+              <span className="cm-product-name">{product.name}</span>
+              <span className="cm-product-price">{zar(product.price_cents)}</span>
+              {product.description && <span className="cm-product-description">{product.description}</span>}
+              <span className="cm-product-tags">
+                {product.promotionLabel && <PromotionTag label={product.promotionLabel} />}
+                {product.ready_now && <span className="cm-status-tag">Ready now</span>}
+                {soldOut
+                  ? <span className="cm-status-tag cm-status-tag--danger">Sold out</span>
+                  : product.track_stock && product.stock_count !== null && product.stock_count <= 5 && <span className="cm-status-tag cm-status-tag--warning">Only {product.stock_count} left</span>}
+              </span>
+            </Link>
+            <Link className="cm-product-image" href={`/v/${vendor.slug}/i/${product.id}`} aria-label={`View ${product.name}`}>
+              {product.image ? <Image src={product.image} alt="" fill sizes="112px" unoptimized /> : <span aria-hidden>🍲</span>}
+            </Link>
+            <button type="button" className="cm-add-button" disabled={!isOpen || soldOut} aria-label={`Add ${product.name} to cart`} onClick={() => cart.add({
+              productId: product.id,
+              vendorId: vendor.id,
+              vendorSlug: vendor.slug,
+              vendorName: vendor.business_name,
+              name: product.name,
+              priceCents: product.price_cents,
+              image: product.image,
+            })}>+</button>
+          </article>;
+        })}</div>
+      </section>)}</div>
+    </> : <p className="cm-empty-inline">This shop has no menu items right now.</p>}
+    {quantity > 0 && <Link href="/cart" className="cm-floating-cart"><span className="cm-floating-cart-count">{quantity}</span><span>View cart</span><strong>{zar(cart.lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0))}</strong></Link>}
+  </div>;
 }

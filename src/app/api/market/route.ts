@@ -2,6 +2,7 @@ import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
 import { parseCoordinates } from "@/lib/geo";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { catalogImageUrl } from "@/lib/catalog-images";
+import { getActiveVendorPromotions, promotionValueLabel } from "@/lib/vendor-promotions";
 
 export const dynamic = "force-dynamic";
 
@@ -44,21 +45,52 @@ export async function GET(request: Request) {
       return statuses[index].data === true;
     });
   }
-  const vendors = visibleRows.map((vendor: Record<string, unknown>) => {
+  let promotions;
+  try {
+    promotions = await getActiveVendorPromotions(visibleRows.map((vendor) => vendor.id));
+  } catch (error) {
+    console.error("Could not load active marketplace promotions.", error);
+    return Response.json({ error: "Could not load local offers." }, { status: 500 });
+  }
+  const promotionByProduct = new Map<string, string>();
+  const promotionByVendor = new Map<string, (typeof promotions)[number]>();
+  for (const promotion of promotions) {
+    if (!promotionByVendor.has(promotion.vendorId)) promotionByVendor.set(promotion.vendorId, promotion);
+    for (const productId of promotion.productIds) {
+      if (!promotionByProduct.has(productId)) promotionByProduct.set(productId, promotion.name);
+    }
+  }
+  const vendors = visibleRows.map((vendor) => {
     const logoPath = vendor.logo_path as string | null;
     const coverPath = vendor.cover_path as string | null;
+    const promotion = promotionByVendor.get(vendor.id);
     return {
       ...vendor,
       logo: catalogImageUrl(logoPath, (path) => admin.storage.from("vendor-assets").getPublicUrl(path).data.publicUrl),
       cover: catalogImageUrl(coverPath, (path) => admin.storage.from("vendor-assets").getPublicUrl(path).data.publicUrl),
       category: vendor.categories,
+      promotionLabel: promotion?.name ?? null,
       products: ((vendor.products as { id: string; name: string; price_cents: number; product_images?: { path: string; sort_order: number }[] }[] | null) ?? []).map((product) => ({
         id: product.id,
         name: product.name,
         price_cents: product.price_cents,
         image: catalogImageUrl(product.product_images?.sort((a, b) => a.sort_order - b.sort_order)[0]?.path ?? null, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl),
+        promotionLabel: promotionByProduct.get(product.id) ?? null,
       })),
     };
   });
-  return Response.json({ vendors, categories: categories ?? [] });
+  const marketPromotions = promotions.map((promotion) => {
+    const vendor = vendors.find((row) => row.id === promotion.vendorId);
+    if (!vendor) return null;
+    const product = vendor.products.find((row) => promotion.productIds.includes(row.id));
+    return {
+      id: promotion.id,
+      name: promotion.name,
+      vendorName: vendor.business_name,
+      vendorSlug: vendor.slug,
+      valueLabel: promotionValueLabel(promotion),
+      image: product?.image ?? vendor.cover,
+    };
+  }).filter((promotion) => promotion !== null);
+  return Response.json({ vendors, categories: categories ?? [], promotions: marketPromotions });
 }

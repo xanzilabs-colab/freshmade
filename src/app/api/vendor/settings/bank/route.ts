@@ -4,9 +4,11 @@ import { decryptBankAccount, encryptBankAccount } from "@/lib/crypto";
 import { toResponse } from "@/lib/errors";
 import { signedVendorPrivateDocument } from "@/lib/vendor-private-documents";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { SOUTH_AFRICAN_ACCOUNT_TYPES, SOUTH_AFRICAN_BANKS } from "@/lib/vendor-banking";
 
 const Bank = z.object({
-  bankName: z.string().trim().min(2).max(60),
+  bankName: z.enum(SOUTH_AFRICAN_BANKS),
+  accountType: z.enum(SOUTH_AFRICAN_ACCOUNT_TYPES),
   accountHolder: z.string().trim().min(2).max(80),
   accountNumber: z.string().trim().regex(/^\d{6,20}$/),
   branchCode: z.string().trim().regex(/^\d{3,10}$/),
@@ -15,11 +17,11 @@ const Bank = z.object({
 export async function GET() {
   try {
     const { vendor } = await requireVendor();
-    const { data, error } = await supabaseAdmin().from("vendor_private").select("bank_name,account_holder,account_number_enc,branch_code,bank_proof_path").eq("vendor_id", vendor.id).maybeSingle();
+    const { data, error } = await supabaseAdmin().from("vendor_private").select("bank_name,account_type,account_holder,account_number_enc,branch_code,bank_proof_path").eq("vendor_id", vendor.id).maybeSingle();
     if (error) throw error;
     const accountNumber = data?.account_number_enc ? decryptBankAccount(data.account_number_enc) : null;
     const bankProofUrl = await signedVendorPrivateDocument(data?.bank_proof_path ?? null);
-    return Response.json({ bank: data ? { bankName: data.bank_name, accountHolder: data.account_holder, branchCode: data.branch_code, accountLast4: accountNumber?.slice(-4) ?? null, bankProofOnFile: Boolean(data.bank_proof_path), bankProofUrl } : null }, { headers: { "Cache-Control": "private, no-store" } });
+    return Response.json({ bank: data ? { bankName: data.bank_name, accountType: data.account_type, accountHolder: data.account_holder, branchCode: data.branch_code, accountLast4: accountNumber?.slice(-4) ?? null, bankProofOnFile: Boolean(data.bank_proof_path), bankProofUrl } : null }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return toResponse(error); }
 }
 
@@ -30,6 +32,7 @@ export async function POST(request: Request) {
     const { error } = await supabaseAdmin().from("vendor_private").upsert({
       vendor_id: vendor.id,
       bank_name: input.bankName,
+      account_type: input.accountType,
       account_holder: input.accountHolder,
       account_number_enc: encryptBankAccount(input.accountNumber),
       branch_code: input.branchCode,

@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { zar } from "@/lib/money";
 import { useCart } from "./cart-store";
+import { CustomerHeader } from "./customer-header";
 
 type Quote = { subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number };
 
@@ -77,25 +79,49 @@ export function CartPage() {
     return () => { active = false; };
   }, [lines]);
 
-  return (
-    <><main className="mx-auto min-h-screen max-w-xl px-4 pb-40">
-      <header className="flex h-14 items-center border-b border-[var(--line)]"><Link className="font-bold text-[var(--primary-700)]" href="/order">← Keep shopping</Link></header>
-      <h1 className="my-6 text-3xl font-black">Your cart</h1>
-      {!lines.length ? <section className="card p-8 text-center"><div className="text-5xl">🛍️</div><h2 className="mt-4 text-xl font-bold">Your cart is waiting</h2><p className="mt-2 text-sm text-[var(--text-2)]">Add something delicious from a local shop.</p><Link className="btn btn-primary mt-5 w-full" href="/order">Browse local food</Link></section> : <>
-        {new Set(lines.map((line) => line.vendorId)).size > 1 && <div className="mb-4 rounded-2xl bg-[var(--warn-bg)] p-3 text-sm text-[var(--warn)]">Multiple shops may add an extra delivery stop fee.</div>}
-        <div className="space-y-3">{lines.map((line) => <article key={line.productId} className="card flex items-center justify-between gap-3 p-4">
-          <div className="min-w-0"><p className="text-xs font-bold text-[var(--primary-700)]">{line.vendorName}</p><h2 className="truncate font-bold">{line.name}</h2><p className="mt-1 text-sm text-[var(--text-2)]">{zar(line.priceCents)} each</p></div>
-          <div className="flex items-center gap-2"><button className="btn btn-secondary h-10 min-w-10 px-2" onClick={() => setQty(line.productId, line.qty - 1)} aria-label={`Remove one ${line.name}`}>−</button><span className="w-5 text-center font-bold">{line.qty}</span><button className="btn btn-secondary h-10 min-w-10 px-2" onClick={() => setQty(line.productId, line.qty + 1)} aria-label={`Add one ${line.name}`}>+</button></div>
-        </article>)}</div>
-        <div className="card mt-5 space-y-3 p-4">
-          <div className="flex justify-between"><span>Subtotal</span><strong>{zar(quote?.subtotalCents ?? subtotal)}</strong></div>
-          {quote && <><div className="flex justify-between"><span>Promotions</span><strong className="text-[var(--success)]">−{zar(quote.discountCents)}</strong></div><div className="flex justify-between"><span>Delivery</span><strong>{zar(quote.deliveryFeeCents)}</strong></div><p className="text-xs text-[var(--muted)]">Driving distance by <a className="underline" href="https://project-osrm.org/" target="_blank" rel="noreferrer">OSRM</a> · © <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> (ODbL)</p><div className="flex justify-between"><span>Service fee</span><strong>{zar(quote.serviceFeeCents)}</strong></div><div className="flex justify-between border-t border-[var(--line)] pt-3 text-lg font-bold"><span>Total</span><strong>{zar(quote.totalCents)}</strong></div></>}
-          {quoting && <p className="text-xs text-[var(--muted)]">Checking prices, stock and delivery fees…</p>}
-          {quoteError && <p role="status" className="rounded-xl bg-[var(--warn-bg)] p-3 text-sm text-[var(--warn)]">{quoteError}</p>}
-          <p className="text-xs text-[var(--muted)]">Prices and stock are confirmed again when you pay.</p>
-        </div>
-        <button className="btn btn-primary mt-5 w-full" onClick={() => router.push("/checkout")}>Continue to checkout</button>
-      </>}
-    </main></>
-  );
+  return <div className="customer-app cm-cart-page">
+    <CustomerHeader backHref="/order" backLabel="Keep shopping" />
+    <main className="cm-page">
+      <div className="cm-page-heading"><p className="cm-eyebrow">YOUR ORDER</p><h1>Your cart</h1></div>
+      {!lines.length ? <section className="cm-empty-state">
+        <span className="cm-empty-icon" aria-hidden>🛍️</span><h2>Your cart is waiting</h2>
+        <p>Add something delicious from a local shop.</p>
+        <Link className="cm-button" href="/order">Browse local food</Link>
+      </section> : <div className="cm-cart-layout">
+        <section className="cm-cart-items" aria-label="Items in your cart">
+          {new Set(lines.map((line) => line.vendorId)).size > 1 && <p className="cm-cart-warning">Your order includes more than one shop. Delivery fees may include an extra stop.</p>}
+          {lines.map((line) => <article key={line.productId} className="cm-cart-line">
+            <div className="cm-cart-thumb">
+              {line.image ? <Image src={line.image} alt="" fill sizes="76px" unoptimized /> : <span aria-hidden>🍲</span>}
+            </div>
+            <div className="cm-cart-line-copy">
+              <span className="cm-cart-vendor">{line.vendorName}</span><h2>{line.name}</h2>
+              <span className="cm-cart-unit">{zar(line.priceCents)} each</span>
+            </div>
+            <div className="cm-quantity">
+              <button type="button" onClick={() => setQty(line.productId, line.qty - 1)} aria-label={`Remove one ${line.name}`}>−</button>
+              <span>{line.qty}</span>
+              <button type="button" onClick={() => setQty(line.productId, line.qty + 1)} aria-label={`Add one ${line.name}`}>+</button>
+            </div>
+          </article>)}
+          <Link className="cm-continue-shopping" href="/order"><span aria-hidden>＋</span> Add more local food</Link>
+        </section>
+        <section className="cm-summary-card">
+          <h2>Order summary</h2>
+          <div className="cm-summary-row"><span>Subtotal</span><strong>{zar(quote?.subtotalCents ?? subtotal)}</strong></div>
+          {quote && <>
+            <div className="cm-summary-row cm-summary-row--saving"><span>Promotions</span><strong>−{zar(quote.discountCents)}</strong></div>
+            <div className="cm-summary-row"><span>Delivery</span><strong>{zar(quote.deliveryFeeCents)}</strong></div>
+            <p className="cm-map-attribution">Driving distance by <a href="https://project-osrm.org/" target="_blank" rel="noreferrer">OSRM</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a></p>
+            <div className="cm-summary-row"><span>Service fee</span><strong>{zar(quote.serviceFeeCents)}</strong></div>
+            <div className="cm-summary-row cm-summary-total"><span>Total</span><strong>{zar(quote.totalCents)}</strong></div>
+          </>}
+          {quoting && <p className="cm-summary-note">Checking prices, stock and delivery fees…</p>}
+          {quoteError && <p role="status" className="cm-cart-warning">{quoteError}</p>}
+          <p className="cm-summary-note">Prices and stock are confirmed again when you pay.</p>
+          <button className="cm-button cm-checkout-button" onClick={() => router.push("/checkout")}>Continue to checkout <span aria-hidden>→</span></button>
+        </section>
+      </div>}
+    </main>
+  </div>;
 }

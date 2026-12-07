@@ -77,7 +77,7 @@ export async function attachVendorPrivateDocument(vendorId: string, kind: Vendor
   }
   if (oldPath && oldPath !== path) {
     const { error: removeError } = await admin.storage.from("vendor-private").remove([oldPath]);
-    if (removeError) throw removeError;
+    if (removeError) console.error("Could not remove the replaced vendor document.", removeError);
   }
   return path;
 }

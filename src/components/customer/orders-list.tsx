@@ -3,11 +3,18 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { zar } from "@/lib/money";
+import { CustomerHeader } from "./customer-header";
 
 type Order = { id: string; number: number; status: string; fulfilment: string; total_cents: number; vendors?: { business_name: string } | null };
+
+function readableStatus(status: string) {
+  return status.replaceAll("_", " ");
+}
+
 export function OrdersList() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loaded, setLoaded] = useState(false);
+
   useEffect(() => {
     fetch("/api/orders").then(async (response) => {
       if (!response.ok) throw new Error("Could not load orders.");
@@ -15,5 +22,26 @@ export function OrdersList() {
       setOrders(body.orders);
     }).catch(() => setOrders([])).finally(() => setLoaded(true));
   }, []);
-  return <main className="mx-auto min-h-screen max-w-xl px-4 py-8 pb-40"><Link className="font-bold text-[var(--primary-700)]" href="/order">← FreshMade</Link><h1 className="my-7 text-3xl font-black">Your orders</h1>{!loaded ? <div className="skeleton h-32" /> : orders.length ? <div className="space-y-3">{orders.map((order) => <Link key={order.id} href={`/orders/${order.id}`} className="card flex items-center justify-between p-4"><div><p className="font-bold">{order.vendors?.business_name ?? "Local shop"} · #{order.number}</p><p className="mt-1 text-sm capitalize text-[var(--text-2)]">{order.status.replaceAll("_", " ")} · {order.fulfilment}</p></div><strong>{zar(order.total_cents)}</strong></Link>)}</div> : <section className="card p-7 text-center"><div className="text-5xl">🧾</div><h2 className="mt-3 font-bold">No orders yet</h2><Link className="btn btn-primary mt-5 w-full" href="/order">Browse local food</Link></section>}</main>;
+
+  return <div className="customer-app cm-orders-page">
+    <CustomerHeader />
+    <main className="cm-page">
+      <div className="cm-page-heading"><p className="cm-eyebrow">YOUR FRESHMADE ACTIVITY</p><h1>Your orders</h1></div>
+      {!loaded ? <div className="cm-order-skeleton" aria-label="Loading orders" /> : orders.length ? <div className="cm-orders-list">{orders.map((order) => (
+        <Link key={order.id} href={`/orders/${order.id}`} className="cm-order-card">
+          <span className="cm-order-icon" aria-hidden>▤</span>
+          <span className="cm-order-copy">
+            <strong>{order.vendors?.business_name ?? "Local shop"} · #{order.number}</strong>
+            <span>{readableStatus(order.status)} · {order.fulfilment}</span>
+          </span>
+          <strong className="cm-order-total">{zar(order.total_cents)}</strong>
+          <span className="cm-order-chevron" aria-hidden>›</span>
+        </Link>
+      ))}</div> : <section className="cm-empty-state">
+        <span className="cm-empty-icon" aria-hidden>🧾</span><h2>No orders yet</h2>
+        <p>Your local food orders will show up here.</p>
+        <Link className="cm-button" href="/order">Browse local food</Link>
+      </section>}
+    </main>
+  </div>;
 }

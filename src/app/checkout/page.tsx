@@ -1,6 +1,12 @@
-import Link from "next/link";
 import { CheckoutForm } from "@/components/customer/checkout-form";
+import { CustomerHeader } from "@/components/customer/customer-header";
 
 export default function Checkout() {
-  return <main className="mx-auto min-h-screen max-w-xl px-4 pb-8"><header className="flex h-14 items-center border-b border-[var(--line)]"><Link className="font-bold text-[var(--primary-700)]" href="/cart">← Cart</Link></header><h1 className="my-6 text-3xl font-black">Checkout</h1><CheckoutForm /></main>;
+  return <div className="customer-app cm-checkout-app">
+    <CustomerHeader backHref="/cart" backLabel="Cart" />
+    <main className="cm-page cm-checkout-page">
+      <div className="cm-page-heading"><p className="cm-eyebrow">ALMOST THERE</p><h1>Checkout</h1><p>Choose how you would like to receive your order.</p></div>
+      <CheckoutForm />
+    </main>
+  </div>;
 }

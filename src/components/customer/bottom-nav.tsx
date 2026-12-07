@@ -6,23 +6,36 @@ import { useEffect } from "react";
 import { useCart } from "./cart-store";
 
 const items = [
-  { href: "/order", label: "Home", icon: "⌂" },
-  { href: "/orders", label: "Orders", icon: "▤" },
-  { href: "/cart", label: "Cart", icon: "🛒" },
-  { href: "/account", label: "Account", icon: "●" },
-];
+  { href: "/order", label: "Home", icon: "home" },
+  { href: "/orders", label: "Orders", icon: "orders" },
+  { href: "/cart", label: "Cart", icon: "cart" },
+  { href: "/account", label: "Account", icon: "account" },
+] as const;
+
+function NavIcon({ name }: { name: (typeof items)[number]["icon"] }) {
+  if (name === "home") return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></svg>;
+  if (name === "orders") return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6M9 16h4" /></svg>;
+  if (name === "cart") return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 1.9-1.4L21 9H6" /><circle cx="10" cy="20" r="1" /><circle cx="18" cy="20" r="1" /></svg>;
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></svg>;
+}
+
 export function CustomerBottomNav() {
   const path = usePathname();
   const { lines } = useCart();
   const cartCount = lines.reduce((total, line) => total + line.qty, 0);
+
   useEffect(() => {
     if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js").catch((error: unknown) => console.error("Service worker registration failed.", error));
   }, []);
+
   if (path === "/checkout" || path.startsWith("/dev/")) return null;
-  return <nav aria-label="Customer navigation" className="fixed inset-x-0 bottom-0 z-30 mx-auto grid h-[calc(var(--nav-h)+env(safe-area-inset-bottom))] max-w-[480px] grid-cols-4 border-t border-[var(--line)] bg-white pb-[env(safe-area-inset-bottom)]">
+  return <nav aria-label="Customer navigation" className="cm-tabbar">
     {items.map((item) => {
-      const active = path === item.href || (item.href !== "/" && path.startsWith(`${item.href}/`));
-      return <Link key={item.href} href={item.href} className={`relative flex flex-col items-center justify-center gap-0.5 text-xs ${active ? "font-bold text-[var(--primary-700)]" : "text-[var(--muted)]"}`}><span className="relative text-xl" aria-hidden>{item.icon}{item.href === "/cart" && cartCount > 0 && <span className="absolute -right-3 -top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--danger)] px-1 text-[10px] font-bold text-white">{cartCount}</span>}</span><span>{item.label}</span>{active && <span className="absolute top-0 h-[3px] w-8 rounded-b bg-[var(--primary-600)]" />}</Link>;
+      const active = path === item.href || path.startsWith(`${item.href}/`);
+      return <Link key={item.href} href={item.href} className={`cm-tab ${active ? "is-active" : ""}`}>
+        <span className="cm-tab-icon"><NavIcon name={item.icon} />{item.href === "/cart" && cartCount > 0 && <span className="cm-tab-count">{cartCount}</span>}</span>
+        <span>{item.label}</span>
+      </Link>;
     })}
   </nav>;
 }

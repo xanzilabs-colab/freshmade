@@ -1,9 +1,21 @@
 "use client";
 
-import Link from "next/link";
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { zar } from "@/lib/money";
+import { CustomerHeader } from "./customer-header";
+import { PromotionBanners, type MarketPromotion } from "./promotion-banners";
+import { PromotionTag } from "./promotion-tag";
+import { CategoryIcon } from "@/components/category-icon";
+
+type Product = {
+  id: string;
+  name: string;
+  price_cents: number;
+  image: string | null;
+  promotionLabel: string | null;
+};
 
 type Vendor = {
   id: string;
@@ -14,18 +26,36 @@ type Vendor = {
   logo: string | null;
   cover: string | null;
   is_demo: boolean;
-  category: { name: string; emoji: string | null } | null;
-  products: { id: string; name: string; price_cents: number; image: string | null }[];
+  promotionLabel: string | null;
+  category: { name: string } | null;
+  products: Product[];
 };
 
-type Category = { slug: string; name: string; emoji: string | null };
+type Category = { slug: string; name: string };
+type MarketFilter = "all" | "offers";
+
+function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) {
+  return <Link className="cm-dish-card" href={`/v/${vendor.slug}/i/${product.id}`}>
+    <div className="cm-dish-image">
+      {product.image
+        ? <Image src={product.image} alt="" fill sizes="(max-width: 639px) 42vw, (max-width: 1023px) 25vw, 220px" unoptimized />
+        : <CategoryIcon name={vendor.category?.name} className="h-10 w-10" />}
+      {product.promotionLabel && <PromotionTag label={product.promotionLabel} />}
+    </div>
+    <strong>{product.name}</strong>
+    <span className="cm-dish-meta"><b>{zar(product.price_cents)}</b> · {vendor.business_name}</span>
+    <span className="cm-dish-location">{vendor.public_area_label ?? "Lebowakgomo"}</span>
+  </Link>;
+}
 
 export function MarketHome() {
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [promotions, setPromotions] = useState<MarketPromotion[]>([]);
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [area, setArea] = useState("Lebowakgomo");
+  const [filter, setFilter] = useState<MarketFilter>("all");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -40,14 +70,18 @@ export function MarketHome() {
         }
         const result = await fetch(`/api/market?${params.toString()}`, { cache: "no-store" });
         if (!result.ok) throw new Error("Could not load local shops.");
-        const body = await result.json() as { vendors: Vendor[]; categories?: Category[]; area?: string };
+        const body = await result.json() as { vendors: Vendor[]; categories?: Category[]; area?: string; promotions?: MarketPromotion[] };
         if (active) {
           setVendors(body.vendors);
           setCategories(body.categories ?? []);
+          setPromotions(body.promotions ?? []);
           if (body.area) setArea(body.area);
         }
       } catch {
-        if (active) setVendors([]);
+        if (active) {
+          setVendors([]);
+          setPromotions([]);
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -66,75 +100,74 @@ export function MarketHome() {
 
   const visible = useMemo(() => vendors.filter((vendor) => {
     const matchesCategory = category === "All" || vendor.category?.name === category;
-    const text = `${vendor.business_name} ${vendor.description ?? ""} ${vendor.products.map((item) => item.name).join(" ")}`.toLowerCase();
-    return matchesCategory && text.includes(query.toLowerCase());
-  }), [category, query, vendors]);
+    const matchesOffer = filter === "all" || Boolean(vendor.promotionLabel);
+    const text = `${vendor.business_name} ${vendor.description ?? ""} ${vendor.products.map((item) => item.name).join(" ")} ${vendor.promotionLabel ?? ""}`.toLowerCase();
+    return matchesCategory && matchesOffer && text.includes(query.trim().toLowerCase());
+  }), [category, filter, query, vendors]);
 
-  return (
-    <><main className="mx-auto min-h-screen max-w-3xl px-4 pb-40">
-      <header className="sticky top-0 z-10 -mx-4 flex h-14 items-center justify-between border-b border-[var(--line)] bg-white/95 px-4 backdrop-blur">
-        <Link href="/order" className="flex items-center gap-2 font-extrabold tracking-tight text-[var(--primary-900)]">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary-100)]">🌿</span>
-          FreshMade
-        </Link>
-        <div className="text-sm font-semibold">📍 {area}</div>
-        <Link href="/cart" className="btn btn-secondary relative min-w-12 px-3" aria-label="View cart">🛒</Link>
-      </header>
-      <section className="py-8 sm:py-12">
-        <p className="text-sm font-bold uppercase tracking-[.15em] text-[var(--primary-700)]">Fresh from your neighbourhood</p>
-        <h1 className="mt-2 max-w-2xl text-4xl font-black leading-tight sm:text-5xl">Good food, made close to home.</h1>
-        <p className="mt-3 max-w-xl text-[var(--text-2)]">Discover local cooks, bakers and growers around Lebowakgomo.</p>
-        <label className="mt-6 flex h-14 items-center gap-3 rounded-2xl border border-[var(--line)] bg-white px-4 shadow-sm">
-          <span aria-hidden>⌕</span>
-          <input className="w-full bg-transparent outline-none" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search food or local shops" aria-label="Search food or shops" />
+  const dishes = useMemo(() => visible.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor }))), [visible]);
+
+  return <div className="customer-app cm-home">
+    <CustomerHeader locationLabel={area} />
+    <main className="cm-page cm-home-page">
+      <section className="cm-hero">
+        <div>
+          <p className="cm-eyebrow">FRESH FROM YOUR NEIGHBOURHOOD</p>
+          <h1>Good food, made <span>close to home.</span></h1>
+          <p className="cm-hero-copy">Discover local cooks, bakers and growers around {area}.</p>
+        </div>
+        <label className="cm-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search dishes or local shops" aria-label="Search dishes or local shops" />
+          {query && <button type="button" aria-label="Clear search" onClick={() => setQuery("")}>×</button>}
         </label>
       </section>
-      <nav className="flex gap-2 overflow-x-auto pb-5" aria-label="Food categories">
-        {["All", ...categories.map((item) => item.name)].map((name) => (
-          <button key={name} onClick={() => setCategory(name)} className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold ${category === name ? "bg-[var(--primary-600)] text-white" : "border border-[var(--line)] bg-white"}`}>
-            {name}
+
+      <nav className="cm-categories" aria-label="Food categories">
+        {[{ slug: "All", name: "All" }, ...categories].map((item) => (
+          <button key={item.slug} type="button" className={`cm-category ${category === item.name ? "is-active" : ""}`} aria-pressed={category === item.name} onClick={() => setCategory(item.name)}>
+            <span className="cm-category-icon"><CategoryIcon name={item.name} /></span><span>{item.name}</span>
           </button>
         ))}
       </nav>
-      {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3].map((item) => <div key={item} className="skeleton h-64" />)}</div>
-      ) : visible.length ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((vendor) => (
-            <Link href={`/v/${vendor.slug}`} key={vendor.id} className="card overflow-hidden transition hover:-translate-y-0.5">
-              <div className="relative grid h-36 place-items-center overflow-hidden bg-gradient-to-br from-[var(--primary-100)] to-[var(--accent-100)] text-6xl">
-                {vendor.cover ? <Image src={vendor.cover} alt="" fill sizes="(max-width: 640px) 100vw, 33vw" unoptimized className="object-cover" /> : <span>{vendor.category?.emoji ?? "🍲"}</span>}
-                {vendor.logo && <Image src={vendor.logo} alt="" width={54} height={54} unoptimized className="absolute bottom-3 left-3 h-14 w-14 rounded-full border-2 border-white bg-white object-cover shadow-md" />}
-              </div>
-              <div className="p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-lg font-extrabold">{vendor.business_name}</h2>
-                  <span className="rounded-full bg-[var(--success-bg)] px-2 py-1 text-xs font-bold text-[var(--success)]">{vendor.is_demo ? "Open · demo" : "Open"}</span>
+
+      <PromotionBanners promotions={promotions} />
+
+      <div className="cm-filter-rail" role="group" aria-label="Filter shops">
+        <button type="button" className={filter === "all" ? "is-active" : ""} aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All local shops</button>
+        <button type="button" className={filter === "offers" ? "is-active" : ""} aria-pressed={filter === "offers"} onClick={() => setFilter("offers")}>Current offers</button>
+      </div>
+
+      <div id="market-results">
+        {loading ? <div className="cm-vendor-grid">{[1, 2, 3].map((item) => <div key={item} className="cm-loading-card" />)}</div> : visible.length ? <>
+          {dishes.length > 0 && <section className="cm-section">
+            <div className="cm-section-heading"><h2>From local menus</h2><span>{dishes.length} dishes</span></div>
+            <div className="cm-dish-rail">{dishes.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
+          </section>}
+          <section className="cm-section">
+            <div className="cm-section-heading"><h2>{query ? "Matching shops" : "Local shops"}</h2><span>{visible.length} {visible.length === 1 ? "shop" : "shops"}</span></div>
+            <div className="cm-vendor-grid">{visible.map((vendor) => (
+              <Link href={`/v/${vendor.slug}`} key={vendor.id} className="cm-vendor-card">
+                <div className="cm-vendor-photo">
+                  {vendor.cover ? <Image src={vendor.cover} alt="" fill sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw" unoptimized /> : <CategoryIcon name={vendor.category?.name} className="h-12 w-12" />}
+                  {vendor.promotionLabel && <PromotionTag label={vendor.promotionLabel} />}
+                  {vendor.logo && <Image src={vendor.logo} alt="" width={64} height={64} unoptimized className="cm-vendor-logo" />}
                 </div>
-                <p className="mt-1 text-sm text-[var(--text-2)]">{vendor.category?.name ?? vendor.public_area_label ?? "Local favourite"}</p>
-                <div className="mt-4 flex gap-2 overflow-hidden">
-                  {vendor.products.slice(0, 3).map((product) => (
-                    <span key={product.id} className="min-w-0 flex-1 truncate rounded-xl bg-[var(--bg)] p-2 text-xs">
-                      {product.name}<strong className="mt-1 block text-sm">{zar(product.price_cents)}</strong>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      ) : (
-        <section className="card mx-auto max-w-xl p-8 text-center">
-          <div className="text-5xl" aria-hidden>🥘</div>
-          <h2 className="mt-4 text-xl font-extrabold">{query ? "No matches yet" : "Your local food spots are on their way"}</h2>
-          <p className="mt-2 text-sm leading-6 text-[var(--text-2)]">
-            {query ? "Try another food or shop name." : "There are no approved, open vendors in range right now. Vendor listings appear here after they are approved."}
-          </p>
-        </section>
-      )}
-      <footer className="mt-12 border-t border-[var(--line)] py-5 text-center text-xs text-[var(--muted)]">
-        FreshMade · Lebowakgomo · <Link href="/privacy" className="underline">Privacy</Link>
-      </footer>
-    </main></>
-  );
+                <div className="cm-vendor-heading"><h3>{vendor.business_name}</h3><span className="cm-open-status">Open now</span></div>
+                <p className="cm-vendor-subtitle"><CategoryIcon name={vendor.category?.name} className="mr-1 inline h-4 w-4 align-[-3px]" />{vendor.category?.name ?? "Local favourite"} · {vendor.public_area_label ?? "Lebowakgomo"}</p>
+                {vendor.products.length > 0 && <div className="cm-vendor-menu-preview">{vendor.products.slice(0, 3).map((product) => <span key={product.id}>{product.name}<b>{zar(product.price_cents)}</b></span>)}</div>}
+                {vendor.is_demo && <span className="cm-demo-note">Sample shop</span>}
+              </Link>
+            ))}</div>
+          </section>
+        </> : <section className="cm-empty-state">
+          <span className="cm-empty-icon"><CategoryIcon name="Hot Plates" className="h-8 w-8" /></span>
+          <h2>{query || filter === "offers" ? "No matches just yet" : "Your local food spots are on their way"}</h2>
+          <p>{query || filter === "offers" ? "Try another search or browse all local shops." : "Approved, open vendors will appear here when they are available in your area."}</p>
+          {(query || filter === "offers") && <button type="button" className="cm-button cm-button--small" onClick={() => { setQuery(""); setFilter("all"); setCategory("All"); }}>Show all shops</button>}
+        </section>}
+      </div>
+      <footer className="cm-footer"><span>FreshMade · {area}</span><Link href="/privacy">Privacy</Link></footer>
+    </main>
+  </div>;
 }

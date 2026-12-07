@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "./cart-store";
+import { zar } from "@/lib/money";
 
 export function CheckoutForm() {
   const cart = useCart();
@@ -19,6 +20,7 @@ export function CheckoutForm() {
   const [busy, setBusy] = useState(false);
   const [cashAllowed, setCashAllowed] = useState(false);
   const paymentOptions: ("card" | "eft" | "cash")[] = fulfilment === "collection" ? ["card", "eft", "cash"] : ["card", "eft"];
+  const subtotalCents = cart.lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0);
 
   useEffect(() => {
     if (fulfilment !== "collection" || !contactPhone.trim() || !cart.lines.length) {
@@ -92,17 +94,28 @@ export function CheckoutForm() {
 
   if (!cart.lines.length) return <section className="card p-8 text-center"><h2 className="text-xl font-bold">Your cart is empty</h2><Link className="btn btn-primary mt-4 w-full" href="/order">Find local food</Link></section>;
   return (
-    <><form onSubmit={submit} className="space-y-5">
-      <fieldset className="card p-4"><legend className="px-1 font-bold">How would you like your order?</legend><div className="mt-3 grid grid-cols-2 gap-3">{(["delivery", "collection"] as const).map((value) => <button type="button" key={value} onClick={() => { setFulfilment(value); if (value === "delivery" && paymentMethod === "cash") setPaymentMethod("card"); }} className={`btn ${fulfilment === value ? "btn-primary" : "btn-secondary"}`}>{value === "delivery" ? "Delivery" : "Collection"}</button>)}</div></fieldset>
-      <fieldset className="card space-y-3 p-4"><legend className="px-1 font-bold">Your details</legend><label className="block text-sm font-semibold">Name<input required minLength={2} maxLength={60} className="field mt-1" value={contactName} onChange={(event) => setContactName(event.target.value)} autoComplete="name" /></label><label className="block text-sm font-semibold">WhatsApp number<input required className="field mt-1" value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} placeholder="082 123 4567" inputMode="tel" autoComplete="tel" /></label></fieldset>
-      {fulfilment === "delivery" && <fieldset className="card space-y-3 p-4"><legend className="px-1 font-bold">Delivery address</legend><p className="text-sm text-[var(--text-2)]">Your current location is used to calculate delivery distance.</p><label className="block text-sm font-semibold">Gate, landmark or directions<input required maxLength={200} className="field mt-1" value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="e.g. Blue gate opposite the clinic" /></label><label className="block text-sm font-semibold">Extra note (optional)<textarea className="field mt-1" value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} rows={2} /></label></fieldset>}
-      <fieldset className="card p-4"><legend className="px-1 font-bold">Payment</legend><div className="mt-3 grid gap-2 sm:grid-cols-2">{paymentOptions.map((value) => {
+    <form onSubmit={submit} className="cm-checkout-form">
+      <div className="cm-checkout-layout">
+        <div className="cm-checkout-fields">
+      <fieldset className="cm-checkout-section"><legend>How would you like your order?</legend><div className="cm-choice-grid">{(["delivery", "collection"] as const).map((value) => <button type="button" key={value} aria-pressed={fulfilment === value} onClick={() => { setFulfilment(value); if (value === "delivery" && paymentMethod === "cash") setPaymentMethod("card"); }} className={`cm-choice ${fulfilment === value ? "is-selected" : ""}`}><span className="cm-choice-icon" aria-hidden>{value === "delivery" ? "⌖" : "⌂"}</span><span>{value === "delivery" ? "Delivery" : "Collection"}</span></button>)}</div></fieldset>
+      <fieldset className="cm-checkout-section"><legend>Your details</legend><label className="cm-form-field">Name<input required minLength={2} maxLength={60} className="cm-input" value={contactName} onChange={(event) => setContactName(event.target.value)} autoComplete="name" placeholder="Your full name" /></label><label className="cm-form-field">WhatsApp number<input required className="cm-input" value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} placeholder="082 123 4567" inputMode="tel" autoComplete="tel" /></label></fieldset>
+      {fulfilment === "delivery" && <fieldset className="cm-checkout-section"><legend>Delivery address</legend><p className="cm-checkout-hint">Your current location is used to calculate delivery distance.</p><label className="cm-form-field">Gate, landmark or directions<input required maxLength={200} className="cm-input" value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="e.g. Blue gate opposite the clinic" /></label><label className="cm-form-field">Extra note <span>Optional</span><textarea className="cm-input" value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} rows={2} /></label></fieldset>}
+      <fieldset className="cm-checkout-section"><legend>Payment</legend><div className="cm-payment-grid">{paymentOptions.map((value) => {
         const disabled = value === "cash" && !cashAllowed;
-        return <button type="button" key={value} disabled={disabled} onClick={() => setPaymentMethod(value)} className={`min-h-12 rounded-xl border px-3 text-left font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${paymentMethod === value ? "border-[var(--primary-600)] bg-[var(--primary-50)]" : "border-[var(--line)]"}`}>{value === "eft" ? "Instant EFT" : value === "cash" ? "Cash at the vendor" : "Card"}{value === "cash" && <span className="mt-1 block text-xs text-[var(--text-2)]">{cashAllowed ? "Pay when you collect. Bring your code." : "Cash unlocks after 2 completed orders and WhatsApp verification."}</span>}</button>;
+        return <button type="button" key={value} disabled={disabled} aria-pressed={paymentMethod === value} onClick={() => setPaymentMethod(value)} className={`cm-payment-option ${paymentMethod === value ? "is-selected" : ""}`}>{value === "eft" ? "Instant EFT" : value === "cash" ? "Cash at the vendor" : "Card"}{value === "cash" && <span>{cashAllowed ? "Pay when you collect. Bring your code." : "Cash unlocks after 2 completed orders and WhatsApp verification."}</span>}</button>;
       })}</div><p className="mt-3 text-xs text-[var(--muted)]">Online payments are in mock mode until a gateway is selected.</p></fieldset>
-      <label className="flex items-start gap-3 text-sm"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-1 h-5 w-5 accent-[var(--primary-600)]" /><span>I agree to the <Link className="underline" href="/privacy">privacy notice</Link> and consent to using my details to fulfil this order.</span></label>
-      {error && <p role="alert" className="rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
-      <button disabled={busy || !consent} className="btn btn-primary w-full">{busy ? "Placing your order…" : "Place order"}</button>
-    </form></>
+        </div>
+        <aside className="cm-checkout-summary">
+          <h2>Order summary</h2>
+          <p className="cm-summary-shop">{cart.lines[0]?.vendorName}</p>
+          {cart.lines.map((line) => <div key={line.productId} className="cm-summary-row"><span>{line.qty} × {line.name}</span><strong>{zar(line.qty * line.priceCents)}</strong></div>)}
+          <div className="cm-summary-row cm-summary-total"><span>Items subtotal</span><strong>{zar(subtotalCents)}</strong></div>
+          <p className="cm-summary-note">Delivery and service fees are confirmed when your order is placed.</p>
+          <label className="cm-consent"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and consent to using my details to fulfil this order.</span></label>
+          {error && <p role="alert" className="cm-form-error">{error}</p>}
+          <button disabled={busy || !consent} className="cm-button cm-checkout-button">{busy ? "Placing your order…" : "Place order"} <span aria-hidden>→</span></button>
+        </aside>
+      </div>
+    </form>
   );
 }

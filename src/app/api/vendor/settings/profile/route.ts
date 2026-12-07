@@ -15,7 +15,7 @@ export async function GET() {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
     const [{ data: categories, error: categoryError }, { data: privateDetails, error: privateError }] = await Promise.all([
-      admin.from("categories").select("id,name,emoji").eq("is_active", true).order("sort_order"),
+      admin.from("categories").select("id,name").eq("is_active", true).order("sort_order"),
       admin.from("vendor_private").select("id_doc_path").eq("vendor_id", vendor.id).maybeSingle(),
     ]);
     if (categoryError) throw categoryError;
