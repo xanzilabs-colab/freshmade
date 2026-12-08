@@ -300,7 +300,7 @@ export default function Page() {
               </div>
               <div className="hero-art reveal" data-delay="2">
                 <div className="hero-photo image-reveal">
-                  <img src={IMG.hero} alt="A smiling South African street-food vendor holding a board of boerewors, kotas and hot dogs" style={{ objectPosition: "50% 22%" }} />
+                  <img src={IMG.hero} alt="A smiling South African street-food vendor holding a board of boerewors, kotas and hot dogs" style={{ objectPosition: "50% 76%" }} />
                 </div>
                 <div className="photo-label">Made with<br />a little love<small>Always local</small></div>
                 <div className="hero-stamp">

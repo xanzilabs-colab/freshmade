@@ -65,7 +65,7 @@ export default function MobileLanding({ img }: Props) {
       <section className="m-hero">
         <div className="m-hero-h"><h1>Good food<br /><span>lives<br />closer.</span></h1></div>
         <div className="m-photo">
-          <div className="m-pimg"><img src={img.hero} alt="A smiling South African street-food vendor holding a board of boerewors, kotas and hot dogs" style={{ objectPosition: "50% 22%" }} /></div>
+          <div className="m-pimg"><img src={img.hero} alt="A smiling South African street-food vendor holding a board of boerewors, kotas and hot dogs" style={{ objectPosition: "50% 76%" }} /></div>
           <div className="m-sticker">Made with a little love<small>Always local</small></div>
         </div>
         <div className="m-hero-c">
