@@ -20,11 +20,14 @@ export function assertPaymentProviderReady(options: { demoOrder?: boolean } = {}
     if (options.demoOrder && process.env.PAYSTACK_MODE !== "test") {
       throw new HttpError(503, "Demo-shop orders require Paystack test mode. No live payment will be taken.");
     }
-    if (!options.demoOrder && process.env.PAYSTACK_MODE === "test" && process.env.NODE_ENV === "production") {
-      throw new HttpError(503, "Paystack test mode is only available for demo-shop orders in production.");
-    }
     if (process.env.PAYSTACK_MODE !== "test" && process.env.PAYSTACK_MODE !== "live" && process.env.NODE_ENV === "production") throw new HttpError(503, "Set PAYSTACK_MODE to live or test explicitly in production.");
     return;
   }
   throw new HttpError(503, "Live payments remain disabled until a gateway is selected and its official API documentation is implemented.");
+}
+
+export function paymentAccountingProvider(providerName: string) {
+  return providerName === "paystack" && process.env.PAYSTACK_MODE === "test"
+    ? "paystack_test"
+    : providerName;
 }

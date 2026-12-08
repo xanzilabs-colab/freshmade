@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
-import { getPayments } from "@/lib/payments";
+import { getPayments, paymentAccountingProvider } from "@/lib/payments";
 import { notifyOrderEvent } from "@/lib/notify";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
     if (event.status === "paid") {
       const { data: result, error } = await admin.rpc("mark_group_paid", {
         p_group: group.id,
-        p_provider: provider.name,
+        p_provider: paymentAccountingProvider(provider.name),
         p_reference: event.providerRef ?? event.eventId,
       });
       if (error) throw error;
@@ -70,7 +70,7 @@ export async function GET(request: Request) {
 
     const { error: failError } = await admin.rpc("fail_group_payment", {
       p_group: group.id,
-      p_provider: provider.name,
+      p_provider: paymentAccountingProvider(provider.name),
       p_reference: event.providerRef ?? event.eventId,
     });
     if (failError) throw failError;

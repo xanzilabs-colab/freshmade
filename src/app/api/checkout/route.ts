@@ -8,7 +8,7 @@ import { priceLines, type Promo } from "@/lib/pricing";
 import { normalizePhone } from "@/lib/phone";
 import { getSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { assertPaymentProviderReady, getPayments } from "@/lib/payments";
+import { assertPaymentProviderReady, getPayments, paymentAccountingProvider } from "@/lib/payments";
 import { demoVendorsEnabled } from "@/lib/env";
 import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
 
@@ -215,7 +215,7 @@ export async function POST(request: Request) {
     } catch (paymentError) {
       const { error: failureError } = await admin.rpc("fail_group_payment", {
         p_group: result.group_id,
-        p_provider: provider.name,
+        p_provider: paymentAccountingProvider(provider.name),
         p_reference: result.group_id,
       });
       if (failureError) throw failureError;
@@ -223,7 +223,7 @@ export async function POST(request: Request) {
     }
     if (payment.providerRef) {
       const { error: referenceError } = await admin.from("checkout_groups")
-        .update({ provider: getPayments().name, provider_reference: payment.providerRef }).eq("id", result.group_id);
+        .update({ provider: paymentAccountingProvider(provider.name), provider_reference: payment.providerRef }).eq("id", result.group_id);
       if (referenceError) throw referenceError;
     }
     return Response.json({

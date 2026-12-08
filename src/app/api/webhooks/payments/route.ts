@@ -1,4 +1,4 @@
-import { getPayments } from "@/lib/payments";
+import { getPayments, paymentAccountingProvider } from "@/lib/payments";
 import { toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { notifyOrderEvent } from "@/lib/notify";
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
 
     if (group && event.status === "paid") {
       const { data: result, error } = await admin.rpc("mark_group_paid", {
-        p_group: group.id, p_provider: provider.name, p_reference: event.providerRef ?? event.eventId,
+        p_group: group.id, p_provider: paymentAccountingProvider(provider.name), p_reference: event.providerRef ?? event.eventId,
       });
       if (error) throw error;
       if (result === "ok") {
@@ -111,7 +111,7 @@ export async function POST(request: Request) {
       }
     } else if (group && event.status === "failed") {
       const { error } = await admin.rpc("fail_group_payment", {
-        p_group: group.id, p_provider: provider.name, p_reference: event.providerRef ?? event.eventId,
+        p_group: group.id, p_provider: paymentAccountingProvider(provider.name), p_reference: event.providerRef ?? event.eventId,
       });
       if (error) throw error;
     } else if (campaign && event.status === "failed") {
