@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { zar } from "@/lib/money";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 
 const statuses = [
   "all", "pending_payment", "awaiting_vendor", "preparing", "ready", "picked_up",
@@ -42,8 +43,13 @@ export function AdminOrders() {
       setLoading(false);
     }
   }, [status]);
+  useRealtimeRefresh({ channelName: "admin-orders", table: "orders", onChange: reload });
 
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    void reload();
+    const timer = window.setInterval(() => void reload(), 60_000);
+    return () => window.clearInterval(timer);
+  }, [reload]);
 
   return <section>
     <label className="mb-4 block max-w-sm text-sm font-bold" htmlFor="order-status">Filter by status</label>

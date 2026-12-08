@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 
 type ActiveOrder = {
   id: string;
@@ -42,6 +43,7 @@ export function ActiveOrderBar() {
       console.error("Could not refresh active orders.", error);
     }
   }, []);
+  useRealtimeRefresh({ channelName: "customer-active-orders", table: "orders", onChange: reload });
 
   useEffect(() => {
     setPaymentReturn(path === "/orders" && new URLSearchParams(window.location.search).has("paid"));
@@ -50,7 +52,7 @@ export function ActiveOrderBar() {
   useEffect(() => {
     void reload();
     const authRetry = window.setTimeout(() => void reload(), 1500);
-    const timer = window.setInterval(() => void reload(), 15_000);
+    const timer = window.setInterval(() => void reload(), 60_000);
     window.addEventListener("focus", reload);
     return () => {
       window.clearTimeout(authRetry);

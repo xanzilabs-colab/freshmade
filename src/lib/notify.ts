@@ -121,7 +121,7 @@ export async function dispatchOutbox(limit = 50) {
         if (payload.kind === "vendor_new_order") {
         await sendWa(message.phone_e164!, {
           type: "buttons",
-          body: `New FreshMade order #${payload.number}\n${payload.items}\nOpen your dashboard to respond.`,
+          body: `New FreshMade order #${payload.number}\n${payload.items}\nReply ORDERS to manage orders in WhatsApp.`,
           buttons: [{ id: `ord:acc:${payload.orderId}`, title: "Accept" }, { id: `ord:dec:${payload.orderId}`, title: "Decline" }],
         }, { name: "vendor_new_order", vars: [String(payload.number), String(payload.items?.split(",").length ?? 0), String(Math.round(Number(payload.total) / 100))] }, message.id);
         } else {

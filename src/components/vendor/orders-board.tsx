@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useCallback } from "react";
 import Link from "next/link";
 import { zar } from "@/lib/money";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { isSameSouthAfricanDay } from "@/lib/south-africa-date";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 
 type CheckoutGroup = { contact_name: string; payment_method: string; payment_status: string };
 export type VendorDemoOrder = { id: string; number: number; status: string; fulfilment: string; total_cents: number; created_at: string; delivered_at?: string | null; ready_eta: string | null; ready_at: string | null; prep_minutes: number; is_immediate: boolean; handoverPin?: string | null; checkout_groups?: CheckoutGroup | CheckoutGroup[] | null; order_items: { name_snapshot: string; quantity: number; line_total_cents: number; options_snapshot?: OptionSnapshot[] | null }[] };
@@ -33,13 +35,14 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { re
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(!readOnly);
   const [tab, setTab] = useState<(typeof tabs)[number][0]>("new");
-  const reload = () => fetch("/api/vendor/orders", { cache: "no-store" }).then(async (response) => {
+  const reload = useCallback(() => fetch("/api/vendor/orders", { cache: "no-store" }).then(async (response) => {
     const body = await response.json() as { orders?: VendorDemoOrder[]; error?: string };
     if (!response.ok) throw new Error(body.error ?? "Could not load orders.");
     setOrders(body.orders ?? []);
     setError("");
-  }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load orders.")).finally(() => setLoading(false));
-  useEffect(() => { if (readOnly) return; void reload(); const timer = setInterval(() => { void reload(); }, 12000); return () => clearInterval(timer); }, [readOnly]);
+  }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load orders.")).finally(() => setLoading(false)), []);
+  useRealtimeRefresh({ channelName: "vendor-orders", table: "orders", onChange: reload, enabled: !readOnly });
+  useEffect(() => { if (readOnly) return; void reload(); const timer = setInterval(() => { void reload(); }, 60_000); return () => clearInterval(timer); }, [readOnly, reload]);
   async function act(orderId: string, action: string, pin?: string) {
     if (readOnly) return;
     const response = await fetch("/api/vendor/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId, action, ...(pin ? { pin } : {}) }) });

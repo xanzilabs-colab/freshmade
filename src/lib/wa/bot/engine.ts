@@ -259,25 +259,86 @@ async function askHours(reply: Reply, intro?: string) {
   });
 }
 
+async function listVendorOrders(vendorId: string, reply: Reply) {
+  const { data: orders, error } = await supabaseAdmin().from("orders")
+    .select("id,number,status,fulfilment,total_cents,order_items(name_snapshot,quantity)")
+    .eq("vendor_id", vendorId)
+    .in("status", ["awaiting_vendor", "preparing", "ready"])
+    .order("created_at", { ascending: false })
+    .limit(10);
+  if (error) throw error;
+  if (!orders?.length) return reply({ type: "text", body: "There are no orders to manage right now. I’ll message you when a new order arrives." });
+  return reply({
+    type: "list",
+    body: `You have ${orders.length} order${orders.length === 1 ? "" : "s"} to manage.${hint}`,
+    button: "Choose an order",
+    sections: [{
+      title: "Recent orders",
+      rows: orders.map((order) => ({
+        id: `ord:open:${order.id}`,
+        title: `#${order.number} · ${order.status === "awaiting_vendor" ? "New" : order.status.replaceAll("_", " ")}`,
+        description: `${order.order_items.length} item${order.order_items.length === 1 ? "" : "s"} · R${(order.total_cents / 100).toFixed(2)}`,
+      })),
+    }],
+  });
+}
+
 async function handleOrderButton(input: WaIn, reply: Reply, vendor: { id: string }) {
   const parts = (input.replyId ?? "").split(":");
   const action = parts[1];
   const orderId = parts[2];
   if (!orderId) return reply({ type: "text", body: "That order action is missing its order reference. Open the vendor dashboard." });
-  const { data: order, error } = await supabaseAdmin().from("orders").select("id,vendor_id,status,is_immediate").eq("id", orderId).eq("vendor_id", vendor.id).maybeSingle();
+  const { data: order, error } = await supabaseAdmin().from("orders")
+    .select("id,number,vendor_id,status,fulfilment,is_immediate,total_cents,order_items(name_snapshot,quantity)")
+    .eq("id", orderId).eq("vendor_id", vendor.id).maybeSingle();
   if (error) throw error;
   if (!order) return reply({ type: "text", body: "Order not found." });
+  const itemLines = order.order_items.map((item) => `${item.quantity}× ${item.name_snapshot}`).join("\n");
+  const summary = `Order #${order.number}\n${itemLines}\nTotal: R${(order.total_cents / 100).toFixed(2)}`;
+  if (action === "open") {
+    if (order.status === "awaiting_vendor") {
+      return reply(buttons(`${summary}\n\nAccept or decline this order?`, [
+        { id: `ord:acc:${order.id}`, title: "Accept" },
+        { id: `ord:dec:${order.id}`, title: "Decline" },
+      ]));
+    }
+    if (order.status === "preparing") {
+      return reply(buttons(`${summary}\n\nMark it ready when preparation is complete.`, [
+        { id: `ord:rdy:${order.id}`, title: "Mark ready" },
+      ]));
+    }
+    if (order.status === "ready" && order.fulfilment === "collection") {
+      return reply(buttons(`${summary}\n\nMark collected after handing it to the customer.`, [
+        { id: `ord:col:${order.id}`, title: "Mark collected" },
+      ]));
+    }
+    return reply({ type: "text", body: `${summary}\n\nThis order is waiting for its rider. No vendor action is needed.` });
+  }
   if (action === "acc" && order.status === "awaiting_vendor") {
-    await vendorAccept(order.id, vendor.id, 20);
-    return reply({ type: "text", body: "Order accepted. Open the vendor dashboard to update preparation time and mark it ready." });
+    const updated = await vendorAccept(order.id, vendor.id, 20);
+    if (updated.status === "preparing") {
+      return reply(buttons(`${summary}\n\nOrder accepted. Mark it ready when preparation is complete.`, [
+        { id: `ord:rdy:${order.id}`, title: "Mark ready" },
+      ]));
+    }
+    return reply({ type: "text", body: `Order #${order.number} accepted and marked ready. Check the vendor app for its handover code.` });
   }
   if (action === "dec" && order.status === "awaiting_vendor") {
     await transitionOrder({ orderId: order.id, to: "declined", actor: { role: "vendor", vendorId: vendor.id }, note: "Declined on WhatsApp" });
-    return reply({ type: "text", body: "Order declined. The customer will be notified." });
+    return reply({ type: "text", body: `Order #${order.number} declined. The customer will be notified.` });
   }
   if (action === "rdy" && order.status === "preparing") {
     await transitionOrder({ orderId: order.id, to: "ready", actor: { role: "vendor", vendorId: vendor.id } });
-    return reply({ type: "text", body: "Order marked ready. Check the dashboard for the pickup code." });
+    if (order.fulfilment === "collection") {
+      return reply(buttons(`Order #${order.number} is ready.`, [
+        { id: `ord:col:${order.id}`, title: "Mark collected" },
+      ]));
+    }
+    return reply({ type: "text", body: `Order #${order.number} is ready. The rider will collect it.` });
+  }
+  if (action === "col" && order.status === "ready" && order.fulfilment === "collection") {
+    await transitionOrder({ orderId: order.id, to: "collected", actor: { role: "vendor", vendorId: vendor.id } });
+    return reply({ type: "text", body: `Order #${order.number} marked collected. The customer will be notified.` });
   }
   return reply({ type: "text", body: "This order has already been handled or the action is no longer available." });
 }
@@ -328,12 +389,14 @@ async function processInbound(input: WaIn) {
   }
   const { data: vendor, error: vendorError } = await admin.from("vendors").select("id,status,is_checked_in,business_name,compliance_documents_due_at").eq("whatsapp_e164", input.from).maybeSingle();
   if (vendorError) throw vendorError;
-  if (command === "open" || command === "closed") {
+  if (vendor && (command === "orders" || (input.replyId ?? "") === "m:orders")) return listVendorOrders(vendor.id, reply);
+  if (command === "open" || command === "closed" || (input.replyId ?? "") === "m:open" || (input.replyId ?? "") === "m:closed") {
     if (!vendor || (command === "open" && vendor.status !== "active")) return reply({ type: "text", body: "Your shop must be approved before you can open it." });
-    if (command === "open" && vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now()) {
+    const isOpen = command === "open" || (input.replyId ?? "") === "m:open";
+    if (isOpen && vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now()) {
       return reply({ type: "text", body: "Your verification documents are overdue. Upload your ID, front-facing selfie, and proof of account in the vendor app before opening your shop." });
     }
-    const isOpen = command === "open";
+    if (isOpen && vendor.status !== "active") return reply({ type: "text", body: "Your shop must be approved before you can open it." });
     const { error } = await admin.from("vendors").update({ is_checked_in: isOpen, checked_in_at: isOpen ? new Date().toISOString() : null }).eq("id", vendor.id);
     if (error) throw error;
     return reply({ type: "text", body: isOpen ? "You are open for orders." : "Your shop is closed for today." });
@@ -364,7 +427,7 @@ async function processInbound(input: WaIn) {
     await sendLoginCode(input.from, "vendor");
     return reply({ type: "text", body: "If this number is linked to a vendor account, a sign-in code has been sent to this chat." });
   }
-  if (command === "help" || command === "menu") return reply({ type: "list", body: `${vendor.business_name}\nCommands: orders, open, closed, wallet, share, login, help.`, button: "Vendor menu", sections: [{ title: "Vendor menu", rows: [{ id: "m:orders", title: "Orders" }, { id: "m:open", title: "I am open" }, { id: "m:closed", title: "I am closed" }, { id: "m:help", title: "Help" }] }] });
+  if (command === "help" || command === "menu") return reply({ type: "list", body: `${vendor.business_name}\nCommands: orders, open, closed, wallet, share, login, help.`, button: "Vendor menu", sections: [{ title: "Vendor menu", rows: [{ id: "m:orders", title: "Manage orders" }, { id: "m:open", title: "I am open" }, { id: "m:closed", title: "I am closed" }, { id: "m:help", title: "Help" }] }] });
   return reply({ type: "text", body: "Message *menu* for vendor actions or *help* for support." });
 }
 

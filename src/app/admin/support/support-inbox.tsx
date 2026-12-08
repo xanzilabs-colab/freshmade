@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 
 type Role = "customer" | "driver" | "vendor";
 type Ticket = {
@@ -119,8 +120,13 @@ export function AdminSupportInbox() {
       setLoading(false);
     }
   }, [role, status, priority, kind, category, debouncedSearch]);
+  useRealtimeRefresh({ channelName: "admin-support-inbox", table: "tickets", onChange: reload });
 
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    void reload();
+    const timer = window.setInterval(() => void reload(), 60_000);
+    return () => window.clearInterval(timer);
+  }, [reload]);
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
     return () => window.clearTimeout(timer);

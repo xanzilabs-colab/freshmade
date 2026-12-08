@@ -1,7 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 
 type Stop = { lat: number; lng: number; landmark_note?: string | null; delivery_landmark?: string | null; contact_name?: string | null };
 type Order = {
@@ -23,28 +24,27 @@ export function DriverMap() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [error, setError] = useState("");
 
+  const load = useCallback(async () => {
+    try {
+      const response = await fetch("/api/driver/board", { cache: "no-store" });
+      const body = await response.json() as Board;
+      if (!response.ok) throw new Error(body.error ?? "Could not load delivery locations.");
+      setOrders([...(body.board ?? []), ...(body.active ?? [])]);
+      setError("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load delivery locations.");
+    }
+  }, []);
+
+  useRealtimeRefresh({ channelName: "driver-map-orders", table: "orders", onChange: load });
+
   useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const response = await fetch("/api/driver/board", { cache: "no-store" });
-        const body = await response.json() as Board;
-        if (!response.ok) throw new Error(body.error ?? "Could not load delivery locations.");
-        if (active) {
-          setOrders([...(body.board ?? []), ...(body.active ?? [])]);
-          setError("");
-        }
-      } catch (reason) {
-        if (active) setError(reason instanceof Error ? reason.message : "Could not load delivery locations.");
-      }
-    };
     void load();
-    const timer = window.setInterval(() => void load(), 15000);
+    const timer = window.setInterval(() => void load(), 60_000);
     return () => {
-      active = false;
       window.clearInterval(timer);
     };
-  }, []);
+  }, [load]);
 
   const activeCount = orders.filter((order) => order.dropoff).length;
   return <main className="driver-main"><div className="driver-page">

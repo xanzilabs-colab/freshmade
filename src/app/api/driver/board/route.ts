@@ -25,7 +25,7 @@ export async function GET() {
       .is("driver_id", null).eq("is_demo", isDemo).eq("fulfilment", "delivery").in("status", ["preparing", "ready"]).order("ready_eta", { ascending: true }).limit(50);
     const [{ data: board, error }, { data: active, error: activeError }] = await Promise.all([
       availableQuery,
-      admin.from("orders").select("id,number,status,fulfilment,total_cents,ready_eta,vendor_id,group_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
+      admin.from("orders").select("id,number,status,fulfilment,total_cents,delivery_fee_cents,ready_eta,vendor_id,group_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
         .eq("driver_id", user.id).eq("is_demo", isDemo).in("status", ["preparing", "ready", "picked_up", "out_for_delivery"]).order("driver_claimed_at", { ascending: true }),
     ]);
     if (error) throw error;
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
     const isDemo = driverProfile.is_demo;
     const claimQuery = admin.from("orders").update({ driver_id: user.id, driver_claimed_at: new Date().toISOString() })
       .eq("id", orderId).eq("is_demo", isDemo).is("driver_id", null).eq("fulfilment", "delivery").in("status", ["preparing", "ready"]);
-    const { data: order, error } = await claimQuery.select("id,status").maybeSingle();
+    const { data: order, error } = await claimQuery.select("id,status,delivery_fee_cents").maybeSingle();
     if (error) throw error;
     if (!order) throw new HttpError(409, "Another rider has already claimed this order. Refresh the board.");
     const { error: eventError } = await admin.from("order_events").insert({ order_id: orderId, actor_id: user.id, actor_role: "driver", from_status: order.status, to_status: order.status, note: "claimed" });
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
       const { error: walletError } = await admin.from("driver_demo_wallet_entries").upsert({
         driver_id: user.id,
         order_id: orderId,
-        amount_cents: 2000,
+        amount_cents: order.delivery_fee_cents,
         status: "pending",
         memo: "Fictional demo delivery estimate; not withdrawable.",
       }, { onConflict: "driver_id,order_id", ignoreDuplicates: true });

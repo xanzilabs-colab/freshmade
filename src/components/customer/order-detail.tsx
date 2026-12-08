@@ -9,6 +9,7 @@ import { PushSubscribe } from "./push-subscribe";
 import { CustomerHeader } from "./customer-header";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 
 type OrderLine = { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; line_total_cents: number; options_snapshot: OptionSnapshot[] };
 type Order = {
@@ -71,6 +72,13 @@ export function OrderDetail({ id }: { id: string }) {
     setData(body);
     setError("");
   }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load this order.")), [id]);
+  useRealtimeRefresh({
+    channelName: `customer-order-${id}`,
+    table: "orders",
+    filter: `id=eq.${id}`,
+    onChange: reload,
+    enabled: sessionReady,
+  });
 
   useEffect(() => {
     let active = true;
@@ -85,7 +93,7 @@ export function OrderDetail({ id }: { id: string }) {
   useEffect(() => {
     if (!sessionReady) return;
     void reload();
-    const timer = window.setInterval(() => { void reload(); }, 10000);
+    const timer = window.setInterval(() => { void reload(); }, 60_000);
     return () => window.clearInterval(timer);
   }, [reload, sessionReady]);
 

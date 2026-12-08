@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { zar } from "@/lib/money";
 import { useCart } from "./cart-store";
 import { CustomerHeader } from "./customer-header";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 
 type Order = {
   id: string;
@@ -50,24 +51,45 @@ export function OrdersList() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [sessionReady, setSessionReady] = useState(false);
   const cart = useCart();
   const router = useRouter();
 
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      await ensureCustomerSession();
+  const reload = useCallback(async () => {
+    try {
       const response = await fetch("/api/orders", { cache: "no-store" });
       const body = await response.json() as { orders?: Order[]; error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load orders.");
-      if (active) setOrders(body.orders ?? []);
-    })().catch((reason: unknown) => {
-      if (active) setError(reason instanceof Error ? reason.message : "Could not load orders.");
-    }).finally(() => {
-      if (active) setLoaded(true);
+      setOrders(body.orders ?? []);
+      setError("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load orders.");
+    } finally {
+      setLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void ensureCustomerSession().then(() => {
+      if (active) setSessionReady(true);
+    }).catch((reason: unknown) => {
+      if (active) {
+        setError(reason instanceof Error ? reason.message : "Could not load orders.");
+        setLoaded(true);
+      }
     });
     return () => { active = false; };
   }, []);
+
+  useRealtimeRefresh({ channelName: "customer-orders-list", table: "orders", onChange: reload, enabled: sessionReady });
+
+  useEffect(() => {
+    if (!sessionReady) return;
+    void reload();
+    const timer = window.setInterval(() => void reload(), 60_000);
+    return () => window.clearInterval(timer);
+  }, [reload, sessionReady]);
 
   function reorder(order: Order) {
     const slug = order.vendors?.slug;

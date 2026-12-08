@@ -4,6 +4,7 @@ import { HttpError } from "@/lib/errors";
 import { requireRole } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { zar } from "@/lib/money";
+import { AdminOverviewRealtime } from "@/components/admin/admin-overview-realtime";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,7 @@ export default async function AdminHome() {
       ["Suspended / revoked", `${metrics.suspended_vendor_count} / ${metrics.revoked_vendor_count}`],
     ];
     return <main className="admin-main">
+      <AdminOverviewRealtime />
       <div className="admin-page-heading">
         <p className="admin-eyebrow">Overview</p>
         <h1 className="text-3xl font-black">Platform overview</h1>

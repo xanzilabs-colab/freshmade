@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDriverPortal } from "./driver-shell";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 
 type Stop = { lat: number; lng: number; landmark_note?: string | null; delivery_landmark?: string | null; delivery_note?: string | null; contact_name?: string | null; contact_phone_e164?: string | null };
 type Order = {
@@ -11,7 +12,7 @@ type Order = {
   number: number;
   status: string;
   total_cents: number;
-  delivery_fee_cents?: number;
+  delivery_fee_cents: number;
   ready_eta: string | null;
   pickupPin?: string | null;
   demoDeliveryPin?: string | null;
@@ -30,7 +31,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   const [board, setBoard] = useState<Order[]>([]);
   const [active, setActive] = useState<Order[]>([]);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState("");
+  const [claiming, setClaiming] = useState<Set<string>>(() => new Set());
   const [isDemo, setIsDemo] = useState(false);
   const [locationError, setLocationError] = useState("");
 
@@ -50,10 +51,11 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
       setError(reason instanceof Error ? reason.message : "Could not load the board.");
     }
   }, [setActiveCount]);
+  useRealtimeRefresh({ channelName: "driver-orders", table: "orders", onChange: reload });
 
   useEffect(() => {
     void reload();
-    const timer = window.setInterval(() => void reload(), 10000);
+    const timer = window.setInterval(() => void reload(), 60_000);
     return () => window.clearInterval(timer);
   }, [reload]);
 
@@ -90,7 +92,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   }, [profile?.is_on_duty, profile?.is_demo, isDemo]);
 
   async function claim(orderId: string) {
-    setBusy(orderId);
+    setClaiming((current) => new Set(current).add(orderId));
     setError("");
     try {
       const response = await fetch("/api/driver/board", {
@@ -105,7 +107,11 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not claim this order.");
     } finally {
-      setBusy("");
+      setClaiming((current) => {
+        const next = new Set(current);
+        next.delete(orderId);
+        return next;
+      });
     }
   }
 
@@ -113,7 +119,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   return <main className="driver-main">
     <div className="driver-page">
       <h1 className="driver-h1">{activeView ? "Active deliveries" : "Delivery board"}</h1>
-      <p className="driver-sub">{activeView ? "Your claimed orders and the next step for each." : "Claim a delivery when you are ready to collect it."}</p>
+      <p className="driver-sub">{activeView ? "Your claimed orders and the next step for each." : "Claim multiple deliveries if you can manage them; all claimed orders stay listed here."}</p>
       {isDemo && <p className="driver-notice">Demo driver: all deliveries, history, and earnings are fictional. Demo jobs are isolated from real driver offers. GPS sharing, customer notifications, and real payouts are disabled.</p>}
       {!activeView && profile && !profile.is_on_duty && !profile.is_demo && <p className="driver-notice">Available orders stay visible while you are off duty. Turn on duty to share your live location.</p>}
       {locationError && <p className="driver-notice">{locationError}</p>}
@@ -143,8 +149,8 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
               <span className="driver-pin driver-pin-pickup">P</span><div><b>Pickup location</b><small>{order.pickup.landmark_note ?? "Vendor pickup point"}</small></div>
             </div></div>}
             <div className="driver-items">{order.order_items.map((item, index) => { const options = optionSummary(item.options_snapshot ?? []); return <div key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}{options && <small>{options}</small>}</div>; })}</div>
-            <div className="driver-facts"><span className="driver-chip">Order total · {money(order.total_cents)}</span></div>
-            <button type="button" className="driver-button" disabled={busy === order.id} onClick={() => void claim(order.id)}>{busy === order.id ? "Claiming…" : "Claim delivery"}</button>
+            <div className="driver-facts"><span className="driver-chip">Your delivery earning · {money(order.delivery_fee_cents)}</span></div>
+            <button type="button" className="driver-button" disabled={claiming.has(order.id)} onClick={() => void claim(order.id)}>{claiming.has(order.id) ? "Claiming…" : "Claim delivery"}</button>
           </article>) : <div className="driver-card driver-empty">
             <span className="driver-empty-icon" aria-hidden="true"><BikeIcon /></span>
             <h3>All caught up</h3>
@@ -232,6 +238,7 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
 
   return <article className="driver-card driver-job driver-job-active">
     <div className="driver-job-head"><div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>Order #{order.number}</small></div><span className="driver-chip driver-chip-green">{order.status.replaceAll("_", " ")}</span></div>
+    <div className="driver-facts"><span className="driver-chip">Your delivery earning · {money(order.delivery_fee_cents)}</span></div>
     <div className="driver-steps" aria-label={`Delivery progress: ${currentStep + 1} of 4`}>
       {steps.map((step, index) => <i key={step} className={index <= currentStep ? "done" : ""} />)}
     </div>
