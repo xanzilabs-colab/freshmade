@@ -130,6 +130,11 @@ h1,h2,h3,h4{font-family:var(--fm-head);letter-spacing:-.03em;font-weight:800;col
 .fm-field,.vendor-shell .field,.driver-shell .field,.cm-input{display:block;width:100%;min-height:50px;padding:0 14px;border:1.5px solid var(--fm-line);border-radius:12px;background:var(--fm-soft2);color:var(--fm-ink);font:400 16px var(--fm-body);outline:0;-webkit-appearance:none;appearance:none;transition:border-color .15s,background .15s}
 .fm-field:focus,.vendor-shell .field:focus,.driver-shell .field:focus,.cm-input:focus{border-color:var(--fm-green);background:#fff}
 .fm-field::placeholder,.vendor-shell .field::placeholder,.cm-input::placeholder{color:var(--fm-faint)}
+.password-input-wrap{position:relative;display:block;width:100%}
+.password-input-wrap>.password-input-control{padding-right:52px!important}
+.password-input-wrap>.password-input-toggle{position:absolute!important;z-index:2;top:50%!important;right:8px;display:grid!important;width:38px!important;height:38px!important;min-height:0!important;margin:0!important;padding:0!important;transform:translateY(-50%)!important;place-items:center;border:0;border-radius:11px;background:transparent;color:var(--fm-muted);cursor:pointer;transition:background .15s,color .15s}
+.password-input-wrap>.password-input-toggle:hover{background:var(--fm-soft);color:var(--fm-green)}
+.password-input-wrap>.password-input-toggle:focus-visible{outline:2px solid var(--fm-green);outline-offset:2px}
 textarea.fm-field,.vendor-shell textarea.field,.driver-shell textarea.field,textarea.cm-input{min-height:92px;padding:12px 14px;line-height:1.45;resize:vertical}
 select.fm-field,.vendor-shell select.field,.driver-shell select.field{padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235c6554' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
 .fm-chip,.vendor-status-pill{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:99px;background:var(--fm-soft);color:var(--fm-ink);font-size:12.5px;font-weight:700;white-space:nowrap}

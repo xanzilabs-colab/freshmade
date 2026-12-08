@@ -10,11 +10,11 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "className"> &
 export function PasswordInput({ className, wrapperClassName = "", ...props }: Props) {
   const [visible, setVisible] = useState(false);
 
-  return <div className={`relative ${wrapperClassName}`}>
-    <input {...props} className={`${className} pr-12`} type={visible ? "text" : "password"} />
+  return <div className={`password-input-wrap ${wrapperClassName}`}>
+    <input {...props} className={`${className} password-input-control`} type={visible ? "text" : "password"} />
     <button
       type="button"
-      className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-[var(--muted)] hover:text-[var(--text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-600)]"
+      className="password-input-toggle"
       aria-label={visible ? "Hide password" : "Show password"}
       aria-pressed={visible}
       onClick={() => setVisible((current) => !current)}

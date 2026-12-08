@@ -114,6 +114,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
       <h1 className="driver-h1">{activeView ? "Active deliveries" : "Delivery board"}</h1>
       <p className="driver-sub">{activeView ? "Your claimed orders and the next step for each." : "Claim a delivery when you are ready to collect it."}</p>
       {isDemo && <p className="driver-notice">Demo driver: all deliveries, history, and earnings are fictional. Demo jobs are isolated from real driver offers. GPS sharing, customer notifications, and real payouts are disabled.</p>}
+      {!activeView && profile && !profile.is_on_duty && !profile.is_demo && <p className="driver-notice">Available orders stay visible while you are off duty. Turn on duty to share your live location.</p>}
       {locationError && <p className="driver-notice">{locationError}</p>}
       {error && <p role="alert" className="driver-notice driver-notice-error">{error}</p>}
 

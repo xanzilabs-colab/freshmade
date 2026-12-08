@@ -158,7 +158,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             {sent && <button type="button" className="vendor-auth-change" disabled={busy} onClick={() => { setSent(false); setCode(""); }}>Change number or resend code</button>}
           </> : <>
             <label className={isDriver ? undefined : "block text-sm font-semibold"}>Email<input className={isDriver ? "driver-field" : "field mt-1"} required type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-            <label className={isDriver ? undefined : "block text-sm font-semibold"}>Password<PasswordInput className={isDriver ? "driver-field" : "field"} wrapperClassName={isDriver ? undefined : "mt-1"} required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+            <label className={isDriver ? undefined : "block text-sm font-semibold"}>Password<PasswordInput className={isDriver ? "driver-field" : "field"} wrapperClassName="mt-1" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
           </>}
           {error && <p role="alert" className={isDriver ? "driver-login-error" : "rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]"}>{error}</p>}
           <button aria-busy={busy} disabled={busy} className={isDriver ? "driver-button" : "btn btn-primary w-full"}>{busy ? "Please wait…" : role === "vendor" ? sent ? vendorMode === "sign_up" ? "Create vendor account" : "Verify and sign in" : vendorMode === "sign_up" ? "Send verification code" : "Send WhatsApp code" : "Sign in"}</button>

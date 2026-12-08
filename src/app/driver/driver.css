@@ -1607,6 +1607,10 @@
   font-size: 12px;
 }
 
+.driver-login-card .password-input-wrap .driver-field {
+  margin-top: 0;
+}
+
 @media (min-width: 640px) {
   .driver-h1 {
     font-size: 36px;
