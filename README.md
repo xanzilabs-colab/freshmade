@@ -43,7 +43,9 @@ Add any other production/preview app origins that users will visit. The Google c
 
 Customers can sign in or link Google to a guest account. New vendors must also verify a WhatsApp number and complete shop details before vendor access is created. Driver Google sign-ups submit a WhatsApp-verified application; an admin must approve it in `/admin/drivers` before driver access is provisioned. Apply `0030_google_auth.sql` before enabling driver applications.
 
-For browser push, generate a VAPID key pair with `npx web-push generate-vapid-keys` and set `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` in the local/deployment environment. Apply every migration, including `0014_notification_dedupe.sql`, before enabling notification dispatch.
+Browser push uses `push_subscriptions` and `notification_outbox` from `0004_messaging.sql`, the access rules in `0005_rls.sql`, and the dedupe key from `0014_notification_dedupe.sql`. Generate one VAPID key pair with `npx web-push generate-vapid-keys`; set the matching `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` in `.env.local` and the Vercel environments, then redeploy. Keep the private key out of source control.
+
+For automatic delivery, enable Supabase `pg_cron` and `pg_net`, add `freshamade_app_url` and `freshamade_cron_secret` to Supabase Vault, and apply `0007_cron.sql` followed by `0035_schedule_notification_dispatch.sql`. The latter verifies its prerequisites and replaces any prior sweep schedule. Set the same secret as `CRON_SECRET` in Vercel. The scheduled job dispatches pending WhatsApp and push notifications through `/api/cron/sweep`.
 
 ## WhatsApp
 
