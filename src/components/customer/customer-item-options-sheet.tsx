@@ -38,11 +38,15 @@ export function CustomerItemOptionsSheet({
   productId,
   lines,
   add,
+  editingLine,
+  replace,
   onClose,
 }: {
   productId: string;
   lines: CartLine[];
   add: (line: AddCartLine) => void;
+  editingLine?: CartLine;
+  replace: (lineKey: string, line: AddCartLine) => void;
   onClose: () => void;
 }) {
   const [details, setDetails] = useState<ItemDetails | null>(null);
@@ -57,7 +61,7 @@ export function CustomerItemOptionsSheet({
     let active = true;
     setDetails(null);
     setSelectedIds([]);
-    setQuantity(1);
+    setQuantity(editingLine?.qty ?? 1);
     setGalleryIndex(0);
     setLoading(true);
     setError("");
@@ -66,7 +70,7 @@ export function CustomerItemOptionsSheet({
       if (!response.ok) throw new Error(body.error ?? "Could not load this menu item.");
       if (active) {
         setDetails(body);
-        const defaults = body.optionGroups
+        const defaults = editingLine?.optionIds ?? body.optionGroups
           .filter((group) => group.is_required && group.selection_type === "single")
           .flatMap((group) => group.product_options[0] ? [group.product_options[0].id] : []);
         setSelectedIds(defaults);
@@ -77,7 +81,7 @@ export function CustomerItemOptionsSheet({
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [productId]);
+  }, [productId, editingLine?.lineKey, editingLine?.optionIds, editingLine?.qty]);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -105,8 +109,9 @@ export function CustomerItemOptionsSheet({
   )));
   const soldOut = Boolean(details && (!details.product.isAvailable || (details.product.trackStock && (details.product.stockCount ?? 0) <= 0)));
   const cartQty = lines.filter((line) => line.productId === productId).reduce((sum, line) => sum + line.qty, 0);
+  const otherCartQty = cartQty - (editingLine?.qty ?? 0);
   const maxQuantity = details
-    ? Math.max(0, details.product.trackStock ? (details.product.stockCount ?? 0) - cartQty : 50 - cartQty)
+    ? Math.max(0, details.product.trackStock ? (details.product.stockCount ?? 0) - otherCartQty : 50 - otherCartQty)
     : 1;
   const unitPriceCents = details ? details.product.priceCents + (selection?.priceDeltaCents ?? 0) : 0;
 
@@ -125,7 +130,7 @@ export function CustomerItemOptionsSheet({
 
   function addToCart() {
     if (!details || !selection || !details.isOpen || soldOut) return;
-    add({
+    const line: AddCartLine = {
       productId: details.product.id,
       vendorId: details.vendor.id,
       vendorSlug: details.vendor.slug,
@@ -136,7 +141,9 @@ export function CustomerItemOptionsSheet({
       qty: quantity,
       optionIds: [...selectedIds].sort(),
       optionSnapshot: selection.snapshot,
-    });
+    };
+    if (editingLine) replace(editingLine.lineKey, line);
+    else add(line);
     onClose();
   }
 
@@ -272,7 +279,7 @@ export function CustomerItemOptionsSheet({
           <button type="button" disabled={quantity >= maxQuantity} aria-label="Increase quantity" onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}>+</button>
         </div>
         <button className="cm-button" type="button" disabled={!details.isOpen || soldOut || requiredChoiceMissing || !selection || quantity > maxQuantity} onClick={addToCart}>
-          <span>{!details.isOpen ? "Shop closed" : soldOut ? "Sold out" : "Add to order"}</span>
+          <span>{!details.isOpen ? "Shop closed" : soldOut ? "Sold out" : editingLine ? "Save changes" : "Add to order"}</span>
           <strong>{zar(unitPriceCents * quantity)}</strong>
         </button>
       </div>}

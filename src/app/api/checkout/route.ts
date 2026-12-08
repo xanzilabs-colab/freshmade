@@ -179,8 +179,19 @@ export async function POST(request: Request) {
         price_changed: "An item's price has changed.",
         insufficient_stock: "There is not enough stock for an item.",
         vendor_closed: "A shop has just closed.",
+        no_delivery: "A shop does not offer delivery.",
+        no_collection: "A shop does not offer collection.",
       };
-      throw new HttpError(409, messages[code] ?? "Could not place your order.", code);
+      const message = messages[code];
+      if (message) throw new HttpError(409, message, code);
+
+      console.error("place_checkout RPC failed", {
+        code: checkoutError.code,
+        message: checkoutError.message,
+        details: checkoutError.details,
+        hint: checkoutError.hint,
+      });
+      throw new HttpError(500, "We couldn't create your order. Please try again. If this keeps happening, contact support.", "checkout_failed");
     }
     if (body.ref) {
       const { error } = await admin.from("orders").update({ ref: body.ref }).in("id", result.order_ids);

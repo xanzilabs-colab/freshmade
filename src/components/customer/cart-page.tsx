@@ -12,7 +12,7 @@ import { optionSummary } from "@/lib/product-options";
 type Quote = { subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number };
 
 export function CartPage() {
-  const { lines, setQty } = useCart();
+  const { lines, setQty, remove, openOptions } = useCart();
   const router = useRouter();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState("");
@@ -88,20 +88,25 @@ export function CartPage() {
         </header>
         <div className="cm-cart-items">
           {lines.map((line) => <article key={line.lineKey} className="cm-cart-line">
-            <div className="cm-cart-thumb">
-              {line.image ? <Image src={line.image} alt="" fill sizes="76px" unoptimized /> : <span aria-hidden>🍲</span>}
-            </div>
-            <div className="cm-cart-line-copy">
-              {vendors.length > 1 && <span className="cm-cart-vendor">{line.vendorName}</span>}<h2>{line.name}</h2>
-              {optionSummary(line.optionSnapshot) && <small className="cm-cart-options">{optionSummary(line.optionSnapshot)}</small>}
-              <span className="cm-cart-unit">{zar(line.priceCents)} each</span>
-              <strong className="cm-cart-line-total">{zar(line.qty * line.priceCents)}</strong>
-            </div>
+            <button type="button" className="cm-cart-line-edit" onClick={() => openOptions(line.productId, line.lineKey)} aria-label={`Edit ${line.name} in your cart`}>
+              <span className="cm-cart-thumb">
+                {line.image ? <Image src={line.image} alt="" fill sizes="76px" unoptimized /> : <span aria-hidden>🍲</span>}
+              </span>
+              <span className="cm-cart-line-copy">
+                {vendors.length > 1 && <span className="cm-cart-vendor">{line.vendorName}</span>}<span className="cm-cart-line-name">{line.name}</span>
+                {optionSummary(line.optionSnapshot) && <span className="cm-cart-options">{optionSummary(line.optionSnapshot)}</span>}
+                <span className="cm-cart-unit">{zar(line.priceCents)} each</span>
+                <strong className="cm-cart-line-total">{zar(line.qty * line.priceCents)}</strong>
+              </span>
+            </button>
             <div className="cm-quantity">
-              <button type="button" onClick={() => setQty(line.lineKey, line.qty - 1)} aria-label={`Remove one ${line.name}`}>−</button>
+              <button type="button" disabled={line.qty <= 1} onClick={() => setQty(line.lineKey, line.qty - 1)} aria-label={`Remove one ${line.name}`}>−</button>
               <span>{line.qty}</span>
               <button type="button" disabled={line.qty >= 50} onClick={() => setQty(line.lineKey, line.qty + 1)} aria-label={`Add one ${line.name}`}>+</button>
             </div>
+            <button type="button" className="cm-cart-remove" onClick={() => remove(line.lineKey)} aria-label={`Remove ${line.name} from cart`}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" /></svg>
+            </button>
           </article>)}
           <Link className="cm-continue-shopping" href="/order"><span aria-hidden>＋</span> Add more local food</Link>
         </div>

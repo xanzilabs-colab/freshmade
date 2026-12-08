@@ -24,9 +24,11 @@ export type AddCartLine = Omit<CartLine, "lineKey" | "qty"> & { qty?: number };
 type CartContextValue = {
   lines: CartLine[];
   add: (line: AddCartLine) => void;
+  replace: (lineKey: string, line: AddCartLine) => void;
+  remove: (lineKey: string) => void;
   setQty: (lineKey: string, qty: number) => void;
   clear: () => void;
-  openOptions: (productId: string) => void;
+  openOptions: (productId: string, lineKey?: string) => void;
 };
 const CartContext = createContext<CartContextValue | null>(null);
 
@@ -75,7 +77,7 @@ function storedCartLines(): CartLine[] {
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [ready, setReady] = useState(false);
-  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [selectedItem, setSelectedItem] = useState<{ productId: string; lineKey?: string } | null>(null);
 
   useEffect(() => {
     setLines(storedCartLines());
@@ -97,20 +99,42 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       return [...current, { ...line, lineKey, qty: Math.min(50, line.qty ?? 1) }];
     }),
+    replace: (lineKey, line) => setLines((current) => {
+      const targetIndex = current.findIndex((item) => item.lineKey === lineKey);
+      if (targetIndex < 0) return current;
+      const next = [...current];
+      next.splice(targetIndex, 1);
+      const replacementKey = cartLineKey(line.productId, line.optionIds);
+      const duplicateIndex = next.findIndex((item) => item.lineKey === replacementKey);
+      if (duplicateIndex >= 0) {
+        next[duplicateIndex] = { ...next[duplicateIndex], qty: Math.min(50, next[duplicateIndex].qty + (line.qty ?? 1)) };
+      } else {
+        next.splice(Math.min(targetIndex, next.length), 0, {
+          ...line,
+          lineKey: replacementKey,
+          qty: Math.min(50, line.qty ?? 1),
+        });
+      }
+      return next;
+    }),
+    remove: (lineKey) => setLines((current) => current.filter((line) => line.lineKey !== lineKey)),
     setQty: (lineKey, qty) => setLines((current) => qty < 1
       ? current.filter((line) => line.lineKey !== lineKey)
       : current.map((line) => line.lineKey === lineKey ? { ...line, qty: Math.min(50, qty) } : line)),
     clear: () => setLines([]),
-    openOptions: setSelectedProductId,
+    openOptions: (productId, lineKey) => setSelectedItem({ productId, ...(lineKey ? { lineKey } : {}) }),
   }), [lines]);
+  const editingLine = selectedItem?.lineKey ? lines.find((line) => line.lineKey === selectedItem.lineKey) : undefined;
 
   return <CartContext.Provider value={value}>
     {children}
-    {selectedProductId && <CustomerItemOptionsSheet
-      productId={selectedProductId}
+    {selectedItem && <CustomerItemOptionsSheet
+      productId={selectedItem.productId}
       lines={lines}
       add={value.add}
-      onClose={() => setSelectedProductId(null)}
+      editingLine={editingLine}
+      replace={value.replace}
+      onClose={() => setSelectedItem(null)}
     />}
   </CartContext.Provider>;
 }
