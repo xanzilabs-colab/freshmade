@@ -57,7 +57,9 @@ Delivery quotes use driving distances from the public OSRM demo service and the 
 
 ## Demo marketplace listings
 
-Set `DEMO_VENDORS=true` to include the 10 seeded sample shops (two each for Hot Plates, Fresh Bakes, Kotas, Garden Fresh, and Drinks & Snacks) in marketplace discovery and storefronts. Set it to `false` to hide sample shops and their products; it defaults to `false` when unset. Apply `0018_demo_vendors.sql` after the earlier migrations. Demo logos and menu/cover artwork are local SVG assets under `public/demo/`, not external image links. All sample shop locations and phone values are fictional; confirm real vendor details and locations before launch.
+Set `DEMO_VENDORS=true` to include the 10 seeded sample shops (two each for Hot Plates, Fresh Bakes, Kotas, Garden Fresh, and Drinks & Snacks) in marketplace discovery and storefronts. Set it to `false` to hide sample shops and their products; it defaults to `false` when unset. Apply `0018_demo_vendors.sql` after the earlier migrations and apply all later migrations in order, including `0032_demo_order_classification.sql`, which marks customer checkouts from demo vendors for the demo driver workspace. Demo logos and menu/cover artwork are local SVG assets under `public/demo/`, not external image links. All sample shop locations and phone values are fictional; confirm real vendor details and locations before launch.
+
+For hosted demo checkouts, configure `PAYMENT_PROVIDER=paystack`, `PAYSTACK_MODE=test`, and `PAYSTACK_RESTRICTED_KEY_TEST`. Production rejects live Paystack mode for demo-shop orders and rejects test mode for real shops. Demo-driver drop-offs use fictional coordinates and contact details, not the customer's submitted address or phone.
 
 ### Vendor demo workspace
 

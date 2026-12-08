@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
-import { CustomerHeader } from "./customer-header";
+import { CustomerHeader, CustomerPageBack } from "./customer-header";
 
 export function AccountPrivacy() {
   const [error, setError] = useState("");
@@ -23,8 +23,9 @@ export function AccountPrivacy() {
   }
 
   return <div className="customer-app">
-    <CustomerHeader backHref="/account" backLabel="Account" />
+    <CustomerHeader />
     <main className="cm-page cm-settings-page">
+      <CustomerPageBack />
       <div className="cm-page-heading"><p className="cm-eyebrow">YOUR INFORMATION</p><h1>Privacy and my data</h1></div>
       <section className="cm-settings-card cm-settings-section">
         <p>We use your account, contact, address and order information to help vendors fulfil orders and to provide order updates. Your delivery location is only shared with people involved in fulfilling that order. We do not sell your personal information.</p>

@@ -4,6 +4,15 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const Claim = z.object({ orderId: z.string().uuid() });
+const DEMO_DROPOFF = {
+  lat: -24.205,
+  lng: 29.505,
+  delivery_landmark: "Fictional demo delivery point",
+  delivery_note: "Demo destination; no real customer.",
+  contact_name: "Demo Customer",
+  contact_phone_e164: null,
+};
+
 export async function GET() {
   try {
     const user = await requireRole("driver");
@@ -12,12 +21,11 @@ export async function GET() {
       .select("is_demo").eq("user_id", user.id).single();
     if (profileError) throw profileError;
     const isDemo = driverProfile.is_demo;
-    let availableQuery = admin.from("orders").select("id,number,status,fulfilment,total_cents,delivery_fee_cents,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity)")
+    const availableQuery = admin.from("orders").select("id,number,status,fulfilment,total_cents,delivery_fee_cents,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity)")
       .is("driver_id", null).eq("is_demo", isDemo).eq("fulfilment", "delivery").in("status", ["preparing", "ready"]).order("ready_eta", { ascending: true }).limit(50);
-    if (isDemo) availableQuery = availableQuery.eq("customer_id", user.id);
     const [{ data: board, error }, { data: active, error: activeError }] = await Promise.all([
       availableQuery,
-      admin.from("orders").select("id,number,status,fulfilment,total_cents,ready_eta,vendor_id,group_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity),checkout_groups(contact_name,contact_phone_e164,delivery_landmark,delivery_note)")
+      admin.from("orders").select("id,number,status,fulfilment,total_cents,ready_eta,vendor_id,group_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity)")
         .eq("driver_id", user.id).eq("is_demo", isDemo).in("status", ["preparing", "ready", "picked_up", "out_for_delivery"]).order("driver_claimed_at", { ascending: true }),
     ]);
     if (error) throw error;
@@ -49,7 +57,7 @@ export async function GET() {
       active: (active ?? []).map((order) => ({
         ...order,
         pickup: byVendor.get(order.vendor_id) ?? null,
-        dropoff: byGroup.get(order.group_id) ?? null,
+        dropoff: isDemo ? DEMO_DROPOFF : byGroup.get(order.group_id) ?? null,
         pickupPin: byPickupPin.get(order.id) ?? null,
         demoDeliveryPin: isDemo ? byDeliveryPin.get(order.id) ?? null : null,
       })),
@@ -66,9 +74,8 @@ export async function POST(request: Request) {
       .select("is_demo").eq("user_id", user.id).single();
     if (profileError) throw profileError;
     const isDemo = driverProfile.is_demo;
-    let claimQuery = admin.from("orders").update({ driver_id: user.id, driver_claimed_at: new Date().toISOString() })
+    const claimQuery = admin.from("orders").update({ driver_id: user.id, driver_claimed_at: new Date().toISOString() })
       .eq("id", orderId).eq("is_demo", isDemo).is("driver_id", null).eq("fulfilment", "delivery").in("status", ["preparing", "ready"]);
-    if (isDemo) claimQuery = claimQuery.eq("customer_id", user.id);
     const { data: order, error } = await claimQuery.select("id,status").maybeSingle();
     if (error) throw error;
     if (!order) throw new HttpError(409, "Another rider has already claimed this order. Refresh the board.");

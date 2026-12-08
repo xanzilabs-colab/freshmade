@@ -311,7 +311,7 @@
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { searchAddressSuggestions, type AddressSuggestion } from "@/lib/address-search";
-import { CustomerHeader } from "./customer-header";
+import { CustomerHeader, CustomerPageBack } from "./customer-header";
 
 type Address = {
   id: string;
@@ -536,8 +536,9 @@ export function CustomerAddresses() {
       .cm-saved-addresses .cm-address-form>h2{display:none}
       @media(min-width:700px){.cm-saved-addresses .cm-address-modal{align-items:center;padding:24px}.cm-saved-addresses .cm-address-modal-panel{border-radius:22px;max-height:88vh}}
     `}</style>
-    <CustomerHeader backHref="/account" backLabel="Account" />
+    <CustomerHeader />
     <main className="cm-page">
+      <CustomerPageBack />
       <div className="cm-page-heading">
         <p className="cm-eyebrow">DELIVERY DETAILS</p>
         <h1>Saved addresses</h1>

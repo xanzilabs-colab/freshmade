@@ -9,6 +9,7 @@ import { normalizePhone } from "@/lib/phone";
 import { getSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { assertPaymentProviderReady, getPayments } from "@/lib/payments";
+import { demoVendorsEnabled } from "@/lib/env";
 import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
 
 const Body = z.object({
@@ -87,10 +88,14 @@ export async function POST(request: Request) {
       }
     });
     const { data: vendors, error: vendorError } = await admin.from("vendors")
-      .select("id,status,is_checked_in,accepts_delivery,accepts_collection,category_id,compliance_documents_due_at,products!inner(id)")
+      .select("id,status,is_checked_in,is_demo,accepts_delivery,accepts_collection,category_id,compliance_documents_due_at,products!inner(id)")
       .in("id", vendorIds);
     if (vendorError) throw vendorError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A shop is no longer accepting orders.", "vendor_closed");
+    const hasDemoVendor = vendors.some((vendor) => vendor.is_demo);
+    const isDemoOrder = vendors.every((vendor) => vendor.is_demo);
+    if (hasDemoVendor && !isDemoOrder) throw new HttpError(400, "Place demo-shop items in a separate order.", "mixed_demo_cart");
+    if (isDemoOrder && !demoVendorsEnabled()) throw new HttpError(409, "Demo shops are currently unavailable.", "demo_disabled");
     for (const vendor of vendors) {
       const { data: open, error } = await admin.rpc("vendor_is_open_now", { p_vendor: vendor.id });
       if (error) throw error;
@@ -140,7 +145,9 @@ export async function POST(request: Request) {
       if (error) throw error;
       if (!eligible) throw new HttpError(403, "Cash unlocks after two completed orders and WhatsApp verification.", "cash_locked");
     }
-    if (body.paymentMethod !== "cash") assertPaymentProviderReady();
+    const customerEmail = body.email ?? user.email;
+    if (body.paymentMethod !== "cash" && !customerEmail) throw new HttpError(400, "Enter an email address for your online payment.");
+    if (body.paymentMethod !== "cash") assertPaymentProviderReady({ demoOrder: isDemoOrder });
 
     const { data: result, error: checkoutError } = await admin.rpc("place_checkout", {
       p_customer: user.id,
@@ -185,8 +192,6 @@ export async function POST(request: Request) {
       for (const id of result.order_ids as string[]) await notifyOrderEvent(id, "awaiting_vendor");
       return Response.json({ groupId: result.group_id, orderIds: result.order_ids, publicCode: result.code });
     }
-    const customerEmail = body.email ?? user.email;
-    if (!customerEmail) throw new HttpError(400, "Enter an email address for your online payment.");
     const requestOrigin = new URL(request.url).origin;
     const appUrl = process.env.NODE_ENV !== "production" && process.env.PAYMENT_PROVIDER === "mock"
       ? requestOrigin
@@ -194,16 +199,28 @@ export async function POST(request: Request) {
     const { data: group, error: groupError } = await admin.from("checkout_groups")
       .select("total_cents").eq("id", result.group_id).single();
     if (groupError) throw groupError;
-    const payment = await getPayments().createCheckout({
-      groupId: result.group_id,
-      reference: result.group_id,
-      amountCents: group.total_cents,
-      paymentMethod: body.paymentMethod,
-      customer: { name: body.contactName, phone, email: customerEmail },
-      returnUrl: `${appUrl}/api/payments/return?reference=${result.group_id}`,
-      cancelUrl: `${appUrl}/cart`,
-      notifyUrl: `${appUrl}/api/webhooks/payments`,
-    });
+    const provider = getPayments();
+    let payment: Awaited<ReturnType<typeof provider.createCheckout>>;
+    try {
+      payment = await provider.createCheckout({
+        groupId: result.group_id,
+        reference: result.group_id,
+        amountCents: group.total_cents,
+        paymentMethod: body.paymentMethod,
+        customer: { name: body.contactName, phone, email: customerEmail! },
+        returnUrl: `${appUrl}/api/payments/return?reference=${result.group_id}`,
+        cancelUrl: `${appUrl}/cart`,
+        notifyUrl: `${appUrl}/api/webhooks/payments`,
+      });
+    } catch (paymentError) {
+      const { error: failureError } = await admin.rpc("fail_group_payment", {
+        p_group: result.group_id,
+        p_provider: provider.name,
+        p_reference: result.group_id,
+      });
+      if (failureError) throw failureError;
+      throw paymentError;
+    }
     if (payment.providerRef) {
       const { error: referenceError } = await admin.from("checkout_groups")
         .update({ provider: getPayments().name, provider_reference: payment.providerRef }).eq("id", result.group_id);

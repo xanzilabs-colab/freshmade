@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { PushSubscribe } from "./push-subscribe";
 import { ensureCustomerSession } from "@/lib/customer-session";
-import { CustomerHeader } from "./customer-header";
+import { CustomerHeader, CustomerPageBack } from "./customer-header";
 
 type Preferences = { pushEnabled: boolean; whatsappLinked: boolean; whatsappUpdates: boolean };
 
@@ -43,8 +43,9 @@ export function AccountNotifications() {
   }
 
   return <div className="customer-app">
-    <CustomerHeader backHref="/account" backLabel="Account" />
+    <CustomerHeader />
     <main className="cm-page cm-settings-page">
+      <CustomerPageBack />
       <div className="cm-page-heading"><p className="cm-eyebrow">STAY IN THE LOOP</p><h1>Notifications and location</h1></div>
       <PushSubscribe />
       <section className="cm-settings-card cm-settings-section">

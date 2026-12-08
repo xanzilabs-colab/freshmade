@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { ActiveOrderBar } from "./active-order-bar";
 import { CustomerBottomNav } from "./bottom-nav";
@@ -10,6 +12,12 @@ import { CustomerFooter } from "./customer-footer";
 
 export function CustomerChrome() {
   const path = usePathname();
+  const [footerHost, setFooterHost] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    setFooterHost(document.querySelector<HTMLElement>(".customer-app"));
+  }, [path]);
+
   if (path === "/" || path.startsWith("/vendor") || path.startsWith("/driver") || path.startsWith("/admin") || path.startsWith("/api/")) return null;
   return <>
     <CustomerSession />
@@ -17,6 +25,6 @@ export function CustomerChrome() {
     <CustomerAddressPicker />
     <ActiveOrderBar />
     <CustomerBottomNav />
-    <CustomerFooter />
+    {footerHost ? createPortal(<CustomerFooter />, footerHost) : <CustomerFooter />}
   </>;
 }

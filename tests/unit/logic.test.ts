@@ -13,15 +13,45 @@ import { groupByMenuCategory } from "@/lib/menu-categories";
 import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
 import { validateVendorPrivateDocument } from "@/lib/vendor-private-documents";
 import { zernioProvider } from "@/lib/wa/zernio";
+import { assertPaymentProviderReady } from "@/lib/payments";
 
 vi.mock("server-only", () => ({}));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe("demo vendor visibility setting", () => {
   it("only enables demo vendors for the explicit true value", () => {
     expect(demoVendorsEnabled("true")).toBe(true);
     expect(demoVendorsEnabled("false")).toBe(false);
     expect(demoVendorsEnabled(undefined)).toBe(false);
+  });
+
+  describe("demo payment mode", () => {
+    it("allows demo checkouts with Paystack test mode", () => {
+      vi.stubEnv("PAYMENT_PROVIDER", "paystack");
+      vi.stubEnv("PAYSTACK_MODE", "test");
+      vi.stubEnv("NODE_ENV", "production");
+
+      expect(() => assertPaymentProviderReady({ demoOrder: true })).not.toThrow();
+    });
+
+    it("never allows demo checkouts to use live Paystack", () => {
+      vi.stubEnv("PAYMENT_PROVIDER", "paystack");
+      vi.stubEnv("PAYSTACK_MODE", "live");
+      vi.stubEnv("NODE_ENV", "development");
+
+      expect(() => assertPaymentProviderReady({ demoOrder: true })).toThrow("Demo-shop orders require Paystack test mode.");
+    });
+
+    it("keeps production Paystack test mode unavailable to real shops", () => {
+      vi.stubEnv("PAYMENT_PROVIDER", "paystack");
+      vi.stubEnv("PAYSTACK_MODE", "test");
+      vi.stubEnv("NODE_ENV", "production");
+
+      expect(() => assertPaymentProviderReady()).toThrow("Paystack test mode is only available for demo-shop orders in production.");
+    });
   });
 });
 

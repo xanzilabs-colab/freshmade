@@ -14,14 +14,16 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const { data: product, error: productError } = await admin.from("products")
       .select("id,vendor_id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order)")
       .eq("id", id).is("deleted_at", null).single();
-    if (productError || !product) throw new HttpError(404, "This menu item is no longer available.");
+    if (productError && productError.code !== "PGRST116") throw productError;
+    if (!product) throw new HttpError(404, "This menu item is no longer available.");
 
     let vendorQuery = admin.from("vendors")
       .select("id,slug,business_name,status,is_demo,compliance_documents_due_at,default_prep_minutes,accepts_delivery,accepts_collection")
       .eq("id", product.vendor_id).eq("status", "active");
     if (!demoVendorsEnabled()) vendorQuery = vendorQuery.eq("is_demo", false);
     const { data: vendor, error: vendorError } = await vendorQuery.single();
-    if (vendorError || !vendor || (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now())) {
+    if (vendorError && vendorError.code !== "PGRST116") throw vendorError;
+    if (!vendor || (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now())) {
       throw new HttpError(404, "This shop is no longer accepting orders.");
     }
 

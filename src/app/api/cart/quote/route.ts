@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
+import { demoVendorsEnabled } from "@/lib/env";
 import { deliveryFees, type Band } from "@/lib/fees";
 import { haversineM } from "@/lib/geo";
 import { drivingDistances } from "@/lib/routing";
@@ -73,9 +74,14 @@ export async function POST(request: Request) {
     });
     const vendorIds = [...new Set(products.map((product) => product.vendor_id))];
     const { data: vendors, error: vendorError } = await admin.from("vendors")
-      .select("id,status,accepts_delivery,accepts_collection,compliance_documents_due_at").in("id", vendorIds);
+      .select("id,status,is_demo,accepts_delivery,accepts_collection,compliance_documents_due_at").in("id", vendorIds);
     if (vendorError) throw vendorError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A vendor is no longer available.", "vendor_closed");
+    const hasDemoVendor = vendors.some((vendor) => vendor.is_demo);
+    if (hasDemoVendor && !vendors.every((vendor) => vendor.is_demo)) {
+      throw new HttpError(400, "Place demo-shop items in a separate order.", "mixed_demo_cart");
+    }
+    if (hasDemoVendor && !demoVendorsEnabled()) throw new HttpError(409, "Demo shops are currently unavailable.", "demo_disabled");
     for (const vendor of vendors) {
       const { data: open, error: openError } = await admin.rpc("vendor_is_open_now", { p_vendor: vendor.id });
       if (openError) throw openError;

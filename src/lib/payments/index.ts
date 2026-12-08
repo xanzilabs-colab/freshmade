@@ -12,12 +12,17 @@ export function getPayments() {
   return gatewayProvider;
 }
 
-export function assertPaymentProviderReady() {
+export function assertPaymentProviderReady(options: { demoOrder?: boolean } = {}) {
   const provider = process.env.PAYMENT_PROVIDER ?? "mock";
   if (provider === "mock" && process.env.NODE_ENV !== "production") return;
   if (provider === "mock") throw new HttpError(503, "Mock payments are disabled in production.");
   if (provider === "paystack") {
-    if (process.env.PAYSTACK_MODE === "test" && process.env.NODE_ENV === "production") throw new HttpError(503, "Paystack test mode cannot be used for production checkout.");
+    if (options.demoOrder && process.env.PAYSTACK_MODE !== "test") {
+      throw new HttpError(503, "Demo-shop orders require Paystack test mode. No live payment will be taken.");
+    }
+    if (!options.demoOrder && process.env.PAYSTACK_MODE === "test" && process.env.NODE_ENV === "production") {
+      throw new HttpError(503, "Paystack test mode is only available for demo-shop orders in production.");
+    }
     if (process.env.PAYSTACK_MODE !== "test" && process.env.PAYSTACK_MODE !== "live" && process.env.NODE_ENV === "production") throw new HttpError(503, "Set PAYSTACK_MODE to live or test explicitly in production.");
     return;
   }

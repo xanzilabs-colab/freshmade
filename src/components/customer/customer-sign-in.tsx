@@ -5,7 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 import { clearClientReadCache } from "@/lib/client-read-cache";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { startGoogleAuth } from "@/lib/supabase/google";
-import { CustomerHeader } from "./customer-header";
+import { CustomerHeader, CustomerPageBack } from "./customer-header";
 
 export function CustomerSignIn() {
   const [phone, setPhone] = useState("");
@@ -64,8 +64,9 @@ export function CustomerSignIn() {
     }
   }
   return <div className="customer-app">
-    <CustomerHeader backHref="/account" backLabel="Account" />
+    <CustomerHeader />
     <main className="cm-page cm-settings-page">
+      <CustomerPageBack />
       <div className="cm-page-heading"><p className="cm-eyebrow">KEEP YOUR ORDERS</p><h1>Save your account</h1><p>Recover your order history when you change phones.</p></div>
       <section className="cm-settings-card cm-settings-form">
         <button type="button" className="cm-button cm-button--secondary w-full" disabled={busy} onClick={() => void google(false)}>Continue with Google</button>

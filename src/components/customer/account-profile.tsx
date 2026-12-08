@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
-import { CustomerHeader } from "./customer-header";
+import { CustomerHeader, CustomerPageBack } from "./customer-header";
 
 type Profile = { full_name: string | null; phone_e164: string | null; phone_verified: boolean; is_guest: boolean; email: string | null };
 
@@ -43,8 +43,9 @@ export function AccountProfile() {
   }
 
   return <div className="customer-app">
-    <CustomerHeader backHref="/account" backLabel="Account" />
+    <CustomerHeader />
     <main className="cm-page cm-settings-page">
+      <CustomerPageBack />
       <div className="cm-page-heading"><p className="cm-eyebrow">YOUR DETAILS</p><h1>Profile</h1></div>
       <form className="cm-settings-card cm-settings-form" onSubmit={(event) => void save(event)}>
         <label className="cm-form-field">Name<input className="cm-input" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
