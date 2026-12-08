@@ -1112,6 +1112,22 @@
   font-size: 13.5px;
 }
 
+.driver-items strong {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ink);
+}
+
+.driver-items div + div {
+  margin-top: 5px;
+}
+
+.driver-items small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+}
+
 .driver-steps {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -1288,6 +1304,7 @@
   font-family: "Bricolage Grotesque", sans-serif;
   font-size: 26px;
   font-weight: 800;
+  letter-spacing: 0;
   text-align: center;
 }
 

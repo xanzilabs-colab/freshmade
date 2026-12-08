@@ -4,21 +4,26 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { zar } from "@/lib/money";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
+import { isSameSouthAfricanDay } from "@/lib/south-africa-date";
 
 type CheckoutGroup = { contact_name: string; payment_method: string; payment_status: string };
-export type VendorDemoOrder = { id: string; number: number; status: string; fulfilment: string; total_cents: number; created_at: string; ready_eta: string | null; ready_at: string | null; prep_minutes: number; is_immediate: boolean; handoverPin?: string | null; checkout_groups?: CheckoutGroup | CheckoutGroup[] | null; order_items: { name_snapshot: string; quantity: number; line_total_cents: number; options_snapshot?: OptionSnapshot[] | null }[] };
+export type VendorDemoOrder = { id: string; number: number; status: string; fulfilment: string; total_cents: number; created_at: string; delivered_at?: string | null; ready_eta: string | null; ready_at: string | null; prep_minutes: number; is_immediate: boolean; handoverPin?: string | null; checkout_groups?: CheckoutGroup | CheckoutGroup[] | null; order_items: { name_snapshot: string; quantity: number; line_total_cents: number; options_snapshot?: OptionSnapshot[] | null }[] };
 
 const tabs = [
   ["new", "New", ["awaiting_vendor"]],
   ["preparing", "Preparing", ["preparing"]],
   ["ready", "Ready", ["ready"]],
+  ["in_delivery", "With rider", ["picked_up", "out_for_delivery"]],
+  ["completed", "Completed today", ["delivered", "collected"]],
   ["history", "History", ["delivered", "collected", "declined", "cancelled", "expired", "no_show"]],
 ] as const;
-const LABEL: Record<string, string> = { awaiting_vendor: "New order", preparing: "Preparing", ready: "Ready", delivered: "Completed", collected: "Completed", declined: "Declined", cancelled: "Cancelled", expired: "Expired", no_show: "No-show" };
+const LABEL: Record<string, string> = { awaiting_vendor: "New order", preparing: "Preparing", ready: "Ready", picked_up: "Picked up", out_for_delivery: "Out for delivery", delivered: "Completed", collected: "Completed", declined: "Declined", cancelled: "Cancelled", expired: "Expired", no_show: "No-show" };
 const EMPTY: Record<string, [string, string]> = {
   new: ["No new orders", "New orders appear here. Keep the app open while you are trading."],
   preparing: ["Nothing being prepared", "Accepted orders show here until you mark them ready."],
   ready: ["No orders waiting", "Ready orders wait here for the rider or customer."],
+  in_delivery: ["No orders with a rider", "Orders stay here after pickup until the rider completes delivery."],
+  completed: ["No completed orders today", "Delivered and collected orders for today will appear here."],
   history: ["No history yet", "Completed orders will appear here."],
 };
 const ago = (iso: string) => { const m = Math.max(0, (Date.now() - new Date(iso).getTime()) / 60000); return m < 1 ? "Just now" : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString("en-ZA", { day: "numeric", month: "short" }); };
@@ -43,8 +48,15 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { re
     await reload();
   }
 
-  const inTab = (key: string) => orders.filter((o) => (tabs.find((t) => t[0] === key)![2] as readonly string[]).includes(o.status));
-  const list = inTab(tab);
+  const inTab = (key: string) => {
+    const statuses = tabs.find((candidate) => candidate[0] === key)![2] as readonly string[];
+    const filtered = orders.filter((order) => statuses.includes(order.status));
+    return key === "completed" ? filtered.filter((order) => isSameSouthAfricanDay(order.delivered_at)) : filtered;
+  };
+  const list = inTab(tab).sort((left, right) => {
+    if (tab !== "completed") return 0;
+    return new Date(right.delivered_at ?? right.created_at).getTime() - new Date(left.delivered_at ?? left.created_at).getTime();
+  });
 
   return <div className="vendor-orders-board">
     <div className="vendor-seg" role="tablist">{tabs.map(([key, label]) => { const n = key === "history" ? 0 : inTab(key).length; return <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? "on" : ""} onClick={() => setTab(key)}>{label}{n > 0 && <i className={key === "new" ? "hot" : ""}>{n}</i>}</button>; })}</div>

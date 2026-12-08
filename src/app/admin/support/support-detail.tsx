@@ -13,6 +13,8 @@ type SupportTicket = {
   priority?: string | null;
   category?: string | null;
   kind?: string | null;
+  order_id?: string | null;
+  ref_vendor_id?: string | null;
   reporter_role?: string | null;
   reporter_name?: string | null;
   reporter?: string | Person | null;
@@ -176,6 +178,15 @@ export function AdminSupportDetail({ ticketId }: { ticketId: string }) {
     }
   }
 
+  function startPartyRequest(party: "vendor" | "driver") {
+    setRequestParty(party);
+    const orderNumber = order?.number;
+    const subject = ticket?.subject || "the reported order issue";
+    setRequestMessage(orderNumber
+      ? `FreshMade Support is following up on Order #${orderNumber} regarding "${subject}". Please review the order and reply here with your findings.`
+      : `FreshMade Support is following up regarding "${subject}". Please reply here with your findings.`);
+  }
+
   if (loading && !ticket) return <p className="card p-5">Loading support ticket…</p>;
   if (!ticket) return <div><Link className="mb-4 inline-block text-sm font-bold text-[var(--primary-700)]" href="/admin/support">← Support inbox</Link>{error && <p role="alert" className="card p-5 text-[var(--danger)]">{error}</p>}</div>;
 
@@ -248,7 +259,8 @@ export function AdminSupportDetail({ ticketId }: { ticketId: string }) {
         </form>
 
         {requestParty && <form className="card p-4" onSubmit={(event) => void submitPartyRequest(event)}>
-          <h2 className="font-extrabold">Request a response from the {requestParty}</h2>
+          <h2 className="font-extrabold">{requestParty === "vendor" ? "Relay this order report to the vendor" : "Request a response from the driver"}</h2>
+          <p className="mt-1 text-xs text-[var(--text-2)]">This opens a separate FreshMade Support conversation linked to Order #{order?.number ?? "—"}.</p>
           <label className="mt-3 block text-sm font-bold" htmlFor="support-party-message">Message</label>
           <textarea id="support-party-message" className="field mt-1" rows={3} maxLength={2000} required value={requestMessage} onChange={(event) => setRequestMessage(event.target.value)} />
           <div className="mt-3 flex gap-2">
@@ -295,14 +307,16 @@ export function AdminSupportDetail({ ticketId }: { ticketId: string }) {
           </dl>
         </section>}
 
-        <section className="card p-4">
-          <h2 className="font-extrabold">Coordinate response</h2>
-          <p className="mt-1 text-xs text-[var(--text-2)]">Ask a marketplace party to provide information for this case.</p>
-          {(["vendor", "driver"] as const).map((party) =>
-            <button key={party} className="btn btn-secondary mt-3 w-full" type="button" disabled={acting} onClick={() => { setRequestParty(party); setRequestMessage(""); }}>
-              Request {party} response
-            </button>)}
-        </section>
+        {ticket.kind === "order" && order && <section className="card p-4">
+          <h2 className="font-extrabold">Share order context</h2>
+          <p className="mt-1 text-xs text-[var(--text-2)]">Customer reports stay visible only to FreshMade Support unless you choose to relay an order-specific request. Any request opens a separate conversation with the correct party and links Order #{order.number}.</p>
+          {vendor && <button className="btn btn-secondary mt-3 w-full" type="button" disabled={acting} onClick={() => startPartyRequest("vendor")}>
+            Relay to {personLabel(vendor)} · Order #{order.number}
+          </button>}
+          {driver && <button className="btn btn-secondary mt-3 w-full" type="button" disabled={acting} onClick={() => startPartyRequest("driver")}>
+            Request driver response · Order #{order.number}
+          </button>}
+        </section>}
 
         {snapshotInfo.length > 0 && <section className="card p-4">
           <h2 className="mb-3 font-extrabold">Linked order snapshot</h2>

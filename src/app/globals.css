@@ -988,6 +988,13 @@ body:has(.vendor-centered-page) .vendor-shell{padding-bottom:0}
 .support-ticket-row-main strong{overflow:hidden;font-size:14px;font-weight:760;text-overflow:ellipsis;white-space:nowrap}.support-ticket-row-main small{color:var(--fm-mute);font-size:11.5px}
 .support-ticket-status{max-width:118px;color:var(--fm-mute);font-size:10.5px;font-weight:700;text-align:right}
 .support-unread-dot{width:9px;height:9px;flex:none;border-radius:50%;background:var(--fm-red)}
+.support-report-count{margin:0 0 10px;color:var(--fm-mute);font-size:12px;font-weight:700}
+.support-driver-report-list{display:grid;gap:10px}
+.support-driver-report{display:grid;gap:7px;padding:14px;border:1px solid var(--fm-line);border-radius:16px;background:#fff}
+.support-driver-report-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.support-driver-report-heading strong{font-size:14px}
+.support-driver-report>small{color:var(--fm-mute);font-size:11.5px}
+.support-driver-report p{margin:0;color:var(--fm-ink);font-size:13px;line-height:1.5;white-space:pre-wrap}
 .support-empty{display:grid;justify-items:center;gap:7px;padding:28px 16px;border:1px dashed #d9d8ce;border-radius:16px;text-align:center}
 .support-empty>span{font-size:28px}.support-empty h2{margin:0;font-size:16px}.support-empty p{margin:0;color:var(--fm-mute);font-size:13px}.support-empty.compact{margin-top:14px;padding:18px}
 .support-faq{display:grid;gap:8px}.support-faq details{padding:13px 14px;border:1px solid var(--fm-line);border-radius:12px;background:#fff}

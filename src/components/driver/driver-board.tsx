@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useDriverPortal } from "./driver-shell";
+import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 
 type Stop = { lat: number; lng: number; landmark_note?: string | null; delivery_landmark?: string | null; delivery_note?: string | null; contact_name?: string | null; contact_phone_e164?: string | null };
 type Order = {
@@ -15,7 +16,7 @@ type Order = {
   pickupPin?: string | null;
   demoDeliveryPin?: string | null;
   vendors?: { business_name: string; whatsapp_e164?: string | null };
-  order_items: { name_snapshot: string; quantity: number }[];
+  order_items: { name_snapshot: string; quantity: number; options_snapshot?: OptionSnapshot[] | null }[];
   pickup?: Stop | null;
   dropoff?: Stop | null;
 };
@@ -141,7 +142,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
             {order.pickup && <div className="driver-route"><div className="driver-stop">
               <span className="driver-pin driver-pin-pickup">P</span><div><b>Pickup location</b><small>{order.pickup.landmark_note ?? "Vendor pickup point"}</small></div>
             </div></div>}
-            <div className="driver-items">{order.order_items.map((item, index) => <div key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}</div>)}</div>
+            <div className="driver-items">{order.order_items.map((item, index) => { const options = optionSummary(item.options_snapshot ?? []); return <div key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}{options && <small>{options}</small>}</div>; })}</div>
             <div className="driver-facts"><span className="driver-chip">Order total · {money(order.total_cents)}</span></div>
             <button type="button" className="driver-button" disabled={busy === order.id} onClick={() => void claim(order.id)}>{busy === order.id ? "Claiming…" : "Claim delivery"}</button>
           </article>) : <div className="driver-card driver-empty">
@@ -156,12 +157,57 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
 }
 
 function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<void> }) {
-  const [pin, setPin] = useState("");
+  const [pinDigits, setPinDigits] = useState(["", "", "", "", "", ""]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [keypadOpen, setKeypadOpen] = useState(false);
+  const pinInputs = useRef<Array<HTMLInputElement | null>>([]);
+  const pin = pinDigits.join("");
   const steps = ["preparing", "ready", "picked_up", "out_for_delivery"];
   const currentStep = order.status === "out_for_delivery" ? 3 : order.status === "picked_up" ? 2 : order.status === "ready" ? 1 : 0;
+
+  useEffect(() => {
+    if (keypadOpen) pinInputs.current[0]?.focus();
+  }, [keypadOpen]);
+
+  function updatePinDigit(index: number, value: string) {
+    const digits = value.replace(/\D/g, "").slice(0, 6 - index);
+    const next = [...pinDigits];
+    if (!digits) {
+      next[index] = "";
+      setPinDigits(next);
+      return;
+    }
+    for (let offset = 0; offset < digits.length; offset += 1) next[index + offset] = digits[offset];
+    setPinDigits(next);
+    pinInputs.current[Math.min(index + digits.length, 5)]?.focus();
+  }
+
+  function pastePin(event: React.ClipboardEvent<HTMLInputElement>, index: number) {
+    const digits = event.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6 - index);
+    if (!digits) return;
+    event.preventDefault();
+    const next = [...pinDigits];
+    for (let offset = 0; offset < digits.length; offset += 1) next[index + offset] = digits[offset];
+    setPinDigits(next);
+    pinInputs.current[Math.min(index + digits.length, 5)]?.focus();
+  }
+
+  function navigatePin(event: React.KeyboardEvent<HTMLInputElement>, index: number) {
+    if (event.key === "ArrowLeft" && index > 0) {
+      event.preventDefault();
+      pinInputs.current[index - 1]?.focus();
+    } else if (event.key === "ArrowRight" && index < 5) {
+      event.preventDefault();
+      pinInputs.current[index + 1]?.focus();
+    } else if (event.key === "Backspace" && !pinDigits[index] && index > 0) {
+      event.preventDefault();
+      const next = [...pinDigits];
+      next[index - 1] = "";
+      setPinDigits(next);
+      pinInputs.current[index - 1]?.focus();
+    }
+  }
 
   async function act(action: string) {
     setBusy(true);
@@ -175,7 +221,7 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
       const body = await response.json() as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not update delivery.");
       setKeypadOpen(false);
-      setPin("");
+      setPinDigits(["", "", "", "", "", ""]);
       await reload();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not update delivery.");
@@ -195,6 +241,13 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
       <div className={currentStep >= 1 ? "done" : ""}><i className="driver-timeline-dot" />Ready for pickup</div>
       <div className={currentStep >= 2 ? "done" : currentStep === 1 ? "current" : ""}><i className="driver-timeline-dot" />Picked up</div>
       <div className={currentStep >= 3 ? "current" : ""}><i className="driver-timeline-dot" />On the way</div>
+    </div>
+    <div className="driver-items" aria-label="Items in this order">
+      <strong>Order items</strong>
+      {order.order_items.map((item, index) => {
+        const options = optionSummary(item.options_snapshot ?? []);
+        return <div key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}{options && <small>{options}</small>}</div>;
+      })}
     </div>
     {order.pickup && <section className="driver-destination driver-card">
       <div><span className="driver-chip driver-chip-green">Pickup</span><h3>{order.pickup.landmark_note ?? order.vendors?.business_name}</h3></div>
@@ -222,10 +275,25 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
       <section className="driver-sheet">
         <h2 id={`delivery-code-title-${order.id}`}>Confirm delivery</h2>
         <p>Ask the customer for their six-digit delivery code.</p>
-        <div className={`driver-code ${error ? "error" : ""}`}><input aria-label="Six-digit delivery code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 6))} /></div>
+        <div className={`driver-code ${error ? "error" : ""}`}>
+          {pinDigits.map((digit, index) => <input
+            key={index}
+            ref={(element) => { pinInputs.current[index] = element; }}
+            aria-label={`Delivery code digit ${index + 1} of 6`}
+            aria-invalid={Boolean(error)}
+            inputMode="numeric"
+            autoComplete={index === 0 ? "one-time-code" : "off"}
+            maxLength={index === 0 ? 6 : 1}
+            pattern="[0-9]*"
+            value={digit}
+            onChange={(event) => updatePinDigit(index, event.target.value)}
+            onPaste={(event) => pastePin(event, index)}
+            onKeyDown={(event) => navigatePin(event, index)}
+          />)}
+        </div>
         {error && <p role="alert" className="driver-code-error">{error}</p>}
-        <button type="button" className="driver-button driver-button-green driver-action-button" disabled={busy || pin.length !== 6} onClick={() => void act("delivered")}>{busy ? "Confirming…" : "Confirm delivery"}</button>
-        <button type="button" className="driver-button driver-button-light driver-action-button" onClick={() => { setKeypadOpen(false); setError(""); }}>Cancel</button>
+        <button type="button" className="driver-button driver-button-green driver-action-button" disabled={busy || pinDigits.some((digit) => !digit)} onClick={() => void act("delivered")}>{busy ? "Confirming…" : "Confirm delivery"}</button>
+        <button type="button" className="driver-button driver-button-light driver-action-button" onClick={() => { setKeypadOpen(false); setPinDigits(["", "", "", "", "", ""]); setError(""); }}>Cancel</button>
       </section>
     </div>}
   </article>;

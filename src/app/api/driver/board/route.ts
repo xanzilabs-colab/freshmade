@@ -21,11 +21,11 @@ export async function GET() {
       .select("is_demo").eq("user_id", user.id).single();
     if (profileError) throw profileError;
     const isDemo = driverProfile.is_demo;
-    const availableQuery = admin.from("orders").select("id,number,status,fulfilment,total_cents,delivery_fee_cents,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity)")
+    const availableQuery = admin.from("orders").select("id,number,status,fulfilment,total_cents,delivery_fee_cents,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
       .is("driver_id", null).eq("is_demo", isDemo).eq("fulfilment", "delivery").in("status", ["preparing", "ready"]).order("ready_eta", { ascending: true }).limit(50);
     const [{ data: board, error }, { data: active, error: activeError }] = await Promise.all([
       availableQuery,
-      admin.from("orders").select("id,number,status,fulfilment,total_cents,ready_eta,vendor_id,group_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity)")
+      admin.from("orders").select("id,number,status,fulfilment,total_cents,ready_eta,vendor_id,group_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
         .eq("driver_id", user.id).eq("is_demo", isDemo).in("status", ["preparing", "ready", "picked_up", "out_for_delivery"]).order("driver_claimed_at", { ascending: true }),
     ]);
     if (error) throw error;

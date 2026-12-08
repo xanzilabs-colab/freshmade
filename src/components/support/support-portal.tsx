@@ -30,6 +30,18 @@ type TicketRow = {
   last_activity_at: string;
   unread: boolean;
 };
+type DriverOrderReport = {
+  id: string;
+  number: number;
+  orderNumber: number | null;
+  orderStatus: string | null;
+  subject: string;
+  status: string;
+  priority: string;
+  categoryName: string;
+  createdAt: string;
+  message: string;
+};
 type UploadedFile = { path: string; fileName: string; mime: string; size: number; preview: string | null };
 type TicketMessage = {
   id: string;
@@ -142,11 +154,15 @@ async function uploadSupportFile(original: File, current: UploadedFile[]): Promi
 
 export function SupportCenter({ role, basePath }: { role: SupportRole; basePath: string }) {
   const [tickets, setTickets] = useState<TicketRow[]>([]);
+  const [driverReports, setDriverReports] = useState<DriverOrderReport[]>([]);
+  const [driverReportCounts, setDriverReportCounts] = useState({ total: 0, open: 0 });
   const [supportWhatsapp, setSupportWhatsapp] = useState("");
   const [orders, setOrders] = useState<OrderChoice[]>([]);
   const [showOrders, setShowOrders] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [driverReportsLoading, setDriverReportsLoading] = useState(role === "vendor");
+  const [driverReportsError, setDriverReportsError] = useState("");
 
   const loadTickets = useCallback(async () => {
     try {
@@ -163,7 +179,24 @@ export function SupportCenter({ role, basePath }: { role: SupportRole; basePath:
     }
   }, []);
 
-  useEffect(() => { void loadTickets(); }, [loadTickets]);
+  const loadDriverReports = useCallback(async () => {
+    if (role !== "vendor") return;
+    setDriverReportsLoading(true);
+    try {
+      const response = await fetch("/api/vendor/driver-reports", { cache: "no-store" });
+      const body = await response.json() as { reports?: DriverOrderReport[]; totalReports?: number; openReports?: number; error?: string };
+      if (!response.ok) throw new Error(failure(body, "Could not load driver reports."));
+      setDriverReports(body.reports ?? []);
+      setDriverReportCounts({ total: body.totalReports ?? 0, open: body.openReports ?? 0 });
+      setDriverReportsError("");
+    } catch (reason) {
+      setDriverReportsError(reason instanceof Error ? reason.message : "Could not load driver reports.");
+    } finally {
+      setDriverReportsLoading(false);
+    }
+  }, [role]);
+
+  useEffect(() => { void loadTickets(); void loadDriverReports(); }, [loadDriverReports, loadTickets]);
 
   async function chooseOrder() {
     setShowOrders(true);
@@ -207,6 +240,22 @@ export function SupportCenter({ role, basePath }: { role: SupportRole; basePath:
         </Link>)}
       </div> : <div className="support-empty"><span aria-hidden="true">🛟</span><h2>No requests yet</h2><p>If you need help, send a request and we’ll follow up here.</p></div>}
     </section>
+    {role === "vendor" && <section className="support-section">
+      <div className="support-section-title"><h2>Driver reports about your orders</h2><button type="button" onClick={() => void loadDriverReports()}>Refresh</button></div>
+      <p className="support-muted">These are order issues reported by drivers. Customer reports are private to FreshMade Support unless an administrator shares them with you.</p>
+      {driverReportsError && <p className="support-error" role="alert">{driverReportsError}</p>}
+      {driverReportsLoading ? <div className="support-skeleton" /> : driverReports.length ? <>
+        <p className="support-report-count">{driverReportCounts.total} reports · {driverReportCounts.open} open{driverReportCounts.total > driverReports.length ? " · showing the latest 100" : ""}</p>
+        <div className="support-driver-report-list">{driverReports.map((report) => <article className="support-driver-report" key={report.id}>
+          <div className="support-driver-report-heading">
+            <strong>Order #{report.orderNumber ?? "—"} · {report.categoryName}</strong>
+            <span className={`support-status-chip status-${report.status}`}>{STATUS[report.status] ?? report.status.replaceAll("_", " ")}</span>
+          </div>
+          <small>T-{report.number} · {formatTime(report.createdAt)}{report.orderStatus ? ` · Order ${report.orderStatus.replaceAll("_", " ")}` : ""}</small>
+          <p>{report.message}</p>
+        </article>)}</div>
+      </> : <div className="support-empty compact"><p>No driver reports for your orders.</p></div>}
+    </section>}
     <section className="support-section">
       <h2>Quick answers</h2>
       <div className="support-faq">{faqs.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div>
