@@ -8,6 +8,7 @@ import { useCart } from "./cart-store";
 import { PushSubscribe } from "./push-subscribe";
 import { CustomerHeader } from "./customer-header";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
+import { ensureCustomerSession } from "@/lib/customer-session";
 
 type OrderLine = { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; line_total_cents: number; options_snapshot: OptionSnapshot[] };
 type Order = {
@@ -60,6 +61,7 @@ export function OrderDetail({ id }: { id: string }) {
   const [data, setData] = useState<Details | null>(null);
   const [supportStatus, setSupportStatus] = useState<SupportStatus | null>(null);
   const [error, setError] = useState("");
+  const [sessionReady, setSessionReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const cart = useCart();
   const router = useRouter();
@@ -71,12 +73,24 @@ export function OrderDetail({ id }: { id: string }) {
   }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load this order.")), [id]);
 
   useEffect(() => {
+    let active = true;
+    void ensureCustomerSession().then(() => {
+      if (active) setSessionReady(true);
+    }).catch((reason: unknown) => {
+      if (active) setError(reason instanceof Error ? reason.message : "Could not start your customer session.");
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!sessionReady) return;
     void reload();
     const timer = window.setInterval(() => { void reload(); }, 10000);
     return () => window.clearInterval(timer);
-  }, [reload]);
+  }, [reload, sessionReady]);
 
   useEffect(() => {
+    if (!sessionReady) return;
     let active = true;
     fetch(`/api/support/order-status?orderId=${encodeURIComponent(id)}`, { cache: "no-store" })
       .then(async (response) => {
@@ -85,7 +99,7 @@ export function OrderDetail({ id }: { id: string }) {
         if (active) setSupportStatus(body);
       }).catch(() => undefined);
     return () => { active = false; };
-  }, [id]);
+  }, [id, sessionReady]);
 
   async function cancel() {
     setBusy(true);

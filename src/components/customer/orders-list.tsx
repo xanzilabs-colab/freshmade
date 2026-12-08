@@ -7,6 +7,7 @@ import { zar } from "@/lib/money";
 import { useCart } from "./cart-store";
 import { CustomerHeader } from "./customer-header";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
+import { ensureCustomerSession } from "@/lib/customer-session";
 
 type Order = {
   id: string;
@@ -54,11 +55,13 @@ export function OrdersList() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/orders", { cache: "no-store" }).then(async (response) => {
+    void (async () => {
+      await ensureCustomerSession();
+      const response = await fetch("/api/orders", { cache: "no-store" });
       const body = await response.json() as { orders?: Order[]; error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load orders.");
       if (active) setOrders(body.orders ?? []);
-    }).catch((reason: unknown) => {
+    })().catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : "Could not load orders.");
     }).finally(() => {
       if (active) setLoaded(true);

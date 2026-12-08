@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCart } from "./cart-store";
 import { zar } from "@/lib/money";
 import { optionSummary } from "@/lib/product-options";
+import { ensureCustomerSession } from "@/lib/customer-session";
 
 export function CheckoutForm() {
   const cart = useCart();
@@ -121,6 +122,7 @@ export function CheckoutForm() {
     setError("");
     setBusy(true);
     try {
+      await ensureCustomerSession();
       let coords: { lat: number; lng: number } | undefined;
       if (fulfilment === "delivery") {
         try {
