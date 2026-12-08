@@ -52,15 +52,17 @@ export function OrdersList() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [sessionReady, setSessionReady] = useState(false);
+  const [accountRequired, setAccountRequired] = useState(false);
   const cart = useCart();
   const router = useRouter();
 
   const reload = useCallback(async () => {
     try {
       const response = await fetch("/api/orders", { cache: "no-store" });
-      const body = await response.json() as { orders?: Order[]; error?: string };
+      const body = await response.json() as { orders?: Order[]; error?: string; accountRequired?: boolean };
       if (!response.ok) throw new Error(body.error ?? "Could not load orders.");
       setOrders(body.orders ?? []);
+      setAccountRequired(Boolean(body.accountRequired));
       setError("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load orders.");
@@ -120,7 +122,10 @@ export function OrdersList() {
     <main className="cm-page">
       <div className="cm-page-heading"><h1>Your orders</h1></div>
       {message && <p className="cm-form-error" role="status">{message}</p>}
-      {error ? <section className="cm-empty-state" role="alert"><h2>We couldn’t load your orders</h2><p>{error}</p><button className="cm-button" type="button" onClick={() => window.location.reload()}>Try again</button></section>
+      {accountRequired ? <section className="cm-empty-state"><span className="cm-empty-icon" aria-hidden>🔐</span><h2>Sign in to see your orders</h2>
+        <p>Orders are hidden while you’re browsing as a guest. Link Google to this guest account to keep its order history, or sign in to your saved account.</p>
+        <Link className="cm-button" href="/account/sign-in?preserve=guest">Sign in or save account</Link>
+      </section> : error ? <section className="cm-empty-state" role="alert"><h2>We couldn’t load your orders</h2><p>{error}</p><button className="cm-button" type="button" onClick={() => window.location.reload()}>Try again</button></section>
         : !loaded ? <div className="cm-order-skeleton" aria-label="Loading orders" /> : orders.length ? <div className="cm-orders-list">
         {orders.map((order) => {
           const currentStep = stepFor(order);

@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   not: vi.fn(),
   gte: vi.fn(),
   insert: vi.fn(),
+  delete: vi.fn(),
   maybeSingle: vi.fn(),
   sendWa: vi.fn(),
 }));
@@ -28,12 +29,14 @@ beforeEach(() => {
     not: mocks.not,
     gte: mocks.gte,
     insert: mocks.insert,
+    delete: mocks.delete,
     maybeSingle: mocks.maybeSingle,
   };
   mocks.select.mockReturnValue(query);
   mocks.eq.mockReturnValue(query);
   mocks.not.mockReturnValue(query);
   mocks.gte.mockReturnValue(query);
+  mocks.delete.mockReturnValue(query);
   mocks.insert.mockResolvedValue({ error: null });
   mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
   mocks.from.mockReturnValue(query);
@@ -59,6 +62,18 @@ describe("vendor WhatsApp code requests", () => {
       expect.objectContaining({ type: "text", body: expect.stringContaining("sign-in code") }),
       { name: "login_code", vars: [expect.stringMatching(/^\d{6}$/)] },
     );
+  });
+
+  it("removes a code when WhatsApp delivery fails so retries are not blocked", async () => {
+    mocks.maybeSingle.mockResolvedValue({ data: { id: "vendor-1" }, error: null });
+    mocks.sendWa.mockRejectedValue(new Error("Zernio unavailable."));
+
+    await expect(sendLoginCode("+27815918802", "vendor")).rejects.toMatchObject({
+      status: 503,
+      message: expect.stringContaining("approved login_code template"),
+    });
+
+    expect(mocks.delete).toHaveBeenCalled();
   });
 
   it("sends a signup code and marks an unrecognized vendor number for onboarding", async () => {

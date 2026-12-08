@@ -8,6 +8,7 @@ const Action = z.object({ action: z.literal("cancel") });
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireCustomer();
+    if (user.is_anonymous) throw new HttpError(404, "Sign in to view your saved orders.");
     const { id } = await params;
     const admin = supabaseAdmin();
     const { data: order, error } = await admin.from("orders")
@@ -29,6 +30,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireCustomer();
+    if (user.is_anonymous) throw new HttpError(401, "Sign in to manage your saved orders.");
     const { id } = await params;
     Action.parse(await request.json());
     const order = await transitionOrder({ orderId: id, to: "cancelled", actor: { role: "customer", userId: user.id }, note: "cancelled by customer" });

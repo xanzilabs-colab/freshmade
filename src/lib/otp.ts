@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { HttpError } from "./errors";
 import { normalizePhone } from "./phone";
 import { supabaseAdmin } from "./supabase/admin";
@@ -10,7 +10,7 @@ type Purpose = "vendor" | "customer";
 type CodePurpose = Purpose | "vendor_signup" | "driver_signup";
 const hash = (phone: string, code: string) => {
   const secret = process.env.CRON_SECRET;
-  if (!secret || secret.length < 32) throw new Error("CRON_SECRET must be configured before WhatsApp login can be used.");
+  if (!secret || secret.length < 32) throw new HttpError(503, "WhatsApp verification is unavailable. Contact support.");
   return createHash("sha256").update(`${phone}:${code}:${secret}`).digest("hex");
 };
 
@@ -23,14 +23,23 @@ async function createCode(phone: string, purpose: CodePurpose) {
   if ((count ?? 0) >= 3) throw new HttpError(429, "Too many codes requested. Try again later.");
 
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const codeId = randomUUID();
   const { error } = await admin.from("login_codes").insert({
+    id: codeId,
     phone_e164: phone,
     purpose,
     code_hash: hash(phone, code),
     expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
   });
   if (error) throw error;
-  await sendWa(phone, { type: "text", body: `Your FreshMade sign-in code is ${code}. It expires in 10 minutes. Never share it.` }, { name: "login_code", vars: [code] });
+  try {
+    await sendWa(phone, { type: "text", body: `Your FreshMade sign-in code is ${code}. It expires in 10 minutes. Never share it.` }, { name: "login_code", vars: [code] });
+  } catch (sendError) {
+    const { error: deleteError } = await admin.from("login_codes").delete().eq("id", codeId);
+    if (deleteError) throw deleteError;
+    console.error("WhatsApp verification code delivery failed.", { purpose, error: String(sendError) });
+    throw new HttpError(503, "Could not send the WhatsApp code. Check that Zernio is connected and the approved login_code template is available.");
+  }
 }
 
 export async function sendLoginCode(inputPhone: string, purpose: Purpose) {
@@ -45,6 +54,19 @@ export async function sendLoginCode(inputPhone: string, purpose: Purpose) {
   if (identity.data) await createCode(phone, purpose);
   else if (needsSignup) await createCode(phone, "vendor_signup");
   return { phone, needsSignup };
+}
+
+export async function sendCustomerPhoneLinkCode(inputPhone: string, userId: string) {
+  const phone = normalizePhone(inputPhone);
+  if (!phone) throw new HttpError(400, "Enter a valid South African number.");
+  const admin = supabaseAdmin();
+  const { data: existingProfile, error } = await admin.from("profiles").select("id").eq("phone_e164", phone).maybeSingle();
+  if (error) throw error;
+  if (existingProfile && existingProfile.id !== userId) {
+    throw new HttpError(409, "This WhatsApp number is already linked to another account. Sign in to that account instead.");
+  }
+  await createCode(phone, "customer");
+  return { phone };
 }
 
 export async function sendVendorSignupCode(inputPhone: string) {
@@ -131,6 +153,43 @@ export async function verifyLoginCode(inputPhone: string, inputCode: string, pur
   const supabase = await supabaseServer();
   const { error: signInError } = await supabase.auth.verifyOtp({ token_hash: link.properties.hashed_token, type: "magiclink" });
   if (signInError) throw new HttpError(500, "Could not sign in.");
+  if (purpose === "customer") {
+    const { error: contactError } = await admin.from("wa_contacts").upsert({
+      phone_e164: phone,
+      user_id: userId,
+    }, { onConflict: "phone_e164" });
+    if (contactError) throw contactError;
+  }
+  await consumeCode(admin, row.id);
+  return { phone };
+}
+
+export async function verifyCustomerPhoneLinkCode(inputPhone: string, inputCode: string, userId: string) {
+  const { phone, admin, row } = await readValidCode(inputPhone, inputCode, "customer");
+  const { data: profile, error: profileError } = await admin.from("profiles").select("role").eq("id", userId).single();
+  if (profileError) throw profileError;
+  if (profile.role !== "customer") throw new HttpError(403, "Customer access required.");
+
+  const { data: existingProfile, error: ownerError } = await admin.from("profiles").select("id").eq("phone_e164", phone).maybeSingle();
+  if (ownerError) throw ownerError;
+  if (existingProfile && existingProfile.id !== userId) {
+    throw new HttpError(409, "This WhatsApp number is already linked to another account. Sign in to that account instead.");
+  }
+
+  const { error: updateError } = await admin.from("profiles").update({
+    phone_e164: phone,
+    phone_verified: true,
+    is_guest: false,
+  }).eq("id", userId);
+  if (updateError?.code === "23505") throw new HttpError(409, "This WhatsApp number is already linked to another account.");
+  if (updateError) throw updateError;
+
+  const { error: contactError } = await admin.from("wa_contacts").upsert({
+    phone_e164: phone,
+    user_id: userId,
+    opted_in: false,
+  }, { onConflict: "phone_e164" });
+  if (contactError) throw contactError;
   await consumeCode(admin, row.id);
   return { phone };
 }

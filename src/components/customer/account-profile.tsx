@@ -51,7 +51,10 @@ export function AccountProfile() {
         <label className="cm-form-field">Name<input className="cm-input" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
         <div><strong className="text-sm">WhatsApp</strong><p className="cm-settings-field-value">{profile?.phone_e164 ?? "Not linked"} {profile?.phone_verified ? "· Verified" : "· Not verified"}</p></div>
         {profile?.email && <div><strong className="text-sm">Email</strong><p className="cm-settings-field-value">{profile.email}</p></div>}
-        {!profile?.phone_verified && <p className="cm-settings-warning">Verify your WhatsApp number to recover your order history on another phone.</p>}
+        {!profile?.phone_verified && <>
+          <p className="cm-settings-warning">Verify your WhatsApp number to recover your order history on another phone.</p>
+          <Link className="cm-settings-inline text-center" href="/account/sign-in?link=whatsapp">Link and verify WhatsApp</Link>
+        </>}
         {error && <p className="cm-form-error" role="alert">{error}</p>}
         {message && <p className="cm-form-success" role="status">{message}</p>}
         <button className="cm-button" disabled={busy}>{busy ? "Saving..." : "Save profile"}</button>

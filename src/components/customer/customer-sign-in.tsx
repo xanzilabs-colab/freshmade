@@ -15,10 +15,12 @@ export function CustomerSignIn() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [preserveGuest, setPreserveGuest] = useState(false);
+  const [whatsappMode, setWhatsappMode] = useState<"sign-in" | "link">("sign-in");
   const [needsSwitch, setNeedsSwitch] = useState(false);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setPreserveGuest(params.get("preserve") === "guest");
+    if (params.get("link") === "whatsapp") setWhatsappMode("link");
     if (params.has("oauth")) {
       setError("Google sign-in could not be completed. Check your Google account and try again.");
     }
@@ -51,14 +53,17 @@ export function CustomerSignIn() {
     setMessage("");
     try {
       await ensureCustomerSession();
-      const response = await fetch(`/api/customer/auth/${sent ? "verify-code" : "request-code"}`, {
+      const action = whatsappMode === "link"
+        ? `link/${sent ? "verify-code" : "request-code"}`
+        : sent ? "verify-code" : "request-code";
+      const response = await fetch(`/api/customer/auth/${action}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(sent ? { phone, code } : { phone }),
       });
       const result = await response.json() as { error?: string; message?: string; verified?: boolean };
       if (!response.ok) throw new Error(result.error ?? "Could not continue.");
-      if (sent && result.verified) window.location.assign("/orders");
+      if (sent && result.verified) window.location.assign(whatsappMode === "link" ? "/account/profile" : "/orders");
       else { setSent(true); setMessage(result.message ?? "If this number is verified, a code is on its way."); }
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not continue."); }
     finally { setBusy(false); }
@@ -84,7 +89,11 @@ export function CustomerSignIn() {
       }
       await startGoogleAuth("customer", linkCurrentAccount);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Google sign-in could not be started. Please try WhatsApp code sign-in.");
+      const message = reason instanceof Error ? reason.message : "Google sign-in could not be started.";
+      const lowerMessage = message.toLowerCase();
+      setError(linkCurrentAccount && lowerMessage.includes("manual") && lowerMessage.includes("link") && lowerMessage.includes("disabled")
+        ? "Google linking is disabled in this Supabase project. Enable manual identity linking in Supabase Auth settings, then try again."
+        : message);
       setBusy(false);
     }
   }
@@ -99,12 +108,22 @@ export function CustomerSignIn() {
         <button type="button" className="cm-button cm-button--secondary w-full" disabled={busy} onClick={() => void google(true)}>Link Google to this guest account</button>
         {preserveGuest && <p className="cm-settings-note">Link Google to keep orders from this guest session and return to your saved cart. WhatsApp sign-in is for an account you have already saved.</p>}
         <div className="cm-settings-divider">OR WHATSAPP</div>
+        <button type="button" className="cm-settings-inline text-center" disabled={busy} onClick={() => {
+          setWhatsappMode((mode) => mode === "link" ? "sign-in" : "link");
+          setSent(false);
+          setCode("");
+          setError("");
+          setMessage("");
+        }}>
+          {whatsappMode === "link" ? "I already have an account — sign in instead" : "Link a new WhatsApp number to this account"}
+        </button>
+        {whatsappMode === "link" && <p className="cm-settings-note">We’ll verify that you own this number and attach it to the account you’re currently using.</p>}
         <form className="cm-settings-form" onSubmit={(event) => void submit(event)}>
-          <label className="cm-form-field">Verified WhatsApp number<input className="cm-input" required type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
+          <label className="cm-form-field">{whatsappMode === "link" ? "WhatsApp number to link" : "Verified WhatsApp number"}<input className="cm-input" required type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
           {sent && <label className="cm-form-field">6-digit code<input className="cm-input text-center text-xl tracking-[.3em]" required autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
           {message && <p className="cm-settings-note">{message}</p>}
           {error && <p className="cm-form-error" role="alert">{error}</p>}
-          <button disabled={busy} className="cm-button">{busy ? "Please wait…" : sent ? "Verify and sign in" : "Send WhatsApp code"}</button>
+          <button disabled={busy} className="cm-button">{busy ? "Please wait…" : sent ? whatsappMode === "link" ? "Verify and link number" : "Verify and sign in" : "Send WhatsApp code"}</button>
         </form>
       </section>
     </main>
