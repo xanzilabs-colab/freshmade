@@ -2,8 +2,12 @@ import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { dispatchOutbox, notifyOrderEvent } from "@/lib/notify";
 
 const Input = z.object({ groupId: z.string().uuid(), outcome: z.enum(["paid", "failed"]).default("paid") });
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
   if (process.env.NODE_ENV === "production" || (process.env.PAYMENT_PROVIDER ?? "mock") !== "mock") return Response.json({ error: "Mock payment is disabled." }, { status: 404 });
@@ -32,8 +36,8 @@ export async function POST(request: Request) {
     const { data: orders, error: ordersError } = await admin.from("orders").select("id").eq("group_id", groupId);
     if (ordersError) throw ordersError;
     if (data === "ok") {
-      const { notifyOrderEvent } = await import("@/lib/notify");
       for (const order of orders ?? []) await notifyOrderEvent(order.id, "awaiting_vendor");
+      await dispatchOutbox(5, { channel: "whatsapp", vendorOrdersOnly: true });
     }
     const order = orders?.[0];
     return Response.json({ status: data, orderId: order?.id });

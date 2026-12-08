@@ -7,6 +7,7 @@ import { useCart } from "./cart-store";
 import { zar } from "@/lib/money";
 import { optionSummary } from "@/lib/product-options";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { supabaseBrowser } from "@/lib/supabase/browser";
 
 export function CheckoutForm() {
   const cart = useCart();
@@ -25,8 +26,25 @@ export function CheckoutForm() {
   const [location, setLocation] = useState<{ lat: number; lng: number; label?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [cashAllowed, setCashAllowed] = useState(false);
+  const [accountStatus, setAccountStatus] = useState<"checking" | "guest" | "saved" | "error">("checking");
+  const [accountError, setAccountError] = useState("");
   const paymentOptions: ("card" | "eft" | "cash")[] = fulfilment === "collection" ? ["card", "eft", "cash"] : ["card", "eft"];
   const subtotalCents = cart.lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0);
+
+  useEffect(() => {
+    let active = true;
+    void ensureCustomerSession().then(async () => {
+      const { data, error } = await supabaseBrowser().auth.getUser();
+      if (error) throw error;
+      if (!data.user) throw new Error("Could not verify your customer account.");
+      if (active) setAccountStatus(data.user.is_anonymous ? "guest" : "saved");
+    }).catch((reason: unknown) => {
+      if (!active) return;
+      setAccountError(reason instanceof Error ? reason.message : "Could not verify your customer account.");
+      setAccountStatus("error");
+    });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     function readLocation() {
@@ -165,6 +183,21 @@ export function CheckoutForm() {
   }
 
   if (!cart.lines.length) return <section className="card p-8 text-center"><h2 className="text-xl font-bold">Your cart is empty</h2><Link className="btn btn-primary mt-4 w-full" href="/order">Find local food</Link></section>;
+  if (accountStatus !== "saved") return <section className="cm-settings-card cm-settings-form" aria-live="polite">
+    {accountStatus === "checking" ? <>
+      <h2>Checking your account…</h2>
+      <p className="cm-settings-note">Your cart will stay here while we confirm how to save your order.</p>
+    </> : <>
+      <h2>{accountStatus === "guest" ? "Save your account before checkout" : "Switch to a customer account"}</h2>
+      <p className="cm-settings-note">
+        {accountStatus === "guest"
+          ? "This browser is using a guest session. If that session is lost, you may lose access to your order history. Link Google to this guest account or sign in with your verified WhatsApp number before placing the order."
+          : accountError || "You are signed in to another FreshMade app. Switch accounts before placing a customer order."}
+      </p>
+      <Link className="cm-button" href={accountStatus === "guest" ? "/account/sign-in?preserve=guest" : "/account/sign-in"}>Save account and continue</Link>
+      <p className="cm-settings-note">Your cart is saved on this device and will be here when you return.</p>
+    </>}
+  </section>;
   return (
     <form onSubmit={submit} className="cm-checkout-form">
       <div className="cm-checkout-layout">

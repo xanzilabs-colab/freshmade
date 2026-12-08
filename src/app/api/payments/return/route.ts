@@ -2,10 +2,13 @@ import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { getPayments, paymentAccountingProvider } from "@/lib/payments";
-import { notifyOrderEvent } from "@/lib/notify";
+import { dispatchOutbox, notifyOrderEvent } from "@/lib/notify";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const Reference = z.string().uuid();
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function ordersRedirect(request: Request, query: string) {
   return Response.redirect(new URL(`/orders?${query}`, request.url));
@@ -43,6 +46,7 @@ export async function GET(request: Request) {
         const { data: orders, error: ordersError } = await admin.from("orders").select("id").eq("group_id", group.id);
         if (ordersError) throw ordersError;
         for (const order of orders ?? []) await notifyOrderEvent(order.id, "awaiting_vendor");
+        await dispatchOutbox(5, { channel: "whatsapp", vendorOrdersOnly: true });
       } else if (result === "late") {
         const providerRef = event.providerRef ?? event.eventId;
         const refund = await provider.refund({

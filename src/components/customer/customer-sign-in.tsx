@@ -14,11 +14,36 @@ export function CustomerSignIn() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [preserveGuest, setPreserveGuest] = useState(false);
+  const [needsSwitch, setNeedsSwitch] = useState(false);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("oauth")) {
+    const params = new URLSearchParams(window.location.search);
+    setPreserveGuest(params.get("preserve") === "guest");
+    if (params.has("oauth")) {
       setError("Google sign-in could not be completed. Check your Google account and try again.");
     }
+    void fetch("/api/customer/session", { cache: "no-store" }).then(async (response) => {
+      if (response.status === 401) return;
+      if (!response.ok) throw new Error("Could not check the current account. Refresh and try again.");
+      const result = await response.json() as { role: string | null };
+      setNeedsSwitch(Boolean(result.role && result.role !== "customer"));
+    }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not check the current account."));
   }, []);
+  async function switchFromStaffAccount() {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const { error: signOutError } = await supabaseBrowser().auth.signOut();
+      if (signOutError) throw signOutError;
+      clearClientReadCache();
+      window.location.assign("/account/sign-in?preserve=guest");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not switch accounts.");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -69,8 +94,10 @@ export function CustomerSignIn() {
       <CustomerPageBack />
       <div className="cm-page-heading"><p className="cm-eyebrow">KEEP YOUR ORDERS</p><h1>Save your account</h1><p>Recover your order history when you change phones.</p></div>
       <section className="cm-settings-card cm-settings-form">
-        <button type="button" className="cm-button cm-button--secondary w-full" disabled={busy} onClick={() => void google(false)}>Continue with Google</button>
+        {needsSwitch && <button type="button" className="cm-button cm-button--secondary w-full" disabled={busy} onClick={() => void switchFromStaffAccount()}>Sign out of staff account and continue</button>}
+        {!preserveGuest && <button type="button" className="cm-button cm-button--secondary w-full" disabled={busy} onClick={() => void google(false)}>Continue with Google</button>}
         <button type="button" className="cm-button cm-button--secondary w-full" disabled={busy} onClick={() => void google(true)}>Link Google to this guest account</button>
+        {preserveGuest && <p className="cm-settings-note">Link Google to keep orders from this guest session and return to your saved cart. WhatsApp sign-in is for an account you have already saved.</p>}
         <div className="cm-settings-divider">OR WHATSAPP</div>
         <form className="cm-settings-form" onSubmit={(event) => void submit(event)}>
           <label className="cm-form-field">Verified WhatsApp number<input className="cm-input" required type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>

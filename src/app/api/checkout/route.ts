@@ -11,6 +11,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { assertPaymentProviderReady, getPayments, paymentAccountingProvider } from "@/lib/payments";
 import { demoVendorsEnabled } from "@/lib/env";
 import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
+import { dispatchOutbox, notifyOrderEvent } from "@/lib/notify";
 
 const Body = z.object({
   lines: z.array(z.object({
@@ -31,9 +32,13 @@ const Body = z.object({
   ref: z.string().max(100).nullable().optional(),
 });
 
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   try {
     const user = await requireCustomer();
+    if (user.is_anonymous) throw new HttpError(401, "Sign in or save your customer account before placing an order.", "customer_account_required");
     const body = Body.parse(await request.json());
     const phone = normalizePhone(body.contactPhone);
     if (!phone) throw new HttpError(400, "Enter a valid South African phone number.");
@@ -199,8 +204,8 @@ export async function POST(request: Request) {
     }
 
     if (body.paymentMethod === "cash") {
-      const { notifyOrderEvent } = await import("@/lib/notify");
       for (const id of result.order_ids as string[]) await notifyOrderEvent(id, "awaiting_vendor");
+      await dispatchOutbox(5, { channel: "whatsapp", vendorOrdersOnly: true });
       return Response.json({ groupId: result.group_id, orderIds: result.order_ids, publicCode: result.code });
     }
     const requestOrigin = new URL(request.url).origin;

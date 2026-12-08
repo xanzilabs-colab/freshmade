@@ -71,10 +71,13 @@ export async function notifyOrderEvent(orderId: string, event: string) {
   }
 }
 
-export async function dispatchOutbox(limit = 50) {
+export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "whatsapp"; vendorOrdersOnly?: boolean } = {}) {
   const admin = supabaseAdmin();
-  const { data: messages, error } = await admin.from("notification_outbox").select("*").eq("status", "pending")
-    .lte("next_attempt_at", new Date().toISOString()).order("created_at").limit(limit);
+  let query = admin.from("notification_outbox").select("*").eq("status", "pending")
+    .lte("next_attempt_at", new Date().toISOString()).order("created_at");
+  if (options.channel) query = query.eq("channel", options.channel);
+  if (options.vendorOrdersOnly) query = query.contains("payload", { kind: "vendor_new_order" });
+  const { data: messages, error } = await query.limit(limit);
   if (error) throw error;
   for (const message of messages ?? []) {
     try {
@@ -140,6 +143,7 @@ export async function dispatchOutbox(limit = 50) {
         ...(retry.nextAttemptAt ? { next_attempt_at: retry.nextAttemptAt } : {}),
       }).eq("id", message.id);
       if (updateError) throw updateError;
+      console.error("Notification outbox delivery failed.", { messageId: message.id, channel: message.channel, attempt, error: String(sendError) });
     }
   }
 }

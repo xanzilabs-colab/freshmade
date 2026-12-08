@@ -5,14 +5,14 @@ import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { ProductList } from "@/components/customer/product-list";
 import { catalogImageUrl } from "@/lib/catalog-images";
-import { CustomerHeader } from "@/components/customer/customer-header";
+import { CustomerHeader, CustomerPageBack } from "@/components/customer/customer-header";
 import { getActiveVendorPromotions } from "@/lib/vendor-promotions";
 import { CategoryIcon } from "@/components/category-icon";
 
 export const dynamic = "force-dynamic";
 
 export default async function Storefront({ params }: { params: Promise<{ slug: string }> }) {
-  if (!hasSupabaseEnv()) return <div className="customer-app"><CustomerHeader backHref="/order" backLabel="FreshMade" /><main className="cm-page"><section className="cm-empty-state"><h1>Set up FreshMade first</h1><p>Add your Supabase project keys to load vendor storefronts.</p></section></main></div>;
+  if (!hasSupabaseEnv()) return <div className="customer-app"><CustomerHeader /><main className="cm-page"><CustomerPageBack href="/order" label="FreshMade" /><section className="cm-empty-state"><h1>Set up FreshMade first</h1><p>Add your Supabase project keys to load vendor storefronts.</p></section></main></div>;
   const { slug } = await params;
   const admin = supabaseAdmin();
   let vendorQuery = admin.from("vendors")

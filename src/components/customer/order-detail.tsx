@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { zar } from "@/lib/money";
 import { useCart } from "./cart-store";
 import { PushSubscribe } from "./push-subscribe";
-import { CustomerHeader } from "./customer-header";
+import { CustomerHeader, CustomerPageBack } from "./customer-header";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
@@ -152,8 +152,8 @@ export function OrderDetail({ id }: { id: string }) {
     router.push("/cart");
   }
 
-  if (error && !data) return <div className="customer-app cm-order-detail-page"><CustomerHeader backHref="/orders" backLabel="Orders" /><main className="cm-page"><p className="cm-form-error" role="alert">{error}</p></main></div>;
-  if (!data) return <div className="customer-app cm-order-detail-page"><CustomerHeader backHref="/orders" backLabel="Orders" /><main className="cm-page"><div className="cm-order-skeleton" /></main></div>;
+  if (error && !data) return <div className="customer-app cm-order-detail-page"><CustomerHeader /><main className="cm-page"><CustomerPageBack href="/orders" label="Orders" /><p className="cm-form-error" role="alert">{error}</p><p className="cm-settings-note">If this was a guest order from a different browser session, sign in with the account linked to it to recover your order history.</p><Link className="cm-button cm-button--secondary w-full" href="/account/sign-in">Sign in or recover your account</Link></main></div>;
+  if (!data) return <div className="customer-app cm-order-detail-page"><CustomerHeader /><main className="cm-page"><CustomerPageBack href="/orders" label="Orders" /><div className="cm-order-skeleton" /></main></div>;
 
   const order = data.order;
   const step = currentStep(order);
@@ -171,8 +171,9 @@ export function OrderDetail({ id }: { id: string }) {
   const total = subtotal - order.discount_cents + order.delivery_fee_cents + serviceFee;
 
   return <div className="customer-app cm-order-detail-page">
-    <CustomerHeader backHref="/orders" backLabel="Your orders" />
+    <CustomerHeader />
     <main className="cm-page">
+      <CustomerPageBack href="/orders" label="Your orders" />
       <div className="cm-order-detail-heading">
         <div><h1>{order.vendors?.business_name ?? "Your order"}</h1><small>Order #{order.number} · {new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(order.created_at))}</small></div>
         <strong>{zar(order.total_cents)}</strong>
