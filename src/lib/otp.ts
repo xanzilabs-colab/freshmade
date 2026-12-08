@@ -37,8 +37,9 @@ async function createCode(phone: string, purpose: CodePurpose) {
   } catch (sendError) {
     const { error: deleteError } = await admin.from("login_codes").delete().eq("id", codeId);
     if (deleteError) throw deleteError;
-    console.error("WhatsApp verification code delivery failed.", { purpose, error: String(sendError) });
-    throw new HttpError(503, "Could not send the WhatsApp code. Check that Zernio is connected and the approved login_code template is available.");
+    const detail = sendError instanceof Error ? sendError.message : String(sendError);
+    console.error("WhatsApp verification code delivery failed.", { purpose, error: detail });
+    throw new HttpError(503, `WhatsApp code delivery failed: ${detail.slice(0, 300)}`);
   }
 }
 

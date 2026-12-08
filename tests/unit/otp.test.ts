@@ -70,7 +70,7 @@ describe("vendor WhatsApp code requests", () => {
 
     await expect(sendLoginCode("+27815918802", "vendor")).rejects.toMatchObject({
       status: 503,
-      message: expect.stringContaining("approved login_code template"),
+      message: expect.stringContaining("Zernio unavailable."),
     });
 
     expect(mocks.delete).toHaveBeenCalled();
