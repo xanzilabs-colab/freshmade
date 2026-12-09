@@ -35,10 +35,13 @@ export function ProductList({ products, isOpen }: { products: Product[]; isOpen:
     let frame = 0;
     const updateActive = () => {
       frame = 0;
+      const scrollPadding = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
       let current = 0;
       for (let index = 0; index < groupCount; index += 1) {
         const section = document.getElementById(`menu-section-${index}`);
-        if (section && section.getBoundingClientRect().top <= 150) current = index;
+        if (!section) continue;
+        const scrollMargin = Number.parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
+        if (section.getBoundingClientRect().top <= scrollPadding + scrollMargin + 1) current = index;
       }
       setActive((previous) => previous === current ? previous : current);
     };
