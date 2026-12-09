@@ -6,11 +6,12 @@ type CategoryIconProps = {
 function iconKind(name: string | null | undefined) {
   const category = name?.toLowerCase() ?? "";
   if (category.includes("kota")) return "kotas";
-  if (category.includes("hot")) return "hot";
-  if (category.includes("bake") || category.includes("bread") || category.includes("cake")) return "bakes";
+  if (category.includes("hot") || category.includes("fast food") || category.includes("burger") || category.includes("pizza") || category.includes("grill") || category.includes("restaurant") || category.includes("takeaway")) return "hot";
+  if (category.includes("bake") || category.includes("bread") || category.includes("cake") || category.includes("dessert") || category.includes("ice cream")) return "bakes";
   if (category.includes("livestock") || category.includes("meat")) return "livestock";
-  if (category.includes("garden") || category.includes("fresh") || category.includes("produce")) return "produce";
-  if (category.includes("drink") || category.includes("snack")) return "drinks";
+  if (category.includes("chicken") || category.includes("seafood") || category.includes("butcher")) return "livestock";
+  if (category.includes("garden") || category.includes("fresh") || category.includes("produce") || category.includes("fruit") || category.includes("salad")) return "produce";
+  if (category.includes("drink") || category.includes("snack") || category.includes("coffee") || category.includes("liquor")) return "drinks";
   if (category === "all") return "all";
   return "food";
 }

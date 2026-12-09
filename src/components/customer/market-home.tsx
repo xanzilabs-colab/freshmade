@@ -33,11 +33,11 @@ type Vendor = {
   is_demo: boolean;
   is_open: boolean;
   promotionLabel: string | null;
-  category: { name: string } | null;
+  category: { id: string; name: string; parent_id: string | null } | null;
   products: Product[];
 };
 
-type Category = { slug: string; name: string };
+type Category = { id: string; slug: string; name: string; parent_id: string | null };
 type MarketFilter = "all" | "offers";
 const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 120_000 };
 
@@ -55,10 +55,11 @@ function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) 
         ? <Image src={product.image} alt="" fill sizes="(max-width: 639px) 42vw, (max-width: 1023px) 25vw, 220px" unoptimized />
         : <CategoryIcon name={vendor.category?.name} className="h-10 w-10" />}
       {product.promotionLabel && <PromotionTag label={product.promotionLabel} />}
+      {!vendor.is_open && <span className="cm-dish-closed-overlay">Shop closed</span>}
     </div>
     <strong>{product.name}</strong>
     <span className="cm-dish-meta"><b>{zar(product.price_cents)}</b> · {vendor.business_name}</span>
-    <span className="cm-dish-location">{!product.is_available ? "Currently unavailable" : !vendor.is_open ? "Shop closed" : vendor.public_area_label ?? "Lebowakgomo"}</span>
+    <span className="cm-dish-location">{!product.is_available ? "Currently unavailable" : vendor.public_area_label ?? "Lebowakgomo"}</span>
   </button>;
 }
 
@@ -360,24 +361,30 @@ export function MarketHome() {
   }, [reloadCount]);
 
   const visible = useMemo(() => vendors.filter((vendor) => {
-    const matchesCategory = category === "All" || vendor.category?.name === category;
+    const selectedCategory = categories.find((item) => item.name === category);
+    const matchesCategory = category === "All"
+      || vendor.category?.name === category
+      || Boolean(selectedCategory && vendor.category?.parent_id === selectedCategory.id);
     const matchesOffer = filter === "all" || Boolean(vendor.promotionLabel);
     const text = `${vendor.business_name} ${vendor.description ?? ""} ${vendor.products.map((item) => `${item.name} ${item.description ?? ""}`).join(" ")} ${vendor.category?.name ?? ""} ${vendor.promotionLabel ?? ""}`.toLowerCase();
     return matchesCategory && matchesOffer && text.includes(query.trim().toLowerCase());
-  }), [category, filter, query, vendors]);
+  }), [categories, category, filter, query, vendors]);
 
   const browseCategories = categories;
-  const categoryItems = useMemo(() => [{ slug: "All", name: "All" }, ...browseCategories], [browseCategories]);
+  const categoryItems = useMemo(() => [{ id: "all", slug: "All", name: "All", parent_id: null }, ...browseCategories], [browseCategories]);
   const searchItems = useMemo(() => vendors.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
     .filter(({ product, vendor }) => {
-      const matchesCategory = category === "All" || vendor.category?.name === category;
+      const selectedCategory = categories.find((item) => item.name === category);
+      const matchesCategory = category === "All"
+        || vendor.category?.name === category
+        || Boolean(selectedCategory && vendor.category?.parent_id === selectedCategory.id);
       const searchText = `${product.name} ${product.description ?? ""} ${vendor.business_name} ${vendor.description ?? ""} ${vendor.category?.name ?? ""}`.toLowerCase();
       return matchesCategory
         && (query.trim() !== "" || !popularItemsAvailable || product.order_count > 0)
         && searchText.includes(query.trim().toLowerCase());
     })
     .sort((a, b) => (b.product.order_count ?? 0) - (a.product.order_count ?? 0) || a.product.name.localeCompare(b.product.name))
-    .slice(0, 40), [category, popularItemsAvailable, query, vendors]);
+    .slice(0, 40), [categories, category, popularItemsAvailable, query, vendors]);
   const dishes = useMemo(() => visible.flatMap((vendor) => vendor.products.slice(0, 3).map((product) => ({ product, vendor }))), [visible]);
 
   return <div className="customer-app cm-home">

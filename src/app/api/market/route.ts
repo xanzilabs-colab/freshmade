@@ -11,10 +11,10 @@ export async function GET() {
   const admin = supabaseAdmin();
   const demoEnabled = demoVendorsEnabled();
   const { data: categories, error: categoryError } = await admin.from("categories")
-    .select("id,slug,name,emoji").eq("is_active", true).order("sort_order");
+    .select("id,slug,name,emoji,parent_id").eq("is_active", true).order("sort_order");
   if (categoryError) return Response.json({ error: "Could not load food categories." }, { status: 500 });
   let query = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,category_id,categories(id,name,emoji),products(id,name,description,price_cents,is_available,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,category_id,categories(id,name,emoji,parent_id),products(id,name,description,price_cents,is_available,deleted_at,product_images(path,sort_order))")
     .eq("status", "active")
     .is("products.deleted_at", null)
     .order("sort_order", { referencedTable: "products", ascending: true })
@@ -94,7 +94,10 @@ export async function GET() {
   const vendorsWithMenuItems = new Set(visibleRows
     .filter((vendor) => Array.isArray(vendor.products) && vendor.products.some((product) => !product.deleted_at))
     .map((vendor) => vendor.category_id));
-  const categoriesWithItems = (categories ?? []).filter((category) => vendorsWithMenuItems.has(category.id));
+  const categoriesWithItems = (categories ?? []).filter((category) => category.parent_id === null && (
+    vendorsWithMenuItems.has(category.id)
+    || (categories ?? []).some((child) => child.parent_id === category.id && vendorsWithMenuItems.has(child.id))
+  ));
   return Response.json({ vendors, categories: categoriesWithItems, promotions: marketPromotions, popularItemsAvailable }, {
     headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=120" },
   });

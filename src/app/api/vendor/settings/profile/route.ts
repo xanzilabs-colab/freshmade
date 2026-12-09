@@ -6,7 +6,8 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 const Input = z.object({
   businessName: z.string().trim().min(2).max(60),
   description: z.string().trim().max(500),
-  categoryId: z.string().uuid(),
+  mainCategoryId: z.string().uuid(),
+  categoryId: z.union([z.string().uuid(), z.literal("")]),
   email: z.string().trim().email().max(254).or(z.literal("")),
 });
 
@@ -15,16 +16,18 @@ export async function GET() {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
     const [{ data: categories, error: categoryError }, { data: privateDetails, error: privateError }] = await Promise.all([
-      admin.from("categories").select("id,name").eq("is_active", true).order("sort_order"),
+      admin.from("categories").select("id,name,parent_id").eq("is_active", true).order("sort_order"),
       admin.from("vendor_private").select("id_doc_path").eq("vendor_id", vendor.id).maybeSingle(),
     ]);
     if (categoryError) throw categoryError;
     if (privateError) throw privateError;
+    const category = (categories ?? []).find((item) => item.id === vendor.category_id);
     return Response.json({
       profile: {
         businessName: vendor.business_name,
         description: vendor.description ?? "",
-        categoryId: vendor.category_id,
+        categoryId: category?.parent_id ? category.id : "",
+        mainCategoryId: category?.parent_id ?? category?.id ?? "",
         email: vendor.email ?? "",
         idDocumentOnFile: Boolean(privateDetails?.id_doc_path),
       },
@@ -38,14 +41,22 @@ export async function POST(request: Request) {
     const { vendor } = await requireVendor();
     const input = Input.parse(await request.json());
     const admin = supabaseAdmin();
-    const { data: category, error: categoryError } = await admin.from("categories").select("id")
-      .eq("id", input.categoryId).eq("is_active", true).maybeSingle();
+    const [{ data: mainCategory, error: mainCategoryError }, { data: category, error: categoryError }] = await Promise.all([
+      admin.from("categories").select("id").eq("id", input.mainCategoryId).is("parent_id", null).eq("is_active", true).maybeSingle(),
+      input.categoryId
+        ? admin.from("categories").select("id,parent_id").eq("id", input.categoryId).eq("is_active", true).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ]);
+    if (mainCategoryError) throw mainCategoryError;
     if (categoryError) throw categoryError;
-    if (!category) throw new HttpError(400, "Choose an active category.");
+    if (!mainCategory) throw new HttpError(400, "Choose an active main category.");
+    if (input.categoryId && (!category || category.parent_id !== input.mainCategoryId)) {
+      throw new HttpError(400, "Choose a subcategory within the selected main category.");
+    }
     const { error } = await admin.from("vendors").update({
       business_name: input.businessName,
       description: input.description || null,
-      category_id: input.categoryId,
+      category_id: input.categoryId || input.mainCategoryId,
       email: input.email || null,
     }).eq("id", vendor.id);
     if (error) throw error;
