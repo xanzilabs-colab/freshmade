@@ -426,6 +426,7 @@ async function processInbound(input: WaIn) {
   }
   const { data: vendor, error: vendorError } = await admin.from("vendors").select("id,status,is_checked_in,business_name,compliance_documents_due_at,default_prep_minutes").eq("whatsapp_e164", input.from).maybeSingle();
   if (vendorError) throw vendorError;
+  if (vendor && (input.replyId ?? "").startsWith("ord:")) return handleOrderButton(input, reply, vendor);
   const vendorOrderCommand = parseVendorOrderCommand(text);
   if (vendor && vendorOrderCommand) return handleVendorOrderCommand(vendorOrderCommand, reply, vendor);
   if (vendor && /^(accept|decline|ready|collected)\b/i.test(command)) {
@@ -461,7 +462,6 @@ async function processInbound(input: WaIn) {
     if (error) throw error;
     return reply({ type: "text", body: isOpen ? "You are open for orders." : "Your shop is closed for today." });
   }
-  if (vendor && (input.replyId ?? "").startsWith("ord:")) return handleOrderButton(input, reply, vendor);
   const { data: sessionData, error: sessionError } = await admin.from("wa_sessions").select("*").eq("phone_e164", input.from).maybeSingle();
   if (sessionError) throw sessionError;
   const session: Session = sessionData ?? { phone_e164: input.from, state: vendor ? "idle" : "ob_welcome", ctx: {}, vendor_id: vendor?.id ?? null };
