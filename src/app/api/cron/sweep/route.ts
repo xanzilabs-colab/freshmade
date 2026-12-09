@@ -1,6 +1,6 @@
 import { getSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { dispatchOutbox, notifyOrderEvent } from "@/lib/notify";
+import { dispatchOutbox, notifyOrderEvent, recoverVendorOrderNotifications } from "@/lib/notify";
 import { transitionOrder } from "@/lib/orders";
 
 export const runtime = "nodejs";
@@ -48,6 +48,7 @@ export async function POST(request: Request) {
   }
   summary.vendorReminded = reminded;
   summary.vendorExpired = vendorExpired;
+  summary.vendorNoticesRecovered = await recoverVendorOrderNotifications();
   await dispatchOutbox(50);
   return Response.json(summary);
 }

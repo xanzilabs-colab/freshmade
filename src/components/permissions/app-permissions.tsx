@@ -74,7 +74,7 @@ export function LocationPermissionSettings({ app, embedded = false, onGranted }:
 
   const title = app === "driver" ? "Location sharing" : app === "vendor" ? "Shop location" : "Location access";
   const description = app === "driver"
-    ? "Allow location so the rider app can share your position while you are on duty."
+    ? "Allow location so the driver app can share your position while you are on duty."
     : app === "vendor"
       ? "Allow location to help set up or confirm your shop location."
       : "Allow location to find nearby shops and make delivery addresses easier to set.";

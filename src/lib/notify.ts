@@ -5,6 +5,11 @@ import { sendWa } from "./wa/send";
 import { outboxRetry } from "./notification-retry";
 import { oneRelation } from "./supabase/relations";
 import { getVapidConfig } from "./vapid";
+import { getZernioWhatsAppAccountId, zernioRequest } from "./wa/zernio-client";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 async function enqueue(phone: string, event: string, payload: Record<string, unknown>, dedupeKey?: string) {
   const row = { channel: "whatsapp", phone_e164: phone, event, payload, ...(dedupeKey ? { dedupe_key: dedupeKey } : {}) };
@@ -65,7 +70,7 @@ export async function notifyOrderEvent(orderId: string, event: string) {
       orderId,
       text: order.fulfilment === "collection"
         ? `Your order #${order.number} is ready at ${vendor.business_name}. Your collection code is ${pin.pin}. Show it to the vendor.`
-        : `Your order #${order.number} is ready. Your delivery code is ${pin.pin}. Give it to the rider only when your food arrives.`,
+        : `Your order #${order.number} is ready. Your delivery code is ${pin.pin}. Give it to the driver only when your food arrives.`,
       template: "customer_order_ready",
       vars: [group.contact_name, `#${order.number}`, pin.pin],
     }, `wa:${orderId}:customer:${event}`);
@@ -87,8 +92,8 @@ export async function notifyOrderEvent(orderId: string, event: string) {
     }, `wa:${orderId}:customer:${event}`);
     await enqueuePush(order.customer_id, event, { title: "Your driver picked up the order", body: `Your driver has picked up order #${order.number}.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
   } else if (event === "out_for_delivery") {
-    await enqueue(group.contact_phone_e164, event, { orderId, text: `Your rider is on the way with order #${order.number}.`, template: "customer_on_the_way", vars: [group.contact_name, `#${order.number}`] }, `wa:${orderId}:customer:${event}`);
-    await enqueuePush(order.customer_id, event, { title: "Your rider is on the way", body: `Order #${order.number} is on its way.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
+    await enqueue(group.contact_phone_e164, event, { orderId, text: `Your driver is on the way with order #${order.number}.`, template: "customer_on_the_way", vars: [group.contact_name, `#${order.number}`] }, `wa:${orderId}:customer:${event}`);
+    await enqueuePush(order.customer_id, event, { title: "Your driver is on the way", body: `Order #${order.number} is on its way.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
   } else if (["delivered", "collected", "declined", "cancelled", "expired", "no_show"].includes(event)) {
     const unsuccessful = ["declined", "cancelled", "expired"].includes(event);
     const text = unsuccessful
@@ -110,6 +115,50 @@ export async function notifyOrderEvent(orderId: string, event: string) {
   }
   await dispatchOutbox(10, { channel: "whatsapp", orderId });
   await dispatchOutbox(50, { channel: "push" });
+}
+
+export async function recoverVendorOrderNotifications() {
+  const admin = supabaseAdmin();
+  const { data: failed, error } = await admin.from("notification_outbox")
+    .select("id,payload")
+    .eq("channel", "whatsapp")
+    .eq("event", "awaiting_vendor")
+    .eq("status", "failed")
+    .ilike("error", "%vendor_new_order%was not found%")
+    .contains("payload", { kind: "vendor_new_order" })
+    .order("created_at", { ascending: true })
+    .limit(100);
+  if (error) throw error;
+  if (!failed?.length) return 0;
+
+  const accountId = await getZernioWhatsAppAccountId();
+  const result = await zernioRequest(`/whatsapp/templates?accountId=${encodeURIComponent(accountId)}&name=vendor_new_order&language=en`);
+  if (!isRecord(result) || !Array.isArray(result.templates)) {
+    throw new Error("Zernio returned an invalid vendor order template list.");
+  }
+  const isApproved = result.templates.some((template) =>
+    isRecord(template) && template.name === "vendor_new_order" && template.language === "en" && template.status === "APPROVED",
+  );
+  if (!isApproved) return 0;
+
+  const messages = failed.flatMap((message) => {
+    const orderId = isRecord(message.payload) ? message.payload.orderId : null;
+    return typeof orderId === "string" ? [{ id: message.id, orderId }] : [];
+  });
+  const orderIds = [...new Set(messages.map((message) => message.orderId))];
+  if (!orderIds.length) return 0;
+  const { data: waitingOrders, error: waitingError } = await admin.from("orders")
+    .select("id").in("id", orderIds).eq("status", "awaiting_vendor");
+  if (waitingError) throw waitingError;
+  const waitingIds = new Set((waitingOrders ?? []).map((order) => order.id));
+  const messageIds = messages.filter((message) => waitingIds.has(message.orderId)).map((message) => message.id);
+  if (!messageIds.length) return 0;
+
+  const { data: recovered, error: recoveryError } = await admin.from("notification_outbox")
+    .update({ status: "pending", attempts: 0, error: null, next_attempt_at: new Date().toISOString() })
+    .in("id", messageIds).eq("status", "failed").select("id");
+  if (recoveryError) throw recoveryError;
+  return recovered?.length ?? 0;
 }
 
 export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "whatsapp"; vendorOrdersOnly?: boolean; orderId?: string } = {}) {
@@ -165,7 +214,7 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
         if (payload.kind === "vendor_new_order") {
         await sendWa(message.phone_e164!, {
           type: "buttons",
-          body: `New FreshMade order #${payload.number}\n${payload.items}\nReply ORDERS to manage orders in WhatsApp.`,
+          body: `New FreshMade order #${payload.number}\n${payload.items}\nReply ACCEPT ${payload.number} or DECLINE ${payload.number}. Reply ORDERS to manage all orders.`,
           buttons: [{ id: `ord:acc:${payload.orderId}`, title: "Accept" }, { id: `ord:dec:${payload.orderId}`, title: "Decline" }],
         }, { name: "vendor_new_order", vars: [String(payload.number), String(payload.items?.split(",").length ?? 0), String(Math.round(Number(payload.total) / 100))] }, message.id);
         } else {

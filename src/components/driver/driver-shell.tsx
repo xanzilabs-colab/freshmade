@@ -50,7 +50,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
     let current = true;
     fetch("/api/driver/profile", { cache: "no-store" }).then(async (response) => {
       const body = await response.json() as { profile?: DriverProfile; wallet?: DriverWallet };
-      if (!response.ok) throw new Error("Could not load rider settings.");
+      if (!response.ok) throw new Error("Could not load driver settings.");
       if (current && body.profile) {
         setProfile(body.profile);
         setWallet(body.wallet ?? null);
@@ -58,7 +58,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
     }).catch(() => {
       if (current) {
         setProfile(null);
-        setNotice("Could not load rider settings. Refresh the page to try again.");
+        setNotice("Could not load driver settings. Refresh the page to try again.");
       }
     });
     return () => { current = false; };
@@ -91,9 +91,9 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
     <div className={`driver-shell ${isLogin ? "driver-login-shell" : ""}`}>
       {!isLogin && <header className="driver-top">
         <div className="driver-wrap driver-top-inner">
-          <Link className="driver-logo" href="/driver" aria-label="FreshMade Rider home">
+          <Link className="driver-logo" href="/driver" aria-label="FreshMade Driver home">
             <i aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 19C5 10 10 5 20 4c0 10-4 15-13 15z"/><path d="M5 19l7-7"/></svg></i>
-            Freshamade <em>Rider</em>
+            Freshamade <em>Driver</em>
           </Link>
           <span className="driver-spacer" />
           <button

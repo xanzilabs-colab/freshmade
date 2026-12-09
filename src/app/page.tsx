@@ -267,7 +267,7 @@ export default function Page() {
           <h4>Support</h4>
           <a className="s" href="#/support/customers">Customers</a>
           <a className="s" href="#/support/vendors">Vendors</a>
-          <a className="s" href="#/support/riders">Riders</a>
+          <a className="s" href="#/support/riders">Drivers</a>
           <h4>Legal</h4>
           <a className="s" href="#/privacy/customers">Privacy notices</a>
           <a className="s" href="#/terms">Terms of service</a>
@@ -450,7 +450,7 @@ export default function Page() {
                 <h2>Come hungry.<br />Leave <em>happy.</em></h2>
                 <p>Find the good food being made around you. FreshMade is available on Android, with iPhone coming soon.</p>
                 <a className="button" href="/order">Get the customer app</a>
-                <p style={{ fontSize: 12, marginTop: 14 }}>Also making food or delivering? Vendor and rider apps are below.</p>
+                <p style={{ fontSize: 12, marginTop: 14 }}>Also making food or delivering? Vendor and driver apps are below.</p>
               </div>
               <div className="download-art reveal" data-delay="2">
                 <img src={IMG.dl} alt="A kota on paper at a spaza shop, with a menu board behind" style={{ objectPosition: "50% 55%" }} loading="lazy" />
@@ -492,9 +492,9 @@ export default function Page() {
               <p>Real food from real people, close to home.</p>
             </div>
             <div className="footer-links">
-              <div><h4>Get the app</h4><a href="/order">Customer app</a><a href="/vendor/login">Vendor app</a><a href="/driver/login">Rider app</a><a href="#download">iPhone · Coming soon</a></div>
-              <div><h4>Support</h4><a href="#/support/customers">Customers</a><a href="#/support/vendors">Vendors</a><a href="#/support/riders">Riders</a></div>
-              <div><h4>Privacy</h4><a href="#/privacy/customers">Customers</a><a href="#/privacy/vendors">Vendors</a><a href="#/privacy/riders">Riders</a><a href="#/data-rights">Your data rights</a></div>
+              <div><h4>Get the app</h4><a href="/order">Customer app</a><a href="/vendor/login">Vendor app</a><a href="/driver/login">Driver app</a><a href="#download">iPhone · Coming soon</a></div>
+              <div><h4>Support</h4><a href="#/support/customers">Customers</a><a href="#/support/vendors">Vendors</a><a href="#/support/riders">Drivers</a></div>
+              <div><h4>Privacy</h4><a href="#/privacy/customers">Customers</a><a href="#/privacy/vendors">Vendors</a><a href="#/privacy/riders">Drivers</a><a href="#/data-rights">Your data rights</a></div>
               <div><h4>Company</h4><a href="#/terms">Terms of service</a><a href="#/compliance">Trust &amp; compliance</a><a href="mailto:support@freshamade.app">Contact us</a></div>
             </div>
           </div>
@@ -511,9 +511,9 @@ export default function Page() {
         <p className="tag">Real food from real people, close to home.</p>
         <a className="m-btn" href="#m-download">Get the app</a>
         <div className="mf-grid">
-          <div><h4>Get the app</h4><a href="/order">Customer app</a><a href="/vendor/login">Vendor app</a><a href="/driver/login">Rider app</a><a href="#m-download">iPhone · Soon</a></div>
-          <div><h4>Support</h4><a href="#/support/customers">Customers</a><a href="#/support/vendors">Vendors</a><a href="#/support/riders">Riders</a></div>
-          <div><h4>Privacy</h4><a href="#/privacy/customers">Customers</a><a href="#/privacy/vendors">Vendors</a><a href="#/privacy/riders">Riders</a><a href="#/data-rights">Your data rights</a></div>
+          <div><h4>Get the app</h4><a href="/order">Customer app</a><a href="/vendor/login">Vendor app</a><a href="/driver/login">Driver app</a><a href="#m-download">iPhone · Soon</a></div>
+          <div><h4>Support</h4><a href="#/support/customers">Customers</a><a href="#/support/vendors">Vendors</a><a href="#/support/riders">Drivers</a></div>
+          <div><h4>Privacy</h4><a href="#/privacy/customers">Customers</a><a href="#/privacy/vendors">Vendors</a><a href="#/privacy/riders">Drivers</a><a href="#/data-rights">Your data rights</a></div>
           <div><h4>Company</h4><a href="#/terms">Terms of service</a><a href="#/compliance">Trust &amp; compliance</a><a href="mailto:support@freshamade.app">Contact us</a></div>
         </div>
         <div className="mf-bot">

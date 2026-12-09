@@ -157,9 +157,9 @@ export function OrderDetail({ id }: { id: string }) {
   const labels = [
     "We sent your order to the shop.",
     "The shop is preparing your food.",
-    order.fulfilment === "collection" ? "Your order is ready to collect." : "Your order is ready for rider pickup.",
-    "Your rider has picked up your order.",
-    "Your rider is heading to you.",
+    order.fulfilment === "collection" ? "Your order is ready to collect." : "Your order is ready for driver pickup.",
+    "Your driver has picked up your order.",
+    "Your driver is heading to you.",
     "Your order has been delivered.",
   ];
   const paymentLabel = data.group?.payment_method === "eft" ? "Instant EFT" : data.group?.payment_method === "cash" ? "Cash at the shop" : data.group?.payment_method ?? "Card";
@@ -186,7 +186,7 @@ export function OrderDetail({ id }: { id: string }) {
           <span>{label}{index === step && active && <small>{labels[index]}</small>}</span>
         </div>)}</div>
       </section>}
-      {["ready", "picked_up", "out_for_delivery"].includes(order.status) && data.pin && <section className="cm-dropoff-pin"><p>{order.fulfilment === "collection" ? "SHOW THIS COLLECTION CODE TO THE SHOP" : "DROP-OFF PIN"}</p><strong>{data.pin.slice(0, 3)} {data.pin.slice(3)}</strong><small>{order.fulfilment === "collection" ? "Show this code when you collect your order." : "Give this code to your rider only when your food arrives."}</small></section>}
+      {["ready", "picked_up", "out_for_delivery"].includes(order.status) && data.pin && <section className="cm-dropoff-pin"><p>{order.fulfilment === "collection" ? "SHOW THIS COLLECTION CODE TO THE SHOP" : "DROP-OFF PIN"}</p><strong>{data.pin.slice(0, 3)} {data.pin.slice(3)}</strong><small>{order.fulfilment === "collection" ? "Show this code when you collect your order." : "Give this code to your driver only when your food arrives."}</small></section>}
       {order.fulfilment === "collection" && data.collectionLocation?.landmark_note && <p className="cm-order-note">Pickup: {data.collectionLocation.landmark_note}</p>}
 
       <section className="cm-order-section">

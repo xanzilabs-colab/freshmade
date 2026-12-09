@@ -29,8 +29,8 @@ const audiences: Record<Audience, { name: string; app: string; description: stri
     description: "Run your home kitchen or shop: take orders, manage your menu and get paid.",
   },
   riders: {
-    name: "Riders",
-    app: "FreshMade Rider",
+    name: "Drivers",
+    app: "FreshMade Driver",
     description: "Deliver nearby orders on your own schedule and keep your earnings in one wallet.",
   },
 };
@@ -46,7 +46,7 @@ const privacyDetails: Record<Audience, { who: string; collected: string[]; share
     ],
     shared: [
       "The vendor you order from (your first name, order and, for delivery, your address)",
-      "The rider delivering your order (first name, drop-off address and handover code)",
+      "The driver delivering your order (first name, drop-off address and handover code)",
       "Payment, messaging and hosting providers who process data on our behalf",
     ],
   },
@@ -61,13 +61,13 @@ const privacyDetails: Record<Audience, { who: string; collected: string[]; share
     ],
     shared: [
       "Customers see your shop name, area, menu and ratings",
-      "Riders see your pickup address and order details",
+      "Drivers see your pickup address and order details",
       "Our payment and banking partners to process payouts",
       "Authorities where the law requires it (for example tax requests)",
     ],
   },
   riders: {
-    who: "rider",
+    who: "driver",
     collected: [
       "Name, WhatsApp number, identity document and vehicle details",
       "Live location while you are online and on a delivery (never when you are offline)",
@@ -157,7 +157,7 @@ const termsPage: DocumentPage = {
     {
       heading: "1. About these terms",
       paragraphs: [
-        "These terms govern your use of the FreshMade apps and website. By creating an account or placing, accepting or delivering an order, you agree to them. FreshMade is a marketplace: we connect customers, vendors and riders but do not prepare food or employ vendors or riders.",
+        "These terms govern your use of the FreshMade apps and website. By creating an account or placing, accepting or delivering an order, you agree to them. FreshMade is a marketplace: we connect customers, vendors and drivers but do not prepare food or employ vendors or drivers.",
       ],
     },
     {
@@ -182,7 +182,7 @@ const termsPage: DocumentPage = {
       ],
     },
     {
-      heading: "5. Riders",
+      heading: "5. Drivers",
       list: [
         "You act as an independent contractor, choose when to go online and which jobs to accept.",
         "You must have the legal right to work, a valid driver’s licence where required, and a roadworthy vehicle.",
@@ -196,7 +196,7 @@ const termsPage: DocumentPage = {
     {
       heading: "7. Our liability",
       paragraphs: [
-        "We provide the platform “as is”. To the extent the law allows, we are not liable for the acts of vendors or riders or for indirect losses. Nothing limits rights you have under the Consumer Protection Act.",
+        "We provide the platform “as is”. To the extent the law allows, we are not liable for the acts of vendors or drivers or for indirect losses. Nothing limits rights you have under the Consumer Protection Act.",
       ],
     },
     {
@@ -232,7 +232,7 @@ const dataRightsPage: DocumentPage = {
       heading: "How to make a request",
       paragraphs: [
         <>
-          Email <a href="mailto:privacy@freshamade.app">privacy@freshamade.app</a> from the address or WhatsApp number linked to your account, say which right you want to use, and tell us whether you are a customer, vendor or rider. You can also delete your account inside the app under More.
+          Email <a href="mailto:privacy@freshamade.app">privacy@freshamade.app</a> from the address or WhatsApp number linked to your account, say which right you want to use, and tell us whether you are a customer, vendor or driver. You can also delete your account inside the app under More.
         </>,
       ],
     },
@@ -264,7 +264,7 @@ const compliancePage: DocumentPage = {
     },
     {
       heading: "Privacy (POPIA)",
-      paragraphs: ["Separate privacy notices for customers, vendors and riders, a named Information Officer, breach notification and a simple process for data requests."],
+      paragraphs: ["Separate privacy notices for customers, vendors and drivers, a named Information Officer, breach notification and a simple process for data requests."],
     },
     {
       heading: "Consumer protection (CPA)",
@@ -276,7 +276,7 @@ const compliancePage: DocumentPage = {
     },
     {
       heading: "Payments and FICA-style checks",
-      paragraphs: ["Card payments run through a certified payment provider and we never store full card numbers. Vendors and riders are verified with ID and proof of banking before payouts."],
+      paragraphs: ["Card payments run through a certified payment provider and we never store full card numbers. Vendors and drivers are verified with ID and proof of banking before payouts."],
     },
     {
       heading: "Food safety",
@@ -285,8 +285,8 @@ const compliancePage: DocumentPage = {
       ],
     },
     {
-      heading: "Rider safety and work",
-      paragraphs: ["Riders are independent and must hold the right to work and valid licences. We encourage safe riding and provide support for incidents."],
+      heading: "Driver safety and work",
+      paragraphs: ["Drivers are independent and must hold the right to work and valid licences. We encourage safe driving and provide support for incidents."],
     },
     {
       heading: "Report a concern",
@@ -301,7 +301,7 @@ const compliancePage: DocumentPage = {
 
 const supportQuestions: Record<Audience, [string, string][]> = {
   customers: [
-    ["How do I track my order?", "Open Orders in the app. You will see each stage, and the rider’s live location once your order is on the way."],
+    ["How do I track my order?", "Open Orders in the app. You will see each stage, and the driver’s live location once your order is on the way."],
     ["My order is wrong or missing.", "Contact us from the order screen within 24 hours with a photo if possible and we will work with the vendor on a fix or refund."],
     ["Can I cancel?", "You can cancel before the vendor accepts your order. After that, contact the vendor or support."],
     ["How do I delete my account?", "Go to More, then Account, then Delete account, or email our Information Officer."],
@@ -389,13 +389,13 @@ export function LandingDocument({ route }: { route: LandingRoute | null }) {
   const sideLinks = [
     { heading: "Privacy", label: "Customers", href: "/privacy/customers" },
     { label: "Vendors", href: "/privacy/vendors" },
-    { label: "Riders", href: "/privacy/riders" },
+    { label: "Drivers", href: "/privacy/riders" },
     { heading: "Legal", label: "Terms of service", href: "/terms" },
     { label: "Your data rights", href: "/data-rights" },
     { label: "Trust & compliance", href: "/compliance" },
     { heading: "Support", label: "Customers", href: "/support/customers" },
     { label: "Vendors", href: "/support/vendors" },
-    { label: "Riders", href: "/support/riders" },
+    { label: "Drivers", href: "/support/riders" },
   ];
 
   return (

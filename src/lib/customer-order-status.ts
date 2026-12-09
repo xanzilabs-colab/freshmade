@@ -6,7 +6,7 @@ export type CustomerOrderStatus = {
 export function customerOrderSteps(fulfilment: string) {
   return fulfilment === "collection"
     ? ["Order placed", "Being prepared", "Ready for collection", "Collected"]
-    : ["Order placed", "Being prepared", "Ready for rider pickup", "Rider picked up", "On the way", "Delivered"];
+    : ["Order placed", "Being prepared", "Ready for driver pickup", "Driver picked up", "On the way", "Delivered"];
 }
 
 export function customerOrderStep(order: CustomerOrderStatus) {

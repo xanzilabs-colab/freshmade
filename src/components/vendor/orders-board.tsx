@@ -15,7 +15,7 @@ const tabs = [
   ["new", "New", ["awaiting_vendor"]],
   ["preparing", "Preparing", ["preparing"]],
   ["ready", "Ready", ["ready"]],
-  ["in_delivery", "With rider", ["picked_up", "out_for_delivery"]],
+  ["in_delivery", "With driver", ["picked_up", "out_for_delivery"]],
   ["completed", "Completed today", ["delivered", "collected"]],
   ["history", "History", ["delivered", "collected", "declined", "cancelled", "expired", "no_show"]],
 ] as const;
@@ -23,8 +23,8 @@ const LABEL: Record<string, string> = { awaiting_vendor: "New order", preparing:
 const EMPTY: Record<string, [string, string]> = {
   new: ["No new orders", "New orders appear here. Keep the app open while you are trading."],
   preparing: ["Nothing being prepared", "Accepted orders show here until you mark them ready."],
-  ready: ["No orders waiting", "Ready orders wait here for the rider or customer."],
-  in_delivery: ["No orders with a rider", "Orders stay here after pickup until the rider completes delivery."],
+  ready: ["No orders waiting", "Ready orders wait here for the driver or customer."],
+  in_delivery: ["No orders with a driver", "Orders stay here after pickup until the driver completes delivery."],
   completed: ["No completed orders today", "Delivered and collected orders for today will appear here."],
   history: ["No history yet", "Completed orders will appear here."],
 };
@@ -90,7 +90,7 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { re
         <div className="oc-foot"><span>Total</span><b>{zar(order.total_cents)}</b></div>
         {!readOnly && <Link className="vendor-order-help" href={`/vendor/help/new?orderId=${order.id}`}>Report a problem</Link>}
         {!readOnly && (order.status === "awaiting_vendor" || order.status === "preparing" || order.status === "ready") && <div className="oc-b">
-          {order.status === "ready" && order.handoverPin && <div className="rcode"><small>{order.fulfilment === "delivery" ? "RIDER CODE · CHECK THE RIDER'S PHONE" : "CUSTOMER COLLECTION CODE"}</small><b>{order.handoverPin.slice(0, 3)} {order.handoverPin.slice(3)}</b></div>}
+          {order.status === "ready" && order.handoverPin && <div className="rcode"><small>{order.fulfilment === "delivery" ? "DRIVER CODE · CHECK THE DRIVER'S PHONE" : "CUSTOMER COLLECTION CODE"}</small><b>{order.handoverPin.slice(0, 3)} {order.handoverPin.slice(3)}</b></div>}
           {order.status === "awaiting_vendor" && <div className="acts">
             <button className="btn btn-secondary" aria-busy={busyOrders[order.id] === "decline"} disabled={Boolean(busyOrders[order.id])} onClick={() => void act(order.id, "decline")}>{busyOrders[order.id] === "decline" ? "Declining…" : "Decline"}</button>
             <button className="btn btn-primary" aria-busy={busyOrders[order.id] === "accept"} disabled={Boolean(busyOrders[order.id])} onClick={() => void act(order.id, "accept")}>{busyOrders[order.id] === "accept" ? "Accepting…" : `Accept · ${order.is_immediate ? "Ready now" : "20 min"}`}</button>

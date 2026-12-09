@@ -41,7 +41,7 @@ export function GoogleIdentitySettings({ app }: { app: Exclude<GoogleApp, "custo
         {connected && <span className="driver-google-status">Connected</span>}
       </div>
       <p className="driver-google-description">
-        Link your Google account for a quicker, password-free way to access the rider app.
+        Link your Google account for a quicker, password-free way to access the driver app.
       </p>
       {error && <p role="alert" className="driver-google-error">{error}</p>}
       {!connected && <button
@@ -57,7 +57,7 @@ export function GoogleIdentitySettings({ app }: { app: Exclude<GoogleApp, "custo
           <path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>}
       </button>}
-      {connected && <p className="driver-google-confirmation">Your Google account is linked to your rider profile.</p>}
+      {connected && <p className="driver-google-confirmation">Your Google account is linked to your driver profile.</p>}
     </section>;
   }
 

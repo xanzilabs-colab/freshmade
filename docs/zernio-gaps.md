@@ -5,7 +5,7 @@ The adapter follows the current Zernio API documentation: Bearer API-key authent
 Before production, configure `ZERNIO_API_KEY`, `ZERNIO_WEBHOOK_SECRET`, and the general `NEXT_PUBLIC_APP_URL`; connect exactly one healthy WhatsApp account in Zernio; and approve the templates below in language `en`. The template names and variable order are matched exactly:
 
 - `login_code`: `{{1}}` is the six-digit code.
-- `vendor_new_order`: `{{1}}` order number, `{{2}}` item count, `{{3}}` total in rand.
+- `vendor_new_order`: `{{1}}` order number, `{{2}}` item count, `{{3}}` total in rand. Use the approved body `New FreshMade order #{{1}}. Items: {{2}}. Total: R{{3}}. Reply ORDERS to view and manage your orders in WhatsApp.` The app also sends interactive Accept/Decline buttons when the 24-hour conversation window is open; vendors can also reply `ACCEPT <order number>` or `DECLINE <order number>`.
 - `customer_order_confirmed`, `customer_order_accepted`, `customer_order_picked_up`, `customer_on_the_way`: `{{1}}` customer name, `{{2}}` order number.
 - `customer_order_ready`: `{{1}}` customer name, `{{2}}` order number, `{{3}}` collection/delivery PIN.
 - `customer_order_completed`: `{{1}}` customer name, `{{2}}` order number, `{{3}}` final status.

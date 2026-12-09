@@ -4,7 +4,7 @@ import { nearestNeighbour, parseCoordinates } from "@/lib/geo";
 import { outboxRetry } from "@/lib/notification-retry";
 import { canTransition } from "@/lib/order-transitions";
 import { priceLines, type Promo } from "@/lib/pricing";
-import { parseItemCaption, parsePrice } from "@/lib/wa/bot/parse";
+import { parseItemCaption, parsePrice, parseVendorOrderCommand } from "@/lib/wa/bot/parse";
 import { demoVendorsEnabled } from "@/lib/env";
 import { customerSessionErrorMessage } from "@/lib/customer-session-error";
 import { drivingDistances } from "@/lib/routing";
@@ -13,7 +13,7 @@ import { groupByMenuCategory } from "@/lib/menu-categories";
 import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
 import { validateVendorPrivateDocument } from "@/lib/vendor-private-documents";
 import { zernioProvider } from "@/lib/wa/zernio";
-import { assertPaymentProviderReady, paymentAccountingProvider } from "@/lib/payments";
+import { assertPaymentProviderReady, isPaystackTestMode, paymentAccountingProvider } from "@/lib/payments";
 import { customerOrderStatusLabel, customerOrderStep, customerOrderSteps } from "@/lib/customer-order-status";
 import { isWhatsAppAuthEnabled } from "@/lib/whatsapp-auth";
 
@@ -54,6 +54,7 @@ describe("demo vendor visibility setting", () => {
 
       expect(() => assertPaymentProviderReady()).not.toThrow();
       expect(paymentAccountingProvider("paystack")).toBe("paystack_test");
+      expect(isPaystackTestMode()).toBe(true);
     });
 
     it("keeps live Paystack checkout available for real shops", () => {
@@ -63,6 +64,7 @@ describe("demo vendor visibility setting", () => {
 
       expect(() => assertPaymentProviderReady()).not.toThrow();
       expect(paymentAccountingProvider("paystack")).toBe("paystack");
+      expect(isPaystackTestMode()).toBe(false);
     });
   });
 });
@@ -96,6 +98,21 @@ describe("WhatsApp authentication feature flag", () => {
     expect(isWhatsAppAuthEnabled()).toBe(false);
     vi.stubEnv("NEXT_PUBLIC_WHATSAPP_AUTH_ENABLED", "");
     expect(isWhatsAppAuthEnabled()).toBe(false);
+  });
+});
+
+describe("vendor WhatsApp order commands", () => {
+  it.each([
+    ["ACCEPT 42", { action: "accept", orderNumber: 42 }],
+    ["decline #42", { action: "decline", orderNumber: 42 }],
+    ["Ready 42", { action: "ready", orderNumber: 42 }],
+    ["collected #42", { action: "collected", orderNumber: 42 }],
+  ])("parses %s", (text, expected) => {
+    expect(parseVendorOrderCommand(text)).toEqual(expected);
+  });
+
+  it.each(["accept", "accept 0", "accept 9007199254740992", "cancel 42", "orders 42"])("rejects invalid command %s", (text) => {
+    expect(parseVendorOrderCommand(text)).toBeNull();
   });
 });
 

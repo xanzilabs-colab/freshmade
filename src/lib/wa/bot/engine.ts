@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { createClaimLink } from "@/lib/claim";
 import { geoPointWkt } from "@/lib/geo";
-import { parseItemCaption, parsePrice, HOURS_PRESETS } from "./parse";
+import { parseItemCaption, parsePrice, parseVendorOrderCommand, HOURS_PRESETS } from "./parse";
 import { uniqueVendorSlug } from "@/lib/slug";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { WaIn, WaOut } from "../types";
@@ -283,7 +283,7 @@ async function listVendorOrders(vendorId: string, reply: Reply) {
   });
 }
 
-async function handleOrderButton(input: WaIn, reply: Reply, vendor: { id: string }) {
+async function handleOrderButton(input: WaIn, reply: Reply, vendor: { id: string; default_prep_minutes: number }) {
   const parts = (input.replyId ?? "").split(":");
   const action = parts[1];
   const orderId = parts[2];
@@ -312,10 +312,10 @@ async function handleOrderButton(input: WaIn, reply: Reply, vendor: { id: string
         { id: `ord:col:${order.id}`, title: "Mark collected" },
       ]));
     }
-    return reply({ type: "text", body: `${summary}\n\nThis order is waiting for its rider. No vendor action is needed.` });
+    return reply({ type: "text", body: `${summary}\n\nThis order is waiting for its driver. No vendor action is needed.` });
   }
   if (action === "acc" && order.status === "awaiting_vendor") {
-    const updated = await vendorAccept(order.id, vendor.id, 20);
+    const updated = await vendorAccept(order.id, vendor.id, vendor.default_prep_minutes);
     if (updated.status === "preparing") {
       return reply(buttons(`${summary}\n\nOrder accepted. Mark it ready when preparation is complete.`, [
         { id: `ord:rdy:${order.id}`, title: "Mark ready" },
@@ -334,13 +334,47 @@ async function handleOrderButton(input: WaIn, reply: Reply, vendor: { id: string
         { id: `ord:col:${order.id}`, title: "Mark collected" },
       ]));
     }
-    return reply({ type: "text", body: `Order #${order.number} is ready. The rider will collect it.` });
+    return reply({ type: "text", body: `Order #${order.number} is ready. The driver will collect it.` });
   }
   if (action === "col" && order.status === "ready" && order.fulfilment === "collection") {
     await transitionOrder({ orderId: order.id, to: "collected", actor: { role: "vendor", vendorId: vendor.id } });
     return reply({ type: "text", body: `Order #${order.number} marked collected. The customer will be notified.` });
   }
   return reply({ type: "text", body: "This order has already been handled or the action is no longer available." });
+}
+
+async function handleVendorOrderCommand(
+  input: NonNullable<ReturnType<typeof parseVendorOrderCommand>>,
+  reply: Reply,
+  vendor: { id: string; default_prep_minutes: number },
+) {
+  const { data: order, error } = await supabaseAdmin().from("orders")
+    .select("id,number,status,fulfilment")
+    .eq("vendor_id", vendor.id).eq("number", input.orderNumber).maybeSingle();
+  if (error) throw error;
+  if (!order) return reply({ type: "text", body: `I couldn't find order #${input.orderNumber} for your shop. Reply ORDERS to see your open orders.` });
+
+  if (input.action === "accept" && order.status === "awaiting_vendor") {
+    const updated = await vendorAccept(order.id, vendor.id, vendor.default_prep_minutes);
+    return reply({ type: "text", body: updated.status === "preparing"
+      ? `Order #${order.number} accepted. It is now being prepared. Reply READY ${order.number} when it is finished.`
+      : `Order #${order.number} accepted and marked ready. The driver will collect it.` });
+  }
+  if (input.action === "decline" && order.status === "awaiting_vendor") {
+    await transitionOrder({ orderId: order.id, to: "declined", actor: { role: "vendor", vendorId: vendor.id }, note: "Declined on WhatsApp" });
+    return reply({ type: "text", body: `Order #${order.number} declined. The customer will be notified.` });
+  }
+  if (input.action === "ready" && order.status === "preparing") {
+    await transitionOrder({ orderId: order.id, to: "ready", actor: { role: "vendor", vendorId: vendor.id } });
+    return reply({ type: "text", body: order.fulfilment === "collection"
+      ? `Order #${order.number} is ready. Reply COLLECTED ${order.number} after handing it to the customer.`
+      : `Order #${order.number} is ready. The driver will collect it.` });
+  }
+  if (input.action === "collected" && order.status === "ready" && order.fulfilment === "collection") {
+    await transitionOrder({ orderId: order.id, to: "collected", actor: { role: "vendor", vendorId: vendor.id } });
+    return reply({ type: "text", body: `Order #${order.number} marked collected. The customer will be notified.` });
+  }
+  return reply({ type: "text", body: `Order #${order.number} is currently ${order.status.replaceAll("_", " ")}. Reply ORDERS to see the actions available.` });
 }
 
 async function linkCustomer(input: WaIn, code: string, reply: Reply) {
@@ -387,8 +421,13 @@ async function processInbound(input: WaIn) {
     await admin.from("wa_sessions").upsert({ phone_e164: input.from, state: "idle", ctx: {} }, { onConflict: "phone_e164" });
     return reply({ type: "text", body: "Okay, stopped. Message us any time to continue." });
   }
-  const { data: vendor, error: vendorError } = await admin.from("vendors").select("id,status,is_checked_in,business_name,compliance_documents_due_at").eq("whatsapp_e164", input.from).maybeSingle();
+  const { data: vendor, error: vendorError } = await admin.from("vendors").select("id,status,is_checked_in,business_name,compliance_documents_due_at,default_prep_minutes").eq("whatsapp_e164", input.from).maybeSingle();
   if (vendorError) throw vendorError;
+  const vendorOrderCommand = parseVendorOrderCommand(text);
+  if (vendor && vendorOrderCommand) return handleVendorOrderCommand(vendorOrderCommand, reply, vendor);
+  if (vendor && /^(accept|decline|ready|collected)\b/i.test(command)) {
+    return reply({ type: "text", body: "Use ACCEPT <order number>, DECLINE <order number>, READY <order number>, or COLLECTED <order number>. Reply ORDERS to see open orders." });
+  }
   if (vendor && (command === "orders" || (input.replyId ?? "") === "m:orders")) return listVendorOrders(vendor.id, reply);
   if (command === "open" || command === "closed" || (input.replyId ?? "") === "m:open" || (input.replyId ?? "") === "m:closed") {
     if (!vendor || (command === "open" && vendor.status !== "active")) return reply({ type: "text", body: "Your shop must be approved before you can open it." });

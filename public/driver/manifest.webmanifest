@@ -1,6 +1,6 @@
 {
-  "name": "FreshMade Rider",
-  "short_name": "Rider",
+  "name": "FreshMade Driver",
+  "short_name": "Driver",
   "start_url": "/driver",
   "scope": "/driver/",
   "display": "standalone",

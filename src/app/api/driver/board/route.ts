@@ -79,7 +79,7 @@ export async function POST(request: Request) {
       .eq("id", orderId).eq("is_demo", isDemo).is("driver_id", null).eq("fulfilment", "delivery").in("status", ["preparing", "ready"]);
     const { data: order, error } = await claimQuery.select("id,status,delivery_fee_cents").maybeSingle();
     if (error) throw error;
-    if (!order) throw new HttpError(409, "Another rider has already claimed this order. Refresh the board.");
+    if (!order) throw new HttpError(409, "Another driver has already claimed this order. Refresh the board.");
     const { error: eventError } = await admin.from("order_events").insert({ order_id: orderId, actor_id: user.id, actor_role: "driver", from_status: order.status, to_status: order.status, note: "claimed" });
     if (eventError) throw eventError;
     if (isDemo) {

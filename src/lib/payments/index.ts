@@ -31,3 +31,7 @@ export function paymentAccountingProvider(providerName: string) {
     ? "paystack_test"
     : providerName;
 }
+
+export function isPaystackTestMode() {
+  return process.env.PAYMENT_PROVIDER === "paystack" && process.env.PAYSTACK_MODE === "test";
+}

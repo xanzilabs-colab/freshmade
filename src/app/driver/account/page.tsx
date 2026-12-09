@@ -34,20 +34,20 @@ export default function DriverAccountPage() {
     }
   }
 
-  const displayName = profile?.display_name?.trim() || "Rider";
+  const displayName = profile?.display_name?.trim() || "Driver";
   const initials = displayName.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   const vehicle = profile ? vehicleLabels[profile.vehicle_type] ?? profile.vehicle_type : "";
 
   return <main className="driver-main">
     <div className="driver-page driver-account-page">
       <h1 className="driver-h1">Account</h1>
-      <p className="driver-sub">Your rider profile and account links.</p>
+      <p className="driver-sub">Your driver profile and account links.</p>
 
       <section className="driver-account-profile" aria-labelledby="driver-account-profile-heading">
-        <span className="driver-account-avatar" aria-hidden="true">{initials || "R"}</span>
+        <span className="driver-account-avatar" aria-hidden="true">{initials || "D"}</span>
         <div className="driver-account-identity">
-          <h2 id="driver-account-profile-heading">{profile ? displayName : "Loading rider profile…"}</h2>
-          <p>{vehicle || "Rider profile"}</p>
+          <h2 id="driver-account-profile-heading">{profile ? displayName : "Loading driver profile…"}</h2>
+          <p>{vehicle || "Driver profile"}</p>
         </div>
         {profile && <span className={`driver-account-duty ${profile.is_on_duty ? "is-on-duty" : ""}`}>
           <span aria-hidden="true" />{profile.is_on_duty ? "On duty" : "Off duty"}
@@ -66,13 +66,13 @@ export default function DriverAccountPage() {
         <span>View wallet and delivery history <b aria-hidden="true">›</b></span>
       </Link>
 
-      {profile?.is_demo && <p className="driver-notice">Demo rider account. Delivery activity and estimates are fictional and are not real earnings.</p>}
+      {profile?.is_demo && <p className="driver-notice">Demo driver account. Delivery activity and estimates are fictional and are not real earnings.</p>}
 
       <section className="driver-section driver-account-section" aria-labelledby="driver-account-menu-heading">
-        <div className="driver-section-heading"><h2 id="driver-account-menu-heading">Rider account</h2></div>
-        <nav className="driver-card driver-account-menu" aria-label="Rider account">
+        <div className="driver-section-heading"><h2 id="driver-account-menu-heading">Driver account</h2></div>
+        <nav className="driver-card driver-account-menu" aria-label="Driver account">
           <Link className="driver-account-link" href="/driver/help">
-            <AccountMenuIcon name="help" /><span><b>Help and support</b><small>Get help with the rider app</small></span><AccountChevron />
+            <AccountMenuIcon name="help" /><span><b>Help and support</b><small>Get help with the driver app</small></span><AccountChevron />
           </Link>
           <Link className="driver-account-link" href="/driver/earnings">
             <AccountMenuIcon name="earnings" /><span><b>Earnings</b><small>View your delivery wallet and activity</small></span><AccountChevron />

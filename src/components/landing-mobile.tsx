@@ -43,7 +43,7 @@ export function MobileLandingHeader() {
             <h4>Support</h4>
             <a href="#/support/customers" style={menuItemStyle(4)}>Customers</a>
             <a href="#/support/vendors" style={menuItemStyle(5)}>Vendors</a>
-            <a href="#/support/riders" style={menuItemStyle(6)}>Riders</a>
+            <a href="#/support/riders" style={menuItemStyle(6)}>Drivers</a>
             <h4>Legal</h4>
             <a href="#/privacy/customers" style={menuItemStyle(7)}>Privacy notices</a>
             <a href="#/terms" style={menuItemStyle(8)}>Terms of service</a>
@@ -187,7 +187,7 @@ export default function MobileLanding({ img }: Props) {
           <div className="m-apps">
             <a href="/order">Customer app<span>Open</span></a>
             <a href="/vendor/login">Vendor app<span>Open</span></a>
-            <a href="/driver/login">Rider app<span>Open</span></a>
+            <a href="/driver/login">Driver app<span>Open</span></a>
             <a className="off" href="#m-download">iPhone<span>Coming soon</span></a>
           </div>
         </div>

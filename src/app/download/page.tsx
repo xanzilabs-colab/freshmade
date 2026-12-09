@@ -14,9 +14,9 @@ export default function Download() {
         <h2 className="font-bold">Vendor app</h2>
         <Link className="btn btn-primary mt-4 inline-flex" href="/vendor/login">Open the vendor portal</Link>
       </section>
-      <section id="rider" className="card p-5">
-        <h2 className="font-bold">Rider app</h2>
-        <Link className="btn btn-primary mt-4 inline-flex" href="/driver/login">Open the rider portal</Link>
+      <section id="driver" className="card p-5">
+        <h2 className="font-bold">Driver app</h2>
+        <Link className="btn btn-primary mt-4 inline-flex" href="/driver/login">Open the driver portal</Link>
       </section>
       <p className="text-sm leading-6 text-[var(--muted)]">Standalone Android APK downloads are not included in this repository yet. These links open the corresponding web apps instead.</p>
     </main>

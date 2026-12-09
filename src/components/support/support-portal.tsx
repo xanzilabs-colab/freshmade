@@ -212,14 +212,14 @@ export function SupportCenter({ role, basePath }: { role: SupportRole; basePath:
   }
 
   const faqs = role === "customer"
-    ? [["When will my refund arrive?", "Refund timing depends on your bank and payment provider. Include the order number in your request."], ["My order is late", "Open the order and send us a report so we can follow up with the shop or rider."], ["I need to change my address", "Delivery details cannot be changed after an order is placed. Contact us as soon as possible."]]
+    ? [["When will my refund arrive?", "Refund timing depends on your bank and payment provider. Include the order number in your request."], ["My order is late", "Open the order and send us a report so we can follow up with the shop or driver."], ["I need to change my address", "Delivery details cannot be changed after an order is placed. Contact us as soon as possible."]]
     : role === "vendor"
-      ? [["When will my payout arrive?", "Payout timing and status are shown in your vendor wallet. Send a request if something looks wrong."], ["A rider has not arrived", "Open the order and report the pickup delay so our team can follow up."], ["How do I update my shop?", "Your profile, hours and location are available from the vendor settings menu."]]
+      ? [["When will my payout arrive?", "Payout timing and status are shown in your vendor wallet. Send a request if something looks wrong."], ["A driver has not arrived", "Open the order and report the pickup delay so our team can follow up."], ["How do I update my shop?", "Your profile, hours and location are available from the vendor settings menu."]]
       : [["I cannot claim an order", "Check that you are on duty and that the order is still available on the delivery board."], ["My earnings look wrong", "Choose the affected delivery and report the amount or earnings issue."], ["I have a location problem", "Check location permission for this device, then contact us if the problem continues."]];
 
   return <main className="support-page">
     <Link className="support-back" href={role === "customer" ? "/account" : role === "vendor" ? "/vendor" : "/driver/account"}>← Back</Link>
-    <p className="support-kicker">{role === "customer" ? "Customer support" : role === "vendor" ? "Vendor support" : "Rider support"}</p>
+    <p className="support-kicker">{role === "customer" ? "Customer support" : role === "vendor" ? "Vendor support" : "Driver support"}</p>
     <h1>Help {role === "vendor" ? "and reports" : role === "customer" ? "and complaints" : ""}</h1>
     <div className="support-choice-grid">
       <button className="support-choice-card" type="button" onClick={() => void chooseOrder()}>

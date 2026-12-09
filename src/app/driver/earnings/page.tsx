@@ -4,6 +4,7 @@ import { getDriverWallet } from "@/lib/driver-wallet";
 import { zar } from "@/lib/money";
 import { BankAccountForm } from "@/components/payout/bank-account-form";
 import { PayoutRequest } from "@/components/vendor/payout-request";
+import { isPaystackTestMode } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,7 @@ export default async function DriverEarningsPage() {
     .select("is_demo").eq("user_id", user.id).single();
   if (error) throw error;
   const wallet = await getDriverWallet(user.id, profile.is_demo);
+  const paystackTestMode = isPaystackTestMode();
 
   return <main className="driver-main"><div className="driver-page">
     <h1 className="driver-h1">Earnings</h1>
@@ -28,6 +30,8 @@ export default async function DriverEarningsPage() {
     </section>
     <p className="driver-notice">{profile.is_demo
       ? "These are fictional delivery estimates for demonstration only. They are not real earnings and cannot be withdrawn."
+      : paystackTestMode
+        ? "Paystack test mode is active. Test payments exercise order flow but do not create real delivery earnings. Only deliveries paid with live payments can earn; past test deliveries remain excluded."
       : "Your delivery fee is credited to your wallet when a paid delivery is completed. Save your bank details and request a payout once your available balance reaches R50."}</p>
     {!profile.is_demo && <><BankAccountForm endpoint="/api/driver/bank" /><PayoutRequest audience="driver" /></>}
     <section className="driver-section">
