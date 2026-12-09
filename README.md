@@ -83,6 +83,26 @@ Apply `0020_demo_driver_workspace.sql` after `0019_vendor_demo_workspace.sql` an
 
 Apply `0021_product_menu_categories.sql` after the demo workspace migrations. Vendors can choose a standard or custom category for each menu item; vendor menu management and customer storefronts group items under those category headings. `Chickens` is available as a menu category for livestock vendors and is assigned automatically during WhatsApp onboarding.
 
+### Delly Eats menu
+
+The `seed:delly-eats` script creates the `Delly Eats` vendor account and imports the local `delly_menu.json` source file into its menu, including the source sections (with `Streetwise` grouped as `Fried Chicken`), prices, descriptions, and HTTPS product-image links. Hidden products are skipped. The supplied JSON is a KFC South Africa menu export; confirm that you have permission to reuse its menu content and hosted images. The JSON is intentionally not checked into Git. Menu prices are imported from the JSON's `availability.price` values in cents. It also sets the address to `Cnr R518 & R579, Lebowakgomo-F, Lebowakgomo, 0737` and hours to 7:00–21:00 Sunday–Thursday and 7:00–22:00 Friday–Saturday. The shop is created as a draft so its owner can complete the approval checklist and submit for review. The address is saved as text; confirm the exact map pin in the vendor location settings, and complete required compliance documents before approval.
+
+Before running the script, ensure the Supabase project has the app migrations applied through `0021_product_menu_categories.sql`. Set `DELLY_EATS_EMAIL`, `DELLY_EATS_PASSWORD`, `DELLY_EATS_WHATSAPP`, `NEXT_PUBLIC_SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` in a trusted environment. The password and service-role key must be marked Sensitive in Vercel. The script confirms the email and resets its password on repeat runs; do not run it with an account you do not control.
+
+Run locally with the variables available in `.env.local` (the script loads that file):
+
+```bash
+npm run seed:delly-eats
+```
+
+For Vercel Production variables, link the project and use the latest Vercel CLI if your installed CLI rejects the `--` command separator:
+
+```bash
+npx vercel@latest env run -e production -- npm run seed:delly-eats
+```
+
+This is an account/menu seeder, so no additional SQL migration is required. Do not run it during a deployment build.
+
 ### Vendor verification documents
 
 Apply `0022_vendor_compliance_documents.sql` after `0021_product_menu_categories.sql`. WhatsApp onboarding accepts an ID document (PDF/image) and a front-facing selfie, with an option to upload later in the vendor app. Vendors also upload a proof-of-account letter or statement from bank settings. All three are required before a new vendor can be submitted for review or approved. Existing active vendors missing any of the files receive a 30-day deadline; after that, their store is hidden from discovery and new checkout/quote requests are blocked until they upload the missing files. Documents are stored in the private `vendor-private` bucket and signed access is restricted to the vendor and authorized admins.

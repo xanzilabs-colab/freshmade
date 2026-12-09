@@ -20,7 +20,7 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
     if (!image) throw new HttpError(404, "Image not found.");
     const { error: deleteError } = await admin.from("product_images").delete().eq("id", imageUuid);
     if (deleteError) throw deleteError;
-    if (!image.path.startsWith("/demo/")) {
+    if (!image.path.startsWith("/demo/") && !/^https:\/\//i.test(image.path)) {
       const { error: storageError } = await admin.storage.from("product-images").remove([image.path]);
       if (storageError) throw storageError;
     }

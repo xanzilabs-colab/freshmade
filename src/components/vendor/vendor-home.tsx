@@ -60,6 +60,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
   const doneCount = steps.filter((s) => s[1]).length;
   const complete = steps.length > 0 && doneCount === steps.length;
   const complianceExpired = Boolean(checklist?.complianceDueAt && Date.parse(checklist.complianceDueAt) <= Date.now());
+  const showSetupChecklist = vendor.status === "draft" || vendor.status === "pending_review";
   const first = vendor.business_name.split(" ")[0].replace(/['’]s$/, "");
 
   return <main className="vendor-page vendor-home">
@@ -79,14 +80,16 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     </div>
 
     {vendor.is_demo && <p className="vendor-note">{readOnly ? "This is a public, read-only preview using fictional sample data. Sign in with the owner's WhatsApp number to manage the shop." : "Demo workspace: sample orders and trends are fictional. Menu edits are saved, but demo sales do not create withdrawable funds."}</p>}
+    {vendor.status === "pending_review" && !readOnly && <p className="vendor-note" role="status">Your shop is pending review. You can complete any outstanding approval checklist items below while it is reviewed.</p>}
     {vendor.status === "active" && checklist?.complianceDueAt && <p className="vendor-note">{complianceExpired ? "New orders are paused until you upload your ID, front-facing selfie, and proof of account." : `Upload your ID, front-facing selfie, and proof of account by ${new Date(checklist.complianceDueAt).toLocaleDateString()} to keep accepting new orders.`} <Link href="/vendor/settings/profile">Upload identity documents</Link> · <Link href="/vendor/settings/bank">Upload bank proof</Link></p>}
     {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
 
-    {vendor.status === "draft" && !readOnly && checklist && <div className="card vendor-setup">
-      <div className="vendor-sec-h" style={{ margin: 0 }}><h3>Finish setting up</h3><span style={{ fontWeight: 700, color: "var(--greendk)" }}>{doneCount} of {steps.length}</span></div>
+    {showSetupChecklist && !readOnly && checklist && <div className="card vendor-setup">
+      <div className="vendor-sec-h" style={{ margin: 0 }}><h3>{vendor.status === "pending_review" ? "Approval checklist" : "Finish setting up"}</h3><span style={{ fontWeight: 700, color: "var(--greendk)" }}>{doneCount} of {steps.length}</span></div>
       <div className="bar"><u style={{ width: `${(doneCount / steps.length) * 100}%` }} /></div>
       {steps.map(([label, done, href]) => <Link key={label} href={href} className={`vendor-step ${done ? "d" : ""}`}><span className="ck">{done ? "✓" : ""}</span><span><b>{label}</b></span><span className="go">›</span></Link>)}
-      <button className="btn btn-primary" aria-busy={submitting} style={{ width: "100%", marginTop: 14 }} onClick={() => void submitForReview()} disabled={!complete || submitting}>{submitting ? "Submitting…" : "Submit for review"}</button>
+      {vendor.status === "draft" && <button className="btn btn-primary" aria-busy={submitting} style={{ width: "100%", marginTop: 14 }} onClick={() => void submitForReview()} disabled={!complete || submitting}>{submitting ? "Submitting…" : "Submit for review"}</button>}
+      {vendor.status === "pending_review" && complete && <p className="vendor-note">Your checklist is complete. FreshMade can finish reviewing your shop.</p>}
     </div>}
 
     {!readOnly && <div className="vendor-qa">
