@@ -48,7 +48,7 @@ export function VendorReports() {
       ["payouts", "Payout report", "Requested and processed payouts."],
     ] as [ReportType, string, string][]).map(([type, title, caption]) => <section key={type} className="vendor-report-card card p-4">
       <h2 className="font-bold">{title}</h2><p className="mt-1 text-sm text-[var(--muted)]">{caption}</p>
-      <div className="mt-4 grid grid-cols-2 gap-3"><button className="btn btn-secondary" disabled={!!busy} onClick={() => void download(type, "csv")}>{busy === `${type}-csv` ? "Preparing..." : "Download CSV"}</button><button className="btn btn-primary" disabled={!!busy} onClick={() => void download(type, "pdf")}>{busy === `${type}-pdf` ? "Preparing..." : "Download PDF"}</button></div>
+      <div className="mt-4 grid grid-cols-2 gap-3"><button className="btn btn-secondary" aria-busy={busy === `${type}-csv`} disabled={!!busy} onClick={() => void download(type, "csv")}>{busy === `${type}-csv` ? "Preparing..." : "Download CSV"}</button><button className="btn btn-primary" aria-busy={busy === `${type}-pdf`} disabled={!!busy} onClick={() => void download(type, "pdf")}>{busy === `${type}-pdf` ? "Preparing..." : "Download PDF"}</button></div>
     </section>)}</div>
   </main>;
 }

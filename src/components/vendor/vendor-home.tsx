@@ -15,6 +15,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
   const [checklist, setChecklist] = useState<Checklist | null>(null);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [updatingShopStatus, setUpdatingShopStatus] = useState(false);
 
   useEffect(() => {
     if (readOnly) return;
@@ -22,10 +23,19 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
   }, [readOnly]);
 
   async function toggle(open: boolean) {
-    const response = await fetch("/api/vendor/dashboard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "checkin", open }) });
-    const body = await response.json() as { error?: string };
-    if (!response.ok) setError(body.error ?? "Could not update your shop status.");
-    else setVendor({ ...vendor, is_checked_in: open });
+    if (updatingShopStatus) return;
+    setUpdatingShopStatus(true);
+    setError("");
+    try {
+      const response = await fetch("/api/vendor/dashboard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "checkin", open }) });
+      const body = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not update your shop status.");
+      setVendor((current) => ({ ...current, is_checked_in: open }));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not update your shop status.");
+    } finally {
+      setUpdatingShopStatus(false);
+    }
   }
   async function submitForReview() {
     setSubmitting(true); setError("");
@@ -59,7 +69,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
 
     <div className="card vendor-openc">
       <div className="t"><b>{vendor.is_checked_in ? "You are taking orders" : "You are closed"}</b><small>{vendor.is_checked_in ? "Customers can order from you now" : "Customers cannot order until you open"}</small></div>
-      {!readOnly && <button type="button" className="vendor-sw" role="switch" aria-checked={vendor.is_checked_in} aria-pressed={vendor.is_checked_in} aria-label="Taking orders" onClick={() => void toggle(!vendor.is_checked_in)} />}
+      {!readOnly && <button type="button" className="vendor-sw" role="switch" aria-busy={updatingShopStatus} aria-checked={vendor.is_checked_in} aria-label="Taking orders" disabled={updatingShopStatus} onClick={() => void toggle(!vendor.is_checked_in)} />}
     </div>
 
     <div className="vendor-hero">
@@ -76,7 +86,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
       <div className="vendor-sec-h" style={{ margin: 0 }}><h3>Finish setting up</h3><span style={{ fontWeight: 700, color: "var(--greendk)" }}>{doneCount} of {steps.length}</span></div>
       <div className="bar"><u style={{ width: `${(doneCount / steps.length) * 100}%` }} /></div>
       {steps.map(([label, done, href]) => <Link key={label} href={href} className={`vendor-step ${done ? "d" : ""}`}><span className="ck">{done ? "✓" : ""}</span><span><b>{label}</b></span><span className="go">›</span></Link>)}
-      <button className="btn btn-primary" style={{ width: "100%", marginTop: 14 }} onClick={() => void submitForReview()} disabled={!complete || submitting}>{submitting ? "Submitting…" : "Submit for review"}</button>
+      <button className="btn btn-primary" aria-busy={submitting} style={{ width: "100%", marginTop: 14 }} onClick={() => void submitForReview()} disabled={!complete || submitting}>{submitting ? "Submitting…" : "Submit for review"}</button>
     </div>}
 
     {!readOnly && <div className="vendor-qa">

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
+import { AppPermissionPrompt } from "@/components/permissions/app-permissions";
 
 type DriverProfile = {
   display_name: string;
@@ -100,6 +101,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
             type="button"
             role="switch"
             aria-checked={Boolean(profile?.is_on_duty)}
+            aria-busy={busy}
             aria-label={profile?.is_on_duty ? "Go off duty" : "Go on duty"}
             disabled={!profile || busy}
             onClick={() => void updateDuty()}
@@ -109,6 +111,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
       </header>}
+      {!isLogin && <AppPermissionPrompt app="driver" />}
       {children}
       {!isLogin && <nav className="driver-tabbar" aria-label="Primary">
         {navItems.map((item) => {

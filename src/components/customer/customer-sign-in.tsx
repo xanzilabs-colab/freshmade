@@ -5,6 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 import { clearClientReadCache } from "@/lib/client-read-cache";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { startGoogleAuth } from "@/lib/supabase/google";
+import { whatsappAuthEnabled } from "@/lib/whatsapp-auth";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
 
 export function CustomerSignIn() {
@@ -103,12 +104,12 @@ export function CustomerSignIn() {
       <CustomerPageBack />
       <div className="cm-page-heading"><p className="cm-eyebrow">KEEP YOUR ORDERS</p><h1>Save your account</h1><p>Recover your order history when you change phones.</p></div>
       <section className="cm-settings-card cm-settings-form">
-        {needsSwitch && <button type="button" className="cm-button cm-button--secondary w-full" disabled={busy} onClick={() => void switchFromStaffAccount()}>Sign out of staff account and continue</button>}
-        {!preserveGuest && <button type="button" className="cm-button cm-button--secondary w-full" disabled={busy} onClick={() => void google(false)}>Continue with Google</button>}
-        <button type="button" className="cm-button cm-button--secondary w-full" disabled={busy} onClick={() => void google(true)}>Link Google to this guest account</button>
+        {needsSwitch &&         <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busy} disabled={busy} onClick={() => void switchFromStaffAccount()}>Sign out of staff account and continue</button>}
+        {!preserveGuest && <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busy} disabled={busy} onClick={() => void google(false)}>{busy ? "Connecting to Google…" : "Continue with Google"}</button>}
+        <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busy} disabled={busy} onClick={() => void google(true)}>{busy ? "Connecting to Google…" : "Link Google to this guest account"}</button>
         {preserveGuest && <p className="cm-settings-note">Link Google to keep orders from this guest session and return to your saved cart. WhatsApp sign-in is for an account you have already saved.</p>}
         <div className="cm-settings-divider">OR WHATSAPP</div>
-        <button type="button" className="cm-settings-inline text-center" disabled={busy} onClick={() => {
+        <button type="button" className="cm-settings-inline text-center" disabled={!whatsappAuthEnabled || busy} onClick={() => {
           setWhatsappMode((mode) => mode === "link" ? "sign-in" : "link");
           setSent(false);
           setCode("");
@@ -117,13 +118,14 @@ export function CustomerSignIn() {
         }}>
           {whatsappMode === "link" ? "I already have an account — sign in instead" : "Link a new WhatsApp number to this account"}
         </button>
+        {!whatsappAuthEnabled && <p className="cm-settings-note" role="status">WhatsApp verification and number linking are temporarily disabled while the login template is awaiting Meta approval. Use Google sign-in for now.</p>}
         {whatsappMode === "link" && <p className="cm-settings-note">We’ll verify that you own this number and attach it to the account you’re currently using.</p>}
         <form className="cm-settings-form" onSubmit={(event) => void submit(event)}>
-          <label className="cm-form-field">{whatsappMode === "link" ? "WhatsApp number to link" : "Verified WhatsApp number"}<input className="cm-input" required type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
-          {sent && <label className="cm-form-field">6-digit code<input className="cm-input text-center text-xl tracking-[.3em]" required autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
+          <label className="cm-form-field">{whatsappMode === "link" ? "WhatsApp number to link" : "Verified WhatsApp number"}<input className="cm-input" required disabled={!whatsappAuthEnabled || busy} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
+          {sent && <label className="cm-form-field">6-digit code<input className="cm-input text-center text-xl tracking-[.3em]" required disabled={!whatsappAuthEnabled || busy} autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
           {message && <p className="cm-settings-note">{message}</p>}
           {error && <p className="cm-form-error" role="alert">{error}</p>}
-          <button disabled={busy} className="cm-button">{busy ? "Please wait…" : sent ? whatsappMode === "link" ? "Verify and link number" : "Verify and sign in" : "Send WhatsApp code"}</button>
+          <button aria-busy={busy} disabled={!whatsappAuthEnabled || busy} className="cm-button">{!whatsappAuthEnabled ? "WhatsApp verification unavailable" : busy ? "Please wait…" : sent ? whatsappMode === "link" ? "Verify and link number" : "Verify and sign in" : "Send WhatsApp code"}</button>
         </form>
       </section>
     </main>

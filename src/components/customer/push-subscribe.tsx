@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useEffect } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
 
+type AppRole = "customer" | "vendor" | "driver";
+
 function applicationKey(value: string) {
   const padding = "=".repeat((4 - value.length % 4) % 4);
   const base64 = `${value}${padding}`.replace(/-/g, "+").replace(/_/g, "/");
@@ -11,15 +13,15 @@ function applicationKey(value: string) {
   return Uint8Array.from(raw, (character) => character.charCodeAt(0));
 }
 
-export function PushSubscribe({ embedded = false, onEnabled }: { embedded?: boolean; onEnabled?: () => void }) {
+export function PushSubscribe({ embedded = false, onEnabled, app = "customer" }: { embedded?: boolean; onEnabled?: () => void; app?: AppRole }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
+    if (!("serviceWorker" in navigator) || !("Notification" in window)) return;
     void navigator.serviceWorker.getRegistration().then((registration) => registration?.pushManager.getSubscription())
-      .then((subscription) => setEnabled(Boolean(subscription)))
+      .then((subscription) => setEnabled(Boolean(subscription) && Notification.permission === "granted"))
       .catch(() => setEnabled(false));
   }, []);
 
@@ -27,7 +29,7 @@ export function PushSubscribe({ embedded = false, onEnabled }: { embedded?: bool
     setBusy(true);
     setMessage("");
     try {
-      await ensureCustomerSession();
+      if (app === "customer") await ensureCustomerSession();
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
         throw new Error("This browser does not support push notifications.");
       }
@@ -66,7 +68,7 @@ export function PushSubscribe({ embedded = false, onEnabled }: { embedded?: bool
     setBusy(true);
     setMessage("");
     try {
-      await ensureCustomerSession();
+      if (app === "customer") await ensureCustomerSession();
       const registration = await navigator.serviceWorker.getRegistration();
       const subscription = await registration?.pushManager.getSubscription();
       if (!subscription) {
@@ -92,7 +94,7 @@ export function PushSubscribe({ embedded = false, onEnabled }: { embedded?: bool
   return <section className={embedded ? "cm-push-settings" : "cm-settings-card cm-settings-section"}>
     <h2 className="font-bold">Get order updates</h2>
     <p className="mt-1 text-sm text-[var(--text-2)]">Allow notifications so you know when your food is ready.</p>
-    <button className="cm-button cm-button--secondary w-full" disabled={busy} onClick={() => void (enabled ? disable() : enable())}>
+    <button className="cm-button cm-button--secondary w-full" type="button" aria-busy={busy} disabled={busy} onClick={() => void (enabled ? disable() : enable())}>
       {busy ? "Please wait…" : enabled ? "Turn off notifications" : "Turn on notifications"}
     </button>
     {message && <p className="mt-2 text-sm" role="status">{message}</p>}

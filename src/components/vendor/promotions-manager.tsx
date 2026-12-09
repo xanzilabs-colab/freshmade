@@ -30,6 +30,7 @@ export function PromotionsManager() {
   const [startsAt, setStartsAt] = useState(localDate(new Date().toISOString()));
   const [endsAt, setEndsAt] = useState("");
   const [busy, setBusy] = useState(false);
+  const [updatingPromotionId, setUpdatingPromotionId] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -81,16 +82,24 @@ export function PromotionsManager() {
   }
 
   async function toggle(promotion: Promotion) {
+    if (busy || updatingPromotionId) return;
+    setUpdatingPromotionId(promotion.id);
     setError("");
-    const response = await fetch(`/api/vendor/promotions/${promotion.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: !promotion.is_active }),
-    });
-    const result = await response.json() as { error?: string };
-    if (!response.ok) { setError(result.error ?? "Could not update promotion."); return; }
-    clearClientReadCache();
-    await load();
+    try {
+      const response = await fetch(`/api/vendor/promotions/${promotion.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: !promotion.is_active }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not update promotion.");
+      clearClientReadCache();
+      await load();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not update promotion.");
+    } finally {
+      setUpdatingPromotionId("");
+    }
   }
 
   function offer(promotion: Promotion) {
@@ -116,10 +125,10 @@ export function PromotionsManager() {
         return <label key={id} className="block text-sm">{item?.name} quantity<input className="field mt-1" type="number" min={1} max={50} value={quantity} onChange={(event) => setSelected((current) => ({ ...current, [id]: Math.max(1, Number(event.target.value)) }))} /></label>;
       })}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><label className="block text-sm font-semibold">Starts<input className="field mt-1" type="datetime-local" required value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label><label className="block text-sm font-semibold">Ends (optional)<input className="field mt-1" type="datetime-local" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} /></label></div>
-      <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Saving..." : "Save promotion"}</button>
+      <button className="btn btn-primary w-full" aria-busy={busy} disabled={busy || Boolean(updatingPromotionId)}>{busy ? "Saving..." : "Save promotion"}</button>
     </form>}
     {promotions.length ? <div className="vendor-promotion-list space-y-3">{promotions.map((promotion) => <article key={promotion.id} className="vendor-promotion-card card p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-bold">{promotion.name}</h2><p className="mt-1 text-sm text-[var(--text-2)]">{offer(promotion)} · {promotion.status}</p><p className="mt-1 text-xs text-[var(--muted)]">{new Date(promotion.starts_at).toLocaleDateString()} – {promotion.ends_at ? new Date(promotion.ends_at).toLocaleDateString() : "No end date"}</p></div><button className="btn btn-secondary" type="button" onClick={() => void toggle(promotion)}>{promotion.is_active ? "Pause" : "Resume"}</button></div>
+      <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-bold">{promotion.name}</h2><p className="mt-1 text-sm text-[var(--text-2)]">{offer(promotion)} · {promotion.status}</p><p className="mt-1 text-xs text-[var(--muted)]">{new Date(promotion.starts_at).toLocaleDateString()} – {promotion.ends_at ? new Date(promotion.ends_at).toLocaleDateString() : "No end date"}</p></div><button className="btn btn-secondary" type="button" aria-busy={updatingPromotionId === promotion.id} disabled={busy || Boolean(updatingPromotionId)} onClick={() => void toggle(promotion)}>{updatingPromotionId === promotion.id ? "Updating…" : promotion.is_active ? "Pause" : "Resume"}</button></div>
       <p className="mt-3 text-sm">{promotion.performance.uses} uses · {zar(promotion.performance.discount_given_cents)} discount in last 30 days</p>
       <p className="mt-2 text-xs text-[var(--muted)]">{promotion.promotion_items.map((row) => `${row.quantity}× ${row.products.name}`).join(" · ")}</p>
     </article>)}</div> : <p className="card p-5 text-sm text-[var(--text-2)]">No promotions yet. Create one to offer your customers a discount.</p>}

@@ -73,6 +73,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   const [optionGroups, setOptionGroups] = useState<EditorOptionGroup[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
+  const [deletingImageId, setDeletingImageId] = useState("");
   const [loading, setLoading] = useState(!isNew);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -205,12 +206,20 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   }
 
   async function deleteImage(imageId: string) {
+    if (busy || deletingImageId) return;
+    setDeletingImageId(imageId);
     setError("");
-    const response = await fetch(`/api/vendor/menu/${itemId}/images/${imageId}`, { method: "DELETE" });
-    const result = await response.json() as { error?: string };
-    if (!response.ok) { setError(result.error ?? "Could not remove this photo."); return; }
-    clearClientReadCache();
-    setProduct((current) => current ? { ...current, product_images: current.product_images.filter((image) => image.id !== imageId) } : current);
+    try {
+      const response = await fetch(`/api/vendor/menu/${itemId}/images/${imageId}`, { method: "DELETE" });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not remove this photo.");
+      clearClientReadCache();
+      setProduct((current) => current ? { ...current, product_images: current.product_images.filter((image) => image.id !== imageId) } : current);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not remove this photo.");
+    } finally {
+      setDeletingImageId("");
+    }
   }
 
   if (loading) return <p className="card p-5 text-sm text-[var(--muted)]">Loading menu item...</p>;
@@ -228,7 +237,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
           {product?.product_images.map((image, index) => <div className="relative" key={image.id}>
             <Image className="h-24 w-24 rounded-xl object-cover" src={image.url} alt={`${name} photo ${index + 1}`} width={96} height={96} unoptimized />
             {index === 0 && <span className="absolute inset-x-1 bottom-1 rounded bg-black/70 px-1 text-center text-xs text-white">Cover</span>}
-            <button type="button" aria-label="Remove photo" className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full bg-[var(--danger)] text-white" onClick={() => void deleteImage(image.id)}>×</button>
+            <button type="button" aria-label={deletingImageId === image.id ? "Removing photo" : "Remove photo"} aria-busy={deletingImageId === image.id} disabled={busy || Boolean(deletingImageId)} className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full bg-[var(--danger)] text-white" onClick={() => void deleteImage(image.id)}>{deletingImageId === image.id ? "…" : "×"}</button>
           </div>)}
           <label className="grid h-24 w-24 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-[var(--line)] text-center text-xs text-[var(--text-2)]">+ Add photo<input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => setFiles((current) => [...current, ...Array.from(event.target.files ?? [])].slice(0, 8))} /></label>
         </div>
@@ -339,8 +348,8 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
           <label className="text-sm font-semibold">Warn at<input className="field mt-1" type="number" min={0} max={10000} value={lowStock} onChange={(event) => setLowStock(Number(event.target.value))} /></label>
         </div>}
       </section>
-      <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Saving..." : "Save item"}</button>
-      {!isNew && <button className="w-full py-3 text-sm font-bold text-[var(--danger)] underline" type="button" disabled={busy} onClick={() => void deleteItem()}>Delete item</button>}
+      <button className="btn btn-primary w-full" aria-busy={busy} disabled={busy || Boolean(deletingImageId)}>{busy ? "Saving..." : "Save item"}</button>
+      {!isNew && <button className="w-full py-3 text-sm font-bold text-[var(--danger)] underline" type="button" aria-busy={busy} disabled={busy || Boolean(deletingImageId)} onClick={() => void deleteItem()}>Delete item</button>}
     </form>
   </main>;
 }

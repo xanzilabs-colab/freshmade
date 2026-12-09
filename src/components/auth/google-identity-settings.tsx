@@ -47,6 +47,7 @@ export function GoogleIdentitySettings({ app }: { app: Exclude<GoogleApp, "custo
       {!connected && <button
         type="button"
         className="driver-button driver-google-connect"
+        aria-busy={busy}
         disabled={busy}
         onClick={() => void connect()}
       >
@@ -64,7 +65,7 @@ export function GoogleIdentitySettings({ app }: { app: Exclude<GoogleApp, "custo
     <h2 className="font-bold">Google sign-in</h2>
     <p className="mt-1 text-sm text-[var(--text-2)]">{connected ? "Google is connected to this account." : "Connect Google to sign in without a WhatsApp code or password."}</p>
     {error && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{error}</p>}
-    {!connected && <button type="button" className="btn btn-primary mt-4" disabled={busy} onClick={() => void connect()}>{busy ? "Connecting…" : "Connect Google"}</button>}
+    {!connected && <button type="button" aria-busy={busy} className="btn btn-primary mt-4" disabled={busy} onClick={() => void connect()}>{busy ? "Connecting…" : "Connect Google"}</button>}
   </section>;
 }
 

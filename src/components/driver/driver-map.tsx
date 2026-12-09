@@ -36,14 +36,10 @@ export function DriverMap() {
     }
   }, []);
 
-  useRealtimeRefresh({ channelName: "driver-map-orders", table: "orders", onChange: load });
+  useRealtimeRefresh({ channelName: "driver-map-orders", table: "orders", onChange: load, pollIntervalMs: 5000 });
 
   useEffect(() => {
     void load();
-    const timer = window.setInterval(() => void load(), 60_000);
-    return () => {
-      window.clearInterval(timer);
-    };
   }, [load]);
 
   const activeCount = orders.filter((order) => order.dropoff).length;

@@ -1,0 +1,154 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { PushSubscribe } from "@/components/customer/push-subscribe";
+
+type AppRole = "customer" | "vendor" | "driver";
+type LocationState = "checking" | "granted" | "prompt" | "denied" | "unsupported";
+
+function locationState(): Promise<LocationState> {
+  if (!("geolocation" in navigator)) return Promise.resolve("unsupported");
+  if (!navigator.permissions?.query) return Promise.resolve("prompt");
+  return navigator.permissions.query({ name: "geolocation" })
+    .then((permission) => permission.state)
+    .catch(() => "prompt");
+}
+
+export function LocationPermissionSettings({ app, embedded = false, onGranted }: { app: AppRole; embedded?: boolean; onGranted?: () => void }) {
+  const [state, setState] = useState<LocationState>("checking");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const refresh = useCallback(() => {
+    void locationState().then(setState);
+  }, []);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  function requestLocation() {
+    setMessage("");
+    if (!navigator.geolocation) {
+      setState("unsupported");
+      setMessage("This browser does not support location access.");
+      return;
+    }
+    if (state === "denied") {
+      setMessage("Location is blocked for this site. Allow it in your browser or device settings, then return here.");
+      return;
+    }
+    setBusy(true);
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      if (app === "customer") {
+        const detail = { lat: coords.latitude, lng: coords.longitude, label: "Near you" };
+        try {
+          localStorage.setItem("freshamade-location", JSON.stringify(detail));
+        } catch {
+          setMessage("Location was allowed, but this browser could not save it.");
+          setBusy(false);
+          refresh();
+          return;
+        }
+        window.dispatchEvent(new CustomEvent("freshmade:location-updated", { detail }));
+      }
+      setState("granted");
+      setMessage(app === "driver" ? "Location is allowed. Turn on duty to share your live location." : "Location access is enabled on this device.");
+      setBusy(false);
+      onGranted?.();
+    }, (error) => {
+      setBusy(false);
+      if (error.code === error.PERMISSION_DENIED) setState("denied");
+      setMessage(error.code === error.PERMISSION_DENIED
+        ? "Location was not allowed. You can enable it in your browser or device settings."
+        : "Could not read your location. Check your connection and try again.");
+    }, { enableHighAccuracy: app === "driver", timeout: 15_000, maximumAge: 300_000 });
+  }
+
+  const title = app === "driver" ? "Location sharing" : app === "vendor" ? "Shop location" : "Location access";
+  const description = app === "driver"
+    ? "Allow location so the rider app can share your position while you are on duty."
+    : app === "vendor"
+      ? "Allow location to help set up or confirm your shop location."
+      : "Allow location to find nearby shops and make delivery addresses easier to set.";
+  const content = <>
+    <h2 className="font-bold">{title}</h2>
+    <p className="mt-1 text-sm text-[var(--text-2)]">{description}</p>
+    <button type="button" className="cm-button cm-button--secondary mt-3 w-full" aria-busy={busy} disabled={busy || state === "unsupported"} onClick={requestLocation}>
+      {busy ? "Checking location…" : state === "granted" ? "Update current location" : state === "denied" ? "Location blocked in settings" : "Allow location"}
+    </button>
+    {message && <p className="mt-2 text-sm" role="status">{message}</p>}
+  </>;
+
+  return embedded ? <div className="cm-push-settings">{content}</div> : <section className="cm-settings-card cm-settings-section">{content}</section>;
+}
+
+export function AppPermissionPrompt({ app }: { app: AppRole }) {
+  const [open, setOpen] = useState(false);
+  const [locationGranted, setLocationGranted] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushSupported, setPushSupported] = useState(false);
+  const [locationSupported, setLocationSupported] = useState(false);
+  const dismissedKey = `freshamade-permission-prompt-dismissed:${app}`;
+
+  const wasDismissed = useCallback(() => {
+    try {
+      return sessionStorage.getItem(dismissedKey) === "1";
+    } catch {
+      return false;
+    }
+  }, [dismissedKey]);
+
+  const checkPermissions = useCallback(async () => {
+    if (typeof window === "undefined") return;
+    const [location, registration] = await Promise.all([
+      locationState(),
+      "serviceWorker" in navigator ? navigator.serviceWorker.getRegistration().catch(() => undefined) : Promise.resolve(undefined),
+    ]);
+    setLocationSupported(location !== "unsupported");
+    setLocationGranted(location === "granted");
+    const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    setPushSupported(supported);
+    const subscription = registration ? await registration.pushManager.getSubscription().catch(() => null) : null;
+    const enabled = supported && Notification.permission === "granted" && Boolean(subscription);
+    setPushEnabled(enabled);
+    return { locationNeedsPermission: location !== "granted" && location !== "unsupported", pushNeedsSetup: supported && !enabled };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (wasDismissed()) return;
+    void checkPermissions().then((needs) => {
+      if (active && needs && (needs.locationNeedsPermission || needs.pushNeedsSetup)) setOpen(true);
+    });
+    return () => { active = false; };
+  }, [checkPermissions, wasDismissed]);
+
+  const finishIfEnabled = useCallback(() => {
+    void checkPermissions().then((needs) => {
+      if (needs && !needs.locationNeedsPermission && !needs.pushNeedsSetup) setOpen(false);
+    });
+  }, [checkPermissions]);
+
+  function dismiss() {
+    try {
+      sessionStorage.setItem(dismissedKey, "1");
+    } catch {
+      // The prompt is still dismissed for the current render.
+    }
+    setOpen(false);
+  }
+
+  if (!open) return null;
+  return <div className="cm-permission-backdrop">
+    <section className="cm-permission-sheet" role="dialog" aria-modal="true" aria-labelledby={`permission-title-${app}`}>
+      <div className="cm-permission-grab" aria-hidden />
+      <h2 id={`permission-title-${app}`}>Set up app permissions</h2>
+      <p className="cm-permission-intro">Allow location and notifications so FreshMade can provide relevant updates. You can change these later in account settings.</p>
+      {locationSupported && !locationGranted && <LocationPermissionSettings app={app} embedded onGranted={() => { setLocationGranted(true); finishIfEnabled(); }} />}
+      {pushSupported && !pushEnabled && <PushSubscribe app={app} embedded onEnabled={() => { setPushEnabled(true); finishIfEnabled(); }} />}
+      {!locationSupported && !pushSupported && <p className="cm-permission-status" role="status">This browser does not support location or push notifications.</p>}
+      <button className="cm-button cm-button--secondary cm-permission-secondary" type="button" onClick={dismiss}>Not now</button>
+    </section>
+  </div>;
+}

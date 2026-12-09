@@ -26,7 +26,7 @@ async function enqueuePush(userId: string, event: string, payload: Record<string
 
 export async function notifyOrderEvent(orderId: string, event: string) {
   const { data: order, error } = await supabaseAdmin().from("orders")
-    .select("id,number,status,fulfilment,total_cents,customer_id,vendor_id,group_id,prep_minutes,vendors(business_name,whatsapp_e164,owner_id),checkout_groups(contact_name,contact_phone_e164,public_code),order_items(name_snapshot,quantity)")
+    .select("id,number,status,fulfilment,total_cents,customer_id,vendor_id,driver_id,is_demo,group_id,prep_minutes,vendors(business_name,whatsapp_e164,owner_id),checkout_groups(contact_name,contact_phone_e164,public_code),order_items(name_snapshot,quantity)")
     .eq("id", orderId).single();
   if (error || !order) throw error ?? new Error("Order notification target was not found.");
   const vendor = oneRelation(order.vendors);
@@ -40,6 +40,18 @@ export async function notifyOrderEvent(orderId: string, event: string) {
       await enqueuePush(vendor.owner_id, event, { title: "New order", body: `Order #${order.number} · ${items}`, url: "/vendor/orders" }, `push:${orderId}:vendor:${event}`);
     }
     await enqueuePush(order.customer_id, event, { title: "Order received", body: `${vendor.business_name} received order #${order.number}.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
+    if (order.fulfilment === "delivery") {
+      const { data: drivers, error: driversError } = await supabaseAdmin().from("driver_profiles")
+        .select("user_id").eq("is_on_duty", true).eq("is_demo", order.is_demo);
+      if (driversError) throw driversError;
+      for (const driver of drivers ?? []) {
+        await enqueuePush(driver.user_id, "delivery_available", {
+          title: "Delivery available",
+          body: `Order #${order.number} from ${vendor.business_name} is ready for a driver.`,
+          url: "/driver",
+        }, `push:${orderId}:driver:${driver.user_id}:ready`);
+      }
+    }
   } else if (event === "vendor_reminder") {
     await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", orderId, number: order.number, items, total: order.total_cents }, `wa:${orderId}:vendor_reminder`);
     if (vendor.owner_id) {
@@ -59,6 +71,8 @@ export async function notifyOrderEvent(orderId: string, event: string) {
   } else if (event === "preparing") {
     await enqueue(group.contact_phone_e164, event, { text: `${vendor.business_name} accepted your order #${order.number}${order.prep_minutes ? ` (about ${order.prep_minutes} minutes)` : ""}.` }, `wa:${orderId}:customer:${event}`);
     await enqueuePush(order.customer_id, event, { title: "Order accepted", body: `${vendor.business_name} is preparing order #${order.number}.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
+  } else if (event === "picked_up") {
+    await enqueuePush(order.customer_id, event, { title: "Your driver picked up the order", body: `Your driver has picked up order #${order.number}.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
   } else if (event === "out_for_delivery") {
     await enqueue(group.contact_phone_e164, event, { text: `Your rider is on the way with order #${order.number}.`, template: "customer_on_the_way", vars: [group.contact_name, `#${order.number}`] }, `wa:${orderId}:customer:${event}`);
     await enqueuePush(order.customer_id, event, { title: "Your rider is on the way", body: `Order #${order.number} is on its way.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
@@ -68,7 +82,10 @@ export async function notifyOrderEvent(orderId: string, event: string) {
       : `Order #${order.number} has been ${event}. Thanks for ordering with FreshMade.`;
     await enqueue(group.contact_phone_e164, event, { text, ...(event === "declined" || event === "cancelled" || event === "expired" ? { template: "customer_order_declined", vars: [group.contact_name, `#${order.number}`] } : {}) }, `wa:${orderId}:customer:${event}`);
     await enqueuePush(order.customer_id, event, { title: "Order update", body: text, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
+  } else if (event === "driver_claimed" && vendor.owner_id) {
+    await enqueuePush(vendor.owner_id, event, { title: "Driver claimed delivery", body: `A driver has claimed order #${order.number}.`, url: "/vendor/orders" }, `push:${orderId}:vendor:${event}`);
   }
+  await dispatchOutbox(50, { channel: "push" });
 }
 
 export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "whatsapp"; vendorOrdersOnly?: boolean } = {}) {

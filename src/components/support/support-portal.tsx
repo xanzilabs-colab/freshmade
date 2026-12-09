@@ -288,6 +288,7 @@ export function SupportRequestForm({ basePath, orderId }: { basePath: string; or
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -311,17 +312,22 @@ export function SupportRequestForm({ basePath, orderId }: { basePath: string; or
   useEffect(() => () => files.forEach((file) => { if (file.preview) URL.revokeObjectURL(file.preview); }), [files]);
 
   async function addFiles(fileList: FileList | null) {
-    if (!fileList?.length) return;
+    if (!fileList?.length || uploadingFiles || sending) return;
+    setUploadingFiles(true);
     setError("");
     const next = [...files];
-    for (const file of Array.from(fileList)) {
-      try {
-        next.push(await uploadSupportFile(file, next));
-        setFiles([...next]);
-      } catch (reason) {
-        setError(reason instanceof Error ? reason.message : "Could not upload this attachment.");
-        break;
+    try {
+      for (const file of Array.from(fileList)) {
+        try {
+          next.push(await uploadSupportFile(file, next));
+          setFiles([...next]);
+        } catch (reason) {
+          setError(reason instanceof Error ? reason.message : "Could not upload this attachment.");
+          break;
+        }
       }
+    } finally {
+      setUploadingFiles(false);
     }
   }
 
@@ -347,7 +353,7 @@ export function SupportRequestForm({ basePath, orderId }: { basePath: string; or
   }
 
   const selectedCategory = categories.find((category) => category.id === categoryId);
-  const canSend = Boolean(categoryId) && message.trim().length >= 10 && !sending && !loading;
+  const canSend = Boolean(categoryId) && message.trim().length >= 10 && !sending && !uploadingFiles && !loading;
 
   return <main className="support-page support-form-page">
     <Link className="support-back" href={basePath}>← Help</Link>
@@ -375,13 +381,14 @@ export function SupportRequestForm({ basePath, orderId }: { basePath: string; or
             {!file.preview && <small>{file.fileName}</small>}
             <button type="button" aria-label={`Remove ${file.fileName}`} onClick={() => setFiles((current) => current.filter((entry) => entry.path !== file.path))}>×</button>
           </div>)}
-          {files.length < MAX_FILES && <label className="support-file-add" aria-label="Add attachment">+<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple onChange={(event) => { void addFiles(event.target.files); event.currentTarget.value = ""; }} /></label>}
+          {files.length < MAX_FILES && <label className="support-file-add" aria-label={uploadingFiles ? "Uploading attachment" : "Add attachment"} aria-busy={uploadingFiles}>+<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple disabled={uploadingFiles || sending} onChange={(event) => { void addFiles(event.target.files); event.currentTarget.value = ""; }} /></label>}
         </div>
+        {uploadingFiles && <p className="support-muted" role="status">Uploading attachment…</p>}
       </section>
       {selectedCategory?.priority === "urgent" && <p className="support-safety-note" role="note">Safety concern selected. If you are in immediate danger, call 10111.</p>}
       <p className="support-muted">We’ll reply to your request in the app. You may also receive a WhatsApp update.</p>
       {error && <p className="support-error" role="alert">{error}</p>}
-      <button className="support-primary" type="submit" disabled={!canSend}>{sending ? "Sending…" : "Send request"}</button>
+      <button className="support-primary" type="submit" aria-busy={sending} disabled={!canSend}>{sending ? "Sending…" : "Send request"}</button>
     </form>
   </main>;
 }
@@ -392,6 +399,8 @@ export function SupportThread({ role, basePath, ticketId }: { role: SupportRole;
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
+  const [ratingBusy, setRatingBusy] = useState(false);
   const [success, setSuccess] = useState("");
 
   const reload = useCallback(async () => {
@@ -423,23 +432,28 @@ export function SupportThread({ role, basePath, ticketId }: { role: SupportRole;
   useEffect(() => () => files.forEach((file) => { if (file.preview) URL.revokeObjectURL(file.preview); }), [files]);
 
   async function addFiles(fileList: FileList | null) {
-    if (!fileList?.length) return;
+    if (!fileList?.length || uploadingFiles || busy) return;
+    setUploadingFiles(true);
     setError("");
     const next = [...files];
-    for (const file of Array.from(fileList)) {
-      try {
-        next.push(await uploadSupportFile(file, next));
-        setFiles([...next]);
-      } catch (reason) {
-        setError(reason instanceof Error ? reason.message : "Could not upload this attachment.");
-        break;
+    try {
+      for (const file of Array.from(fileList)) {
+        try {
+          next.push(await uploadSupportFile(file, next));
+          setFiles([...next]);
+        } catch (reason) {
+          setError(reason instanceof Error ? reason.message : "Could not upload this attachment.");
+          break;
+        }
       }
+    } finally {
+      setUploadingFiles(false);
     }
   }
 
   async function submitReply(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!message.trim()) return;
+    if (!message.trim() || uploadingFiles) return;
     setBusy(true);
     setError("");
     try {
@@ -476,6 +490,9 @@ export function SupportThread({ role, basePath, ticketId }: { role: SupportRole;
   }
 
   async function rate(score: number) {
+    if (ratingBusy || busy) return;
+    setRatingBusy(true);
+    setError("");
     try {
       const response = await fetch(`/api/support/tickets/${ticketId}/csat`, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -486,6 +503,8 @@ export function SupportThread({ role, basePath, ticketId }: { role: SupportRole;
       await reload();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save your rating.");
+    } finally {
+      setRatingBusy(false);
     }
   }
 
@@ -522,15 +541,16 @@ export function SupportThread({ role, basePath, ticketId }: { role: SupportRole;
       </div>
       {isResolved && <section className="support-resolved-banner">
         <strong>{isClosed ? "This request is closed." : `Resolved${detail.ticket.resolution ? `: ${detail.ticket.resolution}` : "."}`}</strong>
-        {canReopen && <button className="support-primary" type="button" disabled={busy} onClick={() => void reopen()}>Reopen request</button>}
+        {canReopen && <button className="support-primary" type="button" aria-busy={busy} disabled={busy || ratingBusy} onClick={() => void reopen()}>{busy ? "Reopening…" : "Reopen request"}</button>}
         {isClosed && <Link className="support-secondary" href={`${basePath}/new`}>Start a new request</Link>}
-        {detail.ticket.status === "resolved" && detail.ticket.csat === null && <div className="support-rating"><span>How did we do?</span>{[1, 2, 3, 4, 5].map((score) => <button key={score} type="button" aria-label={`Rate ${score} out of 5`} onClick={() => void rate(score)}>★</button>)}</div>}
+        {detail.ticket.status === "resolved" && detail.ticket.csat === null && <div className="support-rating"><span>How did we do?</span>{[1, 2, 3, 4, 5].map((score) => <button key={score} type="button" aria-busy={ratingBusy} aria-label={ratingBusy ? "Saving rating" : `Rate ${score} out of 5`} disabled={ratingBusy || busy} onClick={() => void rate(score)}>{ratingBusy ? "…" : "★"}</button>)}</div>}
         {detail.ticket.csat !== null && <p>Thank you for rating your support experience.</p>}
       </section>}
       {!isResolved && <form className="support-compose" onSubmit={(event) => void submitReply(event)}>
-        <label className="support-attach-button" aria-label="Attach a file">＋<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(event) => { void addFiles(event.target.files); event.currentTarget.value = ""; }} /></label>
+        <label className="support-attach-button" aria-label={uploadingFiles ? "Uploading attachment" : "Attach a file"} aria-busy={uploadingFiles}>＋<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy || uploadingFiles} onChange={(event) => { void addFiles(event.target.files); event.currentTarget.value = ""; }} /></label>
         <textarea value={message} maxLength={2000} onChange={(event) => setMessage(event.target.value)} placeholder="Type a message…" aria-label="Type a message" />
-        <button type="submit" disabled={busy || !message.trim()} aria-label="Send reply">{busy ? "…" : "➤"}</button>
+        <button type="submit" aria-busy={busy} disabled={busy || uploadingFiles || !message.trim()} aria-label="Send reply">{busy ? "…" : "➤"}</button>
+        {uploadingFiles && <span className="support-compose-files" role="status">Uploading attachment…</span>}
         {files.length > 0 && <div className="support-compose-files">{files.map((file) => <span key={file.path}>{file.fileName}</span>)}</div>}
       </form>}
       {error && <p className="support-error" role="alert">{error}</p>}

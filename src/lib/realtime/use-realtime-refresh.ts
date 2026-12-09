@@ -11,12 +11,14 @@ export function useRealtimeRefresh({
   onChange,
   filter,
   enabled = true,
+  pollIntervalMs = 0,
 }: {
   channelName: string;
   table: RealtimeTable;
   onChange: () => void;
   filter?: string;
   enabled?: boolean;
+  pollIntervalMs?: number;
 }) {
   const callback = useRef(onChange);
 
@@ -28,9 +30,18 @@ export function useRealtimeRefresh({
     if (!enabled) return;
     const client = supabaseBrowser();
     let refreshTimer: number | undefined;
+    let refreshInProgress = false;
+    const refresh = () => {
+      if (refreshInProgress) return;
+      refreshInProgress = true;
+      void Promise.resolve()
+        .then(() => callback.current())
+        .catch((error: unknown) => console.error(`Realtime refresh ${channelName} failed.`, error))
+        .finally(() => { refreshInProgress = false; });
+    };
     const queueRefresh = () => {
       if (refreshTimer) window.clearTimeout(refreshTimer);
-      refreshTimer = window.setTimeout(() => callback.current(), 150);
+      refreshTimer = window.setTimeout(refresh, 150);
     };
     const channel = client.channel(`live:${channelName}`)
       .on("postgres_changes", {
@@ -40,10 +51,16 @@ export function useRealtimeRefresh({
         ...(filter ? { filter } : {}),
       }, queueRefresh)
       .subscribe((status) => {
+        if (status === "SUBSCRIBED") queueRefresh();
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           console.error(`Realtime subscription ${channelName} failed: ${status}`);
         }
       });
+    const pollTimer = pollIntervalMs > 0
+      ? window.setInterval(() => {
+        if (document.visibilityState === "visible") queueRefresh();
+      }, pollIntervalMs)
+      : undefined;
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") queueRefresh();
     };
@@ -52,9 +69,10 @@ export function useRealtimeRefresh({
 
     return () => {
       if (refreshTimer) window.clearTimeout(refreshTimer);
+      if (pollTimer) window.clearInterval(pollTimer);
       window.removeEventListener("focus", refreshWhenVisible);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
       void client.removeChannel(channel);
     };
-  }, [channelName, enabled, filter, table]);
+  }, [channelName, enabled, filter, pollIntervalMs, table]);
 }

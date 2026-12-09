@@ -14,6 +14,7 @@ export function MenuList() {
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [updatingAll, setUpdatingAll] = useState(false);
+  const [updatingProducts, setUpdatingProducts] = useState<Set<string>>(() => new Set());
   const [loading, setLoading] = useState(!cachedMenu);
   const reload = () => cachedFetch("/api/vendor/menu").then(async (response) => {
     const body = await response.json() as { products?: Product[]; error?: string };
@@ -22,15 +23,26 @@ export function MenuList() {
   }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load menu.")).finally(() => setLoading(false));
   useEffect(() => { void reload(); }, []);
   async function toggle(product: Product, patch: Partial<Product>) {
-    const before = products;
+    if (updatingProducts.has(product.id) || updatingAll) return;
+    const before = products.find((item) => item.id === product.id);
+    if (!before) return;
+    setUpdatingProducts((current) => new Set(current).add(product.id));
+    setError("");
     setProducts((current) => current.map((item) => item.id === product.id ? { ...item, ...patch } : item));
-    const response = await fetch("/api/vendor/menu", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productId: product.id, ...patch }) });
-    if (!response.ok) {
+    try {
+      const response = await fetch("/api/vendor/menu", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productId: product.id, ...patch }) });
       const body = await response.json() as { error?: string };
-      setProducts(before);
-      setError(body.error ?? "Could not update item.");
-    } else {
+      if (!response.ok) throw new Error(body.error ?? "Could not update item.");
       clearClientReadCache();
+    } catch (reason) {
+      setProducts((current) => current.map((item) => item.id === product.id ? before : item));
+      setError(reason instanceof Error ? reason.message : "Could not update item.");
+    } finally {
+      setUpdatingProducts((current) => {
+        const next = new Set(current);
+        next.delete(product.id);
+        return next;
+      });
     }
   }
   async function sellOutAll() {
@@ -75,19 +87,19 @@ export function MenuList() {
           </Link>
           <div className="vendor-menu-controls">
             <label className="vendor-menu-control">
-              <span className="vendor-menu-control-copy"><strong>Ordering</strong><small>{product.is_available ? "Customers can order this item" : "Hidden from the menu"}</small></span>
-              <input type="checkbox" aria-label={`Allow customers to order ${product.name}`} checked={product.is_available} onChange={(event) => void toggle(product, { is_available: event.target.checked })} />
+              <span className="vendor-menu-control-copy"><strong>Ordering</strong><small>{updatingProducts.has(product.id) ? "Updating…" : product.is_available ? "Customers can order this item" : "Hidden from the menu"}</small></span>
+              <input type="checkbox" aria-busy={updatingProducts.has(product.id)} aria-label={`Allow customers to order ${product.name}`} disabled={updatingAll || updatingProducts.has(product.id)} checked={product.is_available} onChange={(event) => void toggle(product, { is_available: event.target.checked })} />
             </label>
             <label className="vendor-menu-control">
-              <span className="vendor-menu-control-copy"><strong>Ready now</strong><small>{product.ready_now ? "Available immediately" : "Preparation time applies"}</small></span>
-              <input type="checkbox" aria-label={`Mark ${product.name} ready now`} checked={product.ready_now} onChange={(event) => void toggle(product, { ready_now: event.target.checked })} />
+              <span className="vendor-menu-control-copy"><strong>Ready now</strong><small>{updatingProducts.has(product.id) ? "Updating…" : product.ready_now ? "Available immediately" : "Preparation time applies"}</small></span>
+              <input type="checkbox" aria-busy={updatingProducts.has(product.id)} aria-label={`Mark ${product.name} ready now`} disabled={updatingAll || updatingProducts.has(product.id)} checked={product.ready_now} onChange={(event) => void toggle(product, { ready_now: event.target.checked })} />
             </label>
           </div>
         </article>)}</div>
       </section>)}</div> : <p className="card p-5 text-[var(--text-2)]">No menu items match “{query}”.</p>}
       <div className="vendor-menu-bulk-action">
         <p>Temporarily stop ordering for every menu item.</p>
-        <button className="vendor-menu-sellout" type="button" disabled={updatingAll} onClick={() => void sellOutAll()}>
+        <button className="vendor-menu-sellout" type="button" aria-busy={updatingAll} disabled={updatingAll || updatingProducts.size > 0} onClick={() => void sellOutAll()}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3m3 0-.8 13H7.8L7 7m3 4v5m4-5v5" /></svg>
           {updatingAll ? "Updating menu…" : "Mark all items sold out"}
         </button>

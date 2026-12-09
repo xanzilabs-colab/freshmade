@@ -22,6 +22,7 @@ const previousCronSecret = process.env.CRON_SECRET;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("NEXT_PUBLIC_WHATSAPP_AUTH_ENABLED", "true");
   process.env.CRON_SECRET = "test-cron-secret-that-is-long-enough";
   const query = {
     select: mocks.select,
@@ -45,8 +46,23 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   if (previousCronSecret === undefined) delete process.env.CRON_SECRET;
   else process.env.CRON_SECRET = previousCronSecret;
+});
+
+describe("WhatsApp authentication feature flag", () => {
+  it("blocks OTP creation without contacting Supabase or Zernio while disabled", async () => {
+    vi.stubEnv("NEXT_PUBLIC_WHATSAPP_AUTH_ENABLED", "false");
+
+    await expect(sendLoginCode("+27815918802", "vendor")).rejects.toMatchObject({
+      status: 503,
+      message: expect.stringContaining("WhatsApp verification is temporarily unavailable"),
+    });
+
+    expect(mocks.from).not.toHaveBeenCalled();
+    expect(mocks.sendWa).not.toHaveBeenCalled();
+  });
 });
 
 describe("vendor WhatsApp code requests", () => {

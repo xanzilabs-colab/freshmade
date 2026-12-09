@@ -14,6 +14,8 @@ import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/l
 import { validateVendorPrivateDocument } from "@/lib/vendor-private-documents";
 import { zernioProvider } from "@/lib/wa/zernio";
 import { assertPaymentProviderReady, paymentAccountingProvider } from "@/lib/payments";
+import { customerOrderStatusLabel, customerOrderStep, customerOrderSteps } from "@/lib/customer-order-status";
+import { isWhatsAppAuthEnabled } from "@/lib/whatsapp-auth";
 
 vi.mock("server-only", () => ({}));
 afterEach(() => {
@@ -62,6 +64,38 @@ describe("demo vendor visibility setting", () => {
       expect(() => assertPaymentProviderReady()).not.toThrow();
       expect(paymentAccountingProvider("paystack")).toBe("paystack");
     });
+  });
+});
+
+describe("customer order status tracking", () => {
+  it.each([
+    ["awaiting_vendor", "delivery", "Waiting for shop acceptance", 0],
+    ["preparing", "delivery", "Being prepared", 1],
+    ["ready", "delivery", "Waiting for a driver to collect your order", 2],
+    ["picked_up", "delivery", "Driver picked up your order", 3],
+    ["out_for_delivery", "delivery", "Driver is on the way", 4],
+    ["delivered", "delivery", "Delivered", 5],
+    ["ready", "collection", "Ready for collection", 2],
+    ["collected", "collection", "Collected", 3],
+  ] as const)("maps %s (%s) to the correct customer status and step", (status, fulfilment, label, step) => {
+    expect(customerOrderStatusLabel({ status, fulfilment })).toBe(label);
+    expect(customerOrderStep({ status, fulfilment })).toBe(step);
+  });
+
+  it("uses different progress timelines for delivery and collection", () => {
+    expect(customerOrderSteps("delivery")).toHaveLength(6);
+    expect(customerOrderSteps("collection")).toHaveLength(4);
+  });
+});
+
+describe("WhatsApp authentication feature flag", () => {
+  it("is enabled only by the explicit true value", () => {
+    vi.stubEnv("NEXT_PUBLIC_WHATSAPP_AUTH_ENABLED", "true");
+    expect(isWhatsAppAuthEnabled()).toBe(true);
+    vi.stubEnv("NEXT_PUBLIC_WHATSAPP_AUTH_ENABLED", "false");
+    expect(isWhatsAppAuthEnabled()).toBe(false);
+    vi.stubEnv("NEXT_PUBLIC_WHATSAPP_AUTH_ENABLED", "");
+    expect(isWhatsAppAuthEnabled()).toBe(false);
   });
 });
 

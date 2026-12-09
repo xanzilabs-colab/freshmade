@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { whatsappAuthEnabled } from "@/lib/whatsapp-auth";
 
 export function DriverGoogleApplication() {
   const [fullName, setFullName] = useState("");
@@ -81,6 +82,7 @@ export function DriverGoogleApplication() {
         <p className="driver-login-kicker mt-8">Google account</p>
         <h1 className="driver-login-title">Apply to deliver with FreshMade</h1>
         <p className="driver-login-description">Verify your WhatsApp number and choose your vehicle. Admin approval is required before driver tools are enabled.</p>
+        {!whatsappAuthEnabled && <p className="driver-notice" role="status">WhatsApp verification is temporarily disabled while the login template is awaiting Meta approval.</p>}
         {wasRejected && <p className="driver-login-error">Your previous application was not approved. You can update your details and apply again.</p>}
         <form className="driver-login-form mt-6" onSubmit={(event) => void submit(event)}>
           <label>Your name<input className="driver-field" required autoComplete="name" minLength={2} maxLength={80} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
@@ -90,7 +92,7 @@ export function DriverGoogleApplication() {
           <label>Vehicle type<select className="driver-field" value={vehicleType} onChange={(event) => setVehicleType(event.target.value === "bike" ? "bike" : "car")}><option value="car">Car</option><option value="bike">Motorbike</option></select></label>
           <label className="flex items-start gap-3 text-sm"><input className="mt-1" type="checkbox" required checked={consentAccepted} onChange={(event) => setConsentAccepted(event.target.checked)} /><span>I agree to the privacy notice and consent to FreshMade reviewing these details for driver onboarding.</span></label>
           {error && <p role="alert" className="driver-login-error">{error}</p>}
-          <button aria-busy={busy} disabled={busy} className="driver-button">{busy ? "Please wait…" : sent ? "Submit driver application" : "Send WhatsApp verification code"}</button>
+          <button aria-busy={busy} disabled={busy || !whatsappAuthEnabled} className="driver-button">{busy ? "Please wait…" : !whatsappAuthEnabled ? "WhatsApp verification unavailable" : sent ? "Submit driver application" : "Send WhatsApp verification code"}</button>
         </form>
       </>}
     </section>

@@ -75,6 +75,6 @@ export function BankAccountForm({ endpoint, title = "Payout bank account" }: Pro
     <label className="block text-sm font-semibold">Branch code<input className="field mt-1" required inputMode="numeric" autoComplete="off" minLength={3} maxLength={10} value={form.branchCode} onChange={(event) => setForm((current) => ({ ...current, branchCode: event.target.value.replace(/\D/g, "").slice(0, 10) }))} /></label>
     {error && <p role="alert" className="rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
     {message && <p role="status" className="rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]">{message}</p>}
-    <button className="btn btn-primary w-full" disabled={busy || loading}>{busy ? "Saving…" : loading ? "Loading bank details…" : "Save bank details"}</button>
+    <button aria-busy={busy || loading} className="btn btn-primary w-full" disabled={busy || loading}>{busy ? "Saving…" : loading ? "Loading bank details…" : "Save bank details"}</button>
   </form>;
 }

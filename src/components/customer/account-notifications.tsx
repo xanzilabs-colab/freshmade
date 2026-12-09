@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { PushSubscribe } from "./push-subscribe";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
+import { LocationPermissionSettings } from "@/components/permissions/app-permissions";
 
 type Preferences = { pushEnabled: boolean; whatsappLinked: boolean; whatsappUpdates: boolean };
 
@@ -47,11 +48,12 @@ export function AccountNotifications() {
     <main className="cm-page cm-settings-page">
       <CustomerPageBack />
       <div className="cm-page-heading"><p className="cm-eyebrow">STAY IN THE LOOP</p><h1>Notifications and location</h1></div>
-      <PushSubscribe />
+      <LocationPermissionSettings app="customer" />
+      <PushSubscribe app="customer" />
       <section className="cm-settings-card cm-settings-section">
         <h2>WhatsApp order updates</h2>
         <p>{preferences?.whatsappLinked ? "Your verified number can receive order updates." : "Link your WhatsApp from an order tracking page before managing updates."}</p>
-        <button className="cm-button cm-button--secondary w-full" disabled={!preferences?.whatsappLinked || busy} onClick={() => void toggleWhatsapp()}>{preferences?.whatsappUpdates ? "Turn off WhatsApp updates" : "Turn on WhatsApp updates"}</button>
+        <button className="cm-button cm-button--secondary w-full" aria-busy={busy} disabled={!preferences?.whatsappLinked || busy} onClick={() => void toggleWhatsapp()}>{busy ? "Updating…" : preferences?.whatsappUpdates ? "Turn off WhatsApp updates" : "Turn on WhatsApp updates"}</button>
       </section>
       {error && <p className="cm-form-error mt-4" role="alert">{error}</p>}
     </main>

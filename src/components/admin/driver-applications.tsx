@@ -75,8 +75,8 @@ export function DriverApplications() {
           </dl>
           {application.status === "pending" && <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto]">
             <input aria-label="Optional review note" className="field" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Optional review note" />
-            <button type="button" className="btn btn-primary" disabled={busyId === application.id} onClick={() => void review(application, "approve")}>{busyId === application.id ? "Saving…" : "Approve driver"}</button>
-            <button type="button" className="btn btn-light" disabled={busyId === application.id} onClick={() => void review(application, "reject")}>Reject</button>
+            <button type="button" className="btn btn-primary" aria-busy={busyId === application.id} disabled={busyId === application.id} onClick={() => void review(application, "approve")}>{busyId === application.id ? "Saving…" : "Approve driver"}</button>
+            <button type="button" className="btn btn-light" aria-busy={busyId === application.id} disabled={busyId === application.id} onClick={() => void review(application, "reject")}>{busyId === application.id ? "Saving…" : "Reject"}</button>
           </div>}
         </article>)}
       </div>}

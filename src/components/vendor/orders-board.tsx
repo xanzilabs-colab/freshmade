@@ -35,20 +35,33 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { re
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(!readOnly);
   const [tab, setTab] = useState<(typeof tabs)[number][0]>("new");
+  const [busyOrders, setBusyOrders] = useState<Record<string, string>>({});
   const reload = useCallback(() => fetch("/api/vendor/orders", { cache: "no-store" }).then(async (response) => {
     const body = await response.json() as { orders?: VendorDemoOrder[]; error?: string };
     if (!response.ok) throw new Error(body.error ?? "Could not load orders.");
     setOrders(body.orders ?? []);
     setError("");
   }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load orders.")).finally(() => setLoading(false)), []);
-  useRealtimeRefresh({ channelName: "vendor-orders", table: "orders", onChange: reload, enabled: !readOnly });
-  useEffect(() => { if (readOnly) return; void reload(); const timer = setInterval(() => { void reload(); }, 60_000); return () => clearInterval(timer); }, [readOnly, reload]);
+  useRealtimeRefresh({ channelName: "vendor-orders", table: "orders", onChange: reload, enabled: !readOnly, pollIntervalMs: 5000 });
+  useEffect(() => { if (readOnly) return; void reload(); }, [readOnly, reload]);
   async function act(orderId: string, action: string, pin?: string) {
-    if (readOnly) return;
-    const response = await fetch("/api/vendor/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId, action, ...(pin ? { pin } : {}) }) });
-    const body = await response.json() as { error?: string };
-    if (!response.ok) setError(body.error ?? "Could not update order.");
-    await reload();
+    if (readOnly || busyOrders[orderId]) return;
+    setBusyOrders((current) => ({ ...current, [orderId]: action }));
+    setError("");
+    try {
+      const response = await fetch("/api/vendor/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId, action, ...(pin ? { pin } : {}) }) });
+      const body = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not update order.");
+      await reload();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not update order.");
+    } finally {
+      setBusyOrders((current) => {
+        const next = { ...current };
+        delete next[orderId];
+        return next;
+      });
+    }
   }
 
   const inTab = (key: string) => {
@@ -78,9 +91,15 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { re
         {!readOnly && <Link className="vendor-order-help" href={`/vendor/help/new?orderId=${order.id}`}>Report a problem</Link>}
         {!readOnly && (order.status === "awaiting_vendor" || order.status === "preparing" || order.status === "ready") && <div className="oc-b">
           {order.status === "ready" && order.handoverPin && <div className="rcode"><small>{order.fulfilment === "delivery" ? "RIDER CODE · CHECK THE RIDER'S PHONE" : "CUSTOMER COLLECTION CODE"}</small><b>{order.handoverPin.slice(0, 3)} {order.handoverPin.slice(3)}</b></div>}
-          {order.status === "awaiting_vendor" && <div className="acts"><button className="btn btn-secondary" onClick={() => void act(order.id, "decline")}>Decline</button><button className="btn btn-primary" onClick={() => void act(order.id, "accept")}>Accept · {order.is_immediate ? "Ready now" : "20 min"}</button></div>}
-          {order.status === "preparing" && <div className="acts one"><button className="btn btn-primary" onClick={() => void act(order.id, "ready")}>Mark as ready</button></div>}
-          {order.status === "ready" && order.fulfilment === "collection" && <div className="acts one"><button className="btn green" onClick={() => { const pin = window.prompt("Optional: enter the customer's code."); void act(order.id, "collected", pin?.trim() || undefined); }}>Handed to customer</button>{order.ready_at && Date.now() - new Date(order.ready_at).getTime() >= 45 * 60_000 && <button className="btn btn-secondary" style={{ marginTop: 10 }} onClick={() => { if (window.confirm("Mark as not collected? You will still be paid if the customer paid online.")) void act(order.id, "no_show"); }}>No-show</button>}</div>}
+          {order.status === "awaiting_vendor" && <div className="acts">
+            <button className="btn btn-secondary" aria-busy={busyOrders[order.id] === "decline"} disabled={Boolean(busyOrders[order.id])} onClick={() => void act(order.id, "decline")}>{busyOrders[order.id] === "decline" ? "Declining…" : "Decline"}</button>
+            <button className="btn btn-primary" aria-busy={busyOrders[order.id] === "accept"} disabled={Boolean(busyOrders[order.id])} onClick={() => void act(order.id, "accept")}>{busyOrders[order.id] === "accept" ? "Accepting…" : `Accept · ${order.is_immediate ? "Ready now" : "20 min"}`}</button>
+          </div>}
+          {order.status === "preparing" && <div className="acts one"><button className="btn btn-primary" aria-busy={busyOrders[order.id] === "ready"} disabled={Boolean(busyOrders[order.id])} onClick={() => void act(order.id, "ready")}>{busyOrders[order.id] ? "Updating…" : "Mark as ready"}</button></div>}
+          {order.status === "ready" && order.fulfilment === "collection" && <div className="acts one">
+            <button className="btn green" aria-busy={busyOrders[order.id] === "collected"} disabled={Boolean(busyOrders[order.id])} onClick={() => { const pin = window.prompt("Optional: enter the customer's code."); if (pin !== null) void act(order.id, "collected", pin.trim() || undefined); }}>{busyOrders[order.id] === "collected" ? "Confirming handover…" : "Handed to customer"}</button>
+            {order.ready_at && Date.now() - new Date(order.ready_at).getTime() >= 45 * 60_000 && <button className="btn btn-secondary" style={{ marginTop: 10 }} aria-busy={busyOrders[order.id] === "no_show"} disabled={Boolean(busyOrders[order.id])} onClick={() => { if (window.confirm("Mark as not collected? You will still be paid if the customer paid online.")) void act(order.id, "no_show"); }}>{busyOrders[order.id] === "no_show" ? "Updating…" : "No-show"}</button>}
+          </div>}
         </div>}
       </article>;
     })}

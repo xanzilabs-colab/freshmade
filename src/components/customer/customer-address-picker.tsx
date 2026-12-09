@@ -263,9 +263,9 @@ export function CustomerAddressPicker() {
             <input className="cm-input" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Gate colour, landmark, flat number" />
           </label>
           {error && <p className="cm-form-error" role="alert">{error}</p>}
-          <button className="cm-button cm-address-save" type="submit" disabled={saving || !point}>{saving ? "Saving..." : "Save address"}</button>
+          <button className="cm-button cm-address-save" type="submit" aria-busy={saving} disabled={saving || !point}>{saving ? "Saving..." : "Save address"}</button>
         </form> : <>
-          <button className={`cm-address-row ${selected?.label === "Current location" ? "is-selected" : ""}`} type="button" disabled={locationBusy} onClick={useCurrentLocation}>
+          <button className={`cm-address-row ${selected?.label === "Current location" ? "is-selected" : ""}`} type="button" aria-busy={locationBusy} disabled={locationBusy} onClick={useCurrentLocation}>
             <span className="cm-address-row-icon"><LocateIcon /></span>
             <span className="cm-address-row-copy">
               <strong>{selected?.label === "Current location" ? "Current location" : "Use my current location"}</strong>

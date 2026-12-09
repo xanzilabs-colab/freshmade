@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 export function VendorShare({ slug, businessName }: { slug: string; businessName: string }) {
   const [format, setFormat] = useState<"portrait" | "landscape">("portrait");
   const [message, setMessage] = useState("");
+  const [copying, setCopying] = useState(false);
   const [origin, setOrigin] = useState(process.env.NEXT_PUBLIC_APP_URL ?? "");
   useEffect(() => setOrigin(window.location.origin), []);
   const link = `${origin}/v/${slug}?ref=poster`;
@@ -15,10 +16,13 @@ export function VendorShare({ slug, businessName }: { slug: string; businessName
   const encoded = encodeURIComponent(`🍽 ${businessName} is on FreshMade! Order for delivery or collection 👉 ${link}`);
 
   async function copyLink() {
+    if (copying) return;
+    setCopying(true);
     try {
       await navigator.clipboard.writeText(link);
       setMessage("Link copied.");
     } catch { setMessage("Could not copy the link. Select and copy it below."); }
+    finally { setCopying(false); }
   }
 
   function download() {
@@ -63,7 +67,7 @@ export function VendorShare({ slug, businessName }: { slug: string; businessName
       </div>
       <figcaption className="vendor-share-footer">{link.replace(/^https?:\/\//, "")}</figcaption>
     </figure>
-    <div className="mt-4 grid grid-cols-2 gap-3"><a className="btn btn-secondary" href={`https://wa.me/?text=${encoded}`} target="_blank" rel="noreferrer">Share on WhatsApp</a><button className="btn btn-primary" onClick={download}>Download image</button><button className="btn btn-secondary" onClick={() => void copyLink()}>Copy link</button><a className="btn btn-secondary" href={`/api/vendors/${slug}/poster/pdf`} download>Print A5 PDF</a></div>
+    <div className="mt-4 grid grid-cols-2 gap-3"><a className="btn btn-secondary" href={`https://wa.me/?text=${encoded}`} target="_blank" rel="noreferrer">Share on WhatsApp</a><button type="button" className="btn btn-primary" onClick={download}>Download image</button><button type="button" className="btn btn-secondary" aria-busy={copying} disabled={copying} onClick={() => void copyLink()}>{copying ? "Copying…" : "Copy link"}</button><a className="btn btn-secondary" href={`/api/vendors/${slug}/poster/pdf`} download>Print A5 PDF</a></div>
     <label className="mt-4 block text-sm font-semibold">Your storefront link<input className="field mt-1" readOnly value={link} onFocus={(event) => event.currentTarget.select()} /></label>
     {message && <p className="mt-3 text-sm text-[var(--primary-700)]" role="status">{message}</p>}
   </main>;

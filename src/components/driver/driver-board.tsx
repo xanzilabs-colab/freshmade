@@ -51,12 +51,10 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
       setError(reason instanceof Error ? reason.message : "Could not load the board.");
     }
   }, [setActiveCount]);
-  useRealtimeRefresh({ channelName: "driver-orders", table: "orders", onChange: reload });
+  useRealtimeRefresh({ channelName: "driver-orders", table: "orders", onChange: reload, pollIntervalMs: 5000 });
 
   useEffect(() => {
     void reload();
-    const timer = window.setInterval(() => void reload(), 60_000);
-    return () => window.clearInterval(timer);
   }, [reload]);
 
   useEffect(() => {
@@ -150,7 +148,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
             </div></div>}
             <div className="driver-items">{order.order_items.map((item, index) => { const options = optionSummary(item.options_snapshot ?? []); return <div key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}{options && <small>{options}</small>}</div>; })}</div>
             <div className="driver-facts"><span className="driver-chip">Your delivery earning · {money(order.delivery_fee_cents)}</span></div>
-            <button type="button" className="driver-button" disabled={claiming.has(order.id)} onClick={() => void claim(order.id)}>{claiming.has(order.id) ? "Claiming…" : "Claim delivery"}</button>
+            <button type="button" className="driver-button" aria-busy={claiming.has(order.id)} disabled={claiming.has(order.id)} onClick={() => void claim(order.id)}>{claiming.has(order.id) ? "Claiming…" : "Claim delivery"}</button>
           </article>) : <div className="driver-card driver-empty">
             <span className="driver-empty-icon" aria-hidden="true"><BikeIcon /></span>
             <h3>All caught up</h3>
@@ -273,8 +271,8 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
         {!order.demoDeliveryPin && order.dropoff.contact_phone_e164 && <a className="driver-circle-link" href={`tel:${order.dropoff.contact_phone_e164}`} aria-label="Call customer"><PhoneIcon /></a>}</div>
     </section>}
     {order.status === "preparing" && <p className="driver-sub driver-preparing">The vendor is preparing the order. The pickup code appears when it is ready.</p>}
-    {order.status === "ready" && <button type="button" className="driver-button driver-button-green driver-action-button" disabled={busy} onClick={() => void act("picked_up")}>{busy ? "Updating…" : "Picked up"}</button>}
-    {order.status === "picked_up" && <button type="button" className="driver-button driver-button-green driver-action-button" disabled={busy} onClick={() => void act("on_the_way")}>{busy ? "Updating…" : "On my way"}</button>}
+    {order.status === "ready" && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("picked_up")}>{busy ? "Updating…" : "Picked up"}</button>}
+    {order.status === "picked_up" && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("on_the_way")}>{busy ? "Updating…" : "On my way"}</button>}
     {order.status === "out_for_delivery" && <button type="button" className="driver-button driver-action-button" onClick={() => setKeypadOpen(true)}>Delivered · enter customer code</button>}
     <Link className="driver-order-help" href={`/driver/help/new?orderId=${order.id}`}>Report a problem</Link>
     {error && <p role="alert" className="driver-notice driver-notice-error">{error}</p>}
@@ -299,7 +297,7 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
           />)}
         </div>
         {error && <p role="alert" className="driver-code-error">{error}</p>}
-        <button type="button" className="driver-button driver-button-green driver-action-button" disabled={busy || pinDigits.some((digit) => !digit)} onClick={() => void act("delivered")}>{busy ? "Confirming…" : "Confirm delivery"}</button>
+        <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy || pinDigits.some((digit) => !digit)} onClick={() => void act("delivered")}>{busy ? "Confirming…" : "Confirm delivery"}</button>
         <button type="button" className="driver-button driver-button-light driver-action-button" onClick={() => { setKeypadOpen(false); setPinDigits(["", "", "", "", "", ""]); setError(""); }}>Cancel</button>
       </section>
     </div>}

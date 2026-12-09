@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { LocationPermissionSettings } from "@/components/permissions/app-permissions";
+import { PushSubscribe } from "@/components/customer/push-subscribe";
 
 const settings = [
   ["Business profile", "/vendor/settings/profile"],
@@ -9,5 +11,5 @@ const settings = [
 ];
 
 export default function VendorSettingsPage() {
-  return <main className="vendor-page vendor-settings-index mx-auto max-w-xl px-4 py-6 pb-32"><Link href="/vendor" className="font-bold text-[var(--primary-700)]">← Vendor home</Link><p className="vendor-page-kicker">Shop details</p><h1 className="my-2 text-3xl font-black">Settings</h1><p className="vendor-page-intro">Set up the details customers see and how you want to receive and prepare orders.</p><div className="vendor-settings-links space-y-3">{settings.map(([label, href]) => <Link className="vendor-settings-link card flex items-center justify-between p-4 font-semibold" key={href} href={href}>{label}<span aria-hidden>›</span></Link>)}</div></main>;
+  return <main className="vendor-page vendor-settings-index mx-auto max-w-xl px-4 py-6 pb-32"><Link href="/vendor" className="font-bold text-[var(--primary-700)]">← Vendor home</Link><p className="vendor-page-kicker">Shop details</p><h1 className="my-2 text-3xl font-black">Settings</h1><p className="vendor-page-intro">Set up the details customers see and how you want to receive and prepare orders.</p><div className="vendor-settings-links space-y-3">{settings.map(([label, href]) => <Link className="vendor-settings-link card flex items-center justify-between p-4 font-semibold" key={href} href={href}>{label}<span aria-hidden>›</span></Link>)}</div><h2 className="mt-8 text-xl font-black">App permissions</h2><div className="mt-3 space-y-3"><LocationPermissionSettings app="vendor" /><PushSubscribe app="vendor" /></div></main>;
 }

@@ -18,14 +18,15 @@ const ACTIVE = new Set(["pending_payment", "awaiting_vendor", "preparing", "read
 
 function statusLine(order: ActiveOrder) {
   if (order.status === "pending_payment") return "Finish your payment";
-  if (order.status === "awaiting_vendor") return `Waiting for ${order.vendors?.business_name ?? "the vendor"} to accept`;
+  if (order.status === "awaiting_vendor") return `Waiting for ${order.vendors?.business_name ?? "the shop"} to accept`;
   if (order.status === "preparing" && order.ready_eta) {
     const minutes = Math.max(1, Math.round((new Date(order.ready_eta).getTime() - Date.now()) / 60_000));
     return `Preparing · ready in about ${minutes} min`;
   }
   if (order.status === "preparing") return "Preparing your order";
-  if (order.status === "ready") return order.fulfilment === "collection" ? "Ready for collection" : "Ready · rider is collecting";
-  if (order.status === "picked_up" || order.status === "out_for_delivery") return "On the way to you";
+  if (order.status === "ready") return order.fulfilment === "collection" ? "Ready for collection" : "Waiting for a driver to collect";
+  if (order.status === "picked_up") return "Driver picked up your order";
+  if (order.status === "out_for_delivery") return "Driver is on the way";
   return "Order update";
 }
 
@@ -43,7 +44,7 @@ export function ActiveOrderBar() {
       console.error("Could not refresh active orders.", error);
     }
   }, []);
-  useRealtimeRefresh({ channelName: "customer-active-orders", table: "orders", onChange: reload });
+  useRealtimeRefresh({ channelName: "customer-active-orders", table: "orders", onChange: reload, pollIntervalMs: 5000 });
 
   useEffect(() => {
     setPaymentReturn(path === "/orders" && new URLSearchParams(window.location.search).has("paid"));
@@ -52,11 +53,9 @@ export function ActiveOrderBar() {
   useEffect(() => {
     void reload();
     const authRetry = window.setTimeout(() => void reload(), 1500);
-    const timer = window.setInterval(() => void reload(), 60_000);
     window.addEventListener("focus", reload);
     return () => {
       window.clearTimeout(authRetry);
-      window.clearInterval(timer);
       window.removeEventListener("focus", reload);
     };
   }, [reload]);

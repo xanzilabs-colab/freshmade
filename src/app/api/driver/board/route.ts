@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { notifyOrderEvent } from "@/lib/notify";
 
 const Claim = z.object({ orderId: z.string().uuid() });
 const DEMO_DROPOFF = {
@@ -91,6 +92,7 @@ export async function POST(request: Request) {
       }, { onConflict: "driver_id,order_id", ignoreDuplicates: true });
       if (walletError) throw walletError;
     }
+    if (!isDemo) await notifyOrderEvent(orderId, "driver_claimed");
     return Response.json({ order });
   } catch (error) { return toResponse(error); }
 }

@@ -7,6 +7,8 @@ import { useDriverPortal } from "@/components/driver/driver-shell";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { GoogleIdentitySettings } from "@/components/auth/google-identity-settings";
 import { clearClientReadCache } from "@/lib/client-read-cache";
+import { LocationPermissionSettings } from "@/components/permissions/app-permissions";
+import { PushSubscribe } from "@/components/customer/push-subscribe";
 
 const vehicleLabels: Record<string, string> = { bike: "Bicycle", car: "Car" };
 
@@ -69,8 +71,13 @@ export default function DriverAccountPage() {
       </section>
 
       <GoogleIdentitySettings app="driver" />
+      <section className="driver-section driver-account-section" aria-labelledby="driver-account-permissions-heading">
+        <div className="driver-section-heading"><h2 id="driver-account-permissions-heading">App permissions</h2></div>
+        <LocationPermissionSettings app="driver" />
+        <PushSubscribe app="driver" />
+      </section>
       {message && <p className="driver-account-message" role="alert">{message}</p>}
-      <button className="driver-account-signout" type="button" disabled={signingOut} onClick={() => void signOut()}>
+      <button className="driver-account-signout" type="button" aria-busy={signingOut} disabled={signingOut} onClick={() => void signOut()}>
         <AccountMenuIcon name="signout" />{signingOut ? "Signing out…" : "Sign out"}
       </button>
     </div>

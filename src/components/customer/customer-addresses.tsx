@@ -333,6 +333,7 @@ export function CustomerAddresses() {
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [searching, setSearching] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [locationBusy, setLocationBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -397,9 +398,16 @@ export function CustomerAddresses() {
       setError("Location is not available in this browser.");
       return;
     }
+    setLocationBusy(true);
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => setPoint({ lat: coords.latitude, lng: coords.longitude }),
-      () => setError("Could not read your location. Allow location access and try again."),
+      ({ coords }) => {
+        setPoint({ lat: coords.latitude, lng: coords.longitude });
+        setLocationBusy(false);
+      },
+      () => {
+        setError("Could not read your location. Allow location access and try again.");
+        setLocationBusy(false);
+      },
       { enableHighAccuracy: true, timeout: 15_000 },
     );
   }
@@ -558,8 +566,8 @@ export function CustomerAddresses() {
           {address.landmark && <p className="cm-address-text">{address.landmark}</p>}
           {address.note && <p className="cm-address-note">Driver note: {address.note}</p>}
           <div className="cm-address-card-actions">
-            {!address.is_default && <button className="cm-button cm-button--secondary" type="button" disabled={busy} onClick={() => void setDefault(address)}>Set as default</button>}
-            <button className="cm-button cm-button--secondary" type="button" disabled={busy} onClick={() => void remove(address.id)}>Remove</button>
+            {!address.is_default && <button className="cm-button cm-button--secondary" type="button" aria-busy={busy} disabled={busy} onClick={() => void setDefault(address)}>Set as default</button>}
+            <button className="cm-button cm-button--secondary" type="button" aria-busy={busy} disabled={busy} onClick={() => void remove(address.id)}>Remove</button>
           </div>
         </article>)}
       {error && !formOpen && <p className="cm-form-error" role="alert">{error}</p>}
@@ -573,20 +581,20 @@ export function CustomerAddresses() {
           <label className="cm-form-field">Address label<input className="cm-input" required maxLength={40} value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Home, work..." /></label>
           <label className="cm-form-field">Street / area or landmark<input className="cm-input" required minLength={2} maxLength={200} value={landmark} onChange={(event) => { setLandmark(event.target.value); setPoint(null); setSuggestions([]); }} placeholder="Street, township, nearby landmark" autoComplete="street-address" /></label>
           <p className="cm-address-search-consent">Searching shares this text with Photon (Komoot), which uses OpenStreetMap data.</p>
-          <button className="cm-button cm-button--secondary cm-button--small cm-address-search" type="button" disabled={searching} onClick={() => void searchAddress()}>{searching ? "Searching..." : "Search address"}</button>
+          <button className="cm-button cm-button--secondary cm-button--small cm-address-search" type="button" aria-busy={searching} disabled={searching} onClick={() => void searchAddress()}>{searching ? "Searching..." : "Search address"}</button>
           {suggestions.length > 0 && <div className="cm-address-suggestions" aria-label="Address search results">
             {suggestions.map((suggestion, index) => <button key={`${suggestion.lat}-${suggestion.lng}-${index}`} type="button" onClick={() => { setLandmark(suggestion.label); setPoint({ lat: suggestion.lat, lng: suggestion.lng }); setSuggestions([]); setError(""); }}><AddressLocationIcon /><span>{suggestion.label}</span></button>)}
           </div>}
           <label className="cm-form-field">Delivery note <span>Optional</span><textarea className="cm-input" maxLength={500} rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Gate, directions, or other delivery details" /></label>
           <div className="cm-address-location">
             <div><strong>Map location</strong><p>{point ? "Coordinates saved for delivery distance." : "Required to calculate delivery distance."}</p></div>
-            <button className="cm-button cm-button--secondary cm-button--small" type="button" onClick={locate}>Use my location</button>
+            <button className="cm-button cm-button--secondary cm-button--small" type="button" aria-busy={locationBusy} disabled={locationBusy} onClick={locate}>{locationBusy ? "Getting location..." : "Use my location"}</button>
           </div>
           {point && <p className="cm-address-coordinates">Location captured: {point.lat.toFixed(5)}, {point.lng.toFixed(5)}</p>}
           {error && <p className="cm-form-error" role="alert">{error}</p>}
           {message && <p className="cm-form-success" role="status">{message}</p>}
           <div className="cm-address-actions">
-            <button className="cm-button" type="submit" disabled={busy || !point}>{busy ? "Saving..." : editingAddress ? "Save changes" : "Save address"}</button>
+            <button className="cm-button" type="submit" aria-busy={busy} disabled={busy || !point}>{busy ? "Saving..." : editingAddress ? "Save changes" : "Save address"}</button>
             {editingAddress && <button className="cm-button cm-button--secondary" type="button" onClick={resetForm}>Cancel</button>}
           </div>
         </form>

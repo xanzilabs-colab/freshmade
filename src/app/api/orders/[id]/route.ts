@@ -8,13 +8,14 @@ const Action = z.object({ action: z.literal("cancel") });
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireCustomer();
-    if (user.is_anonymous) throw new HttpError(404, "Sign in to view your saved orders.");
+    if (user.is_anonymous) throw new HttpError(401, "This browser is using a guest session. Sign in with the account that owns this order.");
     const { id } = await params;
     const admin = supabaseAdmin();
     const { data: order, error } = await admin.from("orders")
       .select("id,number,status,fulfilment,total_cents,subtotal_cents,discount_cents,delivery_fee_cents,delivery_landmark,delivery_note,contact_name,created_at,ready_eta,ready_at,driver_id,cancel_reason,vendor_id,group_id,vendors(business_name,slug),order_items(product_id,name_snapshot,quantity,unit_price_cents,line_total_cents,options_snapshot)")
-      .eq("id", id).eq("customer_id", user.id).single();
-    if (error || !order) throw new HttpError(404, "Order not found.");
+      .eq("id", id).eq("customer_id", user.id).maybeSingle();
+    if (error) throw error;
+    if (!order) throw new HttpError(404, "This order is not linked to the account currently signed in.");
     const { data: group } = await admin.from("checkout_groups").select("service_fee_cents,contact_phone_e164,public_code,payment_method,payment_status").eq("id", order.group_id).eq("customer_id", user.id).single();
     const codeVisible = ["ready", "picked_up", "out_for_delivery", "delivered", "collected"].includes(order.status);
     const [{ data: pin }, { data: location }] = codeVisible ? await Promise.all([

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AppPermissionPrompt } from "@/components/permissions/app-permissions";
 
 const I = (d: string) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
@@ -87,6 +88,7 @@ export function VendorNavigation() {
           </div>
         </button>
       )}
+      {!pathname.startsWith("/vendor/login") && !pathname.startsWith("/vendor/google-signup") && !pathname.startsWith("/vendor/claim/") && <AppPermissionPrompt app="vendor" />}
     </>
   );
 }

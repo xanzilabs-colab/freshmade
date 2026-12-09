@@ -258,10 +258,10 @@ export function CheckoutForm() {
           {!quoteError && !quote && <p className="cm-summary-note">Checking prices, stock and delivery fees…</p>}
           <label className="cm-consent"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and consent to using my details to fulfil this order.</span></label>
           {error && <p role="alert" className="cm-form-error">{error}</p>}
-          <button disabled={busy || !consent} className="cm-button cm-checkout-button cm-checkout-desktop-submit">{busy ? "Placing your order…" : "Place order"} <span aria-hidden>→</span></button>
+          <button aria-busy={busy} disabled={busy || !consent} className="cm-button cm-checkout-button cm-checkout-desktop-submit">{busy ? "Placing your order…" : "Place order"} <span aria-hidden>→</span></button>
         </aside>
       </div>
-      <div className="cm-checkout-mobile-bar"><button type="submit" className="cm-button" disabled={busy || !consent}><span>{busy ? "Placing order…" : "Place order"}</span><strong>{quote ? zar(quote.totalCents) : "Price at checkout"}</strong></button></div>
+      <div className="cm-checkout-mobile-bar"><button type="submit" className="cm-button" aria-busy={busy} disabled={busy || !consent}><span>{busy ? "Placing order…" : "Place order"}</span><strong>{quote ? zar(quote.totalCents) : "Price at checkout"}</strong></button></div>
     </form>
   );
 }

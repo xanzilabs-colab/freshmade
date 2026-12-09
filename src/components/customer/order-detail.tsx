@@ -10,6 +10,7 @@ import { CustomerHeader, CustomerPageBack } from "./customer-header";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { customerOrderStep, customerOrderStatusLabel, customerOrderSteps } from "@/lib/customer-order-status";
 
 type OrderLine = { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; line_total_cents: number; options_snapshot: OptionSnapshot[] };
 type Order = {
@@ -39,25 +40,6 @@ type Details = {
 };
 type SupportStatus = { eligible: boolean; existingTicket: { id: string; number: number } | null };
 
-const STEPS = ["Order placed", "Being prepared", "On the way", "Delivered"];
-
-function currentStep(order: Order) {
-  if (order.status === "preparing") return 1;
-  if (order.status === "ready") return order.fulfilment === "collection" ? 1 : 2;
-  if (["picked_up", "out_for_delivery"].includes(order.status)) return 2;
-  if (["delivered", "collected"].includes(order.status)) return 3;
-  return 0;
-}
-
-function statusTitle(order: Order) {
-  if (order.status === "cancelled") return "Cancelled";
-  if (order.status === "awaiting_vendor") return "Waiting for the shop";
-  if (order.status === "pending_payment") return "Payment required";
-  if (order.status === "ready" && order.fulfilment === "collection") return "Ready for collection";
-  if (order.status === "collected") return "Collected";
-  return STEPS[currentStep(order)];
-}
-
 export function OrderDetail({ id }: { id: string }) {
   const [data, setData] = useState<Details | null>(null);
   const [supportStatus, setSupportStatus] = useState<SupportStatus | null>(null);
@@ -78,6 +60,7 @@ export function OrderDetail({ id }: { id: string }) {
     filter: `id=eq.${id}`,
     onChange: reload,
     enabled: sessionReady,
+    pollIntervalMs: 5000,
   });
 
   useEffect(() => {
@@ -93,8 +76,6 @@ export function OrderDetail({ id }: { id: string }) {
   useEffect(() => {
     if (!sessionReady) return;
     void reload();
-    const timer = window.setInterval(() => { void reload(); }, 60_000);
-    return () => window.clearInterval(timer);
   }, [reload, sessionReady]);
 
   useEffect(() => {
@@ -152,18 +133,23 @@ export function OrderDetail({ id }: { id: string }) {
     router.push("/cart");
   }
 
-  if (error && !data) return <div className="customer-app cm-order-detail-page"><CustomerHeader /><main className="cm-page"><CustomerPageBack href="/orders" label="Orders" /><p className="cm-form-error" role="alert">{error}</p><p className="cm-settings-note">If this was a guest order from a different browser session, sign in with the account linked to it to recover your order history.</p><Link className="cm-button cm-button--secondary w-full" href="/account/sign-in">Sign in or recover your account</Link></main></div>;
+  if (error && !data) return <div className="customer-app cm-order-detail-page"><CustomerHeader /><main className="cm-page"><CustomerPageBack href="/orders" label="Orders" /><p className="cm-form-error" role="alert">{error}</p><p className="cm-settings-note">If you are already signed in, this order may have been placed in a different guest or Google account. Use the same account that placed the order; order details are private to that account.</p><Link className="cm-button cm-button--secondary w-full" href="/account/sign-in?preserve=guest">Switch or recover account</Link></main></div>;
   if (!data) return <div className="customer-app cm-order-detail-page"><CustomerHeader /><main className="cm-page"><CustomerPageBack href="/orders" label="Orders" /><div className="cm-order-skeleton" /></main></div>;
 
   const order = data.order;
-  const step = currentStep(order);
+  const steps = customerOrderSteps(order.fulfilment);
+  const step = customerOrderStep(order);
+  const statusTitle = customerOrderStatusLabel(order);
   const active = ["pending_payment", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"].includes(order.status);
   const terminal = ["delivered", "collected", "cancelled"].includes(order.status);
+  const showTracking = !["cancelled", "declined", "expired", "refunded", "no_show"].includes(order.status);
   const labels = [
     "We sent your order to the shop.",
     "The shop is preparing your food.",
-    order.fulfilment === "collection" ? "Your order is ready to collect." : "Your rider is heading to you.",
-    order.fulfilment === "collection" ? "Enjoy your meal!" : "Enjoy your meal!",
+    order.fulfilment === "collection" ? "Your order is ready to collect." : "Your order is ready for rider pickup.",
+    "Your rider has picked up your order.",
+    "Your rider is heading to you.",
+    "Your order has been delivered.",
   ];
   const paymentLabel = data.group?.payment_method === "eft" ? "Instant EFT" : data.group?.payment_method === "cash" ? "Cash at the shop" : data.group?.payment_method ?? "Card";
   const subtotal = order.subtotal_cents;
@@ -178,13 +164,13 @@ export function OrderDetail({ id }: { id: string }) {
         <div><h1>{order.vendors?.business_name ?? "Your order"}</h1><small>Order #{order.number} · {new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(order.created_at))}</small></div>
         <strong>{zar(order.total_cents)}</strong>
       </div>
-      <section className={`cm-order-hero ${order.status === "cancelled" ? "is-cancelled" : ""}`}>
-        <p>ORDER #{order.number}</p><h2>{statusTitle(order)}</h2>
+      <section className={`cm-order-hero ${["cancelled", "declined", "expired", "refunded", "no_show"].includes(order.status) ? "is-cancelled" : ""}`}>
+        <p>ORDER #{order.number}</p><h2>{statusTitle}</h2>
         {order.status === "preparing" && order.ready_eta && <span>Ready around {new Intl.DateTimeFormat("en-ZA", { hour: "2-digit", minute: "2-digit" }).format(new Date(order.ready_eta))}</span>}
       </section>
-      {order.status !== "cancelled" && <section className="cm-order-section cm-order-tracking">
-        <div className="cm-order-progress" aria-label={`Order progress: ${statusTitle(order)}`}>{STEPS.map((label, index) => <i key={label} className={index <= step ? "is-done" : ""} />)}</div>
-        <div className="cm-order-timeline">{STEPS.map((label, index) => <div key={label} className={index < step || order.status === "delivered" || order.status === "collected" ? "is-done" : index === step ? "is-current" : ""}>
+      {showTracking && <section className="cm-order-section cm-order-tracking">
+        <div className="cm-order-progress" aria-label={`Order progress: ${statusTitle}`}>{steps.map((label, index) => <i key={label} className={index <= step ? "is-done" : ""} />)}</div>
+        <div className="cm-order-timeline">{steps.map((label, index) => <div key={label} className={index < step || order.status === "delivered" || order.status === "collected" ? "is-done" : index === step ? "is-current" : ""}>
           <i aria-hidden>{index < step || order.status === "delivered" || order.status === "collected" ? "✓" : ""}</i>
           <span>{label}{index === step && active && <small>{labels[index]}</small>}</span>
         </div>)}</div>
@@ -217,7 +203,7 @@ export function OrderDetail({ id }: { id: string }) {
       </section>
       {order.cancel_reason && <p className="cm-cart-warning">{order.cancel_reason}</p>}
       {error && <p className="cm-form-error" role="alert">{error}</p>}
-      {active && ["pending_payment", "awaiting_vendor"].includes(order.status) && <button className="cm-button cm-button--secondary w-full" disabled={busy} onClick={() => void cancel()}>{busy ? "Cancelling…" : "Cancel order"}</button>}
+      {active && ["pending_payment", "awaiting_vendor"].includes(order.status) && <button className="cm-button cm-button--secondary w-full" aria-busy={busy} disabled={busy} onClick={() => void cancel()}>{busy ? "Cancelling…" : "Cancel order"}</button>}
       {terminal && order.status !== "cancelled" && <button className="cm-button w-full cm-order-reorder" onClick={reorder}>Reorder</button>}
       {supportStatus?.eligible && <Link className="cm-button cm-button--secondary w-full cm-order-help" href={supportStatus.existingTicket ? `/account/help/${supportStatus.existingTicket.id}` : `/orders/${id}/help`}>
         {supportStatus.existingTicket ? `View your request (T-${supportStatus.existingTicket.number})` : "Help with this order"}

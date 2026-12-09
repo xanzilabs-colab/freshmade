@@ -9,6 +9,7 @@ import { CustomerHeader } from "./customer-header";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { customerOrderStep, customerOrderStatusLabel, customerOrderSteps } from "@/lib/customer-order-status";
 
 type Order = {
   id: string;
@@ -22,25 +23,6 @@ type Order = {
   vendors?: { business_name: string; slug: string } | null;
   order_items: { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; options_snapshot: OptionSnapshot[] }[];
 };
-
-const STEPS = ["Order placed", "Being prepared", "On the way", "Delivered"];
-
-function stepFor(order: Order) {
-  if (order.status === "preparing") return 1;
-  if (order.status === "ready") return order.fulfilment === "collection" ? 1 : 2;
-  if (["picked_up", "out_for_delivery"].includes(order.status)) return 2;
-  if (["delivered", "collected"].includes(order.status)) return 3;
-  return 0;
-}
-
-function statusLabel(order: Order) {
-  if (order.status === "awaiting_vendor") return "Waiting for the shop to accept";
-  if (order.status === "pending_payment") return "Payment required";
-  if (order.status === "ready" && order.fulfilment === "collection") return "Ready for collection";
-  if (order.status === "collected") return "Collected";
-  if (order.status === "cancelled") return "Cancelled";
-  return STEPS[stepFor(order)];
-}
 
 function orderDate(value: string) {
   return new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
@@ -84,13 +66,11 @@ export function OrdersList() {
     return () => { active = false; };
   }, []);
 
-  useRealtimeRefresh({ channelName: "customer-orders-list", table: "orders", onChange: reload, enabled: sessionReady });
+  useRealtimeRefresh({ channelName: "customer-orders-list", table: "orders", onChange: reload, enabled: sessionReady, pollIntervalMs: 5000 });
 
   useEffect(() => {
     if (!sessionReady) return;
     void reload();
-    const timer = window.setInterval(() => void reload(), 60_000);
-    return () => window.clearInterval(timer);
   }, [reload, sessionReady]);
 
   function reorder(order: Order) {
@@ -128,7 +108,8 @@ export function OrdersList() {
       </section> : error ? <section className="cm-empty-state" role="alert"><h2>We couldn’t load your orders</h2><p>{error}</p><button className="cm-button" type="button" onClick={() => window.location.reload()}>Try again</button></section>
         : !loaded ? <div className="cm-order-skeleton" aria-label="Loading orders" /> : orders.length ? <div className="cm-orders-list">
         {orders.map((order) => {
-          const currentStep = stepFor(order);
+          const currentStep = customerOrderStep(order);
+          const steps = customerOrderSteps(order.fulfilment);
           const items = order.order_items.map((item) => `${item.quantity} × ${item.name_snapshot}${optionSummary(item.options_snapshot ?? []) ? ` (${optionSummary(item.options_snapshot ?? [])})` : ""}`).join(", ");
           return <article key={order.id} className="cm-order-card">
             <Link href={`/orders/${order.id}`} className="cm-order-main">
@@ -137,10 +118,10 @@ export function OrdersList() {
                 <span className="cm-order-card-total">{zar(order.total_cents)} <span aria-hidden>›</span></span>
               </span>
               <p className="cm-order-items">{items || "Order details"}</p>
-              {order.status !== "cancelled" && <span className="cm-order-progress" aria-label={`Order progress: ${statusLabel(order)}`}>
-                {STEPS.map((step, index) => <i key={step} className={index <= currentStep ? "is-done" : ""} />)}
+              {!["cancelled", "declined", "expired", "refunded", "no_show"].includes(order.status) && <span className="cm-order-progress" aria-label={`Order progress: ${customerOrderStatusLabel(order)}`}>
+                {steps.map((step, index) => <i key={step} className={index <= currentStep ? "is-done" : ""} />)}
               </span>}
-              <span className={`cm-order-status ${order.status === "cancelled" ? "is-cancelled" : ""}`}>{statusLabel(order)}
+              <span className={`cm-order-status ${["cancelled", "declined", "expired", "refunded", "no_show"].includes(order.status) ? "is-cancelled" : ""}`}>{customerOrderStatusLabel(order)}
                 {order.status === "preparing" && order.ready_eta && <small> · Ready around {new Intl.DateTimeFormat("en-ZA", { hour: "2-digit", minute: "2-digit" }).format(new Date(order.ready_eta))}</small>}
               </span>
             </Link>

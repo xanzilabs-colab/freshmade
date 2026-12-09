@@ -57,7 +57,7 @@ export function AccountProfile() {
         </>}
         {error && <p className="cm-form-error" role="alert">{error}</p>}
         {message && <p className="cm-form-success" role="status">{message}</p>}
-        <button className="cm-button" disabled={busy}>{busy ? "Saving..." : "Save profile"}</button>
+        <button className="cm-button" aria-busy={busy} disabled={busy}>{busy ? "Saving..." : "Save profile"}</button>
         <Link className="cm-settings-inline text-center" href="/account/sign-in">Sign in or recover your account</Link>
       </form>
     </main>

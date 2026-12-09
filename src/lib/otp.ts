@@ -5,6 +5,7 @@ import { normalizePhone } from "./phone";
 import { supabaseAdmin } from "./supabase/admin";
 import { supabaseServer } from "./supabase/server";
 import { sendWa } from "./wa/send";
+import { requireWhatsAppAuth } from "./whatsapp-auth";
 
 type Purpose = "vendor" | "customer";
 type CodePurpose = Purpose | "vendor_signup" | "driver_signup";
@@ -15,6 +16,7 @@ const hash = (phone: string, code: string) => {
 };
 
 async function createCode(phone: string, purpose: CodePurpose) {
+  requireWhatsAppAuth();
   const admin = supabaseAdmin();
   const since = new Date(Date.now() - 15 * 60_000).toISOString();
   const { count, error: countError } = await admin.from("login_codes").select("id", { count: "exact", head: true })
@@ -44,6 +46,7 @@ async function createCode(phone: string, purpose: CodePurpose) {
 }
 
 export async function sendLoginCode(inputPhone: string, purpose: Purpose) {
+  requireWhatsAppAuth();
   const phone = normalizePhone(inputPhone);
   if (!phone) throw new HttpError(400, "Enter a valid South African number.");
   const admin = supabaseAdmin();
@@ -58,6 +61,7 @@ export async function sendLoginCode(inputPhone: string, purpose: Purpose) {
 }
 
 export async function sendCustomerPhoneLinkCode(inputPhone: string, userId: string) {
+  requireWhatsAppAuth();
   const phone = normalizePhone(inputPhone);
   if (!phone) throw new HttpError(400, "Enter a valid South African number.");
   const admin = supabaseAdmin();
@@ -71,6 +75,7 @@ export async function sendCustomerPhoneLinkCode(inputPhone: string, userId: stri
 }
 
 export async function sendVendorSignupCode(inputPhone: string) {
+  requireWhatsAppAuth();
   const phone = normalizePhone(inputPhone);
   if (!phone) throw new HttpError(400, "Enter a valid South African number.");
   await createCode(phone, "vendor_signup");
@@ -78,6 +83,7 @@ export async function sendVendorSignupCode(inputPhone: string) {
 }
 
 export async function sendDriverSignupCode(inputPhone: string) {
+  requireWhatsAppAuth();
   const phone = normalizePhone(inputPhone);
   if (!phone) throw new HttpError(400, "Enter a valid South African number.");
   await createCode(phone, "driver_signup");
