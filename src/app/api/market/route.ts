@@ -2,6 +2,7 @@ import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { getActiveVendorPromotions, promotionValueLabel } from "@/lib/vendor-promotions";
+import { oneRelation } from "@/lib/supabase/relations";
 
 export const dynamic = "force-dynamic";
 
@@ -10,10 +11,10 @@ export async function GET() {
   const admin = supabaseAdmin();
   const demoEnabled = demoVendorsEnabled();
   const { data: categories, error: categoryError } = await admin.from("categories")
-    .select("slug,name,emoji").eq("is_active", true).order("sort_order");
+    .select("id,slug,name,emoji").eq("is_active", true).order("sort_order");
   if (categoryError) return Response.json({ error: "Could not load food categories." }, { status: 500 });
   let query = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,categories(name,emoji),products(id,name,description,price_cents,is_available,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,category_id,categories(id,name,emoji),products(id,name,description,price_cents,is_available,deleted_at,product_images(path,sort_order))")
     .eq("status", "active")
     .is("products.deleted_at", null)
     .order("sort_order", { referencedTable: "products", ascending: true })
@@ -30,10 +31,15 @@ export async function GET() {
     (vendor.products as { id: string; deleted_at: string | null }[] | null) ?? []
   ).filter((product) => !product.deleted_at).map((product) => product.id));
   const popularity = new Map<string, number>();
+  let popularItemsAvailable = true;
   if (productIds.length) {
     const { data: popularProducts, error: popularityError } = await admin.rpc("market_popular_products", { p_product_ids: productIds });
-    if (popularityError) return Response.json({ error: "Could not load popular menu items." }, { status: 500 });
-    for (const product of popularProducts ?? []) popularity.set(product.product_id, Number(product.order_count));
+    if (popularityError) {
+      popularItemsAvailable = false;
+      console.error("Could not load marketplace popularity; continuing with the menu.", popularityError);
+    } else {
+      for (const product of popularProducts ?? []) popularity.set(product.product_id, Number(product.order_count));
+    }
   }
   let promotions;
   try {
@@ -58,7 +64,7 @@ export async function GET() {
       ...vendor,
       logo: catalogImageUrl(logoPath, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
       cover: catalogImageUrl(coverPath, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
-      category: vendor.categories,
+      category: oneRelation(vendor.categories),
       promotionLabel: promotion?.name ?? null,
       products: ((vendor.products as { id: string; name: string; description: string | null; price_cents: number; is_available: boolean; deleted_at: string | null; product_images?: { path: string; sort_order: number }[] }[] | null) ?? []).filter((product) => !product.deleted_at).map((product) => ({
         id: product.id,
@@ -85,7 +91,11 @@ export async function GET() {
       image: product?.image ?? vendor.cover,
     };
   }).filter((promotion) => promotion !== null);
-  return Response.json({ vendors, categories: categories ?? [], promotions: marketPromotions }, {
+  const vendorsWithMenuItems = new Set(visibleRows
+    .filter((vendor) => Array.isArray(vendor.products) && vendor.products.some((product) => !product.deleted_at))
+    .map((vendor) => vendor.category_id));
+  const categoriesWithItems = (categories ?? []).filter((category) => vendorsWithMenuItems.has(category.id));
+  return Response.json({ vendors, categories: categoriesWithItems, promotions: marketPromotions, popularItemsAvailable }, {
     headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=120" },
   });
 }

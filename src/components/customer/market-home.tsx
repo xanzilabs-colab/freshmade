@@ -66,6 +66,7 @@ type SearchItem = { product: Product; vendor: Vendor };
 
 function SearchSheet({
   categories,
+  popularItemsAvailable,
   selectedCategory,
   onSelectCategory,
   items,
@@ -75,6 +76,7 @@ function SearchSheet({
   closing,
 }: {
   categories: Category[];
+  popularItemsAvailable: boolean;
   selectedCategory: string;
   onSelectCategory: (category: string) => void;
   items: SearchItem[];
@@ -105,7 +107,7 @@ function SearchSheet({
       </section>
       <section className="cm-search-popular">
         <div className="cm-search-heading">
-          <div><h2>{query ? "Search results" : "Popular right now"}</h2><p>{query ? "Matching dishes from local menus" : "Most ordered in the last 30 days"}</p></div>
+          <div><h2>{query ? "Search results" : popularItemsAvailable ? "Popular right now" : "Menu items"}</h2><p>{query ? "Matching dishes from local menus" : popularItemsAvailable ? "Top sellers from completed orders" : "Popularity data could not load; showing menu items."}</p></div>
           <span>{items.length}</span>
         </div>
         {items.length ? <div className="cm-search-results">
@@ -118,19 +120,19 @@ function SearchSheet({
                 <strong>{product.name}</strong>
                 <span className="cm-search-product-description">{product.description || vendor.business_name}</span>
                 <small>{vendor.business_name} · {vendor.category?.name ?? "Local favourite"}</small>
-                {product.order_count > 0 && <small className="cm-search-product-popularity">{product.order_count} ordered this month</small>}
+                {product.order_count > 0 && <small className="cm-search-product-popularity">{product.order_count} sold</small>}
               </span>
               <span className="cm-search-product-price">{zar(product.price_cents)}</span>
             </Link>
           ))}
-        </div> : <div className="cm-search-empty"><CategoryIcon name="All" className="h-7 w-7" /><p>No matching menu items. Try another search or category.</p></div>}
+        </div> : <div className="cm-search-empty"><CategoryIcon name="All" className="h-7 w-7" /><p>{query ? "No matching menu items. Try another search or category." : "No completed menu sales to rank yet."}</p></div>}
       </section>
     </div>
   </section>;
 }
 
 export function MarketHome() {
-  const cachedMarket = peekCachedJson<{ vendors?: Vendor[]; categories?: Category[]; promotions?: MarketPromotion[] }>("/api/market", MARKET_CACHE_POLICY);
+  const cachedMarket = peekCachedJson<{ vendors?: Vendor[]; categories?: Category[]; promotions?: MarketPromotion[]; popularItemsAvailable?: boolean }>("/api/market", MARKET_CACHE_POLICY);
   const [vendors, setVendors] = useState<Vendor[]>(cachedMarket?.vendors ?? []);
   const [categories, setCategories] = useState<Category[]>(cachedMarket?.categories ?? []);
   const [promotions, setPromotions] = useState<MarketPromotion[]>(cachedMarket?.promotions ?? []);
@@ -141,9 +143,10 @@ export function MarketHome() {
   const [loading, setLoading] = useState(!cachedMarket);
   const [loadError, setLoadError] = useState("");
   const [reloadCount, setReloadCount] = useState(0);
+  const [popularItemsAvailable, setPopularItemsAvailable] = useState(cachedMarket?.popularItemsAvailable ?? false);
   const [searchSheet, setSearchSheet] = useState<"closed" | "open" | "closing">("closed");
   const [categoriesSticky, setCategoriesSticky] = useState(false);
-  const categoriesRef = useRef<HTMLElement | null>(null);
+  const categoriesRef = useRef<HTMLDivElement | null>(null);
   const closeTimer = useRef<number | null>(null);
 
   const openSearch = useCallback(() => {
@@ -217,18 +220,20 @@ export function MarketHome() {
           const errorBody = await result.json().catch(() => null) as { error?: string } | null;
           throw new Error(errorBody?.error ?? "Could not load local shops.");
         }
-        const body = await result.json() as { vendors: Vendor[]; categories?: Category[]; area?: string; promotions?: MarketPromotion[] };
+        const body = await result.json() as { vendors: Vendor[]; categories?: Category[]; area?: string; promotions?: MarketPromotion[]; popularItemsAvailable?: boolean };
         if (active) {
           setLoadError("");
           setVendors(body.vendors);
           setCategories(body.categories ?? []);
           setPromotions(body.promotions ?? []);
+          setPopularItemsAvailable(body.popularItemsAvailable ?? true);
           setArea(savedLabel ?? body.area ?? (lat !== undefined && lng !== undefined ? "Near you" : "Lebowakgomo"));
         }
       } catch (reason) {
         if (active) {
           setVendors([]);
           setPromotions([]);
+          setPopularItemsAvailable(false);
           setLoadError(reason instanceof Error ? reason.message : "Could not load local shops. Check your connection and try again.");
         }
       } finally {
@@ -262,17 +267,17 @@ export function MarketHome() {
     return matchesCategory && matchesOffer && text.includes(query.trim().toLowerCase());
   }), [category, filter, query, vendors]);
 
-  const browseCategories = useMemo(() => categories.filter((item) => vendors.some((vendor) => (
-    vendor.category?.name === item.name && vendor.products.length > 0
-  ))), [categories, vendors]);
+  const browseCategories = categories;
   const searchItems = useMemo(() => vendors.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
     .filter(({ product, vendor }) => {
       const matchesCategory = category === "All" || vendor.category?.name === category;
       const searchText = `${product.name} ${product.description ?? ""} ${vendor.business_name} ${vendor.description ?? ""} ${vendor.category?.name ?? ""}`.toLowerCase();
-      return matchesCategory && searchText.includes(query.trim().toLowerCase());
+      return matchesCategory
+        && (query.trim() !== "" || !popularItemsAvailable || product.order_count > 0)
+        && searchText.includes(query.trim().toLowerCase());
     })
-    .sort((a, b) => b.product.order_count - a.product.order_count || a.product.name.localeCompare(b.product.name))
-    .slice(0, 40), [category, query, vendors]);
+    .sort((a, b) => (b.product.order_count ?? 0) - (a.product.order_count ?? 0) || a.product.name.localeCompare(b.product.name))
+    .slice(0, 40), [category, popularItemsAvailable, query, vendors]);
   const dishes = useMemo(() => visible.flatMap((vendor) => vendor.products.slice(0, 3).map((product) => ({ product, vendor }))), [visible]);
 
   return <div className="customer-app cm-home">
@@ -284,13 +289,15 @@ export function MarketHome() {
         </div>
       </section>
 
-      <nav ref={categoriesRef} className={`cm-categories ${categoriesSticky ? "is-sticky" : ""}`} aria-label="Food categories">
-        {[{ slug: "All", name: "All" }, ...browseCategories].map((item) => (
-          <button key={item.slug} type="button" className={`cm-category ${category === item.name ? "is-active" : ""}`} aria-pressed={category === item.name} onClick={() => setCategory(item.name)}>
-            <span className="cm-category-icon"><CategoryIcon name={item.name} /></span><span>{categoryLabel(item.name)}</span>
-          </button>
-        ))}
-      </nav>
+      <div ref={categoriesRef} className={`cm-category-sticky ${categoriesSticky ? "is-sticky" : ""}`}>
+        <nav className="cm-categories" aria-label="Food categories">
+          {[{ slug: "All", name: "All" }, ...browseCategories].map((item) => (
+            <button key={item.slug} type="button" className={`cm-category ${category === item.name ? "is-active" : ""}`} aria-pressed={category === item.name} onClick={() => setCategory(item.name)}>
+              <span className="cm-category-icon"><CategoryIcon name={item.name} /></span><span>{categoryLabel(item.name)}</span>
+            </button>
+          ))}
+        </nav>
+      </div>
 
       <PromotionBanners promotions={promotions} />
 
@@ -333,6 +340,7 @@ export function MarketHome() {
     </main>
     {searchSheet !== "closed" && <SearchSheet
       categories={browseCategories}
+      popularItemsAvailable={popularItemsAvailable}
       selectedCategory={category}
       onSelectCategory={setCategory}
       items={searchItems}
