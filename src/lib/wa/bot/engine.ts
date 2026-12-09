@@ -300,7 +300,10 @@ async function handleOrderButton(input: WaIn, reply: Reply, vendor: { id: string
   const summary = `Order #${order.number}\n${itemLines}\nTotal: R${(order.total_cents / 100).toFixed(2)}`;
   if (action === "open") {
     if (order.status === "awaiting_vendor") {
-      return reply({ type: "text", body: `${summary}\n\nWaiting for your response. Reply ACCEPT ${order.number} to start preparing, or DECLINE ${order.number} if you cannot fulfil it.${hint}` });
+      return reply(buttons(`${summary}\n\nWould you like to accept this order?`, [
+        { id: `ord:acc:${order.id}`, title: "Accept" },
+        { id: `ord:dec:${order.id}`, title: "Decline" },
+      ]));
     }
     if (order.status === "preparing") {
       return reply(buttons(`${summary}\n\nMark it ready when preparation is complete.`, [
