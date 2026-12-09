@@ -32,17 +32,25 @@ export function ProductList({ products, isOpen }: { products: Product[]; isOpen:
 
   /* Highlight the menu tab for the section currently under the header (same as the HTML design). */
   useEffect(() => {
-    const onScroll = () => {
+    let frame = 0;
+    const updateActive = () => {
+      frame = 0;
       let current = 0;
       for (let index = 0; index < groupCount; index += 1) {
         const section = document.getElementById(`menu-section-${index}`);
         if (section && section.getBoundingClientRect().top <= 150) current = index;
       }
-      setActive(current);
+      setActive((previous) => previous === current ? previous : current);
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(updateActive);
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   }, [groupCount]);
 
   return <div className="cm-menu">
@@ -84,7 +92,7 @@ export function ProductList({ products, isOpen }: { products: Product[]; isOpen:
             {product.image
               ? <div className="cm-product-media">
                 <button type="button" className="cm-product-image" onClick={() => cart.openOptions(product.id)} aria-label={`Choose options for ${product.name}`}>
-                  <Image src={product.image} alt="" fill sizes="112px" unoptimized />
+                  <Image src={product.image} alt="" fill sizes="112px" unoptimized loading="lazy" decoding="async" />
                 </button>
                 <button type="button" className="cm-add-button" disabled={addDisabled} aria-label={`Choose options for ${product.name}`} onClick={() => cart.openOptions(product.id)}>+</button>
               </div>

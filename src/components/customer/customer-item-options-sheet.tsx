@@ -195,7 +195,7 @@ export function CustomerItemOptionsSheet({
                   }}
                 >
                   {galleryImages.map((image, index) => <div className="cm-item-sheet-image" key={`${image}-${index}`} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${galleryImages.length}`}>
-                    <Image src={image} alt={`${details.product.name} photo ${index + 1}`} fill sizes="(max-width: 720px) 100vw, 560px" unoptimized />
+                    <Image src={image} alt={`${details.product.name} photo ${index + 1}`} fill sizes="(max-width: 720px) 100vw, 560px" unoptimized loading="lazy" decoding="async" />
                   </div>)}
                 </div>
                 {galleryImages.length > 1 && <>

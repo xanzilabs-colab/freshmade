@@ -81,7 +81,7 @@ export function MenuList() {
         <div className="space-y-3">{group.products.map((product) => <article key={product.id} className="vendor-menu-item card">
           <Link className="vendor-menu-product" href={`/vendor/menu/${product.id}`}>
             {product.product_images[0]?.url
-              ? <Image className="h-16 w-16 rounded-xl object-cover" src={product.product_images[0].url} alt="" width={64} height={64} unoptimized />
+              ? <Image className="h-16 w-16 rounded-xl object-cover" src={product.product_images[0].url} alt="" width={64} height={64} unoptimized loading="lazy" decoding="async" />
               : <span className="grid h-16 w-16 place-items-center rounded-xl bg-[var(--primary-50)] text-2xl">🍽️</span>}
             <span className="min-w-0"><span className="block truncate font-bold">{product.name}</span><span className="block text-sm text-[var(--text-2)]">{zar(product.price_cents)}{product.track_stock ? ` · ${product.stock_count ?? 0} in stock` : " · no stock limit"}</span>{product.ready_now && <span className="text-xs font-bold text-[var(--success)]">Ready now</span>}</span>
           </Link>
