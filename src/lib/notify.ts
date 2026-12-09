@@ -68,6 +68,17 @@ export async function notifyOrderEvent(orderId: string, event: string) {
   } else if (event === "ready") {
     const { data: pin, error: pinError } = await supabaseAdmin().from("order_pins").select("pin").eq("order_id", orderId).eq("kind", "customer").single();
     if (pinError) throw pinError;
+    if (order.fulfilment === "delivery") {
+      const { data: pickupPin, error: pickupPinError } = await supabaseAdmin().from("order_pins")
+        .select("pin").eq("order_id", orderId).eq("kind", "pickup").single();
+      if (pickupPinError) throw pickupPinError;
+      await enqueue(vendor.whatsapp_e164, event, {
+        orderId,
+        text: `Order #${order.number} is ready for driver pickup. Before handing over the order, ask the driver to show their FreshMade app and match this pickup code: ${pickupPin.pin}.`,
+        template: "vendor_driver_pickup",
+        vars: [`#${order.number}`, pickupPin.pin],
+      }, `wa:${orderId}:vendor:${event}:pickup-code`);
+    }
     await enqueue(group.contact_phone_e164, event, {
       orderId,
       text: order.fulfilment === "collection"
