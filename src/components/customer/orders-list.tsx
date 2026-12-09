@@ -139,7 +139,7 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
             </Link>
             {order.status !== "cancelled" && <div className="cm-order-actions">
               {["delivered", "collected"].includes(order.status) && !order.is_demo && <Link className="cm-button cm-button--small" href={`/orders/${order.id}/review`}>
-                {order.has_review ? "Update review" : "Rate this order"}
+                {order.has_review ? "Update review" : "Rate order"}
               </Link>}
               <button type="button" className="cm-button cm-button--secondary cm-button--small" onClick={() => reorder(order)}>Reorder</button>
               <Link className="cm-link-button" href={`/orders/${order.id}`}>Order details</Link>
