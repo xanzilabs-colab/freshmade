@@ -12,11 +12,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const admin = supabaseAdmin();
     const { data: order, error } = await admin.from("orders")
-      .select("id,number,status,fulfilment,total_cents,subtotal_cents,discount_cents,delivery_fee_cents,delivery_landmark,delivery_note,contact_name,created_at,ready_eta,ready_at,driver_id,cancel_reason,vendor_id,group_id,vendors(business_name,slug),order_items(product_id,name_snapshot,quantity,unit_price_cents,line_total_cents,options_snapshot)")
+      .select("id,number,status,fulfilment,total_cents,subtotal_cents,discount_cents,delivery_fee_cents,created_at,ready_eta,ready_at,driver_id,cancel_reason,vendor_id,group_id,vendors(business_name,slug),order_items(product_id,name_snapshot,quantity,unit_price_cents,line_total_cents,options_snapshot)")
       .eq("id", id).eq("customer_id", user.id).maybeSingle();
     if (error) throw error;
     if (!order) throw new HttpError(404, "This order is not linked to the account currently signed in.");
-    const { data: group } = await admin.from("checkout_groups").select("service_fee_cents,contact_phone_e164,public_code,payment_method,payment_status").eq("id", order.group_id).eq("customer_id", user.id).single();
+    const { data: group, error: groupError } = await admin.from("checkout_groups")
+      .select("service_fee_cents,contact_phone_e164,public_code,payment_method,payment_status,delivery_landmark,delivery_note,contact_name")
+      .eq("id", order.group_id).eq("customer_id", user.id).maybeSingle();
+    if (groupError) throw groupError;
     const codeVisible = ["ready", "picked_up", "out_for_delivery", "delivered", "collected"].includes(order.status);
     const [{ data: pin }, { data: location }] = codeVisible ? await Promise.all([
       admin.from("order_pins").select("pin").eq("order_id", id).eq("kind", "customer").maybeSingle(),
@@ -24,7 +27,17 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         ? admin.from("vendor_pin_v").select("lat,lng,landmark_note,entrance_photo_path").eq("vendor_id", order.vendor_id).maybeSingle()
         : Promise.resolve({ data: null }),
     ]) : [{ data: null }, { data: null }];
-    return Response.json({ order, group, pin: pin?.pin ?? null, collectionLocation: location });
+    return Response.json({
+      order: {
+        ...order,
+        delivery_landmark: group?.delivery_landmark ?? null,
+        delivery_note: group?.delivery_note ?? null,
+        contact_name: group?.contact_name ?? null,
+      },
+      group,
+      pin: pin?.pin ?? null,
+      collectionLocation: location,
+    });
   } catch (error) { return toResponse(error); }
 }
 

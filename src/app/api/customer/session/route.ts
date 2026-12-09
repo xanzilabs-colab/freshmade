@@ -8,7 +8,11 @@ export async function GET() {
     if (!user) return Response.json({ role: null }, { headers: { "Cache-Control": "private, no-store" } });
     const { data, error } = await supabaseAdmin().from("profiles").select("role").eq("id", user.id).maybeSingle();
     if (error) throw error;
-    return Response.json({ role: data?.role ?? null }, { headers: { "Cache-Control": "private, no-store" } });
+    return Response.json({
+      role: data?.role ?? null,
+      userId: user.id,
+      isAnonymous: Boolean(user.is_anonymous),
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return toResponse(error);
   }

@@ -8,7 +8,7 @@ import { useCart } from "./cart-store";
 import { PushSubscribe } from "./push-subscribe";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
-import { ensureCustomerSession } from "@/lib/customer-session";
+import { requireSavedCustomerSession } from "@/lib/customer-session";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { customerOrderStep, customerOrderStatusLabel, customerOrderSteps } from "@/lib/customer-order-status";
 
@@ -65,7 +65,7 @@ export function OrderDetail({ id }: { id: string }) {
 
   useEffect(() => {
     let active = true;
-    void ensureCustomerSession().then(() => {
+    void requireSavedCustomerSession().then(() => {
       if (active) setSessionReady(true);
     }).catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : "Could not start your customer session.");
@@ -133,7 +133,18 @@ export function OrderDetail({ id }: { id: string }) {
     router.push("/cart");
   }
 
-  if (error && !data) return <div className="customer-app cm-order-detail-page"><CustomerHeader /><main className="cm-page"><CustomerPageBack href="/orders" label="Orders" /><p className="cm-form-error" role="alert">{error}</p><p className="cm-settings-note">If you are already signed in, this order may have been placed in a different guest or Google account. Use the same account that placed the order; order details are private to that account.</p><Link className="cm-button cm-button--secondary w-full" href="/account/sign-in?preserve=guest">Switch or recover account</Link></main></div>;
+  if (error && !data) {
+    const accountMismatch = error.includes("not linked to the account");
+    const needsSignIn = error.toLowerCase().includes("guest session") || error.toLowerCase().includes("sign in") || error.toLowerCase().includes("session changed");
+    return <div className="customer-app cm-order-detail-page"><CustomerHeader /><main className="cm-page">
+      <CustomerPageBack href="/orders" label="Orders" />
+      <p className="cm-form-error" role="alert">{error}</p>
+      {accountMismatch && <p className="cm-settings-note">Order details are private to the account that placed this order. Sign in with the same Google or WhatsApp account used at checkout.</p>}
+      {needsSignIn && <p className="cm-settings-note">This page won’t switch you to a guest session. Sign in to your saved customer account to continue.</p>}
+      {!accountMismatch && !needsSignIn && <p className="cm-settings-note">The order could not be loaded. Your account has not been changed; try again shortly.</p>}
+      <Link className="cm-button cm-button--secondary w-full" href="/account/sign-in?preserve=guest">{accountMismatch ? "Sign in with another account" : "Sign in or recover account"}</Link>
+    </main></div>;
+  }
   if (!data) return <div className="customer-app cm-order-detail-page"><CustomerHeader /><main className="cm-page"><CustomerPageBack href="/orders" label="Orders" /><div className="cm-order-skeleton" /></main></div>;
 
   const order = data.order;

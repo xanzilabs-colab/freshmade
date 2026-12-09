@@ -20,7 +20,7 @@ export function CustomerChrome() {
 
   if (path === "/" || path.startsWith("/vendor") || path.startsWith("/driver") || path.startsWith("/admin") || path.startsWith("/api/")) return null;
   return <>
-    <CustomerSession />
+    {!path.startsWith("/orders") && <CustomerSession />}
     <CustomerPermissionPrompt />
     <CustomerAddressPicker />
     <ActiveOrderBar />

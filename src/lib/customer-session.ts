@@ -2,6 +2,23 @@
 
 let pendingSession: Promise<void> | null = null;
 
+export async function requireSavedCustomerSession() {
+  const { supabaseBrowser } = await import("@/lib/supabase/browser");
+  const { data, error } = await supabaseBrowser().auth.getSession();
+  if (error) throw error;
+  const user = data.session?.user;
+  if (!user || user.is_anonymous) {
+    throw new Error("Sign in to the account that owns this order, then open it again.");
+  }
+
+  const response = await fetch("/api/customer/session", { cache: "no-store" });
+  if (!response.ok) throw new Error("Could not verify the signed-in customer session.");
+  const result = await response.json() as { role: string | null; userId?: string; isAnonymous?: boolean };
+  if (result.role !== "customer" || result.userId !== user.id || result.isAnonymous) {
+    throw new Error("Your customer session changed. Sign in again to view your orders.");
+  }
+}
+
 export function ensureCustomerSession() {
   if (!pendingSession) {
     pendingSession = (async () => {

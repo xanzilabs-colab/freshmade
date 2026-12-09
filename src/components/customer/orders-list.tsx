@@ -7,7 +7,7 @@ import { zar } from "@/lib/money";
 import { useCart } from "./cart-store";
 import { CustomerHeader } from "./customer-header";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
-import { ensureCustomerSession } from "@/lib/customer-session";
+import { requireSavedCustomerSession } from "@/lib/customer-session";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { customerOrderStep, customerOrderStatusLabel, customerOrderSteps } from "@/lib/customer-order-status";
 
@@ -55,11 +55,17 @@ export function OrdersList() {
 
   useEffect(() => {
     let active = true;
-    void ensureCustomerSession().then(() => {
+    void requireSavedCustomerSession().then(() => {
       if (active) setSessionReady(true);
     }).catch((reason: unknown) => {
       if (active) {
-        setError(reason instanceof Error ? reason.message : "Could not load orders.");
+        const sessionMessage = reason instanceof Error ? reason.message : "Could not load orders.";
+        if (sessionMessage.toLowerCase().includes("sign in") || sessionMessage.toLowerCase().includes("session changed")) {
+          setAccountRequired(true);
+          setError("");
+        } else {
+          setError(sessionMessage);
+        }
         setLoaded(true);
       }
     });
@@ -103,7 +109,7 @@ export function OrdersList() {
       <div className="cm-page-heading"><h1>Your orders</h1></div>
       {message && <p className="cm-form-error" role="status">{message}</p>}
       {accountRequired ? <section className="cm-empty-state"><span className="cm-empty-icon" aria-hidden>🔐</span><h2>Sign in to see your orders</h2>
-        <p>Orders are hidden while you’re browsing as a guest. Link Google to this guest account to keep its order history, or sign in to your saved account.</p>
+        <p>Orders are private to the account that placed them. Sign in with Google or link your WhatsApp number to this guest account to keep its order history.</p>
         <Link className="cm-button" href="/account/sign-in?preserve=guest">Sign in or save account</Link>
       </section> : error ? <section className="cm-empty-state" role="alert"><h2>We couldn’t load your orders</h2><p>{error}</p><button className="cm-button" type="button" onClick={() => window.location.reload()}>Try again</button></section>
         : !loaded ? <div className="cm-order-skeleton" aria-label="Loading orders" /> : orders.length ? <div className="cm-orders-list">

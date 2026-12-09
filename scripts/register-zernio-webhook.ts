@@ -5,22 +5,24 @@ config({ path: [".env.local", ".env"] });
 
 const secret = process.env.ZERNIO_WEBHOOK_SECRET;
 const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 async function main() {
-  if (!secret || !appUrl) throw new Error("Set ZERNIO_WEBHOOK_SECRET and NEXT_PUBLIC_APP_URL first.");
+  if (!secret || !appUrl || !supabaseUrl) throw new Error("Set ZERNIO_WEBHOOK_SECRET, NEXT_PUBLIC_APP_URL and NEXT_PUBLIC_SUPABASE_URL first.");
 
-  const url = new URL("/api/webhooks/whatsapp", appUrl).toString();
+  const url = new URL("/functions/v1/zernio-whatsapp-webhook", supabaseUrl).toString();
+  const previousUrl = new URL("/api/webhooks/whatsapp", appUrl).toString();
   const accountId = await getZernioWhatsAppAccountId();
   const list = await zernioRequest("/webhooks/settings");
   if (!isRecord(list) || !Array.isArray(list.webhooks)) {
     throw new Error("Zernio returned an unexpected webhook-list response.");
   }
   const webhooks = list.webhooks;
-  const existing = webhooks.find((webhook) => isRecord(webhook) && webhook.url === url);
+  const existing = webhooks.find((webhook) => isRecord(webhook) && (webhook.url === url || webhook.url === previousUrl));
   const existingId = isRecord(existing) ? existing._id ?? existing.id ?? existing.webhookId : undefined;
   const configuration = {
     name: "FreshMade",
