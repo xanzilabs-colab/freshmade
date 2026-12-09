@@ -18,6 +18,7 @@ export function LocationPermissionSettings({ app, embedded = false, onGranted }:
   const [state, setState] = useState<LocationState>("checking");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [messageKind, setMessageKind] = useState<"error" | "success" | "info">("info");
 
   const refresh = useCallback(() => {
     void locationState().then(setState);
@@ -29,12 +30,15 @@ export function LocationPermissionSettings({ app, embedded = false, onGranted }:
 
   function requestLocation() {
     setMessage("");
+    setMessageKind("info");
     if (!navigator.geolocation) {
       setState("unsupported");
+      setMessageKind("error");
       setMessage("This browser does not support location access.");
       return;
     }
     if (state === "denied") {
+      setMessageKind("error");
       setMessage("Location is blocked for this site. Allow it in your browser or device settings, then return here.");
       return;
     }
@@ -45,6 +49,7 @@ export function LocationPermissionSettings({ app, embedded = false, onGranted }:
         try {
           localStorage.setItem("freshamade-location", JSON.stringify(detail));
         } catch {
+          setMessageKind("error");
           setMessage("Location was allowed, but this browser could not save it.");
           setBusy(false);
           refresh();
@@ -53,12 +58,14 @@ export function LocationPermissionSettings({ app, embedded = false, onGranted }:
         window.dispatchEvent(new CustomEvent("freshmade:location-updated", { detail }));
       }
       setState("granted");
+      setMessageKind("success");
       setMessage(app === "driver" ? "Location is allowed. Turn on duty to share your live location." : "Location access is enabled on this device.");
       setBusy(false);
       onGranted?.();
     }, (error) => {
       setBusy(false);
       if (error.code === error.PERMISSION_DENIED) setState("denied");
+      setMessageKind("error");
       setMessage(error.code === error.PERMISSION_DENIED
         ? "Location was not allowed. You can enable it in your browser or device settings."
         : "Could not read your location. Check your connection and try again.");
@@ -77,7 +84,7 @@ export function LocationPermissionSettings({ app, embedded = false, onGranted }:
     <button type="button" className="cm-button cm-button--secondary mt-3 w-full" aria-busy={busy} disabled={busy || state === "unsupported"} onClick={requestLocation}>
       {busy ? "Checking location…" : state === "granted" ? "Update current location" : state === "denied" ? "Location blocked in settings" : "Allow location"}
     </button>
-    {message && <p className="mt-2 text-sm" role="status">{message}</p>}
+    {message && <p className={`fm-snackbar fm-snackbar--${messageKind}`} role={messageKind === "error" ? "alert" : "status"}>{message}</p>}
   </>;
 
   return embedded ? <div className="cm-push-settings">{content}</div> : <section className="cm-settings-card cm-settings-section">{content}</section>;

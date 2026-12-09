@@ -73,7 +73,7 @@ export function GoogleVendorSignup() {
       <p className="mt-8 text-sm font-bold uppercase tracking-widest text-[var(--primary-700)]">Google account</p>
       <h1 className="mt-2 text-3xl font-black">Finish your vendor signup</h1>
       <p className="mt-2 text-sm text-[var(--text-2)]">Verify your WhatsApp number and add your shop details. Your vendor access is created only after verification.</p>
-      {!whatsappAuthEnabled && <p className="mt-3 rounded-xl bg-[var(--primary-50)] p-3 text-sm text-[var(--primary-800)]" role="status">WhatsApp verification is temporarily disabled while the login template is awaiting Meta approval.</p>}
+      {!whatsappAuthEnabled && <p className="fm-snackbar fm-snackbar--info" role="status">WhatsApp verification is disabled in this deployment. Try again later or contact support.</p>}
       <form className="mt-6 space-y-4" onSubmit={(event) => void submit(event)}>
         <label className="block text-sm font-semibold">Your name<input className="field mt-1" required autoComplete="name" minLength={2} maxLength={80} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
         <label className="block text-sm font-semibold">Business name<input className="field mt-1" required autoComplete="organization" minLength={2} maxLength={60} value={businessName} onChange={(event) => setBusinessName(event.target.value)} /></label>
@@ -81,7 +81,7 @@ export function GoogleVendorSignup() {
         <label className="block text-sm font-semibold">WhatsApp number<input className="field mt-1" required readOnly={sent} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
         {sent && <label className="block text-sm font-semibold">6-digit WhatsApp code<input className="field mt-1 text-center text-xl tracking-[.3em]" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
         <label className="vendor-consent"><input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and understand this verified number will identify my FreshMade vendor and WhatsApp conversations.</span></label>
-        {error && <p role="alert" className="rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
+        {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
         <button aria-busy={busy} disabled={busy || !whatsappAuthEnabled} className="btn btn-primary w-full">{busy ? "Please wait…" : !whatsappAuthEnabled ? "WhatsApp verification unavailable" : sent ? "Verify and create account" : "Send WhatsApp verification code"}</button>
       </form>
     </section>

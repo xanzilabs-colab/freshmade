@@ -55,7 +55,7 @@ export function AccountNotifications() {
         <p>{preferences?.whatsappLinked ? "Your verified number can receive order updates." : "Link your WhatsApp from an order tracking page before managing updates."}</p>
         <button className="cm-button cm-button--secondary w-full" aria-busy={busy} disabled={!preferences?.whatsappLinked || busy} onClick={() => void toggleWhatsapp()}>{busy ? "Updating…" : preferences?.whatsappUpdates ? "Turn off WhatsApp updates" : "Turn on WhatsApp updates"}</button>
       </section>
-      {error && <p className="cm-form-error mt-4" role="alert">{error}</p>}
+      {error && <p className="cm-form-error" role="alert">{error}</p>}
     </main>
   </div>;
 }

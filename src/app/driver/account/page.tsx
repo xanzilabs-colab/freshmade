@@ -9,11 +9,12 @@ import { GoogleIdentitySettings } from "@/components/auth/google-identity-settin
 import { clearClientReadCache } from "@/lib/client-read-cache";
 import { LocationPermissionSettings } from "@/components/permissions/app-permissions";
 import { PushSubscribe } from "@/components/customer/push-subscribe";
+import { zar } from "@/lib/money";
 
 const vehicleLabels: Record<string, string> = { bike: "Bicycle", car: "Car" };
 
 export default function DriverAccountPage() {
-  const { profile } = useDriverPortal();
+  const { profile, wallet } = useDriverPortal();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   const [message, setMessage] = useState("");
@@ -53,6 +54,18 @@ export default function DriverAccountPage() {
         </span>}
       </section>
 
+      <Link className="driver-account-wallet" href="/driver/earnings">
+        <div>
+          <small>Available delivery earnings</small>
+          <strong>{wallet ? zar(wallet.available_cents) : "Loading…"}</strong>
+        </div>
+        <div>
+          <small>Pending</small>
+          <strong>{wallet ? zar(wallet.pending_cents) : "—"}</strong>
+        </div>
+        <span>View wallet and delivery history <b aria-hidden="true">›</b></span>
+      </Link>
+
       {profile?.is_demo && <p className="driver-notice">Demo rider account. Delivery activity and estimates are fictional and are not real earnings.</p>}
 
       <section className="driver-section driver-account-section" aria-labelledby="driver-account-menu-heading">
@@ -76,7 +89,7 @@ export default function DriverAccountPage() {
         <LocationPermissionSettings app="driver" />
         <PushSubscribe app="driver" />
       </section>
-      {message && <p className="driver-account-message" role="alert">{message}</p>}
+      {message && <p className="fm-snackbar fm-snackbar--error" role="alert">{message}</p>}
       <button className="driver-account-signout" type="button" aria-busy={signingOut} disabled={signingOut} onClick={() => void signOut()}>
         <AccountMenuIcon name="signout" />{signingOut ? "Signing out…" : "Sign out"}
       </button>

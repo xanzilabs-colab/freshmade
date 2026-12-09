@@ -503,6 +503,49 @@
   color: var(--faint);
 }
 
+.driver-account-wallet {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 5px 16px rgba(23, 33, 15, .06);
+}
+
+.driver-account-wallet > div {
+  display: grid;
+  gap: 4px;
+}
+
+.driver-account-wallet small {
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.driver-account-wallet strong {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.driver-account-wallet > span {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+  color: var(--greendk);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.driver-account-wallet:hover {
+  border-color: var(--green);
+}
+
 .driver-account-signout {
   display: flex;
   width: 100%;
@@ -732,11 +775,16 @@
 }
 
 .driver-login-error {
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--danger-bg);
-  color: var(--danger);
+  margin: 14px 0;
+  padding: 13px 15px;
+  border: 1px solid #f0d1cc;
+  border-left: 4px solid var(--red);
+  border-radius: 14px;
+  background: #fff7f5;
+  color: #84271f;
+  box-shadow: 0 8px 20px rgba(23, 33, 15, .09);
   font-size: 14px;
+  line-height: 1.45;
 }
 
 .driver-login-footer {
@@ -857,18 +905,28 @@
 }
 
 .driver-notice-error {
-  background: #fff0ee;
-  color: var(--red);
+  border: 1px solid #f0d1cc;
+  border-left: 4px solid var(--red);
+  background: #fff7f5;
+  color: #84271f;
+  box-shadow: 0 8px 20px rgba(23, 33, 15, .09);
 }
 
 .driver-notice button {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
   margin-left: auto;
-  border: 0;
-  background: transparent;
+  padding: 0 14px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: #fff;
   color: inherit;
   font-size: 12.5px;
   font-weight: 700;
   white-space: nowrap;
+  cursor: pointer;
 }
 
 .driver-empty {
@@ -1523,12 +1581,15 @@
   z-index: 90;
   bottom: calc(86px + env(safe-area-inset-bottom));
   left: 50%;
-  max-width: calc(100vw - 32px);
+  width: max-content;
+  max-width: min(520px, calc(100vw - 32px));
   padding: 13px 20px;
   transform: translateX(-50%);
   border-radius: 14px;
   background: var(--ink);
   color: #fff;
+  border: 1px solid #394338;
+  border-left: 4px solid var(--green);
   font-size: 13px;
   text-align: center;
   box-shadow: 0 8px 24px rgba(23, 33, 15, .2);

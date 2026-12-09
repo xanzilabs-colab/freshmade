@@ -69,7 +69,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
 
     <div className="card vendor-openc">
       <div className="t"><b>{vendor.is_checked_in ? "You are taking orders" : "You are closed"}</b><small>{vendor.is_checked_in ? "Customers can order from you now" : "Customers cannot order until you open"}</small></div>
-      {!readOnly && <button type="button" className="vendor-sw" role="switch" aria-busy={updatingShopStatus} aria-checked={vendor.is_checked_in} aria-label="Taking orders" disabled={updatingShopStatus} onClick={() => void toggle(!vendor.is_checked_in)} />}
+      {!readOnly && <button type="button" className="vendor-sw" role="switch" aria-busy={updatingShopStatus} aria-checked={vendor.is_checked_in} aria-label={vendor.is_checked_in ? "Close shop to new orders" : "Open shop to orders"} disabled={updatingShopStatus} onClick={() => void toggle(!vendor.is_checked_in)} />}
     </div>
 
     <div className="vendor-hero">
@@ -80,7 +80,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
 
     {vendor.is_demo && <p className="vendor-note">{readOnly ? "This is a public, read-only preview using fictional sample data. Sign in with the owner's WhatsApp number to manage the shop." : "Demo workspace: sample orders and trends are fictional. Menu edits are saved, but demo sales do not create withdrawable funds."}</p>}
     {vendor.status === "active" && checklist?.complianceDueAt && <p className="vendor-note">{complianceExpired ? "New orders are paused until you upload your ID, front-facing selfie, and proof of account." : `Upload your ID, front-facing selfie, and proof of account by ${new Date(checklist.complianceDueAt).toLocaleDateString()} to keep accepting new orders.`} <Link href="/vendor/settings/profile">Upload identity documents</Link> · <Link href="/vendor/settings/bank">Upload bank proof</Link></p>}
-    {error && <p role="alert" className="vendor-note" style={{ background: "var(--danger-bg)", color: "var(--danger)" }}>{error}</p>}
+    {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
 
     {vendor.status === "draft" && !readOnly && checklist && <div className="card vendor-setup">
       <div className="vendor-sec-h" style={{ margin: 0 }}><h3>Finish setting up</h3><span style={{ fontWeight: 700, color: "var(--greendk)" }}>{doneCount} of {steps.length}</span></div>

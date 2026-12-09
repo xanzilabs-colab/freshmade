@@ -76,7 +76,7 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { re
 
   return <div className="vendor-orders-board">
     <div className="vendor-seg" role="tablist">{tabs.map(([key, label]) => { const n = key === "history" ? 0 : inTab(key).length; return <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? "on" : ""} onClick={() => setTab(key)}>{label}{n > 0 && <i className={key === "new" ? "hot" : ""}>{n}</i>}</button>; })}</div>
-    {error && <p role="alert" className="vendor-note" style={{ background: "var(--danger-bg)", color: "var(--danger)" }}>{error}</p>}
+    {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
     {loading && <div className="skeleton" style={{ height: 128, borderRadius: 12, background: "var(--soft)" }} />}
     {!loading && !list.length && <div className="vendor-empty"><h3>{EMPTY[tab][0]}</h3><p>{EMPTY[tab][1]}</p></div>}
     {list.map((order) => {

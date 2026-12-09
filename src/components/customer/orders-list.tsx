@@ -107,7 +107,7 @@ export function OrdersList() {
     <CustomerHeader />
     <main className="cm-page">
       <div className="cm-page-heading"><h1>Your orders</h1></div>
-      {message && <p className="cm-form-error" role="status">{message}</p>}
+      {message && <p className="fm-snackbar fm-snackbar--info" role="status">{message}</p>}
       {accountRequired ? <section className="cm-empty-state"><span className="cm-empty-icon" aria-hidden>🔐</span><h2>Sign in to see your orders</h2>
         <p>Orders are private to the account that placed them. Sign in with Google or link your WhatsApp number to this guest account to keep its order history.</p>
         <Link className="cm-button" href="/account/sign-in?preserve=guest">Sign in or save account</Link>

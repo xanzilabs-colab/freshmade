@@ -62,7 +62,7 @@ export function VendorAnalytics() {
     <p className="vendor-page-kicker">How your shop is doing</p>
     <h1 className="my-5 text-3xl font-black">Analytics</h1>
     <div className="vendor-range-switch mb-5" role="tablist" aria-label="Analytics date range">{(["today", "7d", "30d"] as const).map((value) => <button key={value} type="button" role="tab" aria-selected={range === value} className={range === value ? "is-active" : ""} onClick={() => setRange(value)}>{value === "today" ? "Today" : value === "7d" ? "7 days" : "30 days"}</button>)}</div>
-    {error && <div className="rounded-xl bg-[var(--danger-bg)] p-4 text-sm text-[var(--danger)]" role="alert">{error}<button className="ml-2 underline" onClick={() => setRetry((value) => value + 1)}>Retry</button></div>}
+    {error && <div className="fm-snackbar fm-snackbar--error" role="alert"><span>{error}</span><button type="button" className="fm-retry-button" onClick={() => setRetry((value) => value + 1)}>Try again</button></div>}
     {busy && <div className="space-y-3"><div className="h-32 animate-pulse rounded-2xl bg-[var(--line)]" /><div className="h-32 animate-pulse rounded-2xl bg-[var(--line)]" /></div>}
     {!busy && data && <>
       <section className="vendor-analytics-summary grid grid-cols-2 gap-3">

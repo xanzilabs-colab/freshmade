@@ -139,7 +139,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             <button type="button" role="tab" aria-selected={vendorMode === "sign_up"} onClick={() => changeVendorMode("sign_up")}>Create an account</button>
           </div>
         )}
-        {role === "vendor" && !whatsappAuthEnabled && <p className="mt-4 rounded-xl bg-[var(--primary-50)] p-3 text-sm text-[var(--primary-800)]" role="status">WhatsApp sign-in is temporarily disabled while the login template is awaiting Meta approval. Use Google if your vendor account is already linked.</p>}
+        {role === "vendor" && !whatsappAuthEnabled && <p className="fm-snackbar fm-snackbar--info" role="status">WhatsApp sign-in is disabled in this deployment. Use Google if your vendor account is already linked.</p>}
         {!isAdmin && <div className={isDriver ? "mt-5" : "mt-6"}>
           <button type="button" aria-busy={busy} disabled={busy} onClick={() => void google()} className={isDriver ? "driver-button w-full" : "btn btn-primary w-full"}>
             {busy ? "Please wait…" : "Continue with Google"}
@@ -163,7 +163,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             <label className={isDriver ? undefined : "block text-sm font-semibold"}>Email<input className={isDriver ? "driver-field" : "field mt-1"} required type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
             <label className={isDriver ? undefined : "block text-sm font-semibold"}>Password<PasswordInput className={isDriver ? "driver-field" : "field"} wrapperClassName="mt-1" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
           </>}
-          {error && <p role="alert" className={isDriver ? "driver-login-error" : "rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]"}>{error}</p>}
+          {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
           <button aria-busy={busy} disabled={busy || (role === "vendor" && !whatsappAuthEnabled)} className={isDriver ? "driver-button" : "btn btn-primary w-full"}>{busy ? "Please wait…" : role === "vendor" && !whatsappAuthEnabled ? "WhatsApp sign-in unavailable" : role === "vendor" ? sent ? vendorMode === "sign_up" ? "Create vendor account" : "Verify and sign in" : vendorMode === "sign_up" ? "Send verification code" : "Send WhatsApp code" : "Sign in"}</button>
         </form>
         {isAdmin
