@@ -171,11 +171,11 @@ export async function verifyLoginCode(inputPhone: string, inputCode: string, pur
   return { phone };
 }
 
-export async function verifyCustomerPhoneLinkCode(inputPhone: string, inputCode: string, userId: string) {
+export async function verifyPhoneLinkCode(inputPhone: string, inputCode: string, userId: string, expectedRole: "customer" | "admin") {
   const { phone, admin, row } = await readValidCode(inputPhone, inputCode, "customer");
   const { data: profile, error: profileError } = await admin.from("profiles").select("role").eq("id", userId).single();
   if (profileError) throw profileError;
-  if (profile.role !== "customer") throw new HttpError(403, "Customer access required.");
+  if (profile.role !== expectedRole) throw new HttpError(403, `${expectedRole === "admin" ? "Admin" : "Customer"} access required.`);
 
   const { data: existingProfile, error: ownerError } = await admin.from("profiles").select("id").eq("phone_e164", phone).maybeSingle();
   if (ownerError) throw ownerError;
@@ -199,4 +199,8 @@ export async function verifyCustomerPhoneLinkCode(inputPhone: string, inputCode:
   if (contactError) throw contactError;
   await consumeCode(admin, row.id);
   return { phone };
+}
+
+export async function verifyCustomerPhoneLinkCode(inputPhone: string, inputCode: string, userId: string) {
+  return verifyPhoneLinkCode(inputPhone, inputCode, userId, "customer");
 }

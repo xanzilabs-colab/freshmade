@@ -11,6 +11,7 @@ import { zernioProvider } from "../zernio";
 import { vendorAccept, transitionOrder } from "@/lib/orders";
 import { replaceVendorPrivateDocument } from "@/lib/vendor-private-documents";
 import { HttpError } from "@/lib/errors";
+import { supportAdminMessage } from "@/lib/support";
 
 type Session = { phone_e164: string; state: string; ctx: Record<string, unknown>; vendor_id: string | null };
 type Reply = (message: WaOut) => Promise<void>;
@@ -31,6 +32,114 @@ async function replyWithLog(message: WaOut, input: WaIn) {
 
 function buttons(body: string, list: { id: string; title: string }[]): WaOut {
   return { type: "buttons", body: `${body}${hint}`, buttons: list.slice(0, 3) };
+}
+
+function adminPageUrl(path: string) {
+  return `${process.env.NEXT_PUBLIC_APP_URL ?? ""}${path}`;
+}
+
+async function showAdminTicket(number: number, reply: Reply) {
+  const admin = supabaseAdmin();
+  const { data: ticket, error } = await admin.from("tickets")
+    .select("id,number,reporter_role,subject,status,order_snapshot,created_at")
+    .eq("number", number).maybeSingle();
+  if (error) throw error;
+  if (!ticket) return reply({ type: "text", body: `Support request T-${number} was not found.` });
+  const { data: messages, error: messagesError } = await admin.from("ticket_messages")
+    .select("author_role,body,created_at").eq("ticket_id", ticket.id).eq("internal", false)
+    .order("created_at", { ascending: false }).limit(5);
+  if (messagesError) throw messagesError;
+  const { error: readError } = await admin.from("tickets")
+    .update({ admin_last_read_at: new Date().toISOString() }).eq("id", ticket.id);
+  if (readError) throw readError;
+  const snapshot = ticket.order_snapshot as Record<string, unknown> | null;
+  const orderNumber = snapshot?.number;
+  const orderLine = orderNumber ? `\nOrder: ${String(orderNumber)}` : "";
+  const conversation = (messages ?? []).reverse()
+    .map((message) => `${message.author_role}: ${message.body}`).join("\n");
+  return reply({
+    type: "text",
+    body: `T-${ticket.number} · ${ticket.reporter_role} · ${ticket.status}\n${ticket.subject}${orderLine}\n\n${conversation || "No messages yet."}\n\nReply with: REPLY ${ticket.number} <message>`,
+  });
+}
+
+async function handleAdminMessage(input: WaIn, reply: Reply, adminId: string) {
+  const admin = supabaseAdmin();
+  const text = (input.text ?? input.caption ?? "").trim();
+  const command = text.toLowerCase();
+  const replyId = input.replyId ?? "";
+  if (command === "menu" || replyId === "ad:menu") {
+    return reply({
+      type: "list",
+      body: `FreshMade admin tools${hint}`,
+      button: "Admin menu",
+      sections: [
+        { title: "Operations", rows: [
+          { id: "ad:dashboard", title: "Admin dashboard" },
+          { id: "ad:orders", title: "Orders" },
+          { id: "ad:vendors", title: "Vendors" },
+          { id: "ad:drivers", title: "Drivers" },
+          { id: "ad:payouts", title: "Payouts" },
+        ] },
+        { title: "Support", rows: [
+          { id: "ad:support", title: "Open support requests" },
+          { id: "ad:help", title: "WhatsApp commands" },
+        ] },
+      ],
+    });
+  }
+  const pages: Record<string, { label: string; path: string }> = {
+    "ad:dashboard": { label: "Admin dashboard", path: "/admin" },
+    "ad:orders": { label: "Orders", path: "/admin/orders" },
+    "ad:vendors": { label: "Vendors", path: "/admin/vendors" },
+    "ad:drivers": { label: "Drivers", path: "/admin/drivers" },
+    "ad:payouts": { label: "Payouts", path: "/admin/payouts" },
+  };
+  const page = pages[replyId];
+  if (page) return reply({ type: "text", body: `${page.label}: ${adminPageUrl(page.path)}` });
+  if (command === "help" || replyId === "ad:help") {
+    return reply({ type: "text", body: `Admin WhatsApp commands\n\nMENU: show admin links.\nSUPPORT: list open support requests.\nTICKET <number>: view a request and its latest messages.\nREPLY <number> <message>: reply to the reporter.\n\nMessages sent here are recorded in the admin support thread.${hint}` });
+  }
+  if (command === "support" || command === "tickets" || replyId === "ad:support") {
+    const { data: tickets, error } = await admin.from("tickets")
+      .select("number,reporter_role,subject,status,order_snapshot")
+      .in("status", ["open", "in_progress", "waiting_on_user"])
+      .order("last_activity_at", { ascending: false }).limit(8);
+    if (error) throw error;
+    if (!tickets?.length) return reply({ type: "text", body: "There are no open support requests." });
+    const summary = tickets.map((ticket) => {
+      const snapshot = ticket.order_snapshot as Record<string, unknown> | null;
+      const orderNumber = snapshot?.number ? ` · Order ${String(snapshot.number)}` : "";
+      return `T-${ticket.number} · ${ticket.reporter_role} · ${ticket.status}${orderNumber}\n${ticket.subject}`;
+    }).join("\n\n");
+    return reply({ type: "text", body: `Open support requests\n\n${summary}\n\nUse TICKET <number> to view a request.` });
+  }
+  const replyMatch = text.match(/^reply\s+(?:t-)?(\d+)\s+([\s\S]+)$/i);
+  if (replyMatch) {
+    const number = Number(replyMatch[1]);
+    if (!Number.isSafeInteger(number) || number < 1) {
+      return reply({ type: "text", body: "Use REPLY <valid request number> <message>." });
+    }
+    const { data: ticket, error } = await admin.from("tickets").select("id,number")
+      .eq("number", number).maybeSingle();
+    if (error) throw error;
+    if (!ticket) return reply({ type: "text", body: `Support request T-${number} was not found.` });
+    await supportAdminMessage(ticket.id, replyMatch[2], { internal: false }, adminId);
+    return reply({ type: "text", body: `Your reply was added to support request T-${ticket.number}.` });
+  }
+  const ticketMatch = text.match(/^(?:ticket\s+)?(?:t-)?(\d+)$/i);
+  if (ticketMatch) {
+    const number = Number(ticketMatch[1]);
+    if (!Number.isSafeInteger(number) || number < 1) {
+      return reply({ type: "text", body: "Enter a valid support request number." });
+    }
+    return showAdminTicket(number, reply);
+  }
+  if (replyId.startsWith("ad:ticket:")) {
+    const number = Number(replyId.slice("ad:ticket:".length));
+    if (Number.isSafeInteger(number) && number > 0) return showAdminTicket(number, reply);
+  }
+  return reply({ type: "text", body: "Message MENU for admin links or SUPPORT to review open requests." });
 }
 
 async function askCategories(reply: Reply) {
@@ -418,12 +527,23 @@ async function processInbound(input: WaIn) {
   const reply: Reply = async (message) => { await replyWithLog(message, input); };
   const text = (input.text ?? input.caption ?? "").trim();
   const command = text.toLowerCase();
-  const orderCode = text.match(/\bFM-[A-Z0-9]{6}\b/i)?.[0].toUpperCase();
-  if (orderCode) return linkCustomer(input, orderCode, reply);
   if (command === "exit" || command === "stop") {
     await admin.from("wa_sessions").upsert({ phone_e164: input.from, state: "idle", ctx: {} }, { onConflict: "phone_e164" });
     return reply({ type: "text", body: "Okay, stopped. Message us any time to continue." });
   }
+  const { data: linkedContact, error: linkedContactError } = await admin.from("wa_contacts")
+    .select("user_id").eq("phone_e164", input.from).maybeSingle();
+  if (linkedContactError) throw linkedContactError;
+  if (linkedContact?.user_id) {
+    const { data: profile, error: profileError } = await admin.from("profiles")
+      .select("id,role,phone_e164,phone_verified").eq("id", linkedContact.user_id).maybeSingle();
+    if (profileError) throw profileError;
+    if (profile?.role === "admin" && profile.phone_verified && profile.phone_e164 === input.from) {
+      return handleAdminMessage(input, reply, profile.id);
+    }
+  }
+  const orderCode = text.match(/\bFM-[A-Z0-9]{6}\b/i)?.[0].toUpperCase();
+  if (orderCode) return linkCustomer(input, orderCode, reply);
   const { data: vendor, error: vendorError } = await admin.from("vendors").select("id,status,is_checked_in,business_name,compliance_documents_due_at,default_prep_minutes").eq("whatsapp_e164", input.from).maybeSingle();
   if (vendorError) throw vendorError;
   if (vendor && (input.replyId ?? "").startsWith("ord:")) return handleOrderButton(input, reply, vendor);

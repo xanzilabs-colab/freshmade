@@ -17,6 +17,10 @@
    ===================================================================== */
 
 @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Sans:wght@400;500;600;700;800&display=swap');
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source ".";
+@source "../components";
 
 /* ---------- 1. TOKENS ---------- */
 :root{
@@ -875,6 +879,14 @@ textarea.cm-input{min-height:76px}
 .vendor-shell .vendor-option-add-group{width:100%;min-height:48px;border-color:var(--fm-green-2);background:#fff;color:var(--fm-green-dark)}
 .vendor-shell .vendor-option-add-group:hover:not(:disabled){border-color:var(--fm-green);background:#f8fbf4}
 .vendor-shell .vendor-option-actions button:disabled,.vendor-shell .vendor-option-add-group:disabled{opacity:.48;cursor:not-allowed}
+.vendor-shell .vendor-danger-action{display:flex;min-height:48px;align-items:center;justify-content:center;gap:8px;margin-top:4px;padding:0 16px;border:1px solid #efcfcb;border-radius:14px;background:#fff7f6;color:#a33e32;font-size:14px;font-weight:800;transition:background .16s,border-color .16s,transform .16s}
+.vendor-shell .vendor-danger-action:hover:not(:disabled){border-color:#dba7a2;background:#fff0ee;transform:translateY(-1px)}
+.vendor-shell .vendor-danger-action:disabled{cursor:not-allowed;opacity:.55}
+.vendor-shell .vendor-tab-badge{position:absolute;top:2px;right:calc(50% - 25px);display:grid;min-width:18px;height:18px;place-items:center;padding:0 5px;border:2px solid #fff;border-radius:999px;background:#c4302b;color:#fff;font-size:10px;font-weight:900;line-height:1}
+.vendor-shell .vendor-lr .vendor-notification-count{display:inline-flex;min-width:22px;height:22px;align-items:center;justify-content:center;margin-left:auto;padding:0 6px;border-radius:999px;background:#fff0ef;color:#a33e32;font-size:11px;font-weight:900}
+.vendor-shell .vendor-notification-error{margin:0 0 12px;padding:10px 12px;border:1px solid #f1d8d3;border-radius:12px;background:#fff7f6;color:#8f3129;font-size:12px;line-height:1.45}
+.vendor-shell .vendor-danger-action:focus-visible{outline:3px solid #e6aaa3;outline-offset:3px}
+.support-count-pill{display:inline-flex;min-height:26px;align-items:center;padding:4px 10px;border-radius:999px;background:#fff0ef;color:#a33e32;font-size:12px;font-weight:800;white-space:nowrap}
 @media(min-width:640px){
   .vendor-shell .vendor-menu-item{grid-template-columns:minmax(0,1fr) auto}
   .vendor-shell .vendor-menu-controls{display:flex;width:auto;gap:10px}.vendor-shell .vendor-menu-control{min-width:150px;padding:9px 10px}

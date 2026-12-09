@@ -20,21 +20,29 @@ type PlatformMetrics = {
   completed_sales_cents: number;
 };
 
+type SupportMetrics = { open_count: number; unread_count: number };
+
 export default async function AdminHome() {
   if (!hasSupabaseEnv()) return <main className="admin-main"><p className="card p-6">Configure Supabase to use the admin portal.</p></main>;
   try {
     await requireRole("admin");
     const admin = supabaseAdmin();
-    const [metricsResult, ordersTodayResult, payoutsResult] = await Promise.all([
+    const [metricsResult, ordersTodayResult, payoutsResult, driverPayoutsResult, supportResult] = await Promise.all([
       admin.rpc("admin_platform_metrics"),
       admin.from("orders").select("id", { count: "exact", head: true }).gte("created_at", new Date(new Date().setHours(0, 0, 0, 0)).toISOString()),
       admin.from("payouts").select("id", { count: "exact", head: true }).eq("status", "requested"),
+      admin.from("driver_payouts").select("id", { count: "exact", head: true }).eq("status", "requested"),
+      admin.rpc("admin_support_metrics"),
     ]);
     if (metricsResult.error) throw metricsResult.error;
     if (ordersTodayResult.error) throw ordersTodayResult.error;
     if (payoutsResult.error) throw payoutsResult.error;
+    if (driverPayoutsResult.error) throw driverPayoutsResult.error;
+    if (supportResult.error) throw supportResult.error;
     if (!metricsResult.data || typeof metricsResult.data !== "object") throw new Error("Admin metrics returned an invalid response.");
+    if (!supportResult.data || typeof supportResult.data !== "object") throw new Error("Admin support metrics returned an invalid response.");
     const metrics = metricsResult.data as PlatformMetrics;
+    const support = supportResult.data as SupportMetrics;
     const cards: [string, string | number][] = [
       ["Customers", metrics.customer_count],
       ["Vendors", `${metrics.active_vendor_count} active / ${metrics.vendor_count} total`],
@@ -43,7 +51,9 @@ export default async function AdminHome() {
       ["All-time orders", metrics.order_count],
       ["Completed orders", metrics.completed_order_count],
       ["Completed sales*", zar(metrics.completed_sales_cents)],
-      ["Payout queue", payoutsResult.count ?? 0],
+      ["Payout queue", (payoutsResult.count ?? 0) + (driverPayoutsResult.count ?? 0)],
+      ["Open support requests", support.open_count],
+      ["Unread support requests", support.unread_count],
       ["Suspended / revoked", `${metrics.suspended_vendor_count} / ${metrics.revoked_vendor_count}`],
     ];
     return <main className="admin-main">
@@ -65,6 +75,7 @@ export default async function AdminHome() {
         <Link className="card p-5 font-bold" href="/admin/customers">Search and sort customers →</Link>
         <Link className="card p-5 font-bold" href="/admin/payouts">Process payouts →</Link>
         <Link className="card p-5 font-bold" href="/admin/orders">Monitor orders →</Link>
+        <Link className="card p-5 font-bold" href="/admin/support">Review support inbox · {support.unread_count} unread →</Link>
       </div>
     </main>;
   } catch (error) {

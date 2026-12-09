@@ -213,6 +213,17 @@
   background: #f5f7fb;
 }
 
+.admin-shell .btn-light {
+  border-color: #dce2ec;
+  background: #f5f7fb;
+  color: #34415a;
+}
+
+.admin-shell .btn-light:hover:not(:disabled) {
+  border-color: #cbd4e4;
+  background: #edf1f8;
+}
+
 .admin-shell .btn:disabled {
   cursor: not-allowed;
   opacity: .52;
@@ -409,6 +420,56 @@
   color: #3158c9;
   font-size: 13px;
   font-weight: 700;
+}
+
+.admin-shell .admin-account-panel {
+  padding: 22px;
+}
+
+.admin-shell .admin-account-panel h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.admin-shell .admin-account-panel > p {
+  margin: 6px 0 0;
+  color: #68758a;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.admin-shell .admin-account-panel .cm-push-settings {
+  margin-top: 20px;
+  padding: 0;
+}
+
+.admin-shell .admin-account-panel .cm-push-settings h2 {
+  font-size: 15px;
+}
+
+.admin-shell .admin-account-panel .cm-push-settings p {
+  margin-top: 5px;
+}
+
+.admin-shell .admin-live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 15px;
+  padding: 8px 11px;
+  border-radius: 999px;
+  background: #eaf6ed;
+  color: #28643a;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.admin-shell .admin-live-status::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #37a25a;
+  content: "";
 }
 
 @media (max-width: 760px) {

@@ -204,7 +204,7 @@ export function AdminSupportDetail({ ticketId }: { ticketId: string }) {
       <div>
         <p className="admin-eyebrow">Support request · {label(reporterRole)}</p>
         <h1 className="text-3xl font-black">{ticket.subject || ticket.title || "Support request"}</h1>
-        <p className="mt-1 text-sm text-[var(--text-2)]">From {ticket.reporter_name || personLabel(reporter ?? ticket.reporter)}{reporter?.phone_e164 ? ` · ${reporter.phone_e164}` : ""} · opened {dateLabel(ticket.created_at)}</p>
+        <p className="mt-1 text-sm text-[var(--text-2)]">From {ticket.reporter_name || personLabel(reporter ?? ticket.reporter)}{reporter?.phone_e164 ? ` · ${reporter.phone_e164}` : ""} · opened {dateLabel(ticket.created_at)}{order ? ` · Order #${order.number}` : ""}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {ticket.status && <span className="rounded-full bg-white px-3 py-1.5 text-sm font-bold shadow-sm">{label(ticket.status)}</span>}
@@ -308,13 +308,13 @@ export function AdminSupportDetail({ ticketId }: { ticketId: string }) {
         </section>}
 
         {ticket.kind === "order" && order && <section className="card p-4">
-          <h2 className="font-extrabold">Share order context</h2>
-          <p className="mt-1 text-xs text-[var(--text-2)]">Customer reports stay visible only to FreshMade Support unless you choose to relay an order-specific request. Any request opens a separate conversation with the correct party and links Order #{order.number}.</p>
+          <h2 className="font-extrabold">Contact order parties</h2>
+          <p className="mt-1 text-xs text-[var(--text-2)]">Send a private message about Order #{order.number}. The vendor or driver can reply in their support inbox, and their response will appear in the linked ticket here.</p>
           {vendor && <button className="btn btn-secondary mt-3 w-full" type="button" disabled={acting} onClick={() => startPartyRequest("vendor")}>
-            Relay to {personLabel(vendor)} · Order #{order.number}
+            Contact vendor · Order #{order.number}
           </button>}
           {driver && <button className="btn btn-secondary mt-3 w-full" type="button" disabled={acting} onClick={() => startPartyRequest("driver")}>
-            Request driver response · Order #{order.number}
+            Contact driver · Order #{order.number}
           </button>}
         </section>}
 

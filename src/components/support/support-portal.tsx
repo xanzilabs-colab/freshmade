@@ -154,6 +154,7 @@ async function uploadSupportFile(original: File, current: UploadedFile[]): Promi
 
 export function SupportCenter({ role, basePath }: { role: SupportRole; basePath: string }) {
   const [tickets, setTickets] = useState<TicketRow[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [driverReports, setDriverReports] = useState<DriverOrderReport[]>([]);
   const [driverReportCounts, setDriverReportCounts] = useState({ total: 0, open: 0 });
   const [supportWhatsapp, setSupportWhatsapp] = useState("");
@@ -167,9 +168,10 @@ export function SupportCenter({ role, basePath }: { role: SupportRole; basePath:
   const loadTickets = useCallback(async () => {
     try {
       const response = await fetch("/api/support/tickets", { cache: "no-store" });
-      const body = await response.json() as { tickets?: TicketRow[]; supportWhatsapp?: string; error?: string };
+      const body = await response.json() as { tickets?: TicketRow[]; unreadCount?: number; supportWhatsapp?: string; error?: string };
       if (!response.ok) throw new Error(failure(body, "Could not load your requests."));
       setTickets(body.tickets ?? []);
+      setUnreadCount(Math.max(0, body.unreadCount ?? 0));
       setSupportWhatsapp(body.supportWhatsapp ?? "");
       setError("");
     } catch (reason) {
@@ -230,7 +232,11 @@ export function SupportCenter({ role, basePath }: { role: SupportRole; basePath:
       </Link>
     </div>
     <section className="support-section">
-      <div className="support-section-title"><h2>My requests</h2><button type="button" onClick={() => void loadTickets()}>Refresh</button></div>
+      <div className="support-section-title">
+        <h2>{role === "vendor" ? "Support inbox" : "My requests"}</h2>
+        {role === "vendor" && unreadCount > 0 && <span className="support-count-pill">{unreadCount} unread</span>}
+        <button type="button" onClick={() => void loadTickets()}>Refresh</button>
+      </div>
       {error && <p className="support-error" role="alert">{error}</p>}
       {loading ? <div className="support-skeleton" /> : tickets.length ? <div className="support-ticket-list">
         {tickets.map((ticket) => <Link className="support-ticket-row" href={`${basePath}/${ticket.id}`} key={ticket.id}>

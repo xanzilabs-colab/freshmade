@@ -20,9 +20,11 @@ const moreGroups = [
   { title: "ACCOUNT", links: [["/vendor/account", "Account and sign out"]] },
   { title: "GROW YOUR SHOP", links: [["/vendor/promotions", "Promotions"], ["/vendor/share", "Share your shop"]] },
   { title: "MONEY", links: [["/vendor/wallet", "Wallet and payouts"], ["/vendor/reports", "Reports"]] },
-  { title: "HELP", links: [["/vendor/help", "Help and reports"]] },
+  { title: "HELP", links: [["/vendor/help", "Support inbox"]] },
   { title: "SHOP SETTINGS", links: [["/vendor/settings/profile", "Business profile"], ["/vendor/settings/security", "Sign-in methods"], ["/vendor/settings/hours", "Opening hours"], ["/vendor/settings/fulfilment", "Delivery and collection"], ["/vendor/settings/location", "Location"], ["/vendor/settings/bank", "Bank details"]] },
 ] as const;
+
+type SupportTicketsResponse = { unreadCount?: number; error?: string };
 
 function isActive(path: string, href: string) {
   return href === "/vendor" ? path === href : path === href || path.startsWith(`${href}/`);
@@ -31,8 +33,33 @@ function isActive(path: string, href: string) {
 export function VendorNavigation() {
   const pathname = usePathname() ?? "/vendor";
   const [more, setMore] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationError, setNotificationError] = useState("");
 
   useEffect(() => { setMore(false); }, [pathname]);
+  useEffect(() => {
+    if (pathname.startsWith("/vendor/login") || pathname.startsWith("/vendor/google-signup") || pathname.startsWith("/vendor/claim/")) return;
+    let active = true;
+    const loadUnreadCount = async () => {
+      try {
+        const response = await fetch("/api/support/tickets", { cache: "no-store" });
+        const body = await response.json() as SupportTicketsResponse;
+        if (!response.ok) throw new Error(body.error ?? "Could not load support notifications.");
+        if (!active) return;
+        setUnreadCount(Math.max(0, body.unreadCount ?? 0));
+        setNotificationError("");
+      } catch (reason) {
+        if (!active) return;
+        setNotificationError(reason instanceof Error ? reason.message : "Could not load support notifications.");
+      }
+    };
+    void loadUnreadCount();
+    const timer = window.setInterval(() => void loadUnreadCount(), 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [pathname]);
   useEffect(() => {
     if (!more) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMore(false); };
@@ -70,6 +97,7 @@ export function VendorNavigation() {
           </Link>
         ))}
         <button type="button" className={`vendor-tab ${moreActive || more ? "on" : ""}`} onClick={() => setMore(true)} aria-haspopup="dialog">
+          {unreadCount > 0 && <span className="vendor-tab-badge" aria-label={`${unreadCount} unread support notifications`}>{unreadCount > 99 ? "99+" : unreadCount}</span>}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>More
         </button>
       </nav>
@@ -78,11 +106,16 @@ export function VendorNavigation() {
           <div className="vendor-sheet" role="dialog" aria-modal="true" aria-label="More" onClick={(e) => e.stopPropagation()}>
             <div className="grab" />
             <h2 style={{ fontFamily: '"Bricolage Grotesque",sans-serif', fontWeight: 800, fontSize: 23, letterSpacing: "-.03em" }}>More</h2>
+            {notificationError && <p className="vendor-notification-error" role="alert">{notificationError}</p>}
             {moreGroups.map((g) => (
               <div key={g.title}>
                 <div className="vendor-grp">{g.title}</div>
                 {g.links.map(([href, label]) => (
-                  <Link key={href} href={href} className="vendor-lr">{label}<span className="ch">›</span></Link>
+                  <Link key={href} href={href} className="vendor-lr">
+                    {label}
+                    {href === "/vendor/help" && unreadCount > 0 && <span className="vendor-notification-count" aria-label={`${unreadCount} unread`}>{unreadCount > 99 ? "99+" : unreadCount}</span>}
+                    <span className="ch">›</span>
+                  </Link>
                 ))}
               </div>
             ))}

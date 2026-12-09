@@ -349,7 +349,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         </div>}
       </section>
       <button className="btn btn-primary w-full" aria-busy={busy} disabled={busy || Boolean(deletingImageId)}>{busy ? "Saving..." : "Save item"}</button>
-      {!isNew && <button className="w-full py-3 text-sm font-bold text-[var(--danger)] underline" type="button" aria-busy={busy} disabled={busy || Boolean(deletingImageId)} onClick={() => void deleteItem()}>Delete item</button>}
+      {!isNew && <button className="vendor-danger-action w-full" type="button" aria-busy={busy} disabled={busy || Boolean(deletingImageId)} onClick={() => void deleteItem()}>Delete item</button>}
     </form>
   </main>;
 }

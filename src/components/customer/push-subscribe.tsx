@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useEffect } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
 
-type AppRole = "customer" | "vendor" | "driver";
+type AppRole = "customer" | "vendor" | "driver" | "admin";
 
 function applicationKey(value: string) {
   const padding = "=".repeat((4 - value.length % 4) % 4);
@@ -166,8 +166,8 @@ export function PushSubscribe({ embedded = false, onEnabled, app = "customer" }:
   }
 
   return <section className={embedded ? "cm-push-settings" : "cm-settings-card cm-settings-section"}>
-    <h2 className="font-bold">Get order updates</h2>
-    <p className="mt-1 text-sm text-[var(--text-2)]">Allow notifications so you know when your food is ready.</p>
+    <h2 className="font-bold">{app === "admin" ? "Browser notifications" : "Get order updates"}</h2>
+    <p className="mt-1 text-sm text-[var(--text-2)]">{app === "admin" ? "Allow alerts for new support requests, vendor replies and important operations updates." : "Allow notifications so you know when your food is ready."}</p>
     <button className="cm-button cm-button--secondary w-full" type="button" aria-busy={busy} disabled={busy || (!enabled && configured !== true && !configurationCheckFailed)} onClick={() => {
       if (configurationCheckFailed) {
         setConfigurationRetry((retry) => retry + 1);

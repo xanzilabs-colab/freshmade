@@ -145,18 +145,39 @@ async function enqueuePush(userId: string, event: string, title: string, body: s
   if (error) throw error;
 }
 
-async function notifyAdmins(ticketId: string, number: number, role: SupportRole, category: string, urgent: boolean, event: string) {
-  const { data: admins, error } = await supabaseAdmin().from("profiles").select("id").eq("role", "admin");
+async function enqueueWhatsApp(phone: string, event: string, text: string, number: number, dedupeKey: string) {
+  const { error } = await supabaseAdmin().from("notification_outbox").upsert({
+    channel: "whatsapp",
+    phone_e164: phone,
+    event,
+    payload: { text, template: "support_update", vars: ["there", `T-${number}`] },
+    dedupe_key: dedupeKey,
+  }, { onConflict: "dedupe_key", ignoreDuplicates: true });
   if (error) throw error;
-  for (const admin of admins ?? []) {
+}
+
+async function notifyAdmins(ticketId: string, number: number, role: SupportRole, category: string, urgent: boolean, event: string) {
+  const admin = supabaseAdmin();
+  const { data: admins, error } = await admin.from("profiles").select("id").eq("role", "admin");
+  if (error) throw error;
+  for (const profile of admins ?? []) {
     await enqueuePush(
-      admin.id,
+      profile.id,
       event,
       `${urgent ? "URGENT · " : ""}New ${role} request T-${number}`,
       category,
       `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/admin/support/${ticketId}`,
-      `support:${ticketId}:${event}:${admin.id}`,
+      `support:${ticketId}:${event}:${profile.id}`,
     );
+  }
+  const adminIds = (admins ?? []).map((profile) => profile.id);
+  if (!adminIds.length) return;
+  const { data: contacts, error: contactError } = await admin.from("wa_contacts")
+    .select("user_id,phone_e164").in("user_id", adminIds).eq("opted_in", true);
+  if (contactError) throw contactError;
+  const text = `${urgent ? "URGENT · " : ""}FreshMade support: ${role} request T-${number} · ${category}.\nOpen: ${process.env.NEXT_PUBLIC_APP_URL ?? ""}/admin/support/${ticketId}`;
+  for (const contact of contacts ?? []) {
+    await enqueueWhatsApp(contact.phone_e164, event, text, number, `support:${ticketId}:${event}:${contact.user_id}:whatsapp`);
   }
 }
 

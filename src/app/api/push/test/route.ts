@@ -18,6 +18,8 @@ export async function POST(request: Request) {
       .select("id,endpoint,keys").eq("user_id", user.id).eq("endpoint", input.endpoint).eq("kind", "webpush").maybeSingle();
     if (error) throw error;
     if (!subscription) throw new HttpError(404, "This device has no saved push subscription. Turn notifications on and try again.");
+    const { data: profile, error: profileError } = await admin.from("profiles").select("role").eq("id", user.id).single();
+    if (profileError) throw profileError;
 
     const config = getVapidConfig();
     if (!config.publicKey || !config.privateKey) throw new HttpError(503, "Push notifications are not configured on the server.");
@@ -31,7 +33,11 @@ export async function POST(request: Request) {
     try {
       await webpush.sendNotification(
         { endpoint: subscription.endpoint, keys: subscription.keys as { p256dh: string; auth: string } },
-        JSON.stringify({ title: "FreshMade test", body: "Push notifications are reaching this device.", url: "/account/notifications" }),
+        JSON.stringify({
+          title: "FreshMade test",
+          body: "Push notifications are reaching this device.",
+          url: profile.role === "admin" ? "/admin/account" : profile.role === "vendor" ? "/vendor/account" : profile.role === "driver" ? "/driver/account" : "/account/notifications",
+        }),
       );
     } catch (reason) {
       const statusCode = reason instanceof Error && "statusCode" in reason ? reason.statusCode : undefined;

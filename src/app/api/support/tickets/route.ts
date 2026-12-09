@@ -7,15 +7,20 @@ import { oneRelation } from "@/lib/supabase/relations";
 export async function GET() {
   try {
     const actor = await supportActor();
-    const { data: tickets, error } = await supabaseAdmin().from("tickets")
+    const admin = supabaseAdmin();
+    const { data: tickets, error } = await admin.from("tickets")
       .select("id,number,kind,subject,status,priority,order_id,order_snapshot,created_at,last_activity_at,reporter_last_read_at,support_categories(name)")
       .eq("reporter_id", actor.userId).order("last_activity_at", { ascending: false }).limit(100);
     if (error) throw error;
     const ids = (tickets ?? []).map((ticket) => ticket.id);
     const { data: messages, error: messagesError } = ids.length
-      ? await supabaseAdmin().from("ticket_messages").select("ticket_id,author_role,created_at").in("ticket_id", ids).order("created_at", { ascending: false })
+      ? await admin.from("ticket_messages").select("ticket_id,author_role,created_at").eq("internal", false).in("ticket_id", ids).order("created_at", { ascending: false })
       : { data: [], error: null };
     if (messagesError) throw messagesError;
+    const { data: unreadCountResult, error: unreadCountError } = await admin.rpc("support_unread_ticket_count", { p_reporter_id: actor.userId });
+    if (unreadCountError) throw unreadCountError;
+    const unreadCount = Number(unreadCountResult);
+    if (!Number.isSafeInteger(unreadCount) || unreadCount < 0) throw new Error("Support notification count returned an invalid response.");
     const settings = await getSettings();
     const lastMessage = new Map<string, { author_role: string; created_at: string }>();
     for (const message of messages ?? []) if (!lastMessage.has(message.ticket_id)) lastMessage.set(message.ticket_id, message);
@@ -32,6 +37,7 @@ export async function GET() {
             && (!ticket.reporter_last_read_at || latest.created_at > ticket.reporter_last_read_at)),
         };
       }),
+      unreadCount,
       supportWhatsapp: typeof settings.support_whatsapp_e164 === "string" ? settings.support_whatsapp_e164 : "",
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {

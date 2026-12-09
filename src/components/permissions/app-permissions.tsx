@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { PushSubscribe } from "@/components/customer/push-subscribe";
 
-type AppRole = "customer" | "vendor" | "driver";
+type AppRole = "customer" | "vendor" | "driver" | "admin";
 type LocationState = "checking" | "granted" | "prompt" | "denied" | "unsupported";
 
 function locationState(): Promise<LocationState> {
@@ -77,7 +77,9 @@ export function LocationPermissionSettings({ app, embedded = false, onGranted }:
     ? "Allow location so the driver app can share your position while you are on duty."
     : app === "vendor"
       ? "Allow location to help set up or confirm your shop location."
-      : "Allow location to find nearby shops and make delivery addresses easier to set.";
+      : app === "admin"
+        ? "Allow location for admin tools that need your device location."
+        : "Allow location to find nearby shops and make delivery addresses easier to set.";
   const content = <>
     <h2 className="font-bold">{title}</h2>
     <p className="mt-1 text-sm text-[var(--text-2)]">{description}</p>

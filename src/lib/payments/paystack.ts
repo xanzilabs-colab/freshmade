@@ -177,6 +177,13 @@ export const paystackProvider: PaymentProvider = {
     if (!data.transfer_code || data.reference !== input.reference) throw new HttpError(502, "Paystack did not return a valid transfer.");
     return { providerRef: data.transfer_code };
   },
+  async verifyTransfer(reference) {
+    const data = await request<{ status: string; reference: string; transfer_code?: string | null }>(
+      `/transfer/verify/${encodeURIComponent(reference)}`,
+    );
+    if (!data.status || data.reference !== reference) throw new HttpError(502, "Paystack returned an invalid transfer status.");
+    return { status: data.status, reference: data.reference, transferCode: data.transfer_code ?? null };
+  },
   async createPlan(input) {
     const data = await request<{ plan_code: string }>("/plan", {
       method: "POST",

@@ -7,6 +7,8 @@ import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 type Role = "customer" | "driver" | "vendor";
 type Ticket = {
   id: string;
+  number?: number | null;
+  order_number?: number | null;
   subject?: string | null;
   title?: string | null;
   category?: string | null;
@@ -203,7 +205,10 @@ export function AdminSupportInbox() {
               {ticket.status && <span className="rounded-full bg-[var(--bg)] px-2.5 py-1 text-xs font-bold">{label(ticket.status)}</span>}
               {ticket.priority && <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${ticket.priority === "urgent" || ticket.priority === "high" ? "bg-[#fff0ef] text-[#b5363a]" : "bg-[var(--bg)] text-[var(--text-2)]"}`}>{label(ticket.priority)}</span>}
             </div>
-            <p className="mt-1 text-sm text-[var(--text-2)]">{personName(ticket)} · {ticket.category ? label(ticket.category) : "Uncategorized"}{ticket.kind ? ` · ${label(ticket.kind)}` : ""}</p>
+            <p className="mt-1 text-sm text-[var(--text-2)]">
+              {ticket.number ? `T-${ticket.number} · ` : ""}{personName(ticket)} · {ticket.category ? label(ticket.category) : "Uncategorized"}
+              {ticket.kind ? ` · ${label(ticket.kind)}` : ""}{ticket.order_number ? ` · Order #${ticket.order_number}` : ""}
+            </p>
             {preview(ticket) && <p className="mt-1 truncate text-sm">{preview(ticket)}</p>}
           </div>
           <div className="flex flex-wrap gap-2 text-xs font-bold sm:justify-end">
