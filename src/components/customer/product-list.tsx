@@ -53,6 +53,14 @@ export function ProductList({ products, isOpen }: { products: Product[]; isOpen:
           className={index === active ? "is-active" : ""}
           href={`#menu-section-${index}`}
           aria-current={index === active ? "true" : undefined}
+          onClick={(event) => {
+            event.preventDefault();
+            const section = document.getElementById(`menu-section-${index}`);
+            if (!section) return;
+            setActive(index);
+            section.scrollIntoView({ behavior: "smooth", block: "start" });
+            window.history.replaceState(null, "", `#menu-section-${index}`);
+          }}
         >{group.category}</a>)}
       </nav>
       <div className="cm-menu-sections">{groups.map((group, index) => <section key={group.category} id={`menu-section-${index}`} className="cm-menu-section">
