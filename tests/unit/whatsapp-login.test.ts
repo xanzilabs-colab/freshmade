@@ -37,6 +37,7 @@ describe("WhatsApp guest login", () => {
     expect(matchWhatsAppLoginCode("Login code: 123456")).toBeNull();
     expect(normalizeSouthAfricanWhatsAppNumber("082 000 0000")).toBe("+27820000000");
     expect(normalizeSouthAfricanWhatsAppNumber("+27 82 000 0000")).toBe("+27820000000");
+    expect(normalizeSouthAfricanWhatsAppNumber("27820000000")).toBe("+27820000000");
     expect(normalizeSouthAfricanWhatsAppNumber("123")).toBeNull();
   });
 });

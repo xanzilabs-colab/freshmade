@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { normalizeSouthAfricanWhatsAppNumber } from "../../../src/lib/whatsapp-login.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -27,7 +28,10 @@ Deno.serve(async (request) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const pepper = Deno.env.get("WHATSAPP_LOGIN_CODE_SECRET");
-  const businessNumber = Deno.env.get("WHATSAPP_BUSINESS_NUMBER")?.replace(/\D/g, "");
+  const configuredBusinessNumber = Deno.env.get("WHATSAPP_BUSINESS_NUMBER");
+  const businessNumber = configuredBusinessNumber
+    ? normalizeSouthAfricanWhatsAppNumber(configuredBusinessNumber)?.slice(1)
+    : null;
   if (!url || !anonKey || !serviceKey || !pepper || pepper.length < 32 || !businessNumber) {
     return json({ error: "WhatsApp login is not configured on the server." }, 503);
   }
