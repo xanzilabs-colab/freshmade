@@ -13,11 +13,10 @@ export async function GET() {
     .select("slug,name,emoji").eq("is_active", true).order("sort_order");
   if (categoryError) return Response.json({ error: "Could not load food categories." }, { status: 500 });
   let query = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,categories(name,emoji),products(id,name,price_cents,is_available,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,categories(name,emoji),products(id,name,description,price_cents,is_available,deleted_at,product_images(path,sort_order))")
     .eq("status", "active")
     .is("products.deleted_at", null)
     .order("sort_order", { referencedTable: "products", ascending: true })
-    .limit(3, { referencedTable: "products" })
     .order("business_name");
   if (!demoEnabled) query = query.eq("is_demo", false);
   const { data, error } = await query;
@@ -27,6 +26,15 @@ export async function GET() {
   const statuses = await Promise.all(visibleRows.map((vendor) => admin.rpc("vendor_is_open_now", { p_vendor: vendor.id })));
   if (statuses.some((status) => status.error)) return Response.json({ error: "Could not load vendor availability." }, { status: 500 });
   visibleRows = visibleRows.map((vendor, index) => ({ ...vendor, is_open: statuses[index].data === true }));
+  const productIds = visibleRows.flatMap((vendor) => (
+    (vendor.products as { id: string; deleted_at: string | null }[] | null) ?? []
+  ).filter((product) => !product.deleted_at).map((product) => product.id));
+  const popularity = new Map<string, number>();
+  if (productIds.length) {
+    const { data: popularProducts, error: popularityError } = await admin.rpc("market_popular_products", { p_product_ids: productIds });
+    if (popularityError) return Response.json({ error: "Could not load popular menu items." }, { status: 500 });
+    for (const product of popularProducts ?? []) popularity.set(product.product_id, Number(product.order_count));
+  }
   let promotions;
   try {
     promotions = await getActiveVendorPromotions(visibleRows.map((vendor) => vendor.id));
@@ -52,11 +60,13 @@ export async function GET() {
       cover: catalogImageUrl(coverPath, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
       category: vendor.categories,
       promotionLabel: promotion?.name ?? null,
-      products: ((vendor.products as { id: string; name: string; price_cents: number; is_available: boolean; deleted_at: string | null; product_images?: { path: string; sort_order: number }[] }[] | null) ?? []).filter((product) => !product.deleted_at).map((product) => ({
+      products: ((vendor.products as { id: string; name: string; description: string | null; price_cents: number; is_available: boolean; deleted_at: string | null; product_images?: { path: string; sort_order: number }[] }[] | null) ?? []).filter((product) => !product.deleted_at).map((product) => ({
         id: product.id,
         name: product.name,
+        description: product.description,
         price_cents: product.price_cents,
         is_available: product.is_available,
+        order_count: popularity.get(product.id) ?? 0,
         image: catalogImageUrl(product.product_images?.sort((a, b) => a.sort_order - b.sort_order)[0]?.path ?? null, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl),
         promotionLabel: promotionByProduct.get(product.id) ?? null,
       })),

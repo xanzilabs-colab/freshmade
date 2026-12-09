@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { zar } from "@/lib/money";
 import { CustomerHeader } from "./customer-header";
 import { PromotionBanners, type MarketPromotion } from "./promotion-banners";
@@ -14,10 +14,12 @@ import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
 type Product = {
   id: string;
   name: string;
+  description: string | null;
   price_cents: number;
   is_available: boolean;
   image: string | null;
   promotionLabel: string | null;
+  order_count: number;
 };
 
 type Vendor = {
@@ -60,6 +62,73 @@ function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) 
   </button>;
 }
 
+type SearchItem = { product: Product; vendor: Vendor };
+
+function SearchSheet({
+  categories,
+  selectedCategory,
+  onSelectCategory,
+  items,
+  query,
+  onQueryChange,
+  onClose,
+  closing,
+}: {
+  categories: Category[];
+  selectedCategory: string;
+  onSelectCategory: (category: string) => void;
+  items: SearchItem[];
+  query: string;
+  onQueryChange: (query: string) => void;
+  onClose: () => void;
+  closing: boolean;
+}) {
+  return <section className={`cm-search-overlay ${closing ? "is-closing" : ""}`} role="dialog" aria-modal="true" aria-label="Search local menus">
+    <div className="cm-search-toolbar">
+      <label className="cm-search-field">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
+        <input autoFocus type="search" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="Search food, shops or categories" aria-label="Search food, shops or categories" />
+        {query && <button type="button" aria-label="Clear search" onClick={() => onQueryChange("")}>×</button>}
+      </label>
+      <button className="cm-search-cancel" type="button" onClick={onClose}>Cancel</button>
+    </div>
+    <div className="cm-search-content">
+      <section className="cm-search-browse">
+        <h2>Browse</h2>
+        <div className="cm-search-category-list" aria-label="Browse food categories">
+          {[{ slug: "All", name: "All" }, ...categories].map((item) => (
+            <button key={item.slug} type="button" className={`cm-search-category ${selectedCategory === item.name ? "is-active" : ""}`} aria-pressed={selectedCategory === item.name} onClick={() => onSelectCategory(item.name)}>
+              <CategoryIcon name={item.name} className="h-4 w-4" />{categoryLabel(item.name)}
+            </button>
+          ))}
+        </div>
+      </section>
+      <section className="cm-search-popular">
+        <div className="cm-search-heading">
+          <div><h2>{query ? "Search results" : "Popular right now"}</h2><p>{query ? "Matching dishes from local menus" : "Most ordered in the last 30 days"}</p></div>
+          <span>{items.length}</span>
+        </div>
+        {items.length ? <div className="cm-search-results">
+          {items.map(({ product, vendor }) => (
+            <Link className="cm-search-product" href={`/v/${vendor.slug}/i/${product.id}`} key={product.id}>
+              <span className="cm-search-product-image">
+                {product.image ? <Image src={product.image} alt="" fill sizes="76px" unoptimized /> : <CategoryIcon name={vendor.category?.name} className="h-8 w-8" />}
+              </span>
+              <span className="cm-search-product-info">
+                <strong>{product.name}</strong>
+                <span className="cm-search-product-description">{product.description || vendor.business_name}</span>
+                <small>{vendor.business_name} · {vendor.category?.name ?? "Local favourite"}</small>
+                {product.order_count > 0 && <small className="cm-search-product-popularity">{product.order_count} ordered this month</small>}
+              </span>
+              <span className="cm-search-product-price">{zar(product.price_cents)}</span>
+            </Link>
+          ))}
+        </div> : <div className="cm-search-empty"><CategoryIcon name="All" className="h-7 w-7" /><p>No matching menu items. Try another search or category.</p></div>}
+      </section>
+    </div>
+  </section>;
+}
+
 export function MarketHome() {
   const cachedMarket = peekCachedJson<{ vendors?: Vendor[]; categories?: Category[]; promotions?: MarketPromotion[] }>("/api/market", MARKET_CACHE_POLICY);
   const [vendors, setVendors] = useState<Vendor[]>(cachedMarket?.vendors ?? []);
@@ -72,6 +141,69 @@ export function MarketHome() {
   const [loading, setLoading] = useState(!cachedMarket);
   const [loadError, setLoadError] = useState("");
   const [reloadCount, setReloadCount] = useState(0);
+  const [searchSheet, setSearchSheet] = useState<"closed" | "open" | "closing">("closed");
+  const [categoriesSticky, setCategoriesSticky] = useState(false);
+  const categoriesRef = useRef<HTMLElement | null>(null);
+  const closeTimer = useRef<number | null>(null);
+
+  const openSearch = useCallback(() => {
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+    setSearchSheet("open");
+  }, []);
+
+  const closeSearch = useCallback(() => {
+    if (searchSheet !== "open") return;
+    setSearchSheet("closing");
+    closeTimer.current = window.setTimeout(() => {
+      setSearchSheet("closed");
+      setQuery("");
+      closeTimer.current = null;
+    }, 320);
+  }, [searchSheet]);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("search") === "1") {
+      openSearch();
+      url.searchParams.delete("search");
+      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    }
+  }, [openSearch]);
+
+  useEffect(() => {
+    if (searchSheet === "closed") return;
+    const oldOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = oldOverflow; };
+  }, [searchSheet]);
+
+  useEffect(() => {
+    if (searchSheet === "closed") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeSearch();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [closeSearch, searchSheet]);
+
+  useEffect(() => {
+    const updateStickyState = () => {
+      const top = categoriesRef.current?.getBoundingClientRect().top;
+      const stickyOffset = window.innerWidth >= 1024 ? 72 : 60;
+      setCategoriesSticky(top !== undefined && top <= stickyOffset + 1);
+    };
+    window.addEventListener("scroll", updateStickyState, { passive: true });
+    window.addEventListener("resize", updateStickyState);
+    updateStickyState();
+    return () => {
+      window.removeEventListener("scroll", updateStickyState);
+      window.removeEventListener("resize", updateStickyState);
+    };
+  }, []);
+
+  useEffect(() => () => {
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -126,28 +258,34 @@ export function MarketHome() {
   const visible = useMemo(() => vendors.filter((vendor) => {
     const matchesCategory = category === "All" || vendor.category?.name === category;
     const matchesOffer = filter === "all" || Boolean(vendor.promotionLabel);
-    const text = `${vendor.business_name} ${vendor.description ?? ""} ${vendor.products.map((item) => item.name).join(" ")} ${vendor.promotionLabel ?? ""}`.toLowerCase();
+    const text = `${vendor.business_name} ${vendor.description ?? ""} ${vendor.products.map((item) => `${item.name} ${item.description ?? ""}`).join(" ")} ${vendor.category?.name ?? ""} ${vendor.promotionLabel ?? ""}`.toLowerCase();
     return matchesCategory && matchesOffer && text.includes(query.trim().toLowerCase());
   }), [category, filter, query, vendors]);
 
-  const dishes = useMemo(() => visible.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor }))), [visible]);
+  const browseCategories = useMemo(() => categories.filter((item) => vendors.some((vendor) => (
+    vendor.category?.name === item.name && vendor.products.length > 0
+  ))), [categories, vendors]);
+  const searchItems = useMemo(() => vendors.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
+    .filter(({ product, vendor }) => {
+      const matchesCategory = category === "All" || vendor.category?.name === category;
+      const searchText = `${product.name} ${product.description ?? ""} ${vendor.business_name} ${vendor.description ?? ""} ${vendor.category?.name ?? ""}`.toLowerCase();
+      return matchesCategory && searchText.includes(query.trim().toLowerCase());
+    })
+    .sort((a, b) => b.product.order_count - a.product.order_count || a.product.name.localeCompare(b.product.name))
+    .slice(0, 40), [category, query, vendors]);
+  const dishes = useMemo(() => visible.flatMap((vendor) => vendor.products.slice(0, 3).map((product) => ({ product, vendor }))), [visible]);
 
   return <div className="customer-app cm-home">
-    <CustomerHeader locationLabel={area} />
+    <CustomerHeader locationLabel={area} onOpenSearch={openSearch} />
     <main className="cm-page cm-home-page">
       <section className="cm-hero">
         <div>
           <h1>Good food, made <span>close to home.</span></h1>
         </div>
-        <label className="cm-search">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search dishes or local shops" aria-label="Search dishes or local shops" />
-          {query && <button type="button" aria-label="Clear search" onClick={() => setQuery("")}>×</button>}
-        </label>
       </section>
 
-      <nav className="cm-categories" aria-label="Food categories">
-        {[{ slug: "All", name: "All" }, ...categories].map((item) => (
+      <nav ref={categoriesRef} className={`cm-categories ${categoriesSticky ? "is-sticky" : ""}`} aria-label="Food categories">
+        {[{ slug: "All", name: "All" }, ...browseCategories].map((item) => (
           <button key={item.slug} type="button" className={`cm-category ${category === item.name ? "is-active" : ""}`} aria-pressed={category === item.name} onClick={() => setCategory(item.name)}>
             <span className="cm-category-icon"><CategoryIcon name={item.name} /></span><span>{categoryLabel(item.name)}</span>
           </button>
@@ -193,5 +331,15 @@ export function MarketHome() {
         </section>}
       </div>
     </main>
+    {searchSheet !== "closed" && <SearchSheet
+      categories={browseCategories}
+      selectedCategory={category}
+      onSelectCategory={setCategory}
+      items={searchItems}
+      query={query}
+      onQueryChange={setQuery}
+      onClose={closeSearch}
+      closing={searchSheet === "closing"}
+    />}
   </div>;
 }

@@ -34,9 +34,9 @@ export function CustomerBottomNav() {
       const active = item.href === "/order"
         ? path === "/order" || path.startsWith("/v/")
         : path === item.href || path.startsWith(`${item.href}/`);
-      return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`cm-tab ${active ? "is-active" : ""}`}>
+      return <Link key={item.href} href={item.href} aria-label={item.label} aria-current={active ? "page" : undefined} className={`cm-tab ${active ? "is-active" : ""}`}>
         <span className="cm-tab-icon"><NavIcon name={item.icon} />{item.href === "/cart" && cartCount > 0 && <span className="cm-tab-count">{cartCount}</span>}</span>
-        <span>{item.label}</span>
+        <span className="cm-tab-label" aria-hidden="true">{item.label}</span>
       </Link>;
     })}
   </nav>;

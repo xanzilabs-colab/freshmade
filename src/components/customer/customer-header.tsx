@@ -1,26 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useCart } from "./cart-store";
 
 type Props = {
   locationLabel?: string;
+  onOpenSearch?: () => void;
 };
 
-function CartIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 1.9-1.4L21 9H6" /><circle cx="10" cy="20" r="1" /><circle cx="18" cy="20" r="1" /></svg>;
+function SearchIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>;
 }
 
 function PinIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
 }
 
-export function CustomerHeader({ locationLabel }: Props) {
+export function CustomerHeader({ locationLabel, onOpenSearch }: Props) {
   const path = usePathname();
-  const { lines } = useCart();
-  const cartCount = lines.reduce((total, line) => total + line.qty, 0);
+  const router = useRouter();
   const [selectedLocation, setSelectedLocation] = useState(locationLabel ?? "Add address");
 
   useEffect(() => {
@@ -54,12 +53,12 @@ export function CustomerHeader({ locationLabel }: Props) {
       <nav className="cm-desktop-nav" aria-label="Customer navigation">
         <Link className={path === "/order" ? "is-active" : ""} href="/order">Home</Link>
         <Link className={path.startsWith("/orders") ? "is-active" : ""} href="/orders">Orders</Link>
+        <Link className={path === "/cart" ? "is-active" : ""} href="/cart">Cart</Link>
         <Link className={path.startsWith("/account") ? "is-active" : ""} href="/account">Account</Link>
       </nav>
-      <Link className={`cm-cart-link ${cartCount ? "has-items" : ""}`} href="/cart" aria-label={`View cart${cartCount ? `, ${cartCount} items` : ""}`}>
-        <CartIcon /><span className="cm-cart-label">Cart</span>
-        <span className="cm-cart-count" aria-hidden hidden={!cartCount}>{cartCount}</span>
-      </Link>
+      <button className="cm-search-open" type="button" aria-label="Search menu" onClick={() => onOpenSearch ? onOpenSearch() : router.push("/order?search=1")}>
+        <SearchIcon />
+      </button>
     </div>
   </header>;
 }
