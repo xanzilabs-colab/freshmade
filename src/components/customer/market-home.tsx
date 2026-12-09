@@ -202,6 +202,7 @@ export function MarketHome() {
   const [categoryDockVisible, setCategoryDockVisible] = useState(false);
   const categoryRowRef = useRef<HTMLDivElement | null>(null);
   const categoryDockRef = useRef<HTMLDivElement | null>(null);
+  const categoryDockVisibleRef = useRef(false);
   const closeTimer = useRef<number | null>(null);
 
   const openSearch = useCallback(() => {
@@ -251,14 +252,28 @@ export function MarketHome() {
     const syncStickyOffset = () => {
       const headerHeight = header?.getBoundingClientRect().height;
       if (headerHeight !== undefined) {
-        dock?.style.setProperty("--cm-sticky-top", `${Math.ceil(headerHeight + 1)}px`);
+        dock?.style.setProperty("--cm-sticky-top", `${headerHeight}px`);
       }
     };
     const updateDockState = () => {
       const bottom = row?.getBoundingClientRect().bottom;
       const headerHeight = header?.getBoundingClientRect().height ?? 60;
       const nextVisible = bottom !== undefined && bottom < headerHeight + 4;
-      setCategoryDockVisible((visible) => visible === nextVisible ? visible : nextVisible);
+      if (categoryDockVisibleRef.current === nextVisible) return;
+      const wasVisible = categoryDockVisibleRef.current;
+      categoryDockVisibleRef.current = nextVisible;
+      setCategoryDockVisible(nextVisible);
+      if (wasVisible && !nextVisible && row && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const categoryRail = row.querySelector<HTMLElement>(".cm-categories");
+        if (!categoryRail) return;
+        for (const animation of categoryRail.getAnimations()) animation.cancel();
+        categoryRail.animate([
+          { transform: "translate3d(0,-7px,0) scale(.985)", opacity: 0.9 },
+          { transform: "translate3d(0,3px,0) scale(1.01)", opacity: 1, offset: 0.58 },
+          { transform: "translate3d(0,-1px,0) scale(1.002)", offset: 0.82 },
+          { transform: "translate3d(0,0,0) scale(1)", opacity: 1 },
+        ], { duration: 620, easing: "cubic-bezier(.22,1,.36,1)" });
+      }
     };
     let frame = 0;
     const onScroll = () => {
