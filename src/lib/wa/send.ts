@@ -5,13 +5,38 @@ import type { WaOut } from "./types";
 
 const WINDOW_MS = 23.5 * 60 * 60 * 1000;
 
+function needsTemplateFallback(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return /\b131047\b|24[\s-]?hour|no zernio conversation is open|(?:session|conversation|messaging).{0,40}(?:window|expired|closed)|(?:window|conversation).{0,40}(?:expired|closed|ended|not found)/i.test(message);
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export async function sendWa(phone: string, message: WaOut, template?: { name: string; vars: string[] }, idempotencyKey?: string) {
   const { data: contact, error } = await supabaseAdmin().from("wa_contacts")
     .select("last_inbound_at,conversation_id").eq("phone_e164", phone).maybeSingle();
   if (error) throw error;
-  const windowOpen = contact?.conversation_id && contact.last_inbound_at
-    && Date.now() - new Date(contact.last_inbound_at).getTime() < WINDOW_MS;
-  if (windowOpen) return zernioProvider.send(phone, message, idempotencyKey);
+  const inboundAt = contact?.last_inbound_at ? Date.parse(contact.last_inbound_at) : Number.NaN;
+  const inboundAge = Date.now() - inboundAt;
+  const windowOpen = Number.isFinite(inboundAt) && inboundAge >= 0 && inboundAge < WINDOW_MS;
+  if (windowOpen) {
+    try {
+      return await zernioProvider.send(phone, message, idempotencyKey);
+    } catch (sendError) {
+      if (!template || !needsTemplateFallback(sendError)) throw sendError;
+      try {
+        return await zernioProvider.sendTemplate(
+          phone,
+          { name: template.name, lang: "en", vars: template.vars },
+          idempotencyKey ? `${idempotencyKey}:template-fallback` : undefined,
+        );
+      } catch (templateError) {
+        throw new Error(`WhatsApp message failed: ${errorMessage(sendError)}. Template fallback failed: ${errorMessage(templateError)}`);
+      }
+    }
+  }
   if (template) return zernioProvider.sendTemplate(phone, { name: template.name, lang: "en", vars: template.vars }, idempotencyKey);
   throw new Error("A WhatsApp message template is required outside the 24-hour messaging window.");
 }

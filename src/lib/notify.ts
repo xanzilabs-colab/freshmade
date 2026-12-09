@@ -38,9 +38,11 @@ export async function notifyOrderEvent(orderId: string, event: string) {
   const vendor = oneRelation(order.vendors);
   const group = oneRelation(order.checkout_groups);
   if (!vendor || !group) throw new Error("Order notification details are incomplete.");
-  const items = (order.order_items as { name_snapshot: string; quantity: number }[]).map((item) => `${item.quantity}× ${item.name_snapshot}`).join(", ");
+  const orderItems = order.order_items as { name_snapshot: string; quantity: number }[];
+  const items = orderItems.map((item) => `${item.quantity}× ${item.name_snapshot}`).join(", ");
+  const itemCount = orderItems.reduce((count, item) => count + item.quantity, 0);
   if (event === "awaiting_vendor") {
-    await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", orderId, number: order.number, items, total: order.total_cents }, `wa:${orderId}:vendor:${event}`);
+    await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", orderId, number: order.number, items, itemCount, total: order.total_cents }, `wa:${orderId}:vendor:${event}`);
     await enqueue(group.contact_phone_e164, event, { orderId, text: `${vendor.business_name} received your order #${order.number}. We’ll keep you updated.`, template: "customer_order_confirmed", vars: [group.contact_name, `#${order.number}`] }, `wa:${orderId}:customer:${event}`);
     if (vendor.owner_id) {
       await enqueuePush(vendor.owner_id, event, { title: "New order", body: `Order #${order.number} · ${items}`, url: "/vendor/orders" }, `push:${orderId}:vendor:${event}`);
@@ -59,7 +61,7 @@ export async function notifyOrderEvent(orderId: string, event: string) {
       }
     }
   } else if (event === "vendor_reminder") {
-    await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", orderId, number: order.number, items, total: order.total_cents }, `wa:${orderId}:vendor_reminder`);
+    await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", orderId, number: order.number, items, itemCount, total: order.total_cents }, `wa:${orderId}:vendor_reminder`);
     if (vendor.owner_id) {
       await enqueuePush(vendor.owner_id, event, { title: "Order needs your response", body: `Order #${order.number} is waiting.`, url: "/vendor/orders" }, `push:${orderId}:vendor_reminder`);
     }
@@ -172,7 +174,7 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
   if (error) throw error;
   for (const message of messages ?? []) {
     try {
-      const payload = message.payload as { text?: string; template?: string; vars?: string[]; kind?: string; orderId?: string; number?: number; items?: string; total?: number };
+      const payload = message.payload as { text?: string; template?: string; vars?: string[]; kind?: string; orderId?: string; number?: number; items?: string; itemCount?: number; total?: number };
       if (message.channel === "push") {
         if (!message.user_id) throw new Error("Push notification is missing its recipient.");
         const { data: subscriptions, error: subscriptionsError } = await admin.from("push_subscriptions")
@@ -212,11 +214,10 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
           continue;
         }
         if (payload.kind === "vendor_new_order") {
-        await sendWa(message.phone_e164!, {
-          type: "buttons",
-          body: `New FreshMade order #${payload.number}\n${payload.items}\nReply ACCEPT ${payload.number} or DECLINE ${payload.number}. Reply ORDERS to manage all orders.`,
-          buttons: [{ id: `ord:acc:${payload.orderId}`, title: "Accept" }, { id: `ord:dec:${payload.orderId}`, title: "Decline" }],
-        }, { name: "vendor_new_order", vars: [String(payload.number), String(payload.items?.split(",").length ?? 0), String(Math.round(Number(payload.total) / 100))] }, message.id);
+          await sendWa(message.phone_e164!, {
+            type: "text",
+            body: `New FreshMade order #${payload.number}\n${payload.items}\nTotal: R${(Number(payload.total) / 100).toFixed(2)}\nReply ORDERS to view the order and manage it.`,
+          }, { name: "vendor_new_order", vars: [String(payload.number), String(payload.itemCount ?? payload.items?.split(",").length ?? 0), (Number(payload.total) / 100).toFixed(2)] }, message.id);
         } else {
           await sendWa(message.phone_e164!, { type: "text", body: payload.text ?? "FreshMade has an update for your order." }, payload.template ? { name: payload.template, vars: payload.vars ?? [] } : undefined, message.id);
         }

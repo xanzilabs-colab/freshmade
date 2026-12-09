@@ -267,16 +267,19 @@ async function listVendorOrders(vendorId: string, reply: Reply) {
     .order("created_at", { ascending: false })
     .limit(10);
   if (error) throw error;
-  if (!orders?.length) return reply({ type: "text", body: "There are no orders to manage right now. I’ll message you when a new order arrives." });
+  if (!orders?.length) return reply({ type: "text", body: "There are no active orders to manage right now. I’ll message you when a new order arrives. Type MENU to manage your shop or HELP for WhatsApp commands." });
+  const newCount = orders.filter((order) => order.status === "awaiting_vendor").length;
+  const preparingCount = orders.filter((order) => order.status === "preparing").length;
+  const readyCount = orders.filter((order) => order.status === "ready").length;
   return reply({
     type: "list",
-    body: `You have ${orders.length} order${orders.length === 1 ? "" : "s"} to manage.${hint}`,
+    body: `${orders.length} active order${orders.length === 1 ? "" : "s"}\n${newCount} new · ${preparingCount} preparing · ${readyCount} ready\nSelect an order to view details and its next action.${hint}`,
     button: "Choose an order",
     sections: [{
-      title: "Recent orders",
+      title: "Active orders",
       rows: orders.map((order) => ({
         id: `ord:open:${order.id}`,
-        title: `#${order.number} · ${order.status === "awaiting_vendor" ? "New" : order.status.replaceAll("_", " ")}`,
+        title: `#${order.number} · ${order.status === "awaiting_vendor" ? "New" : order.status === "preparing" ? "Preparing" : "Ready"}`,
         description: `${order.order_items.length} item${order.order_items.length === 1 ? "" : "s"} · R${(order.total_cents / 100).toFixed(2)}`,
       })),
     }],
@@ -297,10 +300,7 @@ async function handleOrderButton(input: WaIn, reply: Reply, vendor: { id: string
   const summary = `Order #${order.number}\n${itemLines}\nTotal: R${(order.total_cents / 100).toFixed(2)}`;
   if (action === "open") {
     if (order.status === "awaiting_vendor") {
-      return reply(buttons(`${summary}\n\nAccept or decline this order?`, [
-        { id: `ord:acc:${order.id}`, title: "Accept" },
-        { id: `ord:dec:${order.id}`, title: "Decline" },
-      ]));
+      return reply({ type: "text", body: `${summary}\n\nWaiting for your response. Reply ACCEPT ${order.number} to start preparing, or DECLINE ${order.number} if you cannot fulfil it.${hint}` });
     }
     if (order.status === "preparing") {
       return reply(buttons(`${summary}\n\nMark it ready when preparation is complete.`, [
@@ -428,7 +428,25 @@ async function processInbound(input: WaIn) {
   if (vendor && /^(accept|decline|ready|collected)\b/i.test(command)) {
     return reply({ type: "text", body: "Use ACCEPT <order number>, DECLINE <order number>, READY <order number>, or COLLECTED <order number>. Reply ORDERS to see open orders." });
   }
-  if (vendor && (command === "orders" || (input.replyId ?? "") === "m:orders")) return listVendorOrders(vendor.id, reply);
+  if (vendor && (command === "orders" || command === "waiting" || (input.replyId ?? "") === "m:orders")) return listVendorOrders(vendor.id, reply);
+  if (vendor && (command === "menu" || (input.replyId ?? "") === "m:menu")) {
+    const shopActions = vendor.status === "active"
+      ? [{ id: vendor.is_checked_in ? "m:closed" : "m:open", title: vendor.is_checked_in ? "Pause orders" : "Open for orders" }]
+      : [];
+    return reply({
+      type: "list",
+      body: `${vendor.business_name}\nShop status: ${vendor.status === "active" ? vendor.is_checked_in ? "open for orders" : "paused" : "awaiting approval"}.\nChoose an action.${hint}`,
+      button: "Vendor actions",
+      sections: [
+        { title: "Orders", rows: [{ id: "m:orders", title: "View active orders" }] },
+        ...(shopActions.length ? [{ title: "Shop", rows: shopActions }] : []),
+        { title: "Help", rows: [{ id: "m:help", title: "WhatsApp commands" }] },
+      ],
+    });
+  }
+  if (vendor && (command === "help" || (input.replyId ?? "") === "m:help")) {
+    return reply({ type: "text", body: `WhatsApp vendor commands\n\nORDERS (or WAITING): view new, preparing, and ready orders.\nACCEPT <number>: accept a new order.\nDECLINE <number>: decline a new order.\nREADY <number>: mark a preparing order ready.\nCOLLECTED <number>: confirm a collection handover.\nOPEN / CLOSED: start or pause taking orders.\nMENU: show the vendor actions.\nLOGIN: send a vendor sign-in code.\n\nSelect an order in ORDERS to see its items and available next step.${hint}` });
+  }
   if (command === "open" || command === "closed" || (input.replyId ?? "") === "m:open" || (input.replyId ?? "") === "m:closed") {
     if (!vendor || (command === "open" && vendor.status !== "active")) return reply({ type: "text", body: "Your shop must be approved before you can open it." });
     const isOpen = command === "open" || (input.replyId ?? "") === "m:open";
@@ -466,7 +484,6 @@ async function processInbound(input: WaIn) {
     await sendLoginCode(input.from, "vendor");
     return reply({ type: "text", body: "If this number is linked to a vendor account, a sign-in code has been sent to this chat." });
   }
-  if (command === "help" || command === "menu") return reply({ type: "list", body: `${vendor.business_name}\nCommands: orders, open, closed, wallet, share, login, help.`, button: "Vendor menu", sections: [{ title: "Vendor menu", rows: [{ id: "m:orders", title: "Manage orders" }, { id: "m:open", title: "I am open" }, { id: "m:closed", title: "I am closed" }, { id: "m:help", title: "Help" }] }] });
   return reply({ type: "text", body: "Message *menu* for vendor actions or *help* for support." });
 }
 

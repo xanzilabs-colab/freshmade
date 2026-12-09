@@ -115,6 +115,79 @@ describe("Zernio WhatsApp integration", () => {
     });
   });
 
+  it("tries a normal vendor message first, then uses its approved template when WhatsApp says the window expired", async () => {
+    mocks.maybeSingle.mockResolvedValue({
+      data: { last_inbound_at: new Date().toISOString(), conversation_id: "conversation-1" },
+      error: null,
+    });
+    const requests: { url: string; options?: RequestInit }[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      requests.push({ url, options: init });
+      if (url.endsWith("/conversations/conversation-1/messages")) {
+        return new Response(JSON.stringify({ error: { code: 131047, message: "Outside the 24-hour messaging window." } }), { status: 400 });
+      }
+      if (url.endsWith("/inbox/conversations")) {
+        return new Response(JSON.stringify({ data: { messageId: "wamid-template", conversationId: "conversation-2" } }), { status: 200 });
+      }
+      if (url.includes("/accounts?")) {
+        return new Response(JSON.stringify({ accounts: [{ _id: "account-1", platform: "whatsapp" }] }), { status: 200 });
+      }
+      throw new Error(`Unexpected Zernio request: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(sendWa(
+      "+27820000000",
+      { type: "text", body: "New order #42. Reply ORDERS to manage it." },
+      { name: "vendor_new_order", vars: ["42", "2", "95"] },
+      "vendor-order-42",
+    )).resolves.toEqual({ id: "wamid-template" });
+
+    expect(requests.map(({ url }) => new URL(url).pathname)).toEqual([
+      "/api/v1/inbox/conversations/conversation-1/messages",
+      "/api/v1/inbox/conversations",
+    ]);
+    expect(JSON.parse(String(requests[0].options?.body))).toMatchObject({
+      accountId: "account-1",
+      message: "New order #42. Reply ORDERS to manage it.",
+    });
+    expect(JSON.parse(String(requests[1].options?.body))).toMatchObject({
+      accountId: "account-1",
+      templateName: "vendor_new_order",
+      templateLanguage: "en",
+      templateParams: ["42", "2", "95"],
+    });
+  });
+
+  it("does not template-fallback for unrelated Zernio failures", async () => {
+    mocks.maybeSingle.mockResolvedValue({
+      data: { last_inbound_at: new Date().toISOString(), conversation_id: "conversation-1" },
+      error: null,
+    });
+    const requests: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      requests.push(url);
+      if (url.endsWith("/conversations/conversation-1/messages")) {
+        return new Response(JSON.stringify({ error: "Temporary Zernio outage." }), { status: 500 });
+      }
+      if (url.includes("/accounts?")) {
+        return new Response(JSON.stringify({ accounts: [{ _id: "account-1", platform: "whatsapp" }] }), { status: 200 });
+      }
+      throw new Error(`Unexpected Zernio request: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(sendWa(
+      "+27820000000",
+      { type: "text", body: "New order #42." },
+      { name: "vendor_new_order", vars: ["42", "2", "95"] },
+      "vendor-order-42",
+    )).rejects.toThrow("Temporary Zernio outage");
+    expect(requests.some((url) => url.endsWith("/inbox/conversations"))).toBe(false);
+  });
+
   it("does not interpret a WhatsApp business-scoped sender ID as a phone number", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const messages = zernioProvider.parseWebhook(JSON.stringify({
