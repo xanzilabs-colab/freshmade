@@ -531,7 +531,7 @@ textarea.cm-input{min-height:76px}
 .cm-order-card-total{display:flex;flex:none;align-items:center;gap:4px;font-size:14px;font-weight:700}
 .cm-order-card-total span{color:var(--fm-faint);font-size:21px}
 .cm-order-items{display:-webkit-box;overflow:hidden;margin:10px 0;color:var(--fm-mute);font-size:14px;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-.cm-order-progress{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:14px 0 6px}
+.cm-order-progress{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin:14px 0 6px}
 .cm-order-progress i{height:4px;border-radius:4px;background:var(--fm-line)}.cm-order-progress i.is-done{background:var(--fm-green)}
 .cm-order-status{display:block;font-size:14px;font-weight:700}.cm-order-status small{color:var(--fm-mute);font-size:12px;font-weight:500}
 .cm-order-status.is-cancelled{color:var(--fm-red)}
