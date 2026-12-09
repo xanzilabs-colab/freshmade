@@ -21,6 +21,7 @@ export function PushSubscribe({ embedded = false, onEnabled, app = "customer" }:
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [configurationRetry, setConfigurationRetry] = useState(0);
   const [configurationCheckFailed, setConfigurationCheckFailed] = useState(false);
+  const [testing, setTesting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -28,31 +29,42 @@ export function PushSubscribe({ embedded = false, onEnabled, app = "customer" }:
     setConfigurationCheckFailed(false);
     setMessage("");
     setMessageKind("info");
-    void Promise.all([
-      fetch("/api/push/subscribe", { cache: "no-store" }).then(async (response) => {
-        if (!response.ok) throw new Error("Could not check notification settings.");
-        const result = await response.json() as { publicKey: string | null };
-        return Boolean(result.publicKey);
-      }),
-      "serviceWorker" in navigator && "Notification" in window
-        ? navigator.serviceWorker.getRegistration().then((registration) => registration?.pushManager.getSubscription())
-        : Promise.resolve(null),
-    ]).then(([hasPublicKey, subscription]) => {
+    void (async () => {
+      const response = await fetch("/api/push/subscribe", { cache: "no-store" });
+      if (!response.ok) throw new Error("Could not check notification settings.");
+      const result = await response.json() as { publicKey: string | null; configured?: boolean };
+      const hasPublicKey = Boolean(result.publicKey && result.configured !== false);
+      const subscription = "serviceWorker" in navigator && "Notification" in window
+        ? await navigator.serviceWorker.getRegistration().then((registration) => registration?.pushManager.getSubscription())
+        : null;
+      const permitted = Boolean(subscription) && "Notification" in window && Notification.permission === "granted";
+      if (hasPublicKey && permitted && subscription) {
+        if (app === "customer") await ensureCustomerSession();
+        const saveResponse = await fetch("/api/push/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(subscription.toJSON()),
+        });
+        if (!saveResponse.ok) {
+          const saveBody = await saveResponse.json() as { error?: string };
+          throw new Error(saveBody.error ?? "Could not sync this device's notification settings.");
+        }
+      }
       if (!active) return;
       setConfigured(hasPublicKey);
       setConfigurationCheckFailed(false);
-      setEnabled(Boolean(subscription) && "Notification" in window && Notification.permission === "granted");
+      setEnabled(permitted && hasPublicKey);
       if (!hasPublicKey) setMessage("Push notifications aren't configured for this app yet.");
-    }).catch(() => {
+    })().catch((error: unknown) => {
       if (!active) return;
       setConfigured(false);
       setConfigurationCheckFailed(true);
       setEnabled(false);
       setMessageKind("error");
-      setMessage("Could not check notification settings. Try again later.");
+      setMessage(error instanceof Error ? error.message : "Could not check notification settings. Try again later.");
     });
     return () => { active = false; };
-  }, [configurationRetry]);
+  }, [app, configurationRetry]);
 
   async function enable() {
     setBusy(true);
@@ -129,6 +141,30 @@ export function PushSubscribe({ embedded = false, onEnabled, app = "customer" }:
     } finally { setBusy(false); }
   }
 
+  async function sendTest() {
+    setTesting(true);
+    setMessage("");
+    try {
+      const registration = await navigator.serviceWorker.getRegistration();
+      const subscription = await registration?.pushManager.getSubscription();
+      if (!subscription) throw new Error("This device has no active push subscription. Turn notifications on again.");
+      const response = await fetch("/api/push/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint: subscription.endpoint }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not send a test notification.");
+      setMessageKind("success");
+      setMessage("Test sent. Check this device's notifications.");
+    } catch (error) {
+      setMessageKind("error");
+      setMessage(error instanceof Error ? error.message : "Could not send a test notification.");
+    } finally {
+      setTesting(false);
+    }
+  }
+
   return <section className={embedded ? "cm-push-settings" : "cm-settings-card cm-settings-section"}>
     <h2 className="font-bold">Get order updates</h2>
     <p className="mt-1 text-sm text-[var(--text-2)]">Allow notifications so you know when your food is ready.</p>
@@ -141,6 +177,9 @@ export function PushSubscribe({ embedded = false, onEnabled, app = "customer" }:
     }}>
       {busy ? "Please wait…" : enabled ? "Turn off notifications" : configurationCheckFailed ? "Try again" : configured === null ? "Checking notifications…" : configured ? "Turn on notifications" : "Notifications unavailable"}
     </button>
+    {enabled && <button className="cm-button cm-button--secondary mt-3 w-full" type="button" aria-busy={testing} disabled={testing} onClick={() => void sendTest()}>
+      {testing ? "Sending test…" : "Send a test notification"}
+    </button>}
     {message && <p className={`fm-snackbar fm-snackbar--${messageKind}`} role={messageKind === "error" ? "alert" : "status"}>{message}</p>}
   </section>;
 }

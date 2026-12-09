@@ -8,6 +8,7 @@ import { catalogImageUrl } from "@/lib/catalog-images";
 import { CustomerHeader, CustomerPageBack } from "@/components/customer/customer-header";
 import { getActiveVendorPromotions } from "@/lib/vendor-promotions";
 import { CategoryIcon } from "@/components/category-icon";
+import { getReviewStats } from "@/lib/reviews";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,10 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
     .eq("slug", slug).eq("status", "active").eq("is_demo", false).single();
   const { data: vendor, error } = await vendorQuery;
   if (error || !vendor || (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now())) notFound();
-  const { data: isOpen, error: openError } = await supabaseAdmin().rpc("vendor_is_open_now", { p_vendor: vendor.id });
+  const [{ data: isOpen, error: openError }, reviewStats] = await Promise.all([
+    admin.rpc("vendor_is_open_now", { p_vendor: vendor.id }),
+    getReviewStats(admin, "shop", vendor.id),
+  ]);
   if (openError) throw openError;
   const promotions = await getActiveVendorPromotions([vendor.id]);
   const promotionByProduct = new Map<string, string>();
@@ -63,6 +67,11 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
             <p className="cm-eyebrow"><CategoryIcon name={vendor.categories?.[0]?.name} className="mr-1 inline h-4 w-4 align-[-3px]" />{vendor.categories?.[0]?.name ?? "Local shop"}</p>
             <h1>{vendor.business_name}</h1>
             <p className="cm-store-description">{vendor.description || "Locally made, ready to order."}</p>
+            <Link className="cm-store-rating" href={`/v/${vendor.slug}/reviews`}>
+              <strong>★ {reviewStats.reviewCount ? reviewStats.averageRating.toFixed(1) : "New"}</strong>
+              <span>{reviewStats.reviewCount} {reviewStats.reviewCount === 1 ? "review" : "reviews"}</span>
+              <span aria-hidden>See all ›</span>
+            </Link>
             <div className="cm-store-meta"><span>{vendor.public_area_label ?? "Lebowakgomo"}</span><span className={isOpen ? "is-open" : "is-closed"}>{isOpen ? "Open now" : "Closed now"}</span></div>
             {vendor.is_demo && <p className="cm-demo-note">Sample shop · sample menu and location</p>}
             {vendorPromotion && <p className="cm-store-promo">{vendorPromotion}</p>}

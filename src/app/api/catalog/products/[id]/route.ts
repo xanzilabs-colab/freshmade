@@ -3,6 +3,7 @@ import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
 import { HttpError, toResponse } from "@/lib/errors";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { getReviewStats } from "@/lib/reviews";
 
 const Id = z.string().uuid();
 
@@ -27,14 +28,18 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       throw new HttpError(404, "This shop is no longer accepting orders.");
     }
 
-    const [{ data: isOpen, error: openError }, { data: optionRows, error: optionError }] = await Promise.all([
+    const [{ data: isOpen, error: openError }, { data: optionRows, error: optionError }, reviewSummary, { data: recentReviews, error: reviewsError }] = await Promise.all([
       admin.rpc("vendor_is_open_now", { p_vendor: vendor.id }),
       admin.from("product_option_groups")
         .select("id,product_id,name,selection_type,is_required,max_selections,sort_order,product_options(id,name,price_delta_cents,sort_order)")
         .eq("product_id", product.id).order("sort_order"),
+      getReviewStats(admin, "product", product.id),
+      admin.from("product_reviews").select("rating,body,created_at")
+        .eq("product_id", product.id).order("created_at", { ascending: false }).limit(3),
     ]);
     if (openError) throw openError;
     if (optionError) throw optionError;
+    if (reviewsError) throw reviewsError;
     const images = (product.product_images ?? []).slice().sort((a, b) => a.sort_order - b.sort_order)
       .flatMap(({ path }) => {
         const url = catalogImageUrl(path, (imagePath) => admin.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl);
@@ -64,6 +69,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         acceptsCollection: vendor.accepts_collection,
       },
       isOpen: Boolean(isOpen),
+      reviewSummary,
+      recentReviews: recentReviews ?? [],
       optionGroups: (optionRows ?? []).map((group) => ({
         ...group,
         product_options: (group.product_options ?? []).slice().sort((a, b) => a.sort_order - b.sort_order),

@@ -1,0 +1,43 @@
+import { notFound } from "next/navigation";
+import { CustomerHeader } from "@/components/customer/customer-header";
+import { ReviewFeed } from "@/components/customer/review-feed";
+import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
+import { getReviewStats } from "@/lib/reviews";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+
+export const dynamic = "force-dynamic";
+
+export default async function ProductReviewsPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
+  if (!hasSupabaseEnv()) notFound();
+  const { slug, id } = await params;
+  const admin = supabaseAdmin();
+  let vendorQuery = admin.from("vendors").select("id,slug,business_name,is_demo,compliance_documents_due_at")
+    .eq("slug", slug).eq("status", "active");
+  if (!demoVendorsEnabled()) vendorQuery = vendorQuery.eq("is_demo", false);
+  const { data: vendor, error: vendorError } = await vendorQuery.maybeSingle();
+  if (vendorError) throw vendorError;
+  if (!vendor || (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now())) notFound();
+  const { data: product, error: productError } = await admin.from("products")
+    .select("id,name").eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).maybeSingle();
+  if (productError) throw productError;
+  if (!product) notFound();
+
+  const [{ data: rows, error }, stats] = await Promise.all([
+    admin.from("product_reviews").select("rating,body,created_at")
+      .eq("product_id", product.id).order("created_at", { ascending: false }).limit(50),
+    getReviewStats(admin, "product", product.id),
+  ]);
+  if (error) throw error;
+  const reviews = (rows ?? []).map((review) => ({ rating: review.rating, body: review.body, createdAt: review.created_at }));
+  return <div className="customer-app"><CustomerHeader /><main className="cm-page">
+    <ReviewFeed
+      title={`Reviews for ${product.name}`}
+      description={`Verified ratings and comments for ${product.name} from ${vendor.business_name} orders.`}
+      backHref={`/v/${vendor.slug}/i/${product.id}`}
+      backLabel={product.name}
+      averageRating={stats.averageRating}
+      reviewCount={stats.reviewCount}
+      reviews={reviews}
+    />
+  </main></div>;
+}

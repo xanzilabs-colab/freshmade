@@ -20,6 +20,8 @@ type Order = {
   created_at: string;
   ready_eta: string | null;
   vendor_id: string;
+  is_demo: boolean;
+  has_review: boolean;
   vendors?: { business_name: string; slug: string } | null;
   order_items: { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; options_snapshot: OptionSnapshot[] }[];
 };
@@ -28,7 +30,7 @@ function orderDate(value: string) {
   return new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 }
 
-export function OrdersList() {
+export function OrdersList({ paymentComplete = false }: { paymentComplete?: boolean }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
@@ -37,6 +39,10 @@ export function OrdersList() {
   const [accountRequired, setAccountRequired] = useState(false);
   const cart = useCart();
   const router = useRouter();
+
+  useEffect(() => {
+    if (paymentComplete && cart.lines.length) cart.clear();
+  }, [cart, paymentComplete]);
 
   const reload = useCallback(async () => {
     try {
@@ -132,6 +138,9 @@ export function OrdersList() {
               </span>
             </Link>
             {order.status !== "cancelled" && <div className="cm-order-actions">
+              {["delivered", "collected"].includes(order.status) && !order.is_demo && <Link className="cm-button cm-button--small" href={`/orders/${order.id}/review`}>
+                {order.has_review ? "Update review" : "Rate this order"}
+              </Link>}
               <button type="button" className="cm-button cm-button--secondary cm-button--small" onClick={() => reorder(order)}>Reorder</button>
               <Link className="cm-link-button" href={`/orders/${order.id}`}>Order details</Link>
             </div>}

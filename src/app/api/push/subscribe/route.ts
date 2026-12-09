@@ -1,17 +1,23 @@
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
+import { getVapidConfig, isSupportedPushEndpoint } from "@/lib/vapid";
 
 const Subscription = z.object({
-  endpoint: z.string().url().max(2048),
+  endpoint: z.string().url().max(2048).refine(isSupportedPushEndpoint),
   keys: z.object({ p256dh: z.string().min(1), auth: z.string().min(1) }),
 });
 
 export async function GET() {
-  return Response.json({ publicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null });
+  const { publicKey, configured } = getVapidConfig();
+  return Response.json(
+    { publicKey: configured ? publicKey : null, configured },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
 
 export async function POST(request: Request) {
+  if (!getVapidConfig().configured) return Response.json({ error: "Push notifications are not configured on the server." }, { status: 503 });
   const supabase = await supabaseServer();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return Response.json({ error: "Sign in to enable notifications." }, { status: 401 });

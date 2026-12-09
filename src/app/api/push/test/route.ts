@@ -1,0 +1,50 @@
+import webpush from "web-push";
+import { z } from "zod";
+import { HttpError, toResponse } from "@/lib/errors";
+import { getVapidConfig, isSupportedPushEndpoint } from "@/lib/vapid";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { supabaseServer } from "@/lib/supabase/server";
+
+const Input = z.object({ endpoint: z.string().url().max(2048).refine(isSupportedPushEndpoint) });
+
+export async function POST(request: Request) {
+  try {
+    const supabase = await supabaseServer();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) throw new HttpError(401, "Sign in to test push notifications.");
+    const input = Input.parse(await request.json());
+    const admin = supabaseAdmin();
+    const { data: subscription, error } = await admin.from("push_subscriptions")
+      .select("id,endpoint,keys").eq("user_id", user.id).eq("endpoint", input.endpoint).eq("kind", "webpush").maybeSingle();
+    if (error) throw error;
+    if (!subscription) throw new HttpError(404, "This device has no saved push subscription. Turn notifications on and try again.");
+
+    const config = getVapidConfig();
+    if (!config.publicKey || !config.privateKey) throw new HttpError(503, "Push notifications are not configured on the server.");
+    try {
+      webpush.setVapidDetails(config.subject, config.publicKey, config.privateKey);
+    } catch (reason) {
+      console.error("Invalid VAPID configuration.", reason);
+      throw new HttpError(503, "The VAPID key pair is invalid. Check the Vercel public and private keys.");
+    }
+
+    try {
+      await webpush.sendNotification(
+        { endpoint: subscription.endpoint, keys: subscription.keys as { p256dh: string; auth: string } },
+        JSON.stringify({ title: "FreshMade test", body: "Push notifications are reaching this device.", url: "/account/notifications" }),
+      );
+    } catch (reason) {
+      const statusCode = reason instanceof Error && "statusCode" in reason ? reason.statusCode : undefined;
+      if (statusCode === 404 || statusCode === 410) {
+        const { error: deleteError } = await admin.from("push_subscriptions").delete().eq("id", subscription.id);
+        if (deleteError) throw deleteError;
+        throw new HttpError(410, "This device's push subscription expired. Turn notifications off, then turn them on again.");
+      }
+      console.error("Push test delivery failed.", { userId: user.id, statusCode, error: String(reason) });
+      throw new HttpError(502, `The push service rejected this device's notification${statusCode ? ` (HTTP ${statusCode})` : ""}. Check the VAPID key pair and subscription.`);
+    }
+    return Response.json({ sent: true });
+  } catch (error) {
+    return toResponse(error);
+  }
+}

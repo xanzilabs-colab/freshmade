@@ -4,6 +4,7 @@ import { supabaseAdmin } from "./supabase/admin";
 import { sendWa } from "./wa/send";
 import { outboxRetry } from "./notification-retry";
 import { oneRelation } from "./supabase/relations";
+import { getVapidConfig } from "./vapid";
 
 async function enqueue(phone: string, event: string, payload: Record<string, unknown>, dedupeKey?: string) {
   const row = { channel: "whatsapp", phone_e164: phone, event, payload, ...(dedupeKey ? { dedupe_key: dedupeKey } : {}) };
@@ -35,7 +36,7 @@ export async function notifyOrderEvent(orderId: string, event: string) {
   const items = (order.order_items as { name_snapshot: string; quantity: number }[]).map((item) => `${item.quantity}× ${item.name_snapshot}`).join(", ");
   if (event === "awaiting_vendor") {
     await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", orderId, number: order.number, items, total: order.total_cents }, `wa:${orderId}:vendor:${event}`);
-    await enqueue(group.contact_phone_e164, event, { text: `${vendor.business_name} received your order #${order.number}. We’ll keep you updated.`, template: "customer_order_confirmed", vars: [group.contact_name, `#${order.number}`] }, `wa:${orderId}:customer:${event}`);
+    await enqueue(group.contact_phone_e164, event, { orderId, text: `${vendor.business_name} received your order #${order.number}. We’ll keep you updated.`, template: "customer_order_confirmed", vars: [group.contact_name, `#${order.number}`] }, `wa:${orderId}:customer:${event}`);
     if (vendor.owner_id) {
       await enqueuePush(vendor.owner_id, event, { title: "New order", body: `Order #${order.number} · ${items}`, url: "/vendor/orders" }, `push:${orderId}:vendor:${event}`);
     }
@@ -61,6 +62,7 @@ export async function notifyOrderEvent(orderId: string, event: string) {
     const { data: pin, error: pinError } = await supabaseAdmin().from("order_pins").select("pin").eq("order_id", orderId).eq("kind", "customer").single();
     if (pinError) throw pinError;
     await enqueue(group.contact_phone_e164, event, {
+      orderId,
       text: order.fulfilment === "collection"
         ? `Your order #${order.number} is ready at ${vendor.business_name}. Your collection code is ${pin.pin}. Show it to the vendor.`
         : `Your order #${order.number} is ready. Your delivery code is ${pin.pin}. Give it to the rider only when your food arrives.`,
@@ -69,31 +71,54 @@ export async function notifyOrderEvent(orderId: string, event: string) {
     }, `wa:${orderId}:customer:${event}`);
     await enqueuePush(order.customer_id, event, { title: "Your food is ready", body: `${vendor.business_name} has your order ready.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
   } else if (event === "preparing") {
-    await enqueue(group.contact_phone_e164, event, { text: `${vendor.business_name} accepted your order #${order.number}${order.prep_minutes ? ` (about ${order.prep_minutes} minutes)` : ""}.` }, `wa:${orderId}:customer:${event}`);
+    await enqueue(group.contact_phone_e164, event, {
+      orderId,
+      text: `${vendor.business_name} accepted your order #${order.number}${order.prep_minutes ? ` (about ${order.prep_minutes} minutes)` : ""}.`,
+      template: "customer_order_accepted",
+      vars: [group.contact_name, `#${order.number}`],
+    }, `wa:${orderId}:customer:${event}`);
     await enqueuePush(order.customer_id, event, { title: "Order accepted", body: `${vendor.business_name} is preparing order #${order.number}.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
   } else if (event === "picked_up") {
+    await enqueue(group.contact_phone_e164, event, {
+      orderId,
+      text: `Your driver has picked up order #${order.number}.`,
+      template: "customer_order_picked_up",
+      vars: [group.contact_name, `#${order.number}`],
+    }, `wa:${orderId}:customer:${event}`);
     await enqueuePush(order.customer_id, event, { title: "Your driver picked up the order", body: `Your driver has picked up order #${order.number}.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
   } else if (event === "out_for_delivery") {
-    await enqueue(group.contact_phone_e164, event, { text: `Your rider is on the way with order #${order.number}.`, template: "customer_on_the_way", vars: [group.contact_name, `#${order.number}`] }, `wa:${orderId}:customer:${event}`);
+    await enqueue(group.contact_phone_e164, event, { orderId, text: `Your rider is on the way with order #${order.number}.`, template: "customer_on_the_way", vars: [group.contact_name, `#${order.number}`] }, `wa:${orderId}:customer:${event}`);
     await enqueuePush(order.customer_id, event, { title: "Your rider is on the way", body: `Order #${order.number} is on its way.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
-  } else if (["delivered", "collected", "declined", "cancelled", "expired"].includes(event)) {
-    const text = event === "declined" || event === "cancelled" || event === "expired"
+  } else if (["delivered", "collected", "declined", "cancelled", "expired", "no_show"].includes(event)) {
+    const unsuccessful = ["declined", "cancelled", "expired"].includes(event);
+    const text = unsuccessful
       ? `${vendor.business_name} could not fulfil order #${order.number}. Any payment will be refunded.`
+      : event === "no_show"
+        ? `Order #${order.number} was marked as not collected.`
       : `Order #${order.number} has been ${event}. Thanks for ordering with FreshMade.`;
-    await enqueue(group.contact_phone_e164, event, { text, ...(event === "declined" || event === "cancelled" || event === "expired" ? { template: "customer_order_declined", vars: [group.contact_name, `#${order.number}`] } : {}) }, `wa:${orderId}:customer:${event}`);
+    await enqueue(group.contact_phone_e164, event, {
+      orderId,
+      text,
+      template: unsuccessful ? "customer_order_declined" : event === "no_show" ? "customer_order_not_collected" : "customer_order_completed",
+      vars: unsuccessful || event === "no_show"
+        ? [group.contact_name, `#${order.number}`]
+        : [group.contact_name, `#${order.number}`, event],
+    }, `wa:${orderId}:customer:${event}`);
     await enqueuePush(order.customer_id, event, { title: "Order update", body: text, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
   } else if (event === "driver_claimed" && vendor.owner_id) {
     await enqueuePush(vendor.owner_id, event, { title: "Driver claimed delivery", body: `A driver has claimed order #${order.number}.`, url: "/vendor/orders" }, `push:${orderId}:vendor:${event}`);
   }
+  await dispatchOutbox(10, { channel: "whatsapp", orderId });
   await dispatchOutbox(50, { channel: "push" });
 }
 
-export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "whatsapp"; vendorOrdersOnly?: boolean } = {}) {
+export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "whatsapp"; vendorOrdersOnly?: boolean; orderId?: string } = {}) {
   const admin = supabaseAdmin();
   let query = admin.from("notification_outbox").select("*").eq("status", "pending")
     .lte("next_attempt_at", new Date().toISOString()).order("created_at");
   if (options.channel) query = query.eq("channel", options.channel);
   if (options.vendorOrdersOnly) query = query.contains("payload", { kind: "vendor_new_order" });
+  if (options.orderId) query = query.contains("payload", { orderId: options.orderId });
   const { data: messages, error } = await query.limit(limit);
   if (error) throw error;
   for (const message of messages ?? []) {
@@ -109,10 +134,9 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
           if (skippedError) throw skippedError;
           continue;
         }
-        const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-        const privateKey = process.env.VAPID_PRIVATE_KEY;
+        const { publicKey, privateKey, subject } = getVapidConfig();
         if (!publicKey || !privateKey) throw new Error("Web Push VAPID keys are not configured.");
-        webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:you@freshamade.co.za", publicKey, privateKey);
+        webpush.setVapidDetails(subject, publicKey, privateKey);
         for (const subscription of subscriptions) {
           try {
             await webpush.sendNotification(

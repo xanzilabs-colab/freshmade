@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { zar } from "@/lib/money";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
@@ -31,6 +32,8 @@ type ItemDetails = {
     acceptsCollection: boolean;
   };
   isOpen: boolean;
+  reviewSummary: { averageRating: number; reviewCount: number };
+  recentReviews: { rating: number; body: string; created_at: string }[];
   optionGroups: ProductOptionGroup[];
 };
 
@@ -55,6 +58,7 @@ export function CustomerItemOptionsSheet({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [galleryIndex, setGalleryIndex] = useState(0);
+  const [showReviews, setShowReviews] = useState(false);
   const galleryRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -63,6 +67,7 @@ export function CustomerItemOptionsSheet({
     setSelectedIds([]);
     setQuantity(editingLine?.qty ?? 1);
     setGalleryIndex(0);
+    setShowReviews(false);
     setLoading(true);
     setError("");
     cachedFetch(`/api/catalog/products/${productId}`, {}, { maxAgeMs: 30_000, staleWhileRevalidateMs: 60_000 }).then(async (response) => {
@@ -225,7 +230,10 @@ export function CustomerItemOptionsSheet({
                 </p>}
               </div>
               <div className="cm-item-sheet-meta" aria-label="Item details">
-                <span className="cm-item-sheet-chip cm-item-sheet-chip--category">{details.product.menuCategory}</span>
+                <button className="cm-item-sheet-chip cm-item-sheet-chip--review" type="button" aria-expanded={showReviews} aria-controls="cm-item-reviews" onClick={() => setShowReviews((current) => !current)}>
+                  <strong>★ {details.reviewSummary.reviewCount ? details.reviewSummary.averageRating.toFixed(1) : "New"}</strong>
+                  {details.reviewSummary.reviewCount} {details.reviewSummary.reviewCount === 1 ? "review" : "reviews"}
+                </button>
                 <span className="cm-item-sheet-chip">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
                   {details.product.readyNow || details.vendor.prepMinutes === 0 ? "Ready now" : `${details.vendor.prepMinutes} min prep`}
@@ -235,6 +243,19 @@ export function CustomerItemOptionsSheet({
                   {fulfilmentLabel}
                 </span>}
               </div>
+              {showReviews && <section className="cm-item-review-preview" id="cm-item-reviews" aria-label={`${details.product.name} reviews`}>
+                <div className="cm-item-review-preview-heading">
+                  <h3>Customer reviews</h3>
+                  <strong>★ {details.reviewSummary.reviewCount ? details.reviewSummary.averageRating.toFixed(1) : "—"}</strong>
+                </div>
+                {!details.recentReviews.length ? <p>No reviews yet. Customers can review this item after completing an order.</p>
+                  : details.recentReviews.map((review, index) => <article key={`${review.created_at}-${index}`}>
+                    <strong aria-label={`${review.rating} out of 5 stars`}>{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}</strong>
+                    {review.body && <p>{review.body}</p>}
+                    <small>{new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", year: "numeric" }).format(new Date(review.created_at))} · Verified order</small>
+                  </article>)}
+                <Link href={`/v/${details.vendor.slug}/i/${details.product.id}/reviews`}>See all {details.reviewSummary.reviewCount} reviews <span aria-hidden>→</span></Link>
+              </section>}
               {details.optionGroups.map((group) => {
                 const selectedInGroup = group.product_options.filter((option) => selectedIds.includes(option.id));
                 const segmented = group.selection_type === "single" && group.is_required && group.product_options.length <= 3;

@@ -171,9 +171,12 @@ export function CheckoutForm() {
       });
       const body = await response.json() as { error?: string; orderIds?: string[]; groupId?: string; redirectUrl?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not place your order.");
+      if (body.redirectUrl) {
+        window.location.assign(body.redirectUrl);
+        return;
+      }
       cart.clear();
-      if (body.redirectUrl) window.location.assign(body.redirectUrl);
-      else if (body.orderIds?.[0]) router.push(`/orders/${body.orderIds[0]}`);
+      if (body.orderIds?.[0]) router.push(`/orders/${body.orderIds[0]}`);
       else if (body.groupId) router.push(`/orders?paid=${body.groupId}`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not place your order.");
