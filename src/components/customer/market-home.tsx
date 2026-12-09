@@ -190,17 +190,34 @@ export function MarketHome() {
   }, [closeSearch, searchSheet]);
 
   useEffect(() => {
+    const header = document.querySelector<HTMLElement>(".cm-home .cm-topbar");
+    const categories = categoriesRef.current;
+    const syncStickyOffset = () => {
+      const headerHeight = header?.getBoundingClientRect().height;
+      if (headerHeight !== undefined) {
+        categories?.style.setProperty("--cm-sticky-top", `${Math.ceil(headerHeight + 1)}px`);
+      }
+    };
     const updateStickyState = () => {
-      const top = categoriesRef.current?.getBoundingClientRect().top;
-      const headerHeight = document.querySelector<HTMLElement>(".cm-home .cm-topbar")?.getBoundingClientRect().height ?? 61;
+      const top = categories?.getBoundingClientRect().top;
+      const headerHeight = header?.getBoundingClientRect().height ?? 60;
       setCategoriesSticky(top !== undefined && top <= headerHeight + 1);
     };
+    syncStickyOffset();
     window.addEventListener("scroll", updateStickyState, { passive: true });
+    window.addEventListener("resize", syncStickyOffset);
     window.addEventListener("resize", updateStickyState);
+    const observer = typeof ResizeObserver === "undefined" || !header ? null : new ResizeObserver(() => {
+      syncStickyOffset();
+      updateStickyState();
+    });
+    if (header) observer?.observe(header);
     updateStickyState();
     return () => {
       window.removeEventListener("scroll", updateStickyState);
+      window.removeEventListener("resize", syncStickyOffset);
       window.removeEventListener("resize", updateStickyState);
+      observer?.disconnect();
     };
   }, []);
 
