@@ -230,8 +230,7 @@ button[aria-busy="true"]{cursor:progress}
 .customer-app a{color:inherit}
 .customer-app button,.customer-app input,.customer-app textarea{font:inherit}
 .customer-app h1,.customer-app h2,.customer-app h3,.cm-brand{font-family:var(--fm-head);letter-spacing:-.035em}
-.cm-topbar{position:sticky;top:0;z-index:40;background:rgba(253,253,251,.95);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--fm-line)}
-.cm-home .cm-topbar{border-bottom:0}
+.cm-topbar{position:sticky;top:0;z-index:40;background:rgba(253,253,251,.95);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .cm-header-inner{width:min(100%,1280px);height:60px;margin:0 auto;padding:0 16px;display:flex;align-items:center;gap:10px}
 .cm-brand{display:flex;align-items:center;gap:9px;white-space:nowrap;font-size:18px;font-weight:800;color:var(--fm-green-dark)}
 .cm-brand-mark{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:var(--fm-green);color:#fff}
