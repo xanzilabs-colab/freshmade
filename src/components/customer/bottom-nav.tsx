@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useCart } from "./cart-store";
 
 const items = [
@@ -23,18 +23,50 @@ export function CustomerBottomNav() {
   const path = usePathname();
   const { lines } = useCart();
   const cartCount = lines.reduce((total, line) => total + line.qty, 0);
+  const navRef = useRef<HTMLElement | null>(null);
+  const itemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
+  const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
+  const activeIndex = Math.max(0, items.findIndex((item) => item.href === "/order"
+    ? path === "/order" || path.startsWith("/v/")
+    : path === item.href || path.startsWith(`${item.href}/`)));
+
+  useLayoutEffect(() => {
+    let frame = 0;
+    const updateIndicator = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        const nav = navRef.current;
+        const activeItem = itemRefs.current[activeIndex];
+        if (!nav || !activeItem) return;
+        const navRect = nav.getBoundingClientRect();
+        const itemRect = activeItem.getBoundingClientRect();
+        setIndicator({ left: itemRect.left - navRect.left, width: itemRect.width });
+      });
+    };
+    updateIndicator();
+    window.addEventListener("resize", updateIndicator);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateIndicator);
+    if (navRef.current) observer?.observe(navRef.current);
+    for (const item of itemRefs.current) if (item) observer?.observe(item);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", updateIndicator);
+      observer?.disconnect();
+    };
+  }, [activeIndex, cartCount]);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js").catch((error: unknown) => console.error("Service worker registration failed.", error));
   }, []);
 
   if (path === "/checkout" || path.startsWith("/dev/")) return null;
-  return <nav aria-label="Customer navigation" className="cm-tabbar">
-    {items.map((item) => {
+  return <nav ref={navRef} aria-label="Customer navigation" className="cm-tabbar">
+    <span className="cm-tab-indicator" aria-hidden="true" style={indicator ? { left: indicator.left, width: indicator.width } : { left: 5, width: 0 }} />
+    {items.map((item, index) => {
       const active = item.href === "/order"
         ? path === "/order" || path.startsWith("/v/")
         : path === item.href || path.startsWith(`${item.href}/`);
-      return <Link key={item.href} href={item.href} aria-label={item.label} aria-current={active ? "page" : undefined} className={`cm-tab ${active ? "is-active" : ""}`}>
+      return <Link ref={(element) => { itemRefs.current[index] = element; }} key={item.href} href={item.href} aria-label={item.label} aria-current={active ? "page" : undefined} className={`cm-tab ${active ? "is-active" : ""}`}>
         <span className="cm-tab-icon"><NavIcon name={item.icon} />{item.href === "/cart" && cartCount > 0 && <span className="cm-tab-count">{cartCount}</span>}</span>
         <span className="cm-tab-label" aria-hidden="true">{item.label}</span>
       </Link>;

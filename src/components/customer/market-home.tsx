@@ -192,8 +192,8 @@ export function MarketHome() {
   useEffect(() => {
     const updateStickyState = () => {
       const top = categoriesRef.current?.getBoundingClientRect().top;
-      const stickyOffset = window.innerWidth >= 1024 ? 72 : 60;
-      setCategoriesSticky(top !== undefined && top <= stickyOffset + 1);
+      const headerHeight = document.querySelector<HTMLElement>(".cm-home .cm-topbar")?.getBoundingClientRect().height ?? 61;
+      setCategoriesSticky(top !== undefined && top <= headerHeight + 1);
     };
     window.addEventListener("scroll", updateStickyState, { passive: true });
     window.addEventListener("resize", updateStickyState);
