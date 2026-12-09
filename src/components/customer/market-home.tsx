@@ -62,6 +62,60 @@ function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) 
   </button>;
 }
 
+function CategoryRail({
+  items,
+  selected,
+  compact = false,
+  onSelect,
+}: {
+  items: Category[];
+  selected: string;
+  compact?: boolean;
+  onSelect: (name: string) => void;
+}) {
+  const railRef = useRef<HTMLElement | null>(null);
+  const indicatorRef = useRef<HTMLSpanElement | null>(null);
+  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const activeIndex = Math.max(0, items.findIndex((item) => item.name === selected));
+
+  useLayoutEffect(() => {
+    const rail = railRef.current;
+    const indicator = indicatorRef.current;
+    const activeButton = buttonRefs.current[activeIndex];
+    if (!rail || !indicator || !activeButton) return;
+
+    const updateIndicator = () => {
+      const target = compact ? activeButton : activeButton.querySelector<HTMLElement>(".cm-category-icon");
+      if (!target) return;
+      const railRect = rail.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      indicator.style.left = `${targetRect.left - railRect.left + rail.scrollLeft}px`;
+      indicator.style.top = `${targetRect.top - railRect.top + rail.scrollTop}px`;
+      indicator.style.width = `${targetRect.width}px`;
+      indicator.style.height = `${targetRect.height}px`;
+    };
+
+    updateIndicator();
+    window.addEventListener("resize", updateIndicator);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateIndicator);
+    observer?.observe(rail);
+    observer?.observe(activeButton);
+    return () => {
+      window.removeEventListener("resize", updateIndicator);
+      observer?.disconnect();
+    };
+  }, [activeIndex, compact, items]);
+
+  return <nav ref={railRef} className={`cm-categories ${compact ? "is-compact" : ""}`} aria-label="Food categories">
+    <span ref={indicatorRef} className={`cm-category-indicator ${compact ? "is-compact" : ""}`} aria-hidden="true" />
+    {items.map((item, index) => (
+      <button ref={(element) => { buttonRefs.current[index] = element; }} key={item.slug} type="button" className={`cm-category ${selected === item.name ? "is-active" : ""}`} aria-pressed={selected === item.name} onClick={() => onSelect(item.name)}>
+        <span className="cm-category-icon"><CategoryIcon name={item.name} /></span><span>{categoryLabel(item.name)}</span>
+      </button>
+    ))}
+  </nav>;
+}
+
 type SearchItem = { product: Product; vendor: Vendor };
 
 function SearchSheet({
@@ -145,11 +199,9 @@ export function MarketHome() {
   const [reloadCount, setReloadCount] = useState(0);
   const [popularItemsAvailable, setPopularItemsAvailable] = useState(cachedMarket?.popularItemsAvailable ?? false);
   const [searchSheet, setSearchSheet] = useState<"closed" | "open" | "closing">("closed");
-  const [categoriesSticky, setCategoriesSticky] = useState(false);
-  const categoriesRef = useRef<HTMLDivElement | null>(null);
-  const categoryButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const stickyFlipRects = useRef<Map<string, DOMRect> | null>(null);
-  const stickyState = useRef(false);
+  const [categoryDockVisible, setCategoryDockVisible] = useState(false);
+  const categoryRowRef = useRef<HTMLDivElement | null>(null);
+  const categoryDockRef = useRef<HTMLDivElement | null>(null);
   const closeTimer = useRef<number | null>(null);
 
   const openSearch = useCallback(() => {
@@ -194,43 +246,44 @@ export function MarketHome() {
 
   useEffect(() => {
     const header = document.querySelector<HTMLElement>(".cm-home .cm-topbar");
-    const categories = categoriesRef.current;
+    const row = categoryRowRef.current;
+    const dock = categoryDockRef.current;
     const syncStickyOffset = () => {
       const headerHeight = header?.getBoundingClientRect().height;
       if (headerHeight !== undefined) {
-        categories?.style.setProperty("--cm-sticky-top", `${Math.ceil(headerHeight + 1)}px`);
+        dock?.style.setProperty("--cm-sticky-top", `${Math.ceil(headerHeight + 1)}px`);
       }
     };
-    const updateStickyState = () => {
-      const top = categories?.getBoundingClientRect().top;
+    const updateDockState = () => {
+      const bottom = row?.getBoundingClientRect().bottom;
       const headerHeight = header?.getBoundingClientRect().height ?? 60;
-      const nextSticky = top !== undefined && top <= headerHeight + 1;
-      if (nextSticky === stickyState.current) return;
-      stickyState.current = nextSticky;
-      const buttons = categoryButtonRefs.current.filter((button): button is HTMLButtonElement => button !== null);
-      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      for (const button of buttons) {
-        for (const animation of button.getAnimations()) animation.cancel();
-      }
-      stickyFlipRects.current = reduceMotion
-        ? null
-        : new Map(buttons.map((button) => [button.dataset.categorySlug ?? "", button.getBoundingClientRect()]));
-      setCategoriesSticky(nextSticky);
+      const nextVisible = bottom !== undefined && bottom < headerHeight + 4;
+      setCategoryDockVisible((visible) => visible === nextVisible ? visible : nextVisible);
+    };
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        updateDockState();
+      });
     };
     syncStickyOffset();
-    window.addEventListener("scroll", updateStickyState, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", syncStickyOffset);
-    window.addEventListener("resize", updateStickyState);
-    const observer = typeof ResizeObserver === "undefined" || !header ? null : new ResizeObserver(() => {
+    window.addEventListener("resize", updateDockState);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
       syncStickyOffset();
-      updateStickyState();
+      updateDockState();
     });
     if (header) observer?.observe(header);
-    updateStickyState();
+    if (row) observer?.observe(row);
+    updateDockState();
     return () => {
-      window.removeEventListener("scroll", updateStickyState);
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", syncStickyOffset);
-      window.removeEventListener("resize", updateStickyState);
+      window.removeEventListener("resize", updateDockState);
+      window.cancelAnimationFrame(frame);
       observer?.disconnect();
     };
   }, []);
@@ -300,7 +353,6 @@ export function MarketHome() {
 
   const browseCategories = categories;
   const categoryItems = useMemo(() => [{ slug: "All", name: "All" }, ...browseCategories], [browseCategories]);
-  const activeCategoryIndex = Math.max(0, categoryItems.findIndex((item) => item.name === category));
   const searchItems = useMemo(() => vendors.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
     .filter(({ product, vendor }) => {
       const matchesCategory = category === "All" || vendor.category?.name === category;
@@ -313,56 +365,13 @@ export function MarketHome() {
     .slice(0, 40), [category, popularItemsAvailable, query, vendors]);
   const dishes = useMemo(() => visible.flatMap((vendor) => vendor.products.slice(0, 3).map((product) => ({ product, vendor }))), [visible]);
 
-  useLayoutEffect(() => {
-    const previousRects = stickyFlipRects.current;
-    if (!previousRects) return;
-    stickyFlipRects.current = null;
-    for (const button of categoryButtonRefs.current) {
-      if (!button) continue;
-      const previous = previousRects.get(button.dataset.categorySlug ?? "");
-      if (!previous) continue;
-      const next = button.getBoundingClientRect();
-      const scaleX = next.width > 0 ? previous.width / next.width : 1;
-      const scaleY = next.height > 0 ? previous.height / next.height : 1;
-      button.animate([
-        { transform: `translate(${previous.left - next.left}px, ${previous.top - next.top}px) scale(${scaleX}, ${scaleY})` },
-        { transform: "translate(0, 0) scale(1, 1)" },
-      ], { duration: 680, easing: "cubic-bezier(.22, 1, .36, 1)" });
-    }
-  }, [categoriesSticky]);
-
-  useLayoutEffect(() => {
-    const rail = categoriesRef.current?.querySelector<HTMLElement>(".cm-categories");
-    const indicator = rail?.querySelector<HTMLElement>(".cm-category-indicator");
-    const activeButton = categoryButtonRefs.current[activeCategoryIndex];
-    if (!rail || !indicator || !activeButton) return;
-
-    const updateIndicator = () => {
-      const target = categoriesSticky
-        ? activeButton
-        : activeButton.querySelector<HTMLElement>(".cm-category-icon");
-      if (!target) return;
-      const railRect = rail.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
-      indicator.style.left = `${targetRect.left - railRect.left + rail.scrollLeft}px`;
-      indicator.style.top = `${targetRect.top - railRect.top + rail.scrollTop}px`;
-      indicator.style.width = `${targetRect.width}px`;
-      indicator.style.height = `${targetRect.height}px`;
-    };
-
-    updateIndicator();
-    window.addEventListener("resize", updateIndicator);
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateIndicator);
-    observer?.observe(rail);
-    observer?.observe(activeButton);
-    return () => {
-      window.removeEventListener("resize", updateIndicator);
-      observer?.disconnect();
-    };
-  }, [activeCategoryIndex, categoriesSticky, categoryItems]);
-
   return <div className="customer-app cm-home">
     <CustomerHeader locationLabel={area} onOpenSearch={openSearch} />
+    <div ref={categoryDockRef} className={`cm-category-dock ${categoryDockVisible ? "is-visible" : ""}`} aria-hidden={!categoryDockVisible}>
+      <div className="cm-category-dock-inner">
+        <CategoryRail items={categoryItems} selected={category} compact onSelect={setCategory} />
+      </div>
+    </div>
     <main className="cm-page cm-home-page">
       <section className="cm-hero">
         <div>
@@ -370,15 +379,8 @@ export function MarketHome() {
         </div>
       </section>
 
-      <div ref={categoriesRef} className={`cm-category-sticky ${categoriesSticky ? "is-sticky" : ""}`}>
-        <nav className="cm-categories" aria-label="Food categories">
-          <span className={`cm-category-indicator ${categoriesSticky ? "is-sticky" : ""}`} aria-hidden="true" />
-          {categoryItems.map((item, index) => (
-            <button ref={(element) => { categoryButtonRefs.current[index] = element; }} data-category-slug={item.slug} key={item.slug} type="button" className={`cm-category ${category === item.name ? "is-active" : ""}`} aria-pressed={category === item.name} onClick={() => setCategory(item.name)}>
-              <span className="cm-category-icon"><CategoryIcon name={item.name} /></span><span>{categoryLabel(item.name)}</span>
-            </button>
-          ))}
-        </nav>
+      <div ref={categoryRowRef} className="cm-category-row">
+        <CategoryRail items={categoryItems} selected={category} onSelect={setCategory} />
       </div>
 
       <PromotionBanners promotions={promotions} />
