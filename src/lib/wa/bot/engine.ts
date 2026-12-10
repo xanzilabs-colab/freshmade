@@ -143,7 +143,7 @@ async function handleAdminMessage(input: WaIn, reply: Reply, adminId: string) {
 }
 
 async function askCategories(reply: Reply) {
-  const { data, error } = await supabaseAdmin().from("categories").select("id,name,emoji").eq("is_active", true).order("sort_order");
+  const { data, error } = await supabaseAdmin().from("categories").select("id,name,emoji").eq("is_active", true).is("parent_id", null).order("sort_order");
   if (error) throw error;
   return reply({
     type: "list",
@@ -235,7 +235,7 @@ async function handleOnboarding(input: WaIn, session: Session, reply: Reply) {
       if (error) throw error;
       await setState(session, "ob_location", {
         ...session.ctx,
-        menuCategory: category.slug === "livestock" ? "Chickens" : "Other",
+        menuCategory: category.slug === "livestock" || category.slug === "live-chicken" ? "Chickens" : "Other",
       });
       return reply(buttons("Where do you usually sell from? Send your WhatsApp location or tell me your area.", [{ id: "ob:loc:skip", title: "Set it later" }, { id: "ob:loc:away", title: "Type my area" }]));
     }
@@ -579,6 +579,9 @@ async function processInbound(input: WaIn) {
     }
     if (isOpen && vendor.status !== "active") return reply({ type: "text", body: "Your shop must be approved before you can open it." });
     const { error } = await admin.from("vendors").update({ is_checked_in: isOpen, checked_in_at: isOpen ? new Date().toISOString() : null }).eq("id", vendor.id);
+    if (error?.message.includes("livestock_stock_update_required")) {
+      return reply({ type: "text", body: "Update today's live chicken stock counts in the vendor app before opening your shop." });
+    }
     if (error) throw error;
     return reply({ type: "text", body: isOpen ? "You are open for orders." : "Your shop is closed for today." });
   }

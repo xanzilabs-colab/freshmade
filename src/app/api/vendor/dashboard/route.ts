@@ -59,6 +59,9 @@ export async function POST(request: Request) {
     let update = admin.from("vendors").update({ is_checked_in: input.open, checked_in_at: input.open ? new Date().toISOString() : null }).eq("id", vendor.id);
     if (input.open) update = update.eq("status", "active");
     const { data: updated, error } = await update.select("id").maybeSingle();
+    if (error?.message.includes("livestock_stock_update_required")) {
+      throw new HttpError(409, "Update today's live chicken stock counts before opening your shop.");
+    }
     if (error) throw error;
     if (!updated) throw new HttpError(409, input.open ? "Your shop must be approved before you can open." : "Your shop status could not be updated.");
     return Response.json({ open: input.open });

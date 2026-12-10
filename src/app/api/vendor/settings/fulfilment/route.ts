@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireVendor } from "@/lib/auth";
-import { toResponse } from "@/lib/errors";
+import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const Input = z.object({
@@ -15,11 +15,16 @@ const Input = z.object({
 export async function GET() {
   try {
     const { vendor } = await requireVendor();
+    const { data: livestock, error } = await supabaseAdmin().rpc("category_is_livestock", {
+      p_category_id: vendor.category_id,
+    });
+    if (error) throw error;
     return Response.json({ settings: {
-      acceptsDelivery: vendor.accepts_delivery,
-      acceptsCollection: vendor.accepts_collection,
+      acceptsDelivery: livestock || vendor.accepts_delivery,
+      acceptsCollection: livestock || vendor.accepts_collection,
       defaultPrepMinutes: vendor.default_prep_minutes,
       autoAccept: vendor.auto_accept,
+      livestock: Boolean(livestock),
     } });
   } catch (error) { return toResponse(error); }
 }
@@ -28,6 +33,13 @@ export async function POST(request: Request) {
   try {
     const { vendor } = await requireVendor();
     const input = Input.parse(await request.json());
+    const { data: livestock, error: categoryError } = await supabaseAdmin().rpc("category_is_livestock", {
+      p_category_id: vendor.category_id,
+    });
+    if (categoryError) throw categoryError;
+    if (livestock && (!input.acceptsDelivery || !input.acceptsCollection)) {
+      throw new HttpError(400, "Live Stock shops must offer both delivery and collection.");
+    }
     const { error } = await supabaseAdmin().from("vendors").update({
       accepts_delivery: input.acceptsDelivery,
       accepts_collection: input.acceptsCollection,

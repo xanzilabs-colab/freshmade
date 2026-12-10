@@ -11,6 +11,7 @@ type Order = {
   id: string;
   number: number;
   status: string;
+  is_livestock_order?: boolean;
   total_cents: number;
   delivery_fee_cents: number;
   ready_eta: string | null;
@@ -120,6 +121,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
       <p className="driver-sub">{activeView ? "Your claimed orders and the next step for each." : "Claim multiple deliveries if you can manage them; all claimed orders stay listed here."}</p>
       {isDemo && <p className="driver-notice">Demo driver: all deliveries, history, and earnings are fictional. Demo jobs are isolated from real driver offers. GPS sharing, customer notifications, and real payouts are disabled.</p>}
       {!activeView && profile && !profile.is_on_duty && !profile.is_demo && <p className="driver-notice">Available orders stay visible while you are off duty. Turn on duty to share your live location.</p>}
+      {profile?.is_livestock_courier && <p className="driver-notice">Dedicated Live Stock van: take each live bird delivery directly from its supplier to the customer. Do not accept another delivery until it is complete.</p>}
       {locationError && <p className="driver-notice">{locationError}</p>}
       {error && <p role="alert" className="driver-notice driver-notice-error">{error}</p>}
 
@@ -140,7 +142,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
           <div className="driver-section-heading"><h2>Available orders</h2><span>{board.length} nearby</span></div>
           {board.length ? board.map((order) => <article key={order.id} className="driver-card driver-job">
             <div className="driver-job-head">
-              <div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>Order #{order.number} · {order.status === "ready" ? "Ready for pickup" : "Preparing"}</small></div>
+              <div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>Order #{order.number} · {order.status === "ready" ? "Ready for pickup" : "Preparing"}{order.is_livestock_order ? " · Direct Live Stock delivery" : ""}</small></div>
               <span className={`driver-chip ${order.status === "ready" ? "driver-chip-green" : "driver-chip-yellow"}`}>{order.status === "ready" ? "Ready" : "Preparing"}</span>
             </div>
             {order.pickup && <div className="driver-route"><div className="driver-stop">

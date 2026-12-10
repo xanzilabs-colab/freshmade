@@ -47,7 +47,7 @@ async function main() {
   });
 
   const { data: foodCategory, error: categoryError } = await admin.from("categories")
-    .select("id").eq("slug", "fried-chicken").single();
+    .select("id").eq("slug", "burgers-fast-food-mains").single();
   if (categoryError) throw categoryError;
 
   const { data: existingVendor, error: vendorLookupError } = await admin.from("vendors")

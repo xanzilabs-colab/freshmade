@@ -179,6 +179,13 @@ export async function POST(request: Request) {
     });
     if (checkoutError) {
       const code = checkoutError.message.split(":")[0];
+      if (code === "livestock_order_limit") {
+        const limit = Number(checkoutError.message.split(":")[1]);
+        const maxBirds = Number.isSafeInteger(limit) && limit > 0 ? limit : null;
+        throw new HttpError(409, maxBirds
+          ? `This live chicken supplier allows up to ${maxBirds} birds per order.`
+          : "This live chicken supplier's per-order bird limit was exceeded.", code);
+      }
       const messages: Record<string, string> = {
         unavailable: "An item is no longer available.",
         price_changed: "An item's price has changed.",

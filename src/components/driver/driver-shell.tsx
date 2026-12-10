@@ -10,6 +10,7 @@ type DriverProfile = {
   vehicle_type: string;
   is_on_duty: boolean;
   is_demo: boolean;
+  is_livestock_courier: boolean;
 };
 type WalletEntry = { order_id: string; order_number: number | null; amount_cents: number; status: string; memo: string; created_at: string };
 type DriverWallet = { available_cents: number; pending_cents: number; entries: WalletEntry[] };

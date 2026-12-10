@@ -7,7 +7,8 @@ type Application = {
   full_name: string;
   email: string;
   phone_e164: string;
-  vehicle_type: "car" | "bike";
+  vehicle_type: "car" | "bike" | "van";
+  is_livestock_courier: boolean;
   status: "pending" | "approved" | "rejected";
   admin_note: string | null;
   created_at: string;
@@ -42,7 +43,7 @@ export function DriverApplications() {
       const response = await fetch(`/api/admin/driver-applications/${application.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision, note }),
+        body: JSON.stringify({ decision, note, isLivestockCourier: application.is_livestock_courier }),
       });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not update this application.");
@@ -69,14 +70,26 @@ export function DriverApplications() {
             <span className="rounded-full bg-[var(--primary-50)] px-3 py-1 text-xs font-bold uppercase text-[var(--primary-800)]">{application.status}</span>
           </div>
           <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
-            <div><dt className="text-[var(--text-2)]">Vehicle</dt><dd className="font-semibold capitalize">{application.vehicle_type}</dd></div>
+            <div><dt className="text-[var(--text-2)]">Vehicle</dt><dd className="font-semibold capitalize">{application.is_livestock_courier ? "Dedicated platform logistics van" : application.vehicle_type}</dd></div>
             <div><dt className="text-[var(--text-2)]">Applied</dt><dd className="font-semibold">{dateLabel(application.created_at)}</dd></div>
             {application.admin_note && <div className="sm:col-span-2"><dt className="text-[var(--text-2)]">Review note</dt><dd>{application.admin_note}</dd></div>}
           </dl>
-          {application.status === "pending" && <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+          {application.status === "pending" && <div className="mt-4 grid gap-3">
+            <label className="flex items-start gap-3 text-sm font-semibold">
+              <input
+                type="checkbox"
+                checked={application.is_livestock_courier}
+                onChange={(event) => setApplications((current) => current.map((item) => item.id === application.id
+                  ? { ...item, is_livestock_courier: event.target.checked }
+                  : item))}
+              />
+              <span>Assign the dedicated platform logistics van for Live Stock deliveries</span>
+            </label>
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
             <input aria-label="Optional review note" className="field" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Optional review note" />
             <button type="button" className="btn btn-primary" aria-busy={busyId === application.id} disabled={busyId === application.id} onClick={() => void review(application, "approve")}>{busyId === application.id ? "Saving…" : "Approve driver"}</button>
             <button type="button" className="btn btn-light" aria-busy={busyId === application.id} disabled={busyId === application.id} onClick={() => void review(application, "reject")}>{busyId === application.id ? "Saving…" : "Reject"}</button>
+            </div>
           </div>}
         </article>)}
       </div>}

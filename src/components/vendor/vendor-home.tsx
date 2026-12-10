@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { zar } from "@/lib/money";
 import { VendorOrdersBoard, type VendorDemoOrder } from "./orders-board";
+import { LivestockControls } from "./livestock-controls";
 
 type Vendor = { business_name: string; status: string; status_reason?: string | null; is_checked_in: boolean; is_demo?: boolean };
 type Checklist = { items: boolean; hours: boolean; location: boolean; bank: boolean; idDocument: boolean; selfie: boolean; bankProof: boolean; complianceDueAt: string | null };
+type LivestockDailyStatus = { isLivestock: boolean; stockUpdatedToday: boolean };
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
 
@@ -16,6 +18,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [updatingShopStatus, setUpdatingShopStatus] = useState(false);
+  const [livestockDailyStatus, setLivestockDailyStatus] = useState<LivestockDailyStatus | null>(null);
 
   useEffect(() => {
     if (readOnly) return;
@@ -61,6 +64,10 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
   const complete = steps.length > 0 && doneCount === steps.length;
   const complianceExpired = Boolean(checklist?.complianceDueAt && Date.parse(checklist.complianceDueAt) <= Date.now());
   const showSetupChecklist = vendor.status === "draft" || vendor.status === "pending_review";
+  const shopIsOpen = vendor.is_checked_in && (
+    readOnly || (livestockDailyStatus !== null
+      && (!livestockDailyStatus.isLivestock || livestockDailyStatus.stockUpdatedToday))
+  );
   const first = vendor.business_name.split(" ")[0].replace(/['’]s$/, "");
 
   return <main className="vendor-page vendor-home">
@@ -69,9 +76,10 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     {["suspended", "revoked"].includes(vendor.status) && <p className="vendor-note" role="status">{vendor.status === "revoked" ? "Your vendor account has been revoked." : "Your vendor account is suspended."}{vendor.status_reason ? ` Reason: ${vendor.status_reason}` : ""} Contact FreshMade support if you believe this is a mistake.</p>}
 
     <div className="card vendor-openc">
-      <div className="t"><b>{vendor.is_checked_in ? "You are taking orders" : "You are closed"}</b><small>{vendor.is_checked_in ? "Customers can order from you now" : "Customers cannot order until you open"}</small></div>
-      {!readOnly && <button type="button" className="vendor-sw" role="switch" aria-busy={updatingShopStatus} aria-checked={vendor.is_checked_in} aria-label={vendor.is_checked_in ? "Close shop to new orders" : "Open shop to orders"} disabled={updatingShopStatus} onClick={() => void toggle(!vendor.is_checked_in)} />}
+      <div className="t"><b>{shopIsOpen ? "You are taking orders" : "You are closed"}</b><small>{shopIsOpen ? "Customers can order from you now" : "Customers cannot order until you open"}</small></div>
+      {!readOnly && <button type="button" className="vendor-sw" role="switch" aria-busy={updatingShopStatus} aria-checked={shopIsOpen} aria-label={shopIsOpen ? "Close shop to new orders" : "Open shop to orders"} disabled={updatingShopStatus || livestockDailyStatus === null} onClick={() => void toggle(!shopIsOpen)} />}
     </div>
+    {!readOnly && <LivestockControls onDailyStatus={setLivestockDailyStatus} />}
 
     <div className="vendor-hero">
       <small>AVAILABLE BALANCE</small>

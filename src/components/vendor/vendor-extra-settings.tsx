@@ -7,11 +7,11 @@ import { uploadVendorDocument } from "@/lib/vendor-document-upload";
 import { CategoryIcon } from "@/components/category-icon";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 
-type Category = { id: string; name: string; parent_id: string | null };
+type Category = { id: string; name: string; parent_id: string | null; is_active: boolean };
 type Profile = { businessName: string; description: string; mainCategoryId: string; categoryId: string; email: string };
 type VendorMedia = { logoUrl: string | null; coverUrl: string | null };
 type VendorDocuments = { idDocumentOnFile: boolean; selfieOnFile: boolean; idDocumentUrl: string | null; selfieUrl: string | null };
-type Fulfilment = { acceptsDelivery: boolean; acceptsCollection: boolean; defaultPrepMinutes: number; autoAccept: boolean };
+type Fulfilment = { acceptsDelivery: boolean; acceptsCollection: boolean; defaultPrepMinutes: number; autoAccept: boolean; livestock?: boolean };
 
 export function VendorProfileSettings() {
   const [profile, setProfile] = useState<Profile>({ businessName: "", description: "", mainCategoryId: "", categoryId: "", email: "" });
@@ -104,8 +104,8 @@ export function VendorProfileSettings() {
     <form className="card space-y-4 p-5" onSubmit={(event) => void save(event)}>
       <label className="block text-sm font-semibold">Business name<input className="field mt-1" required minLength={2} maxLength={60} value={profile.businessName} onChange={(event) => setProfile((current) => ({ ...current, businessName: event.target.value }))} /></label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm font-semibold">Main category<select className="field mt-1" required value={profile.mainCategoryId} onChange={(event) => setProfile((current) => ({ ...current, mainCategoryId: event.target.value, categoryId: "" }))}><option value="">Choose main category</option>{mainCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-        <label className="block text-sm font-semibold">Subcategory <span className="font-normal text-[var(--muted)]">(optional)</span><select className="field mt-1" value={profile.categoryId} disabled={!profile.mainCategoryId || subcategories.length === 0} onChange={(event) => setProfile((current) => ({ ...current, categoryId: event.target.value }))}><option value="">{subcategories.length ? "Choose subcategory" : "No subcategories"}</option>{subcategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+        <label className="block text-sm font-semibold">Main category<select className="field mt-1" required value={profile.mainCategoryId} onChange={(event) => setProfile((current) => ({ ...current, mainCategoryId: event.target.value, categoryId: "" }))}><option value="">Choose main category</option>{mainCategories.map((category) => <option key={category.id} value={category.id} disabled={!category.is_active}>{category.name}</option>)}</select></label>
+        <label className="block text-sm font-semibold">Subcategory <span className="font-normal text-[var(--muted)]">(optional)</span><select className="field mt-1" value={profile.categoryId} disabled={!profile.mainCategoryId || subcategories.length === 0} onChange={(event) => setProfile((current) => ({ ...current, categoryId: event.target.value }))}><option value="">{subcategories.length ? "Choose subcategory" : "No subcategories"}</option>{subcategories.map((category) => <option key={category.id} value={category.id} disabled={!category.is_active}>{category.is_active ? category.name : `${category.name} — Coming soon`}</option>)}</select></label>
       </div>
       <div className="flex items-center gap-2 text-sm text-[var(--muted)]"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[var(--bg)] text-[var(--primary-700)]"><CategoryIcon name={selectedCategory?.name} className="h-5 w-5" /></span>{selectedCategory?.name ?? "Select your shop category"}</div>
       <label className="block text-sm font-semibold">Description<textarea className="field mt-1" rows={4} maxLength={500} value={profile.description} onChange={(event) => setProfile((current) => ({ ...current, description: event.target.value }))} /></label>
@@ -183,7 +183,7 @@ export function VendorFulfilmentSettings() {
     <form className="card space-y-5 p-5" onSubmit={(event) => void save(event)}>
       <fieldset className="vendor-fulfilment-control">
         <legend>How can customers order?</legend>
-        <p>Choose whether customers can get orders delivered, collect them, or both.</p>
+        <p>{settings.livestock ? "Live Stock shops must offer both delivery and collection." : "Choose whether customers can get orders delivered, collect them, or both."}</p>
         <div className="vendor-fulfilment-options" role="group" aria-label="Available fulfilment methods">
           <span
             className="vendor-fulfilment-indicator"
@@ -203,6 +203,7 @@ export function VendorFulfilmentSettings() {
               type="button"
               className={`vendor-fulfilment-option ${selected ? "is-selected" : ""}`}
               aria-pressed={selected}
+              disabled={Boolean(settings.livestock && !selected)}
               onClick={() => setSettings((current) => ({
                 ...current,
                 acceptsDelivery: option.delivery,

@@ -42,9 +42,12 @@ export async function transitionOrder(input: { orderId: string; to: OrderStatus;
   if (input.actor.role === "driver" && current.driver_id !== input.actor.userId) throw new HttpError(403, "Claim this delivery first.");
   if (input.actor.role === "driver") {
     const { data: driver, error: driverError } = await admin.from("driver_profiles")
-      .select("is_demo").eq("user_id", input.actor.userId).single();
+      .select("is_demo,is_livestock_courier,vehicle_type").eq("user_id", input.actor.userId).single();
     if (driverError) throw driverError;
     if (driver.is_demo !== current.is_demo) throw new HttpError(403, "This delivery is not available in your driver workspace.");
+    if (current.is_livestock_order && (!driver.is_livestock_courier || driver.vehicle_type !== "van")) {
+      throw new HttpError(403, "Live Stock deliveries can only be completed by the platform's dedicated logistics van.");
+    }
   }
   if (input.to === "picked_up" && current.fulfilment !== "delivery") throw new HttpError(409, "This is not a delivery order.");
   if (input.to === "collected" && current.fulfilment !== "collection") throw new HttpError(409, "This is not a collection order.");

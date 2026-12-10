@@ -16,12 +16,16 @@ export async function GET() {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
     const [{ data: categories, error: categoryError }, { data: privateDetails, error: privateError }] = await Promise.all([
-      admin.from("categories").select("id,name,parent_id").eq("is_active", true).order("sort_order"),
+      admin.from("categories").select("id,slug,name,parent_id,is_active").order("sort_order"),
       admin.from("vendor_private").select("id_doc_path").eq("vendor_id", vendor.id).maybeSingle(),
     ]);
     if (categoryError) throw categoryError;
     if (privateError) throw privateError;
     const category = (categories ?? []).find((item) => item.id === vendor.category_id);
+    const livestockCategoryId = (categories ?? []).find((item) => item.slug === "livestock")?.id;
+    const selectableCategories = (categories ?? []).filter((item) => (
+      item.is_active || item.parent_id === livestockCategoryId
+    ));
     return Response.json({
       profile: {
         businessName: vendor.business_name,
@@ -31,7 +35,7 @@ export async function GET() {
         email: vendor.email ?? "",
         idDocumentOnFile: Boolean(privateDetails?.id_doc_path),
       },
-      categories: categories ?? [],
+      categories: selectableCategories,
     });
   } catch (error) { return toResponse(error); }
 }

@@ -19,19 +19,30 @@ export async function GET() {
     const user = await requireRole("driver");
     const admin = supabaseAdmin();
     const { data: driverProfile, error: profileError } = await admin.from("driver_profiles")
-      .select("is_demo").eq("user_id", user.id).single();
+      .select("is_demo,is_livestock_courier,vehicle_type").eq("user_id", user.id).single();
     if (profileError) throw profileError;
     const isDemo = driverProfile.is_demo;
-    const availableQuery = admin.from("orders").select("id,number,status,fulfilment,total_cents,delivery_fee_cents,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
-      .is("driver_id", null).eq("is_demo", isDemo).eq("fulfilment", "delivery").in("status", ["preparing", "ready"]).order("ready_eta", { ascending: true }).limit(50);
+    const availableQuery = admin.from("orders").select("id,number,status,fulfilment,is_livestock_order,total_cents,delivery_fee_cents,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
+      .is("driver_id", null).eq("is_demo", isDemo).eq("is_livestock_order", false).eq("fulfilment", "delivery").in("status", ["preparing", "ready"]).order("ready_eta", { ascending: true }).limit(50);
     const [{ data: board, error }, { data: active, error: activeError }] = await Promise.all([
       availableQuery,
-      admin.from("orders").select("id,number,status,fulfilment,total_cents,delivery_fee_cents,ready_eta,vendor_id,group_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
+      admin.from("orders").select("id,number,status,fulfilment,is_livestock_order,total_cents,delivery_fee_cents,ready_eta,vendor_id,group_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
         .eq("driver_id", user.id).eq("is_demo", isDemo).in("status", ["preparing", "ready", "picked_up", "out_for_delivery"]).order("driver_claimed_at", { ascending: true }),
     ]);
     if (error) throw error;
     if (activeError) throw activeError;
-    const vendorIds = [...new Set([...(board ?? []), ...(active ?? [])].map((order) => order.vendor_id))];
+    let livestockBoard = [] as NonNullable<typeof board>;
+    if (driverProfile.is_livestock_courier && driverProfile.vehicle_type === "van") {
+      const { data, error: livestockError } = await admin.from("orders")
+        .select("id,number,status,fulfilment,is_livestock_order,total_cents,delivery_fee_cents,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
+        .is("driver_id", null).eq("is_demo", isDemo).eq("is_livestock_order", true).eq("fulfilment", "delivery")
+        .in("status", ["preparing", "ready"]).order("ready_eta", { ascending: true }).limit(50);
+      if (livestockError) throw livestockError;
+      livestockBoard = data ?? [];
+    }
+    const availableOrders = [...(board ?? []), ...livestockBoard]
+      .sort((a, b) => (a.ready_eta ?? "").localeCompare(b.ready_eta ?? ""));
+    const vendorIds = [...new Set([...availableOrders, ...(active ?? [])].map((order) => order.vendor_id))];
     const { data: pins, error: pinError } = await admin.from("vendor_pin_v").select("vendor_id,lat,lng,landmark_note,entrance_photo_path").in("vendor_id", vendorIds);
     if (pinError) throw pinError;
     const groupIds = [...new Set((active ?? []).map((order) => order.group_id))];
@@ -54,7 +65,7 @@ export async function GET() {
     const byDeliveryPin = new Map((deliveryPins ?? []).map((pin) => [pin.order_id, pin.pin]));
     return Response.json({
       isDemo,
-      board: (board ?? []).map((order) => ({ ...order, pickup: byVendor.get(order.vendor_id) ?? null })),
+      board: availableOrders.map((order) => ({ ...order, pickup: byVendor.get(order.vendor_id) ?? null })),
       active: (active ?? []).map((order) => ({
         ...order,
         pickup: byVendor.get(order.vendor_id) ?? null,
@@ -75,11 +86,21 @@ export async function POST(request: Request) {
       .select("is_demo").eq("user_id", user.id).single();
     if (profileError) throw profileError;
     const isDemo = driverProfile.is_demo;
-    const claimQuery = admin.from("orders").update({ driver_id: user.id, driver_claimed_at: new Date().toISOString() })
-      .eq("id", orderId).eq("is_demo", isDemo).is("driver_id", null).eq("fulfilment", "delivery").in("status", ["preparing", "ready"]);
-    const { data: order, error } = await claimQuery.select("id,status,delivery_fee_cents").maybeSingle();
+    const { data, error } = await admin.rpc("claim_delivery_order", {
+      p_order_id: orderId,
+      p_driver_id: user.id,
+    });
+    if (error?.message.includes("livestock_van_required")) {
+      throw new HttpError(403, "Live Stock deliveries are assigned only to the platform's dedicated logistics van.");
+    }
+    if (error?.message.includes("livestock_direct_delivery_only")) {
+      throw new HttpError(409, "Complete your current delivery before claiming a Live Stock delivery. Live birds must travel directly to the customer.");
+    }
+    if (error?.message.includes("delivery_unavailable")) {
+      throw new HttpError(409, "Another driver has claimed this delivery or it is no longer available. Refresh the board.");
+    }
     if (error) throw error;
-    if (!order) throw new HttpError(409, "Another driver has already claimed this order. Refresh the board.");
+    const order = data as { id: string; status: string; delivery_fee_cents: number };
     const { error: eventError } = await admin.from("order_events").insert({ order_id: orderId, actor_id: user.id, actor_role: "driver", from_status: order.status, to_status: order.status, note: "claimed" });
     if (eventError) throw eventError;
     if (isDemo) {
