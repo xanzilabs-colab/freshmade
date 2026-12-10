@@ -2,7 +2,7 @@ import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { marketBrowseCategories } from "@/lib/market-categories";
-import { getActiveVendorPromotions, promotionValueLabel } from "@/lib/vendor-promotions";
+import { getActiveVendorPromotions } from "@/lib/vendor-promotions";
 import { oneRelation } from "@/lib/supabase/relations";
 import { vendorOrderLoad } from "@/lib/vendor-order-load";
 
@@ -113,21 +113,8 @@ export async function GET() {
       })),
     };
   });
-  const marketPromotions = promotions.map((promotion) => {
-    const vendor = vendors.find((row) => row.id === promotion.vendorId);
-    if (!vendor) return null;
-    const product = vendor.products.find((row) => promotion.productIds.includes(row.id));
-    return {
-      id: promotion.id,
-      name: promotion.name,
-      vendorName: vendor.business_name,
-      vendorSlug: vendor.slug,
-      valueLabel: promotionValueLabel(promotion),
-      image: product?.image ?? vendor.cover,
-    };
-  }).filter((promotion) => promotion !== null);
   const categoriesForBrowsing = marketBrowseCategories(categories ?? []);
-  return Response.json({ vendors, categories: categoriesForBrowsing, promotions: marketPromotions, popularItemsAvailable }, {
+  return Response.json({ vendors, categories: categoriesForBrowsing, popularItemsAvailable }, {
     headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=120" },
   });
 }

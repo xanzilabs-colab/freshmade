@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { zar } from "@/lib/money";
 import { CustomerHeader } from "./customer-header";
-import { PromotionBanners, type MarketPromotion } from "./promotion-banners";
+import { PromotionBanners } from "./promotion-banners";
 import { PromotionTag } from "./promotion-tag";
 import { CategoryIcon } from "@/components/category-icon";
 import { useCart } from "./cart-store";
@@ -193,10 +193,9 @@ function SearchSheet({
 }
 
 export function MarketHome() {
-  const cachedMarket = peekCachedJson<{ vendors?: Vendor[]; categories?: Category[]; promotions?: MarketPromotion[]; popularItemsAvailable?: boolean }>("/api/market", MARKET_CACHE_POLICY);
+  const cachedMarket = peekCachedJson<{ vendors?: Vendor[]; categories?: Category[]; popularItemsAvailable?: boolean }>("/api/market", MARKET_CACHE_POLICY);
   const [vendors, setVendors] = useState<Vendor[]>(cachedMarket?.vendors ?? []);
   const [categories, setCategories] = useState<Category[]>(cachedMarket?.categories ?? []);
-  const [promotions, setPromotions] = useState<MarketPromotion[]>(cachedMarket?.promotions ?? []);
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [area, setArea] = useState("Lebowakgomo");
@@ -326,19 +325,17 @@ export function MarketHome() {
           const errorBody = await result.json().catch(() => null) as { error?: string } | null;
           throw new Error(errorBody?.error ?? "Could not load local shops.");
         }
-        const body = await result.json() as { vendors: Vendor[]; categories?: Category[]; area?: string; promotions?: MarketPromotion[]; popularItemsAvailable?: boolean };
+        const body = await result.json() as { vendors: Vendor[]; categories?: Category[]; area?: string; popularItemsAvailable?: boolean };
         if (active) {
           setLoadError("");
           setVendors(body.vendors);
           setCategories(body.categories ?? []);
-          setPromotions(body.promotions ?? []);
           setPopularItemsAvailable(body.popularItemsAvailable ?? true);
           setArea(savedLabel ?? body.area ?? (lat !== undefined && lng !== undefined ? "Near you" : "Lebowakgomo"));
         }
       } catch (reason) {
         if (active) {
           setVendors([]);
-          setPromotions([]);
           setPopularItemsAvailable(false);
           setLoadError(reason instanceof Error ? reason.message : "Could not load local shops. Check your connection and try again.");
         }
@@ -423,7 +420,7 @@ export function MarketHome() {
         <CategoryRail items={categoryItems} selected={category} onSelect={setCategory} />
       </div>
 
-      <PromotionBanners promotions={promotions} />
+      <PromotionBanners />
 
       <div className="cm-filter-rail" role="group" aria-label="Filter shops">
         <button type="button" className={filter === "all" ? "is-active" : ""} aria-pressed={filter === "all"} onClick={() => { setFilter("all"); setCategory("All"); }}>All local shops</button>

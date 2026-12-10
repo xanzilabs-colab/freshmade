@@ -2,89 +2,133 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState } from "react";
-
-export type MarketPromotion = {
-  id: string;
-  name: string;
-  vendorName: string;
-  vendorSlug: string;
-  valueLabel: string;
-  image: string | null;
-};
+import { useCallback, useEffect, useState } from "react";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import {
+  PROMOTION_BANNER_TEMPLATES,
+  type PromotionBannerCampaign,
+  type PromotionBannerTemplateKey,
+} from "@/lib/promotion-banner-templates";
 
 type BannerContent = {
   id: string;
+  templateKey: PromotionBannerTemplateKey;
   eyebrow: string;
   title: string;
   description: string;
-  image: string;
+  imageUrl: string;
   href: string;
-  variant: "green" | "orange";
+  ctaLabel: string;
 };
 
-const FALLBACK_BANNERS: BannerContent[] = [
-  {
-    id: "local-favourites",
-    eyebrow: "FRESH FROM YOUR NEIGHBOURHOOD",
-    title: "Good food, made close.",
-    description: "Meet the cooks, bakers and growers around you.",
-    image: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=400&q=80",
-    href: "#market-results",
-    variant: "green",
-  },
-  {
-    id: "discover-local",
-    eyebrow: "MADE HERE, FOR YOU",
-    title: "Find your new favourite.",
-    description: "Explore fresh menus from local shops.",
-    image: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=400&q=80",
-    href: "#market-results",
-    variant: "orange",
-  },
-];
+const FALLBACK_BANNERS: BannerContent[] = PROMOTION_BANNER_TEMPLATES.map((template) => ({
+  id: `fallback-${template.key}`,
+  templateKey: template.key,
+  eyebrow: template.eyebrow,
+  title: template.title,
+  description: template.description,
+  imageUrl: template.imageUrl,
+  href: template.href,
+  ctaLabel: template.ctaLabel,
+}));
 
-function promotionBanner(promotion: MarketPromotion, index: number): BannerContent {
+function toBanner(campaign: PromotionBannerCampaign): BannerContent {
   return {
-    id: promotion.id,
-    eyebrow: `LOCAL OFFER · ${promotion.vendorName}`,
-    title: promotion.name,
-    description: `${promotion.valueLabel} on selected menu items.`,
-    image: promotion.image ?? FALLBACK_BANNERS[index % FALLBACK_BANNERS.length].image,
-    href: `/v/${promotion.vendorSlug}`,
-    variant: index % 2 === 0 ? "green" : "orange",
+    id: campaign.id,
+    templateKey: campaign.templateKey,
+    eyebrow: campaign.eyebrow,
+    title: campaign.title,
+    description: campaign.description,
+    imageUrl: campaign.imageUrl,
+    href: campaign.href,
+    ctaLabel: campaign.ctaLabel,
   };
 }
 
-function PromotionBanner({ banner }: { banner: BannerContent }) {
-  return <article className={`cm-promo-banner cm-promo-banner--${banner.variant}`}>
-    <div className="cm-promo-copy">
-      <span className="cm-promo-eyebrow">{banner.eyebrow}</span>
-      <h2>{banner.title}</h2>
-      <p>{banner.description}</p>
-      <Link className="cm-promo-cta" href={banner.href}>{banner.href.startsWith("/v/") ? "Shop offer" : "Explore local food"} <span aria-hidden>→</span></Link>
-    </div>
-    <Image className="cm-promo-image" src={banner.image} alt="" width={148} height={148} unoptimized />
-  </article>;
-}
-
-export function PromotionBanners({ promotions }: { promotions: MarketPromotion[] }) {
-  const railRef = useRef<HTMLDivElement>(null);
+export function PromotionBanners() {
+  const [campaigns, setCampaigns] = useState<PromotionBannerCampaign[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [active, setActive] = useState(0);
-  const content = [
-    ...promotions.slice(0, 2).map(promotionBanner),
-    ...FALLBACK_BANNERS,
-  ].slice(0, 2);
+  const [paused, setPaused] = useState(false);
+  const banners = campaigns === null || loadFailed ? FALLBACK_BANNERS : campaigns.map(toBanner);
 
-  return <section className="cm-promo-section" aria-label="Local offers and highlights">
-    <div className="cm-promo-rail" ref={railRef} onScroll={(event) => {
-      const rail = event.currentTarget;
-      setActive(Math.min(1, Math.round(rail.scrollLeft / Math.max(1, rail.scrollWidth / content.length))));
-    }}>
-      {content.map((banner) => <PromotionBanner key={banner.id} banner={banner} />)}
+  const load = useCallback(async () => {
+    const response = await fetch("/api/promotion-banners", { cache: "no-store" });
+    if (!response.ok) throw new Error("Could not load promotional banners.");
+    const body = await response.json() as { banners?: PromotionBannerCampaign[] };
+    if (!Array.isArray(body.banners)) throw new Error("Promotional banners response was invalid.");
+    setCampaigns(body.banners);
+    setLoadFailed(false);
+  }, []);
+
+  useEffect(() => {
+    void load().catch(() => setLoadFailed(true));
+  }, [load]);
+  useRealtimeRefresh({
+    channelName: "homepage-promotion-banners",
+    table: "marketplace_promotion_banners",
+    onChange: load,
+    enabled: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
+    pollIntervalMs: 60_000,
+  });
+
+  useEffect(() => {
+    setActive((current) => Math.min(current, Math.max(0, banners.length - 1)));
+  }, [banners.length]);
+
+  useEffect(() => {
+    if (paused || banners.length < 2) return;
+    const interval = window.setInterval(() => setActive((current) => (current + 1) % banners.length), 6500);
+    return () => window.clearInterval(interval);
+  }, [banners.length, paused]);
+
+  if (!banners.length) return null;
+
+  return <section
+    className="cm-promo-section"
+    aria-label="FreshMade highlights"
+    onMouseEnter={() => setPaused(true)}
+    onMouseLeave={() => setPaused(false)}
+    onFocusCapture={() => setPaused(true)}
+    onBlurCapture={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false);
+    }}
+  >
+    <div className="cm-promo-stage" aria-roledescription="carousel">
+      <div className="cm-promo-track" style={{ transform: `translate3d(-${active * 100}%, 0, 0)` }}>
+        {banners.map((banner, index) => <article
+          key={banner.id}
+          className={`cm-promo-banner cm-promo-banner--${banner.templateKey}`}
+          role="group"
+          aria-roledescription="slide"
+          aria-label={`${index + 1} of ${banners.length}`}
+          aria-hidden={index !== active}
+        >
+          <Link className="cm-promo-link" href={banner.href} tabIndex={index === active ? 0 : -1}>
+            <div className="cm-promo-copy">
+              <span className="cm-promo-eyebrow">{banner.eyebrow}</span>
+              <h2>{banner.title}</h2>
+              <p>{banner.description}</p>
+              <span className="cm-promo-cta">{banner.ctaLabel} <span aria-hidden>→</span></span>
+            </div>
+            <Image className="cm-promo-image" src={banner.imageUrl} alt="" width={148} height={148} unoptimized />
+          </Link>
+        </article>)}
+      </div>
+      {banners.length > 1 && <>
+        <button className="cm-promo-arrow cm-promo-arrow--previous" type="button" aria-label="Previous banner" onClick={() => setActive((current) => (current - 1 + banners.length) % banners.length)}>‹</button>
+        <button className="cm-promo-arrow cm-promo-arrow--next" type="button" aria-label="Next banner" onClick={() => setActive((current) => (current + 1) % banners.length)}>›</button>
+      </>}
     </div>
-    <div className="cm-promo-dots" aria-hidden="true">
-      {content.map((banner, index) => <i key={banner.id} className={index === active ? "is-active" : ""} />)}
-    </div>
+    {banners.length > 1 && <div className="cm-promo-dots" aria-label="Choose a banner">
+      {banners.map((banner, index) => <button
+        key={banner.id}
+        type="button"
+        className={index === active ? "is-active" : ""}
+        aria-label={`Show banner ${index + 1}`}
+        aria-current={index === active ? "true" : undefined}
+        onClick={() => setActive(index)}
+      />)}
+    </div>}
   </section>;
 }

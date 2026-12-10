@@ -16,6 +16,7 @@ import { zernioProvider } from "@/lib/wa/zernio";
 import { assertPaymentProviderReady, isPaystackTestMode, paymentAccountingProvider } from "@/lib/payments";
 import { customerOrderStatusLabel, customerOrderStep, customerOrderSteps } from "@/lib/customer-order-status";
 import { isWhatsAppAuthEnabled } from "@/lib/whatsapp-auth";
+import { isSafePromotionBannerHref } from "@/lib/promotion-banner-templates";
 
 vi.mock("server-only", () => ({}));
 afterEach(() => {
@@ -66,6 +67,20 @@ describe("demo vendor visibility setting", () => {
       expect(paymentAccountingProvider("paystack")).toBe("paystack");
       expect(isPaystackTestMode()).toBe(false);
     });
+  });
+});
+
+describe("promotion banner link validation", () => {
+  it("allows anchors, site paths and HTTP links", () => {
+    expect(isSafePromotionBannerHref("#market-results")).toBe(true);
+    expect(isSafePromotionBannerHref("/v/local-shop")).toBe(true);
+    expect(isSafePromotionBannerHref("https://example.com/campaign")).toBe(true);
+  });
+
+  it("rejects script URLs and protocol-relative external URLs", () => {
+    expect(isSafePromotionBannerHref("javascript:alert(1)")).toBe(false);
+    expect(isSafePromotionBannerHref("//example.com")).toBe(false);
+    expect(isSafePromotionBannerHref("/\\\\example.com")).toBe(false);
   });
 });
 
