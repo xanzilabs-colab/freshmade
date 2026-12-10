@@ -6,15 +6,26 @@ import { oneRelation } from "@/lib/supabase/relations";
 
 export const dynamic = "force-dynamic";
 
+function missingParentColumn(error: { code?: string; message?: string; details?: string }) {
+  const message = `${error.message ?? ""} ${error.details ?? ""}`.toLowerCase();
+  return error.code === "42703" || (message.includes("parent_id") && (message.includes("column") || message.includes("schema cache")));
+}
+
 export async function GET() {
   if (!hasSupabaseEnv()) return Response.json({ vendors: [] }, { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=120" } });
   const admin = supabaseAdmin();
   const demoEnabled = demoVendorsEnabled();
-  const { data: categories, error: categoryError } = await admin.from("categories")
+  let { data: categories, error: categoryError } = await admin.from("categories")
     .select("id,slug,name,emoji,parent_id").eq("is_active", true).order("sort_order");
+  if (categoryError && missingParentColumn(categoryError)) {
+    const legacyCategories = await admin.from("categories").select("id,slug,name,emoji")
+      .eq("is_active", true).order("sort_order");
+    categories = legacyCategories.data?.map((category) => ({ ...category, parent_id: null })) ?? null;
+    categoryError = legacyCategories.error;
+  }
   if (categoryError) return Response.json({ error: "Could not load food categories." }, { status: 500 });
   let query = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,category_id,categories(id,name,emoji,parent_id),products(id,name,description,price_cents,is_available,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,category_id,categories(id,name,emoji),products(id,name,description,price_cents,is_available,deleted_at,product_images(path,sort_order))")
     .eq("status", "active")
     .is("products.deleted_at", null)
     .order("sort_order", { referencedTable: "products", ascending: true })
@@ -64,7 +75,10 @@ export async function GET() {
       ...vendor,
       logo: catalogImageUrl(logoPath, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
       cover: catalogImageUrl(coverPath, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
-      category: oneRelation(vendor.categories),
+      category: (() => {
+        const category = oneRelation(vendor.categories);
+        return category ? { ...category, parent_id: categories?.find((row) => row.id === vendor.category_id)?.parent_id ?? null } : null;
+      })(),
       promotionLabel: promotion?.name ?? null,
       products: ((vendor.products as { id: string; name: string; description: string | null; price_cents: number; is_available: boolean; deleted_at: string | null; product_images?: { path: string; sort_order: number }[] }[] | null) ?? []).filter((product) => !product.deleted_at).map((product) => ({
         id: product.id,
