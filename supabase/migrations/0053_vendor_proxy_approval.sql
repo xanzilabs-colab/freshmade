@@ -4,9 +4,9 @@ alter type public.vendor_status add value if not exists 'rejected';
 alter table public.vendors
   add column if not exists proxy_approved_at timestamptz;
 
-create index if not exists vendors_proxy_approval_deadline_idx
-  on public.vendors(proxy_approved_at)
-  where status::text = 'proxy_approved';
+drop index if exists public.vendors_proxy_approval_deadline_idx;
+create index vendors_proxy_approval_deadline_idx
+  on public.vendors(proxy_approved_at);
 
 create or replace function public.enforce_vendor_legal_acceptance()
 returns trigger
