@@ -105,14 +105,13 @@ export async function GET() {
       image: product?.image ?? vendor.cover,
     };
   }).filter((promotion) => promotion !== null);
-  const vendorsWithMenuItems = new Set(visibleRows
-    .filter((vendor) => Array.isArray(vendor.products) && vendor.products.some((product) => !product.deleted_at))
-    .map((vendor) => vendor.category_id));
-  const categoriesWithItems = (categories ?? []).filter((category) => category.parent_id === null && (
-    vendorsWithMenuItems.has(category.id)
-    || (categories ?? []).some((child) => child.parent_id === category.id && vendorsWithMenuItems.has(child.id))
-  ));
-  return Response.json({ vendors, categories: categoriesWithItems, promotions: marketPromotions, popularItemsAvailable }, {
+  const categoriesForBrowsing = (categories ?? [])
+    .filter((category) => category.parent_id === null)
+    .flatMap((parent) => [
+      parent,
+      ...(categories ?? []).filter((category) => category.parent_id === parent.id),
+    ]);
+  return Response.json({ vendors, categories: categoriesForBrowsing, promotions: marketPromotions, popularItemsAvailable }, {
     headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=120" },
   });
 }
