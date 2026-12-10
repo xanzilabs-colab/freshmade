@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { dispatchOutbox, notifyOrderEvent } from "@/lib/notify";
+import { dispatchOutbox, processNewVendorOrder } from "@/lib/notify";
 
 const Input = z.object({ groupId: z.string().uuid(), outcome: z.enum(["paid", "failed"]).default("paid") });
 
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     const { data: orders, error: ordersError } = await admin.from("orders").select("id").eq("group_id", groupId);
     if (ordersError) throw ordersError;
     if (data === "ok") {
-      for (const order of orders ?? []) await notifyOrderEvent(order.id, "awaiting_vendor");
+      for (const order of orders ?? []) await processNewVendorOrder(order.id);
       await dispatchOutbox(5, { channel: "whatsapp", vendorOrdersOnly: true });
     }
     const order = orders?.[0];

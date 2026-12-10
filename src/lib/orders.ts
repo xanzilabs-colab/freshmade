@@ -3,7 +3,7 @@ import { randomInt, timingSafeEqual } from "node:crypto";
 import { HttpError } from "./errors";
 import { canTransition } from "./order-transitions";
 import { supabaseAdmin } from "./supabase/admin";
-import { notifyOrderEvent } from "./notify";
+import { advanceVendorOrderQueue, notifyOrderEvent } from "./notify";
 
 export type OrderStatus = "pending_payment" | "awaiting_vendor" | "preparing" | "ready" | "picked_up" | "out_for_delivery" | "delivered" | "collected" | "declined" | "cancelled" | "expired" | "refunded" | "no_show";
 
@@ -121,6 +121,9 @@ export async function transitionOrder(input: { orderId: string; to: OrderStatus;
     if (error) throw error;
   }
   if (!current.is_demo) await notifyOrderEvent(current.id, input.to);
+  if (input.to === "ready" && input.actor.role === "vendor") {
+    await advanceVendorOrderQueue(current.vendor_id);
+  }
   return updated;
 }
 

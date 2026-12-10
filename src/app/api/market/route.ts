@@ -4,6 +4,7 @@ import { catalogImageUrl } from "@/lib/catalog-images";
 import { marketBrowseCategories } from "@/lib/market-categories";
 import { getActiveVendorPromotions, promotionValueLabel } from "@/lib/vendor-promotions";
 import { oneRelation } from "@/lib/supabase/relations";
+import { vendorOrderLoad } from "@/lib/vendor-order-load";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ export async function GET() {
   }
   if (categoryError) return Response.json({ error: "Could not load food categories." }, { status: 500 });
   let query = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,accepts_delivery,accepts_collection,compliance_documents_due_at,category_id,categories(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,accepts_delivery,accepts_collection,compliance_documents_due_at,category_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,deleted_at,product_images(path,sort_order))")
     .in("status", ["active", "proxy_approved"])
     .is("products.deleted_at", null)
     .order("sort_order", { referencedTable: "products", ascending: true })
@@ -36,9 +37,25 @@ export async function GET() {
   if (error) return Response.json({ error: "Could not load vendors." }, { status: 500 });
   const now = Date.now();
   let visibleRows = (data ?? []).filter((vendor) => !vendor.compliance_documents_due_at || Date.parse(vendor.compliance_documents_due_at) > now);
-  const statuses = await Promise.all(visibleRows.map((vendor) => admin.rpc("vendor_is_open_now", { p_vendor: vendor.id })));
+  const [statuses, { data: activeOrders, error: activeOrdersError }] = await Promise.all([
+    Promise.all(visibleRows.map((vendor) => admin.rpc("vendor_is_open_now", { p_vendor: vendor.id }))),
+    visibleRows.length
+      ? admin.from("orders").select("vendor_id").in("vendor_id", visibleRows.map((vendor) => vendor.id)).in("status", ["pending_payment", "awaiting_vendor", "preparing"])
+      : Promise.resolve({ data: [], error: null }),
+  ]);
   if (statuses.some((status) => status.error)) return Response.json({ error: "Could not load vendor availability." }, { status: 500 });
-  visibleRows = visibleRows.map((vendor, index) => ({ ...vendor, is_open: statuses[index].data === true }));
+  if (activeOrdersError) return Response.json({ error: "Could not load vendor order volume." }, { status: 500 });
+  const activeOrdersByVendor = new Map<string, number>();
+  for (const order of activeOrders ?? []) activeOrdersByVendor.set(order.vendor_id, (activeOrdersByVendor.get(order.vendor_id) ?? 0) + 1);
+  const orderLoadByVendor = new Map<string, ReturnType<typeof vendorOrderLoad>>();
+  visibleRows = visibleRows.map((vendor, index) => {
+    orderLoadByVendor.set(vendor.id, vendorOrderLoad(
+      activeOrdersByVendor.get(vendor.id) ?? 0,
+      vendor.auto_accept_volume_limit,
+      vendor.max_active_orders,
+    ));
+    return { ...vendor, is_open: statuses[index].data === true };
+  });
   const productIds = visibleRows.flatMap((vendor) => (
     (vendor.products as { id: string; deleted_at: string | null }[] | null) ?? []
   ).filter((product) => !product.deleted_at).map((product) => product.id));
@@ -81,6 +98,8 @@ export async function GET() {
         return category ? { ...category, parent_id: categories?.find((row) => row.id === vendor.category_id)?.parent_id ?? null } : null;
       })(),
       promotionLabel: promotion?.name ?? null,
+      high_volume: orderLoadByVendor.get(vendor.id)?.highVolume ?? false,
+      capacity_reached: orderLoadByVendor.get(vendor.id)?.capacityReached ?? false,
       products: ((vendor.products as { id: string; name: string; description: string | null; menu_category: string | null; price_cents: number; is_available: boolean; deleted_at: string | null; product_images?: { path: string; sort_order: number }[] }[] | null) ?? []).filter((product) => !product.deleted_at).map((product) => ({
         id: product.id,
         name: product.name,

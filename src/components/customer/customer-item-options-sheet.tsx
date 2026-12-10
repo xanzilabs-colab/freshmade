@@ -8,6 +8,7 @@ import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
 import { cachedFetch } from "@/lib/client-read-cache";
 import type { AddCartLine, CartLine } from "./cart-store";
+import { HighVolumeNotice } from "./high-volume-notice";
 
 type ItemDetails = {
   product: {
@@ -33,6 +34,9 @@ type ItemDetails = {
     prepMinutes: number;
     acceptsDelivery: boolean;
     acceptsCollection: boolean;
+    ordersPaused: boolean;
+    highVolume: boolean;
+    capacityReached: boolean;
   };
   isOpen: boolean;
   reviewSummary: { averageRating: number; reviewCount: number };
@@ -228,8 +232,9 @@ export function CustomerItemOptionsSheet({
                 <h2 id="cm-item-sheet-title">{details.product.name}</h2>
                 <p className="cm-item-sheet-price">{zar(details.product.priceCents)}</p>
                 {details.product.description && <p className="cm-item-sheet-description">{details.product.description}</p>}
+                {details.vendor.highVolume && <HighVolumeNotice detail />}
                 {(!details.isOpen || soldOut || fulfilmentUnavailable || (!soldOut && maxQuantity === 0) || cartQty > 0) && <p className={`cm-item-sheet-notice ${!details.isOpen || soldOut || fulfilmentUnavailable ? "is-unavailable" : ""}`}>
-                  {!details.isOpen ? "This shop is closed right now."
+                  {!details.isOpen ? details.vendor.ordersPaused ? "This shop has paused new orders." : details.vendor.capacityReached ? "This shop has reached its current order limit. Please try again later." : "This shop is closed right now."
                     : soldOut ? "This item is currently sold out."
                       : fulfilmentUnavailable ? "This item has no available delivery or collection option."
                       : maxQuantity === 0 ? "You have reached the order limit for this item."

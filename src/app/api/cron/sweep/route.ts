@@ -22,13 +22,14 @@ export async function POST(request: Request) {
   const settings = await getSettings();
   const timeout = Number(settings.vendor_accept_timeout_s ?? 180);
   const { data: waiting, error } = await admin.from("orders")
-    .select("id,awaiting_since,vendor_reminded_at,vendors(whatsapp_e164)")
+    .select("id,awaiting_since,vendor_reminded_at,auto_accept_queued,vendors(whatsapp_e164)")
     .eq("status", "awaiting_vendor");
   if (error) throw error;
   const now = Date.now();
   let reminded = 0;
   let vendorExpired = 0;
   for (const order of waiting ?? []) {
+    if (order.auto_accept_queued) continue;
     if (!order.awaiting_since) continue;
     const ageSeconds = (now - new Date(order.awaiting_since).getTime()) / 1000;
     if (ageSeconds >= 2 * timeout) {

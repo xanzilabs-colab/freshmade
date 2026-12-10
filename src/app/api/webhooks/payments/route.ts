@@ -1,7 +1,7 @@
 import { getPayments, paymentAccountingProvider } from "@/lib/payments";
 import { toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { dispatchOutbox, notifyOrderEvent } from "@/lib/notify";
+import { dispatchOutbox, processNewVendorOrder } from "@/lib/notify";
 import { encryptBankAccount } from "@/lib/crypto";
 
 export const runtime = "nodejs";
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
       if (result === "ok") {
         const { data: orders, error: ordersError } = await admin.from("orders").select("id").eq("group_id", group.id);
         if (ordersError) throw ordersError;
-        for (const order of orders ?? []) await notifyOrderEvent(order.id, "awaiting_vendor");
+        for (const order of orders ?? []) await processNewVendorOrder(order.id);
         await dispatchOutbox(5, { channel: "whatsapp", vendorOrdersOnly: true });
       } else if (result === "late") {
         await provider.refund({ providerRef: event.providerRef ?? event.eventId, amountCents: group.total_cents, reason: "Late payment after expiry" });

@@ -10,6 +10,7 @@ import { PromotionTag } from "./promotion-tag";
 import { CategoryIcon } from "@/components/category-icon";
 import { useCart } from "./cart-store";
 import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
+import { HighVolumeNotice } from "./high-volume-notice";
 
 type Product = {
   id: string;
@@ -33,6 +34,8 @@ type Vendor = {
   cover: string | null;
   is_demo: boolean;
   is_open: boolean;
+  high_volume: boolean;
+  capacity_reached: boolean;
   accepts_delivery: boolean;
   accepts_collection: boolean;
   promotionLabel: string | null;
@@ -57,6 +60,7 @@ function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) 
     <strong>{product.name}</strong>
     <span className="cm-dish-meta"><b>{zar(product.price_cents)}</b> · {vendor.business_name}</span>
     <span className="cm-dish-location">{!product.is_available ? "Currently unavailable" : vendor.public_area_label ?? "Lebowakgomo"}</span>
+    {vendor.high_volume && <HighVolumeNotice />}
   </button>;
 }
 

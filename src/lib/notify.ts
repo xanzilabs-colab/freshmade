@@ -42,10 +42,11 @@ export async function notifyOrderEvent(orderId: string, event: string) {
   const items = orderItems.map((item) => `${item.quantity}× ${item.name_snapshot}`).join(", ");
   const itemCount = orderItems.reduce((count, item) => count + item.quantity, 0);
   if (event === "awaiting_vendor") {
-    await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", orderId, number: order.number, items, itemCount, total: order.total_cents }, `wa:${orderId}:vendor:${event}`);
+    const autoAccepted = order.status !== "awaiting_vendor";
+    await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", autoAccepted, orderId, number: order.number, items, itemCount, total: order.total_cents }, `wa:${orderId}:vendor:${event}`);
     await enqueue(group.contact_phone_e164, event, { orderId, text: `${vendor.business_name} received your order #${order.number}. We’ll keep you updated.`, template: "customer_order_confirmed", vars: [group.contact_name, `#${order.number}`] }, `wa:${orderId}:customer:${event}`);
     if (vendor.owner_id) {
-      await enqueuePush(vendor.owner_id, event, { title: "New order", body: `Order #${order.number} · ${items}`, url: "/vendor/orders" }, `push:${orderId}:vendor:${event}`);
+      await enqueuePush(vendor.owner_id, event, { title: autoAccepted ? "Order auto-accepted" : "New order", body: `Order #${order.number} · ${items}`, url: "/vendor/orders" }, `push:${orderId}:vendor:${event}`);
     }
     await enqueuePush(order.customer_id, event, { title: "Order received", body: `${vendor.business_name} received order #${order.number}.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
     if (order.fulfilment === "delivery") {
@@ -130,6 +131,38 @@ export async function notifyOrderEvent(orderId: string, event: string) {
   await dispatchOutbox(50, { channel: "push" });
 }
 
+export async function processNewVendorOrder(orderId: string, alreadyAccepted = false) {
+  let result: { accepted?: boolean; status?: string } | null = null;
+  if (!alreadyAccepted) {
+    const { data, error } = await supabaseAdmin().rpc("auto_accept_vendor_order", { p_order: orderId });
+    if (error) throw error;
+    result = data as { accepted?: boolean; status?: string } | null;
+  }
+  await notifyOrderEvent(orderId, "awaiting_vendor");
+  if (result?.accepted || alreadyAccepted) {
+    const { data: order, error } = await supabaseAdmin().from("orders").select("status").eq("id", orderId).single();
+    if (error) throw error;
+    if (order.status === "preparing" || order.status === "ready") await notifyOrderEvent(orderId, order.status);
+  }
+}
+
+export async function advanceVendorOrderQueue(vendorId: string) {
+  const { data: waiting, error } = await supabaseAdmin().from("orders")
+    .select("id").eq("vendor_id", vendorId).eq("status", "awaiting_vendor")
+    .order("awaiting_since", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true });
+  if (error) throw error;
+  let advanced = 0;
+  for (const order of waiting ?? []) {
+    const { data, error: acceptError } = await supabaseAdmin().rpc("auto_accept_vendor_order", { p_order: order.id });
+    if (acceptError) throw acceptError;
+    const result = data as { accepted?: boolean } | null;
+    if (!result?.accepted) break;
+    await processNewVendorOrder(order.id, true);
+    advanced += 1;
+  }
+  return advanced;
+}
+
 export async function recoverVendorOrderNotifications() {
   const admin = supabaseAdmin();
   const { data: failed, error } = await admin.from("notification_outbox")
@@ -185,7 +218,7 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
   if (error) throw error;
   for (const message of messages ?? []) {
     try {
-      const payload = message.payload as { text?: string; template?: string; vars?: string[]; kind?: string; orderId?: string; number?: number; items?: string; itemCount?: number; total?: number };
+      const payload = message.payload as { text?: string; template?: string; vars?: string[]; kind?: string; autoAccepted?: boolean; orderId?: string; number?: number; items?: string; itemCount?: number; total?: number };
       if (message.channel === "push") {
         if (!message.user_id) throw new Error("Push notification is missing its recipient.");
         const { data: subscriptions, error: subscriptionsError } = await admin.from("push_subscriptions")
@@ -225,14 +258,22 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
           continue;
         }
         if (payload.kind === "vendor_new_order") {
-          await sendWa(message.phone_e164!, {
-            type: "buttons",
-            body: `New FreshMade order #${payload.number}\n${payload.items}\nTotal: R${(Number(payload.total) / 100).toFixed(2)}\nChoose an action or reply ORDERS to view all orders.`,
-            buttons: [
-              { id: `ord:acc:${payload.orderId}`, title: "Accept" },
-              { id: `ord:dec:${payload.orderId}`, title: "Decline" },
-            ],
-          }, { name: "vendor_new_order", vars: [String(payload.number), String(payload.itemCount ?? payload.items?.split(",").length ?? 0), (Number(payload.total) / 100).toFixed(2)] }, message.id, { fallbackOnAnySendError: true });
+          const template = { name: "vendor_new_order", vars: [String(payload.number), String(payload.itemCount ?? payload.items?.split(",").length ?? 0), (Number(payload.total) / 100).toFixed(2)] };
+          if (payload.autoAccepted) {
+            await sendWa(message.phone_e164!, {
+              type: "text",
+              body: `FreshMade order #${payload.number} was automatically accepted and is ready to prepare.\n${payload.items}\nTotal: R${(Number(payload.total) / 100).toFixed(2)}\nOpen the vendor app to update its status.`,
+            }, template, message.id);
+          } else {
+            await sendWa(message.phone_e164!, {
+              type: "buttons",
+              body: `New FreshMade order #${payload.number}\n${payload.items}\nTotal: R${(Number(payload.total) / 100).toFixed(2)}\nChoose an action or reply ORDERS to view all orders.`,
+              buttons: [
+                { id: `ord:acc:${payload.orderId}`, title: "Accept" },
+                { id: `ord:dec:${payload.orderId}`, title: "Decline" },
+              ],
+            }, template, message.id, { fallbackOnAnySendError: true });
+          }
         } else {
           await sendWa(message.phone_e164!, { type: "text", body: payload.text ?? "FreshMade has an update for your order." }, payload.template ? { name: payload.template, vars: payload.vars ?? [] } : undefined, message.id);
         }

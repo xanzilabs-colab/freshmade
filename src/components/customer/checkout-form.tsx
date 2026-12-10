@@ -47,10 +47,16 @@ export function CheckoutForm() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ productIds: [...new Set(cart.lines.map((line) => line.productId))] }),
     }).then(async (response) => {
-      const result = await response.json() as { supportsDelivery?: boolean; supportsCollection?: boolean; error?: string };
+      const result = await response.json() as { supportsDelivery?: boolean; supportsCollection?: boolean; ordersPaused?: boolean; capacityReached?: boolean; error?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not check delivery and collection options.");
       const options = { delivery: Boolean(result.supportsDelivery), collection: Boolean(result.supportsCollection) };
-      if (!options.delivery && !options.collection) throw new Error("The shop or shops in your cart currently offer neither delivery nor collection.");
+      if (!options.delivery && !options.collection) {
+        throw new Error(result.ordersPaused
+          ? "A shop in your cart has paused new orders."
+          : result.capacityReached
+            ? "A shop in your cart has reached its active-order limit. Try again when an order is marked ready."
+            : "The shop or shops in your cart currently offer neither delivery nor collection.");
+      }
       if (active) {
         setFulfilmentOptions(options);
         setFulfilment((current) => options[current] ? current : options.delivery ? "delivery" : "collection");
@@ -303,10 +309,10 @@ export function CheckoutForm() {
           {!quoteError && !quote && <p className="cm-summary-note">Checking prices, stock{fulfilment === "delivery" ? " and delivery fees" : ""}…</p>}
           <label className="cm-consent"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and consent to using my details to fulfil this order.</span></label>
           {error && <p role="alert" className="cm-form-error">{error}</p>}
-          <button aria-busy={busy} disabled={busy || !consent} className="cm-button cm-checkout-button cm-checkout-desktop-submit">{busy ? "Placing your order…" : "Place order"} <span aria-hidden>→</span></button>
+          <button aria-busy={busy} disabled={busy || !consent || !quote || Boolean(quoteError)} className="cm-button cm-checkout-button cm-checkout-desktop-submit">{busy ? "Placing your order…" : "Place order"} <span aria-hidden>→</span></button>
         </aside>
       </div>
-      <div className="cm-checkout-mobile-bar"><button type="submit" className="cm-button" aria-busy={busy} disabled={busy || !consent}><span>{busy ? "Placing order…" : "Place order"}</span><strong>{quote ? zar(quote.totalCents) : "Price at checkout"}</strong></button></div>
+      <div className="cm-checkout-mobile-bar"><button type="submit" className="cm-button" aria-busy={busy} disabled={busy || !consent || !quote || Boolean(quoteError)}><span>{busy ? "Placing order…" : "Place order"}</span><strong>{quote ? zar(quote.totalCents) : "Price at checkout"}</strong></button></div>
     </form>
   );
 }

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { getPayments, paymentAccountingProvider } from "@/lib/payments";
-import { dispatchOutbox, notifyOrderEvent } from "@/lib/notify";
+import { dispatchOutbox, processNewVendorOrder } from "@/lib/notify";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const Reference = z.string().uuid();
@@ -45,7 +45,7 @@ export async function GET(request: Request) {
       if (result === "ok") {
         const { data: orders, error: ordersError } = await admin.from("orders").select("id").eq("group_id", group.id);
         if (ordersError) throw ordersError;
-        for (const order of orders ?? []) await notifyOrderEvent(order.id, "awaiting_vendor");
+        for (const order of orders ?? []) await processNewVendorOrder(order.id);
         await dispatchOutbox(5, { channel: "whatsapp", vendorOrdersOnly: true });
       } else if (result === "late") {
         const providerRef = event.providerRef ?? event.eventId;

@@ -149,7 +149,7 @@ export function CartPage() {
           {quoting && <p className="cm-summary-note" role="status">Checking prices, stock and fulfilment options…</p>}
           {quoteError && <p role="alert" className="cm-cart-warning">{quoteError} {quoteError.includes("address") && <Link className="cm-link-button" href="/account/addresses">Add or choose an address</Link>}</p>}
           <p className="cm-summary-note">Prices and stock are confirmed again at checkout.</p>
-          <button className="cm-button cm-checkout-button" onClick={() => router.push("/checkout")}>Go to checkout <span aria-hidden>→</span></button>
+          <button className="cm-button cm-checkout-button" disabled={quoting || !quote || Boolean(quoteError)} onClick={() => router.push("/checkout")}>Go to checkout <span aria-hidden>→</span></button>
         </div>
       </section>}
     </main>

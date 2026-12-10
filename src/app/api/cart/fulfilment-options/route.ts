@@ -3,6 +3,7 @@ import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supportsProductFulfilment } from "@/lib/product-fulfilment";
+import { vendorOrderLoad } from "@/lib/vendor-order-load";
 
 const Input = z.object({
   productIds: z.array(z.string().uuid()).min(1).max(40),
@@ -23,20 +24,29 @@ export async function POST(request: Request) {
 
     const vendorIds = [...new Set(products.map((product) => product.vendor_id))];
     const { data: vendors, error: vendorError } = await admin.from("vendors")
-      .select("id,accepts_delivery,accepts_collection").in("id", vendorIds);
+      .select("id,accepts_delivery,accepts_collection,orders_paused,auto_accept_volume_limit,max_active_orders").in("id", vendorIds);
     if (vendorError) throw vendorError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A shop in your cart is no longer available.", "vendor_closed");
 
+    const { data: activeOrderRows, error: activeOrdersError } = await admin.from("orders")
+      .select("vendor_id").in("vendor_id", vendorIds).in("status", ["pending_payment", "awaiting_vendor", "preparing"]);
+    if (activeOrdersError) throw activeOrdersError;
+    const activeCountByVendor = new Map<string, number>();
+    for (const order of activeOrderRows ?? []) activeCountByVendor.set(order.vendor_id, (activeCountByVendor.get(order.vendor_id) ?? 0) + 1);
     const vendorById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
+    const vendorCanTakeOrders = vendors.every((vendor) => !vendor.orders_paused
+      && !vendorOrderLoad(activeCountByVendor.get(vendor.id) ?? 0, vendor.auto_accept_volume_limit, vendor.max_active_orders).capacityReached);
     return Response.json({
-      supportsDelivery: products.every((product) => {
+      supportsDelivery: vendorCanTakeOrders && products.every((product) => {
         const vendor = vendorById.get(product.vendor_id);
         return vendor ? supportsProductFulfilment(product, vendor, "delivery") : false;
       }),
-      supportsCollection: products.every((product) => {
+      supportsCollection: vendorCanTakeOrders && products.every((product) => {
         const vendor = vendorById.get(product.vendor_id);
         return vendor ? supportsProductFulfilment(product, vendor, "collection") : false;
       }),
+      ordersPaused: vendors.some((vendor) => vendor.orders_paused),
+      capacityReached: vendors.some((vendor) => vendorOrderLoad(activeCountByVendor.get(vendor.id) ?? 0, vendor.auto_accept_volume_limit, vendor.max_active_orders).capacityReached),
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return toResponse(error);

@@ -7,6 +7,7 @@ import { zar } from "@/lib/money";
 import { groupByMenuCategory } from "@/lib/menu-categories";
 import { useCart } from "./cart-store";
 import { PromotionTag } from "./promotion-tag";
+import { HighVolumeNotice } from "./high-volume-notice";
 
 type Product = {
   id: string;
@@ -25,7 +26,7 @@ type Product = {
   promotionLabel: string | null;
 };
 
-export function ProductList({ products, isOpen }: { products: Product[]; isOpen: boolean }) {
+export function ProductList({ products, isOpen, highVolume }: { products: Product[]; isOpen: boolean; highVolume: boolean }) {
   const cart = useCart();
   const groups = groupByMenuCategory(products);
   const groupCount = groups.length;
@@ -90,6 +91,7 @@ export function ProductList({ products, isOpen }: { products: Product[]; isOpen:
               {product.description && <span className="cm-product-description">{product.description}</span>}
               <span className="cm-product-tags">
                 {product.promotionLabel && <PromotionTag label={product.promotionLabel} />}
+                {highVolume && <HighVolumeNotice />}
                 <span className="cm-status-tag">{product.ready_now || product.prep_minutes === 0 ? "Ready now" : `${product.prep_minutes} min prep`}</span>
                 {product.available_for_delivery && <span className="cm-status-tag">Delivery</span>}
                 {product.available_for_collection && <span className="cm-status-tag">Collection</span>}

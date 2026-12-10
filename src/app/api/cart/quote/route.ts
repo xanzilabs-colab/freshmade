@@ -11,6 +11,7 @@ import { getSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
 import { supportsProductFulfilment } from "@/lib/product-fulfilment";
+import { vendorOrderLoad } from "@/lib/vendor-order-load";
 
 const Input = z.object({
   lines: z.array(z.object({
@@ -75,10 +76,15 @@ export async function POST(request: Request) {
     });
     const vendorIds = [...new Set(products.map((product) => product.vendor_id))];
     const { data: vendors, error: vendorError } = await admin.from("vendors")
-      .select("id,status,is_demo,accepts_delivery,accepts_collection,compliance_documents_due_at").in("id", vendorIds);
+      .select("id,status,is_demo,accepts_delivery,accepts_collection,compliance_documents_due_at,orders_paused,auto_accept_volume_limit,max_active_orders").in("id", vendorIds);
     if (vendorError) throw vendorError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A vendor is no longer available.", "vendor_closed");
     const vendorById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
+    const { data: activeOrderRows, error: activeOrdersError } = await admin.from("orders")
+      .select("vendor_id").in("vendor_id", vendorIds).in("status", ["pending_payment", "awaiting_vendor", "preparing"]);
+    if (activeOrdersError) throw activeOrdersError;
+    const activeCountByVendor = new Map<string, number>();
+    for (const order of activeOrderRows ?? []) activeCountByVendor.set(order.vendor_id, (activeCountByVendor.get(order.vendor_id) ?? 0) + 1);
     const hasDemoVendor = vendors.some((vendor) => vendor.is_demo);
     if (hasDemoVendor && !vendors.every((vendor) => vendor.is_demo)) {
       throw new HttpError(400, "Place demo-shop items in a separate order.", "mixed_demo_cart");
@@ -87,6 +93,10 @@ export async function POST(request: Request) {
     for (const vendor of vendors) {
       const { data: open, error: openError } = await admin.rpc("vendor_is_open_now", { p_vendor: vendor.id });
       if (openError) throw openError;
+      if (vendor.orders_paused) throw new HttpError(409, "A vendor has paused new orders.", "orders_paused");
+      if (vendorOrderLoad(activeCountByVendor.get(vendor.id) ?? 0, vendor.auto_accept_volume_limit, vendor.max_active_orders).capacityReached) {
+        throw new HttpError(409, "A vendor has reached its active-order limit. Try again when an order is marked ready.", "order_capacity_reached");
+      }
       if (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now()) {
         throw new HttpError(409, "This shop needs to complete verification before accepting new orders.", "vendor_compliance_required");
       }

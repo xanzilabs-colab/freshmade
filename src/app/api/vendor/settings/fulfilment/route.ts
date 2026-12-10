@@ -2,12 +2,15 @@ import { z } from "zod";
 import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { advanceVendorOrderQueue } from "@/lib/notify";
 
 const Input = z.object({
   acceptsDelivery: z.boolean(),
   acceptsCollection: z.boolean(),
   defaultPrepMinutes: z.number().int().min(0).max(240),
   autoAccept: z.boolean(),
+  autoAcceptVolumeLimit: z.number().int().min(1).max(500),
+  maxActiveOrders: z.number().int().min(1).max(500).nullable(),
 }).refine((value) => value.acceptsDelivery || value.acceptsCollection, {
   message: "Choose at least one fulfilment option.",
 });
@@ -24,6 +27,9 @@ export async function GET() {
       acceptsCollection: livestock || vendor.accepts_collection,
       defaultPrepMinutes: vendor.default_prep_minutes,
       autoAccept: vendor.auto_accept,
+      autoAcceptVolumeLimit: vendor.auto_accept_volume_limit,
+      maxActiveOrders: vendor.max_active_orders,
+      ordersPaused: vendor.orders_paused,
       livestock: Boolean(livestock),
     } });
   } catch (error) { return toResponse(error); }
@@ -45,8 +51,11 @@ export async function POST(request: Request) {
       accepts_collection: input.acceptsCollection,
       default_prep_minutes: input.defaultPrepMinutes,
       auto_accept: input.autoAccept,
+      auto_accept_volume_limit: input.autoAcceptVolumeLimit,
+      max_active_orders: input.maxActiveOrders,
     }).eq("id", vendor.id);
     if (error) throw error;
+    if (input.autoAccept) await advanceVendorOrderQueue(vendor.id);
     return Response.json({ saved: true });
   } catch (error) { return toResponse(error); }
 }

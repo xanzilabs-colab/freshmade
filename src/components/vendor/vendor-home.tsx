@@ -14,6 +14,7 @@ type Vendor = {
   is_checked_in: boolean;
   is_demo?: boolean;
   proxy_approved_at?: string | null;
+  orders_paused?: boolean;
 };
 type Checklist = {
   items: boolean;
@@ -29,6 +30,7 @@ type Checklist = {
   legalSignatureTimestamp: string | null;
 };
 type LivestockDailyStatus = { isLivestock: boolean; stockUpdatedToday: boolean };
+type OrderLoad = { activeOrders: number; highVolume: boolean; capacityReached: boolean };
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
 
@@ -69,10 +71,15 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
   const [updatingShopStatus, setUpdatingShopStatus] = useState(false);
   const [savingAgreement, setSavingAgreement] = useState(false);
   const [livestockDailyStatus, setLivestockDailyStatus] = useState<LivestockDailyStatus | null>(null);
+  const [orderLoad, setOrderLoad] = useState<OrderLoad | null>(null);
 
   useEffect(() => {
     if (readOnly) return;
-    fetch("/api/vendor/dashboard").then((r) => r.json()).then((body: { completeness?: Checklist }) => {
+    let active = true;
+    const refresh = () => fetch("/api/vendor/dashboard", { cache: "no-store" }).then((r) => r.json()).then((body: { completeness?: Checklist; vendor?: Vendor; orderLoad?: OrderLoad }) => {
+      if (!active) return;
+      if (body.vendor) setVendor(body.vendor);
+      if (body.orderLoad) setOrderLoad(body.orderLoad);
       if (body.completeness) {
         setChecklist(body.completeness);
         setAgreementDraft({
@@ -80,7 +87,10 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
           agreedToFoodSafety: body.completeness.agreedToFoodSafety,
         });
       }
-    }).catch(() => setError("Could not load the setup checklist."));
+    }).catch(() => { if (active) setError("Could not load shop status."); });
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 15000);
+    return () => { active = false; window.clearInterval(timer); };
   }, [readOnly]);
 
   async function updateAgreement(key: "agreedToVendorTerms" | "agreedToFoodSafety", checked: boolean) {
@@ -127,6 +137,25 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
       setVendor((current) => ({ ...current, is_checked_in: open }));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not update your shop status.");
+    } finally {
+      setUpdatingShopStatus(false);
+    }
+  }
+  async function togglePause(paused: boolean) {
+    if (updatingShopStatus) return;
+    setUpdatingShopStatus(true);
+    setError("");
+    try {
+      const response = await fetch("/api/vendor/dashboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "pause_orders", paused }),
+      });
+      const body = await response.json() as { error?: string; ordersPaused?: boolean };
+      if (!response.ok || body.ordersPaused === undefined) throw new Error(body.error ?? "Could not update order pause.");
+      setVendor((current) => ({ ...current, orders_paused: body.ordersPaused }));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not update order pause.");
     } finally {
       setUpdatingShopStatus(false);
     }
@@ -183,6 +212,12 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
       <div className="t"><b>{shopIsOpen ? "You are taking orders" : "You are closed"}</b><small>{shopIsOpen ? "Customers can order from you now" : "Customers cannot order until you open"}</small></div>
       {!readOnly && <button type="button" className="vendor-sw" role="switch" aria-busy={updatingShopStatus} aria-checked={shopIsOpen} aria-label={shopIsOpen ? "Close shop to new orders" : "Open shop to orders"} disabled={updatingShopStatus || savingAgreement || livestockDailyStatus === null || (!shopIsOpen && (!legalAgreementsComplete || !canOpenShop))} onClick={() => void toggle(!shopIsOpen)} />}
     </div>
+    {!readOnly && canOpenShop && <div className="card vendor-openc">
+      <div className="t"><b>{vendor.orders_paused ? "Orders are paused" : "Order pause"}</b><small>{vendor.orders_paused ? "Customers cannot place orders until you resume" : "Pause new customer orders without checking out of your shop"}</small></div>
+      <button type="button" className="vendor-sw" role="switch" aria-busy={updatingShopStatus} aria-checked={Boolean(vendor.orders_paused)} aria-label={vendor.orders_paused ? "Resume orders" : "Pause orders"} disabled={updatingShopStatus} onClick={() => void togglePause(!vendor.orders_paused)} />
+    </div>}
+    {orderLoad?.highVolume && !vendor.orders_paused && <p className="vendor-note" role="status">High order volume: {orderLoad.activeOrders} incoming or active orders. Automatic acceptance pauses at your configured threshold; queued orders remain first in, first out.</p>}
+    {orderLoad?.capacityReached && <p className="vendor-note" role="status">Your active-order limit has been reached. Customers can order again when an order is marked ready.</p>}
     {!readOnly && ["active", "suspended", "revoked"].includes(vendor.status) && !legalAgreementsComplete && <p className="vendor-note" role="status">{vendor.status === "active" ? "Your shop is closed until you accept both required legal agreements below." : "Accept both required legal agreements below before your account can be reinstated."}</p>}
     {!readOnly && <LivestockControls onDailyStatus={setLivestockDailyStatus} />}
 

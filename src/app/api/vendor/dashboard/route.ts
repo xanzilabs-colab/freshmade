@@ -2,9 +2,12 @@ import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { z } from "zod";
+import { vendorOrderLoad } from "@/lib/vendor-order-load";
+import { advanceVendorOrderQueue } from "@/lib/notify";
 
 const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("checkin"), open: z.boolean() }),
+  z.object({ action: z.literal("pause_orders"), paused: z.boolean() }),
   z.object({ action: z.literal("submit") }),
   z.object({
     action: z.literal("legal_agreements"),
@@ -17,14 +20,15 @@ export async function GET() {
   try {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
-    const [{ count: items, error: itemsError }, { count: hours, error: hoursError }, { data: pin, error: pinError }, { data: wallet, error: walletError }, { data: orders, error: ordersError }] = await Promise.all([
+    const [{ count: items, error: itemsError }, { count: hours, error: hoursError }, { data: pin, error: pinError }, { data: wallet, error: walletError }, { data: orders, error: ordersError }, { data: activeOrders, error: activeOrdersError }] = await Promise.all([
       admin.from("products").select("id,product_images!inner(id)", { count: "exact", head: true }).eq("vendor_id", vendor.id).is("deleted_at", null).eq("is_available", true),
       admin.from("vendor_hours").select("id", { count: "exact", head: true }).eq("vendor_id", vendor.id),
       admin.from("vendor_private").select("location_confirmed_at,bank_name,account_type,account_holder,account_number_enc,branch_code,id_doc_path,selfie_path,bank_proof_path").eq("vendor_id", vendor.id).maybeSingle(),
       admin.rpc("vendor_wallet", { p_vendor: vendor.id }).single(),
       admin.from("orders").select("id,status,total_cents").eq("vendor_id", vendor.id).gte("created_at", new Date(new Date().setHours(0, 0, 0, 0)).toISOString()),
+      admin.from("orders").select("id").eq("vendor_id", vendor.id).in("status", ["pending_payment", "awaiting_vendor", "preparing"]),
     ]);
-    const queryError = itemsError ?? hoursError ?? pinError ?? walletError ?? ordersError;
+    const queryError = itemsError ?? hoursError ?? pinError ?? walletError ?? ordersError ?? activeOrdersError;
     if (queryError) throw queryError;
     const bank = Boolean(pin?.bank_name && pin.account_type && pin.account_holder && pin.account_number_enc && pin.branch_code);
     return Response.json({
@@ -44,6 +48,10 @@ export async function GET() {
       },
       wallet,
       orders: orders ?? [],
+      orderLoad: {
+        activeOrders: activeOrders?.length ?? 0,
+        ...vendorOrderLoad(activeOrders?.length ?? 0, vendor.auto_accept_volume_limit, vendor.max_active_orders),
+      },
     });
   } catch (error) { return toResponse(error); }
 }
@@ -86,6 +94,13 @@ export async function POST(request: Request) {
           legalSignatureTimestamp: updated.legal_signature_timestamp,
         },
       });
+    }
+    if (input.action === "pause_orders") {
+      if (!["active", "proxy_approved"].includes(vendor.status)) throw new HttpError(409, "Only an approved shop can pause or resume orders.");
+      const { error } = await admin.from("vendors").update({ orders_paused: input.paused }).eq("id", vendor.id);
+      if (error) throw error;
+      if (!input.paused) await advanceVendorOrderQueue(vendor.id);
+      return Response.json({ ordersPaused: input.paused });
     }
     if (input.open && !vendor.is_demo && !(
       vendor.agreed_to_vendor_terms

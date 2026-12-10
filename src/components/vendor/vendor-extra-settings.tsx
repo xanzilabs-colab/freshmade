@@ -11,7 +11,7 @@ type Category = { id: string; name: string; parent_id: string | null; is_active:
 type Profile = { businessName: string; description: string; mainCategoryId: string; categoryId: string; email: string };
 type VendorMedia = { logoUrl: string | null; coverUrl: string | null };
 type VendorDocuments = { idDocumentOnFile: boolean; selfieOnFile: boolean; idDocumentUrl: string | null; selfieUrl: string | null };
-type Fulfilment = { acceptsDelivery: boolean; acceptsCollection: boolean; defaultPrepMinutes: number; autoAccept: boolean; livestock?: boolean };
+type Fulfilment = { acceptsDelivery: boolean; acceptsCollection: boolean; defaultPrepMinutes: number; autoAccept: boolean; autoAcceptVolumeLimit: number; maxActiveOrders: number | null; ordersPaused?: boolean; livestock?: boolean };
 
 export function VendorProfileSettings() {
   const [profile, setProfile] = useState<Profile>({ businessName: "", description: "", mainCategoryId: "", categoryId: "", email: "" });
@@ -148,7 +148,7 @@ export function VendorProfileSettings() {
 }
 
 export function VendorFulfilmentSettings() {
-  const [settings, setSettings] = useState<Fulfilment>({ acceptsDelivery: true, acceptsCollection: true, defaultPrepMinutes: 20, autoAccept: false });
+  const [settings, setSettings] = useState<Fulfilment>({ acceptsDelivery: true, acceptsCollection: true, defaultPrepMinutes: 20, autoAccept: false, autoAcceptVolumeLimit: 5, maxActiveOrders: null });
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -215,7 +215,19 @@ export function VendorFulfilmentSettings() {
       </fieldset>
       <label className="block text-sm font-semibold">Default preparation time<select className="field mt-1" value={settings.defaultPrepMinutes} onChange={(event) => setSettings((current) => ({ ...current, defaultPrepMinutes: Number(event.target.value) }))}>{[0, 10, 15, 20, 25, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes === 0 ? "Ready now" : `${minutes} minutes`}</option>)}</select></label>
       <label className="flex items-center justify-between gap-4 font-semibold">Automatic order acceptance<input type="checkbox" checked={settings.autoAccept} onChange={(event) => setSettings((current) => ({ ...current, autoAccept: event.target.checked }))} /></label>
-      <p className="text-sm text-[var(--muted)]">Automatic acceptance moves eligible orders into preparation without waiting for a manual tap.</p>
+      <p className="text-sm text-[var(--muted)]">Eligible orders are accepted automatically only while your shop is open and below the volume threshold.</p>
+      <label className="block text-sm font-semibold">Pause automatic acceptance after this many orders are being prepared
+        <input className="field mt-1" type="number" min={1} max={500} required value={settings.autoAcceptVolumeLimit} onChange={(event) => setSettings((current) => ({ ...current, autoAcceptVolumeLimit: Number(event.target.value) }))} />
+        <span className="mt-1 block text-xs font-normal text-[var(--muted)]">Orders still come into your queue; only automatic acceptance pauses until you have capacity.</span>
+      </label>
+      <label className="block text-sm font-semibold">Maximum incoming and active orders
+        <select className="field mt-1" value={settings.maxActiveOrders ?? ""} onChange={(event) => setSettings((current) => ({ ...current, maxActiveOrders: event.target.value ? Number(event.target.value) : null }))}>
+          <option value="">No maximum</option>
+          {[1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 50].map((limit) => <option key={limit} value={limit}>{limit} at a time</option>)}
+        </select>
+        <span className="mt-1 block text-xs font-normal text-[var(--muted)]">When reached, new checkouts are paused until an order is marked ready.</span>
+      </label>
+      {settings.ordersPaused && <p className="rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">Orders are currently paused from your dashboard.</p>}
       {error && <p className="text-sm text-[var(--danger)]" role="alert">{error}</p>}
       {message && <p className="text-sm text-[var(--success)]" role="status">{message}</p>}
       <button aria-busy={busy} className="btn btn-primary w-full" disabled={busy}>{busy ? "Saving..." : "Save settings"}</button>

@@ -19,7 +19,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     if (!product) throw new HttpError(404, "This menu item is no longer available.");
 
     let vendorQuery = admin.from("vendors")
-      .select("id,slug,business_name,status,is_demo,compliance_documents_due_at,default_prep_minutes,accepts_delivery,accepts_collection")
+      .select("id,slug,business_name,status,is_demo,compliance_documents_due_at,default_prep_minutes,accepts_delivery,accepts_collection,orders_paused,auto_accept_volume_limit,max_active_orders")
       .eq("id", product.vendor_id).in("status", ["active", "proxy_approved"]);
     if (!demoVendorsEnabled()) vendorQuery = vendorQuery.eq("is_demo", false);
     const { data: vendor, error: vendorError } = await vendorQuery.single();
@@ -28,8 +28,9 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       throw new HttpError(404, "This shop is no longer accepting orders.");
     }
 
-    const [{ data: isOpen, error: openError }, { data: optionRows, error: optionError }, reviewSummary, { data: recentReviews, error: reviewsError }] = await Promise.all([
+    const [{ data: isOpen, error: openError }, { data: activeOrders, error: activeOrdersError }, { data: optionRows, error: optionError }, reviewSummary, { data: recentReviews, error: reviewsError }] = await Promise.all([
       admin.rpc("vendor_is_open_now", { p_vendor: vendor.id }),
+      admin.from("orders").select("id").eq("vendor_id", vendor.id).in("status", ["pending_payment", "awaiting_vendor", "preparing"]),
       admin.from("product_option_groups")
         .select("id,product_id,name,selection_type,is_required,max_selections,sort_order,product_options(id,name,price_delta_cents,sort_order)")
         .eq("product_id", product.id).order("sort_order"),
@@ -38,6 +39,10 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         .eq("product_id", product.id).order("created_at", { ascending: false }).limit(3),
     ]);
     if (openError) throw openError;
+    if (activeOrdersError) throw activeOrdersError;
+    const activeOrderCount = activeOrders?.length ?? 0;
+    const highVolume = activeOrderCount >= vendor.auto_accept_volume_limit;
+    const capacityReached = vendor.max_active_orders !== null && activeOrderCount >= vendor.max_active_orders;
     if (optionError) throw optionError;
     if (reviewsError) throw reviewsError;
     const images = (product.product_images ?? []).slice().sort((a, b) => a.sort_order - b.sort_order)
@@ -70,6 +75,9 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         prepMinutes: vendor.default_prep_minutes,
         acceptsDelivery: vendor.accepts_delivery,
         acceptsCollection: vendor.accepts_collection,
+        ordersPaused: vendor.orders_paused,
+        highVolume,
+        capacityReached,
       },
       isOpen: Boolean(isOpen),
       reviewSummary,
