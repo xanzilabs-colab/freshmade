@@ -232,7 +232,7 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
               { id: `ord:acc:${payload.orderId}`, title: "Accept" },
               { id: `ord:dec:${payload.orderId}`, title: "Decline" },
             ],
-          }, { name: "vendor_new_order", vars: [String(payload.number), String(payload.itemCount ?? payload.items?.split(",").length ?? 0), (Number(payload.total) / 100).toFixed(2)] }, message.id);
+          }, { name: "vendor_new_order", vars: [String(payload.number), String(payload.itemCount ?? payload.items?.split(",").length ?? 0), (Number(payload.total) / 100).toFixed(2)] }, message.id, { fallbackOnAnySendError: true });
         } else {
           await sendWa(message.phone_e164!, { type: "text", body: payload.text ?? "FreshMade has an update for your order." }, payload.template ? { name: payload.template, vars: payload.vars ?? [] } : undefined, message.id);
         }

@@ -14,7 +14,13 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-export async function sendWa(phone: string, message: WaOut, template?: { name: string; vars: string[] }, idempotencyKey?: string) {
+export async function sendWa(
+  phone: string,
+  message: WaOut,
+  template?: { name: string; vars: string[] },
+  idempotencyKey?: string,
+  options: { fallbackOnAnySendError?: boolean } = {},
+) {
   const { data: contact, error } = await supabaseAdmin().from("wa_contacts")
     .select("last_inbound_at,conversation_id").eq("phone_e164", phone).maybeSingle();
   if (error) throw error;
@@ -25,7 +31,7 @@ export async function sendWa(phone: string, message: WaOut, template?: { name: s
     try {
       return await zernioProvider.send(phone, message, idempotencyKey);
     } catch (sendError) {
-      if (!template || !needsTemplateFallback(sendError)) throw sendError;
+      if (!template || (!options.fallbackOnAnySendError && !needsTemplateFallback(sendError))) throw sendError;
       try {
         return await zernioProvider.sendTemplate(
           phone,

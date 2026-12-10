@@ -160,7 +160,48 @@ describe("Zernio WhatsApp integration", () => {
     });
   });
 
-  it("does not template-fallback for unrelated Zernio failures", async () => {
+  it("uses the vendor order template after any failed in-window interactive send", async () => {
+    mocks.maybeSingle.mockResolvedValue({
+      data: { last_inbound_at: new Date().toISOString(), conversation_id: "conversation-1" },
+      error: null,
+    });
+    const requests: { url: string; options?: RequestInit }[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      requests.push({ url, options: init });
+      if (url.endsWith("/conversations/conversation-1/messages")) {
+        return new Response(JSON.stringify({ error: "Temporary Zernio outage." }), { status: 500 });
+      }
+      if (url.includes("/accounts?")) {
+        return new Response(JSON.stringify({ accounts: [{ _id: "account-1", platform: "whatsapp" }] }), { status: 200 });
+      }
+      if (url.endsWith("/inbox/conversations")) {
+        return new Response(JSON.stringify({ data: { messageId: "wamid-template", conversationId: "conversation-2" } }), { status: 200 });
+      }
+      throw new Error(`Unexpected Zernio request: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(sendWa(
+      "+27820000000",
+      { type: "text", body: "New order #42." },
+      { name: "vendor_new_order", vars: ["42", "2", "95"] },
+      "vendor-order-42",
+      { fallbackOnAnySendError: true },
+    )).resolves.toEqual({ id: "wamid-template" });
+    expect(requests.filter(({ url }) => !url.includes("/accounts?")).map(({ url }) => new URL(url).pathname)).toEqual([
+      "/api/v1/inbox/conversations/conversation-1/messages",
+      "/api/v1/inbox/conversations",
+    ]);
+    const templateRequest = requests.find(({ url }) => url.endsWith("/inbox/conversations"));
+    expect(JSON.parse(String(templateRequest?.options?.body))).toMatchObject({
+      templateName: "vendor_new_order",
+      templateLanguage: "en",
+      templateParams: ["42", "2", "95"],
+    });
+  });
+
+  it("keeps other templated WhatsApp sends from falling back on unrelated errors", async () => {
     mocks.maybeSingle.mockResolvedValue({
       data: { last_inbound_at: new Date().toISOString(), conversation_id: "conversation-1" },
       error: null,
@@ -181,9 +222,9 @@ describe("Zernio WhatsApp integration", () => {
 
     await expect(sendWa(
       "+27820000000",
-      { type: "text", body: "New order #42." },
-      { name: "vendor_new_order", vars: ["42", "2", "95"] },
-      "vendor-order-42",
+      { type: "text", body: "Your order is ready." },
+      { name: "customer_order_ready", vars: ["Customer", "#42", "1234"] },
+      "customer-ready-42",
     )).rejects.toThrow("Temporary Zernio outage");
     expect(requests.some((url) => url.endsWith("/inbox/conversations"))).toBe(false);
   });
