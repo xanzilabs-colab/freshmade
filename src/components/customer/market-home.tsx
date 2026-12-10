@@ -15,6 +15,7 @@ type Product = {
   id: string;
   name: string;
   description: string | null;
+  menu_category: string;
   price_cents: number;
   is_available: boolean;
   image: string | null;
@@ -373,7 +374,7 @@ export function MarketHome() {
   }), [categories, category, filter, query, vendors]);
 
   const browseCategories = categories;
-  const categoryItems = useMemo(() => [{ id: "all", slug: "All", name: "All", parent_id: null }, ...browseCategories], [browseCategories]);
+  const categoryItems = browseCategories;
   const searchItems = useMemo(() => vendors.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
     .filter(({ product, vendor }) => {
       const selectedCategory = categories.find((item) => item.name === category);
@@ -389,6 +390,16 @@ export function MarketHome() {
     .sort((a, b) => (b.product.order_count ?? 0) - (a.product.order_count ?? 0) || a.product.name.localeCompare(b.product.name))
     .slice(0, 40), [categories, category, popularItemsAvailable, query, vendors]);
   const dishes = useMemo(() => visible.flatMap((vendor) => vendor.products.slice(0, 3).map((product) => ({ product, vendor }))), [visible]);
+  const platters = useMemo(() => visible.flatMap((vendor) => vendor.products
+    .filter((product) => (product.menu_category ?? "").trim().toLowerCase() === "platters")
+    .map((product) => ({ product, vendor })))
+    .sort((a, b) => b.product.order_count - a.product.order_count)
+    .slice(0, 30), [visible]);
+  const combos = useMemo(() => visible.flatMap((vendor) => vendor.products
+    .filter((product) => (product.menu_category ?? "").trim().toLowerCase() === "combos")
+    .map((product) => ({ product, vendor })))
+    .sort((a, b) => b.product.order_count - a.product.order_count)
+    .slice(0, 30), [visible]);
 
   return <div className="customer-app cm-home">
     <CustomerHeader locationLabel={area} onOpenSearch={openSearch} />
@@ -419,6 +430,14 @@ export function MarketHome() {
         {loading ? <div className="cm-vendor-grid">{[1, 2, 3].map((item) => <div key={item} className="cm-loading-card" />)}</div> : loadError ? <section className="cm-empty-state" role="alert">
           <h2>Shops couldn’t load</h2><p>{loadError}</p><button type="button" className="cm-button cm-button--small" onClick={() => { setLoading(true); setReloadCount((count) => count + 1); }}>Try again</button>
         </section> : visible.length ? <>
+          {platters.length > 0 && <section className="cm-section">
+            <div className="cm-section-heading"><h2>Platters</h2><span>{platters.length} {platters.length === 1 ? "platter" : "platters"}</span></div>
+            <div className="cm-dish-rail">{platters.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
+          </section>}
+          {combos.length > 0 && <section className="cm-section">
+            <div className="cm-section-heading"><h2>Combos</h2><span>{combos.length} {combos.length === 1 ? "combo" : "combos"}</span></div>
+            <div className="cm-dish-rail">{combos.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
+          </section>}
           {dishes.length > 0 && <section className="cm-section">
             <div className="cm-section-heading"><h2>From local menus</h2><span>{dishes.length} dishes</span></div>
             <div className="cm-dish-rail">{dishes.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>

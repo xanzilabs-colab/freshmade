@@ -26,7 +26,7 @@ export async function GET() {
   }
   if (categoryError) return Response.json({ error: "Could not load food categories." }, { status: 500 });
   let query = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,accepts_delivery,accepts_collection,compliance_documents_due_at,category_id,categories(id,name,emoji),products(id,name,description,price_cents,is_available,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,accepts_delivery,accepts_collection,compliance_documents_due_at,category_id,categories(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,deleted_at,product_images(path,sort_order))")
     .in("status", ["active", "proxy_approved"])
     .is("products.deleted_at", null)
     .order("sort_order", { referencedTable: "products", ascending: true })
@@ -81,10 +81,11 @@ export async function GET() {
         return category ? { ...category, parent_id: categories?.find((row) => row.id === vendor.category_id)?.parent_id ?? null } : null;
       })(),
       promotionLabel: promotion?.name ?? null,
-      products: ((vendor.products as { id: string; name: string; description: string | null; price_cents: number; is_available: boolean; deleted_at: string | null; product_images?: { path: string; sort_order: number }[] }[] | null) ?? []).filter((product) => !product.deleted_at).map((product) => ({
+      products: ((vendor.products as { id: string; name: string; description: string | null; menu_category: string | null; price_cents: number; is_available: boolean; deleted_at: string | null; product_images?: { path: string; sort_order: number }[] }[] | null) ?? []).filter((product) => !product.deleted_at).map((product) => ({
         id: product.id,
         name: product.name,
         description: product.description,
+        menu_category: product.menu_category ?? "Other",
         price_cents: product.price_cents,
         is_available: product.is_available,
         order_count: popularity.get(product.id) ?? 0,

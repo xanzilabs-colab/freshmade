@@ -141,6 +141,8 @@ describe("menu category grouping", () => {
   });
 
   it("offers categories already present in the vendor menu", () => {
+    expect(menuCategoryOptions()).toContain("Platters");
+    expect(menuCategoryOptions()).toContain("Combos");
     expect(menuCategoryOptions(["Buckets", "Sharing", "Buckets"])).toContain("Buckets");
     expect(menuCategoryOptions(["Buckets", "Sharing", "Buckets"]).filter((category) => category === "Buckets")).toHaveLength(1);
     expect(menuCategoryOptions(["Buckets", "Sharing"])).toContain("Sharing");
