@@ -17,10 +17,10 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
   const { slug } = await params;
   const admin = supabaseAdmin();
   let vendorQuery = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,accepts_delivery,accepts_collection,default_prep_minutes,categories(name),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,accepts_delivery,accepts_collection,default_prep_minutes,categories(name),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,prep_minutes,available_for_delivery,available_for_collection,deleted_at,product_images(path,sort_order))")
     .eq("slug", slug).in("status", ["active", "proxy_approved"]).single();
   if (!demoVendorsEnabled()) vendorQuery = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,accepts_delivery,accepts_collection,default_prep_minutes,categories(name),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,accepts_delivery,accepts_collection,default_prep_minutes,categories(name),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,prep_minutes,available_for_delivery,available_for_collection,deleted_at,product_images(path,sort_order))")
     .eq("slug", slug).in("status", ["active", "proxy_approved"]).eq("is_demo", false).single();
   const { data: vendor, error } = await vendorQuery;
   if (error || !vendor || (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now())) notFound();
@@ -39,6 +39,9 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
   const vendorPromotion = promotions[0]?.name ?? null;
   const products = (vendor.products ?? []).filter((product) => !product.deleted_at).map((product) => ({
     ...product,
+    prep_minutes: product.ready_now ? 0 : product.prep_minutes ?? vendor.default_prep_minutes,
+    available_for_delivery: vendor.accepts_delivery && product.available_for_delivery,
+    available_for_collection: vendor.accepts_collection && product.available_for_collection,
     promotionLabel: promotionByProduct.get(product.id) ?? null,
     image: catalogImageUrl(
       product.product_images?.slice().sort((a, b) => a.sort_order - b.sort_order)[0]?.path ?? null,

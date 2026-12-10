@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { supportsProductFulfilment } from "@/lib/product-fulfilment";
 
 const Input = z.object({
   productIds: z.array(z.string().uuid()).min(1).max(40),
@@ -14,7 +15,7 @@ export async function POST(request: Request) {
     const ids = [...new Set(productIds)];
     const admin = supabaseAdmin();
     const { data: products, error: productError } = await admin.from("products")
-      .select("id,vendor_id,is_available,deleted_at").in("id", ids);
+      .select("id,vendor_id,is_available,available_for_delivery,available_for_collection,deleted_at").in("id", ids);
     if (productError) throw productError;
     if (!products || products.length !== ids.length || products.some((product) => !product.is_available || product.deleted_at)) {
       throw new HttpError(409, "An item in your cart is no longer available.", "unavailable");
@@ -26,9 +27,16 @@ export async function POST(request: Request) {
     if (vendorError) throw vendorError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A shop in your cart is no longer available.", "vendor_closed");
 
+    const vendorById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
     return Response.json({
-      supportsDelivery: vendors.every((vendor) => vendor.accepts_delivery),
-      supportsCollection: vendors.every((vendor) => vendor.accepts_collection),
+      supportsDelivery: products.every((product) => {
+        const vendor = vendorById.get(product.vendor_id);
+        return vendor ? supportsProductFulfilment(product, vendor, "delivery") : false;
+      }),
+      supportsCollection: products.every((product) => {
+        const vendor = vendorById.get(product.vendor_id);
+        return vendor ? supportsProductFulfilment(product, vendor, "collection") : false;
+      }),
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return toResponse(error);

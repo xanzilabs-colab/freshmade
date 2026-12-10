@@ -10,11 +10,13 @@ import { CustomerHeader } from "./customer-header";
 import { optionSummary } from "@/lib/product-options";
 
 type Quote = { subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number };
+type CartFulfilment = "delivery" | "collection";
 
 export function CartPage() {
   const { lines, setQty, remove, openOptions } = useCart();
   const router = useRouter();
   const [quote, setQuote] = useState<Quote | null>(null);
+  const [quoteFulfilment, setQuoteFulfilment] = useState<CartFulfilment>("delivery");
   const [quoteError, setQuoteError] = useState("");
   const [quoting, setQuoting] = useState(false);
   const [locationRevision, setLocationRevision] = useState(0);
@@ -31,20 +33,25 @@ export function CartPage() {
     if (!lines.length) {
       setQuote(null);
       setQuoteError("");
+      setQuoting(false);
       return () => { active = false; };
     }
     setQuoting(true);
+    setQuote(null);
     setQuoteError("");
-    const requestQuote = async (lat?: number, lng?: number) => {
+    const requestQuote = async (fulfilment: CartFulfilment, lat?: number, lng?: number) => {
       try {
         const response = await fetch("/api/cart/quote", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ lines: lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })), fulfilment: "delivery", ...(lat === undefined ? {} : { lat, lng }) }),
+          body: JSON.stringify({ lines: lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })), fulfilment, ...(lat === undefined ? {} : { lat, lng }) }),
         });
         const result = await response.json() as Quote & { error?: string };
         if (!response.ok) throw new Error(result.error ?? "Could not confirm your cart.");
-        if (active) setQuote(result);
+        if (active) {
+          setQuote(result);
+          setQuoteFulfilment(fulfilment);
+        }
       } catch (reason) {
         if (active) {
           setQuote(null);
@@ -54,20 +61,38 @@ export function CartPage() {
         if (active) setQuoting(false);
       }
     };
-    try {
-      const saved = localStorage.getItem("freshamade-location");
-      if (saved) {
-        const location = JSON.parse(saved) as { lat?: number; lng?: number };
-        if (Number.isFinite(location.lat) && Number.isFinite(location.lng)) {
-          void requestQuote(location.lat, location.lng);
-          return () => { active = false; };
-        }
+    void fetch("/api/cart/fulfilment-options", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ productIds: [...new Set(lines.map((line) => line.productId))] }),
+    }).then(async (response) => {
+      const options = await response.json() as { supportsDelivery?: boolean; supportsCollection?: boolean; error?: string };
+      if (!response.ok) throw new Error(options.error ?? "Could not check item fulfilment options.");
+      const fulfilment = options.supportsDelivery ? "delivery" : options.supportsCollection ? "collection" : null;
+      if (!fulfilment) throw new Error("No item in your cart supports delivery or collection. Update your cart to continue.");
+      if (fulfilment === "collection") {
+        void requestQuote("collection");
+        return;
       }
-    } catch {
-      setQuoteError("Saved location could not be read. Set it again at checkout.");
-    }
-    setQuoting(false);
-    setQuoteError("Choose a saved address to confirm your delivery fees.");
+      try {
+        const saved = localStorage.getItem("freshamade-location");
+        if (saved) {
+          const location = JSON.parse(saved) as { lat?: number; lng?: number };
+          if (Number.isFinite(location.lat) && Number.isFinite(location.lng)) {
+            void requestQuote("delivery", location.lat, location.lng);
+            return;
+          }
+        }
+      } catch {
+        setQuoteError("Saved location could not be read. Set it again at checkout.");
+      }
+      setQuoting(false);
+      setQuoteError("Choose a saved address to confirm your delivery fees.");
+    }).catch((reason: unknown) => {
+      if (!active) return;
+      setQuoting(false);
+      setQuoteError(reason instanceof Error ? reason.message : "Could not confirm your cart.");
+    });
     return () => { active = false; };
   }, [lines, locationRevision]);
 
@@ -115,12 +140,14 @@ export function CartPage() {
           <div className="cm-summary-row"><span>Subtotal</span><strong>{zar(quote?.subtotalCents ?? subtotal)}</strong></div>
           {quote && <>
             {quote.discountCents > 0 && <div className="cm-summary-row cm-summary-row--saving"><span>Promotions</span><strong>−{zar(quote.discountCents)}</strong></div>}
-            <div className="cm-summary-row"><span>Delivery fee</span><strong>{quote.deliveryFeeCents ? zar(quote.deliveryFeeCents) : "Free"}</strong></div>
+            {quoteFulfilment === "delivery"
+              ? <div className="cm-summary-row"><span>Delivery fee</span><strong>{quote.deliveryFeeCents ? zar(quote.deliveryFeeCents) : "Free"}</strong></div>
+              : <div className="cm-summary-row"><span>Fulfilment</span><strong>Collection / pickup</strong></div>}
             <div className="cm-summary-row"><span>Service fee</span><strong>{zar(quote.serviceFeeCents)}</strong></div>
             <div className="cm-summary-row cm-summary-total"><span>Total</span><strong>{zar(quote.totalCents)}</strong></div>
           </>}
-          {quoting && <p className="cm-summary-note" role="status">Checking prices, stock and delivery fees…</p>}
-          {quoteError && <p role="alert" className="cm-cart-warning">{quoteError} <Link className="cm-link-button" href="/account/addresses">Add or choose an address</Link></p>}
+          {quoting && <p className="cm-summary-note" role="status">Checking prices, stock and fulfilment options…</p>}
+          {quoteError && <p role="alert" className="cm-cart-warning">{quoteError} {quoteError.includes("address") && <Link className="cm-link-button" href="/account/addresses">Add or choose an address</Link>}</p>}
           <p className="cm-summary-note">Prices and stock are confirmed again at checkout.</p>
           <button className="cm-button cm-checkout-button" onClick={() => router.push("/checkout")}>Go to checkout <span aria-hidden>→</span></button>
         </div>

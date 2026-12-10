@@ -15,6 +15,9 @@ type Product = {
   menu_category: string;
   price_cents: number;
   ready_now: boolean;
+  prep_minutes: number;
+  available_for_delivery: boolean;
+  available_for_collection: boolean;
   is_available: boolean;
   track_stock: boolean;
   stock_count: number | null;
@@ -78,7 +81,8 @@ export function ProductList({ products, isOpen }: { products: Product[]; isOpen:
         <div className="cm-section-heading"><h2>{group.category}</h2><span>{group.products.length} {group.products.length === 1 ? "item" : "items"}</span></div>
         <div className="cm-product-grid">{group.products.map((product) => {
           const soldOut = unavailable(product);
-          const addDisabled = !isOpen || soldOut;
+          const noFulfilment = !product.available_for_delivery && !product.available_for_collection;
+          const addDisabled = !isOpen || soldOut || noFulfilment;
           return <article className={`cm-product-row ${product.image ? "" : "cm-product-row--noimg"}`} key={product.id}>
             <button type="button" className="cm-product-copy" onClick={() => cart.openOptions(product.id)}>
               <span className="cm-product-name">{product.name}</span>
@@ -86,9 +90,13 @@ export function ProductList({ products, isOpen }: { products: Product[]; isOpen:
               {product.description && <span className="cm-product-description">{product.description}</span>}
               <span className="cm-product-tags">
                 {product.promotionLabel && <PromotionTag label={product.promotionLabel} />}
-                {product.ready_now && <span className="cm-status-tag">Ready now</span>}
+                <span className="cm-status-tag">{product.ready_now || product.prep_minutes === 0 ? "Ready now" : `${product.prep_minutes} min prep`}</span>
+                {product.available_for_delivery && <span className="cm-status-tag">Delivery</span>}
+                {product.available_for_collection && <span className="cm-status-tag">Collection</span>}
                 {soldOut
                   ? <span className="cm-status-tag cm-status-tag--danger">Sold out</span>
+                  : noFulfilment
+                    ? <span className="cm-status-tag cm-status-tag--danger">Unavailable</span>
                   : product.track_stock && product.stock_count !== null && product.stock_count <= 5 && <span className="cm-status-tag cm-status-tag--warning">Only {product.stock_count} left</span>}
               </span>
             </button>

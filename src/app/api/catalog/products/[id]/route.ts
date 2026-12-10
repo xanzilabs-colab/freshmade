@@ -13,7 +13,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const id = Id.parse((await context.params).id);
     const admin = supabaseAdmin();
     const { data: product, error: productError } = await admin.from("products")
-      .select("id,vendor_id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order)")
+      .select("id,vendor_id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,prep_minutes,available_for_delivery,available_for_collection,deleted_at,product_images(path,sort_order)")
       .eq("id", id).is("deleted_at", null).single();
     if (productError && productError.code !== "PGRST116") throw productError;
     if (!product) throw new HttpError(404, "This menu item is no longer available.");
@@ -57,6 +57,9 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         trackStock: product.track_stock,
         stockCount: product.stock_count,
         readyNow: product.ready_now,
+        prepMinutes: product.ready_now ? 0 : product.prep_minutes ?? vendor.default_prep_minutes,
+        availableForDelivery: product.available_for_delivery,
+        availableForCollection: product.available_for_collection,
         image: images[0] ?? null,
         images,
       },

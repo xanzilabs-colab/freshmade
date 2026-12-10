@@ -11,6 +11,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { assertPaymentProviderReady, getPayments, paymentAccountingProvider } from "@/lib/payments";
 import { demoVendorsEnabled } from "@/lib/env";
 import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
+import { supportsProductFulfilment } from "@/lib/product-fulfilment";
 import { dispatchOutbox, notifyOrderEvent } from "@/lib/notify";
 
 const Body = z.object({
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
     const quantities = new Map<string, number>();
     body.lines.forEach((line) => quantities.set(line.productId, (quantities.get(line.productId) ?? 0) + line.qty));
     if ([...quantities.values()].some((quantity) => quantity > 50)) throw new HttpError(400, "You can order up to 50 of each item.");
-    const { data: products, error: productError } = await admin.from("products").select("id,vendor_id,price_cents,is_available,deleted_at").in("id", ids);
+    const { data: products, error: productError } = await admin.from("products").select("id,vendor_id,price_cents,is_available,available_for_delivery,available_for_collection,deleted_at").in("id", ids);
     if (productError) throw productError;
     if (!products || products.length !== ids.length || products.some((product) => product.deleted_at || !product.is_available)) {
       throw new HttpError(409, "An item is no longer available.", "unavailable");
@@ -97,6 +98,7 @@ export async function POST(request: Request) {
       .in("id", vendorIds);
     if (vendorError) throw vendorError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A shop is no longer accepting orders.", "vendor_closed");
+    const vendorById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
     const hasDemoVendor = vendors.some((vendor) => vendor.is_demo);
     const isDemoOrder = vendors.every((vendor) => vendor.is_demo);
     if (hasDemoVendor && !isDemoOrder) throw new HttpError(400, "Place demo-shop items in a separate order.", "mixed_demo_cart");
@@ -110,6 +112,12 @@ export async function POST(request: Request) {
       if (!open) throw new HttpError(409, "A shop has just closed. Please update your cart.", "vendor_closed");
       if (body.fulfilment === "delivery" && !vendor.accepts_delivery) throw new HttpError(409, "A shop does not offer delivery.", "no_delivery");
       if (body.fulfilment === "collection" && !vendor.accepts_collection) throw new HttpError(409, "A shop does not offer collection.", "no_collection");
+    }
+    if (products.some((product) => {
+      const vendor = vendorById.get(product.vendor_id);
+      return !vendor || !supportsProductFulfilment(product, vendor, body.fulfilment);
+    })) {
+      throw new HttpError(409, `An item in your cart does not offer ${body.fulfilment}.`, body.fulfilment === "delivery" ? "no_delivery" : "no_collection");
     }
 
     let deliveryFeeByVendor: Record<string, number> = {};
@@ -191,8 +199,8 @@ export async function POST(request: Request) {
         price_changed: "An item's price has changed.",
         insufficient_stock: "There is not enough stock for an item.",
         vendor_closed: "A shop has just closed.",
-        no_delivery: "A shop does not offer delivery.",
-        no_collection: "A shop does not offer collection.",
+        no_delivery: "A shop or item in your cart does not offer delivery.",
+        no_collection: "A shop or item in your cart does not offer collection.",
       };
       const message = messages[code];
       if (message) throw new HttpError(409, message, code);

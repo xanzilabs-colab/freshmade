@@ -24,6 +24,9 @@ type Product = {
   stock_count: number | null;
   low_stock_threshold: number | null;
   ready_now: boolean;
+  prep_minutes: number | null;
+  available_for_delivery: boolean;
+  available_for_collection: boolean;
   product_images: { id: string; path: string; sort_order: number; url: string }[];
   optionGroups: VendorOptionGroupInput[];
 };
@@ -68,6 +71,10 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   const [price, setPrice] = useState("");
   const [available, setAvailable] = useState(true);
   const [readyNow, setReadyNow] = useState(false);
+  const [prepMinutes, setPrepMinutes] = useState<number | null>(null);
+  const [defaultPrepMinutes, setDefaultPrepMinutes] = useState(20);
+  const [availableForDelivery, setAvailableForDelivery] = useState(true);
+  const [availableForCollection, setAvailableForCollection] = useState(true);
   const [trackStock, setTrackStock] = useState(false);
   const [stockCount, setStockCount] = useState(0);
   const [lowStock, setLowStock] = useState(5);
@@ -82,9 +89,12 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   useEffect(() => {
     let cancelled = false;
     void cachedFetch("/api/vendor/menu").then(async (response) => {
-      const body = await response.json() as { menuCategories?: string[]; error?: string };
+      const body = await response.json() as { menuCategories?: string[]; defaultPrepMinutes?: number; error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load menu categories.");
-      if (!cancelled) setMenuCategories(body.menuCategories ?? []);
+      if (!cancelled) {
+        setMenuCategories(body.menuCategories ?? []);
+        setDefaultPrepMinutes(body.defaultPrepMinutes ?? 20);
+      }
     }).catch((reason: unknown) => {
       if (!cancelled) setError(reason instanceof Error ? reason.message : "Could not load menu categories.");
     });
@@ -110,6 +120,9 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       setPrice((row.price_cents / 100).toFixed(2));
       setAvailable(row.is_available);
       setReadyNow(row.ready_now);
+      setPrepMinutes(row.prep_minutes);
+      setAvailableForDelivery(row.available_for_delivery);
+      setAvailableForCollection(row.available_for_collection);
       setTrackStock(row.track_stock);
       setStockCount(row.stock_count ?? 0);
       setLowStock(row.low_stock_threshold ?? 5);
@@ -152,7 +165,8 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       if (!Number.isSafeInteger(priceCents) || priceCents < 1) throw new Error("Enter a valid price greater than zero.");
       const payload = {
         name, description, menuCategory: categoryChoice === CUSTOM_MENU_CATEGORY ? customCategory.trim() : categoryChoice,
-        priceCents, isAvailable: available, readyNow,
+        priceCents, isAvailable: available, readyNow, prepMinutes,
+        availableForDelivery, availableForCollection,
         trackStock, stockCount: trackStock ? stockCount : null,
         lowStockThreshold: trackStock ? lowStock : null,
         optionGroups: optionGroups.map((group) => ({
@@ -172,7 +186,8 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            name, description, menuCategory: payload.menuCategory, priceCents, readyNow, trackStock,
+            name, description, menuCategory: payload.menuCategory, priceCents, readyNow, prepMinutes,
+            availableForDelivery, availableForCollection, trackStock,
             stockCount: trackStock ? stockCount : null,
             lowStockThreshold: trackStock ? lowStock : null,
             isAvailable: available,
@@ -348,6 +363,36 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
             <span className="vendor-item-setting-control"><span className={`vendor-item-setting-status ${readyNow ? "is-on" : ""}`}>{readyNow ? "Ready now" : "Prep time"}</span><input type="checkbox" aria-label="Ready now" checked={readyNow} onChange={(event) => setReadyNow(event.target.checked)} /></span>
           </label>
         </div>
+        <label className="block text-sm font-semibold">Item preparation time
+          <select className="field mt-1" value={prepMinutes ?? ""} onChange={(event) => setPrepMinutes(event.target.value ? Number(event.target.value) : null)}>
+            <option value="">Use shop default ({defaultPrepMinutes === 0 ? "Ready now" : `${defaultPrepMinutes} min`})</option>
+            {[5, 10, 15, 20, 25, 30, 45, 60, 90, 120, 180, 240].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
+          </select>
+        </label>
+        <fieldset className="vendor-fulfilment-control">
+          <legend>Available order methods</legend>
+          <p>These item settings are limited by the delivery and collection options enabled for your shop.</p>
+          <div className="vendor-fulfilment-options" role="group" aria-label="Item fulfilment methods">
+            <span className="vendor-fulfilment-indicator" style={{ transform: `translateX(${availableForDelivery && availableForCollection ? 0 : availableForDelivery ? 100 : 200}%)` }} aria-hidden="true" />
+            {([
+              { delivery: true, collection: true, label: "Both", description: "Delivery and collection" },
+              { delivery: true, collection: false, label: "Delivery", description: "Delivery only" },
+              { delivery: false, collection: true, label: "Collection", description: "Pickup only" },
+            ] as const).map((option) => {
+              const selected = availableForDelivery === option.delivery && availableForCollection === option.collection;
+              return <button
+                key={option.label}
+                type="button"
+                className={`vendor-fulfilment-option ${selected ? "is-selected" : ""}`}
+                aria-pressed={selected}
+                onClick={() => {
+                  setAvailableForDelivery(option.delivery);
+                  setAvailableForCollection(option.collection);
+                }}
+              ><strong>{option.label}</strong><span>{option.description}</span></button>;
+            })}
+          </div>
+        </fieldset>
       </section>
       <section className="vendor-item-settings card">
         <div className="vendor-item-settings-heading">

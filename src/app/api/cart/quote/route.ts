@@ -10,6 +10,7 @@ import { normalizePhone } from "@/lib/phone";
 import { getSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
+import { supportsProductFulfilment } from "@/lib/product-fulfilment";
 
 const Input = z.object({
   lines: z.array(z.object({
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
     const ids = [...new Set(input.lines.map((line) => line.productId))];
     const lineKeys = input.lines.map((line) => cartLineKey(line.productId, line.optionIds));
     if (new Set(lineKeys).size !== lineKeys.length) throw new HttpError(400, "Remove duplicate cart items.");
-    const { data: products, error } = await admin.from("products").select("id,vendor_id,name,price_cents,is_available,track_stock,stock_count,deleted_at").in("id", ids);
+    const { data: products, error } = await admin.from("products").select("id,vendor_id,name,price_cents,is_available,track_stock,stock_count,available_for_delivery,available_for_collection,deleted_at").in("id", ids);
     if (error) throw error;
     if (!products || products.length !== ids.length || products.some((product) => product.deleted_at || !product.is_available)) throw new HttpError(409, "An item is unavailable.", "unavailable");
     const qty = new Map<string, number>();
@@ -77,6 +78,7 @@ export async function POST(request: Request) {
       .select("id,status,is_demo,accepts_delivery,accepts_collection,compliance_documents_due_at").in("id", vendorIds);
     if (vendorError) throw vendorError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A vendor is no longer available.", "vendor_closed");
+    const vendorById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
     const hasDemoVendor = vendors.some((vendor) => vendor.is_demo);
     if (hasDemoVendor && !vendors.every((vendor) => vendor.is_demo)) {
       throw new HttpError(400, "Place demo-shop items in a separate order.", "mixed_demo_cart");
@@ -91,6 +93,12 @@ export async function POST(request: Request) {
       if (!["active", "proxy_approved"].includes(vendor.status) || !open) throw new HttpError(409, "A vendor is closed right now.", "vendor_closed");
       if (input.fulfilment === "delivery" && !vendor.accepts_delivery) throw new HttpError(409, "A vendor does not offer delivery.");
       if (input.fulfilment === "collection" && !vendor.accepts_collection) throw new HttpError(409, "A vendor does not offer collection.");
+    }
+    if (products.some((product) => {
+      const vendor = vendorById.get(product.vendor_id);
+      return !vendor || !supportsProductFulfilment(product, vendor, input.fulfilment);
+    })) {
+      throw new HttpError(409, `An item in your cart does not offer ${input.fulfilment}.`, input.fulfilment === "delivery" ? "no_delivery" : "no_collection");
     }
     const { data: promoRows, error: promoError } = await admin.from("promotions")
       .select("id,type,percent_off,amount_off_cents,bundle_price_cents,promotion_items(product_id,quantity)")

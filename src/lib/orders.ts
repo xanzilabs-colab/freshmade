@@ -124,8 +124,20 @@ export async function transitionOrder(input: { orderId: string; to: OrderStatus;
   return updated;
 }
 
-export async function vendorAccept(orderId: string, vendorId: string, prepMinutes: number) {
-  const { data: order, error } = await supabaseAdmin().from("orders").select("id,is_immediate,vendor_id").eq("id", orderId).single();
+export async function vendorAccept(orderId: string, vendorId: string, prepMinutes?: number) {
+  const admin = supabaseAdmin();
+  const { data: order, error } = await admin.from("orders").select("id,is_immediate,vendor_id,prep_minutes").eq("id", orderId).single();
   if (error || !order || order.vendor_id !== vendorId) throw new HttpError(403, "This is not your order.");
-  return transitionOrder({ orderId, to: order.is_immediate ? "ready" : "preparing", actor: { role: "vendor", vendorId }, prepMinutes });
+  let effectivePrepMinutes = prepMinutes ?? order.prep_minutes;
+  if (effectivePrepMinutes === null || effectivePrepMinutes === undefined) {
+    const { data: vendor, error: vendorError } = await admin.from("vendors").select("default_prep_minutes").eq("id", vendorId).single();
+    if (vendorError) throw vendorError;
+    effectivePrepMinutes = vendor.default_prep_minutes;
+  }
+  return transitionOrder({
+    orderId,
+    to: order.is_immediate ? "ready" : "preparing",
+    actor: { role: "vendor", vendorId },
+    prepMinutes: effectivePrepMinutes,
+  });
 }

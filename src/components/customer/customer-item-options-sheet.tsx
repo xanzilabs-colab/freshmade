@@ -20,6 +20,9 @@ type ItemDetails = {
     trackStock: boolean;
     stockCount: number | null;
     readyNow: boolean;
+    prepMinutes: number;
+    availableForDelivery: boolean;
+    availableForCollection: boolean;
     image: string | null;
     images: string[];
   };
@@ -113,6 +116,9 @@ export function CustomerItemOptionsSheet({
     group.is_required && !group.product_options.some((option) => selectedIds.includes(option.id))
   )));
   const soldOut = Boolean(details && (!details.product.isAvailable || (details.product.trackStock && (details.product.stockCount ?? 0) <= 0)));
+  const canDeliver = Boolean(details?.vendor.acceptsDelivery && details.product.availableForDelivery);
+  const canCollect = Boolean(details?.vendor.acceptsCollection && details.product.availableForCollection);
+  const fulfilmentUnavailable = !canDeliver && !canCollect;
   const cartQty = lines.filter((line) => line.productId === productId).reduce((sum, line) => sum + line.qty, 0);
   const otherCartQty = cartQty - (editingLine?.qty ?? 0);
   const maxQuantity = details
@@ -134,7 +140,7 @@ export function CustomerItemOptionsSheet({
   }
 
   function addToCart() {
-    if (!details || !selection || !details.isOpen || soldOut) return;
+    if (!details || !selection || !details.isOpen || soldOut || fulfilmentUnavailable) return;
     const line: AddCartLine = {
       productId: details.product.id,
       vendorId: details.vendor.id,
@@ -153,9 +159,9 @@ export function CustomerItemOptionsSheet({
   }
 
   const fulfilmentLabel = [
-    details?.vendor.acceptsDelivery ? "Delivery" : null,
-    details?.vendor.acceptsCollection ? "Collection" : null,
-  ].filter(Boolean).join(" · ");
+    canDeliver ? "Delivery" : null,
+    canCollect ? "Collection" : null,
+  ].filter(Boolean).join(" · ") || "Unavailable";
   const galleryImages = details?.product.images.length
     ? details.product.images
     : details?.product.image ? [details.product.image] : [];
@@ -222,9 +228,10 @@ export function CustomerItemOptionsSheet({
                 <h2 id="cm-item-sheet-title">{details.product.name}</h2>
                 <p className="cm-item-sheet-price">{zar(details.product.priceCents)}</p>
                 {details.product.description && <p className="cm-item-sheet-description">{details.product.description}</p>}
-                {(!details.isOpen || soldOut || (!soldOut && maxQuantity === 0) || cartQty > 0) && <p className={`cm-item-sheet-notice ${!details.isOpen || soldOut ? "is-unavailable" : ""}`}>
+                {(!details.isOpen || soldOut || fulfilmentUnavailable || (!soldOut && maxQuantity === 0) || cartQty > 0) && <p className={`cm-item-sheet-notice ${!details.isOpen || soldOut || fulfilmentUnavailable ? "is-unavailable" : ""}`}>
                   {!details.isOpen ? "This shop is closed right now."
                     : soldOut ? "This item is currently sold out."
+                      : fulfilmentUnavailable ? "This item has no available delivery or collection option."
                       : maxQuantity === 0 ? "You have reached the order limit for this item."
                         : `${cartQty} ${cartQty === 1 ? "is" : "are"} already in your cart`}
                 </p>}
@@ -236,7 +243,7 @@ export function CustomerItemOptionsSheet({
                 </button>
                 <span className="cm-item-sheet-chip">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-                  {details.product.readyNow || details.vendor.prepMinutes === 0 ? "Ready now" : `${details.vendor.prepMinutes} min prep`}
+                  {details.product.readyNow || details.product.prepMinutes === 0 ? "Ready now" : `${details.product.prepMinutes} min prep`}
                 </span>
                 {fulfilmentLabel && <span className="cm-item-sheet-chip">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v11H3zM14 11h4l3 3v4h-7z" /><circle cx="7.5" cy="19" r="1.5" /><circle cx="17.5" cy="19" r="1.5" /></svg>
@@ -299,8 +306,8 @@ export function CustomerItemOptionsSheet({
           <span>{quantity}</span>
           <button type="button" disabled={quantity >= maxQuantity} aria-label="Increase quantity" onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}>+</button>
         </div>
-        <button className="cm-button" type="button" disabled={!details.isOpen || soldOut || requiredChoiceMissing || !selection || quantity > maxQuantity} onClick={addToCart}>
-          <span>{!details.isOpen ? "Shop closed" : soldOut ? "Sold out" : editingLine ? "Save changes" : "Add to order"}</span>
+        <button className="cm-button" type="button" disabled={!details.isOpen || soldOut || fulfilmentUnavailable || requiredChoiceMissing || !selection || quantity > maxQuantity} onClick={addToCart}>
+          <span>{!details.isOpen ? "Shop closed" : soldOut ? "Sold out" : fulfilmentUnavailable ? "Unavailable" : editingLine ? "Save changes" : "Add to order"}</span>
           <strong>{zar(unitPriceCents * quantity)}</strong>
         </button>
       </div>}

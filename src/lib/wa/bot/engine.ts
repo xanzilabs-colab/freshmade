@@ -427,7 +427,7 @@ async function handleOrderButton(input: WaIn, reply: Reply, vendor: { id: string
     return reply({ type: "text", body: `${summary}\n\nThis order is waiting for its driver. No vendor action is needed.` });
   }
   if (action === "acc" && order.status === "awaiting_vendor") {
-    const updated = await vendorAccept(order.id, vendor.id, vendor.default_prep_minutes);
+    const updated = await vendorAccept(order.id, vendor.id);
     if (updated.status === "preparing") {
       return reply(buttons(`${summary}\n\nOrder accepted. Mark it ready when preparation is complete.`, [
         { id: `ord:rdy:${order.id}`, title: "Mark ready" },
@@ -467,7 +467,7 @@ async function handleVendorOrderCommand(
   if (!order) return reply({ type: "text", body: `I couldn't find order #${input.orderNumber} for your shop. Reply ORDERS to see your open orders.` });
 
   if (input.action === "accept" && order.status === "awaiting_vendor") {
-    const updated = await vendorAccept(order.id, vendor.id, vendor.default_prep_minutes);
+    const updated = await vendorAccept(order.id, vendor.id);
     return reply({ type: "text", body: updated.status === "preparing"
       ? `Order #${order.number} accepted. It is now being prepared. Reply READY ${order.number} when it is finished.`
       : `Order #${order.number} accepted and marked ready. The driver will collect it.` });

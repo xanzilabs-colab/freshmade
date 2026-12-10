@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     const { data: current, error } = await supabaseAdmin().from("orders").select("id,status,fulfilment").eq("id", input.orderId).eq("vendor_id", vendor.id).single();
     if (error || !current) throw new HttpError(404, "Order not found.");
     const order = input.action === "accept"
-      ? await vendorAccept(input.orderId, vendor.id, input.prepMinutes ?? vendor.default_prep_minutes)
+      ? await vendorAccept(input.orderId, vendor.id, input.prepMinutes)
       : await transitionOrder({
           orderId: input.orderId,
           to: input.action === "decline" ? "declined" : input.action === "ready" ? "ready" : input.action === "collected" ? "collected" : "no_show",

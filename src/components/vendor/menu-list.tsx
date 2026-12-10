@@ -7,7 +7,7 @@ import { zar } from "@/lib/money";
 import { groupByMenuCategory } from "@/lib/menu-categories";
 import { cachedFetch, clearClientReadCache, peekCachedJson } from "@/lib/client-read-cache";
 
-type Product = { id: string; name: string; description: string | null; menu_category: string; price_cents: number; is_available: boolean; track_stock: boolean; stock_count: number | null; ready_now: boolean; product_images: { url: string }[] };
+type Product = { id: string; name: string; description: string | null; menu_category: string; price_cents: number; is_available: boolean; track_stock: boolean; stock_count: number | null; ready_now: boolean; prep_minutes: number | null; available_for_delivery: boolean; available_for_collection: boolean; product_images: { url: string }[] };
 export function MenuList() {
   const cachedMenu = peekCachedJson<{ products?: Product[] }>("/api/vendor/menu");
   const [products, setProducts] = useState<Product[]>(cachedMenu?.products ?? []);
@@ -78,12 +78,17 @@ export function MenuList() {
     {loading ? <div className="space-y-3" aria-label="Loading menu"><div className="skeleton h-24 rounded-2xl" /><div className="skeleton h-24 rounded-2xl" /></div> : products.length ? <>
       {visible.length ? <div className="vendor-menu-categories space-y-6">{groups.map((group) => <section className="vendor-menu-category" key={group.category}>
         <h2 className="mb-3 text-lg font-extrabold">{group.category}</h2>
-        <div className="space-y-3">{group.products.map((product) => <article key={product.id} className="vendor-menu-item card">
+        <div className="space-y-3">{group.products.map((product) => {
+          const itemFulfilment = [
+            product.available_for_delivery ? "Delivery" : null,
+            product.available_for_collection ? "Collection" : null,
+          ].filter(Boolean).join(" · ");
+          return <article key={product.id} className="vendor-menu-item card">
           <Link className="vendor-menu-product" href={`/vendor/menu/${product.id}`}>
             {product.product_images[0]?.url
               ? <Image className="h-16 w-16 rounded-xl object-cover" src={product.product_images[0].url} alt="" width={64} height={64} unoptimized loading="lazy" decoding="async" />
               : <span className="grid h-16 w-16 place-items-center rounded-xl bg-[var(--primary-50)] text-2xl">🍽️</span>}
-            <span className="min-w-0"><span className="block truncate font-bold">{product.name}</span><span className="block text-sm text-[var(--text-2)]">{zar(product.price_cents)}{product.track_stock ? ` · ${product.stock_count ?? 0} in stock` : " · no stock limit"}</span>{product.ready_now && <span className="text-xs font-bold text-[var(--success)]">Ready now</span>}</span>
+            <span className="min-w-0"><span className="block truncate font-bold">{product.name}</span><span className="block text-sm text-[var(--text-2)]">{zar(product.price_cents)}{product.track_stock ? ` · ${product.stock_count ?? 0} in stock` : " · no stock limit"}</span><span className="block text-xs text-[var(--text-2)]">{product.ready_now ? "Ready now" : product.prep_minutes === null ? "Shop prep time" : `${product.prep_minutes} min prep`} · {itemFulfilment}</span></span>
           </Link>
           <div className="vendor-menu-controls">
             <label className="vendor-menu-control">
@@ -95,7 +100,8 @@ export function MenuList() {
               <input type="checkbox" aria-busy={updatingProducts.has(product.id)} aria-label={`Mark ${product.name} ready now`} disabled={updatingAll || updatingProducts.has(product.id)} checked={product.ready_now} onChange={(event) => void toggle(product, { ready_now: event.target.checked })} />
             </label>
           </div>
-        </article>)}</div>
+        </article>;
+        })}</div>
       </section>)}</div> : <p className="card p-5 text-[var(--text-2)]">No menu items match “{query}”.</p>}
       <div className="vendor-menu-bulk-action">
         <p>Temporarily stop ordering for every menu item.</p>

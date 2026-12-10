@@ -87,7 +87,7 @@ describe("WhatsApp vendor interactive order actions", () => {
       replyId: `ord:acc:${orderId}`,
     });
 
-    expect(mocks.vendorAccept).toHaveBeenCalledWith(orderId, vendor.id, vendor.default_prep_minutes);
+    expect(mocks.vendorAccept).toHaveBeenCalledWith(orderId, vendor.id);
     expect(mocks.send).toHaveBeenCalledWith(
       inbound.from,
       expect.objectContaining({
