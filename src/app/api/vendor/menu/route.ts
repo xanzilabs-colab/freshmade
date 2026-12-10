@@ -4,6 +4,7 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { optionGroupsForRpc, VendorOptionGroupsSchema } from "@/lib/vendor-menu-options";
+import { groupByMenuCategory } from "@/lib/menu-categories";
 
 const Update = z.object({
   productId: z.string().uuid(),
@@ -31,13 +32,17 @@ export async function GET() {
     const { data, error } = await supabaseAdmin().from("products").select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,product_images(path,sort_order)").eq("vendor_id", vendor.id).is("deleted_at", null).order("sort_order");
     if (error) throw error;
     const admin = supabaseAdmin();
-    return Response.json({ products: (data ?? []).map((product) => ({
+    const products = (data ?? []).map((product) => ({
       ...product,
       product_images: product.product_images.map((image) => ({
         ...image,
         url: catalogImageUrl(image.path, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl),
       })).sort((a, b) => a.sort_order - b.sort_order),
-    })) });
+    }));
+    return Response.json({
+      products,
+      menuCategories: groupByMenuCategory(products).map((group) => group.category),
+    });
   } catch (error) { return toResponse(error); }
 }
 export async function POST(request: Request) {

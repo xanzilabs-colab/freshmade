@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { zar } from "@/lib/money";
-import { CUSTOM_MENU_CATEGORY, MENU_CATEGORY_OPTIONS } from "@/lib/menu-categories";
+import { CUSTOM_MENU_CATEGORY, MENU_CATEGORY_OPTIONS, menuCategoryOptions } from "@/lib/menu-categories";
 import { cachedFetch, clearClientReadCache } from "@/lib/client-read-cache";
 import type { VendorOptionGroupInput } from "@/lib/vendor-menu-options";
 
@@ -64,6 +64,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   const [description, setDescription] = useState("");
   const [categoryChoice, setCategoryChoice] = useState<string>(MENU_CATEGORY_OPTIONS[0]);
   const [customCategory, setCustomCategory] = useState("");
+  const [menuCategories, setMenuCategories] = useState<string[]>([]);
   const [price, setPrice] = useState("");
   const [available, setAvailable] = useState(true);
   const [readyNow, setReadyNow] = useState(false);
@@ -77,6 +78,18 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   const [loading, setLoading] = useState(!isNew);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    void cachedFetch("/api/vendor/menu").then(async (response) => {
+      const body = await response.json() as { menuCategories?: string[]; error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not load menu categories.");
+      if (!cancelled) setMenuCategories(body.menuCategories ?? []);
+    }).catch((reason: unknown) => {
+      if (!cancelled) setError(reason instanceof Error ? reason.message : "Could not load menu categories.");
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     if (isNew) return;
@@ -224,6 +237,8 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
 
   if (loading) return <p className="card p-5 text-sm text-[var(--muted)]">Loading menu item...</p>;
 
+  const categoryOptions = menuCategoryOptions(menuCategories);
+
   return <main className="vendor-page mx-auto min-h-screen max-w-xl px-4 py-6 pb-32">
     <Link href="/vendor/menu" className="font-bold text-[var(--primary-700)]">← Menu</Link>
     <p className="vendor-page-kicker">Your storefront</p>
@@ -253,7 +268,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         <label className="block text-sm font-semibold">Description<textarea className="field mt-1" rows={3} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
         <label className="block text-sm font-semibold">Menu category
           <select className="field mt-1" required value={categoryChoice} onChange={(event) => setCategoryChoice(event.target.value)}>
-            {MENU_CATEGORY_OPTIONS.map((category) => <option key={category} value={category}>{category}</option>)}
+            {categoryOptions.map((category) => <option key={category} value={category}>{category}</option>)}
             <option value={CUSTOM_MENU_CATEGORY}>Custom category…</option>
           </select>
         </label>

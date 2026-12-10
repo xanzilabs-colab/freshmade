@@ -9,7 +9,7 @@ import { demoVendorsEnabled } from "@/lib/env";
 import { customerSessionErrorMessage } from "@/lib/customer-session-error";
 import { drivingDistances } from "@/lib/routing";
 import { oneRelation } from "@/lib/supabase/relations";
-import { groupByMenuCategory } from "@/lib/menu-categories";
+import { groupByMenuCategory, menuCategoryOptions } from "@/lib/menu-categories";
 import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
 import { validateVendorPrivateDocument } from "@/lib/vendor-private-documents";
 import { zernioProvider } from "@/lib/wa/zernio";
@@ -138,6 +138,12 @@ describe("menu category grouping", () => {
       { category: "Sides", products: [{ name: "Chips", menu_category: "Sides" }] },
       { category: "Other", products: [{ name: "Unsorted item", menu_category: null }] },
     ]);
+  });
+
+  it("offers categories already present in the vendor menu", () => {
+    expect(menuCategoryOptions(["Buckets", "Sharing", "Buckets"])).toContain("Buckets");
+    expect(menuCategoryOptions(["Buckets", "Sharing", "Buckets"]).filter((category) => category === "Buckets")).toHaveLength(1);
+    expect(menuCategoryOptions(["Buckets", "Sharing"])).toContain("Sharing");
   });
 
   describe("private vendor document validation", () => {
