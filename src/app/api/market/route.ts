@@ -1,6 +1,7 @@
 import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { catalogImageUrl } from "@/lib/catalog-images";
+import { marketBrowseCategories } from "@/lib/market-categories";
 import { getActiveVendorPromotions, promotionValueLabel } from "@/lib/vendor-promotions";
 import { oneRelation } from "@/lib/supabase/relations";
 
@@ -105,8 +106,7 @@ export async function GET() {
       image: product?.image ?? vendor.cover,
     };
   }).filter((promotion) => promotion !== null);
-  const categoriesForBrowsing = (categories ?? [])
-    .filter((category) => category.parent_id !== null);
+  const categoriesForBrowsing = marketBrowseCategories(categories ?? []);
   return Response.json({ vendors, categories: categoriesForBrowsing, promotions: marketPromotions, popularItemsAvailable }, {
     headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=120" },
   });

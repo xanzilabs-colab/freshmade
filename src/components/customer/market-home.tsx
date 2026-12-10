@@ -39,15 +39,9 @@ type Vendor = {
   products: Product[];
 };
 
-type Category = { id: string; slug: string; name: string; parent_id: string | null };
+type Category = { id: string; slug: string; name: string; parent_id: string | null; categoryIds?: string[] };
 type MarketFilter = "all" | "offers";
 const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 120_000 };
-
-const categoryLabel = (name: string) => ({
-  "Hot Plates": "Plates",
-  "Fresh Bakes": "Bakes",
-  "Garden Fresh": "Garden",
-}[name] ?? name);
 
 function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) {
   const cart = useCart();
@@ -79,13 +73,18 @@ function CategoryRail({
   const railRef = useRef<HTMLElement | null>(null);
   const indicatorRef = useRef<HTMLSpanElement | null>(null);
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const activeIndex = Math.max(0, items.findIndex((item) => item.name === selected));
+  const activeIndex = items.findIndex((item) => item.name === selected);
 
   useLayoutEffect(() => {
     const rail = railRef.current;
     const indicator = indicatorRef.current;
     const activeButton = buttonRefs.current[activeIndex];
-    if (!rail || !indicator || !activeButton) return;
+    if (!rail || !indicator) return;
+    if (!activeButton) {
+      indicator.style.visibility = "hidden";
+      return;
+    }
+    indicator.style.visibility = "visible";
 
     const updateIndicator = () => {
       const target = compact ? activeButton : activeButton.querySelector<HTMLElement>(".cm-category-icon");
@@ -113,7 +112,7 @@ function CategoryRail({
     <span ref={indicatorRef} className={`cm-category-indicator ${compact ? "is-compact" : ""}`} aria-hidden="true" />
     {items.map((item, index) => (
       <button ref={(element) => { buttonRefs.current[index] = element; }} key={item.slug} type="button" className={`cm-category ${selected === item.name ? "is-active" : ""}`} aria-pressed={selected === item.name} onClick={() => onSelect(item.name)}>
-        <span className="cm-category-icon"><CategoryIcon name={item.name} /></span><span>{categoryLabel(item.name)}</span>
+        <span className="cm-category-icon"><CategoryIcon name={item.name} /></span><span>{item.name}</span>
       </button>
     ))}
   </nav>;
@@ -155,9 +154,9 @@ function SearchSheet({
       <section className="cm-search-browse">
         <h2>Browse</h2>
         <div className="cm-search-category-list" aria-label="Browse food categories">
-          {[{ slug: "All", name: "All" }, ...categories].map((item) => (
+          {categories.map((item) => (
             <button key={item.slug} type="button" className={`cm-search-category ${selectedCategory === item.name ? "is-active" : ""}`} aria-pressed={selectedCategory === item.name} onClick={() => onSelectCategory(item.name)}>
-              <CategoryIcon name={item.name} className="h-4 w-4" />{categoryLabel(item.name)}
+              <CategoryIcon name={item.name} className="h-4 w-4" />{item.name}
             </button>
           ))}
         </div>
@@ -366,6 +365,7 @@ export function MarketHome() {
     const selectedCategory = categories.find((item) => item.name === category);
     const matchesCategory = category === "All"
       || vendor.category?.name === category
+      || Boolean(selectedCategory?.categoryIds?.includes(vendor.category?.id ?? ""))
       || Boolean(selectedCategory && vendor.category?.parent_id === selectedCategory.id);
     const matchesOffer = filter === "all" || Boolean(vendor.promotionLabel);
     const text = `${vendor.business_name} ${vendor.description ?? ""} ${vendor.products.map((item) => `${item.name} ${item.description ?? ""}`).join(" ")} ${vendor.category?.name ?? ""} ${vendor.promotionLabel ?? ""}`.toLowerCase();
@@ -379,6 +379,7 @@ export function MarketHome() {
       const selectedCategory = categories.find((item) => item.name === category);
       const matchesCategory = category === "All"
         || vendor.category?.name === category
+        || Boolean(selectedCategory?.categoryIds?.includes(vendor.category?.id ?? ""))
         || Boolean(selectedCategory && vendor.category?.parent_id === selectedCategory.id);
       const searchText = `${product.name} ${product.description ?? ""} ${vendor.business_name} ${vendor.description ?? ""} ${vendor.category?.name ?? ""}`.toLowerCase();
       return matchesCategory
@@ -410,7 +411,7 @@ export function MarketHome() {
       <PromotionBanners promotions={promotions} />
 
       <div className="cm-filter-rail" role="group" aria-label="Filter shops">
-        <button type="button" className={filter === "all" ? "is-active" : ""} aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All local shops</button>
+        <button type="button" className={filter === "all" ? "is-active" : ""} aria-pressed={filter === "all"} onClick={() => { setFilter("all"); setCategory("All"); }}>All local shops</button>
         <button type="button" className={filter === "offers" ? "is-active" : ""} aria-pressed={filter === "offers"} onClick={() => setFilter("offers")}>Current offers</button>
       </div>
 
