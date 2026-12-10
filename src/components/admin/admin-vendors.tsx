@@ -10,6 +10,9 @@ type Vendor = {
   status: string;
   status_reason: string | null;
   is_demo: boolean;
+  agreed_to_vendor_terms: boolean;
+  agreed_to_food_safety: boolean;
+  legal_signature_timestamp: string | null;
   whatsapp_e164: string;
   created_at: string;
   compliance_documents_due_at: string | null;
@@ -157,6 +160,7 @@ export function AdminVendors() {
         const privateDetails = vendor.vendor_private;
         const hasAllDocuments = Boolean(privateDetails?.hasIdDocument && privateDetails.hasSelfie && privateDetails.hasBankProof);
         const hasAnyDocuments = Boolean(privateDetails?.hasIdDocument || privateDetails?.hasSelfie || privateDetails?.hasBankProof);
+        const hasLegalAcceptance = vendor.is_demo || Boolean(vendor.agreed_to_vendor_terms && vendor.agreed_to_food_safety && vendor.legal_signature_timestamp);
         const links = documents[vendor.id];
         const isReasonTarget = reasonTarget?.vendorId === vendor.id;
         return <article key={vendor.id} className="card grid gap-4 p-4 lg:grid-cols-[1fr_auto] lg:items-start">
@@ -168,6 +172,7 @@ export function AdminVendors() {
             </div>
             <p className="text-sm text-[var(--text-2)]">{vendor.categories?.name ?? "No category"} · {vendor.whatsapp_e164}</p>
             <p className="mt-1 text-xs text-[var(--muted)]">Location pin {privateDetails?.location_confirmed_at ? "confirmed" : "missing"} · ID {privateDetails?.hasIdDocument ? "on file" : "missing"} · selfie {privateDetails?.hasSelfie ? "on file" : "missing"} · bank proof {privateDetails?.hasBankProof ? "on file" : "missing"}</p>
+            <p className="mt-1 text-xs text-[var(--muted)]">Vendor terms {vendor.agreed_to_vendor_terms ? "accepted" : "not accepted"} · Food safety {vendor.agreed_to_food_safety ? "accepted" : "not accepted"}{vendor.legal_signature_timestamp ? ` · recorded ${new Date(vendor.legal_signature_timestamp).toLocaleString()}` : ""}</p>
             {vendor.status_reason && <p className="mt-2 rounded-lg bg-[var(--bg)] p-2 text-sm"><strong>Account decision:</strong> {vendor.status_reason}</p>}
             {vendor.compliance_documents_due_at && <p className="mt-1 text-xs text-[var(--warn)]">Documents due {new Date(vendor.compliance_documents_due_at).toLocaleDateString()}</p>}
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -198,7 +203,7 @@ export function AdminVendors() {
             </form>}
           </div>
           <div className="flex flex-wrap gap-2 lg:justify-end">
-            {vendor.status === "pending_review" && <button className="btn btn-primary" disabled={!hasAllDocuments || acting === vendor.id} onClick={() => void act(vendor.id, "approve")}>Approve</button>}
+            {vendor.status === "pending_review" && <button className="btn btn-primary" disabled={!hasAllDocuments || !hasLegalAcceptance || acting === vendor.id} onClick={() => void act(vendor.id, "approve")}>Approve</button>}
             {["active", "pending_review"].includes(vendor.status) && <>
               <button className="btn btn-secondary" disabled={acting === vendor.id} onClick={() => requestReason(vendor.id, "suspend")}>Suspend</button>
               <button className="btn btn-secondary" disabled={acting === vendor.id} onClick={() => requestReason(vendor.id, "revoke")}>Revoke</button>

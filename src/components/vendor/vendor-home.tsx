@@ -3,27 +3,111 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { zar } from "@/lib/money";
+import { foodSafetyPolicy, vendorTerms, type VendorLegalDocument } from "@/lib/vendor-legal-documents";
 import { VendorOrdersBoard, type VendorDemoOrder } from "./orders-board";
 import { LivestockControls } from "./livestock-controls";
 
 type Vendor = { business_name: string; status: string; status_reason?: string | null; is_checked_in: boolean; is_demo?: boolean };
-type Checklist = { items: boolean; hours: boolean; location: boolean; bank: boolean; idDocument: boolean; selfie: boolean; bankProof: boolean; complianceDueAt: string | null };
+type Checklist = {
+  items: boolean;
+  hours: boolean;
+  location: boolean;
+  bank: boolean;
+  idDocument: boolean;
+  selfie: boolean;
+  bankProof: boolean;
+  complianceDueAt: string | null;
+  agreedToVendorTerms: boolean;
+  agreedToFoodSafety: boolean;
+  legalSignatureTimestamp: string | null;
+};
 type LivestockDailyStatus = { isLivestock: boolean; stockUpdatedToday: boolean };
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
 
+function AgreementText({ document }: { document: VendorLegalDocument }) {
+  return <div className="vendor-legal-scroll" tabIndex={0} aria-label={`${document.title} full text`}>
+    {document.sections.map((section) => <section key={section.heading}>
+      <h4>{section.heading}</h4>
+      {section.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+    </section>)}
+  </div>;
+}
+
+function AgreementCheckbox({
+  id,
+  checked,
+  disabled,
+  onChange,
+  children,
+}: {
+  id: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+  children: React.ReactNode;
+}) {
+  return <div className="vendor-legal-consent">
+    <input id={id} type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+    <label htmlFor={id}>{children}</label>
+  </div>;
+}
+
 export function VendorHome({ vendor: initial, wallet, readOnly = false, initialOrders = [] }: { vendor: Vendor; wallet: { available_cents: number; pending_cents: number } | null; readOnly?: boolean; initialOrders?: VendorDemoOrder[] }) {
   const [vendor, setVendor] = useState(initial);
   const [checklist, setChecklist] = useState<Checklist | null>(null);
+  const [agreementDraft, setAgreementDraft] = useState({ agreedToVendorTerms: false, agreedToFoodSafety: false });
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [updatingShopStatus, setUpdatingShopStatus] = useState(false);
+  const [savingAgreement, setSavingAgreement] = useState(false);
   const [livestockDailyStatus, setLivestockDailyStatus] = useState<LivestockDailyStatus | null>(null);
 
   useEffect(() => {
     if (readOnly) return;
-    fetch("/api/vendor/dashboard").then((r) => r.json()).then((body: { completeness?: Checklist }) => { if (body.completeness) setChecklist(body.completeness); }).catch(() => setError("Could not load the setup checklist."));
+    fetch("/api/vendor/dashboard").then((r) => r.json()).then((body: { completeness?: Checklist }) => {
+      if (body.completeness) {
+        setChecklist(body.completeness);
+        setAgreementDraft({
+          agreedToVendorTerms: body.completeness.agreedToVendorTerms,
+          agreedToFoodSafety: body.completeness.agreedToFoodSafety,
+        });
+      }
+    }).catch(() => setError("Could not load the setup checklist."));
   }, [readOnly]);
+
+  async function updateAgreement(key: "agreedToVendorTerms" | "agreedToFoodSafety", checked: boolean) {
+    if (savingAgreement || !checklist) return;
+    const next = { ...agreementDraft, [key]: checked };
+    setAgreementDraft(next);
+    setSavingAgreement(true);
+    setError("");
+    try {
+      const response = await fetch("/api/vendor/dashboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "legal_agreements", ...next }),
+      });
+      const body = await response.json() as { error?: string; completeness?: Pick<Checklist, "agreedToVendorTerms" | "agreedToFoodSafety" | "legalSignatureTimestamp"> };
+      if (!response.ok || !body.completeness) throw new Error(body.error ?? "Could not save your legal agreements.");
+      setAgreementDraft({
+        agreedToVendorTerms: body.completeness.agreedToVendorTerms,
+        agreedToFoodSafety: body.completeness.agreedToFoodSafety,
+      });
+      setChecklist((current) => current ? { ...current, ...body.completeness } : current);
+      if (!body.completeness.agreedToVendorTerms || !body.completeness.agreedToFoodSafety) {
+        setVendor((current) => ({ ...current, is_checked_in: false }));
+      }
+    } catch (reason) {
+      setAgreementDraft({
+        agreedToVendorTerms: checklist.agreedToVendorTerms,
+        agreedToFoodSafety: checklist.agreedToFoodSafety,
+      });
+      setError(reason instanceof Error ? reason.message : "Could not save your legal agreements.");
+    } finally {
+      setSavingAgreement(false);
+    }
+  }
 
   async function toggle(open: boolean) {
     if (updatingShopStatus) return;
@@ -59,13 +143,19 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     ["Government ID", checklist.idDocument, "/vendor/settings/profile"],
     ["Front-facing selfie", checklist.selfie, "/vendor/settings/profile"],
     ["Proof of account", checklist.bankProof, "/vendor/settings/bank"],
+    ["Legal Agreements & Accountability", agreementDraft.agreedToVendorTerms && agreementDraft.agreedToFoodSafety, "#vendor-legal-agreements"],
   ] : [];
   const doneCount = steps.filter((s) => s[1]).length;
   const complete = steps.length > 0 && doneCount === steps.length;
   const complianceExpired = Boolean(checklist?.complianceDueAt && Date.parse(checklist.complianceDueAt) <= Date.now());
   const showSetupChecklist = vendor.status === "draft" || vendor.status === "pending_review";
+  const legalAgreementsComplete = vendor.is_demo || (agreementDraft.agreedToVendorTerms && agreementDraft.agreedToFoodSafety);
+  const showLegalAgreements = !readOnly && checklist && (
+    showSetupChecklist
+    || (["active", "suspended", "revoked"].includes(vendor.status) && !legalAgreementsComplete)
+  );
   const shopIsOpen = vendor.is_checked_in && (
-    readOnly || (livestockDailyStatus !== null
+    readOnly || (legalAgreementsComplete && livestockDailyStatus !== null
       && (!livestockDailyStatus.isLivestock || livestockDailyStatus.stockUpdatedToday))
   );
   const first = vendor.business_name.split(" ")[0].replace(/['’]s$/, "");
@@ -77,8 +167,9 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
 
     <div className="card vendor-openc">
       <div className="t"><b>{shopIsOpen ? "You are taking orders" : "You are closed"}</b><small>{shopIsOpen ? "Customers can order from you now" : "Customers cannot order until you open"}</small></div>
-      {!readOnly && <button type="button" className="vendor-sw" role="switch" aria-busy={updatingShopStatus} aria-checked={shopIsOpen} aria-label={shopIsOpen ? "Close shop to new orders" : "Open shop to orders"} disabled={updatingShopStatus || livestockDailyStatus === null} onClick={() => void toggle(!shopIsOpen)} />}
+      {!readOnly && <button type="button" className="vendor-sw" role="switch" aria-busy={updatingShopStatus} aria-checked={shopIsOpen} aria-label={shopIsOpen ? "Close shop to new orders" : "Open shop to orders"} disabled={updatingShopStatus || savingAgreement || livestockDailyStatus === null || (!shopIsOpen && !legalAgreementsComplete)} onClick={() => void toggle(!shopIsOpen)} />}
     </div>
+    {!readOnly && ["active", "suspended", "revoked"].includes(vendor.status) && !legalAgreementsComplete && <p className="vendor-note" role="status">{vendor.status === "active" ? "Your shop is closed until you accept both required legal agreements below." : "Accept both required legal agreements below before your account can be reinstated."}</p>}
     {!readOnly && <LivestockControls onDailyStatus={setLivestockDailyStatus} />}
 
     <div className="vendor-hero">
@@ -96,8 +187,35 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
       <div className="vendor-sec-h" style={{ margin: 0 }}><h3>{vendor.status === "pending_review" ? "Approval checklist" : "Finish setting up"}</h3><span style={{ fontWeight: 700, color: "var(--greendk)" }}>{doneCount} of {steps.length}</span></div>
       <div className="bar"><u style={{ width: `${(doneCount / steps.length) * 100}%` }} /></div>
       {steps.map(([label, done, href]) => <Link key={label} href={href} className={`vendor-step ${done ? "d" : ""}`}><span className="ck">{done ? "✓" : ""}</span><span><b>{label}</b></span><span className="go">›</span></Link>)}
-      {vendor.status === "draft" && <button className="btn btn-primary" aria-busy={submitting} style={{ width: "100%", marginTop: 14 }} onClick={() => void submitForReview()} disabled={!complete || submitting}>{submitting ? "Submitting…" : "Submit for review"}</button>}
-      {vendor.status === "pending_review" && complete && <p className="vendor-note">Your checklist is complete. FreshMade can finish reviewing your shop.</p>}
+      {showLegalAgreements && <div id="vendor-legal-agreements" className="vendor-legal-card">
+        <h4>Legal Agreements &amp; Accountability</h4>
+        <p>Read each full document in the box below before accepting. Your acceptance is saved to your vendor account.</p>
+        <AgreementText document={vendorTerms} />
+        <AgreementCheckbox id="vendor-terms-consent" checked={agreementDraft.agreedToVendorTerms} disabled={savingAgreement} onChange={(checked) => void updateAgreement("agreedToVendorTerms", checked)}>
+          I agree to the Vendor Terms of Use and Platform Service Agreement. <a href="/vendor-terms" target="_blank" rel="noreferrer">Open the Vendor Terms of Use page</a>.
+        </AgreementCheckbox>
+        <AgreementText document={foodSafetyPolicy} />
+        <AgreementCheckbox id="food-safety-consent" checked={agreementDraft.agreedToFoodSafety} disabled={savingAgreement} onChange={(checked) => void updateAgreement("agreedToFoodSafety", checked)}>
+          I certify that I adhere to the Food Safety, Hygiene, and Consumer Accountability Standards. <a href="/food-safety" target="_blank" rel="noreferrer">Open the Food Safety Policy page</a>.
+        </AgreementCheckbox>
+        {savingAgreement && <p className="vendor-legal-saving" role="status">Saving your agreement…</p>}
+      </div>}
+      {vendor.status === "draft" && <button className="btn btn-primary" aria-busy={submitting} style={{ width: "100%", marginTop: 14 }} onClick={() => void submitForReview()} disabled={!complete || submitting || savingAgreement}>{submitting ? "Submitting…" : "Submit for review"}</button>}
+      {vendor.status === "pending_review" && complete && !savingAgreement && <p className="vendor-note">Your checklist is complete. FreshMade can finish reviewing your shop.</p>}
+    </div>}
+
+    {["active", "suspended", "revoked"].includes(vendor.status) && showLegalAgreements && <div id="vendor-legal-agreements" className="card vendor-setup vendor-legal-card">
+      <h3>Legal Agreements &amp; Accountability</h3>
+      <p>Read each full document in the box below before accepting. Your acceptance is saved to your vendor account.</p>
+      <AgreementText document={vendorTerms} />
+      <AgreementCheckbox id="vendor-terms-consent-active" checked={agreementDraft.agreedToVendorTerms} disabled={savingAgreement} onChange={(checked) => void updateAgreement("agreedToVendorTerms", checked)}>
+        I agree to the Vendor Terms of Use and Platform Service Agreement. <a href="/vendor-terms" target="_blank" rel="noreferrer">Open the Vendor Terms of Use page</a>.
+      </AgreementCheckbox>
+      <AgreementText document={foodSafetyPolicy} />
+      <AgreementCheckbox id="food-safety-consent-active" checked={agreementDraft.agreedToFoodSafety} disabled={savingAgreement} onChange={(checked) => void updateAgreement("agreedToFoodSafety", checked)}>
+        I certify that I adhere to the Food Safety, Hygiene, and Consumer Accountability Standards. <a href="/food-safety" target="_blank" rel="noreferrer">Open the Food Safety Policy page</a>.
+      </AgreementCheckbox>
+      {savingAgreement && <p className="vendor-legal-saving" role="status">Saving your agreement…</p>}
     </div>}
 
     {!readOnly && <div className="vendor-qa">

@@ -6,6 +6,11 @@ import { z } from "zod";
 const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("checkin"), open: z.boolean() }),
   z.object({ action: z.literal("submit") }),
+  z.object({
+    action: z.literal("legal_agreements"),
+    agreedToVendorTerms: z.boolean(),
+    agreedToFoodSafety: z.boolean(),
+  }),
 ]);
 
 export async function GET() {
@@ -33,6 +38,9 @@ export async function GET() {
         selfie: Boolean(pin?.selfie_path),
         bankProof: Boolean(pin?.bank_proof_path),
         complianceDueAt: vendor.compliance_documents_due_at ?? null,
+        agreedToVendorTerms: Boolean(vendor.agreed_to_vendor_terms),
+        agreedToFoodSafety: Boolean(vendor.agreed_to_food_safety),
+        legalSignatureTimestamp: vendor.legal_signature_timestamp ?? null,
       },
       wallet,
       orders: orders ?? [],
@@ -47,10 +55,41 @@ export async function POST(request: Request) {
     const admin = supabaseAdmin();
     if (input.action === "submit") {
       const { error } = await admin.rpc("submit_vendor_for_review", { p_vendor: vendor.id, p_actor: user.id });
+      if (error?.message.includes("vendor_legal_agreements_required")) throw new HttpError(409, "Accept both legal agreements before submitting your shop for review.");
       if (error?.message.includes("setup_incomplete")) throw new HttpError(409, "Complete all setup steps before submitting for review.");
       if (error?.message.includes("vendor_not_draft")) throw new HttpError(409, "This shop is no longer a draft.");
       if (error) throw error;
       return Response.json({ status: "pending_review" });
+    }
+    if (input.action === "legal_agreements") {
+      if (!["draft", "pending_review", "active", "suspended", "revoked"].includes(vendor.status)) {
+        throw new HttpError(409, "Legal agreements cannot be updated for this shop status.");
+      }
+      const { data: updated, error } = await admin.from("vendors").update({
+        agreed_to_vendor_terms: input.agreedToVendorTerms,
+        agreed_to_food_safety: input.agreedToFoodSafety,
+        legal_signature_timestamp: input.agreedToVendorTerms && input.agreedToFoodSafety
+          ? new Date().toISOString()
+          : null,
+        ...(!input.agreedToVendorTerms || !input.agreedToFoodSafety
+          ? { is_checked_in: false, checked_in_at: null }
+          : {}),
+      }).eq("id", vendor.id).select("agreed_to_vendor_terms,agreed_to_food_safety,legal_signature_timestamp").single();
+      if (error) throw error;
+      return Response.json({
+        completeness: {
+          agreedToVendorTerms: updated.agreed_to_vendor_terms,
+          agreedToFoodSafety: updated.agreed_to_food_safety,
+          legalSignatureTimestamp: updated.legal_signature_timestamp,
+        },
+      });
+    }
+    if (input.open && !vendor.is_demo && !(
+      vendor.agreed_to_vendor_terms
+      && vendor.agreed_to_food_safety
+      && vendor.legal_signature_timestamp
+    )) {
+      throw new HttpError(409, "Accept both legal agreements before opening your shop.");
     }
     if (input.open && vendor.status !== "active") throw new HttpError(409, "Your shop must be approved before you can open.");
     if (input.open && vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now()) {

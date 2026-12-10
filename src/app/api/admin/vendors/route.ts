@@ -36,7 +36,7 @@ export async function GET() {
     await requireRole("admin");
     const admin = supabaseAdmin();
     const [vendorsResult, metricsResult] = await Promise.all([
-      admin.from("vendors").select("id,business_name,slug,status,status_reason,status_changed_at,whatsapp_e164,created_at,compliance_documents_due_at,fee_plan,is_demo,categories(name),vendor_private(location_confirmed_at,bank_name,id_doc_path,selfie_path,bank_proof_path)").order("created_at", { ascending: false }),
+      admin.from("vendors").select("id,business_name,slug,status,status_reason,status_changed_at,whatsapp_e164,created_at,compliance_documents_due_at,fee_plan,is_demo,agreed_to_vendor_terms,agreed_to_food_safety,legal_signature_timestamp,categories(name),vendor_private(location_confirmed_at,bank_name,id_doc_path,selfie_path,bank_proof_path)").order("created_at", { ascending: false }),
       admin.rpc("admin_vendor_metrics"),
     ]);
     if (vendorsResult.error) throw vendorsResult.error;
@@ -69,10 +69,17 @@ export async function POST(request: Request) {
     const input = Action.parse(await request.json());
     const admin = supabaseAdmin();
     const { data: current, error: currentError } = await admin.from("vendors")
-      .select("id,status").eq("id", input.vendorId).maybeSingle();
+      .select("id,status,is_demo,agreed_to_vendor_terms,agreed_to_food_safety,legal_signature_timestamp").eq("id", input.vendorId).maybeSingle();
     if (currentError) throw currentError;
     if (!current) throw new HttpError(404, "Vendor not found.");
     if (input.action === "approve" && current.status !== "pending_review") throw new HttpError(409, "Only vendors awaiting review can be approved.");
+    if (["approve", "reinstate"].includes(input.action) && !current.is_demo && !(
+      current.agreed_to_vendor_terms
+      && current.agreed_to_food_safety
+      && current.legal_signature_timestamp
+    )) {
+      throw new HttpError(409, "This vendor must accept both legal agreements before approval or reinstatement.");
+    }
     if (input.action === "suspend" && !["active", "pending_review"].includes(current.status)) throw new HttpError(409, "Only active or pending vendors can be suspended.");
     if (input.action === "revoke" && current.status === "revoked") throw new HttpError(409, "This vendor account is already revoked.");
     if (input.action === "reinstate" && !["suspended", "revoked"].includes(current.status)) throw new HttpError(409, "Only suspended or revoked vendors can be reinstated.");
@@ -101,6 +108,9 @@ export async function POST(request: Request) {
       status_changed_at: new Date().toISOString(),
       ...(input.action === "approve" ? { compliance_documents_due_at: null } : {}),
     }).eq("id", input.vendorId).select("id,status").single();
+    if (error?.message.includes("vendor_legal_agreements_required")) {
+      throw new HttpError(409, "This vendor must accept both legal agreements before approval or reinstatement.");
+    }
     if (error) throw error;
     if (input.action === "approve") {
       const { error: verifyError } = await admin.from("vendor_private").update({ location_verified_by: user.id }).eq("vendor_id", input.vendorId);
