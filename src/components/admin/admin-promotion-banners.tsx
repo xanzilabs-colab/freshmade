@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
+  PROMOTION_BANNER_GROUPS,
   PROMOTION_BANNER_TEMPLATES,
   type PromotionBannerCampaign,
   type PromotionBannerTemplateKey,
@@ -195,11 +196,17 @@ export function AdminPromotionBanners() {
     }
   }
 
-  async function move(campaignIndex: number, direction: -1 | 1) {
+  async function move(groupKey: PromotionBannerCampaign["groupKey"], campaignIndex: number, direction: -1 | 1) {
+    if (busyId) return;
+    const groupBanners = banners.filter((campaign) => campaign.groupKey === groupKey);
     const destination = campaignIndex + direction;
-    if (destination < 0 || destination >= banners.length || busyId) return;
-    const reordered = [...banners];
-    [reordered[campaignIndex], reordered[destination]] = [reordered[destination], reordered[campaignIndex]];
+    if (destination < 0 || destination >= groupBanners.length) return;
+    [groupBanners[campaignIndex], groupBanners[destination]] = [groupBanners[destination], groupBanners[campaignIndex]];
+    const reordered = PROMOTION_BANNER_GROUPS.flatMap((item) => (
+      item.key === groupKey
+        ? groupBanners
+        : banners.filter((campaign) => campaign.groupKey === item.key)
+    ));
     setBanners(reordered);
     setError("");
     setMessage("");
@@ -230,20 +237,6 @@ export function AdminPromotionBanners() {
   return <div className="admin-promo-manager">
     {error && <p className="admin-promo-alert is-error" role="alert">{error}</p>}
     {message && <p className="admin-promo-alert is-success" role="status">{message}</p>}
-
-    <section className="admin-promo-templates">
-      {PROMOTION_BANNER_TEMPLATES.map((template) => <button
-        key={template.key}
-        type="button"
-        className={`admin-promo-template admin-promo-template--${template.key}`}
-        onClick={() => openTemplate(template.key)}
-      >
-        <span className="admin-promo-template-label">REUSABLE TEMPLATE</span>
-        <strong>{template.title}</strong>
-        <span>{template.description}</span>
-        <span className="admin-promo-template-action">Preview and create <b aria-hidden>→</b></span>
-      </button>)}
-    </section>
 
     {draft && <form className="admin-promo-editor card" onSubmit={(event) => void save(event)}>
       <div className="admin-promo-editor-heading">
@@ -313,34 +306,55 @@ export function AdminPromotionBanners() {
       </div>
     </form>}
 
-    <section className="admin-promo-active">
-      <div className="admin-promo-section-heading">
-        <div><p className="admin-eyebrow">HOMEPAGE</p><h2>Campaign banners</h2></div>
-        <span>{banners.filter((campaign) => campaignStatus(campaign) === "Live").length} live</span>
-      </div>
-      {loading ? <p className="card p-5">Loading campaigns…</p> : banners.length ? <div className="admin-promo-list">
-        {banners.map((campaign, index) => <article className="admin-promo-campaign card" key={campaign.id}>
-          <div className={`admin-promo-campaign-image admin-promo-campaign-image--${campaign.templateKey}`}>
-            <Image src={campaign.imageUrl} alt="" width={116} height={116} unoptimized />
-          </div>
-          <div className="admin-promo-campaign-copy">
-            <div className="admin-promo-campaign-title">
-              <span className={`admin-promo-status admin-promo-status--${campaignStatus(campaign).toLowerCase()}`}>{campaignStatus(campaign)}</span>
-              <span>{campaign.templateKey} template</span>
+    <div className="admin-promo-section-heading">
+      <div><p className="admin-eyebrow">HOMEPAGE</p><h2>Campaign groups</h2></div>
+      <span>{banners.filter((campaign) => campaignStatus(campaign) === "Live").length} live</span>
+    </div>
+    {PROMOTION_BANNER_GROUPS.map((group) => {
+      const templates = PROMOTION_BANNER_TEMPLATES.filter((template) => template.groupKey === group.key);
+      const groupBanners = banners.filter((campaign) => campaign.groupKey === group.key);
+      return <section className="admin-promo-group" key={group.key}>
+        <div className="admin-promo-section-heading">
+          <div><p className="admin-eyebrow">CAMPAIGN TYPE</p><h2>{group.label}</h2></div>
+          <span>{groupBanners.length} campaigns</span>
+        </div>
+        {templates.length > 0
+          ? <div className="admin-promo-templates">{templates.map((template) => <button
+            key={template.key}
+            type="button"
+            className={`admin-promo-template admin-promo-template--${template.key}`}
+            onClick={() => openTemplate(template.key)}
+          >
+            <span className="admin-promo-template-label">REUSABLE TEMPLATE</span>
+            <strong>{template.title}</strong>
+            <span>{template.description}</span>
+            <span className="admin-promo-template-action">Preview and create <b aria-hidden>→</b></span>
+          </button>)}</div>
+          : <p className="card admin-promo-empty">No templates yet. This group is ready for future campaign designs.</p>}
+        {loading ? <p className="card p-5">Loading campaigns…</p> : groupBanners.length > 0
+          ? <div className="admin-promo-list">{groupBanners.map((campaign, index) => <article className="admin-promo-campaign card" key={campaign.id}>
+            <div className={`admin-promo-campaign-image admin-promo-campaign-image--${campaign.templateKey}`}>
+              <Image src={campaign.imageUrl} alt="" width={116} height={116} unoptimized />
             </div>
-            <h3>{campaign.title}</h3>
-            <p>{campaign.eyebrow} · {campaign.description}</p>
-            <small>{campaign.endsAt && Date.parse(campaign.endsAt) <= Date.now() ? "Ended" : "Ends"}: {formatEndDate(campaign.endsAt)}</small>
-          </div>
-          <div className="admin-promo-campaign-actions">
-            <button type="button" className="btn btn-light" aria-label="Move banner up" disabled={index === 0 || Boolean(busyId)} onClick={() => void move(index, -1)}>↑</button>
-            <button type="button" className="btn btn-light" aria-label="Move banner down" disabled={index === banners.length - 1 || Boolean(busyId)} onClick={() => void move(index, 1)}>↓</button>
-            <button type="button" className="btn btn-secondary" onClick={() => openCampaign(campaign)}>Edit</button>
-            <button type="button" className="btn btn-secondary" disabled={busyId === campaign.id} onClick={() => void toggle(campaign)}>{busyId === campaign.id ? "Saving…" : campaign.isActive ? "Pause" : "Resume"}</button>
-            <button type="button" className="btn btn-danger" disabled={busyId === campaign.id} onClick={() => void remove(campaign)}>Delete</button>
-          </div>
-        </article>)}
-      </div> : <p className="card admin-promo-empty">No homepage campaigns yet. Choose either original template above to add one.</p>}
-    </section>
+            <div className="admin-promo-campaign-copy">
+              <div className="admin-promo-campaign-title">
+                <span className={`admin-promo-status admin-promo-status--${campaignStatus(campaign).toLowerCase()}`}>{campaignStatus(campaign)}</span>
+                <span>{campaign.templateKey} template</span>
+              </div>
+              <h3>{campaign.title}</h3>
+              <p>{campaign.eyebrow} · {campaign.description}</p>
+              <small>{campaign.endsAt && Date.parse(campaign.endsAt) <= Date.now() ? "Ended" : "Ends"}: {formatEndDate(campaign.endsAt)}</small>
+            </div>
+            <div className="admin-promo-campaign-actions">
+              <button type="button" className="btn btn-light" aria-label={`Move ${campaign.title} up`} disabled={index === 0 || Boolean(busyId)} onClick={() => void move(group.key, index, -1)}>↑</button>
+              <button type="button" className="btn btn-light" aria-label={`Move ${campaign.title} down`} disabled={index === groupBanners.length - 1 || Boolean(busyId)} onClick={() => void move(group.key, index, 1)}>↓</button>
+              <button type="button" className="btn btn-secondary" onClick={() => openCampaign(campaign)}>Edit</button>
+              <button type="button" className="btn btn-secondary" disabled={busyId === campaign.id} onClick={() => void toggle(campaign)}>{busyId === campaign.id ? "Saving…" : campaign.isActive ? "Pause" : "Resume"}</button>
+              <button type="button" className="btn btn-danger" disabled={busyId === campaign.id} onClick={() => void remove(campaign)}>Delete</button>
+            </div>
+          </article>)}</div>
+          : <p className="card admin-promo-empty">{templates.length ? "No campaigns in this group yet. Start with one of its reusable templates." : "No campaigns in this group yet."}</p>}
+      </section>;
+    })}
   </div>;
 }

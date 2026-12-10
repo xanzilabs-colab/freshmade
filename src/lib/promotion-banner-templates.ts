@@ -1,7 +1,15 @@
 export type PromotionBannerTemplateKey = "green" | "orange";
+export type PromotionBannerGroupKey = "full_banner" | "two_liner" | "single_hook";
+
+export const PROMOTION_BANNER_GROUPS: { key: PromotionBannerGroupKey; label: string }[] = [
+  { key: "full_banner", label: "Full banner" },
+  { key: "two_liner", label: "2 liner" },
+  { key: "single_hook", label: "Single hook" },
+];
 
 export type PromotionBannerTemplate = {
   key: PromotionBannerTemplateKey;
+  groupKey: PromotionBannerGroupKey;
   eyebrow: string;
   title: string;
   description: string;
@@ -13,6 +21,7 @@ export type PromotionBannerTemplate = {
 export type PromotionBannerCampaign = {
   id: string;
   templateKey: PromotionBannerTemplateKey;
+  groupKey: PromotionBannerGroupKey;
   eyebrow: string;
   title: string;
   description: string;
@@ -29,6 +38,7 @@ export type PromotionBannerCampaign = {
 export const PROMOTION_BANNER_TEMPLATES: PromotionBannerTemplate[] = [
   {
     key: "green",
+    groupKey: "full_banner",
     eyebrow: "FRESH FROM YOUR NEIGHBOURHOOD",
     title: "Good food, made close.",
     description: "Meet the cooks, bakers and growers around you.",
@@ -38,6 +48,7 @@ export const PROMOTION_BANNER_TEMPLATES: PromotionBannerTemplate[] = [
   },
   {
     key: "orange",
+    groupKey: "full_banner",
     eyebrow: "MADE HERE, FOR YOU",
     title: "Find your new favourite.",
     description: "Explore fresh menus from local shops.",

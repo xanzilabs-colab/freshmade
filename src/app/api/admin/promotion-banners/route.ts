@@ -44,7 +44,7 @@ export async function GET() {
   try {
     await requireRole("admin");
     const { data, error } = await supabaseAdmin().from("marketplace_promotion_banners")
-      .select("id,template_key,eyebrow,title,description,cta_label,href,image_url,image_path,sort_order,is_active,starts_at,ends_at,created_at")
+      .select("id,template_key,group_key,eyebrow,title,description,cta_label,href,image_url,image_path,sort_order,is_active,starts_at,ends_at,created_at")
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true });
     if (error) throw error;
@@ -78,6 +78,7 @@ export async function POST(request: Request) {
     const { data, error } = await admin.from("marketplace_promotion_banners").insert({
       id,
       template_key: fields.templateKey,
+      group_key: template.groupKey,
       eyebrow: fields.eyebrow,
       title: fields.title,
       description: fields.description,
@@ -90,7 +91,7 @@ export async function POST(request: Request) {
       starts_at: new Date().toISOString(),
       ends_at: endsAt,
       created_by: actor.id,
-    }).select("id,template_key,eyebrow,title,description,cta_label,href,image_url,image_path,sort_order,is_active,starts_at,ends_at,created_at").single();
+    }).select("id,template_key,group_key,eyebrow,title,description,cta_label,href,image_url,image_path,sort_order,is_active,starts_at,ends_at,created_at").single();
     if (error) {
       if (uploadedPath) {
         try {

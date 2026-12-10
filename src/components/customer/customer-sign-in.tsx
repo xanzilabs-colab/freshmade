@@ -6,6 +6,7 @@ import { clearClientReadCache } from "@/lib/client-read-cache";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { startGoogleAuth } from "@/lib/supabase/google";
 import { whatsappAuthEnabled } from "@/lib/whatsapp-auth";
+import { isMissingLoginCodeTemplateError } from "@/lib/whatsapp-login-fallback";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
 
 export function CustomerSignIn() {
@@ -165,7 +166,13 @@ export function CustomerSignIn() {
         body: JSON.stringify(sent ? { phone, code } : { phone }),
       });
       const result = await response.json() as { error?: string; message?: string; verified?: boolean };
-      if (!response.ok) throw new Error(result.error ?? "Could not continue.");
+      if (!response.ok) {
+        if (whatsappMode === "sign-in" && !sent && isMissingLoginCodeTemplateError(result.error ?? "")) {
+          await startWhatsAppLogin("returning");
+          return;
+        }
+        throw new Error(result.error ?? "Could not continue.");
+      }
       if (sent && result.verified) window.location.assign(whatsappMode === "link" ? "/account/profile" : "/orders");
       else { setSent(true); setMessage(result.message ?? "If this number is verified, a code is on its way."); }
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not continue."); }

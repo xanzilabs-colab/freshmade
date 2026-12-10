@@ -1,12 +1,13 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { HttpError } from "@/lib/errors";
-import { type PromotionBannerCampaign, type PromotionBannerTemplateKey } from "@/lib/promotion-banner-templates";
+import { type PromotionBannerCampaign, type PromotionBannerGroupKey, type PromotionBannerTemplateKey } from "@/lib/promotion-banner-templates";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export type PromotionBannerRow = {
   id: string;
   template_key: PromotionBannerTemplateKey;
+  group_key: PromotionBannerGroupKey;
   eyebrow: string;
   title: string;
   description: string;
@@ -61,6 +62,7 @@ export function serializePromotionBanner(row: PromotionBannerRow): PromotionBann
   return {
     id: row.id,
     templateKey: row.template_key,
+    groupKey: row.group_key,
     eyebrow: row.eyebrow,
     title: row.title,
     description: row.description,

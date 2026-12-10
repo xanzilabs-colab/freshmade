@@ -563,6 +563,11 @@
   gap: 24px;
 }
 
+.admin-promo-group {
+  display: grid;
+  gap: 12px;
+}
+
 .admin-promo-alert {
   margin: 0;
   padding: 12px 15px;

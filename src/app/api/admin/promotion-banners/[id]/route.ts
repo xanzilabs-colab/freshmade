@@ -8,7 +8,7 @@ import {
   type PromotionBannerRow,
   uploadPromotionBannerImage,
 } from "@/lib/marketplace-promotion-banners";
-import { isSafePromotionBannerHref } from "@/lib/promotion-banner-templates";
+import { isSafePromotionBannerHref, PROMOTION_BANNER_TEMPLATES } from "@/lib/promotion-banner-templates";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -36,7 +36,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       const { data, error } = await admin.from("marketplace_promotion_banners")
         .update({ is_active: input.isActive, updated_at: new Date().toISOString() })
         .eq("id", id)
-        .select("id,template_key,eyebrow,title,description,cta_label,href,image_url,image_path,sort_order,is_active,starts_at,ends_at,created_at")
+        .select("id,template_key,group_key,eyebrow,title,description,cta_label,href,image_url,image_path,sort_order,is_active,starts_at,ends_at,created_at")
         .single();
       if (error) throw error;
       return Response.json({ banner: serializePromotionBanner(data as PromotionBannerRow) }, {
@@ -56,6 +56,8 @@ export async function PATCH(request: Request, context: RouteContext) {
       durationValue: form.get("durationValue") ?? "",
     });
     if (!isSafePromotionBannerHref(fields.href)) throw new HttpError(400, "Use a safe site path, page anchor or HTTP(S) link.");
+    const template = PROMOTION_BANNER_TEMPLATES.find((item) => item.key === fields.templateKey);
+    if (!template) throw new HttpError(400, "Choose one of the available banner templates.");
 
     const { data: current, error: currentError } = await admin.from("marketplace_promotion_banners")
       .select("id,image_path")
@@ -71,6 +73,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 
     const update: Record<string, string | null> = {
       template_key: fields.templateKey,
+      group_key: template.groupKey,
       eyebrow: fields.eyebrow,
       title: fields.title,
       description: fields.description,
@@ -89,7 +92,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     const { data, error } = await admin.from("marketplace_promotion_banners")
       .update(update)
       .eq("id", id)
-      .select("id,template_key,eyebrow,title,description,cta_label,href,image_url,image_path,sort_order,is_active,starts_at,ends_at,created_at")
+      .select("id,template_key,group_key,eyebrow,title,description,cta_label,href,image_url,image_path,sort_order,is_active,starts_at,ends_at,created_at")
       .single();
     if (error) {
       if (uploadedPath) {
