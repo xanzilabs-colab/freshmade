@@ -34,7 +34,16 @@ type Vendor = {
     hasBankProof: boolean;
   } | null;
 };
-type DocumentLinks = { idDocumentUrl: string | null; selfieUrl: string | null; bankProofUrl: string | null };
+type DocumentLinks = {
+  idDocumentUrl: string | null;
+  selfieUrl: string | null;
+  bankProofUrl: string | null;
+  legalAcceptanceSelfieUrl: string | null;
+  legalAcceptedAt: string | null;
+  legalSelfieCapturedAt: string | null;
+  vendorTermsSha256: string | null;
+  foodSafetySha256: string | null;
+};
 type Sort = "newest" | "name" | "orders" | "sales" | "completion";
 type ReasonAction = "suspend" | "revoke" | "reject";
 
@@ -187,14 +196,19 @@ export function AdminVendors() {
               <p className="rounded-lg bg-[var(--bg)] p-2 text-xs"><strong className="block text-base">{zar(vendor.metrics.recorded_fee_cents)}</strong>Fee entries recorded</p>
             </div>
             <p className="mt-2 text-xs text-[var(--muted)]">Fee plan: {feePlanLabels[vendor.fee_plan] ?? vendor.fee_plan}. *Sales are completed order item totals after discounts; delivery and service fees are excluded. Fee entries show ledger records only. Sample listing history is excluded from performance totals.</p>
-            {hasAnyDocuments && <div className="mt-3">
+            {(hasAnyDocuments || hasLegalAcceptance) && <div className="mt-3">
               <button type="button" className="text-sm font-bold text-[var(--primary-700)] underline" disabled={loadingDocuments === vendor.id} onClick={() => void loadDocuments(vendor.id)}>
                 {loadingDocuments === vendor.id ? "Loading documents…" : "Review available documents"}
               </button>
               {links && <div className="mt-2 flex flex-wrap gap-3 text-sm">
                 {links.idDocumentUrl && <a className="font-bold underline" href={links.idDocumentUrl} target="_blank" rel="noreferrer">ID document</a>}
                 {links.selfieUrl && <a className="font-bold underline" href={links.selfieUrl} target="_blank" rel="noreferrer">Selfie</a>}
+                {links.legalAcceptanceSelfieUrl && <a className="font-bold underline" href={links.legalAcceptanceSelfieUrl} target="_blank" rel="noreferrer">Agreement selfie</a>}
                 {links.bankProofUrl && <a className="font-bold underline" href={links.bankProofUrl} target="_blank" rel="noreferrer">Proof of account</a>}
+                {links.legalSelfieCapturedAt && <span className="text-xs text-[var(--muted)]">Agreement selfie captured {new Date(links.legalSelfieCapturedAt).toLocaleString()}</span>}
+                {links.legalAcceptedAt && <span className="text-xs text-[var(--muted)]">Agreements accepted {new Date(links.legalAcceptedAt).toLocaleString()}</span>}
+                {links.vendorTermsSha256 && <code className="w-full break-all text-xs">Vendor terms SHA-256: {links.vendorTermsSha256}</code>}
+                {links.foodSafetySha256 && <code className="w-full break-all text-xs">Food safety SHA-256: {links.foodSafetySha256}</code>}
               </div>}
             </div>}
             {isReasonTarget && <form className="mt-3 rounded-xl border border-[var(--border)] p-3" onSubmit={(event) => { event.preventDefault(); if (reason.trim()) void act(vendor.id, reasonTarget.action, reason.trim()); }}>

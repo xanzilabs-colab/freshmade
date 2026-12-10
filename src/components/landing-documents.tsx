@@ -55,6 +55,7 @@ const privacyDetails: Record<Audience, { who: string; collected: string[]; share
     collected: [
       "Owner and business name, WhatsApp number, email and shop description",
       "Identity document and proof of banking, used to verify your business and pay you",
+      "A live front-camera selfie, the date and time you accept vendor terms, and document-version fingerprints, used to verify and record your agreement",
       "Bank name, account holder and account details for payouts",
       "Shop location, menu, photos, prices, promotions and opening hours",
       "Orders, sales, wallet and payout history",
@@ -62,6 +63,7 @@ const privacyDetails: Record<Audience, { who: string; collected: string[]; share
     shared: [
       "Customers see your shop name, area, menu and ratings",
       "Drivers see your pickup address and order details",
+      "Authorized FreshMade reviewers to verify identity and review agreement evidence",
       "Our payment and banking partners to process payouts",
       "Authorities where the law requires it (for example tax requests)",
     ],
@@ -107,6 +109,7 @@ const commonPrivacySections = (audience: Audience): DocumentSection[] => {
       heading: "How long we keep it",
       paragraphs: [
         "Account details are kept while your account is active. Order and payment records are kept for five years for tax and consumer-protection purposes. Location pings are deleted after 90 days. You can ask us to delete your account at any time, subject to what the law requires us to keep.",
+        ...(audience === "vendors" ? ["Vendor agreement selfies and acceptance records are stored privately and accessible to the vendor and authorized FreshMade reviewers. They are kept while the vendor account is active and as long as needed for legal, safety, and dispute-resolution obligations; you may make a data request using the contact details below."] : []),
       ],
     },
     {

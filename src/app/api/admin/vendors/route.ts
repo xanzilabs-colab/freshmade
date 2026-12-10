@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { oneRelation } from "@/lib/supabase/relations";
+import { vendorLegalDocumentHashes } from "@/lib/vendor-legal-acceptance";
 
 const VendorId = z.string().uuid();
 const Action = z.discriminatedUnion("action", [
@@ -80,6 +81,21 @@ export async function POST(request: Request) {
       && current.legal_signature_timestamp
     )) {
       throw new HttpError(409, "This vendor must accept both legal agreements before approval or reinstatement.");
+    }
+    if (["approve", "reinstate"].includes(input.action) && !current.is_demo && current.legal_signature_timestamp) {
+      const { data: legalAcceptance, error: legalAcceptanceError } = await admin.from("vendor_legal_acceptances")
+        .select("id,vendor_terms_sha256,food_safety_sha256")
+        .eq("vendor_id", input.vendorId)
+        .eq("accepted_at", current.legal_signature_timestamp)
+        .limit(1)
+        .maybeSingle();
+      if (legalAcceptanceError) throw legalAcceptanceError;
+      const currentHashes = vendorLegalDocumentHashes();
+      if (!legalAcceptance
+        || legalAcceptance.vendor_terms_sha256 !== currentHashes.vendorTerms
+        || legalAcceptance.food_safety_sha256 !== currentHashes.foodSafety) {
+        throw new HttpError(409, "This vendor must record a selfie with the current legal agreements before approval or reinstatement.");
+      }
     }
     if (input.action === "suspend" && !["active", "proxy_approved", "pending_review"].includes(current.status)) throw new HttpError(409, "Only active or pending vendors can be suspended.");
     if (input.action === "revoke" && current.status === "revoked") throw new HttpError(409, "This vendor account is already revoked.");

@@ -4,6 +4,9 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { z } from "zod";
 import { vendorOrderLoad } from "@/lib/vendor-order-load";
 import { advanceVendorOrderQueue } from "@/lib/notify";
+import { randomUUID } from "node:crypto";
+import { vendorLegalDocumentHashes } from "@/lib/vendor-legal-acceptance";
+import { validateVendorPrivateDocument } from "@/lib/vendor-private-documents";
 
 const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("checkin"), open: z.boolean() }),
@@ -30,6 +33,20 @@ export async function GET() {
     ]);
     const queryError = itemsError ?? hoursError ?? pinError ?? walletError ?? ordersError ?? activeOrdersError;
     if (queryError) throw queryError;
+    let legalAcceptanceSelfieCapturedAt: string | null = null;
+    if (vendor.legal_signature_timestamp) {
+      const { data: acceptance, error: acceptanceError } = await admin.from("vendor_legal_acceptances")
+        .select("selfie_captured_at,vendor_terms_sha256,food_safety_sha256")
+        .eq("vendor_id", vendor.id)
+        .eq("accepted_at", vendor.legal_signature_timestamp)
+        .limit(1)
+        .maybeSingle();
+      if (acceptanceError) throw acceptanceError;
+      const currentHashes = vendorLegalDocumentHashes();
+      if (acceptance?.vendor_terms_sha256 === currentHashes.vendorTerms && acceptance.food_safety_sha256 === currentHashes.foodSafety) {
+        legalAcceptanceSelfieCapturedAt = acceptance.selfie_captured_at;
+      }
+    }
     const bank = Boolean(pin?.bank_name && pin.account_type && pin.account_holder && pin.account_number_enc && pin.branch_code);
     return Response.json({
       vendor,
@@ -45,6 +62,7 @@ export async function GET() {
         agreedToVendorTerms: Boolean(vendor.agreed_to_vendor_terms),
         agreedToFoodSafety: Boolean(vendor.agreed_to_food_safety),
         legalSignatureTimestamp: vendor.legal_signature_timestamp ?? null,
+        legalAcceptanceSelfieCapturedAt,
       },
       wallet,
       orders: orders ?? [],
@@ -59,11 +77,24 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const { user, vendor } = await requireVendor();
-    const input = Action.parse(await request.json());
+    const contentLength = Number(request.headers.get("content-length"));
+    if (Number.isFinite(contentLength) && contentLength > 6 * 1024 * 1024) {
+      throw new HttpError(413, "The selfie upload is too large.");
+    }
+    const isMultipart = request.headers.get("content-type")?.includes("multipart/form-data") ?? false;
+    const formData = isMultipart ? await request.formData() : null;
+    const input = Action.parse(formData
+      ? {
+          action: formData.get("action"),
+          agreedToVendorTerms: formData.get("agreedToVendorTerms") === "true",
+          agreedToFoodSafety: formData.get("agreedToFoodSafety") === "true",
+        }
+      : await request.json());
     const admin = supabaseAdmin();
     if (input.action === "submit") {
       const { error } = await admin.rpc("submit_vendor_for_review", { p_vendor: vendor.id, p_actor: user.id });
       if (error?.message.includes("vendor_legal_agreements_required")) throw new HttpError(409, "Accept both legal agreements before submitting your shop for review.");
+      if (error?.message.includes("vendor_legal_selfie_required")) throw new HttpError(409, "Capture a selfie with your legal agreements before submitting your shop for review.");
       if (error?.message.includes("setup_incomplete")) throw new HttpError(409, "Complete all setup steps before submitting for review.");
       if (error?.message.includes("vendor_not_draft")) throw new HttpError(409, "This shop is no longer a draft.");
       if (error) throw error;
@@ -76,12 +107,60 @@ export async function POST(request: Request) {
       if (!["draft", "pending_review", "proxy_approved", "active", "suspended", "revoked", "rejected"].includes(vendor.status)) {
         throw new HttpError(409, "Legal agreements cannot be updated for this shop status.");
       }
+      if (input.agreedToVendorTerms && input.agreedToFoodSafety) {
+        if (formData?.get("selfieConsent") !== "true") {
+          throw new HttpError(400, "Consent to the selfie capture before continuing.");
+        }
+        const selfie = formData?.get("selfie");
+        if (!(selfie instanceof File)) throw new HttpError(400, "Capture a selfie to record your agreements.");
+        if (selfie.size < 1 || selfie.size > 5 * 1024 * 1024) throw new HttpError(400, "The selfie must be smaller than 5 MB.");
+        const selfieBuffer = Buffer.from(await selfie.arrayBuffer());
+        const extension = validateVendorPrivateDocument("selfie", selfieBuffer, selfie.type);
+        const documentHashes = vendorLegalDocumentHashes();
+        const submittedTermsHash = formData?.get("vendorTermsSha256");
+        const submittedSafetyHash = formData?.get("foodSafetySha256");
+        if (submittedTermsHash !== documentHashes.vendorTerms || submittedSafetyHash !== documentHashes.foodSafety) {
+          throw new HttpError(409, "The legal documents changed. Reload the page and review the current versions before accepting.");
+        }
+        const selfiePath = `${vendor.id}/legal-acceptance/${randomUUID()}.${extension}`;
+        const { error: uploadError } = await admin.storage.from("vendor-private").upload(selfiePath, selfieBuffer, {
+          contentType: selfie.type,
+          upsert: false,
+        });
+        if (uploadError) throw uploadError;
+
+        const { data: accepted, error: acceptanceError } = await admin.rpc("record_vendor_legal_acceptance", {
+          p_vendor: vendor.id,
+          p_actor: user.id,
+          p_vendor_terms_sha256: documentHashes.vendorTerms,
+          p_food_safety_sha256: documentHashes.foodSafety,
+          p_selfie_path: selfiePath,
+        });
+        if (acceptanceError) {
+          const { error: cleanupError } = await admin.storage.from("vendor-private").remove([selfiePath]);
+          if (cleanupError) console.error("Could not remove an unreferenced vendor legal selfie.", cleanupError);
+          if (acceptanceError.message.includes("vendor_legal_acceptance_not_allowed")) {
+            throw new HttpError(409, "Legal agreements cannot be updated for this shop status.");
+          }
+          throw acceptanceError;
+        }
+        const timestamps = accepted as { acceptedAt?: string; selfieCapturedAt?: string } | null;
+        if (!timestamps?.acceptedAt || !timestamps.selfieCapturedAt) {
+          throw new Error("The legal acceptance record returned incomplete timestamps.");
+        }
+        return Response.json({
+          completeness: {
+            agreedToVendorTerms: true,
+            agreedToFoodSafety: true,
+            legalSignatureTimestamp: timestamps.acceptedAt,
+            legalAcceptanceSelfieCapturedAt: timestamps.selfieCapturedAt,
+          },
+        });
+      }
       const { data: updated, error } = await admin.from("vendors").update({
         agreed_to_vendor_terms: input.agreedToVendorTerms,
         agreed_to_food_safety: input.agreedToFoodSafety,
-        legal_signature_timestamp: input.agreedToVendorTerms && input.agreedToFoodSafety
-          ? new Date().toISOString()
-          : null,
+        legal_signature_timestamp: null,
         ...(!input.agreedToVendorTerms || !input.agreedToFoodSafety
           ? { is_checked_in: false, checked_in_at: null }
           : {}),
@@ -92,6 +171,7 @@ export async function POST(request: Request) {
           agreedToVendorTerms: updated.agreed_to_vendor_terms,
           agreedToFoodSafety: updated.agreed_to_food_safety,
           legalSignatureTimestamp: updated.legal_signature_timestamp,
+          legalAcceptanceSelfieCapturedAt: null,
         },
       });
     }

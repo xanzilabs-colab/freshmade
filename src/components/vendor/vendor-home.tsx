@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { zar } from "@/lib/money";
 import { foodSafetyPolicy, vendorTerms, type VendorLegalDocument } from "@/lib/vendor-legal-documents";
 import { VendorOrdersBoard, type VendorDemoOrder } from "./orders-board";
@@ -28,6 +28,7 @@ type Checklist = {
   agreedToVendorTerms: boolean;
   agreedToFoodSafety: boolean;
   legalSignatureTimestamp: string | null;
+  legalAcceptanceSelfieCapturedAt: string | null;
 };
 type LivestockDailyStatus = { isLivestock: boolean; stockUpdatedToday: boolean };
 type OrderLoad = { activeOrders: number; highVolume: boolean; capacityReached: boolean };
@@ -41,6 +42,11 @@ function AgreementText({ document }: { document: VendorLegalDocument }) {
       {section.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
     </section>)}
   </div>;
+}
+
+async function hashLegalDocument(document: VendorLegalDocument) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(document)));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function AgreementCheckbox({
@@ -70,8 +76,13 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
   const [submitting, setSubmitting] = useState(false);
   const [updatingShopStatus, setUpdatingShopStatus] = useState(false);
   const [savingAgreement, setSavingAgreement] = useState(false);
+  const [showSelfieCamera, setShowSelfieCamera] = useState(false);
+  const [selfieConsent, setSelfieConsent] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [message, setMessage] = useState("");
   const [livestockDailyStatus, setLivestockDailyStatus] = useState<LivestockDailyStatus | null>(null);
   const [orderLoad, setOrderLoad] = useState<OrderLoad | null>(null);
+  const cameraRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     if (readOnly) return;
@@ -82,30 +93,75 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
       if (body.orderLoad) setOrderLoad(body.orderLoad);
       if (body.completeness) {
         setChecklist(body.completeness);
-        setAgreementDraft({
-          agreedToVendorTerms: body.completeness.agreedToVendorTerms,
-          agreedToFoodSafety: body.completeness.agreedToFoodSafety,
-        });
+        if (!showSelfieCamera) {
+          setAgreementDraft({
+            agreedToVendorTerms: body.completeness.agreedToVendorTerms,
+            agreedToFoodSafety: body.completeness.agreedToFoodSafety,
+          });
+        }
       }
     }).catch(() => { if (active) setError("Could not load shop status."); });
     void refresh();
     const timer = window.setInterval(() => void refresh(), 15000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [readOnly]);
+  }, [readOnly, showSelfieCamera]);
+
+  useEffect(() => {
+    if (!showSelfieCamera || !selfieConsent) return;
+    let active = true;
+    let stream: MediaStream | null = null;
+    const videoElement = cameraRef.current;
+    setCameraReady(false);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError("This browser cannot access a camera. Allow camera access in a supported browser to record your agreements.");
+      return () => { active = false; };
+    }
+    void navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "user" } }, audio: false })
+      .then((cameraStream) => {
+        if (!active) {
+          cameraStream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        stream = cameraStream;
+        if (!videoElement) throw new Error("The camera preview could not be opened.");
+        videoElement.srcObject = cameraStream;
+        void videoElement.play().catch((reason: unknown) => {
+          if (active) setError(reason instanceof Error ? reason.message : "Could not start the camera preview.");
+        });
+      })
+      .catch((reason: unknown) => {
+        if (active) {
+          setError(reason instanceof Error && reason.name === "NotAllowedError"
+            ? "Camera permission is required to record your agreements. Your agreements have not been saved."
+            : reason instanceof Error ? reason.message : "Could not open your camera. Your agreements have not been saved.");
+        }
+      });
+    return () => {
+      active = false;
+      stream?.getTracks().forEach((track) => track.stop());
+      if (videoElement) videoElement.srcObject = null;
+      setCameraReady(false);
+    };
+  }, [showSelfieCamera, selfieConsent]);
 
   async function updateAgreement(key: "agreedToVendorTerms" | "agreedToFoodSafety", checked: boolean) {
     if (savingAgreement || !checklist) return;
     const next = { ...agreementDraft, [key]: checked };
     setAgreementDraft(next);
-    setSavingAgreement(true);
     setError("");
+    setMessage("");
+    if (next.agreedToVendorTerms && next.agreedToFoodSafety) {
+      setShowSelfieCamera(true);
+      return;
+    }
+    setSavingAgreement(true);
     try {
       const response = await fetch("/api/vendor/dashboard", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "legal_agreements", ...next }),
       });
-      const body = await response.json() as { error?: string; completeness?: Pick<Checklist, "agreedToVendorTerms" | "agreedToFoodSafety" | "legalSignatureTimestamp"> };
+      const body = await response.json() as { error?: string; completeness?: Pick<Checklist, "agreedToVendorTerms" | "agreedToFoodSafety" | "legalSignatureTimestamp" | "legalAcceptanceSelfieCapturedAt"> };
       if (!response.ok || !body.completeness) throw new Error(body.error ?? "Could not save your legal agreements.");
       setAgreementDraft({
         agreedToVendorTerms: body.completeness.agreedToVendorTerms,
@@ -121,6 +177,64 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
         agreedToFoodSafety: checklist.agreedToFoodSafety,
       });
       setError(reason instanceof Error ? reason.message : "Could not save your legal agreements.");
+    } finally {
+      setSavingAgreement(false);
+    }
+  }
+
+  function openSelfieCamera() {
+    setError("");
+    setMessage("");
+    setSelfieConsent(false);
+    setShowSelfieCamera(true);
+  }
+
+  async function captureAndAcceptAgreements() {
+    if (!selfieConsent) {
+      setError("Consent to the selfie capture before continuing.");
+      return;
+    }
+    const video = cameraRef.current;
+    if (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) {
+      setError("Wait for the camera preview before taking your selfie.");
+      return;
+    }
+    setSavingAgreement(true);
+    setError("");
+    setMessage("");
+    try {
+      const canvas = document.createElement("canvas");
+      const maxDimension = 1440;
+      const scale = Math.min(1, maxDimension / Math.max(video.videoWidth, video.videoHeight));
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Could not prepare your selfie. Please try again.");
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+      if (!blob) throw new Error("Could not capture your selfie. Please try again.");
+      const formData = new FormData();
+      formData.set("action", "legal_agreements");
+      formData.set("agreedToVendorTerms", "true");
+      formData.set("agreedToFoodSafety", "true");
+      formData.set("selfieConsent", "true");
+      formData.set("selfie", new File([blob], "vendor-agreement-selfie.jpg", { type: "image/jpeg" }));
+      formData.set("vendorTermsSha256", await hashLegalDocument(vendorTerms));
+      formData.set("foodSafetySha256", await hashLegalDocument(foodSafetyPolicy));
+      const response = await fetch("/api/vendor/dashboard", { method: "POST", body: formData });
+      const body = await response.json() as {
+        error?: string;
+        completeness?: Pick<Checklist, "agreedToVendorTerms" | "agreedToFoodSafety" | "legalSignatureTimestamp" | "legalAcceptanceSelfieCapturedAt">;
+      };
+      if (!response.ok || !body.completeness?.legalSignatureTimestamp || !body.completeness.legalAcceptanceSelfieCapturedAt) {
+        throw new Error(body.error ?? "Could not record your agreements and selfie.");
+      }
+      setAgreementDraft({ agreedToVendorTerms: true, agreedToFoodSafety: true });
+      setChecklist((current) => current ? { ...current, ...body.completeness } : current);
+      setShowSelfieCamera(false);
+      setMessage(`Agreements recorded with a timestamp and selfie at ${new Date(body.completeness.legalSignatureTimestamp).toLocaleString()}.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not record your agreements and selfie.");
     } finally {
       setSavingAgreement(false);
     }
@@ -171,6 +285,15 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     finally { setSubmitting(false); }
   }
 
+  const legalEvidenceRequired = !vendor.is_demo
+    && ["draft", "pending_review", "proxy_approved", "suspended", "revoked", "rejected"].includes(vendor.status);
+  const legalAgreementsComplete = vendor.is_demo || Boolean(
+    agreementDraft.agreedToVendorTerms
+    && agreementDraft.agreedToFoodSafety
+    && checklist?.legalSignatureTimestamp
+    && (!legalEvidenceRequired || checklist.legalAcceptanceSelfieCapturedAt),
+  );
+  const retakingSelfie = Boolean(checklist?.legalSignatureTimestamp && checklist.legalAcceptanceSelfieCapturedAt);
   const steps: [string, boolean, string][] = checklist ? [
     ["Items with a photo", checklist.items, "/vendor/menu"],
     ["Opening hours", checklist.hours, "/vendor/settings/hours"],
@@ -179,22 +302,21 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     ["Government ID", checklist.idDocument, "/vendor/settings/profile"],
     ["Front-facing selfie", checklist.selfie, "/vendor/settings/profile"],
     ["Proof of account", checklist.bankProof, "/vendor/settings/bank"],
-    ["Legal Agreements & Accountability", agreementDraft.agreedToVendorTerms && agreementDraft.agreedToFoodSafety, "#vendor-legal-agreements"],
+    ["Legal Agreements & Accountability", legalAgreementsComplete, "#vendor-legal-agreements"],
   ] : [];
   const doneCount = steps.filter((s) => s[1]).length;
   const complete = steps.length > 0 && doneCount === steps.length;
   const complianceExpired = Boolean(checklist?.complianceDueAt && Date.parse(checklist.complianceDueAt) <= Date.now());
   const showSetupChecklist = vendor.status === "draft" || vendor.status === "pending_review";
-  const legalAgreementsComplete = vendor.is_demo || (agreementDraft.agreedToVendorTerms && agreementDraft.agreedToFoodSafety);
   const proxyReviewDeadline = vendor.proxy_approved_at
     ? new Date(Date.parse(vendor.proxy_approved_at) + 7 * 24 * 60 * 60 * 1000)
     : null;
   const proxyApprovalExpired = vendor.status === "proxy_approved"
     && (!proxyReviewDeadline || Number.isNaN(proxyReviewDeadline.getTime()) || proxyReviewDeadline.getTime() <= Date.now());
   const canOpenShop = vendor.status === "active" || (vendor.status === "proxy_approved" && !proxyApprovalExpired);
-  const showLegalAgreements = !readOnly && checklist && (
+  const showLegalAgreements = !readOnly && !vendor.is_demo && checklist && (
     showSetupChecklist
-    || (["active", "suspended", "revoked"].includes(vendor.status) && !legalAgreementsComplete)
+    || (["active", "proxy_approved", "suspended", "revoked", "rejected"].includes(vendor.status) && !legalAgreementsComplete)
   );
   const shopIsOpen = vendor.is_checked_in && (
     readOnly || ((vendor.status === "active" || (vendor.status === "proxy_approved" && !proxyApprovalExpired))
@@ -232,7 +354,8 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     {vendor.status === "proxy_approved" && !readOnly && proxyApprovalExpired && <p className="vendor-note" role="status">Your 7-day temporary approval period has ended, so your shop is paused while the FreshMade team reviews your account, shop details, and documents. You do not need to submit again; check your Account page for updates.</p>}
     {vendor.status === "pending_review" && !readOnly && <p className="vendor-note" role="status">{vendor.proxy_approved_at ? "Your temporary approval period has ended and your shop is paused while the FreshMade team reviews your account, shop details, and documents. You do not need to submit again; check your Account page for updates." : "Your shop is pending review. You can complete any outstanding approval checklist items below while it is reviewed."}</p>}
     {vendor.status === "active" && checklist?.complianceDueAt && <p className="vendor-note">{complianceExpired ? "New orders are paused until you upload your ID, front-facing selfie, and proof of account." : `Upload your ID, front-facing selfie, and proof of account by ${new Date(checklist.complianceDueAt).toLocaleDateString()} to keep accepting new orders.`} <Link href="/vendor/settings/profile">Upload identity documents</Link> · <Link href="/vendor/settings/bank">Upload bank proof</Link></p>}
-    {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
+    {error && !showSelfieCamera && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
+    {message && <p role="status" className="fm-snackbar fm-snackbar--success">{message}</p>}
 
     {showSetupChecklist && !readOnly && checklist && <div className="card vendor-setup">
       <div className="vendor-sec-h" style={{ margin: 0 }}><h3>{vendor.status === "pending_review" ? "Approval checklist" : "Finish setting up"}</h3><span style={{ fontWeight: 700, color: "var(--greendk)" }}>{doneCount} of {steps.length}</span></div>
@@ -240,13 +363,13 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
       {steps.map(([label, done, href]) => <Link key={label} href={href} className={`vendor-step ${done ? "d" : ""}`}><span className="ck">{done ? "✓" : ""}</span><span><b>{label}</b></span><span className="go">›</span></Link>)}
       {showLegalAgreements && <div id="vendor-legal-agreements" className="vendor-legal-card">
         <h4>Legal Agreements &amp; Accountability</h4>
-        <p>Read each full document in the box below before accepting. Your acceptance is saved to your vendor account.</p>
+        <p>Read each full document before accepting. We record the document versions and acceptance time. Your agreement is not saved until you capture a fresh selfie.</p>
         <AgreementText document={vendorTerms} />
-        <AgreementCheckbox id="vendor-terms-consent" checked={agreementDraft.agreedToVendorTerms} disabled={savingAgreement} onChange={(checked) => void updateAgreement("agreedToVendorTerms", checked)}>
+        <AgreementCheckbox id="vendor-terms-consent" checked={agreementDraft.agreedToVendorTerms} disabled={savingAgreement || showSelfieCamera} onChange={(checked) => void updateAgreement("agreedToVendorTerms", checked)}>
           I agree to the Vendor Terms of Use and Platform Service Agreement. <a href="/vendor-terms" target="_blank" rel="noreferrer">Open the Vendor Terms of Use page</a>.
         </AgreementCheckbox>
         <AgreementText document={foodSafetyPolicy} />
-        <AgreementCheckbox id="food-safety-consent" checked={agreementDraft.agreedToFoodSafety} disabled={savingAgreement} onChange={(checked) => void updateAgreement("agreedToFoodSafety", checked)}>
+        <AgreementCheckbox id="food-safety-consent" checked={agreementDraft.agreedToFoodSafety} disabled={savingAgreement || showSelfieCamera} onChange={(checked) => void updateAgreement("agreedToFoodSafety", checked)}>
           I certify that I adhere to the Food Safety, Hygiene, and Consumer Accountability Standards. <a href="/food-safety" target="_blank" rel="noreferrer">Open the Food Safety Policy page</a>.
         </AgreementCheckbox>
         {savingAgreement && <p className="vendor-legal-saving" role="status">Saving your agreement…</p>}
@@ -257,16 +380,45 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
 
     {["active", "suspended", "revoked"].includes(vendor.status) && showLegalAgreements && <div id="vendor-legal-agreements" className="card vendor-setup vendor-legal-card">
       <h3>Legal Agreements &amp; Accountability</h3>
-      <p>Read each full document in the box below before accepting. Your acceptance is saved to your vendor account.</p>
+      <p>Read each full document before accepting. We record the document versions and acceptance time. Your agreement is not saved until you capture a fresh selfie.</p>
       <AgreementText document={vendorTerms} />
-      <AgreementCheckbox id="vendor-terms-consent-active" checked={agreementDraft.agreedToVendorTerms} disabled={savingAgreement} onChange={(checked) => void updateAgreement("agreedToVendorTerms", checked)}>
+      <AgreementCheckbox id="vendor-terms-consent-active" checked={agreementDraft.agreedToVendorTerms} disabled={savingAgreement || showSelfieCamera} onChange={(checked) => void updateAgreement("agreedToVendorTerms", checked)}>
         I agree to the Vendor Terms of Use and Platform Service Agreement. <a href="/vendor-terms" target="_blank" rel="noreferrer">Open the Vendor Terms of Use page</a>.
       </AgreementCheckbox>
       <AgreementText document={foodSafetyPolicy} />
-      <AgreementCheckbox id="food-safety-consent-active" checked={agreementDraft.agreedToFoodSafety} disabled={savingAgreement} onChange={(checked) => void updateAgreement("agreedToFoodSafety", checked)}>
+      <AgreementCheckbox id="food-safety-consent-active" checked={agreementDraft.agreedToFoodSafety} disabled={savingAgreement || showSelfieCamera} onChange={(checked) => void updateAgreement("agreedToFoodSafety", checked)}>
         I certify that I adhere to the Food Safety, Hygiene, and Consumer Accountability Standards. <a href="/food-safety" target="_blank" rel="noreferrer">Open the Food Safety Policy page</a>.
       </AgreementCheckbox>
       {savingAgreement && <p className="vendor-legal-saving" role="status">Saving your agreement…</p>}
+    </div>}
+    {!readOnly && agreementDraft.agreedToVendorTerms && agreementDraft.agreedToFoodSafety && !legalAgreementsComplete && !showSelfieCamera && <div className="vendor-note" role="status">
+      {checklist?.legalSignatureTimestamp
+        ? "A selfie for the current agreement versions is missing. Capture one before submitting or reinstating."
+        : "Your agreements are not yet recorded. Camera access and a selfie are required before you can submit."}
+      <button type="button" className="vendor-selfie-action" onClick={openSelfieCamera}>Capture selfie to finish</button>
+    </div>}
+    {!readOnly && legalAgreementsComplete && checklist?.legalAcceptanceSelfieCapturedAt && <div className="vendor-note vendor-selfie-record">
+      <span>Agreement selfie recorded {new Date(checklist.legalAcceptanceSelfieCapturedAt).toLocaleString()}.</span>
+      <button type="button" className="vendor-selfie-action" disabled={savingAgreement} onClick={openSelfieCamera}>Retake selfie</button>
+    </div>}
+    {showSelfieCamera && <div className="vendor-selfie-backdrop" onKeyDown={(event) => { if (event.key === "Escape" && !savingAgreement) setShowSelfieCamera(false); }}>
+      <section className="vendor-selfie-dialog" role="dialog" aria-modal="true" aria-labelledby="vendor-selfie-title">
+        <h2 id="vendor-selfie-title">Capture your agreement selfie</h2>
+        <p>The camera is used only for this photo. It is stored privately for authorized FreshMade reviewers alongside the server-recorded time and exact versions of the agreements. Your agreements will not be recorded unless the photo is captured and uploaded.</p>
+        <label className="vendor-selfie-consent">
+          <input type="checkbox" required checked={selfieConsent} disabled={savingAgreement} onChange={(event) => { setError(""); setSelfieConsent(event.target.checked); }} />
+          <span>I consent to FreshMade capturing and storing this selfie with my agreement record for vendor verification. See the <Link href="/privacy" target="_blank" rel="noreferrer">privacy notice</Link>.</span>
+        </label>
+        {selfieConsent && !cameraReady && <p className="vendor-legal-saving" role="status"><span className="fm-loading-spinner" aria-hidden="true" /> Waiting for camera permission and preview…</p>}
+        {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
+        <video ref={cameraRef} className="vendor-selfie-preview" autoPlay playsInline muted aria-label="Live selfie camera preview" onCanPlay={() => setCameraReady(true)} />
+        <div className="vendor-selfie-actions">
+          <button type="button" className="btn btn-primary" disabled={!cameraReady || savingAgreement} aria-busy={savingAgreement} onClick={() => void captureAndAcceptAgreements()}>
+            {savingAgreement ? "Saving selfie and agreements…" : retakingSelfie ? "Capture and save new selfie" : "Capture and accept"}
+          </button>
+          <button type="button" className="btn btn-secondary" disabled={savingAgreement} onClick={() => setShowSelfieCamera(false)}>Cancel</button>
+        </div>
+      </section>
     </div>}
 
     {!readOnly && <div className="vendor-qa">
