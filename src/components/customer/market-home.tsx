@@ -32,6 +32,8 @@ type Vendor = {
   cover: string | null;
   is_demo: boolean;
   is_open: boolean;
+  accepts_delivery: boolean;
+  accepts_collection: boolean;
   promotionLabel: string | null;
   category: { id: string; name: string; parent_id: string | null } | null;
   products: Product[];
@@ -431,6 +433,10 @@ export function MarketHome() {
                 </div>
                 <div className="cm-vendor-heading"><h3>{vendor.business_name}</h3><span className={`cm-open-status ${vendor.is_open ? "is-open" : "is-closed"}`}>{vendor.is_open ? "Open now" : "Closed now"}</span></div>
                 <p className="cm-vendor-subtitle"><CategoryIcon name={vendor.category?.name} className="mr-1 inline h-4 w-4 align-[-3px]" />{vendor.category?.name ?? "Local favourite"} · {vendor.public_area_label ?? "Lebowakgomo"}</p>
+                <div className="cm-vendor-fulfilment" aria-label="Available order types">
+                  {vendor.accepts_delivery && <span>Delivery</span>}
+                  {vendor.accepts_collection && <span>Collection / pickup</span>}
+                </div>
                 {vendor.products.length > 0 && <div className="cm-vendor-menu-preview">{vendor.products.slice(0, 3).map((product) => <span key={product.id}>{product.name}<b>{zar(product.price_cents)}</b></span>)}</div>}
                 {vendor.is_demo && <span className="cm-demo-note">Sample shop</span>}
               </Link>

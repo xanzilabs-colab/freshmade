@@ -13,6 +13,8 @@ export function CheckoutForm() {
   const cart = useCart();
   const router = useRouter();
   const [fulfilment, setFulfilment] = useState<"delivery" | "collection">("delivery");
+  const [fulfilmentOptions, setFulfilmentOptions] = useState<{ delivery: boolean; collection: boolean } | null>(null);
+  const [fulfilmentOptionsError, setFulfilmentOptionsError] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"card" | "eft" | "cash">("card");
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
@@ -30,6 +32,34 @@ export function CheckoutForm() {
   const [accountError, setAccountError] = useState("");
   const paymentOptions: ("card" | "eft" | "cash")[] = fulfilment === "collection" ? ["card", "eft", "cash"] : ["card", "eft"];
   const subtotalCents = cart.lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0);
+
+  useEffect(() => {
+    let active = true;
+    if (!cart.lines.length) {
+      setFulfilmentOptions(null);
+      setFulfilmentOptionsError("");
+      return () => { active = false; };
+    }
+    setFulfilmentOptions(null);
+    setFulfilmentOptionsError("");
+    void fetch("/api/cart/fulfilment-options", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ productIds: [...new Set(cart.lines.map((line) => line.productId))] }),
+    }).then(async (response) => {
+      const result = await response.json() as { supportsDelivery?: boolean; supportsCollection?: boolean; error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not check delivery and collection options.");
+      const options = { delivery: Boolean(result.supportsDelivery), collection: Boolean(result.supportsCollection) };
+      if (!options.delivery && !options.collection) throw new Error("The shop or shops in your cart currently offer neither delivery nor collection.");
+      if (active) {
+        setFulfilmentOptions(options);
+        setFulfilment((current) => options[current] ? current : options.delivery ? "delivery" : "collection");
+      }
+    }).catch((reason: unknown) => {
+      if (active) setFulfilmentOptionsError(reason instanceof Error ? reason.message : "Could not check delivery and collection options.");
+    });
+    return () => { active = false; };
+  }, [cart.lines]);
 
   useEffect(() => {
     let active = true;
@@ -69,9 +99,14 @@ export function CheckoutForm() {
   }, []);
 
   useEffect(() => {
-    if (!cart.lines.length || (fulfilment === "delivery" && !location)) {
+    if (!cart.lines.length || !fulfilmentOptions) {
       setQuote(null);
-      setQuoteError(fulfilment === "delivery" && cart.lines.length ? "Choose a saved delivery address to check delivery fees." : "");
+      setQuoteError(fulfilmentOptionsError);
+      return;
+    }
+    if (fulfilment === "delivery" && !location) {
+      setQuote(null);
+      setQuoteError("Choose a saved delivery address to check delivery fees.");
       return;
     }
     let active = true;
@@ -109,7 +144,7 @@ export function CheckoutForm() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [cart.lines, contactPhone, fulfilment, location, subtotalCents]);
+  }, [cart.lines, contactPhone, fulfilment, fulfilmentOptions, fulfilmentOptionsError, location, subtotalCents]);
 
   useEffect(() => {
     if (fulfilment !== "collection" || !contactPhone.trim() || !cart.lines.length) {
@@ -138,6 +173,10 @@ export function CheckoutForm() {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError("");
+    if (!fulfilmentOptions || !fulfilmentOptions[fulfilment]) {
+      setError(fulfilmentOptionsError || "Choose an available delivery or collection option.");
+      return;
+    }
     setBusy(true);
     try {
       await ensureCustomerSession();
@@ -206,19 +245,22 @@ export function CheckoutForm() {
       <div className="cm-checkout-layout">
         <div className="cm-checkout-fields">
           <fieldset className="cm-checkout-section">
-            <legend>Delivery details</legend>
+            <legend>How would you like your order?</legend>
             <div className="cm-choice-grid" aria-label="Fulfilment method">
               {(["delivery", "collection"] as const).map((value) => <button
                 type="button"
                 key={value}
                 aria-pressed={fulfilment === value}
+                disabled={!fulfilmentOptions || !fulfilmentOptions[value] || busy}
                 onClick={() => { setFulfilment(value); if (value === "delivery" && paymentMethod === "cash") setPaymentMethod("card"); }}
-                className={`cm-choice ${fulfilment === value ? "is-selected" : ""}`}
+                className={`cm-choice ${fulfilment === value ? "is-selected" : ""} ${fulfilmentOptions && !fulfilmentOptions[value] ? "is-unavailable" : ""}`}
               >
                 <span className="cm-choice-icon" aria-hidden>{value === "delivery" ? "⌖" : "⌂"}</span>
-                <span>{value === "delivery" ? "Delivery" : "Collection"}</span>
+                <span><strong>{value === "delivery" ? "Delivery" : "Collection / pickup"}</strong><small>{fulfilmentOptions && !fulfilmentOptions[value] ? "Not available for every shop in your cart" : value === "delivery" ? "Delivered to your address" : "Pick up from the shop"}</small></span>
               </button>)}
             </div>
+            {fulfilmentOptionsError && <p className="cm-cart-warning" role="alert">{fulfilmentOptionsError}</p>}
+            <div className="mt-4"><h2 className="text-sm font-bold">Your details</h2></div>
             <label className="cm-form-field">Full name<input required minLength={2} maxLength={60} className="cm-input" value={contactName} onChange={(event) => setContactName(event.target.value)} autoComplete="name" placeholder="Your full name" /></label>
             <label className="cm-form-field">WhatsApp number<input required className="cm-input" value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} placeholder="e.g. 082 123 4567" inputMode="tel" autoComplete="tel" /></label>
             {paymentMethod !== "cash" && <label className="cm-form-field">Email for your payment receipt<input className="cm-input" required type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>}
@@ -253,12 +295,12 @@ export function CheckoutForm() {
           <div className="cm-summary-row"><span>Subtotal</span><strong>{zar(quote?.subtotalCents ?? subtotalCents)}</strong></div>
           {quote && <>
             {quote.discountCents > 0 && <div className="cm-summary-row cm-summary-row--saving"><span>Promotions</span><strong>−{zar(quote.discountCents)}</strong></div>}
-            <div className="cm-summary-row"><span>Delivery fee</span><strong>{quote.deliveryFeeCents ? zar(quote.deliveryFeeCents) : "Free"}</strong></div>
+            {fulfilment === "delivery" && <div className="cm-summary-row"><span>Delivery fee</span><strong>{quote.deliveryFeeCents ? zar(quote.deliveryFeeCents) : "Free"}</strong></div>}
             <div className="cm-summary-row"><span>Service fee</span><strong>{zar(quote.serviceFeeCents)}</strong></div>
             <div className="cm-summary-row cm-summary-total"><span>Total</span><strong>{zar(quote.totalCents)}</strong></div>
           </>}
           {quoteError && <p className="cm-cart-warning" role="status">{quoteError}</p>}
-          {!quoteError && !quote && <p className="cm-summary-note">Checking prices, stock and delivery fees…</p>}
+          {!quoteError && !quote && <p className="cm-summary-note">Checking prices, stock{fulfilment === "delivery" ? " and delivery fees" : ""}…</p>}
           <label className="cm-consent"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and consent to using my details to fulfil this order.</span></label>
           {error && <p role="alert" className="cm-form-error">{error}</p>}
           <button aria-busy={busy} disabled={busy || !consent} className="cm-button cm-checkout-button cm-checkout-desktop-submit">{busy ? "Placing your order…" : "Place order"} <span aria-hidden>→</span></button>

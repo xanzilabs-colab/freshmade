@@ -181,8 +181,37 @@ export function VendorFulfilmentSettings() {
 
   return <SettingsShell title="Delivery and collection">
     <form className="card space-y-5 p-5" onSubmit={(event) => void save(event)}>
-      <label className="flex items-center justify-between gap-4 font-semibold">Accept delivery orders<input type="checkbox" checked={settings.acceptsDelivery} onChange={(event) => setSettings((current) => ({ ...current, acceptsDelivery: event.target.checked }))} /></label>
-      <label className="flex items-center justify-between gap-4 font-semibold">Accept collection orders<input type="checkbox" checked={settings.acceptsCollection} onChange={(event) => setSettings((current) => ({ ...current, acceptsCollection: event.target.checked }))} /></label>
+      <fieldset className="vendor-fulfilment-control">
+        <legend>How can customers order?</legend>
+        <p>Choose whether customers can get orders delivered, collect them, or both.</p>
+        <div className="vendor-fulfilment-options" role="group" aria-label="Available fulfilment methods">
+          <span
+            className="vendor-fulfilment-indicator"
+            style={{
+              transform: `translateX(${settings.acceptsDelivery && settings.acceptsCollection ? 0 : settings.acceptsDelivery ? 100 : 200}%)`,
+            }}
+            aria-hidden="true"
+          />
+          {([
+            { delivery: true, collection: true, label: "Both", description: "Delivery and collection" },
+            { delivery: true, collection: false, label: "Delivery", description: "Delivery only" },
+            { delivery: false, collection: true, label: "Collection", description: "Pickup only" },
+          ] as const).map((option) => {
+            const selected = settings.acceptsDelivery === option.delivery && settings.acceptsCollection === option.collection;
+            return <button
+              key={option.label}
+              type="button"
+              className={`vendor-fulfilment-option ${selected ? "is-selected" : ""}`}
+              aria-pressed={selected}
+              onClick={() => setSettings((current) => ({
+                ...current,
+                acceptsDelivery: option.delivery,
+                acceptsCollection: option.collection,
+              }))}
+            ><strong>{option.label}</strong><span>{option.description}</span></button>;
+          })}
+        </div>
+      </fieldset>
       <label className="block text-sm font-semibold">Default preparation time<select className="field mt-1" value={settings.defaultPrepMinutes} onChange={(event) => setSettings((current) => ({ ...current, defaultPrepMinutes: Number(event.target.value) }))}>{[0, 10, 15, 20, 25, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes === 0 ? "Ready now" : `${minutes} minutes`}</option>)}</select></label>
       <label className="flex items-center justify-between gap-4 font-semibold">Automatic order acceptance<input type="checkbox" checked={settings.autoAccept} onChange={(event) => setSettings((current) => ({ ...current, autoAccept: event.target.checked }))} /></label>
       <p className="text-sm text-[var(--muted)]">Automatic acceptance moves eligible orders into preparation without waiting for a manual tap.</p>
