@@ -106,11 +106,7 @@ export async function GET() {
     };
   }).filter((promotion) => promotion !== null);
   const categoriesForBrowsing = (categories ?? [])
-    .filter((category) => category.parent_id === null)
-    .flatMap((parent) => [
-      parent,
-      ...(categories ?? []).filter((category) => category.parent_id === parent.id),
-    ]);
+    .filter((category) => category.parent_id !== null);
   return Response.json({ vendors, categories: categoriesForBrowsing, promotions: marketPromotions, popularItemsAvailable }, {
     headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=120" },
   });
