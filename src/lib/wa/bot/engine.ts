@@ -544,7 +544,7 @@ async function processInbound(input: WaIn) {
   }
   const orderCode = text.match(/\bFM-[A-Z0-9]{6}\b/i)?.[0].toUpperCase();
   if (orderCode) return linkCustomer(input, orderCode, reply);
-  const { data: vendor, error: vendorError } = await admin.from("vendors").select("id,status,is_checked_in,business_name,compliance_documents_due_at,default_prep_minutes").eq("whatsapp_e164", input.from).maybeSingle();
+  const { data: vendor, error: vendorError } = await admin.from("vendors").select("id,status,is_checked_in,business_name,compliance_documents_due_at,proxy_approved_at,default_prep_minutes").eq("whatsapp_e164", input.from).maybeSingle();
   if (vendorError) throw vendorError;
   if (vendor && (input.replyId ?? "").startsWith("ord:")) return handleOrderButton(input, reply, vendor);
   const vendorOrderCommand = parseVendorOrderCommand(text);
@@ -554,12 +554,18 @@ async function processInbound(input: WaIn) {
   }
   if (vendor && (command === "orders" || command === "waiting" || (input.replyId ?? "") === "m:orders")) return listVendorOrders(vendor.id, reply);
   if (vendor && (command === "menu" || (input.replyId ?? "") === "m:menu")) {
-    const shopActions = vendor.status === "active"
+    const shopCanOpen = ["active", "proxy_approved"].includes(vendor.status);
+    const shopActions = shopCanOpen
       ? [{ id: vendor.is_checked_in ? "m:closed" : "m:open", title: vendor.is_checked_in ? "Pause orders" : "Open for orders" }]
       : [];
+    const statusText = vendor.status === "proxy_approved"
+      ? vendor.is_checked_in ? "temporarily open for orders while FreshMade reviews your shop" : "temporarily approved, paused while FreshMade reviews your shop"
+      : vendor.status === "active"
+        ? vendor.is_checked_in ? "open for orders" : "paused"
+        : "awaiting approval";
     return reply({
       type: "list",
-      body: `${vendor.business_name}\nShop status: ${vendor.status === "active" ? vendor.is_checked_in ? "open for orders" : "paused" : "awaiting approval"}.\nChoose an action.${hint}`,
+      body: `${vendor.business_name}\nShop status: ${statusText}.\nChoose an action.${hint}`,
       button: "Vendor actions",
       sections: [
         { title: "Orders", rows: [{ id: "m:orders", title: "View active orders" }] },
@@ -572,12 +578,18 @@ async function processInbound(input: WaIn) {
     return reply({ type: "text", body: `WhatsApp vendor commands\n\nORDERS (or WAITING): view new, preparing, and ready orders.\nACCEPT <number>: accept a new order.\nDECLINE <number>: decline a new order.\nREADY <number>: mark a preparing order ready.\nCOLLECTED <number>: confirm a collection handover.\nOPEN / CLOSED: start or pause taking orders.\nMENU: show the vendor actions.\nLOGIN: send a vendor sign-in code.\n\nSelect an order in ORDERS to see its items and available next step.${hint}` });
   }
   if (command === "open" || command === "closed" || (input.replyId ?? "") === "m:open" || (input.replyId ?? "") === "m:closed") {
-    if (!vendor || (command === "open" && vendor.status !== "active")) return reply({ type: "text", body: "Your shop must be approved before you can open it." });
+    if (!vendor || (command === "open" && !["active", "proxy_approved"].includes(vendor.status))) return reply({ type: "text", body: "Your shop must be approved before you can open it." });
     const isOpen = command === "open" || (input.replyId ?? "") === "m:open";
+    if (isOpen && vendor.status === "proxy_approved" && (
+      !vendor.proxy_approved_at
+      || Date.parse(vendor.proxy_approved_at) <= Date.now() - 7 * 24 * 60 * 60 * 1000
+    )) {
+      return reply({ type: "text", body: "Your temporary approval has ended. Your shop is paused while FreshMade reviews your account." });
+    }
     if (isOpen && vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now()) {
       return reply({ type: "text", body: "Your verification documents are overdue. Upload your ID, front-facing selfie, and proof of account in the vendor app before opening your shop." });
     }
-    if (isOpen && vendor.status !== "active") return reply({ type: "text", body: "Your shop must be approved before you can open it." });
+    if (isOpen && !["active", "proxy_approved"].includes(vendor.status)) return reply({ type: "text", body: "Your shop must be approved before you can open it." });
     const { error } = await admin.from("vendors").update({ is_checked_in: isOpen, checked_in_at: isOpen ? new Date().toISOString() : null }).eq("id", vendor.id);
     if (error?.message.includes("livestock_stock_update_required")) {
       return reply({ type: "text", body: "Update today's live chicken stock counts in the vendor app before opening your shop." });

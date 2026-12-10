@@ -26,7 +26,7 @@ export async function GET() {
   if (categoryError) return Response.json({ error: "Could not load food categories." }, { status: 500 });
   let query = admin.from("vendors")
     .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,accepts_delivery,accepts_collection,compliance_documents_due_at,category_id,categories(id,name,emoji),products(id,name,description,price_cents,is_available,deleted_at,product_images(path,sort_order))")
-    .eq("status", "active")
+    .in("status", ["active", "proxy_approved"])
     .is("products.deleted_at", null)
     .order("sort_order", { referencedTable: "products", ascending: true })
     .order("business_name");

@@ -88,7 +88,7 @@ export async function POST(request: Request) {
       if (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now()) {
         throw new HttpError(409, "This shop needs to complete verification before accepting new orders.", "vendor_compliance_required");
       }
-      if (vendor.status !== "active" || !open) throw new HttpError(409, "A vendor is closed right now.", "vendor_closed");
+      if (!["active", "proxy_approved"].includes(vendor.status) || !open) throw new HttpError(409, "A vendor is closed right now.", "vendor_closed");
       if (input.fulfilment === "delivery" && !vendor.accepts_delivery) throw new HttpError(409, "A vendor does not offer delivery.");
       if (input.fulfilment === "collection" && !vendor.accepts_collection) throw new HttpError(409, "A vendor does not offer collection.");
     }

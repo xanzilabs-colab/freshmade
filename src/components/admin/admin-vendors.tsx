@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { zar } from "@/lib/money";
 
-type VendorAction = "approve" | "suspend" | "revoke" | "reinstate" | "return_to_draft";
+type VendorAction = "approve" | "suspend" | "revoke" | "reject" | "reinstate" | "return_to_draft";
 type Vendor = {
   id: string;
   business_name: string;
   status: string;
   status_reason: string | null;
+  proxy_approved_at: string | null;
   is_demo: boolean;
   agreed_to_vendor_terms: boolean;
   agreed_to_food_safety: boolean;
@@ -35,9 +36,9 @@ type Vendor = {
 };
 type DocumentLinks = { idDocumentUrl: string | null; selfieUrl: string | null; bankProofUrl: string | null };
 type Sort = "newest" | "name" | "orders" | "sales" | "completion";
-type ReasonAction = "suspend" | "revoke";
+type ReasonAction = "suspend" | "revoke" | "reject";
 
-const vendorStatuses = ["all", "pending_review", "active", "suspended", "revoked", "draft"] as const;
+const vendorStatuses = ["all", "proxy_approved", "pending_review", "active", "suspended", "rejected", "revoked", "draft"] as const;
 const feePlanLabels: Record<string, string> = { free: "Free", daily_pass: "Daily pass", commission: "Commission" };
 
 export function AdminVendors() {
@@ -161,18 +162,21 @@ export function AdminVendors() {
         const hasAllDocuments = Boolean(privateDetails?.hasIdDocument && privateDetails.hasSelfie && privateDetails.hasBankProof);
         const hasAnyDocuments = Boolean(privateDetails?.hasIdDocument || privateDetails?.hasSelfie || privateDetails?.hasBankProof);
         const hasLegalAcceptance = vendor.is_demo || Boolean(vendor.agreed_to_vendor_terms && vendor.agreed_to_food_safety && vendor.legal_signature_timestamp);
+        const proxyStarted = vendor.proxy_approved_at ? new Date(vendor.proxy_approved_at) : null;
+        const proxyDeadline = proxyStarted ? new Date(proxyStarted.getTime() + 7 * 24 * 60 * 60 * 1000) : null;
         const links = documents[vendor.id];
         const isReasonTarget = reasonTarget?.vendorId === vendor.id;
         return <article key={vendor.id} className="card grid gap-4 p-4 lg:grid-cols-[1fr_auto] lg:items-start">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-bold">{vendor.business_name}</h2>
-              <span className="rounded-full bg-[var(--bg)] px-3 py-1 text-xs font-bold capitalize">{vendor.status.replaceAll("_", " ")}</span>
+              <span className="rounded-full bg-[var(--bg)] px-3 py-1 text-xs font-bold capitalize">{vendor.status === "proxy_approved" ? "Proxy auto-approved" : vendor.status.replaceAll("_", " ")}</span>
               {vendor.is_demo && <span className="rounded-full bg-[var(--bg)] px-3 py-1 text-xs font-bold">Sample listing</span>}
             </div>
             <p className="text-sm text-[var(--text-2)]">{vendor.categories?.name ?? "No category"} · {vendor.whatsapp_e164}</p>
             <p className="mt-1 text-xs text-[var(--muted)]">Location pin {privateDetails?.location_confirmed_at ? "confirmed" : "missing"} · ID {privateDetails?.hasIdDocument ? "on file" : "missing"} · selfie {privateDetails?.hasSelfie ? "on file" : "missing"} · bank proof {privateDetails?.hasBankProof ? "on file" : "missing"}</p>
             <p className="mt-1 text-xs text-[var(--muted)]">Vendor terms {vendor.agreed_to_vendor_terms ? "accepted" : "not accepted"} · Food safety {vendor.agreed_to_food_safety ? "accepted" : "not accepted"}{vendor.legal_signature_timestamp ? ` · recorded ${new Date(vendor.legal_signature_timestamp).toLocaleString()}` : ""}</p>
+            {proxyDeadline && proxyStarted && <p className="mt-2 rounded-lg bg-[var(--bg)] p-2 text-sm"><strong>Temporary proxy approval:</strong> {vendor.status === "proxy_approved" ? `review by ${proxyDeadline.toLocaleString()}; shop auto-pauses after 7 days if not finalized.` : vendor.status === "pending_review" ? "expired; shop is paused awaiting FreshMade review." : `started ${proxyStarted.toLocaleString()}.`}</p>}
             {vendor.status_reason && <p className="mt-2 rounded-lg bg-[var(--bg)] p-2 text-sm"><strong>Account decision:</strong> {vendor.status_reason}</p>}
             {vendor.compliance_documents_due_at && <p className="mt-1 text-xs text-[var(--warn)]">Documents due {new Date(vendor.compliance_documents_due_at).toLocaleDateString()}</p>}
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -194,7 +198,7 @@ export function AdminVendors() {
               </div>}
             </div>}
             {isReasonTarget && <form className="mt-3 rounded-xl border border-[var(--border)] p-3" onSubmit={(event) => { event.preventDefault(); if (reason.trim()) void act(vendor.id, reasonTarget.action, reason.trim()); }}>
-              <label className="block text-sm font-bold" htmlFor={`vendor-reason-${vendor.id}`}>{reasonTarget.action === "suspend" ? "Reason for suspension" : "Reason for revocation"}</label>
+              <label className="block text-sm font-bold" htmlFor={`vendor-reason-${vendor.id}`}>{reasonTarget.action === "suspend" ? "Reason for suspension" : reasonTarget.action === "reject" ? "Reason for rejecting this application" : "Reason for revocation"}</label>
               <textarea id={`vendor-reason-${vendor.id}`} className="field mt-1 min-h-20" maxLength={500} required value={reason} onChange={(event) => setReason(event.target.value)} />
               <div className="mt-2 flex gap-2">
                 <button className="btn btn-primary" type="submit" disabled={!reason.trim() || acting === vendor.id}>{acting === vendor.id ? "Saving…" : "Confirm decision"}</button>
@@ -203,12 +207,13 @@ export function AdminVendors() {
             </form>}
           </div>
           <div className="flex flex-wrap gap-2 lg:justify-end">
-            {vendor.status === "pending_review" && <button className="btn btn-primary" disabled={!hasAllDocuments || !hasLegalAcceptance || acting === vendor.id} onClick={() => void act(vendor.id, "approve")}>Approve</button>}
-            {["active", "pending_review"].includes(vendor.status) && <>
+            {["proxy_approved", "pending_review"].includes(vendor.status) && <button className="btn btn-primary" disabled={!hasAllDocuments || !hasLegalAcceptance || acting === vendor.id} onClick={() => void act(vendor.id, "approve")}>{vendor.status === "proxy_approved" ? "Final approve" : "Approve"}</button>}
+            {["proxy_approved", "pending_review"].includes(vendor.status) && <button className="btn btn-secondary" disabled={acting === vendor.id} onClick={() => requestReason(vendor.id, "reject")}>Reject</button>}
+            {["active", "proxy_approved", "pending_review"].includes(vendor.status) && <>
               <button className="btn btn-secondary" disabled={acting === vendor.id} onClick={() => requestReason(vendor.id, "suspend")}>Suspend</button>
               <button className="btn btn-secondary" disabled={acting === vendor.id} onClick={() => requestReason(vendor.id, "revoke")}>Revoke</button>
             </>}
-            {["suspended", "revoked"].includes(vendor.status) && <button className="btn btn-primary" disabled={acting === vendor.id} onClick={() => void act(vendor.id, "reinstate")}>Reinstate</button>}
+            {["suspended", "revoked", "rejected"].includes(vendor.status) && <button className="btn btn-primary" disabled={acting === vendor.id} onClick={() => void act(vendor.id, "reinstate")}>Reinstate</button>}
             {vendor.status === "pending_review" && <button className="btn btn-secondary" disabled={acting === vendor.id} onClick={() => void act(vendor.id, "return_to_draft")}>Return to draft</button>}
           </div>
         </article>;

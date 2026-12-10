@@ -12,7 +12,7 @@ export default async function ShopReviewsPage({ params }: { params: Promise<{ sl
   const { slug } = await params;
   const admin = supabaseAdmin();
   let vendorQuery = admin.from("vendors").select("id,slug,business_name,is_demo,compliance_documents_due_at")
-    .eq("slug", slug).eq("status", "active");
+    .eq("slug", slug).in("status", ["active", "proxy_approved"]);
   if (!demoVendorsEnabled()) vendorQuery = vendorQuery.eq("is_demo", false);
   const { data: vendor, error: vendorError } = await vendorQuery.maybeSingle();
   if (vendorError) throw vendorError;

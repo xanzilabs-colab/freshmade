@@ -15,6 +15,10 @@ export async function POST(request: Request) {
   if (expireError) throw expireError;
   summary.expiredUnpaid = Number(expired ?? 0);
 
+  const { data: expiredProxyApprovals, error: proxyApprovalError } = await admin.rpc("expire_proxy_approved_vendors");
+  if (proxyApprovalError) throw proxyApprovalError;
+  summary.expiredProxyApprovals = Number(expiredProxyApprovals ?? 0);
+
   const settings = await getSettings();
   const timeout = Number(settings.vendor_accept_timeout_s ?? 180);
   const { data: waiting, error } = await admin.from("orders")

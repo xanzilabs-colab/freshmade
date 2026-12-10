@@ -59,10 +59,13 @@ export async function POST(request: Request) {
       if (error?.message.includes("setup_incomplete")) throw new HttpError(409, "Complete all setup steps before submitting for review.");
       if (error?.message.includes("vendor_not_draft")) throw new HttpError(409, "This shop is no longer a draft.");
       if (error) throw error;
-      return Response.json({ status: "pending_review" });
+      const { data: submitted, error: submittedError } = await admin.from("vendors")
+        .select("status,proxy_approved_at").eq("id", vendor.id).single();
+      if (submittedError) throw submittedError;
+      return Response.json({ status: submitted.status, proxyApprovedAt: submitted.proxy_approved_at });
     }
     if (input.action === "legal_agreements") {
-      if (!["draft", "pending_review", "active", "suspended", "revoked"].includes(vendor.status)) {
+      if (!["draft", "pending_review", "proxy_approved", "active", "suspended", "revoked", "rejected"].includes(vendor.status)) {
         throw new HttpError(409, "Legal agreements cannot be updated for this shop status.");
       }
       const { data: updated, error } = await admin.from("vendors").update({
@@ -91,12 +94,18 @@ export async function POST(request: Request) {
     )) {
       throw new HttpError(409, "Accept both legal agreements before opening your shop.");
     }
-    if (input.open && vendor.status !== "active") throw new HttpError(409, "Your shop must be approved before you can open.");
+    if (input.open && !["active", "proxy_approved"].includes(vendor.status)) throw new HttpError(409, "Your shop must be approved before you can open.");
+    if (input.open && vendor.status === "proxy_approved" && (
+      !vendor.proxy_approved_at
+      || Date.parse(vendor.proxy_approved_at) <= Date.now() - 7 * 24 * 60 * 60 * 1000
+    )) {
+      throw new HttpError(409, "Your temporary approval has ended. Your shop is paused while FreshMade reviews your account.");
+    }
     if (input.open && vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now()) {
       throw new HttpError(409, "Upload your ID, front-facing selfie, and proof of account before opening your shop.");
     }
     let update = admin.from("vendors").update({ is_checked_in: input.open, checked_in_at: input.open ? new Date().toISOString() : null }).eq("id", vendor.id);
-    if (input.open) update = update.eq("status", "active");
+    if (input.open) update = update.in("status", ["active", "proxy_approved"]);
     const { data: updated, error } = await update.select("id").maybeSingle();
     if (error?.message.includes("livestock_stock_update_required")) {
       throw new HttpError(409, "Update today's live chicken stock counts before opening your shop.");

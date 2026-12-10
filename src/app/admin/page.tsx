@@ -12,9 +12,11 @@ type PlatformMetrics = {
   customer_count: number;
   vendor_count: number;
   active_vendor_count: number;
+  proxy_approved_vendor_count: number;
   pending_vendor_count: number;
   suspended_vendor_count: number;
   revoked_vendor_count: number;
+  rejected_vendor_count: number;
   order_count: number;
   completed_order_count: number;
   completed_sales_cents: number;
@@ -46,6 +48,7 @@ export default async function AdminHome() {
     const cards: [string, string | number][] = [
       ["Customers", metrics.customer_count],
       ["Vendors", `${metrics.active_vendor_count} active / ${metrics.vendor_count} total`],
+      ["Temporary proxy approvals", metrics.proxy_approved_vendor_count],
       ["Pending approvals", metrics.pending_vendor_count],
       ["Orders today", ordersTodayResult.count ?? 0],
       ["All-time orders", metrics.order_count],
@@ -54,7 +57,7 @@ export default async function AdminHome() {
       ["Payout queue", (payoutsResult.count ?? 0) + (driverPayoutsResult.count ?? 0)],
       ["Open support requests", support.open_count],
       ["Unread support requests", support.unread_count],
-      ["Suspended / revoked", `${metrics.suspended_vendor_count} / ${metrics.revoked_vendor_count}`],
+      ["Suspended / revoked / rejected", `${metrics.suspended_vendor_count} / ${metrics.revoked_vendor_count} / ${metrics.rejected_vendor_count}`],
     ];
     return <main className="admin-main">
       <AdminOverviewRealtime />

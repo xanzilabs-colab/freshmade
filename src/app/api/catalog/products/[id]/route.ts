@@ -20,7 +20,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 
     let vendorQuery = admin.from("vendors")
       .select("id,slug,business_name,status,is_demo,compliance_documents_due_at,default_prep_minutes,accepts_delivery,accepts_collection")
-      .eq("id", product.vendor_id).eq("status", "active");
+      .eq("id", product.vendor_id).in("status", ["active", "proxy_approved"]);
     if (!demoVendorsEnabled()) vendorQuery = vendorQuery.eq("is_demo", false);
     const { data: vendor, error: vendorError } = await vendorQuery.single();
     if (vendorError && vendorError.code !== "PGRST116") throw vendorError;

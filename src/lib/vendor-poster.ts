@@ -8,7 +8,7 @@ export async function renderVendorPoster(slug: string, format: "portrait" | "lan
     .select("business_name,slug,status,is_demo,categories(name,emoji)")
     .eq("slug", slug).maybeSingle();
   if (error) throw error;
-  if (!vendor || !["active", "pending_review", "draft"].includes(vendor.status)) return null;
+  if (!vendor || !["active", "proxy_approved", "pending_review", "draft"].includes(vendor.status)) return null;
   if (vendor.is_demo && !demoVendorsEnabled()) return null;
   const businessName = typeof vendor.business_name === "string" ? vendor.business_name.trim() : "";
   if (!businessName) throw new Error("Vendor business name is required to create a poster.");

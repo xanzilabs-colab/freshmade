@@ -9,6 +9,7 @@ const Action = z.discriminatedUnion("action", [
   z.object({ vendorId: VendorId, action: z.literal("approve"), note: z.string().trim().max(500).optional() }),
   z.object({ vendorId: VendorId, action: z.literal("suspend"), reason: z.string().trim().min(1).max(500) }),
   z.object({ vendorId: VendorId, action: z.literal("revoke"), reason: z.string().trim().min(1).max(500) }),
+  z.object({ vendorId: VendorId, action: z.literal("reject"), reason: z.string().trim().min(1).max(500) }),
   z.object({ vendorId: VendorId, action: z.literal("reinstate"), note: z.string().trim().max(500).optional() }),
   z.object({ vendorId: VendorId, action: z.literal("return_to_draft"), note: z.string().trim().max(500).optional() }),
 ]);
@@ -36,7 +37,7 @@ export async function GET() {
     await requireRole("admin");
     const admin = supabaseAdmin();
     const [vendorsResult, metricsResult] = await Promise.all([
-      admin.from("vendors").select("id,business_name,slug,status,status_reason,status_changed_at,whatsapp_e164,created_at,compliance_documents_due_at,fee_plan,is_demo,agreed_to_vendor_terms,agreed_to_food_safety,legal_signature_timestamp,categories(name),vendor_private(location_confirmed_at,bank_name,id_doc_path,selfie_path,bank_proof_path)").order("created_at", { ascending: false }),
+      admin.from("vendors").select("id,business_name,slug,status,status_reason,status_changed_at,proxy_approved_at,whatsapp_e164,created_at,compliance_documents_due_at,fee_plan,is_demo,agreed_to_vendor_terms,agreed_to_food_safety,legal_signature_timestamp,categories(name),vendor_private(location_confirmed_at,bank_name,id_doc_path,selfie_path,bank_proof_path)").order("created_at", { ascending: false }),
       admin.rpc("admin_vendor_metrics"),
     ]);
     if (vendorsResult.error) throw vendorsResult.error;
@@ -72,7 +73,7 @@ export async function POST(request: Request) {
       .select("id,status,is_demo,agreed_to_vendor_terms,agreed_to_food_safety,legal_signature_timestamp").eq("id", input.vendorId).maybeSingle();
     if (currentError) throw currentError;
     if (!current) throw new HttpError(404, "Vendor not found.");
-    if (input.action === "approve" && current.status !== "pending_review") throw new HttpError(409, "Only vendors awaiting review can be approved.");
+    if (input.action === "approve" && !["pending_review", "proxy_approved"].includes(current.status)) throw new HttpError(409, "Only vendors awaiting final review can be approved.");
     if (["approve", "reinstate"].includes(input.action) && !current.is_demo && !(
       current.agreed_to_vendor_terms
       && current.agreed_to_food_safety
@@ -80,9 +81,10 @@ export async function POST(request: Request) {
     )) {
       throw new HttpError(409, "This vendor must accept both legal agreements before approval or reinstatement.");
     }
-    if (input.action === "suspend" && !["active", "pending_review"].includes(current.status)) throw new HttpError(409, "Only active or pending vendors can be suspended.");
+    if (input.action === "suspend" && !["active", "proxy_approved", "pending_review"].includes(current.status)) throw new HttpError(409, "Only active or pending vendors can be suspended.");
     if (input.action === "revoke" && current.status === "revoked") throw new HttpError(409, "This vendor account is already revoked.");
-    if (input.action === "reinstate" && !["suspended", "revoked"].includes(current.status)) throw new HttpError(409, "Only suspended or revoked vendors can be reinstated.");
+    if (input.action === "reject" && !["proxy_approved", "pending_review"].includes(current.status)) throw new HttpError(409, "Only vendors awaiting final review can be rejected.");
+    if (input.action === "reinstate" && !["suspended", "revoked", "rejected"].includes(current.status)) throw new HttpError(409, "Only suspended, revoked, or rejected vendors can be reinstated.");
     if (input.action === "return_to_draft" && current.status !== "pending_review") throw new HttpError(409, "Only vendors awaiting review can be returned to draft.");
     if (input.action === "approve") {
       const { data: documents, error: documentError } = await admin.from("vendor_private")
@@ -94,11 +96,13 @@ export async function POST(request: Request) {
     }
     const status = input.action === "approve" || input.action === "reinstate"
       ? "active"
-      : input.action === "suspend"
-        ? "suspended"
-        : input.action === "revoke"
-          ? "revoked"
-          : "draft";
+      : input.action === "reject"
+        ? "rejected"
+        : input.action === "suspend"
+          ? "suspended"
+          : input.action === "revoke"
+            ? "revoked"
+            : "draft";
     const reason = "reason" in input ? input.reason : null;
     const note = "note" in input ? input.note ?? null : reason;
     const { data: vendor, error } = await admin.from("vendors").update({

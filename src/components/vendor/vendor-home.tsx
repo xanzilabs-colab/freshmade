@@ -7,7 +7,14 @@ import { foodSafetyPolicy, vendorTerms, type VendorLegalDocument } from "@/lib/v
 import { VendorOrdersBoard, type VendorDemoOrder } from "./orders-board";
 import { LivestockControls } from "./livestock-controls";
 
-type Vendor = { business_name: string; status: string; status_reason?: string | null; is_checked_in: boolean; is_demo?: boolean };
+type Vendor = {
+  business_name: string;
+  status: string;
+  status_reason?: string | null;
+  is_checked_in: boolean;
+  is_demo?: boolean;
+  proxy_approved_at?: string | null;
+};
 type Checklist = {
   items: boolean;
   hours: boolean;
@@ -128,9 +135,9 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     setSubmitting(true); setError("");
     try {
       const response = await fetch("/api/vendor/dashboard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "submit" }) });
-      const body = await response.json() as { error?: string };
+      const body = await response.json() as { error?: string; status?: string; proxyApprovedAt?: string | null };
       if (!response.ok) throw new Error(body.error ?? "Could not submit your shop.");
-      setVendor({ ...vendor, status: "pending_review" });
+      setVendor((current) => ({ ...current, status: body.status ?? "proxy_approved", proxy_approved_at: body.proxyApprovedAt ?? null }));
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not submit your shop."); }
     finally { setSubmitting(false); }
   }
@@ -150,24 +157,31 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
   const complianceExpired = Boolean(checklist?.complianceDueAt && Date.parse(checklist.complianceDueAt) <= Date.now());
   const showSetupChecklist = vendor.status === "draft" || vendor.status === "pending_review";
   const legalAgreementsComplete = vendor.is_demo || (agreementDraft.agreedToVendorTerms && agreementDraft.agreedToFoodSafety);
+  const proxyReviewDeadline = vendor.proxy_approved_at
+    ? new Date(Date.parse(vendor.proxy_approved_at) + 7 * 24 * 60 * 60 * 1000)
+    : null;
+  const proxyApprovalExpired = vendor.status === "proxy_approved"
+    && (!proxyReviewDeadline || Number.isNaN(proxyReviewDeadline.getTime()) || proxyReviewDeadline.getTime() <= Date.now());
+  const canOpenShop = vendor.status === "active" || (vendor.status === "proxy_approved" && !proxyApprovalExpired);
   const showLegalAgreements = !readOnly && checklist && (
     showSetupChecklist
     || (["active", "suspended", "revoked"].includes(vendor.status) && !legalAgreementsComplete)
   );
   const shopIsOpen = vendor.is_checked_in && (
-    readOnly || (legalAgreementsComplete && livestockDailyStatus !== null
+    readOnly || ((vendor.status === "active" || (vendor.status === "proxy_approved" && !proxyApprovalExpired))
+      && legalAgreementsComplete && livestockDailyStatus !== null
       && (!livestockDailyStatus.isLivestock || livestockDailyStatus.stockUpdatedToday))
   );
   const first = vendor.business_name.split(" ")[0].replace(/['’]s$/, "");
 
   return <main className="vendor-page vendor-home">
     <h1>{greet()}, {first}</h1>
-    <p className="vendor-sub">{vendor.business_name} · {vendor.status === "active" ? "Verified shop" : <span style={{ textTransform: "capitalize" }}>{vendor.status.replace("_", " ")}</span>}</p>
-    {["suspended", "revoked"].includes(vendor.status) && <p className="vendor-note" role="status">{vendor.status === "revoked" ? "Your vendor account has been revoked." : "Your vendor account is suspended."}{vendor.status_reason ? ` Reason: ${vendor.status_reason}` : ""} Contact FreshMade support if you believe this is a mistake.</p>}
+    <p className="vendor-sub">{vendor.business_name} · {vendor.status === "active" ? "Verified shop" : vendor.status === "proxy_approved" ? "Temporarily approved" : <span style={{ textTransform: "capitalize" }}>{vendor.status.replaceAll("_", " ")}</span>}</p>
+    {["suspended", "revoked", "rejected"].includes(vendor.status) && <p className="vendor-note" role="status">{vendor.status === "rejected" ? "FreshMade did not approve this vendor application." : vendor.status === "revoked" ? "Your vendor account has been revoked." : "Your vendor account is suspended."}{vendor.status_reason ? ` Reason: ${vendor.status_reason}` : ""} Contact FreshMade support if you need help.</p>}
 
     <div className="card vendor-openc">
       <div className="t"><b>{shopIsOpen ? "You are taking orders" : "You are closed"}</b><small>{shopIsOpen ? "Customers can order from you now" : "Customers cannot order until you open"}</small></div>
-      {!readOnly && <button type="button" className="vendor-sw" role="switch" aria-busy={updatingShopStatus} aria-checked={shopIsOpen} aria-label={shopIsOpen ? "Close shop to new orders" : "Open shop to orders"} disabled={updatingShopStatus || savingAgreement || livestockDailyStatus === null || (!shopIsOpen && !legalAgreementsComplete)} onClick={() => void toggle(!shopIsOpen)} />}
+      {!readOnly && <button type="button" className="vendor-sw" role="switch" aria-busy={updatingShopStatus} aria-checked={shopIsOpen} aria-label={shopIsOpen ? "Close shop to new orders" : "Open shop to orders"} disabled={updatingShopStatus || savingAgreement || livestockDailyStatus === null || (!shopIsOpen && (!legalAgreementsComplete || !canOpenShop))} onClick={() => void toggle(!shopIsOpen)} />}
     </div>
     {!readOnly && ["active", "suspended", "revoked"].includes(vendor.status) && !legalAgreementsComplete && <p className="vendor-note" role="status">{vendor.status === "active" ? "Your shop is closed until you accept both required legal agreements below." : "Accept both required legal agreements below before your account can be reinstated."}</p>}
     {!readOnly && <LivestockControls onDailyStatus={setLivestockDailyStatus} />}
@@ -179,7 +193,9 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     </div>
 
     {vendor.is_demo && <p className="vendor-note">{readOnly ? "This is a public, read-only preview using fictional sample data. Sign in with the owner's WhatsApp number to manage the shop." : "Demo workspace: sample orders and trends are fictional. Menu edits are saved, but demo sales do not create withdrawable funds."}</p>}
-    {vendor.status === "pending_review" && !readOnly && <p className="vendor-note" role="status">Your shop is pending review. You can complete any outstanding approval checklist items below while it is reviewed.</p>}
+    {vendor.status === "proxy_approved" && !readOnly && !proxyApprovalExpired && <p className="vendor-note" role="status">Your shop has temporary approval while the FreshMade team reviews your documents and business details. You can open your shop during this period. Please check your Account page; this temporary approval ends {proxyReviewDeadline?.toLocaleString()}. Orders pause automatically if review is still pending then.</p>}
+    {vendor.status === "proxy_approved" && !readOnly && proxyApprovalExpired && <p className="vendor-note" role="status">Your 7-day temporary approval period has ended, so your shop is paused while the FreshMade team reviews your account, shop details, and documents. You do not need to submit again; check your Account page for updates.</p>}
+    {vendor.status === "pending_review" && !readOnly && <p className="vendor-note" role="status">{vendor.proxy_approved_at ? "Your temporary approval period has ended and your shop is paused while the FreshMade team reviews your account, shop details, and documents. You do not need to submit again; check your Account page for updates." : "Your shop is pending review. You can complete any outstanding approval checklist items below while it is reviewed."}</p>}
     {vendor.status === "active" && checklist?.complianceDueAt && <p className="vendor-note">{complianceExpired ? "New orders are paused until you upload your ID, front-facing selfie, and proof of account." : `Upload your ID, front-facing selfie, and proof of account by ${new Date(checklist.complianceDueAt).toLocaleDateString()} to keep accepting new orders.`} <Link href="/vendor/settings/profile">Upload identity documents</Link> · <Link href="/vendor/settings/bank">Upload bank proof</Link></p>}
     {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
 
@@ -200,7 +216,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
         </AgreementCheckbox>
         {savingAgreement && <p className="vendor-legal-saving" role="status">Saving your agreement…</p>}
       </div>}
-      {vendor.status === "draft" && <button className="btn btn-primary" aria-busy={submitting} style={{ width: "100%", marginTop: 14 }} onClick={() => void submitForReview()} disabled={!complete || submitting || savingAgreement}>{submitting ? "Submitting…" : "Submit for review"}</button>}
+      {vendor.status === "draft" && <button className="btn btn-primary" aria-busy={submitting} style={{ width: "100%", marginTop: 14 }} onClick={() => void submitForReview()} disabled={!complete || submitting || savingAgreement}>{submitting ? "Submitting…" : "Complete setup and get temporary approval"}</button>}
       {vendor.status === "pending_review" && complete && !savingAgreement && <p className="vendor-note">Your checklist is complete. FreshMade can finish reviewing your shop.</p>}
     </div>}
 

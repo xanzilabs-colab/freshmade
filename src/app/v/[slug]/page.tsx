@@ -18,10 +18,10 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
   const admin = supabaseAdmin();
   let vendorQuery = admin.from("vendors")
     .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,accepts_delivery,accepts_collection,default_prep_minutes,categories(name),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order))")
-    .eq("slug", slug).eq("status", "active").single();
+    .eq("slug", slug).in("status", ["active", "proxy_approved"]).single();
   if (!demoVendorsEnabled()) vendorQuery = admin.from("vendors")
     .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,accepts_delivery,accepts_collection,default_prep_minutes,categories(name),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order))")
-    .eq("slug", slug).eq("status", "active").eq("is_demo", false).single();
+    .eq("slug", slug).in("status", ["active", "proxy_approved"]).eq("is_demo", false).single();
   const { data: vendor, error } = await vendorQuery;
   if (error || !vendor || (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now())) notFound();
   const [{ data: isOpen, error: openError }, reviewStats] = await Promise.all([
