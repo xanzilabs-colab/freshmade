@@ -97,26 +97,28 @@ function AdPreview({ draft }: { draft: Draft }) {
   const template = draft.templateType;
   const headline = draft.headline || "Your headline";
   const subtext = draft.subtext || "Your offer details";
-  const background = draft.imageUrl ? `url("${draft.imageUrl}")` : "none";
 
   let ad: React.ReactNode;
   if (placement === "sponsored_listing") {
-    ad = <div className="ad-wizard-pin" style={{ "--ad-color": draft.accentColor } as React.CSSProperties}>
-      <div className="ad-wizard-pin-image" style={{ backgroundImage: background }} />
-      <div><b>{headline}</b><span>{subtext}</span></div>
-      <i>Ad</i>
+    ad = <div className="cm-ad-sponsored-card">
+      <span className="cm-ad-sponsored-label">Sponsored</span>
+      <strong>{headline}</strong>
+      <small>{subtext}</small>
     </div>;
   } else if (template === "single_hook") {
-    ad = <div className="ad-wizard-card ad-wizard-card--strip" style={{ backgroundColor: draft.accentColor, backgroundImage: background }}>
-      <b>{headline}</b><u>{draft.ctaLabel}</u>
+    ad = <div className="cm-ad-strip" style={{ background: draft.accentColor }}>
+      {draft.imageUrl && <img src={draft.imageUrl} alt="" />}
+      <strong>{headline}</strong><span>{draft.ctaLabel} →</span>
     </div>;
   } else if (template === "two_liner") {
-    ad = <div className="ad-wizard-card ad-wizard-card--banner" style={{ backgroundColor: draft.accentColor, backgroundImage: background }}>
-      <b>{headline}</b><span>{subtext}</span>
+    ad = <div className="cm-ad-split" style={{ background: draft.accentColor }}>
+      <span><strong>{headline}</strong><small>{subtext}</small><b>{draft.ctaLabel}</b></span>
+      {draft.imageUrl && <img src={draft.imageUrl} alt="" />}
     </div>;
   } else {
-    ad = <div className="ad-wizard-card ad-wizard-card--hero" style={{ backgroundColor: draft.accentColor, backgroundImage: background }}>
-      <b>{headline}</b><span>{subtext}</span><u>{draft.ctaLabel}</u>
+    ad = <div className="cm-ad-hero" style={{ background: draft.accentColor }}>
+      {draft.imageUrl && <img src={draft.imageUrl} alt="" />}
+      <span><strong>{headline}</strong><small>{subtext}</small><b>{draft.ctaLabel}</b></span>
     </div>;
   }
 
