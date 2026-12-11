@@ -32,7 +32,7 @@ export function pendingLoginCodeState(
 }
 
 export function matchWhatsAppLoginCode(text: string) {
-  return text.trim().match(/^login\s+code\s*:\s*(\d{8})$/i)?.[1] ?? null;
+  return text.trim().match(/^(?:login\s+code\s*:\s*)?(\d{8})$/i)?.[1] ?? null;
 }
 
 export function normalizeSouthAfricanWhatsAppNumber(value: string) {

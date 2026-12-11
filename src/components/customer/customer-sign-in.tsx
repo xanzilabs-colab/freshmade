@@ -17,6 +17,7 @@ export function CustomerSignIn() {
     mode: "new" | "returning";
   } | null>(null);
   const [loginTimedOut, setLoginTimedOut] = useState(false);
+  const [loginFailed, setLoginFailed] = useState(false);
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
@@ -43,7 +44,7 @@ export function CustomerSignIn() {
   }, []);
 
   useEffect(() => {
-    if (!pendingLogin || loginTimedOut) return;
+    if (!pendingLogin || loginTimedOut || loginFailed) return;
     let active = true;
     const supabase = supabaseBrowser();
     const pollStatus = async () => {
@@ -62,6 +63,10 @@ export function CustomerSignIn() {
           const exchangeResult = await exchange.json() as { error?: string };
           if (!exchange.ok) throw new Error(exchangeResult.error ?? "Could not sign in to this customer account.");
           window.location.assign("/orders");
+          return;
+        }
+        if (result.status === "failed") {
+          setLoginFailed(true);
           return;
         }
         const expiry = result.expiresAt ? Date.parse(result.expiresAt) : Date.parse(pendingLogin.expiresAt);
@@ -90,13 +95,14 @@ export function CustomerSignIn() {
       window.clearInterval(interval);
       void supabase.removeChannel(channel);
     };
-  }, [loginTimedOut, pendingLogin]);
+  }, [loginFailed, loginTimedOut, pendingLogin]);
 
   async function startWhatsAppLogin(mode: "new" | "returning") {
     setBusy(true);
     setError("");
     setMessage("");
     setLoginTimedOut(false);
+    setLoginFailed(false);
     exchangingLogin.current = false;
     try {
       await ensureCustomerSession();
@@ -219,16 +225,18 @@ export function CustomerSignIn() {
         {preserveGuest && <p className="cm-settings-note">Link Google to keep orders from this guest session and return to your saved cart. WhatsApp sign-in is for an account you have already saved.</p>}
         <div className="cm-settings-divider">WHATSAPP SIGN-IN</div>
         {pendingLogin ? <div className="cm-settings-form">
-          <h2 className="font-bold">{loginTimedOut ? "Login timed out" : "Waiting for WhatsApp…"}</h2>
+          <h2 className="font-bold">{loginTimedOut ? "Login timed out" : loginFailed ? "Login couldn’t be completed" : "Waiting for WhatsApp…"}</h2>
           <p className="cm-settings-note">{loginTimedOut
             ? "We didn’t receive your message in time. Start again to get a new, single-use code."
-            : pendingLogin.mode === "new"
+            : loginFailed
+              ? "The WhatsApp message was received, but this number could not be linked to an eligible customer account. Start again and send the code from the WhatsApp number linked to your account."
+              : pendingLogin.mode === "new"
               ? "Send the pre-filled message from the WhatsApp number you want to link."
               : "Send the pre-filled message from the WhatsApp number already linked to your account."}</p>
-          {!loginTimedOut && <a className="cm-button w-full" href={pendingLogin.waLink} target="_blank" rel="noreferrer">Open WhatsApp and send login code</a>}
-          {!loginTimedOut && <p className="cm-settings-note">This code expires in 10 minutes and can only be used once. Keep this page open while you send the message.</p>}
-          {loginTimedOut && <button type="button" className="cm-button w-full" aria-busy={busy} disabled={busy} onClick={() => void startWhatsAppLogin(pendingLogin.mode)}>{busy ? "Starting…" : "Try again"}</button>}
-          <button type="button" className="cm-settings-inline" disabled={busy} onClick={() => { setPendingLogin(null); setLoginTimedOut(false); setError(""); }}>Cancel</button>
+          {!loginTimedOut && !loginFailed && <a className="cm-button w-full" href={pendingLogin.waLink} target="_blank" rel="noreferrer">Open WhatsApp and send login code</a>}
+          {!loginTimedOut && !loginFailed && <p className="cm-settings-note">This code expires in 10 minutes and can only be used once. Keep this page open while you send the message.</p>}
+          {(loginTimedOut || loginFailed) && <button type="button" className="cm-button w-full" aria-busy={busy} disabled={busy} onClick={() => void startWhatsAppLogin(pendingLogin.mode)}>{busy ? "Starting…" : "Try again"}</button>}
+          <button type="button" className="cm-settings-inline" disabled={busy} onClick={() => { setPendingLogin(null); setLoginTimedOut(false); setLoginFailed(false); setError(""); }}>Cancel</button>
         </div> : <div className="grid gap-3">
           <p className="cm-settings-note">No OTP template is needed. Send a one-time login code to FreshMade from your own WhatsApp account.</p>
           <button type="button" className="cm-button w-full" aria-busy={busy} disabled={busy} onClick={() => void startWhatsAppLogin("new")}>

@@ -1,17 +1,10 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { hmacSha256Hex, verifyZernioWebhookSignature } from "../../../src/lib/whatsapp-login.ts";
+import { hmacSha256Hex, matchWhatsAppLoginCode, normalizeSouthAfricanWhatsAppNumber, verifyZernioWebhookSignature } from "../../../src/lib/whatsapp-login.ts";
 
 type JsonRecord = Record<string, unknown>;
 
 function isRecord(value: unknown): value is JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function normalizePhone(value: string) {
-  const raw = value.trim().replace(/[^\d+]/g, "");
-  const digits = raw.startsWith("+") ? raw.slice(1) : raw;
-  const e164 = digits.startsWith("0") ? `27${digits.slice(1)}` : digits;
-  return /^27[1-9]\d{8}$/.test(e164) ? `+${e164}` : null;
 }
 
 async function reply(phone: string, conversationId: string | undefined, body: string, messageId: string) {
@@ -300,11 +293,13 @@ Deno.serve(async (request) => {
 
   const message = event.message;
   const sender = isRecord(message.sender) ? message.sender : {};
-  const phone = typeof sender.phoneNumber === "string" ? normalizePhone(sender.phoneNumber) : null;
   const messageId = typeof message.platformMessageId === "string" ? message.platformMessageId : typeof message.id === "string" ? message.id : "";
-  const text = typeof message.text === "string" ? message.text.trim() : "";
-  const code = text.match(/^login\s+code\s*:\s*(\d{8})$/i)?.[1];
-  if (!phone || !messageId) {
+  const conversationId = typeof message.conversationId === "string" ? message.conversationId : undefined;
+  const messageText = [message.text, message.body, message.content]
+    .find((value): value is string => typeof value === "string") ?? "";
+  const text = messageText.trim();
+  const code = matchWhatsAppLoginCode(text);
+  if (!messageId) {
     try { return await forwardToApp(raw, signature); }
     catch (error) {
       console.error("Could not forward unrecognized Zernio webhook.", error);
@@ -316,6 +311,31 @@ Deno.serve(async (request) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) return new Response("webhook server configuration missing", { status: 503 });
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  let phone = normalizeSouthAfricanWhatsAppNumber(
+    typeof sender.phoneNumber === "string" ? sender.phoneNumber : typeof sender.id === "string" ? sender.id : "",
+  );
+  if (!phone && conversationId) {
+    const { data: contacts, error: contactError } = await admin.from("wa_contacts")
+      .select("phone_e164")
+      .eq("conversation_id", conversationId)
+      .limit(2);
+    if (contactError) {
+      console.error("Could not resolve a WhatsApp sender from its conversation.", contactError);
+      return new Response("webhook processing failed", { status: 500 });
+    }
+    const phoneMatches = [...new Set((contacts ?? [])
+      .map((contact) => normalizeSouthAfricanWhatsAppNumber(contact.phone_e164))
+      .filter((value): value is string => Boolean(value)))];
+    if (phoneMatches.length === 1) phone = phoneMatches[0] ?? null;
+    else if (phoneMatches.length > 1) console.error("Zernio conversation maps to multiple WhatsApp phone numbers.");
+  }
+  if (!phone) {
+    try { return await forwardToApp(raw, signature); }
+    catch (error) {
+      console.error("Could not forward WhatsApp message without a phone-number identity.", error);
+      return new Response("webhook forwarding failed", { status: 502 });
+    }
+  }
   const { data: priorEvent, error: priorError } = await admin.from("whatsapp_login_events")
     .select("provider_message_id").eq("provider_message_id", messageId).maybeSingle();
   if (priorError) {
@@ -324,11 +344,10 @@ Deno.serve(async (request) => {
   }
   if (priorEvent) return new Response("ok", { status: 200 });
 
-  const conversationId = typeof message.conversationId === "string" ? message.conversationId : undefined;
   try {
     let handled = false;
-    if (code) {
-      handled = await handleLoginCode(admin, phone, code, { messageId, conversationId });
+    if (code || /^login\b/i.test(text)) {
+      handled = await handleLoginCode(admin, phone, code ?? "", { messageId, conversationId });
     } else {
       const { data: pending, error } = await admin.from("pending_logins")
         .select("id").eq("phone_e164", phone).eq("status", "verified").gt("expires_at", new Date().toISOString())
