@@ -13,6 +13,8 @@ type Order = {
   status: string;
   is_livestock_order?: boolean;
   total_cents: number;
+  payment_option: string;
+  payment_status: string;
   delivery_fee_cents: number;
   ready_eta: string | null;
   pickupPin?: string | null;
@@ -236,9 +238,46 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
     }
   }
 
+  async function confirmPayment(outcome: "paid" | "partially_paid" | "not_collected") {
+      const method = window.prompt("Payment method received: cash or card");
+      if (outcome !== "not_collected" && method !== "cash" && method !== "card") return;
+      const amountText = outcome === "not_collected" ? "0" : window.prompt(`Amount received (total ${money(order.total_cents)})`);
+      const amountReceived = Math.round(Number(amountText) * 100);
+      if (outcome !== "not_collected" && (!Number.isFinite(amountReceived) || amountReceived <= 0)) return;
+      const changeGiven = method === "cash" ? Math.round(Number(window.prompt("Change given (R), or 0") ?? 0) * 100) : 0;
+      const note = window.prompt(outcome === "not_collected" ? "Reason payment was not collected" : outcome === "partially_paid" ? "Reason for the short payment" : "Payment note (optional)")?.trim() ?? "";
+      if ((outcome === "not_collected" || outcome === "partially_paid") && note.length < 3) return;
+      setBusy(true);
+      setError("");
+      try {
+        const response = await fetch(`/api/orders/${order.id}/payment`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            outcome,
+            method: method === "cash" || method === "card" ? method : undefined,
+            amountReceived,
+            changeGiven,
+            note: note || undefined,
+            receiptReference: method === "card" ? window.prompt("Terminal receipt/reference (optional)")?.trim() || undefined : undefined,
+          }),
+        });
+        const body = await response.json() as { error?: string };
+        if (!response.ok) throw new Error(body.error ?? "Could not confirm payment.");
+        await reload();
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Could not confirm payment.");
+      } finally {
+        setBusy(false);
+    }
+  }
+
   return <article className="driver-card driver-job driver-job-active">
     <div className="driver-job-head"><div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>Order #{order.number}</small></div><span className="driver-chip driver-chip-green">{order.status.replaceAll("_", " ")}</span></div>
     <div className="driver-facts"><span className="driver-chip">Your delivery earning · {money(order.delivery_fee_cents)}</span></div>
+    {["cash_delivery", "card_delivery"].includes(order.payment_option) && <div className="driver-notice">
+      <strong>Payment at delivery:</strong> {order.payment_status === "paid" ? "Confirmed paid" : `${money(order.total_cents)} still to collect`}
+    </div>}
     <div className="driver-steps" aria-label={`Delivery progress: ${currentStep + 1} of 4`}>
       {steps.map((step, index) => <i key={step} className={index <= currentStep ? "done" : ""} />)}
     </div>
@@ -275,7 +314,11 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
     {order.status === "preparing" && <p className="driver-sub driver-preparing">The vendor is preparing the order. The pickup code appears when it is ready.</p>}
     {order.status === "ready" && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("picked_up")}>{busy ? "Updating…" : "Picked up"}</button>}
     {order.status === "picked_up" && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("on_the_way")}>{busy ? "Updating…" : "On my way"}</button>}
-    {order.status === "out_for_delivery" && <button type="button" className="driver-button driver-action-button" onClick={() => setKeypadOpen(true)}>Delivered · enter customer code</button>}
+    {order.status === "out_for_delivery" && ["cash_delivery", "card_delivery"].includes(order.payment_option) && order.payment_status !== "paid" && <div className="driver-actions">
+      <button type="button" className="driver-button driver-button-green" disabled={busy} onClick={() => void confirmPayment("paid")}>Confirm payment</button>
+      <button type="button" className="driver-button" disabled={busy} onClick={() => void confirmPayment("not_collected")}>Payment not collected</button>
+    </div>}
+    {order.status === "out_for_delivery" && (order.payment_status === "paid" || !["cash_delivery", "card_delivery"].includes(order.payment_option)) && <button type="button" className="driver-button driver-action-button" onClick={() => setKeypadOpen(true)}>Delivered · enter customer code</button>}
     <Link className="driver-order-help" href={`/driver/help/new?orderId=${order.id}`}>Report a problem</Link>
     {error && <p role="alert" className="driver-notice driver-notice-error">{error}</p>}
     {keypadOpen && <div className="driver-overlay" role="dialog" aria-modal="true" aria-labelledby={`delivery-code-title-${order.id}`}>

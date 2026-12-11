@@ -3,6 +3,10 @@ export type CheckoutInput = {
   reference: string;
   amountCents: number;
   paymentMethod: "card" | "eft";
+  paymentOption?: "apple_pay" | "google_pay" | "card" | "saved_card" | "pay_online";
+  savedAuthorizationCode?: string;
+  saveCard?: boolean;
+  cardNickname?: string;
   customer: { name: string; phone: string; email?: string };
   metadata?: Record<string, string | number | boolean>;
   returnUrl: string;
@@ -21,13 +25,23 @@ export type PaymentEvent = {
   authorizationCode?: string;
   authorizationReusable?: boolean;
   customerCode?: string;
+  authorization?: {
+    brand?: string;
+    last4?: string;
+    expMonth?: string;
+    expYear?: string;
+    bank?: string;
+    signature?: string;
+  };
 };
 
 export interface PaymentProvider {
   name: string;
   createCheckout(input: CheckoutInput): Promise<{ redirectUrl: string; providerRef?: string }>;
+  chargeAuthorization?(input: CheckoutInput): Promise<{ redirectUrl?: string; providerRef?: string }>;
   parseWebhook(raw: string, headers: Headers): Promise<PaymentEvent | null>;
   refund(input: { providerRef: string; amountCents: number; reason: string }): Promise<{ refundRef: string }>;
+  deactivateAuthorization?(authorizationCode: string): Promise<void>;
   listBanks?(): Promise<{ name: string; code: string }[]>;
   createTransferRecipient?(input: { name: string; accountNumber: string; bankCode: string }): Promise<{ recipientCode: string }>;
   transfer?(input: { reference: string; amountCents: number; recipientCode: string; reason: string }): Promise<{ providerRef: string }>;

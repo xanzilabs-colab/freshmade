@@ -20,6 +20,9 @@ type Order = {
   status: string;
   fulfilment: string;
   total_cents: number;
+  payment_method: string;
+  payment_option: string;
+  payment_status: string;
   subtotal_cents: number;
   discount_cents: number;
   delivery_fee_cents: number;
@@ -163,7 +166,20 @@ export function OrderDetail({ id }: { id: string }) {
     "Your driver is heading to you.",
     "Your order has been delivered.",
   ];
-  const paymentLabel = data.group?.payment_method === "eft" ? "Instant EFT" : data.group?.payment_method === "cash" ? "Cash at the shop" : data.group?.payment_method ?? "Card";
+  const manual = ["cash_delivery", "card_delivery", "cash_collection", "card_collection"].includes(order.payment_option);
+  const paymentLabel = order.payment_option === "cash_delivery"
+    ? "Cash on delivery"
+    : order.payment_option === "card_delivery"
+      ? "Card on delivery"
+      : order.payment_option === "cash_collection"
+        ? "Cash in store"
+        : order.payment_option === "card_collection"
+          ? "Card in store"
+          : order.payment_method === "eft"
+            ? "Instant EFT"
+            : order.payment_method === "cash"
+              ? "Cash"
+              : "Card";
   const subtotal = order.subtotal_cents;
   const serviceFee = data.group?.service_fee_cents ?? 0;
   const total = subtotal - order.discount_cents + order.delivery_fee_cents + serviceFee;
@@ -209,7 +225,7 @@ export function OrderDetail({ id }: { id: string }) {
         <dl className="cm-order-details">
           {order.fulfilment === "delivery" && <><div><dt>Delivery address</dt><dd>{order.delivery_landmark || "Address saved with this order"}</dd></div>{order.delivery_note && <div><dt>Note for the driver</dt><dd>{order.delivery_note}</dd></div>}</>}
           <div><dt>Fulfilment</dt><dd>{order.fulfilment === "collection" ? "Collection" : "Delivery"}</dd></div>
-          <div><dt>Payment</dt><dd>{paymentLabel} · {data.group?.payment_status ?? "pending"}</dd></div>
+          <div><dt>Payment</dt><dd>{paymentLabel} · {manual ? order.payment_status.replaceAll("_", " ") : data.group?.payment_status ?? "pending"}</dd></div>
           <div><dt>Order number</dt><dd>#{order.number}</dd></div>
         </dl>
       </section>

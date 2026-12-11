@@ -4,6 +4,7 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { getPayments, paymentAccountingProvider } from "@/lib/payments";
 import { dispatchOutbox, processNewVendorOrder } from "@/lib/notify";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { saveReusableCard } from "@/lib/payments/saved-cards";
 
 const Reference = z.string().uuid();
 
@@ -20,9 +21,72 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const reference = Reference.parse(url.searchParams.get("reference"));
     const admin = supabaseAdmin();
-    const { data: group, error: groupError } = await admin.from("checkout_groups")
-      .select("id,total_cents,payment_status").eq("id", reference).eq("customer_id", user.id).maybeSingle();
+    const [{ data: group, error: groupError }, { data: transaction, error: transactionError }] = await Promise.all([
+      admin.from("checkout_groups")
+        .select("id,total_cents,payment_status").eq("id", reference).eq("customer_id", user.id).maybeSingle(),
+      admin.from("payment_transactions")
+        .select("id,customer_id,payment_type,status,amount_cents,save_card,card_nickname")
+        .eq("reference", reference).eq("customer_id", user.id).maybeSingle(),
+    ]);
     if (groupError) throw groupError;
+    if (transactionError) throw transactionError;
+    if (transaction?.payment_type === "verification") {
+      if (transaction.status === "refunded") return Response.redirect(new URL("/account/payments?payment=card-added", request.url));
+      const provider = getPayments();
+      if (!provider.verifyTransaction) throw new HttpError(503, "This payment provider cannot verify card setup.");
+      const event = await provider.verifyTransaction(reference);
+      if (event.reference !== reference || event.status !== "paid" || event.amountCents !== transaction.amount_cents) {
+        throw new HttpError(409, "We could not verify this card setup.");
+      }
+      if (transaction.save_card) {
+        await saveReusableCard({
+          customerId: transaction.customer_id,
+          transactionId: transaction.id,
+          nickname: transaction.card_nickname ?? undefined,
+          event,
+          providerMode: process.env.PAYSTACK_MODE === "live" ? "live" : "test",
+          markPaid: false,
+        });
+      }
+      if (transaction.status === "pending") {
+        const { data: claimed, error: claimError } = await admin.from("payment_transactions")
+          .update({ status: "processing_refund" })
+          .eq("id", transaction.id).eq("status", "pending").select("id").maybeSingle();
+        if (claimError) throw claimError;
+        if (!claimed) {
+          const { data: current, error: currentError } = await admin.from("payment_transactions")
+            .select("status").eq("id", transaction.id).maybeSingle();
+          if (currentError) throw currentError;
+          if (current?.status === "refunded") return Response.redirect(new URL("/account/payments?payment=card-added", request.url));
+          if (current?.status !== "processing_refund") throw new HttpError(409, "This card setup is still being processed.");
+        }
+      }
+      const { data: existingRefund, error: refundReadError } = await admin.from("refunds")
+        .select("id").eq("payment_transaction_id", transaction.id).maybeSingle();
+      if (refundReadError) throw refundReadError;
+      if (!existingRefund) {
+        const refund = await provider.refund({
+          providerRef: event.providerRef ?? event.reference,
+          amountCents: transaction.amount_cents,
+          reason: "Card verification charge",
+        });
+        const { error: refundError } = await admin.from("refunds").insert({
+          payment_transaction_id: transaction.id,
+          amount_cents: transaction.amount_cents,
+          reason: "Card verification charge",
+          status: "processing",
+          provider_ref: refund.refundRef,
+          initiated_by: transaction.customer_id,
+          method: "paystack",
+        });
+        if (refundError) throw refundError;
+      }
+      const { error: transactionError } = await admin.from("payment_transactions")
+        .update({ status: "refunded", provider_reference: event.providerRef ?? event.reference, refund_requested_at: new Date().toISOString() })
+        .eq("id", transaction.id);
+      if (transactionError) throw transactionError;
+      return Response.redirect(new URL("/account/payments?payment=card-added", request.url));
+    }
     if (!group) throw new HttpError(404, "This checkout could not be found.");
     if (group.payment_status === "paid") return ordersRedirect(request, `paid=${group.id}`);
     if (group.payment_status === "refunded") return ordersRedirect(request, "payment=refunded");

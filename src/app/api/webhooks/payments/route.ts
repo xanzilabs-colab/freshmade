@@ -3,6 +3,7 @@ import { toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { dispatchOutbox, processNewVendorOrder } from "@/lib/notify";
 import { encryptBankAccount } from "@/lib/crypto";
+import { saveReusableCard } from "@/lib/payments/saved-cards";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -14,14 +15,20 @@ export async function POST(request: Request) {
     const event = await provider.parseWebhook(raw, request.headers);
     if (!event) return new Response("invalid payment webhook", { status: 400 });
     const admin = supabaseAdmin();
-    const [{ data: group, error: groupError }, { data: campaign, error: campaignError }, { data: subscription, error: subscriptionError }] = await Promise.all([
+    const [{ data: group, error: groupError }, { data: campaign, error: campaignError }, { data: subscription, error: subscriptionError }, { data: transaction, error: transactionError }, { data: refund, error: refundError }] = await Promise.all([
       admin.from("checkout_groups").select("id,total_cents,payment_status").eq("id", event.reference).maybeSingle(),
       admin.from("vendor_campaigns").select("id,amount_cents,status,duration_hours").eq("payment_reference", event.reference).maybeSingle(),
       admin.from("vendor_subscriptions").select("id,vendor_id,interval,amount_cents,status,provider_mode").eq("payment_reference", event.reference).maybeSingle(),
+      admin.from("payment_transactions").select("id,customer_id,payment_type,status,amount_cents,save_card,card_nickname,payment_method_id")
+        .eq("reference", event.reference).maybeSingle(),
+      event.providerRef ? admin.from("refunds").select("id,status").eq("provider_ref", event.providerRef).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
     ]);
     if (groupError) throw groupError;
     if (campaignError) throw campaignError;
     if (subscriptionError) throw subscriptionError;
+    if (transactionError) throw transactionError;
+    if (refundError) throw refundError;
     const { error: insertError } = await admin.from("payment_events").insert({
       provider: provider.name,
       provider_event_id: event.eventId,
@@ -37,14 +44,71 @@ export async function POST(request: Request) {
       if (priorEvent?.processed_at) return new Response("duplicate", { status: 200 });
     } else if (insertError) throw insertError;
 
-    if (!group && !campaign && !subscription) return new Response("unknown payment reference", { status: 200 });
+    if (!group && !campaign && !subscription && !transaction && !refund) return new Response("unknown payment reference", { status: 200 });
+    if (refund) {
+      const { error: refundUpdateError } = await admin.from("refunds")
+        .update({
+          status: event.status === "refunded" ? "processed" : "failed",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", refund.id);
+      if (refundUpdateError) throw refundUpdateError;
+    }
     const expectedAmount = group?.total_cents ?? campaign?.amount_cents ?? subscription?.amount_cents;
-    if (event.amountCents !== expectedAmount || (event.currency && event.currency !== "ZAR")) {
+    if (!refund && (event.amountCents !== expectedAmount || (event.currency && event.currency !== "ZAR"))) {
       console.error("Paystack payment amount mismatch; manual review required.", {
         eventId: event.eventId, reference: event.reference, expected: expectedAmount,
         received: event.amountCents, currency: event.currency,
       });
       return new Response("amount mismatch; manual review required", { status: 200 });
+    }
+
+    if (transaction && event.status === "paid") {
+      if (!["paid", "refunded"].includes(transaction.status)) {
+        if (transaction.save_card) {
+          await saveReusableCard({
+            customerId: transaction.customer_id,
+            transactionId: transaction.id,
+            nickname: transaction.card_nickname ?? undefined,
+            event,
+            providerMode: process.env.PAYSTACK_MODE === "live" ? "live" : "test",
+            markPaid: transaction.payment_type !== "verification",
+          });
+        }
+        if (transaction.payment_type === "verification") {
+          if (transaction.status === "pending") {
+            const { data: claimed, error: claimError } = await admin.from("payment_transactions")
+              .update({ status: "processing_refund" })
+              .eq("id", transaction.id).eq("status", "pending").select("id").maybeSingle();
+            if (claimError) throw claimError;
+            if (!claimed) return new Response("verification refund already claimed", { status: 200 });
+          }
+          const refund = await provider.refund({
+            providerRef: event.providerRef ?? event.reference,
+            amountCents: transaction.amount_cents,
+            reason: "Card verification charge",
+          });
+          const { error: refundError } = await admin.from("refunds").insert({
+            payment_transaction_id: transaction.id,
+            amount_cents: transaction.amount_cents,
+            reason: "Card verification charge",
+            status: "processing",
+            provider_ref: refund.refundRef,
+            initiated_by: transaction.customer_id,
+            method: "paystack",
+          });
+          if (refundError) throw refundError;
+          const { error: refundedError } = await admin.from("payment_transactions")
+            .update({ status: "refunded", refund_requested_at: new Date().toISOString() })
+            .eq("id", transaction.id);
+          if (refundedError) throw refundedError;
+        } else {
+          const { error: transactionPaidError } = await admin.from("payment_transactions")
+            .update({ status: "paid", provider_reference: event.providerRef ?? event.reference })
+            .eq("id", transaction.id).eq("status", "pending");
+          if (transactionPaidError) throw transactionPaidError;
+        }
+      }
     }
 
     if (group && event.status === "paid") {

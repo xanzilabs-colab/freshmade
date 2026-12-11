@@ -10,6 +10,8 @@ import { ensureCustomerSession } from "@/lib/customer-session";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
 type MinimumOrderViolation = { vendorId: string; businessName: string; subtotalCents: number; minimumOrderCents: number; shortfallCents: number };
+type PaymentOption = "apple_pay" | "google_pay" | "card" | "saved_card" | "pay_online" | "cash_delivery" | "card_delivery" | "cash_collection" | "card_collection";
+type SavedCard = { id: string; brand: string | null; last4: string; exp_month: string | null; exp_year: string | null; bank: string | null; nickname: string; is_default: boolean };
 
 const svgProps = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
 const Icon = {
@@ -50,7 +52,11 @@ export function CheckoutForm() {
   const [fulfilment, setFulfilment] = useState<"delivery" | "collection">("delivery");
   const [fulfilmentOptions, setFulfilmentOptions] = useState<{ delivery: boolean; collection: boolean } | null>(null);
   const [fulfilmentOptionsError, setFulfilmentOptionsError] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"card" | "eft" | "cash">("card");
+  const [paymentOption, setPaymentOption] = useState<PaymentOption>("card");
+  const [savedCards, setSavedCards] = useState<SavedCard[]>([]);
+  const [savedPaymentMethodId, setSavedPaymentMethodId] = useState("");
+  const [saveCard, setSaveCard] = useState(false);
+  const [cardNickname, setCardNickname] = useState("");
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -67,7 +73,16 @@ export function CheckoutForm() {
   const [cashAllowed, setCashAllowed] = useState(false);
   const [accountStatus, setAccountStatus] = useState<"checking" | "guest" | "saved" | "error">("checking");
   const [accountError, setAccountError] = useState("");
-  const paymentOptions: ("card" | "eft" | "cash")[] = fulfilment === "collection" ? ["card", "eft", "cash"] : ["card", "eft"];
+  const walletOption: "apple_pay" | "google_pay" = typeof navigator !== "undefined" && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && /Safari/.test(navigator.userAgent)
+    ? "apple_pay"
+    : "google_pay";
+  const paymentOptions: PaymentOption[] = [
+    walletOption,
+    "card",
+    "pay_online",
+    fulfilment === "delivery" ? "cash_delivery" : "cash_collection",
+    fulfilment === "delivery" ? "card_delivery" : "card_collection",
+  ];
   const subtotalCents = cart.lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0);
   const itemCount = cart.lines.reduce((sum, line) => sum + line.qty, 0);
   const vendorName = cart.lines[0]?.vendorName ?? "the shop";
@@ -118,6 +133,22 @@ export function CheckoutForm() {
       setAccountError(reason instanceof Error ? reason.message : "Could not verify your customer account.");
       setAccountStatus("error");
     });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void ensureCustomerSession()
+      .then(() => fetch("/api/account/payments", { cache: "no-store" }))
+      .then(async (response) => {
+        const result = await response.json() as { paymentMethods?: SavedCard[]; error?: string };
+        if (!response.ok) throw new Error(result.error ?? "Could not load saved cards.");
+        if (!active) return;
+        const cards = result.paymentMethods ?? [];
+        setSavedCards(cards);
+        setSavedPaymentMethodId(cards.find((card) => card.is_default)?.id ?? cards[0]?.id ?? "");
+      })
+      .catch(() => undefined);
     return () => { active = false; };
   }, []);
 
@@ -193,7 +224,7 @@ export function CheckoutForm() {
   }, [cart.lines, contactPhone, fulfilment, fulfilmentOptions, fulfilmentOptionsError, location, subtotalCents]);
 
   useEffect(() => {
-    if (fulfilment !== "collection" || !contactPhone.trim() || !cart.lines.length) {
+    if (!contactPhone.trim() || !cart.lines.length) {
       setCashAllowed(false);
       return;
     }
@@ -213,8 +244,8 @@ export function CheckoutForm() {
   }, [cart.lines, contactPhone, fulfilment]);
 
   useEffect(() => {
-    if (!cashAllowed && paymentMethod === "cash") setPaymentMethod("card");
-  }, [cashAllowed, paymentMethod]);
+    if (!cashAllowed && ["cash_delivery", "cash_collection"].includes(paymentOption)) setPaymentOption("card");
+  }, [cashAllowed, paymentOption]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -255,7 +286,19 @@ export function CheckoutForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           lines: cart.lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })),
-          fulfilment, paymentMethod, contactName, contactPhone, ...(paymentMethod !== "cash" && email ? { email } : {}), landmark, note: orderNote, consent, ...coords,
+          fulfilment,
+          paymentMethod: paymentOption === "pay_online" ? "eft" : paymentOption.includes("cash") ? "cash" : "card",
+          paymentOption,
+          ...(paymentOption === "saved_card" ? { savedPaymentMethodId } : {}),
+          saveCard: paymentOption === "card" && saveCard,
+          cardNickname: paymentOption === "card" ? cardNickname : undefined,
+          contactName,
+          contactPhone,
+          ...(paymentOption !== "cash_delivery" && paymentOption !== "cash_collection" && email ? { email } : {}),
+          landmark,
+          note: orderNote,
+          consent,
+          ...coords,
           ref: typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("ref") : null,
         }),
       });
@@ -292,9 +335,10 @@ export function CheckoutForm() {
     </>}
   </section>;
 
-  const blocked = busy || !consent || !quote || quote.minimumOrderViolations.length > 0 || Boolean(quoteError);
+  const blocked = busy || !consent || !quote || quote.minimumOrderViolations.length > 0 || Boolean(quoteError)
+    || (paymentOption === "saved_card" && !savedPaymentMethodId);
   const total = quote ? zar(quote.totalCents) : null;
-  const online = paymentMethod !== "cash";
+  const online = !paymentOption.includes("cash") && !paymentOption.includes("card_delivery") && !paymentOption.includes("card_collection");
   const modeIndex = fulfilment === "collection" ? 1 : 0;
 
   return (
@@ -315,7 +359,15 @@ export function CheckoutForm() {
                   aria-checked={fulfilment === value}
                   disabled={unavailable || busy}
                   className={fulfilment === value ? "is-on" : ""}
-                  onClick={() => { setFulfilment(value); if (value === "delivery" && paymentMethod === "cash") setPaymentMethod("card"); }}
+                  onClick={() => {
+                    setFulfilment(value);
+                    if (paymentOption === "cash_delivery" || paymentOption === "card_delivery") {
+                      setPaymentOption(value === "delivery" ? "card" : "cash_collection");
+                    }
+                    if (paymentOption === "cash_collection" || paymentOption === "card_collection") {
+                      setPaymentOption(value === "delivery" ? "card" : "card_collection");
+                    }
+                  }}
                 >
                   {value === "delivery" ? Icon.bike : Icon.bag}
                  <span><b>{value === "delivery" ? "Delivery" : "Collection"}</b><small>{fulfilmentOptions && unavailable ? "Not available" : value === "delivery" ? (quote?.deliveryFeeCents ? zar(quote.deliveryFeeCents) : "To your door") : "No delivery fee"}</small></span>
@@ -380,24 +432,65 @@ export function CheckoutForm() {
   </div>
 </section>}
 
-          {/* Payment: ONE card, rows split by horizontal lines */}
+          {/* Payment */}
           <section className="cm-co-sec">
             <h2>Payment</h2>
             <div className="cm-pay-card" role="radiogroup" aria-label="Payment method">
               {paymentOptions.map((value) => {
-                const disabled = value === "cash" && !cashAllowed;
-                const title = value === "eft" ? "Instant EFT" : value === "cash" ? "Cash at the vendor" : "Credit or debit card";
-                const description = value === "cash"
-                  ? cashAllowed ? "Pay in person when you collect your order." : "Available after two completed orders and WhatsApp verification."
-                  : value === "eft" ? "Pay securely from your bank account." : "Pay securely with your card.";
-                return <button type="button" key={value} role="radio" aria-checked={paymentMethod === value} disabled={disabled} onClick={() => setPaymentMethod(value)} className={`cm-pay-row ${paymentMethod === value ? "is-selected" : ""}`}>
-                  <span className="cm-pay-icon">{value === "eft" ? Icon.bank : value === "cash" ? Icon.cash : Icon.card}</span>
+                const disabled = value.startsWith("cash_") && !cashAllowed;
+                const title = value === "apple_pay"
+                  ? "Apple Pay"
+                  : value === "google_pay"
+                    ? "Google Pay"
+                    : value === "pay_online"
+                      ? "Pay online"
+                      : value === "cash_delivery"
+                        ? "Cash on delivery"
+                        : value === "card_delivery"
+                          ? "Card on delivery"
+                          : value === "cash_collection"
+                            ? "Cash in store"
+                            : value === "card_collection"
+                              ? "Card in store"
+                              : "Credit or debit card";
+                const description = value === "apple_pay" || value === "google_pay"
+                  ? "Fastest checkout with the wallet on this device."
+                  : value === "pay_online"
+                    ? "Opens Paystack to show all available payment options."
+                    : value === "cash_delivery"
+                      ? "Pay the driver in cash when it arrives."
+                      : value === "card_delivery"
+                        ? "The driver brings a card machine."
+                        : value === "cash_collection"
+                          ? "Pay at the counter when you collect."
+                          : value === "card_collection"
+                            ? "Tap or insert your card at the counter."
+                            : savedCards.length
+                              ? "Choose a saved card or add a new one."
+                              : "Enter card details securely through Paystack.";
+                const selected = value === "card" ? paymentOption === "card" || paymentOption === "saved_card" : paymentOption === value;
+                return <button type="button" key={value} role="radio" aria-checked={selected} disabled={disabled} onClick={() => setPaymentOption(value)} className={`cm-pay-row ${selected ? "is-selected" : ""}`}>
+                  <span className="cm-pay-icon">{value === "pay_online" ? Icon.bank : value.includes("cash") ? Icon.cash : Icon.card}</span>
                   <span className="cm-pay-copy"><strong>{title}</strong><small>{description}</small></span>
                   <i className="cm-pay-radio" aria-hidden />
                 </button>;
               })}
             </div>
-            <p className="cm-co-secure">{Icon.lock}Card and EFT payments continue through secure checkout.</p>
+            {(paymentOption === "card" || paymentOption === "saved_card") && <div className="cm-pay-panel">
+              {savedCards.length > 0 && <div className="cm-saved-cards">
+                {savedCards.map((card) => <button type="button" key={card.id} className={`cm-saved-card ${paymentOption === "saved_card" && savedPaymentMethodId === card.id ? "is-selected" : ""}`} onClick={() => { setSavedPaymentMethodId(card.id); setPaymentOption("saved_card"); }}>
+                  <span><b>{card.nickname} ·••• {card.last4}</b><small>{card.brand ?? "Card"}{card.exp_month && card.exp_year ? ` · Exp ${card.exp_month}/${card.exp_year}` : ""}</small></span>
+                  <i className="cm-pay-radio" aria-hidden />
+                </button>)}
+                <button type="button" className="cm-pay-new-card" onClick={() => setPaymentOption("card")}>Use a new card</button>
+              </div>}
+              <label className="cm-form-field">Card nickname (optional)<input className="cm-input" maxLength={40} value={cardNickname} onChange={(event) => setCardNickname(event.target.value)} placeholder="e.g. My FNB card" /></label>
+              <label className="cm-pay-save"><input type="checkbox" checked={saveCard} onChange={(event) => setSaveCard(event.target.checked)} /><span>Save this card for next time. Paystack securely stores the reusable authorization.</span></label>
+              <p className="cm-co-secure">{Icon.lock}You will enter card details on Paystack. FreshMade never stores your PAN or CVV.</p>
+            </div>}
+            {paymentOption === "card_delivery" || paymentOption === "card_collection"
+              ? <p className="cm-co-secure">{Icon.lock}The order stays unpaid until the vendor or driver confirms payment received.</p>
+              : <p className="cm-co-secure">{Icon.lock}Online payments are verified by Paystack before the order is accepted.</p>}
           </section>
         </div>
 

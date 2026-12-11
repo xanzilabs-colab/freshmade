@@ -12,7 +12,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const admin = supabaseAdmin();
     const { data: order, error } = await admin.from("orders")
-      .select("id,number,status,fulfilment,total_cents,subtotal_cents,discount_cents,delivery_fee_cents,created_at,ready_eta,ready_at,driver_id,cancel_reason,vendor_id,group_id,vendors(business_name,slug),order_items(product_id,name_snapshot,quantity,unit_price_cents,line_total_cents,options_snapshot)")
+      .select("id,number,status,fulfilment,total_cents,subtotal_cents,discount_cents,delivery_fee_cents,payment_method,payment_option,payment_status,amount_received,created_at,ready_eta,ready_at,driver_id,cancel_reason,vendor_id,group_id,vendors(business_name,slug),order_items(product_id,name_snapshot,quantity,unit_price_cents,line_total_cents,options_snapshot)")
       .eq("id", id).eq("customer_id", user.id).maybeSingle();
     if (error) throw error;
     if (!order) throw new HttpError(404, "This order is not linked to the account currently signed in.");

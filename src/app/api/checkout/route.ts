@@ -17,6 +17,13 @@ import { vendorOrderLoad } from "@/lib/vendor-order-load";
 import { dispatchOutbox, processNewVendorOrder } from "@/lib/notify";
 import { getMinimumOrderViolations } from "@/lib/minimum-order";
 import { zar } from "@/lib/money";
+import { decryptBankAccount } from "@/lib/crypto";
+import { paymentOptionMatchesFulfilment, paymentOptionRoute, type PaymentOption } from "@/lib/payments/options";
+
+const PaymentOptionSchema = z.enum([
+  "apple_pay", "google_pay", "card", "saved_card", "pay_online",
+  "cash_delivery", "card_delivery", "cash_collection", "card_collection",
+]);
 
 const Body = z.object({
   lines: z.array(z.object({
@@ -26,6 +33,10 @@ const Body = z.object({
   })).min(1).max(40),
   fulfilment: z.enum(["delivery", "collection"]),
   paymentMethod: z.enum(["card", "eft", "cash"]),
+  paymentOption: PaymentOptionSchema.default("card"),
+  savedPaymentMethodId: z.string().uuid().optional(),
+  saveCard: z.boolean().default(false),
+  cardNickname: z.string().trim().max(40).optional(),
   contactName: z.string().trim().min(2).max(60),
   contactPhone: z.string().min(5).max(30),
   email: z.string().trim().email().max(254).optional(),
@@ -48,7 +59,16 @@ export async function POST(request: Request) {
     const body = Body.parse(await request.json());
     const phone = normalizePhone(body.contactPhone);
     if (!phone) throw new HttpError(400, "Enter a valid South African phone number.");
-    if (body.paymentMethod === "cash" && body.fulfilment !== "collection") throw new HttpError(400, "Cash is available for collection only.");
+    const paymentRoute = paymentOptionRoute(body.paymentOption as PaymentOption);
+    const manualPayment = paymentRoute.manual;
+    const onlinePayment = paymentRoute.online;
+    const actualPaymentMethod = paymentRoute.paymentMethod;
+    if (!paymentOptionMatchesFulfilment(body.paymentOption as PaymentOption, body.fulfilment)) {
+      throw new HttpError(400, "Choose a payment option that matches your fulfilment method.");
+    }
+    if (body.paymentOption === "saved_card" && !body.savedPaymentMethodId) {
+      throw new HttpError(400, "Choose a saved card.");
+    }
     if (body.fulfilment === "delivery" && (body.lat === undefined || body.lng === undefined || !body.landmark)) throw new HttpError(400, "Add your delivery location and a gate or landmark.");
 
     const admin = supabaseAdmin();
@@ -195,20 +215,20 @@ export async function POST(request: Request) {
     }
     const itemsSubtotal = priceList.reduce((total, line) => total + line.unitPrice * line.qty - line.discount, 0);
 
-    if (body.paymentMethod === "cash") {
+    if (actualPaymentMethod === "cash") {
       if (itemsSubtotal > Number(settings.max_cash_order_cents)) throw new HttpError(400, "Cash orders are above the collection limit.");
       const { data: eligible, error } = await admin.rpc("cash_eligible", { p_user: user.id, p_phone: phone });
       if (error) throw error;
       if (!eligible) throw new HttpError(403, "Cash unlocks after two completed orders and WhatsApp verification.", "cash_locked");
     }
     const customerEmail = body.email ?? user.email;
-    if (body.paymentMethod !== "cash" && !customerEmail) throw new HttpError(400, "Enter an email address for your online payment.");
-    if (body.paymentMethod !== "cash") assertPaymentProviderReady({ demoOrder: isDemoOrder });
+    if (onlinePayment && !customerEmail) throw new HttpError(400, "Enter an email address for your online payment.");
+    if (onlinePayment) assertPaymentProviderReady({ demoOrder: isDemoOrder });
 
     const { data: result, error: checkoutError } = await admin.rpc("place_checkout", {
       p_customer: user.id,
       p_fulfilment: body.fulfilment,
-      p_payment: body.paymentMethod,
+      p_payment: actualPaymentMethod,
       p_contact_name: body.contactName,
       p_contact_phone: phone,
       p_lat: body.lat ?? 0,
@@ -263,7 +283,28 @@ export async function POST(request: Request) {
       if (error) throw error;
     }
 
-    if (body.paymentMethod === "cash") {
+    if (manualPayment) {
+      const { error: optionError } = await admin.from("checkout_groups")
+        .update({ payment_option: body.paymentOption, payment_status: "unpaid" })
+        .eq("id", result.group_id);
+      if (optionError) throw optionError;
+      const { data: orders, error: ordersError } = await admin.from("orders")
+        .select("id").eq("group_id", result.group_id);
+      if (ordersError) throw ordersError;
+      const { error: orderError } = await admin.from("orders")
+        .update({ status: "awaiting_vendor", awaiting_since: new Date().toISOString() })
+        .eq("group_id", result.group_id).eq("status", "pending_payment");
+      if (orderError) throw orderError;
+      const { error: eventError } = await admin.from("order_events").insert(
+        (orders ?? []).map((order) => ({
+          order_id: order.id,
+          actor_role: "system",
+          from_status: "pending_payment",
+          to_status: "awaiting_vendor",
+          note: "manual payment selected; awaiting collection",
+        })),
+      );
+      if (eventError) throw eventError;
       for (const id of result.order_ids as string[]) await processNewVendorOrder(id);
       await dispatchOutbox(5, { channel: "whatsapp", vendorOrdersOnly: true });
       return Response.json({ groupId: result.group_id, orderIds: result.order_ids, publicCode: result.code });
@@ -276,19 +317,57 @@ export async function POST(request: Request) {
       .select("total_cents").eq("id", result.group_id).single();
     if (groupError) throw groupError;
     const provider = getPayments();
-    let payment: Awaited<ReturnType<typeof provider.createCheckout>>;
+    const { data: transaction, error: transactionError } = await admin.from("payment_transactions").insert({
+      reference: result.group_id,
+      customer_id: user.id,
+      group_id: result.group_id,
+      payment_type: "order",
+      amount_cents: group.total_cents,
+      provider: "paystack",
+      channel: body.paymentOption,
+      save_card: body.saveCard,
+      card_nickname: body.cardNickname ?? null,
+    }).select("id").single();
+    if (transactionError) throw transactionError;
+    let savedAuthorizationCode: string | undefined;
+    if (body.paymentOption === "saved_card") {
+      const { data: savedMethod, error: savedMethodError } = await admin.from("payment_methods")
+        .select("id,authorization_code_enc")
+        .eq("id", body.savedPaymentMethodId!).eq("customer_id", user.id).maybeSingle();
+      if (savedMethodError) throw savedMethodError;
+      if (!savedMethod) throw new HttpError(404, "Saved card not found.");
+      savedAuthorizationCode = decryptBankAccount(savedMethod.authorization_code_enc);
+      const { error: transactionMethodError } = await admin.from("payment_transactions")
+        .update({ payment_method_id: savedMethod.id }).eq("id", transaction.id);
+      if (transactionMethodError) throw transactionMethodError;
+    }
+    let payment: { redirectUrl?: string; providerRef?: string };
     try {
-      payment = await provider.createCheckout({
+      const checkoutInput = {
         groupId: result.group_id,
         reference: result.group_id,
         amountCents: group.total_cents,
-        paymentMethod: body.paymentMethod,
+        paymentMethod: actualPaymentMethod as "card" | "eft",
+        paymentOption: body.paymentOption as "apple_pay" | "google_pay" | "card" | "saved_card" | "pay_online",
+        savedAuthorizationCode,
+        saveCard: body.saveCard,
+        cardNickname: body.cardNickname,
         customer: { name: body.contactName, phone, email: customerEmail! },
+        metadata: {
+          transaction_id: transaction.id,
+          transaction_type: "order",
+          customer_id: user.id,
+          save_card: body.saveCard,
+        },
         returnUrl: `${appUrl}/api/payments/return?reference=${result.group_id}`,
         cancelUrl: `${appUrl}/cart`,
         notifyUrl: `${appUrl}/api/webhooks/payments`,
-      });
+      };
+      payment = body.paymentOption === "saved_card"
+        ? await provider.chargeAuthorization!(checkoutInput)
+        : await provider.createCheckout(checkoutInput);
     } catch (paymentError) {
+      await admin.from("payment_transactions").update({ status: "failed" }).eq("id", transaction.id);
       const { error: failureError } = await admin.rpc("fail_group_payment", {
         p_group: result.group_id,
         p_provider: paymentAccountingProvider(provider.name),
@@ -299,9 +378,17 @@ export async function POST(request: Request) {
     }
     if (payment.providerRef) {
       const { error: referenceError } = await admin.from("checkout_groups")
-        .update({ provider: paymentAccountingProvider(provider.name), provider_reference: payment.providerRef }).eq("id", result.group_id);
+        .update({
+          payment_option: body.paymentOption,
+          provider: paymentAccountingProvider(provider.name),
+          provider_reference: payment.providerRef,
+        }).eq("id", result.group_id);
       if (referenceError) throw referenceError;
     }
+    const { error: transactionUpdateError } = await admin.from("payment_transactions")
+      .update({ provider_reference: payment.providerRef ?? result.group_id, status: "pending" })
+      .eq("id", transaction.id);
+    if (transactionUpdateError) throw transactionUpdateError;
     return Response.json({
       groupId: result.group_id,
       orderIds: result.order_ids,

@@ -161,7 +161,7 @@ export async function POST(request: Request) {
     const discountCents = priced.reduce((sum, line) => sum + line.discount, 0);
     const serviceFeeCents = input.fulfilment === "delivery" ? Number(settings.service_fee_cents) : Number(settings.service_fee_cents);
     let cashAllowed = false;
-    if (input.fulfilment === "collection" && input.phone) {
+    if (input.phone) {
       const phone = normalizePhone(input.phone);
       if (phone) {
         const { data, error: cashError } = await admin.rpc("cash_eligible", { p_user: user.id, p_phone: phone });

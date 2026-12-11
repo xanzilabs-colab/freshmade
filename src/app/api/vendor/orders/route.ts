@@ -16,7 +16,7 @@ export async function GET() {
   try {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
-    const selection = "id,number,status,fulfilment,total_cents,created_at,delivered_at,ready_eta,ready_at,prep_minutes,is_immediate,checkout_groups(contact_name,payment_method,payment_status),order_items(name_snapshot,quantity,line_total_cents,options_snapshot)";
+    const selection = "id,number,status,fulfilment,total_cents,payment_method,payment_option,payment_status,amount_received,created_at,delivered_at,ready_eta,ready_at,prep_minutes,is_immediate,checkout_groups(contact_name,payment_method,payment_status),order_items(name_snapshot,quantity,line_total_cents,options_snapshot)";
     const { start, end } = southAfricanDayBounds();
     const [{ data: recentOrders, error: recentError }, { data: inTransitOrders, error: inTransitError }, { data: completedToday, error: completedError }] = await Promise.all([
       admin.from("orders").select(selection).eq("vendor_id", vendor.id).order("created_at", { ascending: false }).limit(100),

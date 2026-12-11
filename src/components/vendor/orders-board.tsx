@@ -9,7 +9,7 @@ import { isSameSouthAfricanDay } from "@/lib/south-africa-date";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 
 type CheckoutGroup = { contact_name: string; payment_method: string; payment_status: string };
-export type VendorDemoOrder = { id: string; number: number; status: string; fulfilment: string; total_cents: number; created_at: string; delivered_at?: string | null; ready_eta: string | null; ready_at: string | null; prep_minutes: number; is_immediate: boolean; handoverPin?: string | null; checkout_groups?: CheckoutGroup | CheckoutGroup[] | null; order_items: { name_snapshot: string; quantity: number; line_total_cents: number; options_snapshot?: OptionSnapshot[] | null }[] };
+export type VendorDemoOrder = { id: string; number: number; status: string; fulfilment: string; total_cents: number; payment_method?: string; payment_option?: string; payment_status?: string; amount_received?: number; created_at: string; delivered_at?: string | null; ready_eta: string | null; ready_at: string | null; prep_minutes: number; is_immediate: boolean; handoverPin?: string | null; checkout_groups?: CheckoutGroup | CheckoutGroup[] | null; order_items: { name_snapshot: string; quantity: number; line_total_cents: number; options_snapshot?: OptionSnapshot[] | null }[] };
 
 const tabs = [
   ["new", "New", ["awaiting_vendor"]],
@@ -64,6 +64,48 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { re
     }
   }
 
+  async function confirmPayment(orderId: string, outcome: "paid" | "partially_paid" | "not_collected") {
+      if (readOnly || busyOrders[orderId]) return;
+      const method = window.prompt("Payment method received: cash or card");
+      if (outcome !== "not_collected" && (method !== "cash" && method !== "card")) return;
+      const amountText = outcome === "not_collected" ? "0" : window.prompt("Amount received (R)");
+      const amountReceived = Math.round(Number(amountText) * 100);
+      if (outcome !== "not_collected" && (!Number.isFinite(amountReceived) || amountReceived <= 0)) return;
+      const changeGiven = method === "cash" && outcome !== "not_collected"
+        ? Math.round(Number(window.prompt("Change given (R), or 0") ?? 0) * 100)
+        : 0;
+      const note = window.prompt(outcome === "not_collected" ? "Reason payment was not collected" : outcome === "partially_paid" ? "Reason for the short payment" : "Payment note (optional)")?.trim() ?? "";
+      if ((outcome === "not_collected" || outcome === "partially_paid") && note.length < 3) return;
+      const receiptReference = method === "card" ? window.prompt("Terminal receipt/reference (optional)")?.trim() || undefined : undefined;
+      setBusyOrders((current) => ({ ...current, [orderId]: "payment" }));
+      setError("");
+      try {
+        const response = await fetch(`/api/orders/${orderId}/payment`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            outcome,
+            method: method === "cash" || method === "card" ? method : undefined,
+            amountReceived,
+            changeGiven,
+            note: note || undefined,
+            receiptReference,
+          }),
+        });
+        const body = await response.json() as { error?: string };
+        if (!response.ok) throw new Error(body.error ?? "Could not confirm payment.");
+        await reload();
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Could not confirm payment.");
+      } finally {
+        setBusyOrders((current) => {
+          const next = { ...current };
+          delete next[orderId];
+          return next;
+        });
+    }
+  }
+
   const inTab = (key: string) => {
     const statuses = tabs.find((candidate) => candidate[0] === key)![2] as readonly string[];
     const filtered = orders.filter((order) => statuses.includes(order.status));
@@ -81,11 +123,11 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { re
     {!loading && !list.length && <div className="vendor-empty"><h3>{EMPTY[tab][0]}</h3><p>{EMPTY[tab][1]}</p></div>}
     {list.map((order) => {
       const g = Array.isArray(order.checkout_groups) ? order.checkout_groups[0] : order.checkout_groups;
-      const cash = g?.payment_method === "cash";
+      const manual = ["cash_delivery", "card_delivery", "cash_collection", "card_collection"].includes(order.payment_option ?? "");
       return <article key={order.id} className={`oc ${order.status}`}>
         <div className="oc-h"><span className="oc-id">Order #{order.number}</span><span className="oc-st">{LABEL[order.status] ?? order.status}</span></div>
         <div className="oc-sub">{g?.contact_name} · {ago(order.created_at)}</div>
-        <div className="oc-meta"><span>{order.fulfilment === "delivery" ? "Delivery" : "Collection"}</span>{cash ? <span className="due">{order.fulfilment === "delivery" ? "Cash on delivery" : "Pay at collection"}</span> : <span className="ok">{g?.payment_status === "paid" ? "Paid online" : g?.payment_status}</span>}</div>
+        <div className="oc-meta"><span>{order.fulfilment === "delivery" ? "Delivery" : "Collection"}</span>{manual ? <span className={order.payment_status === "paid" ? "ok" : "due"}>{order.payment_status === "paid" ? "Paid at handoff" : order.payment_status?.replaceAll("_", " ")}</span> : <span className="ok">{g?.payment_status === "paid" ? "Paid online" : g?.payment_status}</span>}</div>
         <div className="oc-items">{order.order_items.map((item, i) => { const options = optionSummary(item.options_snapshot ?? []); return <div key={`${item.name_snapshot}-${i}`}><span className="q">{item.quantity}</span><span>{item.name_snapshot}{options && <small className="oc-item-options">{options}</small>}</span></div>; })}</div>
         <div className="oc-foot"><span>Total</span><b>{zar(order.total_cents)}</b></div>
         {!readOnly && <Link className="vendor-order-help" href={`/vendor/help/new?orderId=${order.id}`}>Report a problem</Link>}
@@ -97,6 +139,10 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { re
           </div>}
           {order.status === "preparing" && <div className="acts one"><button className="btn btn-primary" aria-busy={busyOrders[order.id] === "ready"} disabled={Boolean(busyOrders[order.id])} onClick={() => void act(order.id, "ready")}>{busyOrders[order.id] ? "Updating…" : "Mark as ready"}</button></div>}
           {order.status === "ready" && order.fulfilment === "collection" && <div className="acts one">
+            {manual && order.payment_status !== "paid" && <>
+              <button className="btn green" disabled={Boolean(busyOrders[order.id])} onClick={() => void confirmPayment(order.id, "paid")}>Confirm payment</button>
+              <button className="btn btn-secondary" style={{ marginTop: 10 }} disabled={Boolean(busyOrders[order.id])} onClick={() => void confirmPayment(order.id, "not_collected")}>Payment not collected</button>
+            </>}
             <button className="btn green" aria-busy={busyOrders[order.id] === "collected"} disabled={Boolean(busyOrders[order.id])} onClick={() => { const pin = window.prompt("Optional: enter the customer's code."); if (pin !== null) void act(order.id, "collected", pin.trim() || undefined); }}>{busyOrders[order.id] === "collected" ? "Confirming handover…" : "Handed to customer"}</button>
             {order.ready_at && Date.now() - new Date(order.ready_at).getTime() >= 45 * 60_000 && <button className="btn btn-secondary" style={{ marginTop: 10 }} aria-busy={busyOrders[order.id] === "no_show"} disabled={Boolean(busyOrders[order.id])} onClick={() => { if (window.confirm("Mark as not collected? You will still be paid if the customer paid online.")) void act(order.id, "no_show"); }}>{busyOrders[order.id] === "no_show" ? "Updating…" : "No-show"}</button>}
           </div>}

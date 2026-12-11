@@ -14,9 +14,30 @@ type PaystackTransaction = {
   domain?: string;
   metadata?: Record<string, unknown> | string | null;
   customer?: { customer_code?: string; email?: string };
-  authorization?: { authorization_code?: string; reusable?: boolean };
+  authorization?: {
+    authorization_code?: string;
+    reusable?: boolean;
+    brand?: string;
+    last4?: string;
+    exp_month?: string;
+    exp_year?: string;
+    bank?: string;
+    signature?: string;
+  };
 };
 type PaystackWebhook = { event: string; data: PaystackTransaction };
+type PaystackRefundWebhook = {
+  event: string;
+  data: {
+    id: number;
+    status: string;
+    amount: number;
+    currency?: string;
+    reference?: string;
+    transaction_reference?: string;
+    transaction?: { reference?: string };
+  };
+};
 
 function mode(): "test" | "live" {
   const configured = process.env.PAYSTACK_MODE;
@@ -72,6 +93,14 @@ function toPaymentEvent(transaction: PaystackTransaction, eventId = String(trans
     authorizationCode: transaction.authorization?.authorization_code,
     authorizationReusable: transaction.authorization?.reusable,
     customerCode: transaction.customer?.customer_code,
+    authorization: transaction.authorization ? {
+      brand: transaction.authorization.brand,
+      last4: transaction.authorization.last4,
+      expMonth: transaction.authorization.exp_month,
+      expYear: transaction.authorization.exp_year,
+      bank: transaction.authorization.bank,
+      signature: transaction.authorization.signature,
+    } : undefined,
   };
 }
 
@@ -86,6 +115,15 @@ export const paystackProvider: PaymentProvider = {
   name: "paystack",
   async createCheckout(input: CheckoutInput) {
     if (!input.customer.email) throw new HttpError(400, "Enter an email address for your Paystack payment.");
+    const channels = input.paymentOption === "apple_pay"
+      ? ["apple_pay", "card"]
+      : input.paymentOption === "google_pay"
+        ? ["google_pay", "card"]
+        : input.paymentOption === "pay_online"
+          ? undefined
+          : input.paymentMethod === "card"
+            ? ["card"]
+            : ["bank", "bank_transfer", "eft"];
     const data = await request<{ authorization_url: string; reference: string }>("/transaction/initialize", {
       method: "POST",
       body: JSON.stringify({
@@ -95,11 +133,35 @@ export const paystackProvider: PaymentProvider = {
         reference: input.reference,
         callback_url: input.returnUrl,
         metadata: encodeMetadata(input.metadata),
-        channels: input.paymentMethod === "card" ? ["card"] : ["bank", "bank_transfer", "eft"],
+        ...(channels ? { channels } : {}),
       }),
     });
     if (!data.authorization_url || data.reference !== input.reference) throw new HttpError(502, "Paystack did not return a valid checkout session.");
     return { redirectUrl: data.authorization_url, providerRef: data.reference };
+  },
+  async chargeAuthorization(input) {
+    if (!input.savedAuthorizationCode || !input.customer.email) {
+      throw new HttpError(400, "This saved card is not available for payment.");
+    }
+    const data = await request<{ authorization_url?: string; status?: string; reference?: string }>(
+      "/transaction/charge_authorization",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          authorization_code: input.savedAuthorizationCode,
+          email: input.customer.email,
+          amount: input.amountCents,
+          currency: "ZAR",
+          reference: input.reference,
+          metadata: encodeMetadata(input.metadata),
+        }),
+      },
+    );
+    if (data.reference !== input.reference) throw new HttpError(502, "Paystack returned a mismatched saved-card reference.");
+    if (data.status === "pending" && data.authorization_url) {
+      return { redirectUrl: data.authorization_url, providerRef: data.reference };
+    }
+    return { providerRef: data.reference };
   },
   async verifyTransaction(reference) {
     return verifyTransaction(reference);
@@ -109,23 +171,45 @@ export const paystackProvider: PaymentProvider = {
     const expected = createHmac("sha512", secretKey()).update(raw).digest("hex");
     if (signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
 
-    let payload: PaystackWebhook;
+    let payload: PaystackWebhook | PaystackRefundWebhook;
     try {
       payload = JSON.parse(raw) as PaystackWebhook;
     } catch {
       return null;
     }
-    if (!payload?.data || !payload.event || typeof payload.data.reference !== "string") return null;
+    if (!payload?.data || !payload.event) return null;
+    if (payload.event === "refund.processed" || payload.event === "refund.failed") {
+      const refund = payload as PaystackRefundWebhook;
+      const reference = refund.data.transaction?.reference ?? refund.data.transaction_reference ?? refund.data.reference;
+      if (!reference) return null;
+      return {
+        eventId: `${refund.event}:${refund.data.id}`,
+        reference,
+        status: refund.event === "refund.processed" ? "refunded" : "failed",
+        amountCents: refund.data.amount,
+        providerRef: String(refund.data.id),
+        currency: refund.data.currency,
+      };
+    }
+    if (typeof (payload as PaystackWebhook).data.reference !== "string") return null;
     if (payload.event === "charge.success") {
-      const verified = await verifyTransaction(payload.data.reference);
+      const charge = payload as PaystackWebhook;
+      const verified = await verifyTransaction(charge.data.reference);
       if (verified.status !== "paid") return null;
-      if (payload.data.amount !== verified.amountCents || payload.data.currency !== verified.currency) return null;
-      return { ...verified, eventId: `${payload.event}:${payload.data.id}` };
+      if (charge.data.amount !== verified.amountCents || charge.data.currency !== verified.currency) return null;
+      return { ...verified, eventId: `${charge.event}:${charge.data.id}` };
     }
     if (payload.event === "charge.failed") {
-      return { ...toPaymentEvent({ ...payload.data, status: "failed" }), eventId: `${payload.event}:${payload.data.id}` };
+      const charge = payload as PaystackWebhook;
+      return { ...toPaymentEvent({ ...charge.data, status: "failed" }), eventId: `${charge.event}:${charge.data.id}` };
     }
     return null;
+  },
+  async deactivateAuthorization(authorizationCode) {
+    await request<Record<string, never>>("/authorization/deactivate", {
+      method: "POST",
+      body: JSON.stringify({ authorization_code: authorizationCode }),
+    });
   },
   async refund(input) {
     const data = await request<{ id: number; status: string }>("/refund", {

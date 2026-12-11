@@ -51,6 +51,12 @@ export async function transitionOrder(input: { orderId: string; to: OrderStatus;
   }
   if (input.to === "picked_up" && current.fulfilment !== "delivery") throw new HttpError(409, "This is not a delivery order.");
   if (input.to === "collected" && current.fulfilment !== "collection") throw new HttpError(409, "This is not a collection order.");
+  if (["delivered", "collected"].includes(input.to) && current.payment_status !== "paid") {
+    const { data: paymentNotCollected, error: paymentCheckError } = await admin.from("payment_confirmations")
+      .select("id").eq("order_id", current.id).eq("outcome", "not_collected").maybeSingle();
+    if (paymentCheckError) throw paymentCheckError;
+    if (!paymentNotCollected) throw new HttpError(409, "Confirm payment received or payment not collected before completing this order.");
+  }
   if (input.to === "delivered" && input.actor.role === "driver") {
     if (!input.pin) throw new HttpError(400, "Enter the customer's delivery code.");
     await verifyCustomerPin(current.id, input.pin);
