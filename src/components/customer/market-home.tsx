@@ -118,7 +118,7 @@ function CategoryRail({
           <MarketCategoryIllustration name={item.name} />{item.name}
         </button>
         : <button key={item.slug} type="button" className={`cm-category-card ${active ? "is-active" : ""}`} aria-pressed={active} onClick={() => onSelect(item.name)}>
-          <span className="cm-category-puddle" style={{ backgroundImage: categoryPuddle(index, active) }}><MarketCategoryIllustration name={item.name} /></span>
+        <span className="cm-category-puddle" style={{ backgroundImage: categoryPuddle(index, active) }}><MarketCategoryIllustration name={item.name} className="cm-category-image" /></span>
           <span>{item.name}</span>
         </button>;
     })}

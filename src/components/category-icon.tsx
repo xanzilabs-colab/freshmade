@@ -1,3 +1,5 @@
+import Image from "next/image";
+
 type CategoryIconProps = {
   name?: string | null;
   className?: string;
@@ -23,6 +25,25 @@ function marketIconKind(name: string | null | undefined) {
 }
 
 export function MarketCategoryIllustration({ name, className }: CategoryIconProps) {
+  const category = name?.toLowerCase() ?? "";
+  const image = category === "kotas"
+    ? "/assets/categories/Kotas.webp"
+    : category === "desserts"
+      ? "/assets/categories/Desserts.webp"
+      : category === "garden"
+        ? "/assets/categories/Garden.webp"
+        : category === "shisanyama"
+          ? "/assets/categories/Shisanyama.webp"
+          : category === "burgers"
+            ? "/assets/categories/Burgers.webp"
+            : category === "plates"
+              ? "/assets/categories/Plates.webp"
+              : category === "baked"
+                ? "/assets/categories/Baked.webp"
+                : null;
+  if (image) {
+    return <Image className={className} src={image} alt="" width={64} height={64} unoptimized />;
+  }
   const kind = marketIconKind(name);
   return <svg className={className} viewBox="0 0 64 64" fill="none" stroke="#4a2f1d" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {kind === "kotas" && <>
