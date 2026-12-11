@@ -1,14 +1,15 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { AD_TEMPLATES, adCampaignPrice, type AdPlacement, type AdTemplateType } from "@/lib/ad-templates";
+import { PromotionsManager } from "./promotions-manager";
 
 type Campaign = {
   id: string;
   placement: AdPlacement;
   template_type: AdTemplateType;
   duration_code: "24h" | "48h" | "72h" | "7d";
+  duration_hours: number;
   price: number;
   headline: string | null;
   subtext: string | null;
@@ -22,78 +23,137 @@ type Campaign = {
   expires_at: string | null;
 };
 
-type MenuItem = { id: string; name: string; product_images?: { url: string }[] };
-
-const placements: { value: AdPlacement; label: string }[] = [
-  { value: "hero_carousel", label: "Top Hero Carousel" },
-  { value: "mid_banner", label: "Mid-Page Banner" },
-  { value: "thin_strip", label: "Thin Hook Strip" },
-  { value: "sponsored_listing", label: "Sponsored Store/Category Pin" },
-];
-const placementDescriptions: Record<AdPlacement, string> = {
-  hero_carousel: "Large customer-home banner",
-  mid_banner: "Featured banner between shop rows",
-  thin_strip: "Compact urgency message",
-  sponsored_listing: "Pinned store card in search and categories",
-};
-const durations = [
-  { value: "24h" as const, label: "24 Hours" },
-  { value: "48h" as const, label: "48 Hours" },
-  { value: "72h" as const, label: "72 Hours" },
-  { value: "7d" as const, label: "7 Days" },
-];
-
-function countdown(value: string | null) {
-  if (!value) return "";
-  const minutes = Math.max(0, Math.ceil((Date.parse(value) - Date.now()) / 60_000));
-  return `Ends in ${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-}
-
-function AdPreview({ placement, template, headline, subtext, cta, imageUrl, accent }: {
+type MenuItem = { id: string; name: string };
+type View = "home" | "wizard" | "done";
+type Tab = "campaigns" | "promotions";
+type PaymentMethod = "earnings_balance" | "paystack" | "manual_eft_cash";
+type Draft = {
   placement: AdPlacement;
-  template: AdTemplateType;
+  templateType: AdTemplateType;
+  templateId: string;
   headline: string;
   subtext: string;
-  cta: string;
+  ctaLabel: string;
+  accentColor: string;
   imageUrl: string;
-  accent: string;
-}) {
-  if (placement === "sponsored_listing") return <article className="ad-preview ad-preview--store">
-    <div className="ad-preview-store-image">Your store</div>
-    <div><span className="ad-preview-sponsored">Sponsored</span><h3>FreshMade Local Shop</h3><p>Open menu · Fast local delivery</p></div>
-  </article>;
-  if (template === "single_hook") return <article className="ad-preview ad-preview--strip" style={{ background: accent }}>
-    {imageUrl && <Image src={imageUrl} alt="" width={48} height={48} unoptimized />}
-    <strong>{headline || "Your promo hook"}</strong><span>{cta || "View Deal"} →</span>
-  </article>;
-  if (template === "two_liner") return <article className="ad-preview ad-preview--split" style={{ background: accent }}>
-    <div><h3>{headline || "Your headline"}</h3><p>{subtext || "Your offer details"}</p><span>{cta || "Claim Deal"}</span></div>
-    {imageUrl && <Image src={imageUrl} alt="" width={96} height={96} unoptimized />}
-  </article>;
-  return <article className="ad-preview ad-preview--hero" style={{ background: accent }}>
-    {imageUrl && <Image src={imageUrl} alt="" fill sizes="320px" unoptimized />}
-    <div><h3>{headline || "Your headline"}</h3><p>{subtext || "Your offer details"}</p><span>{cta || "Order Now"}</span></div>
-  </article>;
+  targetType: "store" | "menu_item";
+  targetItemId: string;
+  categorySlug: string;
+  durationCode: "24h" | "48h" | "72h" | "7d";
+  paymentMethod: PaymentMethod;
+};
+
+const placements: { value: AdPlacement; label: string; description: string; baseRate: number }[] = [
+  { value: "hero_carousel", label: "Top hero carousel", description: "Large banner at the top of the customer home screen", baseRate: 90 },
+  { value: "mid_banner", label: "Mid-page banner", description: "Featured banner between shop rows", baseRate: 60 },
+  { value: "thin_strip", label: "Thin hook strip", description: "Compact message for urgent offers", baseRate: 35 },
+  { value: "sponsored_listing", label: "Sponsored store pin", description: "Pinned store card in search and categories", baseRate: 45 },
+];
+
+const durations = [
+  { value: "24h" as const, label: "24 hours", saving: "" },
+  { value: "48h" as const, label: "48 hours", saving: "Save R20" },
+  { value: "72h" as const, label: "72 hours", saving: "Save R45" },
+  { value: "7d" as const, label: "7 days", saving: "Save R180" },
+] as const;
+
+const steps = ["Placement", "Design", "Creative", "Destination", "Duration", "Review and pay"];
+
+function blankDraft(): Draft {
+  return {
+    placement: "hero_carousel",
+    templateType: "full_hero",
+    templateId: "",
+    headline: "",
+    subtext: "",
+    ctaLabel: "Order now",
+    accentColor: "#E63946",
+    imageUrl: "",
+    targetType: "store",
+    targetItemId: "",
+    categorySlug: "",
+    durationCode: "24h",
+    paymentMethod: "paystack",
+  };
+}
+
+function statusLabel(status: string) {
+  if (status === "pending_payment") return "Payment pending";
+  if (status === "pending_review") return "In review · starts after approval";
+  if (status === "active") return "Live";
+  if (status === "expired") return "Expired";
+  if (status === "rejected") return "Rejected";
+  return status.replaceAll("_", " ");
+}
+
+function statusClass(status: string) {
+  if (status === "active") return "is-live";
+  if (status === "pending_review") return "is-review";
+  return "is-pending";
+}
+
+function AdPreview({ draft }: { draft: Draft }) {
+  const placement = draft.placement;
+  const template = draft.templateType;
+  const headline = draft.headline || "Your headline";
+  const subtext = draft.subtext || "Your offer details";
+  const background = draft.imageUrl ? `url("${draft.imageUrl}")` : "none";
+
+  let ad: React.ReactNode;
+  if (placement === "sponsored_listing") {
+    ad = <div className="ad-wizard-pin" style={{ "--ad-color": draft.accentColor } as React.CSSProperties}>
+      <div className="ad-wizard-pin-image" style={{ backgroundImage: background }} />
+      <div><b>{headline}</b><span>{subtext}</span></div>
+      <i>Ad</i>
+    </div>;
+  } else if (template === "single_hook") {
+    ad = <div className="ad-wizard-card ad-wizard-card--strip" style={{ backgroundColor: draft.accentColor, backgroundImage: background }}>
+      <b>{headline}</b><u>{draft.ctaLabel}</u>
+    </div>;
+  } else if (template === "two_liner") {
+    ad = <div className="ad-wizard-card ad-wizard-card--banner" style={{ backgroundColor: draft.accentColor, backgroundImage: background }}>
+      <b>{headline}</b><span>{subtext}</span>
+    </div>;
+  } else {
+    ad = <div className="ad-wizard-card ad-wizard-card--hero" style={{ backgroundColor: draft.accentColor, backgroundImage: background }}>
+      <b>{headline}</b><span>{subtext}</span><u>{draft.ctaLabel}</u>
+    </div>;
+  }
+
+  return <div className="ad-wizard-preview">
+    <small>How customers will see it</small>
+    <div className="ad-wizard-phone">
+      <div className="ad-wizard-phone-head"><b>FreshMade</b><span>Lebowakgomo</span></div>
+      <div className="ad-wizard-search">Search local food</div>
+      {placement === "hero_carousel" && <div className="ad-wizard-label">Sponsored</div>}
+      {placement === "mid_banner" && <><div className="ad-wizard-skeleton" /><div className="ad-wizard-skeleton" /></>}
+      {placement === "thin_strip" && ad}
+      {placement === "hero_carousel" && ad}
+      {placement === "mid_banner" && <div className="ad-wizard-mid">{ad}</div>}
+      {placement === "sponsored_listing" && <><div className="ad-wizard-label">Sponsored</div>{ad}</>}
+      {placement !== "thin_strip" && <><div className="ad-wizard-skeleton" /><div className="ad-wizard-skeleton" /></>}
+    </div>
+  </div>;
+}
+
+function PlacementIcon({ placement }: { placement: AdPlacement }) {
+  return <span className={`ad-wizard-placement-icon ad-wizard-placement-icon--${placement}`} aria-hidden>
+    <i /><i /><i />
+  </span>;
 }
 
 export function AdCampaignBuilder() {
+  const [view, setView] = useState<View>("home");
+  const [tab, setTab] = useState<Tab>("campaigns");
+  const [step, setStep] = useState(0);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [items, setItems] = useState<MenuItem[]>([]);
   const [available, setAvailable] = useState(0);
-  const [placement, setPlacement] = useState<AdPlacement>("hero_carousel");
-  const [template, setTemplate] = useState<AdTemplateType>("full_hero");
-  const [duration, setDuration] = useState<"24h" | "48h" | "72h" | "7d">("24h");
-  const [headline, setHeadline] = useState("");
-  const [subtext, setSubtext] = useState("");
-  const [cta, setCta] = useState("Order Now");
-  const [accent, setAccent] = useState("#E63946");
-  const [imageUrl, setImageUrl] = useState("");
-  const [targetType, setTargetType] = useState<"store" | "menu_item">("store");
-  const [targetItemId, setTargetItemId] = useState("");
-  const [categorySlug, setCategorySlug] = useState("");
-  const [busy, setBusy] = useState("");
+  const [draft, setDraft] = useState<Draft>(blankDraft);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [imageError, setImageError] = useState("");
 
   async function load() {
     const [campaignResponse, menuResponse] = await Promise.all([
@@ -108,7 +168,9 @@ export function AdCampaignBuilder() {
     setItems(menuBody.products ?? []);
   }
 
-  useEffect(() => { void load().catch((reason) => setError(reason instanceof Error ? reason.message : "Could not load campaigns.")); }, []);
+  useEffect(() => {
+    void load().catch((reason) => setError(reason instanceof Error ? reason.message : "Could not load campaigns."));
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -133,72 +195,100 @@ export function AdCampaignBuilder() {
     })();
   }, []);
 
-  const templates = useMemo(() => AD_TEMPLATES.filter((item) => item.placement === placement), [placement]);
-  const price = adCampaignPrice(placement, duration);
-  const savings = placement === "hero_carousel"
-    ? { "24h": null, "48h": "R20 saved", "72h": "R45 saved", "7d": "R0 saved" }[duration]
-    : null;
+  const price = adCampaignPrice(draft.placement, draft.durationCode);
+  const templates = useMemo(() => AD_TEMPLATES.filter((template) => template.placement === draft.placement), [draft.placement]);
+  const selectedPlacement = placements.find((placement) => placement.value === draft.placement)!;
+  const selectedDuration = durations.find((duration) => duration.value === draft.durationCode)!;
+  const valid = step !== 2
+    ? step !== 3
+      ? true
+      : (draft.targetType === "store" || Boolean(draft.targetItemId))
+        && (draft.placement !== "sponsored_listing" || Boolean(draft.categorySlug.trim()))
+    : draft.headline.trim().length > 0;
+  const canSubmit = draft.paymentMethod !== "earnings_balance" || available >= price;
 
-  function selectPlacement(value: AdPlacement) {
-    setPlacement(value);
-    if (value === "sponsored_listing") {
-      setTemplate("store_card");
-      return;
-    }
-    const next = AD_TEMPLATES.find((item) => item.placement === value);
-    if (next) applyTemplate(next.id);
+  function updateDraft<K extends keyof Draft>(key: K, value: Draft[K]) {
+    setDraft((current) => ({ ...current, [key]: value }));
   }
 
-  function applyTemplate(id: string) {
-    const next = AD_TEMPLATES.find((item) => item.id === id);
-    if (!next) return;
-    setTemplate(next.templateType);
-    setHeadline(next.headline);
-    setSubtext(next.subtext);
-    setCta(next.ctaLabel);
-    setAccent(next.accentColor);
-    setImageUrl(next.imageUrl);
+  function startCampaign() {
+    setDraft(blankDraft());
+    setStep(0);
+    setError("");
+    setImageError("");
+    setView("wizard");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function selectPlacement(placement: AdPlacement) {
+    const templateType: AdTemplateType = placement === "hero_carousel"
+      ? "full_hero"
+      : placement === "mid_banner"
+        ? "two_liner"
+        : placement === "thin_strip"
+          ? "single_hook"
+          : "store_card";
+    setDraft((current) => ({ ...current, placement, templateType, templateId: "" }));
+  }
+
+  function selectTemplate(templateId: string) {
+    const template = AD_TEMPLATES.find((item) => item.id === templateId);
+    setDraft((current) => ({
+      ...current,
+      templateId,
+      templateType: template?.templateType ?? current.templateType,
+      headline: template?.headline ?? "",
+      subtext: template?.subtext ?? "",
+      ctaLabel: template?.ctaLabel ?? "Order now",
+      accentColor: template?.accentColor ?? current.accentColor,
+      imageUrl: template?.imageUrl ?? "",
+    }));
+    setStep(2);
   }
 
   async function uploadImage(file: File | undefined) {
     if (!file) return;
-    setBusy("upload");
-    setError("");
+    if (file.size > 5 * 1024 * 1024) {
+      setImageError("That file is over 5 MB. Choose a smaller photo.");
+      return;
+    }
+    setBusy(true);
+    setImageError("");
     try {
       const form = new FormData();
       form.set("image", file);
       const response = await fetch("/api/vendor/ad-campaigns/upload", { method: "POST", body: form });
       const body = await response.json() as { imageUrl?: string; error?: string };
       if (!response.ok || !body.imageUrl) throw new Error(body.error ?? "Could not upload image.");
-      setImageUrl(body.imageUrl);
+      updateDraft("imageUrl", body.imageUrl);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not upload image.");
+      setImageError(reason instanceof Error ? reason.message : "Could not upload image.");
     } finally {
-      setBusy("");
+      setBusy(false);
     }
   }
 
-  async function submit(paymentMethod: "earnings_balance" | "paystack" | "manual_eft_cash") {
-    setBusy(paymentMethod);
+  async function submit() {
+    if (!canSubmit) return;
+    setBusy(true);
     setError("");
-    setMessage("");
     try {
       const response = await fetch("/api/vendor/ad-campaigns", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          placement,
-          templateType: template,
-          durationCode: duration,
-          headline: placement === "sponsored_listing" ? undefined : headline,
-          subtext: placement === "sponsored_listing" ? undefined : subtext,
-          ctaLabel: cta,
-          imageUrl: placement === "sponsored_listing" ? undefined : imageUrl,
-          accentColor: accent,
-          targetType,
-          targetItemId: targetType === "menu_item" ? targetItemId : null,
-          categorySlug: placement === "sponsored_listing" ? categorySlug || null : null,
-          paymentMethod,
+          placement: draft.placement,
+          templateType: draft.templateType,
+          durationCode: draft.durationCode,
+          headline: draft.placement === "sponsored_listing" ? undefined : draft.headline,
+          subtext: draft.placement === "sponsored_listing" ? undefined : draft.subtext,
+          ctaLabel: draft.ctaLabel,
+          imageUrl: draft.placement === "sponsored_listing" ? undefined : draft.imageUrl,
+          accentColor: draft.accentColor,
+          targetType: draft.targetType,
+          targetItemId: draft.targetType === "menu_item" ? draft.targetItemId : null,
+          categorySlug: draft.placement === "sponsored_listing" ? draft.categorySlug || null : null,
+          paymentMethod: draft.paymentMethod,
         }),
       });
       const body = await response.json() as { redirectUrl?: string; error?: string };
@@ -207,86 +297,139 @@ export function AdCampaignBuilder() {
         window.location.assign(body.redirectUrl);
         return;
       }
-      setMessage(paymentMethod === "manual_eft_cash" ? "Campaign created. Contact admin to confirm payment." : "Campaign submitted for admin review.");
       await load();
+      setView("done");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not create campaign.");
     } finally {
-      setBusy("");
+      setBusy(false);
     }
   }
 
-  return <section className="ad-builder">
-    {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
-    {message && <p role="status" className="mb-4 rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]">{message}</p>}
-    <div className="ad-builder-grid">
-      <div className="ad-builder-form">
-        <section className="ad-builder-section">
-          <div className="ad-builder-step"><span>1</span><div><h2>Choose a placement</h2><p>Pick where your campaign appears in the customer app.</p></div></div>
-          <div className="ad-placement-grid">{placements.map((item) => <button key={item.value} type="button" className={`ad-placement-card ${placement === item.value ? "is-selected" : ""}`} onClick={() => selectPlacement(item.value)}>
-            <span className="ad-placement-icon" aria-hidden>{item.value === "hero_carousel" ? "◫" : item.value === "mid_banner" ? "▭" : item.value === "thin_strip" ? "━" : "◆"}</span>
-            <span><strong>{item.label}</strong><small>{placementDescriptions[item.value]}</small></span>
-            <i aria-hidden />
-          </button>)}</div>
-        </section>
+  function next() {
+    if (!valid) return;
+    if (step < 5) {
+      setStep((current) => current + 1);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    void submit();
+  }
 
-        {placement !== "sponsored_listing" && <section className="ad-builder-section">
-          <div className="ad-builder-step"><span>2</span><div><h2>Start with a design</h2><p>Choose a polished template, then make it yours.</p></div></div>
-          <div className="ad-template-grid">{templates.map((item) => <button key={item.id} type="button" className={`ad-template-card ${template === item.templateType ? "is-selected" : ""}`} onClick={() => applyTemplate(item.id)}>
-            <span className={`ad-template-thumb ad-template-thumb--${item.templateType}`} style={{ background: item.accentColor }}><i /><b>{item.templateType === "single_hook" ? "FLASH" : item.templateType === "two_liner" ? "SPECIAL" : "FEAST"}</b></span>
-            <span><strong>{item.name}</strong><small>{item.headline}</small></span>
-          </button>)}</div>
-        </section>}
+  function back() {
+    if (step > 0) {
+      setStep((current) => current - 1);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    setView("home");
+  }
 
-        {placement === "sponsored_listing" && <section className="ad-builder-section">
-          <div className="ad-builder-step"><span>2</span><div><h2>Choose a category</h2><p>Your live store card will be pinned in matching results.</p></div></div>
-          <label className="ad-field">Category slug<input className="field" value={categorySlug} onChange={(event) => setCategorySlug(event.target.value)} placeholder="e.g. kotas" /></label>
-        </section>}
+  function stepHeading(title: string, description: string) {
+    return <><div className="ad-wizard-step-label">Step {step + 1} of 6</div><h1>{title}</h1><p className="ad-wizard-subtitle">{description}</p></>;
+  }
 
-        {placement !== "sponsored_listing" && <section className="ad-builder-section">
-          <div className="ad-builder-step"><span>3</span><div><h2>Create your creative</h2><p>Keep it short, clear and easy to read on mobile.</p></div></div>
-          <div className="ad-field-grid">
-            <label className="ad-field ad-field--full">Headline<span>{headline.length}/{template === "full_hero" ? 30 : template === "two_liner" ? 28 : 45}</span><input className="field" maxLength={template === "full_hero" ? 30 : template === "two_liner" ? 28 : 45} value={headline} onChange={(event) => setHeadline(event.target.value)} /></label>
-            {template !== "single_hook" && <label className="ad-field ad-field--full">Subtext<span>{subtext.length}/{template === "full_hero" ? 50 : 65}</span><textarea className="field" maxLength={template === "full_hero" ? 50 : 65} value={subtext} onChange={(event) => setSubtext(event.target.value)} /></label>}
-            <label className="ad-field">CTA label<input className="field" maxLength={30} value={cta} onChange={(event) => setCta(event.target.value)} /></label>
-            <label className="ad-field ad-color-field">Accent color<span className="ad-color-control"><input type="color" value={accent} onChange={(event) => setAccent(event.target.value)} /><b>{accent.toUpperCase()}</b></span></label>
-            <label className="ad-upload ad-field--full">Campaign image<span>JPEG, PNG or WebP · max 5 MB</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadImage(event.target.files?.[0])} /><b>{busy === "upload" ? "Uploading…" : "Choose an image"}</b></label>
-          </div>
-        </section>}
-
-        <section className="ad-builder-section">
-          <div className="ad-builder-step"><span>4</span><div><h2>Choose a destination</h2><p>Send customers to your store or one exact menu item.</p></div></div>
-          <div className="ad-target-grid">{(["store", "menu_item"] as const).map((value) => <button key={value} type="button" className={`ad-target-card ${targetType === value ? "is-selected" : ""}`} onClick={() => setTargetType(value)}><strong>{value === "store" ? "Your store" : "A menu item"}</strong><small>{value === "store" ? "Open your full menu" : "Link to a specific dish"}</small></button>)}</div>
-          {targetType === "menu_item" && <label className="ad-field ad-field--full">Menu item<select className="field" value={targetItemId} onChange={(event) => setTargetItemId(event.target.value)}><option value="">Choose a menu item</option>{items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
-        </section>
-
-        <section className="ad-builder-section">
-          <div className="ad-builder-step"><span>5</span><div><h2>Choose duration</h2><p>Campaign time starts only after admin approval.</p></div></div>
-          <div className="ad-duration-grid">{durations.map((item) => <button key={item.value} type="button" className={`ad-duration-card ${duration === item.value ? "is-selected" : ""}`} onClick={() => setDuration(item.value)}><strong>{item.label}</strong><small>{item.value === "24h" ? "Standard" : item.value === "48h" ? "Save R20" : item.value === "72h" ? "Save R45" : "Save R180"}</small></button>)}</div>
-          <div className="ad-price-summary"><span>Total campaign price</span><strong>R{price.toFixed(2)}</strong>{savings && <small>{savings}</small>}</div>
-        </section>
+  function renderStep() {
+    if (step === 0) return <>
+      {stepHeading("Where should it appear?", "Pick where customers will see your campaign.")}
+      <div className="ad-wizard-options">{placements.map((placement) => <button key={placement.value} type="button" role="radio" aria-checked={draft.placement === placement.value} className="ad-wizard-option" onClick={() => selectPlacement(placement.value)}>
+        <PlacementIcon placement={placement.value} />
+        <span><b>{placement.label}</b><small>{placement.description}</small></span>
+        <span className="ad-wizard-option-price">from R{placement.baseRate}<small>per day</small></span>
+      </button>)}</div>
+    </>;
+    if (step === 1) return <>
+      {stepHeading("Choose a starting point", "Pick a template. You can change every word next.")}
+      <div className="ad-wizard-template-grid">{templates.map((template) => <button key={template.id} type="button" role="radio" aria-checked={draft.templateId === template.id} onClick={() => selectTemplate(template.id)}>
+        <span className="ad-wizard-template-preview" style={{ background: template.accentColor }}>{template.name}</span>
+        <b>{template.headline}</b>
+      </button>)}</div>
+      <button type="button" className="ad-wizard-secondary" onClick={() => {
+        setDraft((current) => ({ ...current, templateId: "", headline: "", subtext: "" }));
+        setStep(2);
+      }}>Start from scratch</button>
+    </>;
+    if (step === 2) return <>
+      {stepHeading("Write your ad", "Keep it short. Most people read it on a small screen.")}
+      <label className="ad-wizard-field"><span>Headline <small>{draft.headline.length}/{draft.templateType === "full_hero" ? 30 : draft.templateType === "two_liner" ? 28 : 45}</small></span><input className="ad-wizard-input" maxLength={draft.templateType === "full_hero" ? 30 : draft.templateType === "two_liner" ? 28 : 45} value={draft.headline} placeholder="Weekend Kota Feast" onChange={(event) => updateDraft("headline", event.target.value)} /></label>
+      {draft.templateType !== "single_hook" && <label className="ad-wizard-field"><span>Subtext <small>{draft.subtext.length}/{draft.templateType === "full_hero" ? 50 : 65}</small></span><input className="ad-wizard-input" maxLength={draft.templateType === "full_hero" ? 50 : 65} value={draft.subtext} placeholder="Feed the whole family for less" onChange={(event) => updateDraft("subtext", event.target.value)} /></label>}
+      <label className="ad-wizard-field"><span>Button text</span><select className="ad-wizard-input" value={draft.ctaLabel} onChange={(event) => updateDraft("ctaLabel", event.target.value)}><option>Order now</option><option>View menu</option><option>Get the deal</option></select></label>
+      <fieldset className="ad-wizard-field"><legend>Colour</legend><div className="ad-wizard-colors">{["#E63946", "#D9822B", "#4C7A2A", "#2E7D6B", "#3A4A8C", "#7A3E8E"].map((color) => <button key={color} type="button" aria-label={color} aria-checked={draft.accentColor === color} style={{ background: color }} onClick={() => updateDraft("accentColor", color)} />)}</div></fieldset>
+      <label className="ad-wizard-upload"><span className="ad-wizard-upload-image" style={{ backgroundImage: draft.imageUrl ? `url("${draft.imageUrl}")` : undefined }} /><span><b>{draft.imageUrl ? "Change photo" : "Add a photo"}</b><small>JPEG, PNG or WebP, up to 5 MB</small></span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadImage(event.target.files?.[0])} /></label>
+      {imageError && <p className="ad-wizard-error" role="alert">{imageError}</p>}
+    </>;
+    if (step === 3) return <>
+      {stepHeading("Where should it send people?", "Customers land here when they tap your ad.")}
+      <button type="button" role="radio" aria-checked={draft.targetType === "store"} className="ad-wizard-option" onClick={() => updateDraft("targetType", "store")}><span className="ad-wizard-radio" /><span><b>Your store</b><small>Opens your full menu</small></span></button>
+      <button type="button" role="radio" aria-checked={draft.targetType === "menu_item"} className="ad-wizard-option" onClick={() => updateDraft("targetType", "menu_item")}><span className="ad-wizard-radio" /><span><b>One menu item</b><small>Opens a specific dish</small></span></button>
+      {draft.targetType === "menu_item" && <label className="ad-wizard-field"><span>Menu item</span><select className="ad-wizard-input" value={draft.targetItemId} onChange={(event) => updateDraft("targetItemId", event.target.value)}><option value="">Choose a menu item</option>{items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+      {draft.placement === "sponsored_listing" && <label className="ad-wizard-field"><span>Category slug</span><input className="ad-wizard-input" value={draft.categorySlug} onChange={(event) => updateDraft("categorySlug", event.target.value)} placeholder="e.g. kotas" /></label>}
+    </>;
+    if (step === 4) return <>
+      {stepHeading("How long should it run?", "The clock starts when we approve your ad, not when you pay.")}
+      <div className="ad-wizard-options">{durations.map((duration) => <button key={duration.value} type="button" role="radio" aria-checked={draft.durationCode === duration.value} className="ad-wizard-option" onClick={() => updateDraft("durationCode", duration.value)}>
+        <span className="ad-wizard-radio" /><span><b>{duration.label}</b><small>{duration.saving || "Standard rate"}</small></span><strong>R{adCampaignPrice(draft.placement, duration.value).toFixed(2)}</strong>
+      </button>)}</div>
+    </>;
+    return <>
+      {stepHeading("Review and pay", "Check everything, then choose how to pay.")}
+      <div className="ad-wizard-summary">
+        <div><span>Placement</span><b>{selectedPlacement.label}<button type="button" onClick={() => setStep(0)}>Edit</button></b></div>
+        <div><span>Headline</span><b>{draft.headline || "No headline"}<button type="button" onClick={() => setStep(2)}>Edit</button></b></div>
+        <div><span>Opens</span><b>{draft.targetType === "store" ? "Your store" : items.find((item) => item.id === draft.targetItemId)?.name ?? "Choose a menu item"}<button type="button" onClick={() => setStep(3)}>Edit</button></b></div>
+        <div><span>Duration</span><b>{selectedDuration.label}<button type="button" onClick={() => setStep(4)}>Edit</button></b></div>
+        <div><span>Total</span><b className="ad-wizard-total">R{price.toFixed(2)}</b></div>
       </div>
+      <h2 className="ad-wizard-pay-heading">Pay with</h2>
+      <div className="ad-wizard-options">
+        <button type="button" role="radio" aria-checked={draft.paymentMethod === "earnings_balance"} disabled={available < price} className="ad-wizard-option" onClick={() => updateDraft("paymentMethod", "earnings_balance")}><span className="ad-wizard-radio" /><span><b>Your earnings</b><small>{available < price ? `Balance R${available.toFixed(2)} · not enough` : `Balance R${available.toFixed(2)}`}</small></span></button>
+        <button type="button" role="radio" aria-checked={draft.paymentMethod === "paystack"} className="ad-wizard-option" onClick={() => updateDraft("paymentMethod", "paystack")}><span className="ad-wizard-radio" /><span><b>Card or online</b><small>Secure payment with Paystack</small></span></button>
+        <button type="button" role="radio" aria-checked={draft.paymentMethod === "manual_eft_cash"} className="ad-wizard-option" onClick={() => updateDraft("paymentMethod", "manual_eft_cash")}><span className="ad-wizard-radio" /><span><b>Cash or direct EFT</b><small>We approve once your payment clears</small></span></button>
+      </div>
+      <p className="ad-wizard-note">Your ad is checked by our team before it goes live. Time only starts counting once it is approved.</p>
+    </>;
+  }
 
-      <aside className="ad-preview-panel">
-        <div className="ad-preview-heading"><span>Live preview</span><small>Customer mobile app</small></div>
-        <div className="ad-phone">
-          <div className="ad-phone-status"><b>9:41</b><span>● ● ●</span></div>
-          <div className="ad-phone-header"><strong>FreshMade</strong><small>Lebowakgomo</small></div>
-          <div className="ad-phone-search">Search local food</div>
-          <p className="ad-phone-label">Sponsored campaign</p>
-          <AdPreview placement={placement} template={template} headline={headline} subtext={subtext} cta={cta} imageUrl={imageUrl} accent={accent} />
-          <div className="ad-phone-skeleton"><i /><i /><i /></div>
-        </div>
-      </aside>
+  if (view === "wizard") {
+    const nextLabel = step === 5
+      ? draft.paymentMethod === "paystack" ? `Pay R${price.toFixed(2)}` : "Submit for approval"
+      : "Continue";
+    return <section className="ad-wizard-shell">
+      <header className="ad-wizard-header"><button type="button" aria-label="Back" onClick={back}>←</button><b>New campaign</b><button type="button" aria-label="Close" onClick={() => setView("home")}>×</button></header>
+      <div className="ad-wizard-progress" aria-hidden>{steps.map((_, index) => <i key={index} className={index <= step ? "is-active" : ""} />)}</div>
+      <main className="ad-wizard-main">
+        {error && <p className="ad-wizard-error" role="alert">{error}</p>}
+        <AdPreview draft={draft} />
+        {renderStep()}
+      </main>
+      <footer className="ad-wizard-footer"><div><small>Total</small><strong>R{price.toFixed(2)}</strong></div><button type="button" disabled={!valid || !canSubmit || busy} onClick={next}>{busy ? "Submitting…" : nextLabel}</button></footer>
+    </section>;
+  }
+
+  if (view === "done") return <section className="ad-wizard-done">
+    <div className="ad-wizard-done-icon">✓</div>
+    <h1>Sent for approval</h1>
+    <p>{draft.paymentMethod === "paystack" ? "We will approve your ad once your payment clears." : "We usually approve ads within a few hours. Your time starts then."}</p>
+    <button type="button" onClick={() => setView("home")}>Back to campaigns</button>
+  </section>;
+
+  return <section className="ad-campaign-home">
+    <h1>Ads and promotions</h1>
+    <p className="ad-campaign-intro">Get more customers with paid placements and discount codes.</p>
+    {error && <p className="ad-wizard-error" role="alert">{error}</p>}
+    {message && <p className="ad-wizard-success" role="status">{message}</p>}
+    <div className="ad-campaign-balance"><span>Available earnings</span><strong>R{available.toFixed(2)}</strong></div>
+    <div className="ad-campaign-tabs" role="tablist">
+      <button type="button" role="tab" aria-selected={tab === "campaigns"} onClick={() => setTab("campaigns")}>Campaigns</button>
+      <button type="button" role="tab" aria-selected={tab === "promotions"} onClick={() => setTab("promotions")}>Discount codes</button>
     </div>
-    <section className="ad-checkout">
-      <div><span>Available earnings</span><strong>R{available.toFixed(2)}</strong></div>
-      <div className="ad-checkout-actions">
-        <button type="button" className="btn btn-primary" disabled={Boolean(busy) || available < price || (targetType === "menu_item" && !targetItemId)} onClick={() => void submit("earnings_balance")}>{busy === "earnings_balance" ? "Paying…" : `Pay R${price.toFixed(2)} from Earnings`}</button>
-        <button type="button" className="btn btn-secondary" disabled={Boolean(busy) || (targetType === "menu_item" && !targetItemId)} onClick={() => void submit("paystack")}>{busy === "paystack" ? "Opening…" : "Pay Online with Paystack"}</button>
-        <button type="button" className="btn btn-secondary" disabled={Boolean(busy) || (targetType === "menu_item" && !targetItemId)} onClick={() => void submit("manual_eft_cash")}>{busy === "manual_eft_cash" ? "Creating…" : "Cash / Direct EFT"}</button>
-      </div>
-    </section>
-    <section className="ad-campaign-list"><div className="ad-campaign-list-heading"><h2>Your campaigns</h2><span>{campaigns.length} total</span></div><div>{campaigns.map((campaign) => <article key={campaign.id} className="ad-campaign-row"><div><b>{campaign.placement.replaceAll("_", " ")}</b><p>{campaign.status.replaceAll("_", " ")} · {campaign.payment_method.replaceAll("_", " ")}</p></div><div><strong>R{Number(campaign.price).toFixed(2)}</strong><small>{campaign.impressions_count} views · {campaign.clicks_count} clicks</small>{campaign.status === "active" && <small>{countdown(campaign.expires_at)}</small>}</div></article>)}</div></section>
+    {tab === "campaigns" ? <>
+      <div className="ad-campaign-heading"><h2>{campaigns.length} campaigns</h2><button type="button" onClick={startCampaign}>Create campaign</button></div>
+      {campaigns.length ? <div className="ad-campaign-list-clean">{campaigns.map((campaign) => <article key={campaign.id}>
+        <div className="ad-campaign-thumb" style={{ background: campaign.accent_color }}>{campaign.placement.split("_")[0]}</div>
+        <div className="ad-campaign-copy"><b>{campaign.headline || campaign.placement.replaceAll("_", " ")}</b><span>{campaign.placement.replaceAll("_", " ")} · {campaign.duration_hours} hours</span><small className={statusClass(campaign.status)}>{statusLabel(campaign.status)}</small></div>
+        <div className="ad-campaign-stats"><strong>R{Number(campaign.price).toFixed(2)}</strong><span>{campaign.impressions_count} views · {campaign.clicks_count} clicks</span></div>
+      </article>)}</div> : <div className="ad-campaign-empty"><h3>No campaigns yet</h3><p>Create your first campaign to reach more local customers.</p><button type="button" onClick={startCampaign}>Create campaign</button></div>}
+    </> : <PromotionsManager />}
   </section>;
 }
