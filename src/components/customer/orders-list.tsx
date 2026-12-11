@@ -24,7 +24,8 @@ type Order = {
   vendor_id: string;
   is_demo: boolean;
   has_review: boolean;
-  vendors?: { business_name: string; slug: string } | null;
+  vendor_logo_url?: string | null;
+  vendors?: { business_name: string; slug: string; logo_path?: string | null } | null;
   order_items: { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; options_snapshot: OptionSnapshot[] }[];
 };
 
@@ -181,7 +182,7 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
               const sub = orderSub(order);
               return <div key={order.id} className="cm-oa" role="link" tabIndex={0} onClick={() => open(order.id)} onKeyDown={keyOpen(order.id)}>
                 <div className="cm-oa-h">
-                  <OrderThumb name={order.vendors?.business_name} />
+                  <OrderThumb name={order.vendors?.business_name} imageUrl={order.vendor_logo_url} />
                   <div><b>{order.vendors?.business_name ?? "Local shop"}</b><small>Order #{order.number} · {orderDate(order.created_at)}</small></div>
                   <span className="cm-chv">{chev}</span>
                 </div>
@@ -200,14 +201,17 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
             {past.map((order) => {
               const canRate = ["delivered", "collected"].includes(order.status) && !order.is_demo;
               return <div key={order.id} className="cm-op" role="link" tabIndex={0} onClick={() => open(order.id)} onKeyDown={keyOpen(order.id)}>
-                <OrderThumb name={order.vendors?.business_name} />
+                <OrderThumb name={order.vendors?.business_name} imageUrl={order.vendor_logo_url} />
                 <div className="cm-ob">
                   <b>{order.vendors?.business_name ?? "Local shop"}</b>
                   <small>{orderDate(order.created_at)} · {zar(order.total_cents)}</small>
                   <small className="cm-oi">{summary(order) || "Order details"}</small>
                   {["cancelled", "declined", "expired", "refunded", "no_show"].includes(order.status) && <small className="cm-ocancel">{customerOrderStatusLabel(order)}</small>}
                   <div className="cm-op-act">
-                    {canRate && <Link className="cm-opill cm-opill--light" href={`/orders/${order.id}/review`} onClick={(e) => e.stopPropagation()}>{order.has_review ? "Update review" : "Rate order"}</Link>}
+                    {canRate && <Link className="cm-opill cm-opill--light cm-opill--review" href={`/orders/${order.id}/review`} onClick={(e) => e.stopPropagation()}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l11-11a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4" /></svg>
+                      Review
+                    </Link>}
                     {order.status !== "cancelled" && <button type="button" className="cm-opill cm-opill--dark" onClick={stop(() => reorder(order))}>Reorder</button>}
                   </div>
                 </div>

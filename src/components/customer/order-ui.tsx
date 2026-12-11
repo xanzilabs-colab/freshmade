@@ -1,5 +1,9 @@
-export function OrderThumb({ name }: { name?: string | null }) {
-  return <span className="cm-oth" aria-hidden="true">{(name ?? "F").trim().charAt(0).toUpperCase()}</span>;
+export function OrderThumb({ name, imageUrl }: { name?: string | null; imageUrl?: string | null }) {
+  return <span className="cm-oth" aria-hidden="true">
+    {imageUrl
+      ? <img src={imageUrl} alt="" />
+      : (name ?? "F").trim().charAt(0).toUpperCase()}
+  </span>;
 }
 
 export function OrderPinCard({ pin, collection }: { pin: string; collection: boolean }) {

@@ -2497,6 +2497,7 @@ body:has(.cm-checkout-app){background:#fff}
 
 /* thumb + chevron */
 .cm-oth{display:grid;place-items:center;flex:none;width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,#f3f1e6,#e8e5d4);color:#9a9d8d;font:800 22px var(--fm-head);overflow:hidden}
+.cm-oth img{width:100%;height:100%;object-fit:cover}
 .cm-chv{display:flex;align-items:center;flex:none;color:var(--fm-faint)}
 .cm-chv svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 
@@ -2526,6 +2527,8 @@ body:has(.cm-checkout-app){background:#fff}
 .cm-oa .cm-opill:hover{background:#2b2b2b}
 .cm-opill--light{background:var(--fm-soft);color:var(--fm-ink)}
 .cm-opill--light:hover{background:#e9e6dc}
+.cm-opill--review{gap:7px}
+.cm-opill--review svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .cm-opill--dark{background:#141414;color:#fff}
 .cm-opill--dark:hover{background:#2b2b2b}
 
