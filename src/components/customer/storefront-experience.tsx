@@ -307,16 +307,39 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
         </div>
 
         <div className="cm-store-stats">
-          <div><b>{prepLabel}</b><span>Preparation time</span></div>
-          <div><b>{vendor.acceptsDelivery
-            ? vendor.minimumDeliveryFeeCents === null
-              ? "At checkout"
-              : vendor.minimumDeliveryFeeCents === 0
-                ? "From free"
-                : `From ${zar(vendor.minimumDeliveryFeeCents)}`
-            : "Not offered"}</b><span>Delivery fee</span></div>
-          <div><b>{vendor.minimumOrderCents > 0 ? zar(vendor.minimumOrderCents) : "No minimum"}</b><span>Minimum order</span></div>
-          <div><b>{products.length}</b><span>Menu items</span></div>
+          <div>
+            <i className="cm-store-stat-blob" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3 2" />
+              </svg>
+            </i>
+            <b>{prepLabel}</b><span>Delivery time</span>
+          </div>
+          <div>
+            <i className="cm-store-stat-blob" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="6" cy="17" r="3" /><circle cx="18" cy="17" r="3" />
+                <path d="m6 17 4-7h4l4 7m-8-7 3 7m-2-4h5m-6-8h3" />
+              </svg>
+            </i>
+            <b>{vendor.acceptsDelivery
+              ? vendor.minimumDeliveryFeeCents === null
+                ? "At checkout"
+                : vendor.minimumDeliveryFeeCents === 0
+                  ? "From free"
+                  : `From ${zar(vendor.minimumDeliveryFeeCents)}`
+              : "Not offered"}</b>
+            <span>Delivery fee</span>
+          </div>
+          <div>
+            <i className="cm-store-stat-blob" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 8h14l-1 12H6L5 8Z" /><path d="M9 9V6a3 3 0 0 1 6 0v3" />
+              </svg>
+            </i>
+            <b>{vendor.minimumOrderCents > 0 ? zar(vendor.minimumOrderCents) : "No minimum"}</b>
+            <span>Minimum order</span>
+          </div>
         </div>
 
         {promotions.length > 0 && <section className="cm-store-promotions" aria-label="Current offers">
