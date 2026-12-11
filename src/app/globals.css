@@ -661,7 +661,7 @@ textarea.cm-input{min-height:76px}
 .cm-order-timeline small{display:block;margin-top:1px;color:var(--fm-mute);font-size:13px;font-weight:500}
 .cm-order-details{display:grid;gap:14px;margin:10px 0 0}.cm-order-details div{display:grid;gap:2px}
 .cm-order-details dt{color:var(--fm-mute);font-size:12px;font-weight:600}.cm-order-details dd{margin:0;font-size:14px}
-.cm-active-order{position:fixed;right:0;bottom:calc(84px + env(safe-area-inset-bottom));left:0;z-index:45;display:flex;align-items:center;gap:10px;width:min(460px,calc(100vw - 24px));min-height:54px;margin:0 auto;padding:8px 14px;border-radius:16px;background:var(--fm-green-dark);box-shadow:var(--fm-shadow-md);color:#fff!important}
+.cm-active-order{position:fixed;right:0;bottom:calc(96px + env(safe-area-inset-bottom));left:0;z-index:45;display:flex;align-items:center;gap:10px;width:min(460px,calc(100vw - 24px));min-height:54px;margin:0 auto;padding:8px 14px;border-radius:16px;background:var(--fm-green-dark);box-shadow:var(--fm-shadow-md);color:#fff!important}
 .cm-active-order-icon{font-size:21px}
 .cm-active-order-badge{padding:5px 8px;border-radius:999px;background:var(--fm-gold);color:var(--fm-ink);font-size:10px;font-weight:800;white-space:nowrap}
 
