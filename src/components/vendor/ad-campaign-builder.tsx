@@ -100,7 +100,7 @@ function AdPreview({ draft }: { draft: Draft }) {
 
   let ad: React.ReactNode;
   if (placement === "sponsored_listing") {
-    ad = <div className="cm-ad-sponsored-card">
+    ad = <div className="cm-ad-sponsored-card" style={{ borderColor: draft.accentColor }}>
       <span className="cm-ad-sponsored-label">Sponsored</span>
       <strong>{headline}</strong>
       <small>{subtext}</small>
@@ -122,8 +122,8 @@ function AdPreview({ draft }: { draft: Draft }) {
     </div>;
   }
 
-  return <div className="ad-wizard-preview">
-    <small>How customers will see it</small>
+  return <div className="ad-wizard-preview" style={{ "--ad-accent": draft.accentColor } as React.CSSProperties}>
+    <div className="ad-wizard-preview-heading"><small>How customers will see it</small><span><i />{draft.accentColor.toUpperCase()}</span></div>
     <div className="ad-wizard-phone">
       <div className="ad-wizard-phone-head"><b>FreshMade</b><span>Lebowakgomo</span></div>
       <div className="ad-wizard-search">Search local food</div>
