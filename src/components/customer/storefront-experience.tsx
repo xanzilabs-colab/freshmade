@@ -224,6 +224,14 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
           <strong>{vendor.name}</strong>
           <span>{prepLabel} <i aria-hidden="true">·</i> {vendor.area ?? "Local shop"}</span>
         </div>
+        <button
+          type="button"
+          className="cm-store-icon-button"
+          aria-label={favorite ? "Remove shop from favourites" : "Add shop to favourites"}
+          aria-pressed={favorite}
+          disabled={favoriteLoading || favoriteSaving}
+          onClick={() => void toggleFavorite()}
+        ><HeartIcon filled={favorite} /></button>
         <button type="button" className="cm-store-icon-button" aria-label="Search this menu" onClick={openSearch}><SearchIcon /></button>
         <button type="button" className="cm-store-icon-button" aria-label="Share this shop" onClick={() => void shareStore()}><ShareIcon /></button>
       </div>
@@ -236,6 +244,7 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
         <div className="cm-store-cover-actions">
           <Link className="cm-store-icon-button" href="/order" aria-label="Back to shops"><BackIcon /></Link>
           <div>
+            <button type="button" className="cm-store-icon-button" aria-label="Search this menu" onClick={openSearch}><SearchIcon /></button>
             <button type="button" className="cm-store-icon-button" aria-label="Share this shop" onClick={() => void shareStore()}><ShareIcon /></button>
             <button
               type="button"
@@ -245,6 +254,15 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
               disabled={favoriteLoading || favoriteSaving}
               onClick={() => void toggleFavorite()}
             ><HeartIcon filled={favorite} /></button>
+          </div>
+        </div>
+        <div className="cm-store-cover-copy">
+          {vendor.logo
+            ? <Image src={vendor.logo} alt="" width={76} height={76} unoptimized className="cm-store-cover-logo" />
+            : <span className="cm-store-cover-logo cm-store-cover-logo--empty" aria-hidden="true">{vendor.name.slice(0, 1).toUpperCase()}</span>}
+          <div className="cm-store-cover-copy-text">
+            <h1>{vendor.name}</h1>
+            <span className="cm-store-cover-rating">★ {reviewStats.reviewCount ? reviewStats.averageRating.toFixed(1) : "New"} · {reviewStats.reviewCount} {reviewStats.reviewCount === 1 ? "review" : "reviews"}</span>
           </div>
         </div>
       </section>
