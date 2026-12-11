@@ -878,7 +878,7 @@ textarea.cm-input{min-height:76px}
 .cm-header-inner{gap:var(--cm-header-gap)}
 .cm-brand{flex:none;gap:calc(9px * (1 - var(--cm-header-progress)))}
 .cm-brand-mark{transform:rotate(calc(var(--cm-header-progress) * 360deg))}
-.cm-brand-name{display:inline-block;overflow:hidden;white-space:nowrap}
+.cm-brand-name{display:none}
 .cm-location{min-width:0;overflow:hidden;white-space:nowrap}
 .cm-header-spacer{min-width:0;flex-grow:calc(1 - var(--cm-header-progress))}
 .cm-topbar.is-transform-ready .cm-brand-name{width:calc(var(--cm-brand-name-width) * (1 - var(--cm-header-progress)));max-width:none;opacity:calc(1 - var(--cm-header-progress) * 1.5);transform:translateX(calc(var(--cm-header-progress) * -28px))}
