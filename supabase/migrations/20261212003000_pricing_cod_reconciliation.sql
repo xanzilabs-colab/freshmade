@@ -40,7 +40,7 @@ begin
   new.base_price_cents := new.price_cents;
   new.display_price_cents := new.price_cents;
   return new;
-end if;
+end;
 $$;
 
 drop trigger if exists products_sync_price_guarantee on public.products;
@@ -85,7 +85,7 @@ begin
   new.total_cents := greatest(0, new.subtotal_cents - new.discount_cents)
     + new.delivery_fee_cents + new.service_fee_cents;
   return new;
-end if;
+end;
 $$;
 
 drop trigger if exists checkout_groups_sync_pricing on public.checkout_groups;
@@ -115,7 +115,7 @@ begin
     new.is_store_active := true;
   end if;
   return new;
-end if;
+end;
 $$;
 
 create or replace function public.vendor_is_open_now(p_vendor uuid)
