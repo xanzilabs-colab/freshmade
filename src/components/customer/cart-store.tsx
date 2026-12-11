@@ -23,6 +23,7 @@ export type CartLine = {
 export type AddCartLine = Omit<CartLine, "lineKey" | "qty"> & { qty?: number };
 type CartContextValue = {
   lines: CartLine[];
+  ready: boolean;
   add: (line: AddCartLine) => void;
   replace: (lineKey: string, line: AddCartLine) => void;
   remove: (lineKey: string) => void;
@@ -91,6 +92,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<CartContextValue>(() => ({
     lines,
+    ready,
     add: (line) => setLines((current) => {
       const lineKey = cartLineKey(line.productId, line.optionIds);
       const existing = current.find((item) => item.lineKey === lineKey);
@@ -123,7 +125,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       : current.map((line) => line.lineKey === lineKey ? { ...line, qty: Math.min(50, qty) } : line)),
     clear: () => setLines([]),
     openOptions: (productId, lineKey) => setSelectedItem({ productId, ...(lineKey ? { lineKey } : {}) }),
-  }), [lines]);
+  }), [lines, ready]);
   const editingLine = selectedItem?.lineKey ? lines.find((line) => line.lineKey === selectedItem.lineKey) : undefined;
 
   return <CartContext.Provider value={value}>

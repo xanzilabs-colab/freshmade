@@ -23,6 +23,8 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
   const path = usePathname();
   const router = useRouter();
   const headerRef = useRef<HTMLElement | null>(null);
+  const wasCompactRef = useRef(false);
+  const metricsTransitioningRef = useRef(false);
   const [selectedLocation, setSelectedLocation] = useState(locationLabel ?? "Add address");
   const [headerMetricsReady, setHeaderMetricsReady] = useState(false);
 
@@ -49,22 +51,49 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
   }, [locationLabel]);
 
   useEffect(() => {
-    if (compact) return;
     const header = headerRef.current;
+    if (!header) return;
+    if (compact) {
+      wasCompactRef.current = true;
+      metricsTransitioningRef.current = true;
+      return;
+    }
     const brandName = header?.querySelector<HTMLElement>(".cm-brand-name");
     const location = header?.querySelector<HTMLElement>(".cm-location");
-    if (!header || !brandName || !location) return;
+    if (!brandName || !location) return;
+    const expanding = wasCompactRef.current || metricsTransitioningRef.current;
+    wasCompactRef.current = false;
     const measure = () => {
+      if (metricsTransitioningRef.current) return;
       header.style.setProperty("--cm-brand-name-width", `${brandName.getBoundingClientRect().width}px`);
       header.style.setProperty("--cm-location-width", `${location.getBoundingClientRect().width}px`);
       setHeaderMetricsReady(true);
     };
-    measure();
+    const finishExpansion = () => {
+      metricsTransitioningRef.current = false;
+      measure();
+    };
+    const onTransitionEnd = (event: TransitionEvent) => {
+      if (event.target === header && event.propertyName === "--cm-header-progress") finishExpansion();
+    };
+    let transitionFallback: ReturnType<typeof setTimeout> | undefined;
+    if (expanding) {
+      metricsTransitioningRef.current = true;
+      header.addEventListener("transitionend", onTransitionEnd);
+      transitionFallback = setTimeout(finishExpansion, 400);
+    } else {
+      metricsTransitioningRef.current = false;
+      measure();
+    }
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(brandName);
+    observer?.observe(location);
     observer?.observe(header.querySelector(".cm-header-inner") ?? header);
     window.addEventListener("resize", measure);
     return () => {
       observer?.disconnect();
+      header.removeEventListener("transitionend", onTransitionEnd);
+      if (transitionFallback) clearTimeout(transitionFallback);
       window.removeEventListener("resize", measure);
     };
   }, [compact, selectedLocation]);
@@ -75,6 +104,7 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
       <button className="cm-location" type="button" tabIndex={compact ? -1 : undefined} aria-hidden={compact} onClick={() => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"))} aria-label="Change delivery address">
         <PinIcon /><span className="cm-location-text"><small>Deliver to</small><strong>{selectedLocation}</strong></span><span className="cm-chevron" aria-hidden>⌄</span>
       </button>
+      <span className="cm-header-spacer" aria-hidden="true" />
       <button className="cm-search-open" type="button" aria-label="Search menu" onClick={() => onOpenSearch ? onOpenSearch() : router.push("/order?search=1")}>
         <SearchIcon /><span className="cm-search-label">Search dishes or local stores</span>
       </button>

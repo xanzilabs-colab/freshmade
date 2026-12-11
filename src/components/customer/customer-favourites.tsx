@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CategoryIcon } from "@/components/category-icon";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
+import { FavouriteLoadingSkeleton } from "./customer-loading-skeletons";
 import { ensureCustomerSession } from "@/lib/customer-session";
 
 type FavoriteVendor = {
@@ -105,8 +106,8 @@ export function CustomerFavourites() {
         <button type="button" className="cm-button cm-button--small" onClick={() => setReloadCount((current) => current + 1)}>Try again</button>
       </section>}
 
-      {loading && !vendors && <div className="cm-favourites-grid" aria-label="Loading favourites">
-        {[1, 2, 3].map((item) => <div key={item} className="cm-favourite-skeleton" />)}
+      {loading && !vendors && <div className="cm-favourites-grid" role="status" aria-label="Loading favourites" aria-busy="true">
+        {[1, 2, 3].map((item) => <FavouriteLoadingSkeleton key={item} />)}
       </div>}
 
       {!loading && !error && vendors?.length === 0 && <section className="cm-empty-state">

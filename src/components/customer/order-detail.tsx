@@ -7,6 +7,7 @@ import { zar } from "@/lib/money";
 import { useCart } from "./cart-store";
 import { PushSubscribe } from "./push-subscribe";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
+import { OrderDetailLoadingSkeleton } from "./customer-loading-skeletons";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { requireSavedCustomerSession } from "@/lib/customer-session";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
@@ -145,7 +146,7 @@ export function OrderDetail({ id }: { id: string }) {
       <Link className="cm-button cm-button--secondary w-full" href="/account/sign-in?preserve=guest">{accountMismatch ? "Sign in with another account" : "Sign in or recover account"}</Link>
     </main></div>;
   }
-  if (!data) return <div className="customer-app cm-order-detail-page"><CustomerHeader /><main className="cm-page"><CustomerPageBack href="/orders" label="Orders" /><div className="cm-order-skeleton" /></main></div>;
+  if (!data) return <div className="customer-app cm-order-detail-page"><CustomerHeader /><main className="cm-page"><CustomerPageBack href="/orders" label="Orders" /><OrderDetailLoadingSkeleton /></main></div>;
 
   const order = data.order;
   const steps = customerOrderSteps(order.fulfilment);

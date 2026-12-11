@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { zar } from "@/lib/money";
 import { useCart } from "./cart-store";
 import { CustomerHeader } from "./customer-header";
+import { CartLoadingSkeleton } from "./customer-loading-skeletons";
 import { optionSummary } from "@/lib/product-options";
 
 type MinimumOrderViolation = { vendorId: string; businessName: string; subtotalCents: number; minimumOrderCents: number; shortfallCents: number };
@@ -15,7 +16,7 @@ type CartFulfilment = "delivery" | "collection";
 type ShopDetail = { id: string; businessName: string; logo: string | null; prepMinutes: number };
 
 export function CartPage() {
-  const { lines, setQty, remove, openOptions } = useCart();
+  const { lines, ready, setQty, remove, openOptions } = useCart();
   const router = useRouter();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [shopDetails, setShopDetails] = useState<ShopDetail[]>([]);
@@ -129,7 +130,7 @@ export function CartPage() {
     <main className="cm-page">
       <Link className="cm-page-back" href="/order"><span aria-hidden>{"<"}</span> Back</Link>
       <div className="cm-page-heading"><h1>Cart</h1></div>
-      {!lines.length ? <section className="cm-empty-state">
+      {!ready ? <CartLoadingSkeleton /> : !lines.length ? <section className="cm-empty-state">
         <span className="cm-empty-icon" aria-hidden>🛍️</span><h2>Your cart is waiting</h2>
         <p>Add something delicious from a local shop.</p>
         <Link className="cm-button" href="/order">Browse local food</Link>

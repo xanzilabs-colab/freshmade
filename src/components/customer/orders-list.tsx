@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { zar } from "@/lib/money";
 import { useCart } from "./cart-store";
 import { CustomerHeader } from "./customer-header";
+import { OrdersLoadingSkeleton } from "./customer-loading-skeletons";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { requireSavedCustomerSession } from "@/lib/customer-session";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
@@ -118,7 +119,7 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
         <p>Orders are private to the account that placed them. Sign in with Google or link your WhatsApp number to this guest account to keep its order history.</p>
         <Link className="cm-button" href="/account/sign-in?preserve=guest">Sign in or save account</Link>
       </section> : error ? <section className="cm-empty-state" role="alert"><h2>We couldn’t load your orders</h2><p>{error}</p><button className="cm-button" type="button" onClick={() => window.location.reload()}>Try again</button></section>
-        : !loaded ? <div className="cm-order-skeleton" aria-label="Loading orders" /> : orders.length ? <div className="cm-orders-list">
+        : !loaded ? <OrdersLoadingSkeleton /> : orders.length ? <div className="cm-orders-list">
         {orders.map((order) => {
           const currentStep = customerOrderStep(order);
           const steps = customerOrderSteps(order.fulfilment);
