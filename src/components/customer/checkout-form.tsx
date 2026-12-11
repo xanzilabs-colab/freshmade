@@ -25,6 +25,8 @@ const Icon = {
   lock: <svg {...svgProps} strokeWidth={2}><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></svg>,
   edit: <svg {...svgProps}><path d="M4 20h4L19 9l-4-4L4 16v4z" /></svg>,
   check: <svg {...svgProps} strokeWidth={2.4}><path d="M5 12.5l4.5 4.5L19 7" /></svg>,
+  applePay: <svg {...svgProps} stroke="none" fill="currentColor"><path d="M18.7 12.8c0-3 2.5-4.5 2.6-4.6a5.5 5.5 0 0 0-4.3-2.3c-1.8-.2-3.5 1.1-4.4 1.1-.9 0-2.3-1.1-3.8-1.1a5.8 5.8 0 0 0-4.9 3c-2.1 3.6-.5 9 1.5 11.9 1 1.4 2.2 3 3.7 2.9 1.5-.1 2.1-1 3.9-1 1.8 0 2.3 1 3.9 1 1.6 0 2.6-1.5 3.6-2.9a12.8 12.8 0 0 0 1.6-3.3 5.2 5.2 0 0 1-3.4-4.7ZM16 4c.8-1 1.4-2.4 1.2-3.8-1.2.1-2.6.8-3.4 1.8-.7.8-1.4 2.2-1.2 3.6 1.3.1 2.6-.7 3.4-1.6Z" /></svg>,
+  googlePay: <svg {...svgProps} stroke="none"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.4Z" /><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1a5.9 5.9 0 0 1-5.5-4.1H3.2v2.6A10 10 0 0 0 12 22Z" /><path fill="#FBBC05" d="M6.5 14a6 6 0 0 1 0-3.9V7.5H3.2a10 10 0 0 0 0 9l3.3-2.5Z" /><path fill="#EA4335" d="M12 6a5.4 5.4 0 0 1 3.8 1.5l2.9-2.9A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.8 5.5l3.3 2.6A5.9 5.9 0 0 1 12 6Z" /></svg>,
 };
 
 function CheckoutMap({ location, editable }: { location: { lat: number; lng: number } | null; editable: boolean }) {
@@ -70,7 +72,6 @@ export function CheckoutForm() {
   const [quote, setQuote] = useState<{ subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number; minimumOrderViolations: MinimumOrderViolation[] } | null>(null);
   const [location, setLocation] = useState<{ lat: number; lng: number; label?: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [cashAllowed, setCashAllowed] = useState(false);
   const [accountStatus, setAccountStatus] = useState<"checking" | "guest" | "saved" | "error">("checking");
   const [accountError, setAccountError] = useState("");
   const walletOption: "apple_pay" | "google_pay" = typeof navigator !== "undefined" && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && /Safari/.test(navigator.userAgent)
@@ -223,30 +224,6 @@ export function CheckoutForm() {
     };
   }, [cart.lines, contactPhone, fulfilment, fulfilmentOptions, fulfilmentOptionsError, location, subtotalCents]);
 
-  useEffect(() => {
-    if (!contactPhone.trim() || !cart.lines.length) {
-      setCashAllowed(false);
-      return;
-    }
-    let active = true;
-    const timer = window.setTimeout(() => {
-      void fetch("/api/cart/quote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lines: cart.lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })), fulfilment: "collection", phone: contactPhone }),
-      }).then(async (response) => {
-        const result = await response.json() as { cashAllowed?: boolean };
-        if (active && response.ok) setCashAllowed(Boolean(result.cashAllowed));
-        else if (active) setCashAllowed(false);
-      }).catch(() => { if (active) setCashAllowed(false); });
-    }, 350);
-    return () => { active = false; window.clearTimeout(timer); };
-  }, [cart.lines, contactPhone, fulfilment]);
-
-  useEffect(() => {
-    if (!cashAllowed && ["cash_delivery", "cash_collection"].includes(paymentOption)) setPaymentOption("card");
-  }, [cashAllowed, paymentOption]);
-
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError("");
@@ -339,6 +316,7 @@ export function CheckoutForm() {
     || (paymentOption === "saved_card" && !savedPaymentMethodId);
   const total = quote ? zar(quote.totalCents) : null;
   const online = !paymentOption.includes("cash") && !paymentOption.includes("card_delivery") && !paymentOption.includes("card_collection");
+  const walletLabel = paymentOption === "apple_pay" ? "Apple Pay" : paymentOption === "google_pay" ? "Google Pay" : null;
   const modeIndex = fulfilment === "collection" ? 1 : 0;
 
   return (
@@ -437,7 +415,6 @@ export function CheckoutForm() {
             <h2>Payment</h2>
             <div className="cm-pay-card" role="radiogroup" aria-label="Payment method">
               {paymentOptions.map((value) => {
-                const disabled = value.startsWith("cash_") && !cashAllowed;
                 const title = value === "apple_pay"
                   ? "Apple Pay"
                   : value === "google_pay"
@@ -469,8 +446,8 @@ export function CheckoutForm() {
                               ? "Choose a saved card or add a new one."
                               : "Enter card details securely through Paystack.";
                 const selected = value === "card" ? paymentOption === "card" || paymentOption === "saved_card" : paymentOption === value;
-                return <button type="button" key={value} role="radio" aria-checked={selected} disabled={disabled} onClick={() => setPaymentOption(value)} className={`cm-pay-row ${selected ? "is-selected" : ""}`}>
-                  <span className="cm-pay-icon">{value === "pay_online" ? Icon.bank : value.includes("cash") ? Icon.cash : Icon.card}</span>
+                return <button type="button" key={value} role="radio" aria-checked={selected} onClick={() => setPaymentOption(value)} className={`cm-pay-row ${selected ? "is-selected" : ""}`}>
+                  <span className="cm-pay-icon">{value === "apple_pay" ? Icon.applePay : value === "google_pay" ? Icon.googlePay : value === "pay_online" ? Icon.bank : value.includes("cash") ? Icon.cash : Icon.card}</span>
                   <span className="cm-pay-copy"><strong>{title}</strong><small>{description}</small></span>
                   <i className="cm-pay-radio" aria-hidden />
                 </button>;
@@ -516,11 +493,16 @@ export function CheckoutForm() {
           <label className="cm-consent"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and consent to using my details to fulfil this order.</span></label>
           {error && <p role="alert" className="cm-form-error">{error}</p>}
           <button aria-busy={busy} disabled={blocked} className="cm-button cm-checkout-button cm-checkout-desktop-submit">
-            {busy ? "Processing…" : online ? <span className="cm-co-btn-label">{Icon.lock}Pay {total ?? ""}</span> : <span>Place order{total ? ` · ${total}` : ""}</span>}
+            {busy ? "Processing…" : walletLabel
+              ? <span className="cm-co-btn-label">{paymentOption === "apple_pay" ? Icon.applePay : Icon.googlePay}Continue with {walletLabel}</span>
+              : online ? <span className="cm-co-btn-label">{Icon.lock}Pay {total ?? ""}</span>
+                : <span>Place order{total ? ` · ${total}` : ""}</span>}
           </button>
         </aside>
       </div>
-      <div className="cm-checkout-mobile-bar"><button type="submit" className="cm-button" aria-busy={busy} disabled={blocked}><span className="cm-co-btn-label">{busy ? "Processing…" : online ? <>{Icon.lock}Pay now</> : "Place order"}</span><strong>{total ?? "Price at checkout"}</strong></button></div>
+      <div className="cm-checkout-mobile-bar"><button type="submit" className="cm-button" aria-busy={busy} disabled={blocked}><span className="cm-co-btn-label">{busy ? "Processing…" : walletLabel
+        ? <>{paymentOption === "apple_pay" ? Icon.applePay : Icon.googlePay}Continue with {walletLabel}</>
+        : online ? <>{Icon.lock}Pay now</> : "Place order"}</span><strong>{total ?? "Price at checkout"}</strong></button></div>
     </form>
   );
 }

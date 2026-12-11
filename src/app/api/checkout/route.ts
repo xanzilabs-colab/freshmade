@@ -217,9 +217,6 @@ export async function POST(request: Request) {
 
     if (actualPaymentMethod === "cash") {
       if (itemsSubtotal > Number(settings.max_cash_order_cents)) throw new HttpError(400, "Cash orders are above the collection limit.");
-      const { data: eligible, error } = await admin.rpc("cash_eligible", { p_user: user.id, p_phone: phone });
-      if (error) throw error;
-      if (!eligible) throw new HttpError(403, "Cash unlocks after two completed orders and WhatsApp verification.", "cash_locked");
     }
     const customerEmail = body.email ?? user.email;
     if (onlinePayment && !customerEmail) throw new HttpError(400, "Enter an email address for your online payment.");

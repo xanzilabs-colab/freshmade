@@ -2348,10 +2348,12 @@ html,body{background:#fff}
 .cm-co-savebar i{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:var(--fm-green-dark);color:#fff}
 .cm-co-savebar i svg{width:15px;height:15px}
 .cm-co-summary .cm-consent{margin:16px 0 14px;font-size:13px}
-.cm-co-summary .cm-checkout-button{height:54px;margin-top:0;border-radius:999px;font-weight:800}
+.cm-co-summary .cm-checkout-button{height:58px;margin-top:0;border-radius:999px;font-size:18px;font-weight:800}
 .cm-co-btn-label{display:inline-flex;align-items:center;gap:8px}
 .cm-co-btn-label svg{width:18px;height:18px}
-.cm-checkout-mobile-bar .cm-button{border-radius:999px;font-weight:800}
+.cm-co-btn-label svg[stroke="none"]{width:22px;height:22px}
+.cm-checkout-mobile-bar .cm-button{height:58px;border-radius:999px;font-size:18px;font-weight:800}
+.cm-checkout-mobile-bar .cm-button strong{font-size:16px;font-weight:800}
 @media(max-width:639px){
   .cm-co-summary{margin:10px -16px 0;padding:34px 16px 20px;border-radius:50% 50% 0 0/26px 26px 0 0}
 }
@@ -2360,7 +2362,7 @@ html,body{background:#fff}
 }
 
 /* ===== CHECKOUT v22 MATCH (keep last) ===== */
-.customer-app.cm-checkout-app{--fm-bg:#fff;--fm-soft:#f2f0e6;--fm-soft2:#f8f7f0;background:#fff}
+.customer-app.cm-checkout-app{--fm-bg:#fff;--fm-soft:#f3f3f2;--fm-soft2:#f3f3f2;--fm-line:#e5e5e2;background:#fff}
 body:has(.cm-checkout-app){background:#fff}
 .cm-checkout-app .cm-topbar{background:rgba(251,250,245,.94);border-bottom:1px solid #e9e6da}
 
@@ -2373,11 +2375,11 @@ body:has(.cm-checkout-app){background:#fff}
 .cm-checkout-app .cm-checkout-layout{gap:16px}
 .cm-checkout-app .cm-checkout-fields{grid-template-columns:minmax(0,1fr);gap:16px}
 
-.cm-checkout-app :is(.cm-modesw,.cm-co-banner,.cm-co-icon,.cm-co-chev,.cm-co-map,.cm-checkout-address,.cm-pay-icon,.cm-co-summary){background-color:#f2f0e6}
-.cm-checkout-app .cm-co-map.is-empty{background:repeating-linear-gradient(45deg,#f2f0e6,#f2f0e6 14px,#efefef 14px,#efefef 28px)}
+.cm-checkout-app :is(.cm-modesw,.cm-co-banner,.cm-co-icon,.cm-co-chev,.cm-co-map,.cm-checkout-address,.cm-pay-icon,.cm-co-summary){background-color:#f3f3f2}
+.cm-checkout-app .cm-co-map.is-empty{background:repeating-linear-gradient(45deg,#f3f3f2,#f3f3f2 14px,#efefef 14px,#efefef 28px)}
 
 .cm-checkout-app .cm-form-field{margin-top:14px}
-.cm-checkout-app .cm-input{border:1px solid #e9e6da;border-radius:10px;background:#f8f7f0}
+.cm-checkout-app .cm-input{border:1px solid #e5e5e2;border-radius:10px;background:#f3f3f2}
 .cm-checkout-app .cm-checkout-form .cm-input:focus{border-color:#71a43f;background:#fff}
 
 .cm-checkout-app .cm-checkout-address{margin:14px 0 0;padding:12px 14px}
@@ -2390,7 +2392,7 @@ body:has(.cm-checkout-app){background:#fff}
   .cm-checkout-app .cm-checkout-page{padding-bottom:0}
   .cm-checkout-app .cm-checkout-form{padding-bottom:0}
   .cm-checkout-app .cm-co-summary{margin:10px -16px 0;padding:34px 16px 20px;border-radius:50% 50% 0 0/26px 26px 0 0}
-  .cm-checkout-app .cm-checkout-mobile-bar{background:#fbfaf5}
+  .cm-checkout-app .cm-checkout-mobile-bar{background:#fff}
   body:has(.cm-checkout-app) :is(.cm-tabbar,.cm-active-order){display:none}
 }
 @media(min-width:640px) and (max-width:1023px){

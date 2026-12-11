@@ -7,7 +7,6 @@ import { haversineM } from "@/lib/geo";
 import { drivingDistances } from "@/lib/routing";
 import { applyDiscountCode, priceLines, type Promo } from "@/lib/pricing";
 import { getDiscountCodePromotions } from "@/lib/discount-codes";
-import { normalizePhone } from "@/lib/phone";
 import { getSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
@@ -29,7 +28,7 @@ const Input = z.object({
 });
 export async function POST(request: Request) {
   try {
-    const user = await requireCustomer();
+    await requireCustomer();
     const input = Input.parse(await request.json());
     const admin = supabaseAdmin();
     const settings = await getSettings();
@@ -160,15 +159,6 @@ export async function POST(request: Request) {
     const subtotalCents = priced.reduce((sum, line) => sum + line.unitPrice * line.qty, 0);
     const discountCents = priced.reduce((sum, line) => sum + line.discount, 0);
     const serviceFeeCents = input.fulfilment === "delivery" ? Number(settings.service_fee_cents) : Number(settings.service_fee_cents);
-    let cashAllowed = false;
-    if (input.phone) {
-      const phone = normalizePhone(input.phone);
-      if (phone) {
-        const { data, error: cashError } = await admin.rpc("cash_eligible", { p_user: user.id, p_phone: phone });
-        if (cashError) throw cashError;
-        cashAllowed = Boolean(data);
-      }
-    }
     return Response.json({
       lines: priced.map((line, index) => ({ ...line, optionSnapshot: selectedLines[index].optionSnapshot })),
       subtotalCents,
@@ -177,7 +167,6 @@ export async function POST(request: Request) {
       serviceFeeCents,
       totalCents: subtotalCents - discountCents + deliveryFeeCents + serviceFeeCents,
       minimumOrderViolations,
-      cashAllowed,
       discountCode: input.promoCode ? input.promoCode.trim().toUpperCase() : null,
     });
   } catch (error) { return toResponse(error); }
