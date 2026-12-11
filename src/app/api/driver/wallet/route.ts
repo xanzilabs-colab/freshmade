@@ -4,20 +4,29 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { getDriverWallet } from "@/lib/driver-wallet";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
-const Request = z.object({ amountCents: z.number().int().positive() });
+const Request = z.object({ amount: z.number().positive() });
 
 export async function GET() {
   try {
     const user = await requireRole("driver");
     const admin = supabaseAdmin();
-    const [{ data: profile, error: profileError }, { data: payouts, error: payoutError }] = await Promise.all([
+    const [{ data: profile, error: profileError }, { data: payouts, error: payoutError }, { data: wallet, error: walletError }, { data: bank, error: bankError }] = await Promise.all([
       admin.from("driver_profiles").select("is_demo").eq("user_id", user.id).single(),
-      admin.from("driver_payouts").select("id,amount_cents,status,requested_at,paid_at,reference").eq("driver_id", user.id).order("requested_at", { ascending: false }).limit(50),
+      admin.from("payout_requests").select("id,amount,status,eft_reference,created_at,approved_at,completed_at").eq("user_id", user.id).eq("user_role", "driver").order("created_at", { ascending: false }).limit(50),
+      admin.rpc("payout_summary", { p_user_id: user.id, p_user_role: "driver" }).single(),
+      admin.from("driver_private").select("bank_name,account_holder,account_number_enc").eq("driver_id", user.id).maybeSingle(),
     ]);
     if (profileError) throw profileError;
     if (payoutError) throw payoutError;
-    const wallet = await getDriverWallet(user.id, profile.is_demo);
-    return Response.json({ wallet, payouts: payouts ?? [] }, { headers: { "Cache-Control": "private, no-store" } });
+    if (walletError) throw walletError;
+    if (bankError) throw bankError;
+    const legacyWallet = await getDriverWallet(user.id, profile.is_demo);
+    return Response.json({
+      wallet,
+      legacyWallet,
+      payouts: payouts ?? [],
+      bankDetailsSaved: Boolean(bank?.bank_name && bank.account_holder && bank.account_number_enc),
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return toResponse(error);
   }
@@ -30,17 +39,20 @@ export async function POST(request: Request) {
       .select("is_demo").eq("user_id", user.id).single();
     if (profileError) throw profileError;
     if (profile.is_demo) throw new HttpError(403, "Demo driver accounts cannot request payouts.");
-    const { amountCents } = Request.parse(await request.json());
-    const { data, error } = await supabaseAdmin().rpc("request_driver_payout", { p_driver: user.id, p_amount: amountCents });
+    const { amount } = Request.parse(await request.json());
+    const { data, error } = await supabaseAdmin().rpc("request_payout", {
+      p_user_id: user.id,
+      p_user_role: "driver",
+      p_amount: amount,
+    });
     if (error) {
       const messages: Record<string, string> = {
         bank_details_required: "Add and save your payout bank details first.",
         insufficient_balance: "Your available balance is too low.",
-        payout_below_minimum: "The payout is below the minimum amount.",
       };
       throw new HttpError(409, messages[error.message] ?? "Could not request a payout.");
     }
-    return Response.json({ payoutId: data });
+    return Response.json({ payout: data });
   } catch (error) {
     return toResponse(error);
   }

@@ -3,31 +3,42 @@ import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
-const Request = z.object({ amountCents: z.number().int().positive() });
+const Request = z.object({ amount: z.number().positive() });
 export async function GET() {
   try {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
-    const [{ data: wallet, error }, { data: entries, error: entriesError }, { data: payouts, error: payoutsError }] = await Promise.all([
-      admin.rpc("vendor_wallet", { p_vendor: vendor.id }).single(),
+    const [{ data: wallet, error }, { data: entries, error: entriesError }, { data: payouts, error: payoutsError }, { data: bank, error: bankError }] = await Promise.all([
+      admin.rpc("payout_summary", { p_user_id: vendor.owner_id, p_user_role: "vendor" }).single(),
       admin.from("ledger_entries").select("id,type,amount_cents,created_at,memo,available_at,order_id").eq("vendor_id", vendor.id).is("voided_at", null).order("created_at", { ascending: false }).limit(50),
-      admin.from("payouts").select("id,amount_cents,status,requested_at,paid_at,reference").eq("vendor_id", vendor.id).order("requested_at", { ascending: false }).limit(50),
+      admin.from("payout_requests").select("id,amount,status,eft_reference,created_at,approved_at,completed_at").eq("user_id", vendor.owner_id).eq("user_role", "vendor").order("created_at", { ascending: false }).limit(50),
+      admin.from("vendor_private").select("bank_name,account_holder,account_number_enc").eq("vendor_id", vendor.id).maybeSingle(),
     ]);
     if (error) throw error;
     if (entriesError) throw entriesError;
     if (payoutsError) throw payoutsError;
-    return Response.json({ wallet, entries: entries ?? [], payouts: payouts ?? [] });
+    if (bankError) throw bankError;
+    return Response.json({
+      wallet,
+      entries: entries ?? [],
+      payouts: payouts ?? [],
+      bankDetailsSaved: Boolean(bank?.bank_name && bank.account_holder && bank.account_number_enc),
+    });
   } catch (error) { return toResponse(error); }
 }
 export async function POST(request: Request) {
   try {
     const { vendor } = await requireVendor();
-    const { amountCents } = Request.parse(await request.json());
-    const { data, error } = await supabaseAdmin().rpc("request_payout", { p_vendor: vendor.id, p_amount: amountCents });
+    const { amount } = Request.parse(await request.json());
+    const { data, error } = await supabaseAdmin().rpc("request_payout", {
+      p_user_id: vendor.owner_id,
+      p_user_role: "vendor",
+      p_amount: amount,
+    });
     if (error) {
-      const messages: Record<string, string> = { bank_details_required: "Add your bank details before requesting a payout.", insufficient_balance: "Your available balance is too low.", payout_below_minimum: "The payout is below the minimum amount." };
+      const messages: Record<string, string> = { bank_details_required: "Add your bank details before requesting a payout.", insufficient_balance: "Your available balance is too low.", invalid_amount: "Enter a valid payout amount." };
       throw new HttpError(409, messages[error.message] ?? "Could not request a payout.");
     }
-    return Response.json({ payoutId: data });
+    return Response.json({ payout: data });
   } catch (error) { return toResponse(error); }
 }

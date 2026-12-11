@@ -15,10 +15,11 @@ export async function POST(request: Request) {
     const event = await provider.parseWebhook(raw, request.headers);
     if (!event) return new Response("invalid payment webhook", { status: 400 });
     const admin = supabaseAdmin();
-    const [{ data: group, error: groupError }, { data: campaign, error: campaignError }, { data: subscription, error: subscriptionError }, { data: transaction, error: transactionError }, { data: refund, error: refundError }] = await Promise.all([
+    const [{ data: group, error: groupError }, { data: campaign, error: campaignError }, { data: subscription, error: subscriptionError }, { data: merchantSubscription, error: merchantSubscriptionError }, { data: transaction, error: transactionError }, { data: refund, error: refundError }] = await Promise.all([
       admin.from("checkout_groups").select("id,total_cents,payment_status").eq("id", event.reference).maybeSingle(),
       admin.from("vendor_campaigns").select("id,amount_cents,status,duration_hours").eq("payment_reference", event.reference).maybeSingle(),
       admin.from("vendor_subscriptions").select("id,vendor_id,interval,amount_cents,status,provider_mode").eq("payment_reference", event.reference).maybeSingle(),
+      admin.from("merchant_subscriptions").select("id,merchant_id,plan,amount,period_end").eq("reference", event.reference).maybeSingle(),
       admin.from("payment_transactions").select("id,customer_id,payment_type,status,amount_cents,save_card,card_nickname,payment_method_id")
         .eq("reference", event.reference).maybeSingle(),
       event.providerRef ? admin.from("refunds").select("id,status").eq("provider_ref", event.providerRef).maybeSingle()
@@ -27,6 +28,7 @@ export async function POST(request: Request) {
     if (groupError) throw groupError;
     if (campaignError) throw campaignError;
     if (subscriptionError) throw subscriptionError;
+    if (merchantSubscriptionError) throw merchantSubscriptionError;
     if (transactionError) throw transactionError;
     if (refundError) throw refundError;
     const { error: insertError } = await admin.from("payment_events").insert({
@@ -44,7 +46,7 @@ export async function POST(request: Request) {
       if (priorEvent?.processed_at) return new Response("duplicate", { status: 200 });
     } else if (insertError) throw insertError;
 
-    if (!group && !campaign && !subscription && !transaction && !refund) return new Response("unknown payment reference", { status: 200 });
+    if (!group && !campaign && !subscription && !merchantSubscription && !transaction && !refund) return new Response("unknown payment reference", { status: 200 });
     if (refund) {
       const { error: refundUpdateError } = await admin.from("refunds")
         .update({
@@ -54,7 +56,8 @@ export async function POST(request: Request) {
         .eq("id", refund.id);
       if (refundUpdateError) throw refundUpdateError;
     }
-    const expectedAmount = group?.total_cents ?? campaign?.amount_cents ?? subscription?.amount_cents;
+    const expectedAmount = group?.total_cents ?? campaign?.amount_cents ?? subscription?.amount_cents
+      ?? (merchantSubscription ? Math.round(merchantSubscription.amount * 100) : undefined);
     if (!refund && (event.amountCents !== expectedAmount || (event.currency && event.currency !== "ZAR"))) {
       console.error("Paystack payment amount mismatch; manual review required.", {
         eventId: event.eventId, reference: event.reference, expected: expectedAmount,
@@ -175,6 +178,13 @@ export async function POST(request: Request) {
           console.error("Paystack took the first subscription payment, but recurring activation failed.", { subscriptionId: subscription.id, error: reason });
         }
       }
+    } else if (merchantSubscription && event.status === "paid") {
+      const { error } = await admin.from("vendors").update({
+        subscription_plan: merchantSubscription.plan,
+        subscription_ends_at: merchantSubscription.period_end,
+        is_store_active: true,
+      }).eq("id", merchantSubscription.merchant_id);
+      if (error) throw error;
     } else if (group && event.status === "failed") {
       const { error } = await admin.rpc("fail_group_payment", {
         p_group: group.id, p_provider: paymentAccountingProvider(provider.name), p_reference: event.providerRef ?? event.eventId,

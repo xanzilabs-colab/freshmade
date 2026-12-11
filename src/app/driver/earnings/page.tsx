@@ -19,15 +19,6 @@ export default async function DriverEarningsPage() {
   return <main className="driver-main"><div className="driver-page">
     <h1 className="driver-h1">Earnings</h1>
     <p className="driver-sub">Your delivery wallet and recent activity.</p>
-    <section className="driver-hero">
-      <small className="driver-hero-label">{profile.is_demo ? "DEMO ONLY · NOT WITHDRAWABLE" : "AVAILABLE TO REQUEST"}</small>
-      <div className="driver-big">{zar(wallet.available_cents)}</div>
-      <div className="driver-hero-row">
-        <div className="driver-hero-stat"><b>{wallet.entries.filter((entry) => entry.status === "available").length}</b><span>Completed</span></div>
-        <div className="driver-hero-stat"><b>{zar(wallet.pending_cents)}</b><span>Pending</span></div>
-        <div className="driver-hero-stat"><b>{wallet.entries.length}</b><span>Entries</span></div>
-      </div>
-    </section>
     <p className="driver-notice">{profile.is_demo
       ? "These are fictional delivery estimates for demonstration only. They are not real earnings and cannot be withdrawn."
       : paystackTestMode

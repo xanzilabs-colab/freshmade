@@ -48,7 +48,8 @@ export async function POST(request: Request) {
     if (profileError) throw profileError;
     if (profile.is_demo) throw new HttpError(403, "Demo driver accounts cannot save payout bank details.");
     const input = BankInput.parse(await request.json());
-    const { error } = await supabaseAdmin().from("driver_private").upsert({
+    const admin = supabaseAdmin();
+    const { error } = await admin.from("driver_private").upsert({
       driver_id: user.id,
       bank_name: input.bankName,
       bank_code: input.bankCode,
@@ -60,6 +61,13 @@ export async function POST(request: Request) {
       paystack_recipient_mode: null,
     }, { onConflict: "driver_id" });
     if (error) throw error;
+    const { error: payoutDetailsError } = await admin.from("driver_profiles").update({
+      bank_name: input.bankName,
+      account_holder_name: input.accountHolder,
+      account_number: input.accountNumber,
+      branch_code: input.branchCode,
+    }).eq("user_id", user.id);
+    if (payoutDetailsError) throw payoutDetailsError;
     return Response.json({ saved: true, accountLast4: input.accountNumber.slice(-4) });
   } catch (error) {
     return toResponse(error);

@@ -19,7 +19,7 @@ const tabs = [
 const moreGroups = [
   { title: "ACCOUNT", links: [["/vendor/account", "Account and sign out"]] },
   { title: "GROW YOUR SHOP", links: [["/vendor/promotions", "Promotions"], ["/vendor/promotion-banners", "Homepage banners"], ["/vendor/share", "Share your shop"]] },
-  { title: "MONEY", links: [["/vendor/wallet", "Wallet and payouts"], ["/vendor/reports", "Reports"]] },
+  { title: "MONEY", links: [["/vendor/subscriptions", "Subscriptions"], ["/vendor/wallet", "Wallet and payouts"], ["/vendor/reports", "Reports"]] },
   { title: "HELP", links: [["/vendor/help", "Support inbox"]] },
   { title: "SHOP SETTINGS", links: [["/vendor/settings/profile", "Business profile"], ["/vendor/settings/security", "Sign-in methods"], ["/vendor/settings/hours", "Opening hours"], ["/vendor/settings/fulfilment", "Delivery and collection"], ["/vendor/settings/location", "Location"], ["/vendor/settings/bank", "Bank details"]] },
 ] as const;
@@ -35,6 +35,7 @@ export function VendorNavigation() {
   const [more, setMore] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationError, setNotificationError] = useState("");
+  const [subscriptionStatus, setSubscriptionStatus] = useState<"Trial" | "Active" | "Expired" | null>(null);
 
   useEffect(() => { setMore(false); }, [pathname]);
   useEffect(() => {
@@ -59,6 +60,23 @@ export function VendorNavigation() {
       active = false;
       window.clearInterval(timer);
     };
+  }, [pathname]);
+  useEffect(() => {
+    if (pathname.startsWith("/vendor/login") || pathname.startsWith("/vendor/google-signup") || pathname.startsWith("/vendor/claim/")) return;
+    let active = true;
+    async function loadSubscriptionStatus() {
+      try {
+        const response = await fetch("/api/vendor/subscriptions", { cache: "no-store" });
+        const body = await response.json() as { subscription?: { subscription_plan: string; subscription_ends_at: string; is_store_active: boolean } };
+        if (!response.ok || !active || !body.subscription) return;
+        const expired = !body.subscription.is_store_active || new Date(body.subscription.subscription_ends_at).getTime() <= Date.now();
+        setSubscriptionStatus(expired ? "Expired" : body.subscription.subscription_plan === "trial" ? "Trial" : "Active");
+      } catch {
+        if (active) setSubscriptionStatus(null);
+      }
+    }
+    void loadSubscriptionStatus();
+    return () => { active = false; };
   }, [pathname]);
   useEffect(() => {
     if (!more) return;
@@ -113,6 +131,7 @@ export function VendorNavigation() {
                 {g.links.map(([href, label]) => (
                   <Link key={href} href={href} className="vendor-lr">
                     {label}
+                    {href === "/vendor/subscriptions" && subscriptionStatus && <span className="vendor-notification-count">{subscriptionStatus}</span>}
                     {href === "/vendor/help" && unreadCount > 0 && <span className="vendor-notification-count" aria-label={`${unreadCount} unread`}>{unreadCount > 99 ? "99+" : unreadCount}</span>}
                     <span className="ch">›</span>
                   </Link>

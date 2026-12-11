@@ -116,6 +116,19 @@
   transition: background .16s ease, color .16s ease;
 }
 
+.admin-nav-badge {
+  display: inline-grid;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  place-items: center;
+  border-radius: 999px;
+  background: #d85131;
+  color: #fff;
+  font-size: 10px;
+  line-height: 1;
+}
+
 .admin-nav a:hover,
 .admin-nav a:focus-visible {
   background: #edf2ff;

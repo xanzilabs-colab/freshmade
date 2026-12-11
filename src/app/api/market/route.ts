@@ -35,6 +35,7 @@ export async function GET(request: Request) {
   let query = admin.from("vendors")
     .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,accepts_delivery,accepts_collection,compliance_documents_due_at,category_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,deleted_at,product_images(path,sort_order))")
     .in("status", ["active", "proxy_approved"])
+    .eq("is_store_active", true)
     .is("products.deleted_at", null)
     .order("sort_order", { referencedTable: "products", ascending: true })
     .order("business_name");

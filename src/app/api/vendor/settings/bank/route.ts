@@ -4,7 +4,7 @@ import { decryptBankAccount, encryptBankAccount } from "@/lib/crypto";
 import { toResponse } from "@/lib/errors";
 import { signedVendorPrivateDocument } from "@/lib/vendor-private-documents";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { SOUTH_AFRICAN_ACCOUNT_TYPES, SOUTH_AFRICAN_BANKS } from "@/lib/vendor-banking";
+import { SOUTH_AFRICAN_ACCOUNT_TYPES } from "@/lib/vendor-banking";
 
 const Bank = z.object({
   bankName: z.string().trim().min(2).max(100),
@@ -30,7 +30,8 @@ export async function POST(request: Request) {
   try {
     const { vendor } = await requireVendor();
     const input = Bank.parse(await request.json());
-    const { error } = await supabaseAdmin().from("vendor_private").upsert({
+    const admin = supabaseAdmin();
+    const { error } = await admin.from("vendor_private").upsert({
       vendor_id: vendor.id,
       bank_name: input.bankName,
       bank_code: input.bankCode,
@@ -40,6 +41,13 @@ export async function POST(request: Request) {
       branch_code: input.branchCode,
     }, { onConflict: "vendor_id" });
     if (error) throw error;
+    const { error: payoutDetailsError } = await admin.from("vendors").update({
+      bank_name: input.bankName,
+      account_holder_name: input.accountHolder,
+      account_number: input.accountNumber,
+      branch_code: input.branchCode,
+    }).eq("id", vendor.id);
+    if (payoutDetailsError) throw payoutDetailsError;
     return Response.json({ saved: true });
   } catch (error) { return toResponse(error); }
 }

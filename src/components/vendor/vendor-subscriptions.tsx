@@ -1,0 +1,147 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+
+type Subscription = {
+  subscription_plan: "trial" | "daily" | "weekly";
+  subscription_ends_at: string;
+  is_store_active: boolean;
+};
+
+type History = {
+  id: string;
+  plan: "daily" | "weekly";
+  amount: number;
+  payment_method: "paystack" | "cash" | "eft";
+  period_start: string;
+  period_end: string;
+  created_at: string;
+};
+
+const plans = [
+  { key: "daily" as const, title: "Daily Plan", price: "R35.00", cadence: "day", description: "24 hours of active store access with 0% commission and 0% in-store price markup." },
+  { key: "weekly" as const, title: "Weekly Plan", price: "R180.00", cadence: "week", description: "7 full days of store access, 0% commission and 0% in-store price markup. Approximately R25.70 per day." },
+];
+
+function dateLabel(value: string) {
+  return new Intl.DateTimeFormat("en-ZA", { dateStyle: "long", timeStyle: "short" }).format(new Date(value));
+}
+
+function planLabel(plan: Subscription["subscription_plan"]) {
+  if (plan === "trial") return "14-Day Free Trial";
+  if (plan === "daily") return "Daily Plan - R35/day";
+  return "Weekly Plan - R180/week";
+}
+
+export function VendorSubscriptions() {
+  const [subscription, setSubscription] = useState<Subscription | null>(null);
+  const [history, setHistory] = useState<History[]>([]);
+  const [busyPlan, setBusyPlan] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  async function load() {
+    try {
+      const response = await fetch("/api/vendor/subscriptions", { cache: "no-store" });
+      const body = await response.json() as { subscription?: Subscription; history?: History[]; error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not load your subscription.");
+      setSubscription(body.subscription ?? null);
+      setHistory(body.history ?? []);
+      setError("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load your subscription.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { void load(); }, []);
+
+  useEffect(() => {
+    const reference = new URLSearchParams(window.location.search).get("reference");
+    if (!reference) return;
+    void (async () => {
+      try {
+        const response = await fetch("/api/vendor/subscriptions/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reference }),
+        });
+        const body = await response.json() as { error?: string };
+        if (!response.ok) throw new Error(body.error ?? "Could not verify your payment.");
+        window.history.replaceState({}, "", "/vendor/subscriptions");
+        await load();
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Could not verify your payment.");
+      }
+    })();
+  }, []);
+
+  const status = useMemo(() => {
+    if (!subscription) return "Trial";
+    if (!subscription.is_store_active || new Date(subscription.subscription_ends_at).getTime() <= Date.now()) return "Expired";
+    return subscription.subscription_plan === "trial" ? "Trial" : "Active";
+  }, [subscription]);
+
+  async function selectPlan(plan: "daily" | "weekly") {
+    setBusyPlan(plan);
+    setError("");
+    try {
+      const response = await fetch("/api/vendor/subscriptions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan }),
+      });
+      const body = await response.json() as { redirectUrl?: string; error?: string };
+      if (!response.ok || !body.redirectUrl) throw new Error(body.error ?? "Could not start your payment.");
+      window.location.assign(body.redirectUrl);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not start your payment.");
+      setBusyPlan("");
+    }
+  }
+
+  if (loading) return <p className="card p-5">Loading subscription…</p>;
+
+  return <section>
+    {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
+    {subscription && <article className="card mb-6 p-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-sm font-bold text-[var(--text-2)]">Current subscription</p>
+          <h2 className="mt-1 text-2xl font-black">{planLabel(subscription.subscription_plan)}</h2>
+          <p className="mt-2 text-sm">{subscription.is_store_active ? "Store Live" : "Store Paused - Payment Required"}</p>
+        </div>
+        <span className={`rounded-full px-3 py-1 text-xs font-bold ${status === "Active" ? "bg-[#eaf6ed] text-[#28643a]" : "bg-[#fff7e6] text-[#91620a]"}`}>{status}</span>
+      </div>
+      <p className="mt-4 text-sm text-[var(--text-2)]">Expires {dateLabel(subscription.subscription_ends_at)}</p>
+    </article>}
+
+    <div className="grid gap-4 md:grid-cols-2">
+      {plans.map((plan) => <article key={plan.key} className={`card p-5 ${plan.key === "weekly" ? "border-[#4b7324]" : ""}`}>
+        {plan.key === "weekly" && <span className="mb-3 inline-block rounded-full bg-[#edf6e8] px-3 py-1 text-xs font-bold text-[#3d641d]">Recommended / Best Value</span>}
+        <h2 className="text-xl font-black">{plan.title}</h2>
+        <p className="mt-2 text-3xl font-black">{plan.price}<small className="text-sm font-semibold text-[var(--text-2)]"> / {plan.cadence}</small></p>
+        <p className="mt-3 text-sm leading-6 text-[var(--text-2)]">{plan.description}</p>
+        <button type="button" className="btn btn-primary mt-5 w-full" disabled={Boolean(busyPlan)} onClick={() => void selectPlan(plan.key)}>
+          {busyPlan === plan.key ? "Opening Paystack…" : "Select & Pay via Paystack"}
+        </button>
+      </article>)}
+    </div>
+    <p className="mt-4 text-sm text-[var(--text-2)]">Paying via Cash or Direct EFT? Contact Admin to activate your selected plan manually.</p>
+
+    <section className="card mt-6 overflow-hidden">
+      <h2 className="p-5 text-lg font-black">Subscription payment history</h2>
+      {history.length ? <div className="overflow-x-auto"><table className="w-full text-left text-sm">
+        <thead><tr className="border-y border-[var(--border)] text-[var(--text-2)]"><th className="p-3">Date</th><th className="p-3">Plan</th><th className="p-3">Amount</th><th className="p-3">Method</th><th className="p-3">Period covered</th></tr></thead>
+        <tbody>{history.map((item) => <tr key={item.id} className="border-b border-[var(--border)]">
+          <td className="p-3">{dateLabel(item.created_at)}</td>
+          <td className="p-3 capitalize">{item.plan}</td>
+          <td className="p-3 font-bold">R{Number(item.amount).toFixed(2)}</td>
+          <td className="p-3 capitalize">{item.payment_method}</td>
+          <td className="p-3">{dateLabel(item.period_start)} – {dateLabel(item.period_end)}</td>
+        </tr>)}</tbody>
+      </table></div> : <p className="p-5 text-sm text-[var(--text-2)]">No subscription payments yet.</p>}
+    </section>
+  </section>;
+}
