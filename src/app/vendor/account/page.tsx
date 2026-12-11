@@ -10,7 +10,7 @@ export default async function VendorAccountPage() {
   const proxyReviewExpired = Boolean(proxyReviewDeadline && proxyReviewDeadline.getTime() <= Date.now());
 
   return <main className="vendor-page vendor-account-page mx-auto max-w-xl px-4 py-6 pb-32">
-    <Link href="/vendor" className="font-bold text-[var(--primary-700)]">← Vendor home</Link>
+    <Link href="/vendor" className="font-bold text-[var(--primary-700)]">{"<"} Vendor home</Link>
     <p className="vendor-page-kicker">Your account</p>
     <h1 className="my-2 text-3xl font-black">Account</h1>
     {vendor.status === "proxy_approved" && !proxyReviewExpired && <section className="vendor-note" role="status">

@@ -11,13 +11,14 @@ import { optionSummary } from "@/lib/product-options";
 
 type Quote = { subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number };
 type CartFulfilment = "delivery" | "collection";
-type ShopDetail = { id: string; businessName: string; prepMinutes: number };
+type ShopDetail = { id: string; businessName: string; logo: string | null; prepMinutes: number };
 
 export function CartPage() {
   const { lines, setQty, remove, openOptions } = useCart();
   const router = useRouter();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [shopDetails, setShopDetails] = useState<ShopDetail[]>([]);
+  const [failedShopLogo, setFailedShopLogo] = useState<string | null>(null);
   const [quoteFulfilment, setQuoteFulfilment] = useState<CartFulfilment>("delivery");
   const [quoteError, setQuoteError] = useState("");
   const [quoting, setQuoting] = useState(false);
@@ -109,6 +110,8 @@ export function CartPage() {
   }, [lines, locationRevision]);
 
   const vendors = [...new Set(lines.map((line) => line.vendorName))];
+  const representativeShop = shopDetails.find((shop) => shop.businessName === vendors[0]) ?? shopDetails[0];
+  const shopInitial = vendors.length === 1 ? vendors[0]?.trim().charAt(0).toUpperCase() || "F" : String(vendors.length);
   const prepMinutes = shopDetails.length ? Math.max(...shopDetails.map((shop) => shop.prepMinutes)) : null;
   const prepLabel = prepMinutes === null
     ? "At checkout"
@@ -123,7 +126,7 @@ export function CartPage() {
   return <div className="customer-app cm-cart-page">
     <CustomerHeader />
     <main className="cm-page">
-      <Link className="cm-page-back" href="/order"><span aria-hidden>←</span> Back</Link>
+      <Link className="cm-page-back" href="/order"><span aria-hidden>{"<"}</span> Back</Link>
       <div className="cm-page-heading"><h1>Cart</h1></div>
       {!lines.length ? <section className="cm-empty-state">
         <span className="cm-empty-icon" aria-hidden>🛍️</span><h2>Your cart is waiting</h2>
@@ -132,7 +135,11 @@ export function CartPage() {
       </section> : <section className="cm-cart-panel" aria-label="Your cart">
         <header className="cm-cart-heading">
           <div className="cm-cart-store">
-            <span className="cm-cart-mark" aria-hidden>{vendors.length === 1 ? vendors[0]?.trim().charAt(0).toUpperCase() || "F" : vendors.length}</span>
+            <span className="cm-cart-mark" aria-hidden>
+              {representativeShop?.logo && representativeShop.logo !== failedShopLogo
+                ? <Image src={representativeShop.logo} alt="" width={56} height={56} unoptimized onError={() => setFailedShopLogo(representativeShop.logo)} />
+                : shopInitial}
+            </span>
             <span><small>Your order from</small><h2>{vendors.length === 1 ? vendors[0] : `${vendors.length} local shops`}</h2></span>
           </div>
           {vendors.length > 1 && <p className="cm-cart-multi-warning">Delivery fees may include an extra stop.</p>}
@@ -205,7 +212,6 @@ export function CartPage() {
           <button className="cm-button cm-checkout-button" disabled={quoting || !quote || Boolean(quoteError)} onClick={() => router.push("/checkout")}><span>Go to checkout</span><strong>{quote ? zar(quote.totalCents) : ""}</strong></button>
         </div>
       </section>}
-      <footer className="cm-cart-footer"><span>FreshMade</span><Link href="/privacy">Privacy</Link></footer>
     </main>
   </div>;
 }

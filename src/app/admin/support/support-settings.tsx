@@ -131,7 +131,7 @@ export function AdminSupportSettings() {
   }
 
   return <section>
-    <Link href="/admin/support" className="mb-4 inline-block text-sm font-bold text-[var(--primary-700)]">← Support inbox</Link>
+    <Link href="/admin/support" className="mb-4 inline-block text-sm font-bold text-[var(--primary-700)]">{"<"} Support inbox</Link>
     {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
     {success && <p role="status" className="mb-4 rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]">{success}</p>}
     {loading ? <p className="card p-5">Loading support settings…</p> : <>

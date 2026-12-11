@@ -22,7 +22,7 @@ export default async function WalletPage() {
   if (error) throw error;
 
   return <main className="vendor-page vendor-wallet-page mx-auto max-w-3xl px-4 py-6">
-    <Link href="/vendor" className="text-sm font-bold text-[var(--primary-700)]">← Vendor home</Link>
+    <Link href="/vendor" className="text-sm font-bold text-[var(--primary-700)]">{"<"} Vendor home</Link>
     <p className="vendor-page-kicker">Sales and payouts</p>
     <h1 className="my-2 text-3xl font-black">Your wallet</h1>
     <p className="vendor-page-intro">Keep track of completed sales, payouts and your available balance.</p>

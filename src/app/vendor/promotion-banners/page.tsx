@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export default function VendorPromotionBannersPage() {
   return <main className="vendor-page mx-auto max-w-3xl px-4 py-6 pb-32">
-    <Link href="/vendor" className="font-bold text-[var(--primary-700)]">← Vendor home</Link>
+    <Link href="/vendor" className="font-bold text-[var(--primary-700)]">{"<"} Vendor home</Link>
     <p className="vendor-page-kicker">FreshMade marketplace</p>
     <h1 className="my-4 text-3xl font-black">Homepage banners</h1>
     <section className="card p-5">

@@ -220,7 +220,7 @@ export function SupportCenter({ role, basePath }: { role: SupportRole; basePath:
       : [["I cannot claim an order", "Check that you are on duty and that the order is still available on the delivery board."], ["My earnings look wrong", "Choose the affected delivery and report the amount or earnings issue."], ["I have a location problem", "Check location permission for this device, then contact us if the problem continues."]];
 
   return <main className="support-page">
-    <Link className="support-back" href={role === "customer" ? "/account" : role === "vendor" ? "/vendor" : "/driver/account"}>← Back</Link>
+    <Link className="support-back" href={role === "customer" ? "/account" : role === "vendor" ? "/vendor" : "/driver/account"}>{"<"} Back</Link>
     <p className="support-kicker">{role === "customer" ? "Customer support" : role === "vendor" ? "Vendor support" : "Driver support"}</p>
     <h1>Help {role === "vendor" ? "and reports" : role === "customer" ? "and complaints" : ""}</h1>
     <div className="support-choice-grid">
@@ -362,7 +362,7 @@ export function SupportRequestForm({ basePath, orderId }: { basePath: string; or
   const canSend = Boolean(categoryId) && message.trim().length >= 10 && !sending && !uploadingFiles && !loading;
 
   return <main className="support-page support-form-page">
-    <Link className="support-back" href={basePath}>← Help</Link>
+    <Link className="support-back" href={basePath}>{"<"} Help</Link>
     <p className="support-kicker">{orderId ? "Order report" : "General support"}</p>
     <h1>{orderId ? "Help with this order" : "How can we help?"}</h1>
     {orderId && <OrderSummary order={order} />}
@@ -522,7 +522,7 @@ export function SupportThread({ role, basePath, ticketId }: { role: SupportRole;
   const whatsNew = useMemo(() => detail?.messages ?? [], [detail?.messages]);
 
   return <main className="support-page support-thread-page">
-    <Link className="support-back" href={basePath}>← Help and requests</Link>
+    <Link className="support-back" href={basePath}>{"<"} Help and requests</Link>
     {!detail && !error && <div className="support-skeleton" />}
     {error && !detail && <p className="support-error" role="alert">{error}</p>}
     {detail && <>

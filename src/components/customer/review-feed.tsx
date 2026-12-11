@@ -26,7 +26,7 @@ export function ReviewFeed({
   reviews: Review[];
 }) {
   return <section className="cm-reviews-page">
-    <Link href={backHref} className="cm-page-back"><span aria-hidden>←</span> {backLabel}</Link>
+    <Link href={backHref} className="cm-page-back"><span aria-hidden>{"<"}</span> {backLabel}</Link>
     <header className="cm-reviews-heading">
       <p className="cm-eyebrow">Verified order reviews</p>
       <h1>{title}</h1>

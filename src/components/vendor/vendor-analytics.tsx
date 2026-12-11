@@ -168,7 +168,7 @@ export function VendorAnalytics() {
     value: hourlyRows.get(hour)?.orders ?? 0,
   }));
   return <main className="vendor-page vendor-analytics-page mx-auto max-w-3xl px-4 py-6 pb-32">
-    <Link href="/vendor" className="font-bold text-[var(--primary-700)]">← Vendor home</Link>
+    <Link href="/vendor" className="font-bold text-[var(--primary-700)]">{"<"} Vendor home</Link>
     <p className="vendor-page-kicker">How your shop is doing</p>
     <h1 className="my-5 text-3xl font-black">Analytics</h1>
     <div className="vendor-range-switch mb-5" role="tablist" aria-label="Analytics date range">{(["today", "7d", "30d"] as const).map((value) => <button key={value} type="button" role="tab" aria-selected={range === value} className={range === value ? "is-active" : ""} onClick={() => setRange(value)}>{value === "today" ? "Today" : value === "7d" ? "7 days" : "30 days"}</button>)}</div>

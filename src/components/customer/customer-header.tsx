@@ -64,5 +64,5 @@ export function CustomerHeader({ locationLabel, onOpenSearch }: Props) {
 }
 
 export function CustomerPageBack({ href = "/account", label = "Account" }: { href?: string; label?: string }) {
-  return <Link className="cm-page-back" href={href}><span aria-hidden>←</span>{label}</Link>;
+  return <Link className="cm-page-back" href={href}><span aria-hidden>{"<"}</span>{label}</Link>;
 }

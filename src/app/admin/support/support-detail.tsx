@@ -188,7 +188,7 @@ export function AdminSupportDetail({ ticketId }: { ticketId: string }) {
   }
 
   if (loading && !ticket) return <p className="card p-5">Loading support ticket…</p>;
-  if (!ticket) return <div><Link className="mb-4 inline-block text-sm font-bold text-[var(--primary-700)]" href="/admin/support">← Support inbox</Link>{error && <p role="alert" className="card p-5 text-[var(--danger)]">{error}</p>}</div>;
+  if (!ticket) return <div><Link className="mb-4 inline-block text-sm font-bold text-[var(--primary-700)]" href="/admin/support">{"<"} Support inbox</Link>{error && <p role="alert" className="card p-5 text-[var(--danger)]">{error}</p>}</div>;
 
   const reporterRole = ticket.reporter_role ?? (typeof ticket.reporter === "object" ? ticket.reporter?.role : null) ?? "reporter";
   const reporter = people && !Array.isArray(people) ? people.reporter : null;
@@ -199,7 +199,7 @@ export function AdminSupportDetail({ ticketId }: { ticketId: string }) {
   const snapshotInfo = snapshotFields(snapshot);
 
   return <section>
-    <Link className="mb-4 inline-block text-sm font-bold text-[var(--primary-700)]" href="/admin/support">← Support inbox</Link>
+    <Link className="mb-4 inline-block text-sm font-bold text-[var(--primary-700)]" href="/admin/support">{"<"} Support inbox</Link>
     <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
       <div>
         <p className="admin-eyebrow">Support request · {label(reporterRole)}</p>

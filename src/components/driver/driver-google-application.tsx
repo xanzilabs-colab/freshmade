@@ -72,7 +72,7 @@ export function DriverGoogleApplication() {
 
   return <main className="driver-login-page">
     <section className="driver-login-card mx-auto w-full max-w-lg">
-      <Link href="/driver/login" className="driver-login-home">← Driver sign in</Link>
+      <Link href="/driver/login" className="driver-login-home">{"<"} Driver sign in</Link>
       {submitted ? <>
         <p className="driver-login-kicker mt-8">Application received</p>
         <h1 className="driver-login-title">We’ll review your details</h1>

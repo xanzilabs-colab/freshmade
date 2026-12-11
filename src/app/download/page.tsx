@@ -3,7 +3,7 @@ import Link from "next/link";
 export default function Download() {
   return (
     <main className="mx-auto min-h-screen max-w-xl space-y-4 px-4 py-8">
-      <Link className="font-bold text-[var(--primary-700)]" href="/">← FreshMade</Link>
+      <Link className="font-bold text-[var(--primary-700)]" href="/">{"<"} FreshMade</Link>
       <h1 className="pt-4 text-3xl font-black">Take FreshMade with you</h1>
       <p className="leading-6 text-[var(--text-2)]">Choose an app to continue. You can add it to your phone’s home screen from your browser menu.</p>
       <section id="customer" className="card p-5">

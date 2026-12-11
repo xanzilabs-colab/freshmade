@@ -33,7 +33,7 @@ export function VendorShare({ slug, businessName }: { slug: string; businessName
   }
 
   return <main className="vendor-page mx-auto max-w-xl px-4 py-6 pb-32">
-    <Link href="/vendor" className="font-bold text-[var(--primary-700)]">← Vendor home</Link>
+    <Link href="/vendor" className="font-bold text-[var(--primary-700)]">{"<"} Vendor home</Link>
     <p className="vendor-page-kicker">Tell your neighbours</p>
     <h1 className="my-5 text-3xl font-black">Share your business</h1>
     <div className="mb-4 grid grid-cols-2 gap-2">{(["portrait", "landscape"] as const).map((value) => <button key={value} className={`btn ${format === value ? "btn-primary" : "btn-secondary"}`} onClick={() => setFormat(value)}>{value === "portrait" ? "Portrait" : "Landscape"}</button>)}</div>

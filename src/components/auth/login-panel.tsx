@@ -128,8 +128,8 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
         </aside>}
         <section className={`${isAdmin ? "admin-login-card" : isDriver ? "driver-login-card" : `card vendor-auth-card w-full ${role === "vendor" ? "vendor-auth-form-card" : ""} p-6 sm:p-8`}`}>
         {isAdmin
-          ? <Link href="/" className="admin-login-home">← FreshMade home</Link>
-          : <Link href="/" className={isDriver ? "driver-login-home" : "font-bold text-[var(--primary-700)]"}>← FreshMade</Link>}
+          ? <Link href="/" className="admin-login-home">{"<"} FreshMade home</Link>
+          : <Link href="/" className={isDriver ? "driver-login-home" : "font-bold text-[var(--primary-700)]"}>{"<"} FreshMade</Link>}
         <p className={isAdmin ? "admin-login-kicker" : isDriver ? "driver-login-kicker" : "mt-8 text-sm font-bold uppercase tracking-widest text-[var(--primary-700)]"}>{isAdmin ? "Secure staff access" : `${role} portal`}</p>
         <h1 className={isDriver ? "driver-login-title" : "mt-2 text-3xl font-black"}>{role === "vendor" ? vendorMode === "sign_up" ? "Create your account" : title : title}</h1>
         <p className={isAdmin ? "admin-login-description" : isDriver ? "driver-login-description" : "mt-2 text-sm text-[var(--text-2)]"}>{role === "vendor" ? vendorMode === "sign_up" ? "Set up your shop account and verify the WhatsApp number you use to contact FreshMade." : "Sign in with the verified WhatsApp number linked to your business." : isAdmin ? "Sign in with your FreshMade administrator account." : "Use the staff account created for you."}</p>

@@ -1599,6 +1599,49 @@ textarea.cm-input{min-height:80px}
 .cm-quantity button{width:32px;height:32px}
 .cm-quantity span{min-width:26px;font-size:14.5px}
 
+/* Item sheet reference layout */
+.cm-item-sheet{max-width:560px;background:#fff}
+.cm-item-sheet-grab{display:block;width:38px;height:4px;flex:none;margin:9px auto 5px;border-radius:99px;background:#d8d8d3}
+.cm-item-sheet-close{top:16px;right:16px;width:36px;height:36px}
+.cm-item-sheet-hero{position:relative;height:230px;margin:0 12px;overflow:hidden;border-radius:20px;background:var(--fm-soft)}
+.cm-item-sheet-gallery{position:absolute;inset:0;width:100%;height:100%}
+.cm-item-sheet-image{height:100%}
+.cm-item-sheet-placeholder{display:grid;width:100%;height:100%;place-items:center;font-size:54px}
+.cm-item-sheet-prep{position:absolute;bottom:12px;left:12px;display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border-radius:999px;background:rgba(255,255,255,.95);color:var(--fm-ink);font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.cm-item-sheet-prep svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cm-item-sheet-content,.cm-item-sheet-content.has-image{padding:16px 20px 4px}
+.cm-item-sheet-heading-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.cm-item-sheet-content .cm-item-sheet-heading-row h2{min-width:0;margin:0;font-size:25px;line-height:1.12;letter-spacing:-.035em}
+.cm-item-sheet-price{flex:none;margin:1px 0 0;font-size:18px;font-weight:800;white-space:nowrap}
+.cm-item-sheet-vendor{display:flex;align-items:center;gap:7px;margin-top:8px;color:var(--fm-mute);font-size:13px}
+.cm-item-sheet-vendor img,.cm-item-sheet-vendor>span:first-child{display:grid;width:22px;height:22px;flex:none;place-items:center;overflow:hidden;border-radius:50%;background:var(--fm-green-bg);color:var(--fm-green-dark);font-size:11px;font-weight:800}
+.cm-item-sheet-vendor img{object-fit:cover}
+.cm-item-sheet-vendor b{color:var(--fm-ink);font-weight:700}
+.cm-item-sheet-description{margin-top:10px;font-size:13.5px;line-height:1.45}
+.cm-item-sheet-meta{gap:7px;padding:14px 20px 14px}
+.cm-item-sheet-chip{min-height:32px;height:32px;padding:0 11px;font-size:12px}
+.cm-item-option-group{margin:8px 14px 0;padding:14px 14px 10px;border:1px solid var(--fm-line);border-radius:16px;background:#fff}
+.cm-item-option-group legend strong{font-size:15px}
+.cm-item-option-group legend span{padding:4px 9px;border-radius:999px;background:var(--fm-soft);font-size:11px}
+.cm-item-option-group legend span.is-required{background:#fff0d4;color:#785000}
+.cm-item-option-list:not(.cm-item-option-list--segmented){margin-top:8px}
+.cm-item-option:not(.cm-item-option--segmented){min-height:44px;padding:10px 0}
+.cm-item-option:not(.cm-item-option--segmented)+.cm-item-option:not(.cm-item-option--segmented){border-top:1px solid var(--fm-line)}
+.cm-item-option-list--segmented{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));position:relative;gap:4px;margin-top:12px;padding:4px;border-radius:14px;background:var(--fm-soft)}
+.cm-item-option-segment-thumb{grid-row:1;grid-column:1;z-index:0;border-radius:11px;background:var(--fm-green);box-shadow:0 2px 8px rgba(70,110,30,.25);pointer-events:none}
+.cm-item-option--segmented{z-index:1;grid-row:1;min-height:56px;padding:9px 5px;border-radius:11px}
+.cm-item-option--segmented+.cm-item-option--segmented{border-top:0}
+.cm-item-option--segmented.is-selected{background:transparent;box-shadow:none;color:#fff}
+.cm-item-option--segmented.is-selected small{color:rgba(255,255,255,.78)}
+.cm-item-option--segmented:not(.is-selected){background:transparent}
+.cm-item-option--segmented:not(.is-selected):hover{background:rgba(0,0,0,.04)}
+.cm-item-sheet-footer{background:#fff}
+
+html,body{background:#fff}
+.customer-app,.vendor-shell,.driver-shell{background:#fff}
+.cm-topbar,.vendor-header,.driver-header{background:rgba(255,255,255,.97)}
+.market,.steps{background:#fff}
+
 /* ---------- Store page cover (logo no longer clipped) ---------- */
 .cm-store-cover{position:relative;height:190px;margin:0 -16px;overflow:visible;background:none;border-radius:0}
 .cm-store-cover-media{position:absolute;inset:0;overflow:hidden;background:linear-gradient(135deg,#eeece1,#e3e0d0);border-radius:0}
@@ -1882,7 +1925,8 @@ textarea.cm-input{min-height:80px}
 .cm-cart-page .cm-cart-panel{padding:0;border:0;border-radius:0;background:transparent}
 .cm-cart-page .cm-cart-heading{display:block;padding:0 0 10px}
 .cm-cart-page .cm-cart-store{display:flex;align-items:center;gap:14px;margin-bottom:18px}
-.cm-cart-page .cm-cart-mark{display:grid;width:56px;height:56px;flex:none;place-items:center;border-radius:16px;background:var(--fm-green-bg);color:var(--fm-green-dark);font:800 25px var(--fm-head)}
+.cm-cart-page .cm-cart-mark{display:grid;width:56px;height:56px;flex:none;place-items:center;overflow:hidden;border:1px solid var(--fm-line);border-radius:16px;background:#fff;color:var(--fm-green-dark);font:800 25px var(--fm-head)}
+.cm-cart-page .cm-cart-mark img{width:100%;height:100%;object-fit:cover}
 .cm-cart-page .cm-cart-store>span:last-child{min-width:0}
 .cm-cart-page .cm-cart-heading small{display:block;color:var(--fm-mute);font-size:13.5px}
 .cm-cart-page .cm-cart-heading h2{margin:2px 0 0;font:800 25px/1.1 var(--fm-head)}
@@ -1939,8 +1983,6 @@ textarea.cm-input{min-height:80px}
 .cm-cart-page .cm-checkout-button{display:flex;width:100%;height:58px;justify-content:space-between;margin-top:18px;padding:0 24px;border-radius:999px;background:#111;font-size:17px}
 .cm-cart-page .cm-checkout-button:hover:not(:disabled){background:#2b2b2b}
 .cm-cart-page .cm-checkout-button strong{font-size:16px}
-.cm-cart-footer{display:flex;justify-content:center;gap:14px;margin:34px 0 8px;padding:20px 0;border-top:1px solid var(--fm-line);color:var(--fm-mute);font-size:13px}
-.cm-cart-footer a:hover{text-decoration:underline;text-underline-offset:2px}
 @media(min-width:1024px){
   .cm-cart-page .cm-page{padding-top:16px;padding-bottom:36px}
   .cm-cart-page .cm-page-back{display:none}

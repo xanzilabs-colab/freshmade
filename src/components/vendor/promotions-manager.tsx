@@ -109,7 +109,7 @@ export function PromotionsManager() {
   }
 
   return <main className="vendor-page vendor-promotions-page mx-auto max-w-3xl px-4 py-6 pb-32">
-    <Link href="/vendor" className="font-bold text-[var(--primary-700)]">← Vendor home</Link>
+    <Link href="/vendor" className="font-bold text-[var(--primary-700)]">{"<"} Vendor home</Link>
     <p className="vendor-page-kicker">Bring customers back</p>
     <div className="my-5 flex items-center justify-between gap-3"><h1 className="text-3xl font-black">Promotions</h1><button className="btn btn-primary" onClick={() => setOpen((value) => !value)}>+ New</button></div>
     {error && <p className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}

@@ -171,7 +171,7 @@ export function VendorSettingsForm({ kind }: { kind: Kind }) {
     lng: Number.isFinite(longitude) && Math.abs(longitude) <= 180 ? longitude : 29.5,
   };
 
-  return <><Link href="/vendor" className="text-sm font-bold text-[var(--primary-700)]">← Vendor home</Link><form className="card mt-4 space-y-4 p-5" onSubmit={save}>
+  return <><Link href="/vendor" className="text-sm font-bold text-[var(--primary-700)]">{"<"} Vendor home</Link><form className="card mt-4 space-y-4 p-5" onSubmit={save}>
     {kind === "hours" && <><p className="text-sm text-[var(--text-2)]">Choose the days and hours you accept orders. Closing time must be later than opening time.</p>{hours.map((hour) => <div key={hour.dow} className="grid items-center gap-2 border-b border-[var(--line)] py-3 sm:grid-cols-[1fr_auto_auto]"><label className="flex items-center gap-3 font-semibold"><input type="checkbox" checked={hour.open} onChange={(event) => setHour(hour.dow, { open: event.target.checked })} className="h-5 w-5 accent-[var(--primary-600)]" />{days[hour.dow]}</label>{hour.open && <><label className="text-sm">Opens<input className="field mt-1" type="time" required value={hour.open_time} onChange={(event) => setHour(hour.dow, { open_time: event.target.value })} /></label><label className="text-sm">Closes<input className="field mt-1" type="time" required value={hour.close_time} onChange={(event) => setHour(hour.dow, { close_time: event.target.value })} /></label></>}</div>)}</>}
     {kind === "location" && <>
       <p className="text-sm text-[var(--text-2)]">Set a pickup pin or draw your operating area. Customers see the public area and pickup directions, not your exact pin or boundary.</p>

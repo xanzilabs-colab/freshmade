@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
+import { catalogImageUrl } from "@/lib/catalog-images";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supportsProductFulfilment } from "@/lib/product-fulfilment";
 import { vendorOrderLoad } from "@/lib/vendor-order-load";
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
 
     const vendorIds = [...new Set(products.map((product) => product.vendor_id))];
     const { data: vendors, error: vendorError } = await admin.from("vendors")
-      .select("id,business_name,default_prep_minutes,accepts_delivery,accepts_collection,orders_paused,auto_accept_volume_limit,max_active_orders").in("id", vendorIds);
+      .select("id,business_name,logo_path,default_prep_minutes,accepts_delivery,accepts_collection,orders_paused,auto_accept_volume_limit,max_active_orders").in("id", vendorIds);
     if (vendorError) throw vendorError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A shop in your cart is no longer available.", "vendor_closed");
 
@@ -50,6 +51,7 @@ export async function POST(request: Request) {
       shopDetails: vendors.map((vendor) => ({
         id: vendor.id,
         businessName: vendor.business_name,
+        logo: catalogImageUrl(vendor.logo_path, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
         prepMinutes: Math.max(...products
           .filter((product) => product.vendor_id === vendor.id)
           .map((product) => product.ready_now ? 0 : product.prep_minutes ?? vendor.default_prep_minutes)),

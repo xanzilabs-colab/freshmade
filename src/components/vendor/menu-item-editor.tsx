@@ -255,7 +255,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   const categoryOptions = menuCategoryOptions(menuCategories);
 
   return <main className="vendor-page mx-auto min-h-screen max-w-xl px-4 py-6 pb-32">
-    <Link href="/vendor/menu" className="font-bold text-[var(--primary-700)]">← Menu</Link>
+    <Link href="/vendor/menu" className="font-bold text-[var(--primary-700)]">{"<"} Menu</Link>
     <p className="vendor-page-kicker">Your storefront</p>
     <h1 className="my-5 text-3xl font-black">{isNew ? "Add menu item" : "Edit menu item"}</h1>
     {error && <p className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}

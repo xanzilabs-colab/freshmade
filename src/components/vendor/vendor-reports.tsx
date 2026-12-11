@@ -34,7 +34,7 @@ export function VendorReports() {
   }
 
   return <main className="vendor-page vendor-reports-page mx-auto max-w-3xl px-4 py-6 pb-32">
-    <Link href="/vendor" className="font-bold text-[var(--primary-700)]">← Vendor home</Link>
+    <Link href="/vendor" className="font-bold text-[var(--primary-700)]">{"<"} Vendor home</Link>
     <p className="vendor-page-kicker">Your records</p>
     <h1 className="my-5 text-3xl font-black">Reports</h1>
     <section className="card mb-5 grid gap-3 p-4 sm:grid-cols-2">
