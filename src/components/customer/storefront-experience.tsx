@@ -108,7 +108,6 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         console.error("Could not load the saved shop status.", error);
-        setNotice("Saved shops are temporarily unavailable.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setFavoriteLoading(false);

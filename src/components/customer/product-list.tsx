@@ -103,7 +103,7 @@ export function ProductList({ products, isOpen, highVolume }: { products: MenuPr
           const soldOut = unavailable(product);
           const noFulfilment = !product.available_for_delivery && !product.available_for_collection;
           const addDisabled = !isOpen || soldOut || noFulfilment;
-          return <article className={`cm-product-row ${product.image ? "" : "cm-product-row--noimg"}`} key={product.id}>
+          return <article className="cm-product-row" key={product.id}>
             <button type="button" className={`cm-product-image ${product.image ? "" : "is-empty"}`} onClick={() => cart.openOptions(product.id)} aria-label={`View ${product.name}`}>
               {product.image && <Image src={product.image} alt="" fill sizes="118px" unoptimized loading="lazy" decoding="async" />}
             </button>
