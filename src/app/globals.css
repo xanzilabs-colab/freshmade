@@ -852,6 +852,35 @@ textarea.cm-input{min-height:76px}
 }
 @media(min-width:1280px){.cm-vendor-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.cm-dish-rail{grid-template-columns:repeat(5,minmax(0,1fr))}}
 
+@property --cm-header-progress{syntax:"<number>";inherits:true;initial-value:0}
+.cm-topbar{--cm-header-progress:0;--cm-header-gap:10px;transition:--cm-header-progress .32s cubic-bezier(.3,.7,.2,1),box-shadow .2s}
+.cm-topbar.is-compact{--cm-header-progress:1}
+.cm-topbar.is-scrolled{box-shadow:0 6px 20px rgba(30,40,15,.09)}
+.cm-header-inner{gap:var(--cm-header-gap)}
+.cm-brand{flex:none;gap:calc(9px * (1 - var(--cm-header-progress)))}
+.cm-brand-mark{transform:rotate(calc(var(--cm-header-progress) * 360deg))}
+.cm-brand-name{display:inline-block;overflow:hidden;white-space:nowrap}
+.cm-location{flex:none;min-width:0;overflow:hidden;white-space:nowrap}
+.cm-topbar.is-transform-ready .cm-brand-name{width:calc(var(--cm-brand-name-width) * (1 - var(--cm-header-progress)));max-width:none;opacity:calc(1 - var(--cm-header-progress));transform:translateX(calc(var(--cm-header-progress) * -28px))}
+.cm-topbar.is-transform-ready .cm-location{width:calc(var(--cm-location-width) * (1 - var(--cm-header-progress)));padding-right:calc(11px * (1 - var(--cm-header-progress)));padding-left:calc(11px * (1 - var(--cm-header-progress)));margin-left:calc(var(--cm-header-gap) * var(--cm-header-progress) * -1);opacity:calc(1 - var(--cm-header-progress));transform:scale(calc(1 - var(--cm-header-progress) * .25));transform-origin:left center}
+.cm-topbar.is-transform-ready .cm-location>*{flex-shrink:0;transform:translateX(calc(var(--cm-header-progress) * -24px))}
+.cm-topbar.is-compact .cm-location{pointer-events:none}
+.cm-search-label{display:none}
+.cm-topbar.is-transform-ready .cm-search-open{box-shadow:inset 0 0 0 calc(var(--cm-header-progress) * 1.5px) rgba(93,138,44,.45)}
+@media(max-width:1023px){
+  .cm-topbar{--cm-header-gap:8px}
+  .cm-topbar.is-transform-ready .cm-search-open{flex:var(--cm-header-progress) 0 42px;width:auto;justify-content:flex-start;gap:0;padding:0 calc(10px + var(--cm-header-progress) * 2px);overflow:hidden;white-space:nowrap}
+  .cm-topbar.is-transform-ready .cm-search-label{display:block;width:calc(260px * var(--cm-header-progress));min-width:0;overflow:hidden;margin-left:calc(10px * var(--cm-header-progress));color:var(--fm-mute);font-size:14px;font-weight:500;opacity:var(--cm-header-progress);text-align:left;text-overflow:clip;transform:translateX(calc((1 - var(--cm-header-progress)) * 30px))}
+}
+@media(min-width:640px) and (max-width:1023px){.cm-topbar{--cm-header-gap:14px}}
+@media(min-width:1024px){
+  .cm-topbar{--cm-header-gap:14px}
+  .cm-search-open{flex:1 1 auto;width:auto;max-width:440px;height:44px;justify-content:flex-start;gap:10px;margin-left:6px;padding:0 18px;border-radius:999px}
+  .cm-search-label{display:inline-block;overflow:hidden;color:var(--fm-mute);font-size:15px;font-weight:500;text-align:left;text-overflow:ellipsis;white-space:nowrap}
+  .cm-topbar.is-compact .cm-search-open{max-width:none}
+  .cm-topbar.is-compact .cm-desktop-nav{margin-left:auto}
+}
+
 /* ==================================================================
    5. VENDOR APP  (nav selected = ORANGE)
    ================================================================== */

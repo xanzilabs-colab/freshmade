@@ -189,6 +189,7 @@ export function MarketHome() {
   const [popularItemsAvailable, setPopularItemsAvailable] = useState(cachedMarket?.popularItemsAvailable ?? false);
   const [searchSheet, setSearchSheet] = useState<"closed" | "open" | "closing">("closed");
   const [categoryDockVisible, setCategoryDockVisible] = useState(false);
+  const [headerScrolled, setHeaderScrolled] = useState(false);
   const categoryRowRef = useRef<HTMLDivElement | null>(null);
   const categoryDockRef = useRef<HTMLDivElement | null>(null);
   const categoryDockVisibleRef = useRef(false);
@@ -261,6 +262,7 @@ export function MarketHome() {
       }
     };
     const updateDockState = () => {
+      setHeaderScrolled(window.scrollY > 10);
       const bottom = row?.getBoundingClientRect().bottom;
       const headerHeight = header?.getBoundingClientRect().height ?? 60;
       const nextVisible = bottom !== undefined && bottom < headerHeight + 4;
@@ -399,7 +401,7 @@ export function MarketHome() {
     .slice(0, 30), [visible]);
 
   return <div className="customer-app cm-home">
-    <CustomerHeader locationLabel={area} onOpenSearch={openSearch} />
+    <CustomerHeader locationLabel={area} onOpenSearch={openSearch} compact={categoryDockVisible} scrolled={headerScrolled} />
     <div ref={categoryDockRef} className={`cm-category-dock ${categoryDockVisible ? "is-visible" : ""}`} aria-hidden={!categoryDockVisible}>
       <div className="cm-category-dock-inner">
         <CategoryRail items={categoryItems} selected={selectedCategories} compact onSelect={toggleCategory} />

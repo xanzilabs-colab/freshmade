@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Props = {
   locationLabel?: string;
   onOpenSearch?: () => void;
+  compact?: boolean;
+  scrolled?: boolean;
 };
 
 function SearchIcon() {
@@ -17,10 +19,12 @@ function PinIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
 }
 
-export function CustomerHeader({ locationLabel, onOpenSearch }: Props) {
+export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, scrolled = false }: Props) {
   const path = usePathname();
   const router = useRouter();
+  const headerRef = useRef<HTMLElement | null>(null);
   const [selectedLocation, setSelectedLocation] = useState(locationLabel ?? "Add address");
+  const [headerMetricsReady, setHeaderMetricsReady] = useState(false);
 
   useEffect(() => {
     function syncLocation(label?: string) {
@@ -44,11 +48,35 @@ export function CustomerHeader({ locationLabel, onOpenSearch }: Props) {
     return () => window.removeEventListener("freshmade:location-updated", onLocationUpdated);
   }, [locationLabel]);
 
-  return <header className="cm-topbar">
+  useEffect(() => {
+    if (compact) return;
+    const header = headerRef.current;
+    const brandName = header?.querySelector<HTMLElement>(".cm-brand-name");
+    const location = header?.querySelector<HTMLElement>(".cm-location");
+    if (!header || !brandName || !location) return;
+    const measure = () => {
+      header.style.setProperty("--cm-brand-name-width", `${brandName.getBoundingClientRect().width}px`);
+      header.style.setProperty("--cm-location-width", `${location.getBoundingClientRect().width}px`);
+      setHeaderMetricsReady(true);
+    };
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(header.querySelector(".cm-header-inner") ?? header);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [compact, selectedLocation]);
+
+  return <header ref={headerRef} className={`cm-topbar${compact ? " is-compact" : ""}${scrolled ? " is-scrolled" : ""}${headerMetricsReady ? " is-transform-ready" : ""}`}>
     <div className="cm-header-inner">
-      <Link className="cm-brand" href="/order"><span className="cm-brand-mark" aria-hidden><svg viewBox="0 0 24 24"><path d="M5 19C5 10 10 5 20 4c0 10-4 15-13 15z" /><path d="m5 19 7-7" /></svg></span>Freshamade</Link>
-      <button className="cm-location" type="button" onClick={() => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"))} aria-label="Change delivery address">
+      <Link className="cm-brand" href="/order" aria-label="Freshamade home"><span className="cm-brand-mark" aria-hidden><svg viewBox="0 0 24 24"><path d="M5 19C5 10 10 5 20 4c0 10-4 15-13 15z" /><path d="m5 19 7-7" /></svg></span><span className="cm-brand-name">Freshamade</span></Link>
+      <button className="cm-location" type="button" tabIndex={compact ? -1 : undefined} aria-hidden={compact} onClick={() => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"))} aria-label="Change delivery address">
         <PinIcon /><span className="cm-location-text"><small>Deliver to</small><strong>{selectedLocation}</strong></span><span className="cm-chevron" aria-hidden>⌄</span>
+      </button>
+      <button className="cm-search-open" type="button" aria-label="Search menu" onClick={() => onOpenSearch ? onOpenSearch() : router.push("/order?search=1")}>
+        <SearchIcon /><span className="cm-search-label">Search dishes or local stores</span>
       </button>
       <nav className="cm-desktop-nav" aria-label="Customer navigation">
         <Link className={path === "/order" ? "is-active" : ""} href="/order">Home</Link>
@@ -56,9 +84,6 @@ export function CustomerHeader({ locationLabel, onOpenSearch }: Props) {
         <Link className={path === "/cart" ? "is-active" : ""} href="/cart">Cart</Link>
         <Link className={path.startsWith("/account") ? "is-active" : ""} href="/account">Account</Link>
       </nav>
-      <button className="cm-search-open" type="button" aria-label="Search menu" onClick={() => onOpenSearch ? onOpenSearch() : router.push("/order?search=1")}>
-        <SearchIcon />
-      </button>
     </div>
   </header>;
 }
