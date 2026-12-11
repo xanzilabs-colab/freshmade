@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Freshamade Rider</title>
+<meta name="theme-color" content="#fbfaf5">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  --ink:#17210f; --mute:#5c6554; --faint:#8c9484; --line:#e9e6da; --soft:#f2f0e6; --soft2:#f8f7f0; --bg:#fbfaf5;
+  --green:#71a43f; --greenhov:#639636; --greendk:#4a7324; --greenbg:#e4eecb; --green2:#d2e4aa;
+  --orange:#c8532b; --orangehov:#b04620; --gold:#f0a91c; --red:#c4302b;
+  --hdr:60px; --tab:86px; --gut:16px;
+  font-family:"DM Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);line-height:1.4;min-height:100vh;padding-bottom:calc(var(--tab) + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+input{font:inherit;color:inherit}
+svg{display:block;flex:none}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--greendk);outline-offset:2px;border-radius:8px}
+[hidden]{display:none!important}
+h1,h2,h3,.logo,.big{font-family:"Bricolage Grotesque","DM Sans",sans-serif;letter-spacing:-.03em}
+.wrap{width:100%;max-width:640px;margin:0 auto;padding:0 var(--gut)}
+
+/* header */
+.top{position:sticky;top:0;z-index:50;background:rgba(251,250,245,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top .in{height:var(--hdr);display:flex;align-items:center;gap:10px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:18px;color:var(--greendk)}
+.logo i{width:32px;height:32px;border-radius:10px;background:var(--green);display:grid;place-items:center;color:#fff}
+.logo em{font-style:normal;font-family:"DM Sans",sans-serif;font-size:11px;font-weight:700;letter-spacing:.06em;background:var(--ink);color:#fff;padding:3px 8px;border-radius:99px;text-transform:uppercase}
+.sp{flex:1}
+.duty{display:flex;align-items:center;gap:9px;height:40px;padding:0 6px 0 13px;border-radius:999px;background:var(--soft);font-weight:700;font-size:13.5px}
+.duty .sw{width:42px;height:26px;border-radius:99px;background:#cfcdbf;position:relative;transition:background .2s}
+.duty .sw:after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.duty.on{background:var(--greenbg);color:var(--greendk)}
+.duty.on .sw{background:var(--green)}
+.duty.on .sw:after{transform:translateX(16px)}
+
+/* nav pill */
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;width:min(460px,calc(100vw - 24px));height:62px;padding:6px;background:rgba(255,255,255,.95);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:999px;box-shadow:0 10px 28px rgba(30,40,15,.16);display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+.tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;font-weight:600;color:var(--faint);position:relative;border-radius:999px;transition:background .18s,color .18s;text-align:center}
+.tabbar button svg{width:21px;height:21px}
+.tabbar button.on{background:var(--green);color:#fff}
+.tabbar .dot{position:absolute;top:2px;left:calc(50% + 6px);min-width:17px;height:17px;border-radius:99px;background:var(--orange);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;padding:0 4px;border:2px solid #fff;box-sizing:content-box}
+
+/* basics */
+.page{padding:18px 0 8px}
+.h1{font-size:30px;line-height:1.1;font-weight:800}
+.sub{color:var(--mute);font-size:15px;margin-top:4px}
+.sec{margin-top:26px}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.sec-h h2{font-size:21px;font-weight:800}
+.sec-h span{color:var(--mute);font-size:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px}
+.card+.card{margin-top:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:50px;padding:0 22px;border-radius:12px;background:var(--orange);color:#fff;font-weight:700;font-size:16px;transition:background .15s,transform .1s;text-align:center;width:100%}
+.btn:hover{background:var(--orangehov)}
+.btn:active{transform:scale(.985)}
+.btn.sm{height:38px;width:auto;border-radius:999px;font-size:14px;padding:0 16px}
+.btn.light{background:var(--soft);color:var(--ink)}
+.btn.light:hover{background:#e8e5d9}
+.btn.line{background:#fff;color:var(--greendk);border:1.5px solid var(--green)}
+.btn.green{background:var(--green);color:#fff}
+.btn.green:hover{background:var(--greenhov)}
+.btn[disabled]{background:#e6e4da;color:#9b9b90;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:99px;background:var(--soft);font-size:12.5px;font-weight:700}
+.chip.g{background:var(--greenbg);color:var(--greendk)}
+.chip.o{background:#fbe6dc;color:var(--orange)}
+.chip.y{background:#fdf0cf;color:#8a5a00}
+.note{display:flex;gap:10px;align-items:flex-start;background:#fdf3d8;color:#7a5200;border-radius:14px;padding:11px 13px;font-size:13px;line-height:1.4;margin-top:14px}
+.note svg{margin-top:1px}
+.note button{margin-left:auto;font-weight:700;font-size:12.5px;color:#7a5200;white-space:nowrap}
+.empty{text-align:center;display:grid;justify-items:center;gap:8px;padding:44px 20px;max-width:380px;margin:0 auto}
+.empty .ei{width:72px;height:72px;border-radius:50%;background:var(--soft);display:grid;place-items:center;color:var(--mute);margin-bottom:6px}
+.empty h3{font-size:21px;font-weight:800}
+.empty p{color:var(--mute);font-size:15px}
+.empty .btn{margin-top:12px;width:auto}
+
+/* earnings hero */
+.hero{position:relative;overflow:hidden;border-radius:24px;padding:20px;background:linear-gradient(120deg,var(--greendk),var(--green));color:#fff;margin-top:16px}
+.hero:before{content:"";position:absolute;right:-50px;top:-60px;width:210px;height:210px;border-radius:50%;background:rgba(255,255,255,.12)}
+.hero:after{content:"";position:absolute;left:-40px;bottom:-80px;width:170px;height:170px;border-radius:50%;background:rgba(255,255,255,.08)}
+.hero>*{position:relative;z-index:1}
+.hero small{font-size:11px;font-weight:700;letter-spacing:.1em;opacity:.85}
+.hero .big{font-size:42px;font-weight:800;line-height:1.05;margin-top:4px}
+.hero .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.hero .row div{background:rgba(255,255,255,.16);border-radius:14px;padding:10px 12px}
+.hero .row b{display:block;font-size:17px;font-weight:700}
+.hero .row span{font-size:12px;opacity:.85}
+
+/* job card */
+.job{position:relative}
+.job-h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.job-h b{display:block;font-size:17px;font-weight:700;letter-spacing:-.02em}
+.job-h small{color:var(--mute);font-size:13px}
+.job .earn{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:22px;letter-spacing:-.03em;text-align:right;line-height:1}
+.job .earn small{display:block;font-family:"DM Sans",sans-serif;font-weight:500;font-size:12px;letter-spacing:0;margin-top:4px}
+.route{margin:14px 0 12px;display:grid;gap:0}
+.stop{display:flex;gap:12px;align-items:flex-start;position:relative;padding-bottom:14px}
+.stop:last-child{padding-bottom:0}
+.stop:before{content:"";position:absolute;left:11px;top:26px;bottom:2px;width:2px;background:repeating-linear-gradient(to bottom,var(--line) 0 4px,transparent 4px 8px)}
+.stop:last-child:before{display:none}
+.pin{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:800;flex:none}
+.pin.p{background:var(--green)}
+.pin.d{background:var(--orange)}
+.stop b{display:block;font-size:14.5px;font-weight:600}
+.stop small{display:block;color:var(--mute);font-size:13px;margin-top:1px}
+.items{font-size:13.5px;color:var(--mute);padding:10px 12px;background:var(--soft2);border-radius:12px;margin-bottom:12px}
+.facts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.job.act{border:2px solid var(--green)}
+
+/* active */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:14px 0 6px}
+.steps i{height:5px;border-radius:5px;background:var(--line)}
+.steps i.d{background:var(--green)}
+.stat{font-family:"Bricolage Grotesque",sans-serif;font-size:24px;font-weight:800;letter-spacing:-.03em}
+.stat small{display:block;font-family:"DM Sans",sans-serif;font-size:14px;color:var(--mute);font-weight:500;letter-spacing:0;margin-top:2px}
+.tl{display:grid;margin-top:14px}
+.tl div{position:relative;display:flex;gap:12px;align-items:flex-start;padding-bottom:16px;color:var(--faint);font-weight:600;font-size:14.5px}
+.tl div:last-child{padding-bottom:0}
+.tl div:before{content:"";position:absolute;left:9px;top:22px;bottom:2px;width:2px;background:var(--line)}
+.tl div:last-child:before{display:none}
+.tl i{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);background:#fff;flex:none;display:grid;place-items:center;color:#fff}
+.tl i svg{width:11px;height:11px}
+.tl .d{color:var(--ink)}
+.tl .d i{background:var(--green);border-color:var(--green)}
+.tl .d:before{background:var(--green)}
+.tl .n i{border-color:var(--green);box-shadow:0 0 0 4px var(--greenbg)}
+.dest{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center}
+.dest h3{font-size:17px;font-weight:700;letter-spacing:-.02em}
+.dest p{color:var(--mute);font-size:14px;margin-top:2px}
+.acts{display:flex;gap:8px}
+.circ{width:46px;height:46px;border-radius:50%;background:var(--greenbg);color:var(--greendk);display:grid;place-items:center}
+.circ:hover{background:var(--green2)}
+.cash{background:#fdf0cf;border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-weight:600;font-size:14.5px}
+.cash b{font-family:"Bricolage Grotesque",sans-serif;font-size:21px;letter-spacing:-.03em;color:#6b4600}
+.codebox{margin-top:12px}
+.codebox label{font-size:13px;font-weight:600;display:block;margin-bottom:8px}
+.code{display:flex;gap:8px}
+.code input{flex:1;min-width:0;height:58px;text-align:center;font-size:26px;font-weight:800;font-family:"Bricolage Grotesque",sans-serif;border:1.5px solid var(--line);background:var(--soft2);border-radius:14px;outline:0;padding:0}
+.code input:focus{border-color:var(--green);background:#fff}
+.code.err input{border-color:var(--red);background:#fff5f4}
+.codebox .em{color:var(--red);font-size:13px;margin-top:8px;font-weight:500}
+
+/* earnings */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.two .card+.card{margin-top:0}
+.two small{color:var(--mute);font-size:13px;display:block}
+.two b{font-family:"Bricolage Grotesque",sans-serif;font-size:26px;font-weight:800;letter-spacing:-.03em;display:block;margin-top:4px}
+.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:130px;margin-top:14px}
+.bars div{display:grid;gap:6px;justify-items:center;align-content:end;height:100%}
+.bars u{display:block;width:100%;max-width:34px;border-radius:8px 8px 4px 4px;background:var(--green2);text-decoration:none;min-height:4px}
+.bars div.t u{background:var(--green)}
+.bars span{font-size:11.5px;color:var(--mute);font-weight:600}
+.bars div.t span{color:var(--ink)}
+.li{display:flex;justify-content:space-between;gap:12px;padding:14px 0;align-items:flex-start}
+.li+.li{border-top:1px solid var(--line)}
+.li b{display:block;font-size:15px;font-weight:600}
+.li small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.li>span{font-weight:700;font-size:15px;white-space:nowrap}
+
+/* map */
+#map{height:min(62vh,520px);border-radius:18px;border:1px solid var(--line);margin-top:14px;overflow:hidden;background:var(--soft)}
+.mk{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:13px;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.mk.p{background:var(--green)}.mk.d{background:var(--orange)}
+.mk.me{background:#2f6fe0;width:18px;height:18px;border-width:3px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--mute);font-weight:500}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:50%}
+
+/* sheet / toast */
+.ov{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;animation:fade .18s}
+.ov.open{display:flex}
+.sheet{background:var(--bg);width:100%;max-width:460px;border-radius:24px 24px 0 0;padding:28px 22px calc(22px + env(safe-area-inset-bottom));animation:up .26s cubic-bezier(.2,.8,.2,1);text-align:center}
+.sheet .ok{width:72px;height:72px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;margin:0 auto 14px;animation:pop .4s cubic-bezier(.2,.9,.3,1.4)}
+.sheet h2{font-size:26px;font-weight:800}
+.sheet p{color:var(--mute);margin:6px 0 14px}
+.sheet .amt{font-family:"Bricolage Grotesque",sans-serif;font-size:44px;font-weight:800;letter-spacing:-.04em;color:var(--greendk);margin:2px 0 10px}
+.toast{position:fixed;left:50%;bottom:calc(var(--tab) + 14px + env(safe-area-inset-bottom));transform:translate(-50%,16px);background:var(--ink);color:#fff;padding:13px 20px;border-radius:14px;font-size:14px;font-weight:500;opacity:0;pointer-events:none;transition:.22s;z-index:90;max-width:calc(100vw - 32px);text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@keyframes fade{from{opacity:0}}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+@keyframes slide{from{transform:translateY(-10px);opacity:0}}
+.job.fresh{animation:slide .4s}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+@media (min-width:640px){.h1{font-size:36px}.ov{align-items:center}.sheet{border-radius:24px}}
+@media (max-width:359px){.duty span.lb{display:none}.logo em{display:none}}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap in">
+  <a class="logo" href="#/board" aria-label="Freshamade Rider home"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19C5 10 10 5 20 4c0 10-4 15-13 15z"/><path d="M5 19l7-7"/></svg></i>Freshamade <em>Rider</em></a>
+  <div class="sp"></div>
+  <button class="duty" id="duty" role="switch" aria-checked="false" data-a="duty"><span class="lb" id="dutylb">Off duty</span><span class="sw"></span></button>
+</div></header>
+
+<main class="wrap" id="view"></main>
+
+<nav class="tabbar" aria-label="Primary">
+  <button data-a="nav" data-to="board" data-t="board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Board</button>
+  <button data-a="nav" data-to="active" data-t="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M5.5 17l4-8h5l4 8M9.5 9L8 6H5M13 9l-1.5 8"/></svg>Active<span class="dot" id="adot" hidden>1</span></button>
+  <button data-a="nav" data-to="map" data-t="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Map</button>
+  <button data-a="nav" data-to="earnings" data-t="earnings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16 14.5h2"/></svg>Earnings</button>
+  <button data-a="nav" data-to="history" data-t="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>History</button>
+</nav>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" async></script>
+<script>
+/* =========================================================
+   Freshamade Rider – driver app (single file, no build)
+   Demo data only. Replace JOBS_SEED / HIST_SEED with your backend.
+   ========================================================= */
+const DAY=864e5, H=36e5;
+const svg=(d,w=20,sw=2)=>`<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const IC={
+  nav:svg('<path d="M3 11l18-8-8 18-2-8z"/>',18),
+  phone:svg('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',20),
+  chat:svg('<path d="M4 5h16v11H9l-5 4z"/>',20),
+  check:svg('<path d="M5 12l5 5 9-10"/>',14,3.2),
+  bigcheck:svg('<path d="M5 12l5 5 9-10"/>',38,3),
+  info:svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',16),
+  bike:svg('<circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M5.5 17l4-8h5l4 8M9.5 9L8 6H5M13 9l-1.5 8"/>',34,1.6),
+  moon:svg('<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',34,1.6),
+  clock:svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',34,1.6),
+  star:'<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg>'
+};
+const RIDER={name:'Thabo',rating:4.9};
+const mkJob=(o)=>Object.assign({status:'Ready',pay:'Cash on delivery',kmP:1.2,kmD:2.4},o);
+const JOBS_SEED=[
+  mkJob({id:16,store:"Mma Dineo's Kitchen",sArea:'Zone A, Lebowakgomo',sAddr:'Shop 3, Zone A Taxi Rank',sLL:[-24.2012,29.4958],items:['1 × Pap & Beef Stew','1 × Ginger Beer'],cust:'Naledi K.',cArea:'Zone F, Lebowakgomo',cAddr:'14 Mphahlele St, Zone F',cLL:[-24.2085,29.5082],cphone:'0821234567',note:'Blue gate, ring the bell twice',earn:28,collect:91,kmP:1.2,kmD:2.4,code:'482917'}),
+  mkJob({id:17,store:'Kota King Lebowakgomo',sArea:'Zone A, Lebowakgomo',sAddr:'Corner of Main Rd & 3rd Ave',sLL:[-24.1989,29.5011],items:['2 × Classic Kota','1 × Cold Drink'],cust:'Sipho N.',cArea:'Zone S, Lebowakgomo',cAddr:'221 Zone S, near the clinic',cLL:[-24.1895,29.5160],cphone:'0839876543',note:'',earn:22,collect:0,pay:'Paid by EFT',status:'Preparing · ready in 6 min',kmP:0.8,kmD:2.9,code:'605318'}),
+  mkJob({id:18,store:'Lerato Bakes',sArea:'Zone F, Lebowakgomo',sAddr:'12 Bakery Lane, Zone F',sLL:[-24.2064,29.5049],items:['1 × Banana Bread','2 × Vetkoek & Mince'],cust:'Palesa R.',cArea:'Zone B, Lebowakgomo',cAddr:'8 Sunset Ave, Zone B',cLL:[-24.2150,29.4940],cphone:'0762345678',note:'Leave with security if no answer',earn:25,collect:105,kmP:2.1,kmD:2.2,code:'179044'})
+];
+const LATE_JOB=mkJob({id:19,store:'Kgomo Braai Corner',sArea:'Zone B, Lebowakgomo',sAddr:'Braai Corner, Zone B',sLL:[-24.2110,29.4985],items:['2 × Boerewors Roll','1 × Peri-Peri Wings'],cust:'Kagiso T.',cArea:'Zone A, Lebowakgomo',cAddr:'5 Impala Rd, Zone A',cLL:[-24.2030,29.5000],cphone:'0711112222',note:'',earn:30,collect:146,kmP:1.5,kmD:1.9,code:'330871'});
+const HIST_SEED=[
+  {id:15,store:"Mma Dineo's Kitchen",items:'1 × Samp & Beans',earn:22,km:3.1,ts:Date.now()-2*H},
+  {id:14,store:'Kota King Lebowakgomo',items:'1 × Full House Kota',earn:21,km:2.6,ts:Date.now()-4*H},
+  {id:13,store:'Lerato Bakes',items:'1 × Buttermilk Rusks',earn:19,km:2.2,ts:Date.now()-1*DAY-3*H},
+  {id:12,store:'Kgomo Braai Corner',items:'1 × Braai Plate',earn:27,km:4.0,ts:Date.now()-1*DAY-6*H},
+  {id:11,store:"Mma Dineo's Kitchen",items:'2 × Chicken Dust & Chips',earn:23,km:3.3,ts:Date.now()-2*DAY-2*H},
+  {id:10,store:'Mohlala Garden Co-op',items:'1 × Fresh Morogo, 2 × Ripe Tomatoes',earn:26,km:3.8,ts:Date.now()-2*DAY-5*H},
+  {id:9,store:'Kota King Lebowakgomo',items:'2 × Classic Kota',earn:21,km:2.5,ts:Date.now()-3*DAY-4*H},
+  {id:8,store:'Lerato Bakes',items:'1 × Banana Bread',earn:19,km:2.0,ts:Date.now()-4*DAY-3*H},
+  {id:7,store:"Mma Dineo's Kitchen",items:'1 × Pap & Beef Stew',earn:24,km:3.0,ts:Date.now()-4*DAY-7*H},
+  {id:6,store:'Kgomo Braai Corner',items:'1 × Peri-Peri Wings',earn:25,km:3.4,ts:Date.now()-5*DAY-3*H},
+  {id:5,store:'Kota King Lebowakgomo',items:'1 × Chicken Kota',earn:22,km:2.7,ts:Date.now()-6*DAY-4*H}
+];
+const KEY='fr_state1';
+const load=()=>{try{const v=localStorage.getItem(KEY);return v?JSON.parse(v):null}catch(e){return null}};
+const S=load()||{duty:true,avail:JOBS_SEED,active:null,hist:HIST_SEED,hideNote:false,late:false};
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=s=>document.querySelector(s);
+const R=n=>'R '+(Math.round(n*100)/100).toFixed(2).replace('.',',');
+const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)};
+const route=()=>(location.hash.replace(/^#\/?/,'')||'board').split('/')[0];
+const go=to=>{location.hash='#/'+to};
+const dirUrl=ll=>`https://www.google.com/maps/dir/?api=1&destination=${ll[0]},${ll[1]}&travelmode=driving`;
+const dayStart=()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()};
+const ago=ts=>{const m=(Date.now()-ts)/60000;if(m<60)return Math.max(1,Math.round(m))+' min ago';if(m<1440)return Math.round(m/60)+' h ago';return new Date(ts).toLocaleDateString('en-ZA',{weekday:'short',day:'numeric',month:'short'})};
+const hhmm=ts=>new Date(ts).toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit'});
+const today=()=>S.hist.filter(h=>h.ts>=dayStart());
+const sum=a=>a.reduce((x,h)=>x+h.earn,0);
+const greet=()=>{const h=new Date().getHours();return h<12?'Good morning':h<18?'Good afternoon':'Good evening'};
+
+/* ---------- views ---------- */
+function jobCard(j,mode){
+  const trip=(j.kmP+j.kmD).toFixed(1), eta=Math.round((j.kmP+j.kmD)*4+6);
+  const disabled=!!S.active;
+  return `<article class="card job ${mode==='new'?'fresh':''}">
+    <div class="job-h"><div><b>${esc(j.store)}</b><small>Order #${j.id} · ${esc(j.pay)}</small></div>
+      <div class="earn">${R(j.earn)}<small>${trip} km · ~${eta} min</small></div></div>
+    <div class="route">
+      <div class="stop"><span class="pin p">P</span><div><b>Pickup · ${esc(j.sArea)}</b><small>${j.kmP.toFixed(1)} km from you</small></div></div>
+      <div class="stop"><span class="pin d">D</span><div><b>Drop-off · ${esc(j.cArea)}</b><small>${j.kmD.toFixed(1)} km from the store</small></div></div>
+    </div>
+    <div class="facts"><span class="chip ${/^Ready/.test(j.status)?'g':'y'}">${/^Ready/.test(j.status)?IC.check+' ':''}${esc(j.status)}</span>${j.collect?`<span class="chip o">Collect ${R(j.collect)} cash</span>`:'<span class="chip g">Already paid</span>'}</div>
+    <div class="items">${j.items.map(esc).join(' · ')}</div>
+    <button class="btn" data-a="claim" data-id="${j.id}" ${disabled?'disabled':''}>${disabled?'Finish your current delivery first':'Claim delivery · '+R(j.earn)}</button>
+  </article>`;
+}
+function viewBoard(){
+  const t=today(), e=sum(t);
+  let body='';
+  if(!S.duty){
+    body=`<div class="empty"><div class="ei">${IC.moon}</div><h3>You're off duty</h3><p>Go on duty to see orders waiting for a rider near you.</p><button class="btn" data-a="duty">Go on duty</button></div>`;
+  }else{
+    const act=S.active?`<section class="sec"><div class="sec-h"><h2>Your delivery</h2></div>${activeSummary()}</section>`:'';
+    const av=S.avail.length?S.avail.map(j=>jobCard(j,j.fresh?'new':'')).join(''):`<div class="empty"><div class="ei">${IC.clock}</div><h3>No orders right now</h3><p>New orders will pop up here as soon as a store marks them ready. Stay close to the pickup zones.</p></div>`;
+    body=`${act}<section class="sec"><div class="sec-h"><h2>Available orders</h2><span>${S.avail.length} nearby</span></div>${av}</section>`;
+  }
+  return `<div class="page">
+    <h1 class="h1">${greet()}, ${RIDER.name}</h1>
+    <p class="sub">${S.duty?(S.active?"You're on a delivery.":"You're on duty. Claim an order when you're ready."):"Take a break. Your earnings are safe."}</p>
+    <div class="hero"><small>TODAY'S EARNINGS</small><div class="big">${R(e)}</div>
+      <div class="row"><div><b>${t.length}</b><span>Deliveries</span></div><div><b>${t.reduce((a,h)=>a+h.km,0).toFixed(1)} km</b><span>Distance</span></div><div><b>${RIDER.rating}</b><span>Rating</span></div></div></div>
+    ${S.hideNote?'':`<div class="note">${IC.info}<span>Demo mode: all orders, customers and earnings here are fictional. Real GPS, customer notifications and payouts are switched off.</span><button data-a="hidenote">Hide</button></div>`}
+    ${body}</div>`;
+}
+function activeSummary(){
+  const j=S.active,st=['Head to the pickup','Out for delivery','Arrived at customer'][j.stage];
+  return `<article class="card job act"><div class="job-h"><div><b>${esc(j.store)}</b><small>Order #${j.id}</small></div><div class="earn">${R(j.earn)}</div></div>
+    <div class="steps">${[0,1,2,3].map(k=>`<i class="${k<=j.stage?'d':''}"></i>`).join('')}</div>
+    <div class="stat" style="font-size:19px">${st}</div>
+    <button class="btn" style="margin-top:14px" data-a="nav" data-to="active">Open delivery</button></article>`;
+}
+function viewActive(){
+  const j=S.active;
+  if(!j) return `<div class="page"><div class="empty"><div class="ei">${IC.bike}</div><h3>No active delivery</h3><p>Claim an order from the board and it will show up here with directions.</p><button class="btn" data-a="nav" data-to="board">Find orders</button></div></div>`;
+  const labels=['Heading to pickup','Picked up','Arrived','Delivered'];
+  const subs=['Collect the order from the store.','Take it to the customer.','Hand over and enter the code.',''];
+  const s=j.stage, stage1=s===0, ll=stage1?j.sLL:j.cLL;
+  let action='';
+  if(s===0) action=`<button class="btn" data-a="advance">Picked up the order</button>`;
+  else if(s===1) action=`<button class="btn" data-a="advance">I've arrived at the customer</button>`;
+  else action=`${j.collect?`<div class="cash"><span>Collect cash from customer</span><b>${R(j.collect)}</b></div>`:`<div class="cash" style="background:var(--greenbg)"><span>Order already paid</span><b style="color:var(--greendk)">R 0,00</b></div>`}
+    <div class="codebox"><label for="c0">Ask the customer for their 6-digit drop-off code</label>
+      <div class="code" id="codeRow">${[0,1,2,3,4,5].map(i=>`<input id="c${i}" data-c="${i}" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Digit ${i+1}">`).join('')}</div>
+      <div class="em" id="codeErr" hidden>That code doesn't match. Check with the customer and try again.</div></div>
+      <button class="btn" style="margin-top:14px" data-a="deliver">Confirm delivery</button>
+      <p style="color:var(--faint);font-size:12.5px;text-align:center;margin-top:10px">Demo code for this order: ${j.code}</p>`;
+  return `<div class="page"><h1 class="h1">${esc(j.store)}</h1><p class="sub">Order #${j.id} · ${esc(j.pay)}</p>
+    <div class="card" style="margin-top:16px"><div class="stat">${labels[s]}<small>${subs[s]}</small></div>
+      <div class="tl">${labels.map((l,k)=>`<div class="${k<s?'d':k===s?'n':''}"><i>${k<s?IC.check:''}</i><span>${l}</span></div>`).join('')}</div></div>
+    <div class="card"><div class="dest"><div><span class="chip ${stage1?'g':'o'}">${stage1?'Pickup':'Drop-off'}</span>
+        <h3 style="margin-top:8px">${stage1?esc(j.store):esc(j.cust)}</h3><p>${esc(stage1?j.sAddr:j.cAddr)}</p>${!stage1&&j.note?`<p style="margin-top:6px;color:var(--ink)">“${esc(j.note)}”</p>`:''}</div>
+        <div class="acts">${stage1?'':`<a class="circ" href="tel:${j.cphone}" aria-label="Call customer">${IC.phone}</a>`}<a class="circ" href="${dirUrl(ll)}" target="_blank" rel="noopener" aria-label="Navigate">${IC.nav}</a></div></div></div>
+    <div class="card"><div class="items" style="margin:0">${j.items.map(esc).join('<br>')}</div></div>
+    <div style="margin-top:14px">${action}</div>
+    ${s<2?`<button class="btn light" style="margin-top:10px" data-a="unclaim">Release this delivery</button>`:''}</div>`;
+}
+function viewMap(){
+  return `<div class="page"><h1 class="h1">Map</h1><p class="sub">${S.active?'Your pickup and drop-off.':'Pickup points for available orders. Customer drop-offs appear after you claim one.'}</p>
+  <div id="map" role="region" aria-label="Delivery map"></div>
+  <div class="legend"><span><i style="background:#2f6fe0"></i>You</span><span><i style="background:var(--green)"></i>Pickup</span><span><i style="background:var(--orange)"></i>Drop-off</span></div>
+  <p style="color:var(--faint);font-size:12px;margin-top:12px">Map data © OpenStreetMap contributors</p></div>`;
+}
+function weekBars(){
+  const days=[];for(let i=6;i>=0;i--){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-i);days.push(d.getTime())}
+  const vals=days.map(d=>sum(S.hist.filter(h=>h.ts>=d&&h.ts<d+DAY)));
+  const max=Math.max(1,...vals);
+  return {html:`<div class="bars">${days.map((d,i)=>`<div class="${i===6?'t':''}"><u style="height:${Math.max(4,vals[i]/max*96)}px" title="${R(vals[i])}"></u><span>${new Date(d).toLocaleDateString('en-ZA',{weekday:'narrow'})}</span></div>`).join('')}</div>`,total:sum(vals)};
+}
+function viewEarnings(){
+  const avail=sum(S.hist), pend=S.active?S.active.earn:0, wk=weekBars();
+  return `<div class="page"><h1 class="h1">Earnings</h1><p class="sub">Demo wallet. Not real money.</p>
+  <div class="hero"><small>AVAILABLE BALANCE</small><div class="big">${R(avail)}</div><div class="row" style="grid-template-columns:1fr 1fr"><div><b>${R(pend)}</b><span>Pending</span></div><div><b>${S.hist.length}</b><span>Deliveries</span></div></div></div>
+  <button class="btn" style="margin-top:14px" disabled>Cash out · opens at launch</button>
+  <div class="card" style="margin-top:14px"><div class="sec-h" style="margin:0"><h2 style="font-size:18px">This week</h2><span>${R(wk.total)}</span></div>${wk.html}</div>
+  <section class="sec"><div class="sec-h"><h2>Activity</h2></div><div class="card" style="padding:4px 16px">
+  ${S.active?`<div class="li"><div><b>Order #${S.active.id}</b><small>In progress · pending</small></div><span style="color:var(--mute)">${R(S.active.earn)}</span></div>`:''}
+  ${S.hist.slice(0,8).map(h=>`<div class="li"><div><b>Order #${h.id} · ${esc(h.store)}</b><small>${ago(h.ts)}</small></div><span style="color:var(--greendk)">+${R(h.earn)}</span></div>`).join('')}</div></section></div>`;
+}
+function viewHistory(){
+  if(!S.hist.length) return `<div class="page"><div class="empty"><div class="ei">${IC.clock}</div><h3>No deliveries yet</h3><p>Completed deliveries will show up here.</p></div></div>`;
+  return `<div class="page"><h1 class="h1">History</h1><p class="sub">${S.hist.length} deliveries completed</p><div style="margin-top:16px">
+  ${S.hist.map(h=>`<div class="card"><div class="job-h"><div><b>Order #${h.id} · ${esc(h.store)}</b><small>${esc(h.items)}</small></div><div class="earn" style="font-size:18px">${R(h.earn)}</div></div>
+   <div class="facts" style="margin:12px 0 0"><span class="chip g">${IC.check} Delivered</span><span class="chip">${h.km.toFixed(1)} km</span><span class="chip">${new Date(h.ts).toLocaleDateString('en-ZA',{day:'numeric',month:'short'})} · ${hhmm(h.ts)}</span></div></div>`).join('')}</div>
+  <button class="btn light" style="margin-top:20px" data-a="reset">Reset demo data</button></div>`;
+}
+
+/* ---------- map ---------- */
+let MAP=null;
+function destroyMap(){if(MAP){MAP.remove();MAP=null}}
+function initMap(tries){
+  const el=$('#map');if(!el)return;
+  if(!window.L){
+    if((tries||0)<20)return void setTimeout(()=>initMap((tries||0)+1),300);
+    el.innerHTML='<div class="empty"><h3>Map unavailable</h3><p>The map could not load. Check your connection and try again.</p></div>';return;
+  }
+  destroyMap();
+  const me=[-24.2040,29.5005];
+  MAP=L.map(el,{zoomControl:true,attributionControl:false}).setView(me,14);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(MAP);
+  const mk=(ll,c,t)=>L.marker(ll,{icon:L.divIcon({className:'',html:`<div class="mk ${c}">${t||''}</div>`,iconSize:[30,30],iconAnchor:[15,15]})});
+  const pts=[me];
+  mk(me,'me').addTo(MAP);
+  if(S.active){
+    const j=S.active;
+    mk(j.sLL,'p','P').addTo(MAP).bindPopup(esc(j.store));pts.push(j.sLL);
+    mk(j.cLL,'d','D').addTo(MAP).bindPopup(esc(j.cust));pts.push(j.cLL);
+    L.polyline([me,j.sLL,j.cLL],{color:'#c8532b',weight:4,opacity:.7,dashArray:'2 9',lineCap:'round'}).addTo(MAP);
+  }else S.avail.forEach(j=>{mk(j.sLL,'p','P').addTo(MAP).bindPopup(`<b>${esc(j.store)}</b><br>${R(j.earn)} · ${(j.kmP+j.kmD).toFixed(1)} km`);pts.push(j.sLL)});
+  if(pts.length>1)MAP.fitBounds(pts,{padding:[40,40],maxZoom:15});
+  setTimeout(()=>MAP&&MAP.invalidateSize(),150);
+}
+
+/* ---------- render ---------- */
+function render(){
+  const p=route(), views={board:viewBoard,active:viewActive,map:viewMap,earnings:viewEarnings,history:viewHistory};
+  destroyMap();
+  $('#view').innerHTML=(views[p]||viewBoard)();
+  document.querySelectorAll('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.t===p));
+  const d=$('#adot');d.hidden=!S.active;
+  const dt=$('#duty');dt.classList.toggle('on',S.duty);dt.setAttribute('aria-checked',S.duty);$('#dutylb').textContent=S.duty?'On duty':'Off duty';
+  if(p==='map')initMap();
+  if(p==='active'&&S.active&&S.active.stage===2)wireCode();
+}
+function wireCode(){
+  const ins=[...document.querySelectorAll('#codeRow input')];
+  ins.forEach((el,i)=>{
+    el.addEventListener('input',()=>{el.value=el.value.replace(/\D/g,'').slice(-1);$('#codeRow').classList.remove('err');$('#codeErr').hidden=true;if(el.value&&ins[i+1])ins[i+1].focus()});
+    el.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!el.value&&ins[i-1])ins[i-1].focus()});
+    el.addEventListener('paste',e=>{const t=(e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,6);if(!t)return;e.preventDefault();ins.forEach((x,k)=>x.value=t[k]||'');(ins[Math.min(t.length,5)]).focus()});
+  });
+}
+window.addEventListener('hashchange',()=>{closeSheet();render();window.scrollTo(0,0)});
+
+/* ---------- actions ---------- */
+function closeSheet(){$('#ov').classList.remove('open')}
+document.addEventListener('click',e=>{
+  if(e.target.id==='ov'){closeSheet();return}
+  const el=e.target.closest('[data-a]');if(!el)return;
+  const a=el.dataset.a,d=el.dataset;
+  switch(a){
+    case 'nav':go(d.to);break;
+    case 'duty':
+      if(S.duty&&S.active){toast('Finish your active delivery before going off duty');break}
+      S.duty=!S.duty;persist();render();toast(S.duty?"You're on duty":"You're off duty");break;
+    case 'hidenote':S.hideNote=true;persist();render();break;
+    case 'claim':{
+      if(S.active){toast('Finish your current delivery first');break}
+      const i=S.avail.findIndex(j=>j.id==d.id);if(i<0)break;
+      const j=S.avail.splice(i,1)[0];delete j.fresh;j.stage=0;S.active=j;persist();toast('Delivery claimed. Head to the pickup');go('active');break}
+    case 'unclaim':{
+      const j=S.active;if(!j)break;delete j.stage;S.avail.unshift(j);S.active=null;persist();toast('Delivery released');go('board');break}
+    case 'advance':S.active.stage++;persist();render();window.scrollTo(0,0);toast(S.active.stage===1?'Order picked up. Head to the customer':'Ask the customer for their code');break;
+    case 'deliver':{
+      const v=[...document.querySelectorAll('#codeRow input')].map(x=>x.value).join('');
+      if(v!==S.active.code){$('#codeRow').classList.add('err');$('#codeErr').hidden=false;if(navigator.vibrate)navigator.vibrate(80);break}
+      const j=S.active;S.hist.unshift({id:j.id,store:j.store,items:j.items.join(', '),earn:j.earn,km:j.kmP+j.kmD,ts:Date.now()});S.active=null;persist();
+      $('#sheet').innerHTML=`<div class="ok">${IC.bigcheck}</div><h2>Delivered</h2><p>Nice work, ${RIDER.name}. Order #${j.id} is complete.</p><div class="amt">+${R(j.earn)}</div><button class="btn" data-a="done">Back to the board</button>`;
+      $('#ov').classList.add('open');break}
+    case 'done':closeSheet();go('board');break;
+    case 'reset':try{localStorage.removeItem(KEY)}catch(x){}location.hash='#/board';location.reload();break;
+  }
+});
+
+/* a new order arrives while on duty (demo) */
+setTimeout(()=>{
+  if(S.late||!S.duty||S.avail.length>=4)return;
+  S.late=true;const j=JSON.parse(JSON.stringify(LATE_JOB));j.fresh=true;S.avail.unshift(j);persist();
+  if(route()==='board')render();
+  toast('New order from '+j.store+' · '+R(j.earn));
+  try{if(navigator.vibrate)navigator.vibrate([120,60,120])}catch(e){}
+},22000);
+
+render();
+</script>
+</body>
+</html>
