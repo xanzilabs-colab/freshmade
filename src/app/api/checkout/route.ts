@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
-import { deliveryFees, type Band } from "@/lib/fees";
+import { deliveryFees, serviceFeeCents } from "@/lib/fees";
 import { haversineM } from "@/lib/geo";
 import { drivingDistances } from "@/lib/routing";
 import { applyDiscountCode, priceLines, type Promo } from "@/lib/pricing";
@@ -119,7 +119,7 @@ export async function POST(request: Request) {
       }
     });
     const { data: vendors, error: vendorError } = await admin.from("vendors")
-      .select("id,business_name,minimum_order_cents,status,is_checked_in,is_demo,accepts_delivery,accepts_collection,category_id,compliance_documents_due_at,orders_paused,auto_accept_volume_limit,max_active_orders,products!inner(id)")
+      .select("id,business_name,minimum_order_cents,status,is_checked_in,is_demo,accepts_delivery,accepts_collection,category_id,compliance_documents_due_at,orders_paused,is_store_active,auto_accept_volume_limit,max_active_orders,products!inner(id)")
       .in("id", vendorIds);
     if (vendorError) throw vendorError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A shop is no longer accepting orders.", "vendor_closed");
@@ -138,6 +138,7 @@ export async function POST(request: Request) {
         throw new HttpError(409, "This shop needs to complete verification before accepting new orders.", "vendor_compliance_required");
       }
       if (vendor.orders_paused) throw new HttpError(409, "A shop has paused new orders. Please try again later.", "orders_paused");
+      if (!vendor.is_store_active) throw new HttpError(409, "A shop's subscription is inactive.", "subscription_inactive");
       if (vendorOrderLoad(activeCountByVendor.get(vendor.id) ?? 0, vendor.auto_accept_volume_limit, vendor.max_active_orders).capacityReached) {
         throw new HttpError(409, "A shop has reached its active-order limit. Please try again when an order is marked ready.", "order_capacity_reached");
       }
@@ -155,6 +156,7 @@ export async function POST(request: Request) {
     }
 
     let deliveryFeeByVendor: Record<string, number> = {};
+    let deliveryDistances: Record<string, number | null> = {};
     if (body.fulfilment === "delivery") {
       const serviceArea = settings.service_area as { lat: number; lng: number; radius_m: number };
       if (haversineM({ lat: body.lat!, lng: body.lng! }, { lat: serviceArea.lat, lng: serviceArea.lng }) > serviceArea.radius_m) {
@@ -162,13 +164,13 @@ export async function POST(request: Request) {
       }
       const { data: pins, error } = await admin.from("vendor_pin_v").select("vendor_id,lat,lng").in("vendor_id", vendorIds);
       if (error) throw error;
-      const distances = await drivingDistances(
+      deliveryDistances = await drivingDistances(
         { lat: body.lat!, lng: body.lng! },
         (pins ?? []).map((pin) => ({ id: pin.vendor_id, lat: pin.lat, lng: pin.lng })),
       );
-      if (vendorIds.some((id) => distances[id] === undefined)) throw new HttpError(409, "A shop needs to confirm its location before delivery.");
-      const fees = deliveryFees(distances, settings.delivery_bands as Band[], Number(settings.extra_stop_fee_cents));
-      if (!fees) throw new HttpError(400, "A shop is outside delivery range.", "delivery_out_of_range");
+      if (vendorIds.some((id) => deliveryDistances[id] === undefined)) throw new HttpError(409, "A shop needs to confirm its location before delivery.");
+      const fees = deliveryFees(deliveryDistances);
+      if (!fees) throw new HttpError(400, "Sorry, this address is outside our 10 km delivery zone.", "delivery_out_of_range");
       deliveryFeeByVendor = fees;
     }
 
@@ -214,9 +216,17 @@ export async function POST(request: Request) {
       throw new HttpError(409, message, "minimum_order_not_met");
     }
     const itemsSubtotal = priceList.reduce((total, line) => total + line.unitPrice * line.qty - line.discount, 0);
+    const calculatedServiceFeeCents = serviceFeeCents(itemsSubtotal);
+    const calculatedDeliveryFeeCents = Object.values(deliveryFeeByVendor).reduce((sum, fee) => sum + fee, 0);
+    const totalCustomerPayable = itemsSubtotal + calculatedServiceFeeCents + calculatedDeliveryFeeCents;
 
     if (actualPaymentMethod === "cash") {
-      if (itemsSubtotal > Number(settings.max_cash_order_cents)) throw new HttpError(400, "Cash orders are above the collection limit.");
+      if (body.fulfilment !== "delivery") throw new HttpError(400, "Cash payment is available for delivery orders only.");
+      const { data: profile, error: profileError } = await admin.from("profiles")
+        .select("phone_verified").eq("id", user.id).single();
+      if (profileError) throw profileError;
+      if (!profile.phone_verified) throw new HttpError(409, "Verify your phone number before choosing Cash on Delivery.", "cod_phone_unverified");
+      if (totalCustomerPayable > 25_000) throw new HttpError(400, "Cash on Delivery orders are limited to R250.00.", "cod_limit_exceeded");
     }
     const customerEmail = body.email ?? user.email;
     if (onlinePayment && !customerEmail) throw new HttpError(400, "Enter an email address for your online payment.");
@@ -232,7 +242,7 @@ export async function POST(request: Request) {
       p_lng: body.lng ?? 0,
       p_landmark: body.landmark ?? null,
       p_note: body.note ?? null,
-      p_service_fee_cents: Number(settings.service_fee_cents),
+      p_service_fee_cents: calculatedServiceFeeCents,
       p_vendor_delivery_fees: deliveryFeeByVendor,
       p_lines: priceList.map((line, index) => ({
         product_id: line.productId,
@@ -278,6 +288,15 @@ export async function POST(request: Request) {
     if (body.ref) {
       const { error } = await admin.from("orders").update({ ref: body.ref }).in("id", result.order_ids);
       if (error) throw error;
+    }
+    if (body.fulfilment === "delivery") {
+      const updates = Object.entries(deliveryDistances).map(([vendorId, distanceM]) =>
+        admin.from("orders").update({ distance_km: distanceM === null ? null : distanceM / 1_000 })
+          .eq("group_id", result.group_id).eq("vendor_id", vendorId),
+      );
+      const updateResults = await Promise.all(updates);
+      const distanceError = updateResults.find((result) => result.error)?.error;
+      if (distanceError) throw distanceError;
     }
 
     if (manualPayment) {

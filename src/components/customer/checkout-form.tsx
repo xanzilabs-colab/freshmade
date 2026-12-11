@@ -435,7 +435,7 @@ export function CheckoutForm() {
                   : value === "pay_online"
                     ? "Opens Paystack to show all available payment options."
                     : value === "cash_delivery"
-                      ? "Pay the driver in cash when it arrives."
+                      ? "Verified phone required. COD is limited to R250.00."
                       : value === "card_delivery"
                         ? "The driver brings a card machine."
                         : value === "cash_collection"

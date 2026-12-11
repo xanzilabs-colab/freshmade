@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { demoVendorsEnabled } from "@/lib/env";
-import { deliveryFees, type Band } from "@/lib/fees";
+import { deliveryFees, serviceFeeCents } from "@/lib/fees";
 import { haversineM } from "@/lib/geo";
 import { drivingDistances } from "@/lib/routing";
 import { applyDiscountCode, priceLines, type Promo } from "@/lib/pricing";
@@ -78,7 +78,7 @@ export async function POST(request: Request) {
     });
     const vendorIds = [...new Set(products.map((product) => product.vendor_id))];
     const { data: vendors, error: vendorError } = await admin.from("vendors")
-      .select("id,business_name,minimum_order_cents,status,is_demo,accepts_delivery,accepts_collection,compliance_documents_due_at,orders_paused,auto_accept_volume_limit,max_active_orders").in("id", vendorIds);
+      .select("id,business_name,minimum_order_cents,status,is_demo,accepts_delivery,accepts_collection,compliance_documents_due_at,orders_paused,is_store_active,auto_accept_volume_limit,max_active_orders").in("id", vendorIds);
     if (vendorError) throw vendorError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A vendor is no longer available.", "vendor_closed");
     const vendorById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
@@ -96,6 +96,7 @@ export async function POST(request: Request) {
       const { data: open, error: openError } = await admin.rpc("vendor_is_open_now", { p_vendor: vendor.id });
       if (openError) throw openError;
       if (vendor.orders_paused) throw new HttpError(409, "A vendor has paused new orders.", "orders_paused");
+      if (!vendor.is_store_active) throw new HttpError(409, "A vendor subscription is inactive.", "subscription_inactive");
       if (vendorOrderLoad(activeCountByVendor.get(vendor.id) ?? 0, vendor.auto_accept_volume_limit, vendor.max_active_orders).capacityReached) {
         throw new HttpError(409, "A vendor has reached its active-order limit. Try again when an order is marked ready.", "order_capacity_reached");
       }
@@ -152,20 +153,20 @@ export async function POST(request: Request) {
         (pins ?? []).map((pin) => ({ id: pin.vendor_id, lat: pin.lat, lng: pin.lng })),
       );
       if (vendorIds.some((id) => distanceByVendor[id] === undefined)) throw new HttpError(409, "A vendor has not confirmed its location.");
-      const fees = deliveryFees(distanceByVendor, settings.delivery_bands as Band[], Number(settings.extra_stop_fee_cents));
-      if (!fees) throw new HttpError(400, "A vendor is outside delivery range.");
+      const fees = deliveryFees(distanceByVendor);
+      if (!fees) throw new HttpError(400, "Sorry, this address is outside our 10 km delivery zone.", "delivery_out_of_range");
       deliveryFeeCents = Object.values(fees).reduce((sum, fee) => sum + fee, 0);
     }
     const subtotalCents = priced.reduce((sum, line) => sum + line.unitPrice * line.qty, 0);
     const discountCents = priced.reduce((sum, line) => sum + line.discount, 0);
-    const serviceFeeCents = input.fulfilment === "delivery" ? Number(settings.service_fee_cents) : Number(settings.service_fee_cents);
+    const serviceFeeCentsValue = serviceFeeCents(subtotalCents - discountCents);
     return Response.json({
       lines: priced.map((line, index) => ({ ...line, optionSnapshot: selectedLines[index].optionSnapshot })),
       subtotalCents,
       discountCents,
       deliveryFeeCents,
-      serviceFeeCents,
-      totalCents: subtotalCents - discountCents + deliveryFeeCents + serviceFeeCents,
+      serviceFeeCents: serviceFeeCentsValue,
+      totalCents: subtotalCents - discountCents + deliveryFeeCents + serviceFeeCentsValue,
       minimumOrderViolations,
       discountCode: input.promoCode ? input.promoCode.trim().toUpperCase() : null,
     });

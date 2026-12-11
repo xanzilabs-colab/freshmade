@@ -190,6 +190,7 @@ export async function POST(request: Request) {
       throw new HttpError(409, "Accept both legal agreements before opening your shop.");
     }
     if (input.open && !["active", "proxy_approved"].includes(vendor.status)) throw new HttpError(409, "Your shop must be approved before you can open.");
+    if (input.open && !vendor.is_store_active) throw new HttpError(409, "Renew your subscription before opening your shop.");
     if (input.open && vendor.status === "proxy_approved" && (
       !vendor.proxy_approved_at
       || Date.parse(vendor.proxy_approved_at) <= Date.now() - 7 * 24 * 60 * 60 * 1000

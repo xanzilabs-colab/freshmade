@@ -35,10 +35,16 @@ export function MarketCategoryIllustration({ name, className }: CategoryIconProp
     chips: "/assets/categories/Chips.webp",
     wings: "/assets/categories/Wings.webp",
     livestock: "/assets/categories/Livestock.webp",
+    shisanyama: "/assets/categories/Shisanyama.webp",
+    plates: "/assets/categories/Plates.webp",
+    baked: "/assets/categories/Baked.webp",
+    burgers: "/assets/categories/Burgers.webp",
+    garden: "/assets/categories/Garden.webp",
   };
   const image = categoryImages[category] ?? null;
   if (image) {
-    return <Image className={className} src={image} alt="" width={64} height={64} unoptimized />;
+    const imageClass = `${className ?? ""} cm-category-image--${category.replaceAll(" ", "-")}`.trim();
+    return <Image className={imageClass} src={image} alt="" width={64} height={64} unoptimized />;
   }
   const kind = marketIconKind(name);
   return <svg className={className} viewBox="0 0 64 64" fill="none" stroke="#4a2f1d" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

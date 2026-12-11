@@ -330,8 +330,8 @@ describe("deliveryFees", () => {
     { max_m: 9500, fee_cents: 2500 },
     { min_m: 9600, max_m: 12000, min_fee_cents: 3200, max_fee_cents: 3500 },
   ];
-  it("charges the highest leg its band and extra stops the lower legs", () => {
-    expect(deliveryFees({ far: 6500, near: 1200 }, bands, 700)).toEqual({ far: 1800, near: 700 });
+  it("charges each delivery leg using the exact distance tiers", () => {
+    expect(deliveryFees({ far: 6500, near: 1200 })).toEqual({ far: 2150, near: 1200 });
   });
   it("uses the supplied tier boundaries and interpolates Tier 4 in integer cents", () => {
     expect(legFee(3500, bands)).toBe(1200);
@@ -345,7 +345,7 @@ describe("deliveryFees", () => {
   });
   it("returns null beyond the final band", () => {
     expect(legFee(12001, bands)).toBeNull();
-    expect(deliveryFees({ far: 12001 }, bands, 700)).toBeNull();
+    expect(deliveryFees({ far: 12001 })).toBeNull();
     expect(legFee(Number.POSITIVE_INFINITY, bands)).toBeNull();
   });
 });

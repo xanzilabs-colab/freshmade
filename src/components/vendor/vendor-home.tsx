@@ -15,6 +15,9 @@ type Vendor = {
   is_demo?: boolean;
   proxy_approved_at?: string | null;
   orders_paused?: boolean;
+  subscription_plan?: "trial" | "daily" | "weekly";
+  subscription_ends_at?: string;
+  is_store_active?: boolean;
 };
 type Checklist = {
   items: boolean;
@@ -324,11 +327,25 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
       && (!livestockDailyStatus.isLivestock || livestockDailyStatus.stockUpdatedToday))
   );
   const first = vendor.business_name.split(" ")[0].replace(/['’]s$/, "");
+  const subscriptionExpired = !vendor.is_store_active || Boolean(vendor.subscription_ends_at && Date.parse(vendor.subscription_ends_at) <= Date.now());
+  const subscriptionPlan = vendor.subscription_plan === "daily"
+    ? "Daily"
+    : vendor.subscription_plan === "weekly"
+      ? "Weekly"
+      : "Free Trial";
 
   return <main className="vendor-page vendor-home">
     <h1>{greet()}, {first}</h1>
     <p className="vendor-sub">{vendor.business_name} · {vendor.status === "active" ? "Verified shop" : vendor.status === "proxy_approved" ? "Temporarily approved" : <span style={{ textTransform: "capitalize" }}>{vendor.status.replaceAll("_", " ")}</span>}</p>
     {["suspended", "revoked", "rejected"].includes(vendor.status) && <p className="vendor-note" role="status">{vendor.status === "rejected" ? "FreshMade did not approve this vendor application." : vendor.status === "revoked" ? "Your vendor account has been revoked." : "Your vendor account is suspended."}{vendor.status_reason ? ` Reason: ${vendor.status_reason}` : ""} Contact FreshMade support if you need help.</p>}
+    {subscriptionExpired && <p className="vendor-note" role="status">Your subscription has expired. Renew your Daily (R35) or Weekly (R180) plan to reopen your store to customers.</p>}
+
+    <section className="card vendor-subscription-card p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><small className="vendor-page-kicker">Subscription &amp; Billing</small><h2 className="mt-1 text-xl font-black">{subscriptionPlan}</h2><p className="mt-1 text-sm text-[var(--text-2)]">{subscriptionExpired ? "Past Due" : "Active"} · {vendor.subscription_ends_at ? `Renews ${new Date(vendor.subscription_ends_at).toLocaleDateString("en-ZA")}` : "No renewal date"}</p></div>
+        <Link className="btn btn-primary" href="/vendor/subscriptions">Manage plan</Link>
+      </div>
+    </section>
 
     <div className="card vendor-openc">
       <div className="t"><b>{shopIsOpen ? "You are taking orders" : "You are closed"}</b><small>{shopIsOpen ? "Customers can order from you now" : "Customers cannot order until you open"}</small></div>

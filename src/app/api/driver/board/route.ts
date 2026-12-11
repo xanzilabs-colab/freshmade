@@ -19,7 +19,7 @@ export async function GET() {
     const user = await requireRole("driver");
     const admin = supabaseAdmin();
     const { data: driverProfile, error: profileError } = await admin.from("driver_profiles")
-      .select("is_demo,is_livestock_courier,vehicle_type").eq("user_id", user.id).single();
+      .select("is_demo,is_livestock_courier,vehicle_type,is_cod_enabled,unremitted_cash_debt").eq("user_id", user.id).single();
     if (profileError) throw profileError;
     const isDemo = driverProfile.is_demo;
     const availableQuery = admin.from("orders").select("id,number,status,fulfilment,is_livestock_order,total_cents,delivery_fee_cents,payment_option,payment_status,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
@@ -41,6 +41,7 @@ export async function GET() {
       livestockBoard = data ?? [];
     }
     const availableOrders = [...(board ?? []), ...livestockBoard]
+      .filter((order) => order.payment_option !== "cash_delivery" || (driverProfile.is_cod_enabled && driverProfile.unremitted_cash_debt < 500))
       .sort((a, b) => (a.ready_eta ?? "").localeCompare(b.ready_eta ?? ""));
     const vendorIds = [...new Set([...availableOrders, ...(active ?? [])].map((order) => order.vendor_id))];
     const { data: pins, error: pinError } = await admin.from("vendor_pin_v").select("vendor_id,lat,lng,landmark_note,entrance_photo_path").in("vendor_id", vendorIds);
@@ -95,6 +96,9 @@ export async function POST(request: Request) {
     }
     if (error?.message.includes("livestock_direct_delivery_only")) {
       throw new HttpError(409, "Complete your current delivery before claiming a Live Stock delivery. Live birds must travel directly to the customer.");
+    }
+    if (error?.message.includes("cod_unavailable")) {
+      throw new HttpError(409, "Cash on Delivery is paused until your unremitted cash debt drops below R500.");
     }
     if (error?.message.includes("delivery_unavailable")) {
       throw new HttpError(409, "Another driver has claimed this delivery or it is no longer available. Refresh the board.");
