@@ -9,7 +9,7 @@ import { useCart } from "./cart-store";
 import { PromotionTag } from "./promotion-tag";
 import { HighVolumeNotice } from "./high-volume-notice";
 
-type Product = {
+export type MenuProduct = {
   id: string;
   name: string;
   description: string | null;
@@ -24,15 +24,18 @@ type Product = {
   stock_count: number | null;
   image: string | null;
   promotionLabel: string | null;
+  order_count: number;
 };
 
-export function ProductList({ products, isOpen, highVolume }: { products: Product[]; isOpen: boolean; highVolume: boolean }) {
+export function ProductList({ products, isOpen, highVolume }: { products: MenuProduct[]; isOpen: boolean; highVolume: boolean }) {
   const cart = useCart();
   const groups = groupByMenuCategory(products);
-  const groupCount = groups.length;
+  const popularProducts = products.filter((product) => product.order_count > 0).sort((a, b) => b.order_count - a.order_count).slice(0, 8);
+  const hasPopular = popularProducts.length > 0;
+  const groupCount = groups.length + Number(hasPopular);
   const [active, setActive] = useState(0);
   const quantity = cart.lines.reduce((sum, line) => sum + line.qty, 0);
-  const unavailable = (product: Product) => !product.is_available || (product.track_stock && (product.stock_count ?? 0) <= 0);
+  const unavailable = (product: MenuProduct) => !product.is_available || (product.track_stock && (product.stock_count ?? 0) <= 0);
 
   /* Highlight the menu tab for the section currently under the header (same as the HTML design). */
   useEffect(() => {
@@ -63,7 +66,7 @@ export function ProductList({ products, isOpen, highVolume }: { products: Produc
   return <div className="cm-menu">
     {products.length ? <>
       <nav className="cm-menu-tabs" aria-label="Menu sections">
-        {groups.map((group, index) => <a
+        {[...(hasPopular ? [{ category: "Popular" }] : []), ...groups.map((group) => ({ category: group.category }))].map((group, index) => <a
           key={group.category}
           className={index === active ? "is-active" : ""}
           href={`#menu-section-${index}`}
@@ -78,23 +81,39 @@ export function ProductList({ products, isOpen, highVolume }: { products: Produc
           }}
         >{group.category}</a>)}
       </nav>
-      <div className="cm-menu-sections">{groups.map((group, index) => <section key={group.category} id={`menu-section-${index}`} className="cm-menu-section">
+      <div className="cm-menu-sections">
+        {hasPopular && <section id="menu-section-0" className="cm-menu-section cm-popular-section">
+          <div className="cm-section-heading"><h2>Popular</h2><span>Most ordered</span></div>
+          <div className="cm-popular-row">{popularProducts.map((product) => <article className="cm-popular-card" key={product.id}>
+            <button type="button" className={`cm-popular-image ${product.image ? "" : "is-empty"}`} onClick={() => cart.openOptions(product.id)} aria-label={`View ${product.name}`}>
+              {product.image && <Image src={product.image} alt="" fill sizes="156px" unoptimized loading="lazy" decoding="async" />}
+              <span>Popular</span>
+            </button>
+            <button type="button" className="cm-popular-add" disabled={!isOpen || !product.is_available || (product.track_stock && (product.stock_count ?? 0) <= 0) || (!product.available_for_delivery && !product.available_for_collection)} aria-label={`Choose options for ${product.name}`} onClick={() => cart.openOptions(product.id)}>+</button>
+            <button type="button" className="cm-popular-details" onClick={() => cart.openOptions(product.id)}>
+              <strong>{product.name}</strong><span>{zar(product.price_cents)}</span>
+            </button>
+          </article>)}</div>
+        </section>}
+        {groups.map((group, groupIndex) => {
+          const index = groupIndex + Number(hasPopular);
+          return <section key={group.category} id={`menu-section-${index}`} className="cm-menu-section">
         <div className="cm-section-heading"><h2>{group.category}</h2><span>{group.products.length} {group.products.length === 1 ? "item" : "items"}</span></div>
         <div className="cm-product-grid">{group.products.map((product) => {
           const soldOut = unavailable(product);
           const noFulfilment = !product.available_for_delivery && !product.available_for_collection;
           const addDisabled = !isOpen || soldOut || noFulfilment;
           return <article className={`cm-product-row ${product.image ? "" : "cm-product-row--noimg"}`} key={product.id}>
+            <button type="button" className={`cm-product-image ${product.image ? "" : "is-empty"}`} onClick={() => cart.openOptions(product.id)} aria-label={`View ${product.name}`}>
+              {product.image && <Image src={product.image} alt="" fill sizes="118px" unoptimized loading="lazy" decoding="async" />}
+            </button>
             <button type="button" className="cm-product-copy" onClick={() => cart.openOptions(product.id)}>
-              <span className="cm-product-name">{product.name}</span>
-              <span className="cm-product-price">{zar(product.price_cents)}</span>
+              <span className="cm-product-heading"><span className="cm-product-name">{product.name}</span><span className="cm-product-price">{zar(product.price_cents)}</span></span>
               {product.description && <span className="cm-product-description">{product.description}</span>}
               <span className="cm-product-tags">
                 {product.promotionLabel && <PromotionTag label={product.promotionLabel} />}
                 {highVolume && <HighVolumeNotice />}
-                <span className="cm-status-tag">{product.ready_now || product.prep_minutes === 0 ? "Ready now" : `${product.prep_minutes} min prep`}</span>
-                {product.available_for_delivery && <span className="cm-status-tag">Delivery</span>}
-                {product.available_for_collection && <span className="cm-status-tag">Collection</span>}
+                <span className="cm-status-tag">{product.ready_now || product.prep_minutes === 0 ? "Ready now" : `${product.prep_minutes} min`}</span>
                 {soldOut
                   ? <span className="cm-status-tag cm-status-tag--danger">Sold out</span>
                   : noFulfilment
@@ -102,17 +121,12 @@ export function ProductList({ products, isOpen, highVolume }: { products: Produc
                   : product.track_stock && product.stock_count !== null && product.stock_count <= 5 && <span className="cm-status-tag cm-status-tag--warning">Only {product.stock_count} left</span>}
               </span>
             </button>
-            {product.image
-              ? <div className="cm-product-media">
-                <button type="button" className="cm-product-image" onClick={() => cart.openOptions(product.id)} aria-label={`Choose options for ${product.name}`}>
-                  <Image src={product.image} alt="" fill sizes="112px" unoptimized loading="lazy" decoding="async" />
-                </button>
-                <button type="button" className="cm-add-button" disabled={addDisabled} aria-label={`Choose options for ${product.name}`} onClick={() => cart.openOptions(product.id)}>+</button>
-              </div>
-              : <button type="button" className="cm-add-button cm-add-button--inline" disabled={addDisabled} aria-label={`Choose options for ${product.name}`} onClick={() => cart.openOptions(product.id)}>+</button>}
+            <button type="button" className="cm-add-button" disabled={addDisabled} aria-label={`Choose options for ${product.name}`} onClick={() => cart.openOptions(product.id)}>+</button>
           </article>;
         })}</div>
-      </section>)}</div>
+      </section>;
+        })}
+      </div>
     </> : <p className="cm-empty-inline">This shop has no menu items right now.</p>}
     {quantity > 0 && <Link href="/cart" className="cm-floating-cart">
       <span className="cm-floating-cart-label"><span className="cm-floating-cart-count">{quantity}</span>View cart</span>

@@ -1,0 +1,299 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CustomerHeader } from "@/components/customer/customer-header";
+import { HighVolumeNotice } from "@/components/customer/high-volume-notice";
+import { ensureCustomerSession } from "@/lib/customer-session";
+import { zar } from "@/lib/money";
+import { ProductList, type MenuProduct } from "./product-list";
+import { useCart } from "./cart-store";
+
+type StorefrontPromotion = {
+  id: string;
+  name: string;
+  label: string;
+};
+
+type Props = {
+  vendor: {
+    id: string;
+    slug: string;
+    name: string;
+    description: string | null;
+    area: string | null;
+    logo: string | null;
+    cover: string | null;
+    category: string | null;
+    isOpen: boolean;
+    prepMinutes: number | null;
+    acceptsDelivery: boolean;
+    acceptsCollection: boolean;
+    isDemo: boolean;
+    ordersPaused: boolean;
+    highVolume: boolean;
+    capacityReached: boolean;
+  };
+  products: MenuProduct[];
+  reviewStats: {
+    averageRating: number;
+    reviewCount: number;
+  };
+  promotions: StorefrontPromotion[];
+};
+
+function SearchIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>;
+}
+
+function HeartIcon({ filled = false }: { filled?: boolean }) {
+  return <svg viewBox="0 0 24 24" aria-hidden="true" className={filled ? "is-filled" : ""}><path d="M20.8 8.7c0 5.2-8.8 11-8.8 11S3.2 13.9 3.2 8.7A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z" /></svg>;
+}
+
+function ShareIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5" /></svg>;
+}
+
+function BackIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>;
+}
+
+export function StorefrontExperience({ vendor, products, reviewStats, promotions }: Props) {
+  const cart = useCart();
+  const [compact, setCompact] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [favorite, setFavorite] = useState(false);
+  const [favoriteLoading, setFavoriteLoading] = useState(true);
+  const [favoriteSaving, setFavoriteSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
+  const noticeTimer = useRef<number | null>(null);
+
+  const searchResults = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+    return products
+      .filter((product) => !query || [
+        product.name,
+        product.description ?? "",
+        product.menu_category,
+      ].some((value) => value.toLowerCase().includes(query)))
+      .sort((a, b) => b.order_count - a.order_count || a.name.localeCompare(b.name))
+      .slice(0, 30);
+  }, [products, searchTerm]);
+
+  useEffect(() => {
+    const onScroll = () => setCompact(window.scrollY > 220);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void ensureCustomerSession()
+      .then(async () => {
+        if (controller.signal.aborted) return null;
+        const response = await fetch(`/api/customer/favorites/${vendor.id}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Could not load this shop's saved status.");
+        return response.json() as Promise<{ isFavorite: boolean }>;
+      })
+      .then((result) => {
+        if (result && !controller.signal.aborted) setFavorite(result.isFavorite);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        console.error("Could not load the saved shop status.", error);
+        setNotice("Saved shops are temporarily unavailable.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setFavoriteLoading(false);
+      });
+    return () => controller.abort();
+  }, [vendor.id]);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const focusTimer = window.setTimeout(() => searchInput.current?.focus(), 30);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSearchOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [searchOpen]);
+
+  useEffect(() => () => {
+    if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
+  }, []);
+
+  function showNotice(message: string) {
+    setNotice(message);
+    if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(""), 3200);
+  }
+
+  async function toggleFavorite() {
+    if (favoriteLoading || favoriteSaving) return;
+    setFavoriteSaving(true);
+    try {
+      await ensureCustomerSession();
+      const response = await fetch(`/api/customer/favorites/${vendor.id}`, {
+        method: favorite ? "DELETE" : "POST",
+      });
+      if (!response.ok) throw new Error("Could not update this saved shop.");
+      setFavorite(!favorite);
+      showNotice(favorite ? "Removed from saved shops." : "Shop saved to your favourites.");
+    } catch (error) {
+      console.error("Could not update the saved shop status.", error);
+      showNotice("Couldn't update favourites. Please try again.");
+    } finally {
+      setFavoriteSaving(false);
+    }
+  }
+
+  async function shareStore() {
+    const url = new URL(`/v/${vendor.slug}`, window.location.origin).toString();
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: vendor.name, url });
+        return;
+      }
+      if (!navigator.clipboard) throw new Error("Sharing is not available in this browser.");
+      await navigator.clipboard.writeText(url);
+      showNotice("Shop link copied.");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      console.error("Could not share the shop link.", error);
+      showNotice("Couldn't share this shop. Please try again.");
+    }
+  }
+
+  function openSearch() {
+    setSearchTerm("");
+    setSearchOpen(true);
+  }
+
+  function openSearchResult(productId: string) {
+    setSearchOpen(false);
+    cart.openOptions(productId);
+  }
+
+  const prepLabel = vendor.prepMinutes ? `${vendor.prepMinutes} min prep` : "Ready now";
+  const fulfilmentLabel = [
+    vendor.acceptsDelivery ? "Delivery" : null,
+    vendor.acceptsCollection ? "Collection" : null,
+  ].filter(Boolean).join(" · ") || "Unavailable";
+
+  return <div className="customer-app cm-store">
+    <CustomerHeader locationLabel={vendor.area ?? undefined} onOpenSearch={openSearch} />
+    <main className="cm-page cm-store-page">
+      <div className={`cm-store-compact ${compact ? "is-visible" : ""}`} aria-hidden={!compact}>
+        <Link href="/order" className="cm-store-compact-back" aria-label="Back to shops"><BackIcon /></Link>
+        <div className="cm-store-compact-copy">
+          <strong>{vendor.name}</strong>
+          <span>{prepLabel} <i aria-hidden="true">·</i> {vendor.area ?? "Local shop"}</span>
+        </div>
+        <button type="button" className="cm-store-icon-button" aria-label="Search this menu" onClick={openSearch}><SearchIcon /></button>
+        <button type="button" className="cm-store-icon-button" aria-label="Share this shop" onClick={() => void shareStore()}><ShareIcon /></button>
+      </div>
+
+      <section className="cm-store-cover" aria-label={`${vendor.name} cover`}>
+        <div className="cm-store-cover-media">
+          {vendor.cover && <Image src={vendor.cover} alt="" fill sizes="(min-width: 1024px) 1280px, 100vw" unoptimized priority />}
+          <div className="cm-store-cover-shade" />
+        </div>
+        <div className="cm-store-cover-actions">
+          <Link className="cm-store-icon-button" href="/order" aria-label="Back to shops"><BackIcon /></Link>
+          <div>
+            <button type="button" className="cm-store-icon-button" aria-label="Share this shop" onClick={() => void shareStore()}><ShareIcon /></button>
+            <button
+              type="button"
+              className="cm-store-icon-button"
+              aria-label={favorite ? "Remove shop from favourites" : "Add shop to favourites"}
+              aria-pressed={favorite}
+              disabled={favoriteLoading || favoriteSaving}
+              onClick={() => void toggleFavorite()}
+            ><HeartIcon filled={favorite} /></button>
+          </div>
+        </div>
+      </section>
+
+      <section className="cm-store-info">
+        <div className="cm-store-heading">
+          {vendor.logo
+            ? <Image src={vendor.logo} alt="" width={76} height={76} unoptimized className="cm-store-logo" />
+            : <span className="cm-store-logo cm-store-logo--empty" aria-hidden="true">{vendor.name.slice(0, 1).toUpperCase()}</span>}
+          <p className="cm-eyebrow">{vendor.category ?? "Local shop"}</p>
+          <h1>{vendor.name}</h1>
+          <p className="cm-store-description">{vendor.description || "Locally made, ready to order."}</p>
+          <div className="cm-store-heading-actions">
+            <Link className="cm-store-rating" href={`/v/${vendor.slug}/reviews`}>
+              <strong>★ {reviewStats.reviewCount ? reviewStats.averageRating.toFixed(1) : "New"}</strong>
+              <span>{reviewStats.reviewCount} {reviewStats.reviewCount === 1 ? "review" : "reviews"}</span>
+              <span aria-hidden="true">›</span>
+            </Link>
+            <span className={`cm-store-open ${vendor.isOpen ? "is-open" : "is-closed"}`}>
+              <i aria-hidden="true" />{vendor.isOpen ? "Open now" : "Closed now"}
+            </span>
+          </div>
+          {vendor.highVolume && <p className="cm-store-volume"><HighVolumeNotice detail /></p>}
+          {vendor.ordersPaused && <p className="cm-store-volume">This shop has temporarily paused new orders.</p>}
+          {vendor.capacityReached && <p className="cm-store-volume">This shop has reached its current order limit and will accept orders again as capacity becomes available.</p>}
+          {vendor.isDemo && <p className="cm-demo-note">Sample shop · sample menu and location</p>}
+        </div>
+
+        <div className="cm-store-stats">
+          <div><b>{prepLabel}</b><span>Preparation</span></div>
+          <div><b>{fulfilmentLabel}</b><span>Order options</span></div>
+          <div><b>{products.length}</b><span>Menu items</span></div>
+        </div>
+
+        {promotions.length > 0 && <section className="cm-store-promotions" aria-label="Current offers">
+          <div className="cm-store-promotions-heading"><span>Current offers</span><strong>{promotions.length}</strong></div>
+          <div className="cm-store-promotions-list">{promotions.map((promotion) => <article key={promotion.id}>
+            <span aria-hidden="true">%</span>
+            <div><strong>{promotion.name}</strong><small>{promotion.label}</small></div>
+          </article>)}</div>
+        </section>}
+      </section>
+
+      <ProductList products={products} isOpen={vendor.isOpen} highVolume={vendor.highVolume} />
+    </main>
+
+    {notice && <div className="cm-store-notice" role="status" aria-live="polite">{notice}</div>}
+
+    {searchOpen && <div className="cm-store-search-overlay" role="presentation" onMouseDown={(event) => {
+      if (event.target === event.currentTarget) setSearchOpen(false);
+    }}>
+      <section className="cm-store-search-panel" role="dialog" aria-modal="true" aria-label={`Search ${vendor.name} menu`}>
+        <div className="cm-store-search-heading">
+          <label className="cm-store-search-field">
+            <SearchIcon />
+            <input ref={searchInput} type="search" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search this menu" autoComplete="off" />
+          </label>
+          <button type="button" className="cm-store-search-cancel" onClick={() => setSearchOpen(false)}>Cancel</button>
+        </div>
+        <div className="cm-store-search-results">
+          <h2>{searchTerm.trim() ? "Menu results" : "Explore the menu"}</h2>
+          {searchResults.length ? searchResults.map((product) => <button key={product.id} type="button" className="cm-store-search-result" onClick={() => openSearchResult(product.id)}>
+            <span className="cm-store-search-result-image">
+              {product.image && <Image src={product.image} alt="" fill sizes="64px" unoptimized />}
+            </span>
+            <span className="cm-store-search-result-copy"><strong>{product.name}</strong><small>{product.menu_category}</small></span>
+            <strong className="cm-store-search-result-price">{zar(product.price_cents)}</strong>
+          </button>) : <p className="cm-empty-inline">No menu items match “{searchTerm.trim()}”. Try another search.</p>}
+        </div>
+      </section>
+    </div>}
+  </div>;
+}
