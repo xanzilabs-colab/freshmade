@@ -47,8 +47,7 @@ function toBanner(campaign: PromotionBannerCampaign): BannerContent {
 
 export function PromotionBanners() {
   const [campaigns, setCampaigns] = useState<PromotionBannerCampaign[] | null>(null);
-  const [active, setActive] = useState(0);
-  const [position, setPosition] = useState(1);
+  const [position, setPosition] = useState(0);
   const [paused, setPaused] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState(0);
@@ -62,6 +61,7 @@ export function PromotionBanners() {
     ? [banners[slideCount - 1], ...banners, banners[0]]
     : banners;
   const carouselKey = banners.map((banner) => banner.id).join("|");
+  const active = slideCount > 1 ? Math.min(Math.max(position - 1, 0), slideCount - 1) : 0;
   const trackPercent = position * 100;
 
   const load = useCallback(async () => {
@@ -98,14 +98,12 @@ export function PromotionBanners() {
   });
 
   useEffect(() => {
-    setActive(0);
     setPosition(slideCount > 1 ? 1 : 0);
     setDragOffset(0);
   }, [carouselKey, slideCount]);
 
   const move = useCallback((direction: -1 | 1) => {
     if (slideCount < 2) return;
-    setActive((current) => (current + direction + slideCount) % slideCount);
     setPosition((current) => current + direction);
   }, [slideCount]);
 
@@ -235,7 +233,6 @@ export function PromotionBanners() {
         aria-label={`Show banner ${index + 1}`}
         aria-current={index === active ? "true" : undefined}
         onClick={() => {
-          setActive(index);
           setPosition(index + 1);
         }}
       />)}
