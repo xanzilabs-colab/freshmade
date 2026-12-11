@@ -2488,7 +2488,7 @@ body:has(.cm-checkout-app){background:#fff}
 }
 
 /* ===== ORDERS v22_1 MATCH (keep last) ===== */
-.cm-opage,.cm-odpage{--cm-panel:#f1efe8;--cm-rule:#dcd9cd}
+.cm-opage,.cm-odpage{--cm-panel:#f3f3f2;--cm-rule:#dddddb}
 .cm-opage .cm-page{max-width:760px}
 .cm-odpage .cm-page{max-width:720px}
 .cm-opage h1,.cm-od-top h1{font:800 34px/1.05 var(--fm-head);letter-spacing:-.035em;margin:6px 0 4px}
@@ -2595,10 +2595,10 @@ body:has(.cm-checkout-app){background:#fff}
 .cm-od-kv>div{display:grid;gap:2px}
 .cm-od-kv dt{color:var(--fm-mute);font-size:12.5px;font-weight:600}
 .cm-od-kv dd{margin:0;font-size:15px}
-.cm-od-act{display:grid;gap:10px;margin-top:16px}
+.cm-od-act{display:grid;gap:10px;margin-top:16px;padding-bottom:16px}
 .cm-od-act .cm-button{height:54px;border-radius:999px}
 .cm-od-act .cm-button--secondary{background:var(--cm-panel)}
-.cm-od-act .cm-button--secondary:hover{background:#e9e6dc}
+.cm-od-act .cm-button--secondary:hover{background:#ebebea}
 
 /* ===== Orders tab live dot ===== */
 .cm-tab-live{position:absolute;top:-3px;right:-5px;width:10px;height:10px;border:2px solid #fff;border-radius:50%;background:var(--fm-green);box-sizing:content-box}
