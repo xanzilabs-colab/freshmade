@@ -11,7 +11,7 @@ type Category = { id: string; name: string; parent_id: string | null; is_active:
 type Profile = { businessName: string; description: string; mainCategoryId: string; categoryId: string; email: string };
 type VendorMedia = { logoUrl: string | null; coverUrl: string | null };
 type VendorDocuments = { idDocumentOnFile: boolean; selfieOnFile: boolean; idDocumentUrl: string | null; selfieUrl: string | null };
-type Fulfilment = { acceptsDelivery: boolean; acceptsCollection: boolean; defaultPrepMinutes: number; autoAccept: boolean; autoAcceptVolumeLimit: number; maxActiveOrders: number | null; ordersPaused?: boolean; livestock?: boolean };
+type Fulfilment = { acceptsDelivery: boolean; acceptsCollection: boolean; defaultPrepMinutes: number; minimumOrderCents: number; autoAccept: boolean; autoAcceptVolumeLimit: number; maxActiveOrders: number | null; ordersPaused?: boolean; livestock?: boolean };
 
 export function VendorProfileSettings() {
   const [profile, setProfile] = useState<Profile>({ businessName: "", description: "", mainCategoryId: "", categoryId: "", email: "" });
@@ -148,7 +148,8 @@ export function VendorProfileSettings() {
 }
 
 export function VendorFulfilmentSettings() {
-  const [settings, setSettings] = useState<Fulfilment>({ acceptsDelivery: true, acceptsCollection: true, defaultPrepMinutes: 20, autoAccept: false, autoAcceptVolumeLimit: 5, maxActiveOrders: null });
+  const [settings, setSettings] = useState<Fulfilment>({ acceptsDelivery: true, acceptsCollection: true, defaultPrepMinutes: 20, minimumOrderCents: 4_000, autoAccept: false, autoAcceptVolumeLimit: 5, maxActiveOrders: null });
+  const [minimumOrderAmount, setMinimumOrderAmount] = useState("40.00");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -157,7 +158,10 @@ export function VendorFulfilmentSettings() {
     void fetch("/api/vendor/settings/fulfilment").then(async (response) => {
       const body = await response.json() as { settings?: Fulfilment; error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load fulfilment settings.");
-      if (body.settings) setSettings(body.settings);
+      if (body.settings) {
+        setSettings(body.settings);
+        setMinimumOrderAmount((body.settings.minimumOrderCents / 100).toFixed(2));
+      }
     }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load fulfilment settings."));
   }, []);
 
@@ -170,7 +174,7 @@ export function VendorFulfilmentSettings() {
       const response = await fetch("/api/vendor/settings/fulfilment", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(settings),
+        body: JSON.stringify({ ...settings, minimumOrderCents: Math.round(Number(minimumOrderAmount) * 100) }),
       });
       const body = await response.json() as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not save fulfilment settings.");
@@ -214,6 +218,10 @@ export function VendorFulfilmentSettings() {
         </div>
       </fieldset>
       <label className="block text-sm font-semibold">Default preparation time<select className="field mt-1" value={settings.defaultPrepMinutes} onChange={(event) => setSettings((current) => ({ ...current, defaultPrepMinutes: Number(event.target.value) }))}>{[0, 10, 15, 20, 25, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes === 0 ? "Ready now" : `${minutes} minutes`}</option>)}</select></label>
+      <label className="block text-sm font-semibold">Minimum order amount (R)
+        <input className="field mt-1" type="number" min="0" max="21474836.47" step="0.01" required value={minimumOrderAmount} onChange={(event) => setMinimumOrderAmount(event.target.value)} />
+        <span className="mt-1 block text-xs font-normal text-[var(--muted)]">New shops start at R40.00. Set R0.00 for no minimum. The order minimum is based on your item subtotal.</span>
+      </label>
       <label className="flex items-center justify-between gap-4 font-semibold">Automatic order acceptance<input type="checkbox" checked={settings.autoAccept} onChange={(event) => setSettings((current) => ({ ...current, autoAccept: event.target.checked }))} /></label>
       <p className="text-sm text-[var(--muted)]">Eligible orders are accepted automatically only while your shop is open and below the volume threshold.</p>
       <label className="block text-sm font-semibold">Pause automatic acceptance after this many orders are being prepared

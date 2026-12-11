@@ -14,6 +14,8 @@ import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/l
 import { supportsProductFulfilment } from "@/lib/product-fulfilment";
 import { vendorOrderLoad } from "@/lib/vendor-order-load";
 import { dispatchOutbox, processNewVendorOrder } from "@/lib/notify";
+import { getMinimumOrderViolations } from "@/lib/minimum-order";
+import { zar } from "@/lib/money";
 
 const Body = z.object({
   lines: z.array(z.object({
@@ -95,7 +97,7 @@ export async function POST(request: Request) {
       }
     });
     const { data: vendors, error: vendorError } = await admin.from("vendors")
-      .select("id,status,is_checked_in,is_demo,accepts_delivery,accepts_collection,category_id,compliance_documents_due_at,orders_paused,auto_accept_volume_limit,max_active_orders,products!inner(id)")
+      .select("id,business_name,minimum_order_cents,status,is_checked_in,is_demo,accepts_delivery,accepts_collection,category_id,compliance_documents_due_at,orders_paused,auto_accept_volume_limit,max_active_orders,products!inner(id)")
       .in("id", vendorIds);
     if (vendorError) throw vendorError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A shop is no longer accepting orders.", "vendor_closed");
@@ -160,6 +162,20 @@ export async function POST(request: Request) {
       unitPrice: line.unitPrice,
     })), ((promos ?? []) as unknown as (Promo & { promotion_items: Promo["items"] })[])
       .map((promo) => ({ ...promo, items: promo.promotion_items })));
+    const minimumOrderViolations = getMinimumOrderViolations(
+      selectedLines.map((line) => ({
+        vendorId: productById.get(line.productId)!.vendor_id,
+        quantity: line.qty,
+        unitPriceCents: line.unitPrice,
+      })),
+      vendors,
+    );
+    if (minimumOrderViolations.length) {
+      const message = minimumOrderViolations.map((violation) =>
+        `Add ${zar(violation.shortfallCents)} more to ${violation.businessName} to reach its ${zar(violation.minimumOrderCents)} minimum order.`,
+      ).join(" ");
+      throw new HttpError(409, message, "minimum_order_not_met");
+    }
     const itemsSubtotal = priceList.reduce((total, line) => total + line.unitPrice * line.qty - line.discount, 0);
 
     if (body.paymentMethod === "cash") {

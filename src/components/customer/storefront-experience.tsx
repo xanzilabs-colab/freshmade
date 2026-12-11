@@ -28,6 +28,8 @@ type Props = {
     category: string | null;
     isOpen: boolean;
     prepMinutes: number | null;
+    minimumOrderCents: number;
+    minimumDeliveryFeeCents: number | null;
     acceptsDelivery: boolean;
     acceptsCollection: boolean;
     isDemo: boolean;
@@ -296,6 +298,7 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
             <span className={`cm-store-open ${vendor.isOpen ? "is-open" : "is-closed"}`}>
               <i aria-hidden="true" />{vendor.isOpen ? "Open now" : "Closed now"}
             </span>
+            <span className="cm-store-methods">{fulfilmentLabel}</span>
           </div>
           {vendor.highVolume && <p className="cm-store-volume"><HighVolumeNotice detail /></p>}
           {vendor.ordersPaused && <p className="cm-store-volume">This shop has temporarily paused new orders.</p>}
@@ -304,8 +307,15 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
         </div>
 
         <div className="cm-store-stats">
-          <div><b>{prepLabel}</b><span>Preparation</span></div>
-          <div><b>{fulfilmentLabel}</b><span>Order options</span></div>
+          <div><b>{prepLabel}</b><span>Preparation time</span></div>
+          <div><b>{vendor.acceptsDelivery
+            ? vendor.minimumDeliveryFeeCents === null
+              ? "At checkout"
+              : vendor.minimumDeliveryFeeCents === 0
+                ? "From free"
+                : `From ${zar(vendor.minimumDeliveryFeeCents)}`
+            : "Not offered"}</b><span>Delivery fee</span></div>
+          <div><b>{vendor.minimumOrderCents > 0 ? zar(vendor.minimumOrderCents) : "No minimum"}</b><span>Minimum order</span></div>
           <div><b>{products.length}</b><span>Menu items</span></div>
         </div>
 

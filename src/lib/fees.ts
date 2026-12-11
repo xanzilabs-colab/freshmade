@@ -17,6 +17,14 @@ export function legFee(distanceM: number | null, bands: Band[]): number | null {
   return band.fee_cents ?? null;
 }
 
+export function minimumLegFeeCents(bands: Band[]): number | null {
+  const minimums = bands.flatMap((band) => {
+    if (band.min_fee_cents !== undefined && band.max_fee_cents !== undefined) return [band.min_fee_cents];
+    return band.fee_cents === undefined ? [] : [band.fee_cents];
+  });
+  return minimums.length ? Math.min(...minimums) : null;
+}
+
 export function deliveryFees(distances: Record<string, number | null>, bands: Band[], extraStop: number): Record<string, number> | null {
   const entries = Object.entries(distances).map(([id, distance]) => [id, legFee(distance, bands)] as const);
   if (entries.some(([, fee]) => fee === null)) return null;

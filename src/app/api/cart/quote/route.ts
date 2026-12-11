@@ -12,6 +12,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
 import { supportsProductFulfilment } from "@/lib/product-fulfilment";
 import { vendorOrderLoad } from "@/lib/vendor-order-load";
+import { getMinimumOrderViolations } from "@/lib/minimum-order";
 
 const Input = z.object({
   lines: z.array(z.object({
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
     });
     const vendorIds = [...new Set(products.map((product) => product.vendor_id))];
     const { data: vendors, error: vendorError } = await admin.from("vendors")
-      .select("id,status,is_demo,accepts_delivery,accepts_collection,compliance_documents_due_at,orders_paused,auto_accept_volume_limit,max_active_orders").in("id", vendorIds);
+      .select("id,business_name,minimum_order_cents,status,is_demo,accepts_delivery,accepts_collection,compliance_documents_due_at,orders_paused,auto_accept_volume_limit,max_active_orders").in("id", vendorIds);
     if (vendorError) throw vendorError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A vendor is no longer available.", "vendor_closed");
     const vendorById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
@@ -117,6 +118,14 @@ export async function POST(request: Request) {
     if (promoError) throw promoError;
     const promos = ((promoRows ?? []) as unknown as (Promo & { promotion_items: Promo["items"] })[]).map((promo) => ({ ...promo, items: promo.promotion_items }));
     const priced = priceLines(selectedLines.map((line) => ({ productId: line.productId, qty: line.qty, unitPrice: line.unitPrice })), promos);
+    const minimumOrderViolations = getMinimumOrderViolations(
+      selectedLines.map((line) => ({
+        vendorId: productById.get(line.productId)!.vendor_id,
+        quantity: line.qty,
+        unitPriceCents: line.unitPrice,
+      })),
+      vendors,
+    );
     let deliveryFeeCents = 0;
     if (input.fulfilment === "delivery") {
       if (input.lat === undefined || input.lng === undefined) throw new HttpError(400, "Add your delivery location to check the delivery fee.");
@@ -152,6 +161,7 @@ export async function POST(request: Request) {
       deliveryFeeCents,
       serviceFeeCents,
       totalCents: subtotalCents - discountCents + deliveryFeeCents + serviceFeeCents,
+      minimumOrderViolations,
       cashAllowed,
     });
   } catch (error) { return toResponse(error); }

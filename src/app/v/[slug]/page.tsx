@@ -6,6 +6,8 @@ import { catalogImageUrl } from "@/lib/catalog-images";
 import { getActiveVendorPromotions, promotionValueLabel } from "@/lib/vendor-promotions";
 import { getReviewStats } from "@/lib/reviews";
 import { vendorOrderLoad } from "@/lib/vendor-order-load";
+import { getSettings } from "@/lib/settings";
+import { minimumLegFeeCents, type Band } from "@/lib/fees";
 import type { MenuProduct } from "@/components/customer/product-list";
 
 export const dynamic = "force-dynamic";
@@ -15,17 +17,18 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
   const { slug } = await params;
   const admin = supabaseAdmin();
   let vendorQuery = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,accepts_delivery,accepts_collection,default_prep_minutes,auto_accept_volume_limit,max_active_orders,orders_paused,categories(name),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,prep_minutes,available_for_delivery,available_for_collection,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,auto_accept_volume_limit,max_active_orders,orders_paused,categories(name),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,prep_minutes,available_for_delivery,available_for_collection,deleted_at,product_images(path,sort_order))")
     .eq("slug", slug).in("status", ["active", "proxy_approved"]).single();
   if (!demoVendorsEnabled()) vendorQuery = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,accepts_delivery,accepts_collection,default_prep_minutes,auto_accept_volume_limit,max_active_orders,orders_paused,categories(name),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,prep_minutes,available_for_delivery,available_for_collection,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,compliance_documents_due_at,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,auto_accept_volume_limit,max_active_orders,orders_paused,categories(name),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,prep_minutes,available_for_delivery,available_for_collection,deleted_at,product_images(path,sort_order))")
     .eq("slug", slug).in("status", ["active", "proxy_approved"]).eq("is_demo", false).single();
   const { data: vendor, error } = await vendorQuery;
   if (error || !vendor || (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now())) notFound();
-  const [{ data: isOpen, error: openError }, { data: activeOrders, error: activeOrdersError }, reviewStats] = await Promise.all([
+  const [{ data: isOpen, error: openError }, { data: activeOrders, error: activeOrdersError }, reviewStats, platformSettings] = await Promise.all([
     admin.rpc("vendor_is_open_now", { p_vendor: vendor.id }),
     admin.from("orders").select("id").eq("vendor_id", vendor.id).in("status", ["pending_payment", "awaiting_vendor", "preparing"]),
     getReviewStats(admin, "shop", vendor.id),
+    getSettings(),
   ]);
   if (openError) throw openError;
   if (activeOrdersError) throw activeOrdersError;
@@ -75,6 +78,8 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
         category: vendor.categories?.[0]?.name ?? null,
         isOpen: Boolean(isOpen),
         prepMinutes: vendor.default_prep_minutes,
+        minimumOrderCents: vendor.minimum_order_cents,
+        minimumDeliveryFeeCents: minimumLegFeeCents(Array.isArray(platformSettings.delivery_bands) ? platformSettings.delivery_bands as Band[] : []),
         acceptsDelivery: vendor.accepts_delivery,
         acceptsCollection: vendor.accepts_collection,
         isDemo: vendor.is_demo,

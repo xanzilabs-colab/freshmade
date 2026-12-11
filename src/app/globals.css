@@ -572,6 +572,7 @@ button[aria-busy="true"]{cursor:progress}
 .cm-map-attribution{color:var(--fm-faint);font-size:10px}.cm-map-attribution a{text-decoration:underline}
 .cm-checkout-button{width:100%;margin-top:14px}
 .cm-cart-warning{margin:0 0 12px;padding:11px 13px;border-radius:12px;background:var(--fm-warn-bg);color:var(--fm-warn-ink);font-size:13px}
+.cm-cart-warning p{margin:0}.cm-cart-warning p+p{margin-top:7px}
 .cm-form-error{margin:14px 0;padding:13px 15px;border:1px solid #f0d1cc;border-left:4px solid #c43c32;border-radius:14px;background:#fff7f5;color:#84271f;box-shadow:0 8px 20px rgba(23,33,15,.09);font-size:14px;line-height:1.45}
 .cm-form-success{margin:14px 0;padding:14px 16px;border:0;border-radius:12px;background:#eff7e9;color:var(--fm-green-dark);box-shadow:0 6px 18px rgba(31,74,37,.10);font-size:14px;line-height:1.45}
 .cm-checkout-page{width:min(100%,1040px);max-width:1040px}
@@ -773,7 +774,8 @@ textarea.cm-input{min-height:76px}
   .cm-dish-card{width:184px}
   .cm-store-cover{height:260px;margin:0;border-radius:18px}
   .cm-store-info{grid-template-columns:minmax(0,1fr) minmax(280px,380px);align-items:end;gap:24px;padding-top:45px}.cm-store-info h1{font-size:34px}
-  .cm-store-stats div{padding:12px 9px;font-size:11px}.cm-store-stats b{font-size:14px}
+  .cm-store-stats>div{padding:12px 9px}
+  .cm-store-stats b{font-size:14px}
   .cm-menu-tabs{top:64px;margin:0;padding:0 12px;border-radius:0;border-bottom:1px solid var(--fm-line);background:#fff}
   .cm-menu-tabs a{padding:15px 12px 12px;border-radius:0;border-bottom:3px solid transparent}
   .cm-menu-tabs a.is-active,.cm-menu-tabs a:hover{border-bottom-color:#000;background:#fff;color:#000}
@@ -1811,11 +1813,13 @@ html,body{background:#fff}
 .cm-store-open{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid var(--fm-line);border-radius:999px;background:#fff;color:var(--fm-ink);font-size:12px;font-weight:700}
 .cm-store-open i{width:7px;height:7px;border-radius:50%;background:var(--fm-green)}
 .cm-store-open.is-closed i{background:#a64a34}
+.cm-store-methods{color:var(--fm-mute);font-size:11px;font-weight:700}
 .cm-store-volume,.cm-demo-note{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#fff1df;color:#654117;font-size:12px;line-height:1.45}
 .cm-demo-note{background:var(--fm-soft);color:var(--fm-mute)}
-.cm-store-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:0;padding:14px 0 0;border-top:1px solid var(--fm-line)}
+.cm-store-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:0;padding:14px 0 0;border-top:1px solid var(--fm-line)}
 .cm-store-stats>div{display:flex;flex-direction:column;gap:5px;min-width:0;padding:0 10px;border-left:1px solid var(--fm-line)}
-.cm-store-stats>div:first-child{padding-left:0;border:0}
+.cm-store-stats>div:nth-child(odd){padding-left:0;border-left:0}
+.cm-store-stats>div:nth-child(n+3){padding-top:10px;border-top:1px solid var(--fm-line)}
 .cm-store-stats b{overflow-wrap:anywhere;color:var(--fm-ink);font-size:13px;font-weight:700;line-height:1.25}
 .cm-store-stats span{color:var(--fm-mute);font-size:11px}
 .cm-store-promotions{min-width:0;padding:14px;border:1px solid #f0dfc0;border-radius:16px;background:#fff8e9}
@@ -1921,7 +1925,11 @@ html,body{background:#fff}
   .cm-store-compact{display:none}
   .cm-store-info{grid-template-columns:minmax(0,1.35fr) minmax(280px,.65fr);align-items:center;gap:20px 36px;margin:-28px 20px 0;padding:24px 26px;border:1px solid var(--fm-line);border-radius:22px;box-shadow:0 10px 35px rgba(23,33,15,.08)}
   .cm-store-heading .cm-store-logo{width:82px!important;height:82px!important;margin:-54px 0 12px}
-  .cm-store-stats{grid-column:1/-1}
+  .cm-store-stats{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cm-store-stats>div{padding:12px 9px;border-top:0;border-left:1px solid var(--fm-line)}
+  .cm-store-stats>div:nth-child(odd){padding-left:9px;border-left:1px solid var(--fm-line)}
+  .cm-store-stats>div:nth-child(n+3){padding-top:12px;border-top:0}
+  .cm-store-stats>div:first-child{padding-left:0;border-left:0}
   .cm-store-promotions{grid-column:1/-1}
   .cm-menu{grid-template-columns:205px minmax(0,1fr);gap:30px;margin:26px 18px 0}
   .cm-menu-tabs{position:sticky;top:calc(var(--hdr,72px) + 18px);align-self:start;display:flex;flex-direction:column;gap:2px;padding:8px;border:1px solid var(--fm-line);border-radius:16px;background:#fff;box-shadow:0 4px 18px rgba(23,33,15,.05)}

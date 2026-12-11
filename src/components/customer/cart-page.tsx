@@ -9,7 +9,8 @@ import { useCart } from "./cart-store";
 import { CustomerHeader } from "./customer-header";
 import { optionSummary } from "@/lib/product-options";
 
-type Quote = { subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number };
+type MinimumOrderViolation = { vendorId: string; businessName: string; subtotalCents: number; minimumOrderCents: number; shortfallCents: number };
+type Quote = { subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number; minimumOrderViolations: MinimumOrderViolation[] };
 type CartFulfilment = "delivery" | "collection";
 type ShopDetail = { id: string; businessName: string; logo: string | null; prepMinutes: number };
 
@@ -51,10 +52,10 @@ export function CartPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ lines: lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })), fulfilment, ...(lat === undefined ? {} : { lat, lng }) }),
         });
-        const result = await response.json() as Quote & { error?: string };
+        const result = await response.json() as Quote & { minimumOrderViolations?: MinimumOrderViolation[]; error?: string };
         if (!response.ok) throw new Error(result.error ?? "Could not confirm your cart.");
         if (active) {
-          setQuote(result);
+          setQuote({ ...result, minimumOrderViolations: result.minimumOrderViolations ?? [] });
           setQuoteFulfilment(fulfilment);
         }
       } catch (reason) {
@@ -206,10 +207,13 @@ export function CartPage() {
           <div className="cm-cart-summary-rule" />
           <div className="cm-summary-row cm-summary-total"><span>Total to pay</span><strong>{quote ? zar(quote.totalCents) : "—"}</strong></div>
           {quote && quote.discountCents > 0 && <div className="cm-cart-saved"><span className="cm-cart-info-icon" aria-hidden><svg viewBox="0 0 24 24"><path d="M20 13 13 20l-9-9V4h7l9 9Z" /><circle cx="8" cy="8" r="1" /></svg></span><span>You&apos;re saving <b>{zar(quote.discountCents)}</b> on this order</span></div>}
+          {quote && quote.minimumOrderViolations.length > 0 && <div className="cm-cart-warning" role="alert">
+            {quote.minimumOrderViolations.map((violation) => <p key={violation.vendorId}>Add {zar(violation.shortfallCents)} more to {violation.businessName} to reach its {zar(violation.minimumOrderCents)} minimum order.</p>)}
+          </div>}
           {quoting && <p className="cm-summary-note" role="status">Checking prices, stock and fulfilment options…</p>}
           {quoteError && <p role="alert" className="cm-cart-warning">{quoteError}</p>}
           <p className="cm-summary-note">Prices and stock are confirmed again at checkout.</p>
-          <button className="cm-button cm-checkout-button" disabled={quoting || !quote || Boolean(quoteError)} onClick={() => router.push("/checkout")}><span>Go to checkout</span><strong>{quote ? zar(quote.totalCents) : ""}</strong></button>
+          <button className="cm-button cm-checkout-button" disabled={quoting || !quote || quote.minimumOrderViolations.length > 0 || Boolean(quoteError)} onClick={() => router.push("/checkout")}><span>Go to checkout</span><strong>{quote ? zar(quote.totalCents) : ""}</strong></button>
         </div>
       </section>}
     </main>

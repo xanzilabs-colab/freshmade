@@ -9,6 +9,8 @@ import { optionSummary } from "@/lib/product-options";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
+type MinimumOrderViolation = { vendorId: string; businessName: string; subtotalCents: number; minimumOrderCents: number; shortfallCents: number };
+
 export function CheckoutForm() {
   const cart = useCart();
   const router = useRouter();
@@ -24,7 +26,7 @@ export function CheckoutForm() {
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState("");
   const [quoteError, setQuoteError] = useState("");
-  const [quote, setQuote] = useState<{ subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number } | null>(null);
+  const [quote, setQuote] = useState<{ subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number; minimumOrderViolations: MinimumOrderViolation[] } | null>(null);
   const [location, setLocation] = useState<{ lat: number; lng: number; label?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [cashAllowed, setCashAllowed] = useState(false);
@@ -127,7 +129,7 @@ export function CheckoutForm() {
           ...(fulfilment === "collection" && contactPhone.trim() ? { phone: contactPhone } : {}),
         }),
       }).then(async (response) => {
-        const result = await response.json() as { subtotalCents?: number; discountCents?: number; deliveryFeeCents?: number; serviceFeeCents?: number; totalCents?: number; error?: string };
+        const result = await response.json() as { subtotalCents?: number; discountCents?: number; deliveryFeeCents?: number; serviceFeeCents?: number; totalCents?: number; minimumOrderViolations?: MinimumOrderViolation[]; error?: string };
         if (!response.ok) throw new Error(result.error ?? "Could not confirm your order total.");
         if (active) {
           setQuote({
@@ -136,6 +138,7 @@ export function CheckoutForm() {
             deliveryFeeCents: result.deliveryFeeCents ?? 0,
             serviceFeeCents: result.serviceFeeCents ?? 0,
             totalCents: result.totalCents ?? subtotalCents,
+            minimumOrderViolations: result.minimumOrderViolations ?? [],
           });
           setQuoteError("");
         }
@@ -181,6 +184,10 @@ export function CheckoutForm() {
     setError("");
     if (!fulfilmentOptions || !fulfilmentOptions[fulfilment]) {
       setError(fulfilmentOptionsError || "Choose an available delivery or collection option.");
+      return;
+    }
+    if (quote?.minimumOrderViolations.length) {
+      setError("Add the required items to your cart before placing this order.");
       return;
     }
     setBusy(true);
@@ -306,13 +313,16 @@ export function CheckoutForm() {
             <div className="cm-summary-row cm-summary-total"><span>Total</span><strong>{zar(quote.totalCents)}</strong></div>
           </>}
           {quoteError && <p className="cm-cart-warning" role="status">{quoteError}</p>}
+          {quote && quote.minimumOrderViolations.length > 0 && <div className="cm-cart-warning" role="alert">
+            {quote.minimumOrderViolations.map((violation) => <p key={violation.vendorId}>Add {zar(violation.shortfallCents)} more to {violation.businessName} to reach its {zar(violation.minimumOrderCents)} minimum order.</p>)}
+          </div>}
           {!quoteError && !quote && <p className="cm-summary-note">Checking prices, stock{fulfilment === "delivery" ? " and delivery fees" : ""}…</p>}
           <label className="cm-consent"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and consent to using my details to fulfil this order.</span></label>
           {error && <p role="alert" className="cm-form-error">{error}</p>}
-          <button aria-busy={busy} disabled={busy || !consent || !quote || Boolean(quoteError)} className="cm-button cm-checkout-button cm-checkout-desktop-submit">{busy ? "Placing your order…" : "Place order"} <span aria-hidden>→</span></button>
+          <button aria-busy={busy} disabled={busy || !consent || !quote || quote.minimumOrderViolations.length > 0 || Boolean(quoteError)} className="cm-button cm-checkout-button cm-checkout-desktop-submit">{busy ? "Placing your order…" : "Place order"} <span aria-hidden>→</span></button>
         </aside>
       </div>
-      <div className="cm-checkout-mobile-bar"><button type="submit" className="cm-button" aria-busy={busy} disabled={busy || !consent || !quote || Boolean(quoteError)}><span>{busy ? "Placing order…" : "Place order"}</span><strong>{quote ? zar(quote.totalCents) : "Price at checkout"}</strong></button></div>
+      <div className="cm-checkout-mobile-bar"><button type="submit" className="cm-button" aria-busy={busy} disabled={busy || !consent || !quote || quote.minimumOrderViolations.length > 0 || Boolean(quoteError)}><span>{busy ? "Placing order…" : "Place order"}</span><strong>{quote ? zar(quote.totalCents) : "Price at checkout"}</strong></button></div>
     </form>
   );
 }
