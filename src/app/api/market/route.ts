@@ -6,6 +6,7 @@ import { getActiveVendorPromotions } from "@/lib/vendor-promotions";
 import { getActiveDiscountCodePromotions } from "@/lib/discount-codes";
 import { oneRelation } from "@/lib/supabase/relations";
 import { vendorOrderLoad } from "@/lib/vendor-order-load";
+import { haversineM } from "@/lib/geo";
 
 export const dynamic = "force-dynamic";
 
@@ -14,9 +15,13 @@ function missingParentColumn(error: { code?: string; message?: string; details?:
   return error.code === "42703" || (message.includes("parent_id") && (message.includes("column") || message.includes("schema cache")));
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   if (!hasSupabaseEnv()) return Response.json({ vendors: [] }, { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=120" } });
   const admin = supabaseAdmin();
+  const url = new URL(request.url);
+  const lat = Number(url.searchParams.get("lat"));
+  const lng = Number(url.searchParams.get("lng"));
+  const hasLocation = Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
   const demoEnabled = demoVendorsEnabled();
   let { data: categories, error: categoryError } = await admin.from("categories")
     .select("id,slug,name,emoji,parent_id").eq("is_active", true).order("sort_order");
@@ -57,6 +62,16 @@ export async function GET() {
     ));
     return { ...vendor, is_open: statuses[index].data === true };
   });
+  if (hasLocation && visibleRows.length) {
+    const { data: pins, error: pinError } = await admin.from("vendor_pin_v")
+      .select("vendor_id,lat,lng").in("vendor_id", visibleRows.map((vendor) => vendor.id));
+    if (pinError) return Response.json({ error: "Could not load nearby shops." }, { status: 500 });
+    const distanceByVendor = new Map((pins ?? []).map((pin) => [
+      pin.vendor_id,
+      haversineM({ lat, lng }, { lat: pin.lat, lng: pin.lng }),
+    ]));
+    visibleRows.sort((a, b) => (distanceByVendor.get(a.id) ?? Number.POSITIVE_INFINITY) - (distanceByVendor.get(b.id) ?? Number.POSITIVE_INFINITY));
+  }
   const productIds = visibleRows.flatMap((vendor) => (
     (vendor.products as { id: string; deleted_at: string | null }[] | null) ?? []
   ).filter((product) => !product.deleted_at).map((product) => product.id));

@@ -47,15 +47,16 @@ function toBanner(campaign: PromotionBannerCampaign): BannerContent {
 
 export function PromotionBanners() {
   const [campaigns, setCampaigns] = useState<PromotionBannerCampaign[] | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
   const [active, setActive] = useState(0);
   const [position, setPosition] = useState(1);
   const [paused, setPaused] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState(0);
   const pointerRef = useRef<{ id: number; x: number; y: number; width: number; offset: number; horizontal: boolean } | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
   const suppressClick = useRef(false);
-  const banners = campaigns === null || loadFailed ? FALLBACK_BANNERS : campaigns.map(toBanner);
+  const banners = campaigns === null ? FALLBACK_BANNERS : campaigns.map(toBanner);
   const slideCount = banners.length;
   const carouselSlides = slideCount > 1
     ? [banners[slideCount - 1], ...banners, banners[0]]
@@ -64,16 +65,29 @@ export function PromotionBanners() {
   const trackPercent = position * 100;
 
   const load = useCallback(async () => {
-    const response = await fetch("/api/promotion-banners", { cache: "no-store" });
-    if (!response.ok) throw new Error("Could not load promotional banners.");
-    const body = await response.json() as { banners?: PromotionBannerCampaign[] };
-    if (!Array.isArray(body.banners)) throw new Error("Promotional banners response was invalid.");
-    setCampaigns(body.banners);
-    setLoadFailed(false);
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    const requestId = ++requestIdRef.current;
+    const timeout = window.setTimeout(() => controller.abort(), 10_000);
+    try {
+      const response = await fetch("/api/promotion-banners", { cache: "no-store", signal: controller.signal });
+      if (!response.ok) throw new Error("Could not load promotional banners.");
+      const body = await response.json() as { banners?: PromotionBannerCampaign[] };
+      if (!Array.isArray(body.banners)) throw new Error("Promotional banners response was invalid.");
+      if (requestId === requestIdRef.current && body.banners.length > 0) setCampaigns(body.banners);
+    } finally {
+      window.clearTimeout(timeout);
+      if (requestRef.current === controller) requestRef.current = null;
+    }
   }, []);
 
   useEffect(() => {
-    void load().catch(() => setLoadFailed(true));
+    void load().catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      console.error("Could not refresh promotional banners.", error);
+    });
+    return () => requestRef.current?.abort();
   }, [load]);
   useRealtimeRefresh({
     channelName: "homepage-promotion-banners",

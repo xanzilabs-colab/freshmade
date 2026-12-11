@@ -79,6 +79,24 @@ function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) 
     <span className="cm-dish-location">{!product.is_available ? "Currently unavailable" : vendor.public_area_label ?? "Lebowakgomo"}</span>
     {vendor.high_volume && <HighVolumeNotice />}
   </button>;
+};
+
+function VendorCard({ vendor }: { vendor: Vendor }) {
+  return <Link href={`/v/${vendor.slug}`} className="cm-vendor-card">
+    <div className="cm-vendor-photo">
+      {vendor.cover ? <Image src={vendor.cover} alt="" fill sizes="(max-width: 639px) 84vw, (max-width: 1023px) 42vw, 320px" unoptimized /> : <CategoryIcon name={vendor.category?.name} className="h-12 w-12" />}
+      {vendor.promotionLabel && <PromotionTag label={vendor.promotionLabel} />}
+      {vendor.logo && <Image src={vendor.logo} alt="" width={64} height={64} unoptimized className="cm-vendor-logo" />}
+    </div>
+    <div className="cm-vendor-heading"><h3>{vendor.business_name}</h3><span className={`cm-open-status ${vendor.is_open ? "is-open" : "is-closed"}`}>{vendor.is_open ? "Open now" : "Closed now"}</span></div>
+    <p className="cm-vendor-subtitle"><CategoryIcon name={vendor.category?.name} className="mr-1 inline h-4 w-4 align-[-3px]" />{vendor.category?.name ?? "Local favourite"} · {vendor.public_area_label ?? "Lebowakgomo"}</p>
+    <div className="cm-vendor-fulfilment" aria-label="Available order types">
+      {vendor.accepts_delivery && <span>Delivery</span>}
+      {vendor.accepts_collection && <span>Collection / pickup</span>}
+    </div>
+    {vendor.products.length > 0 && <div className="cm-vendor-menu-preview">{vendor.products.slice(0, 3).map((product) => <span key={product.id}>{product.name}<b>{zar(product.price_cents)}</b></span>)}</div>}
+    {vendor.is_demo && <span className="cm-demo-note">Sample shop</span>}
+  </Link>;
 }
 
 function CategoryRail({
@@ -248,6 +266,7 @@ export function MarketHome() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") closeSearch();
     };
+
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [closeSearch, searchSheet]);
@@ -322,7 +341,10 @@ export function MarketHome() {
         if (lat !== undefined && lng !== undefined) {
           try { localStorage.setItem("freshamade-location", JSON.stringify({ lat, lng, label: savedLabel })); } catch { /* Location storage is optional. */ }
         }
-        const result = await cachedFetch("/api/market", {}, MARKET_CACHE_POLICY);
+        const params = lat !== undefined && lng !== undefined
+          ? `?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`
+          : "";
+        const result = await cachedFetch(`/api/market${params}`, {}, MARKET_CACHE_POLICY);
         if (!result.ok) {
           const errorBody = await result.json().catch(() => null) as { error?: string } | null;
           throw new Error(errorBody?.error ?? "Could not load local shops.");
@@ -390,6 +412,34 @@ export function MarketHome() {
     .sort((a, b) => (b.product.order_count ?? 0) - (a.product.order_count ?? 0) || a.product.name.localeCompare(b.product.name))
     .slice(0, 40), [matchesSelectedCategories, popularItemsAvailable, query, vendors]);
   const dishes = useMemo(() => visible.flatMap((vendor) => vendor.products.slice(0, 3).map((product) => ({ product, vendor }))), [visible]);
+  const categoryMatches = useCallback((vendor: Vendor, names: string[]) => {
+    const categoryIds = categories.filter((category) => names.includes(category.name)).flatMap((category) => category.categoryIds ?? []);
+    return names.includes(vendor.category?.name ?? "")
+      || categoryIds.includes(vendor.category?.id ?? "")
+      || Boolean(vendor.category?.parent_id && categoryIds.includes(vendor.category.parent_id));
+  }, [categories]);
+  const categoryProducts = useCallback((names: string[], limit: number) => visible.flatMap((vendor) => {
+    if (!categoryMatches(vendor, names)) return [];
+    return vendor.products.map((product) => ({ product, vendor }));
+  }).sort((a, b) => b.product.order_count - a.product.order_count).slice(0, limit), [categoryMatches, visible]);
+  const popularItems = useMemo(() => visible.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
+    .sort((a, b) => b.product.order_count - a.product.order_count || a.product.name.localeCompare(b.product.name))
+    .slice(0, 10), [visible]);
+  const featuredStores = useMemo(() => visible
+    .slice()
+    .sort((a, b) => Number(b.is_open) - Number(a.is_open)
+      || Number(Boolean(b.promotionLabel)) - Number(Boolean(a.promotionLabel))
+      || b.products.reduce((sum, product) => sum + product.order_count, 0) - a.products.reduce((sum, product) => sum + product.order_count, 0))
+    .slice(0, 7), [visible]);
+  const kotaItems = useMemo(() => visible.flatMap((vendor) => {
+    if (!categoryMatches(vendor, ["Kotas"])) return [];
+    const product = [...vendor.products].sort((a, b) => b.order_count - a.order_count)[0];
+    return product ? [{ product, vendor }] : [];
+  }).sort((a, b) => b.product.order_count - a.product.order_count).slice(0, 20), [categoryMatches, visible]);
+  const hotPlateItems = useMemo(() => categoryProducts(["Shisanyama", "Plates", "Offal"], 10), [categoryProducts]);
+  const freshBakeItems = useMemo(() => categoryProducts(["Baked"], 10), [categoryProducts]);
+  const gardenItems = useMemo(() => categoryProducts(["Garden"], 10), [categoryProducts]);
+  const drinkItems = useMemo(() => categoryProducts(["Drinks"], 10), [categoryProducts]);
   const platters = useMemo(() => visible.flatMap((vendor) => vendor.products
     .filter((product) => (product.menu_category ?? "").trim().toLowerCase() === "platters")
     .map((product) => ({ product, vendor })))
@@ -430,6 +480,18 @@ export function MarketHome() {
         {loading ? <MarketLoadingSkeleton /> : loadError ? <section className="cm-empty-state" role="alert">
           <h2>Shops couldn’t load</h2><p>{loadError}</p><button type="button" className="cm-button cm-button--small" onClick={() => { setLoading(true); setReloadCount((count) => count + 1); }}>Try again</button>
         </section> : visible.length ? <>
+          {popularItems.length > 0 && <section className="cm-section">
+            <div className="cm-section-heading"><h2>Popular near you</h2><span>Top 10</span></div>
+            <div className="cm-dish-rail">{popularItems.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
+          </section>}
+          {featuredStores.length > 0 && <section className="cm-section">
+            <div className="cm-section-heading"><h2>Featured stores</h2><span>Near you</span></div>
+            <div className="cm-vendor-rail">{featuredStores.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
+          </section>}
+          {kotaItems.length > 0 && <section className="cm-section">
+            <div className="cm-section-heading"><h2>Kotas near you</h2><span>{kotaItems.length} local favourites</span></div>
+            <div className="cm-dish-rail">{kotaItems.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
+          </section>}
           {platters.length > 0 && <section className="cm-section">
             <div className="cm-section-heading"><h2>Platters</h2><span>{platters.length} {platters.length === 1 ? "platter" : "platters"}</span></div>
             <div className="cm-dish-rail">{platters.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
@@ -442,25 +504,25 @@ export function MarketHome() {
             <div className="cm-section-heading"><h2>From local menus</h2><span>{dishes.length} dishes</span></div>
             <div className="cm-dish-rail">{dishes.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
           </section>}
+          {hotPlateItems.length > 0 && <section className="cm-section">
+            <div className="cm-section-heading"><h2>Hot Plates</h2><span>Plates & offal</span></div>
+            <div className="cm-dish-rail">{hotPlateItems.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
+          </section>}
+          {freshBakeItems.length > 0 && <section className="cm-section">
+            <div className="cm-section-heading"><h2>Fresh Bakes</h2><span>Fresh from local bakers</span></div>
+            <div className="cm-dish-rail">{freshBakeItems.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
+          </section>}
+          {gardenItems.length > 0 && <section className="cm-section">
+            <div className="cm-section-heading"><h2>Garden Fresh</h2><span>Fresh produce & plants</span></div>
+            <div className="cm-dish-rail">{gardenItems.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
+          </section>}
+          {drinkItems.length > 0 && <section className="cm-section">
+            <div className="cm-section-heading"><h2>Drinks</h2><span>Cold drinks & refreshments</span></div>
+            <div className="cm-dish-rail">{drinkItems.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
+          </section>}
           <section className="cm-section">
-            <div className="cm-section-heading"><h2>{query ? "Matching shops" : "Local shops"}</h2><span>{visible.length} {visible.length === 1 ? "shop" : "shops"}</span></div>
-            <div className="cm-vendor-grid">{visible.map((vendor) => (
-              <Link href={`/v/${vendor.slug}`} key={vendor.id} className="cm-vendor-card">
-                <div className="cm-vendor-photo">
-                  {vendor.cover ? <Image src={vendor.cover} alt="" fill sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw" unoptimized /> : <CategoryIcon name={vendor.category?.name} className="h-12 w-12" />}
-                  {vendor.promotionLabel && <PromotionTag label={vendor.promotionLabel} />}
-                  {vendor.logo && <Image src={vendor.logo} alt="" width={64} height={64} unoptimized className="cm-vendor-logo" />}
-                </div>
-                <div className="cm-vendor-heading"><h3>{vendor.business_name}</h3><span className={`cm-open-status ${vendor.is_open ? "is-open" : "is-closed"}`}>{vendor.is_open ? "Open now" : "Closed now"}</span></div>
-                <p className="cm-vendor-subtitle"><CategoryIcon name={vendor.category?.name} className="mr-1 inline h-4 w-4 align-[-3px]" />{vendor.category?.name ?? "Local favourite"} · {vendor.public_area_label ?? "Lebowakgomo"}</p>
-                <div className="cm-vendor-fulfilment" aria-label="Available order types">
-                  {vendor.accepts_delivery && <span>Delivery</span>}
-                  {vendor.accepts_collection && <span>Collection / pickup</span>}
-                </div>
-                {vendor.products.length > 0 && <div className="cm-vendor-menu-preview">{vendor.products.slice(0, 3).map((product) => <span key={product.id}>{product.name}<b>{zar(product.price_cents)}</b></span>)}</div>}
-                {vendor.is_demo && <span className="cm-demo-note">Sample shop</span>}
-              </Link>
-            ))}</div>
+            <div className="cm-section-heading"><h2>{query ? "Matching stores" : "All stores"}</h2><span>{visible.length} {visible.length === 1 ? "store" : "stores"}</span></div>
+            <div className="cm-vendor-grid">{visible.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
           </section>
         </> : <section className="cm-empty-state">
           <span className="cm-empty-icon"><CategoryIcon name="Hot Plates" className="h-8 w-8" /></span>
