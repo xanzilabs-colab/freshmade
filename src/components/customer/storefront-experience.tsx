@@ -86,9 +86,21 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
 
   useEffect(() => {
     let frame = 0;
+    const mobileViewport = window.matchMedia("(max-width: 1023px)");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const updateCompact = () => {
       const cover = document.querySelector<HTMLElement>(".cm-store-cover");
       if (!cover) return;
+      const progressRange = Math.max(1, cover.offsetHeight - 70);
+      const progress = mobileViewport.matches && !reducedMotion.matches
+        ? Math.min(1, Math.max(0, window.scrollY / progressRange))
+        : 0;
+      cover.style.setProperty("--cm-cover-shift", `${(-22 * progress).toFixed(1)}px`);
+      cover.style.setProperty("--cm-cover-scale", (1 + 0.12 * progress).toFixed(3));
+      cover.style.setProperty("--cm-cover-brightness", (1 - 0.18 * progress).toFixed(3));
+      cover.style.setProperty("--cm-cover-scrim", (0.42 * progress).toFixed(3));
+      cover.style.setProperty("--cm-cover-copy-opacity", (1 - progress).toFixed(3));
+      cover.style.setProperty("--cm-cover-copy-shift", `${(-18 * progress).toFixed(1)}px`);
       const threshold = Math.max(0, cover.offsetHeight - 90);
       const next = window.scrollY > threshold - (compactRef.current ? 18 : 0);
       if (next === compactRef.current) return;
