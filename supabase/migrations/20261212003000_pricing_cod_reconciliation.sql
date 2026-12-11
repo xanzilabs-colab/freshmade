@@ -52,14 +52,14 @@ create trigger products_sync_price_guarantee
 update public.orders
 set
   food_subtotal = greatest(0, subtotal_cents - discount_cents)::numeric / 100,
-  service_fee = least(round(greatest(0, subtotal_cents - discount_cents)::numeric * 0.08), 15),
+  service_fee = least(round(greatest(0, subtotal_cents - discount_cents)::numeric / 100 * 0.08, 2), 15),
   delivery_fee = greatest(0, delivery_fee_cents)::numeric / 100,
   total_customer_payable = greatest(0, subtotal_cents - discount_cents)::numeric / 100
-    + least(round(greatest(0, subtotal_cents - discount_cents)::numeric * 0.08), 15)
+    + least(round(greatest(0, subtotal_cents - discount_cents)::numeric / 100 * 0.08, 2), 15)
     + greatest(0, delivery_fee_cents)::numeric / 100,
   merchant_payout = greatest(0, subtotal_cents - discount_cents)::numeric / 100,
   driver_payout = greatest(0, delivery_fee_cents)::numeric / 100,
-  platform_revenue = least(round(greatest(0, subtotal_cents - discount_cents)::numeric * 0.08), 15),
+  platform_revenue = least(round(greatest(0, subtotal_cents - discount_cents)::numeric / 100 * 0.08, 2), 15),
   platform_commission_percent = 0;
 
 alter table public.orders
