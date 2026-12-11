@@ -70,6 +70,7 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
   const [notice, setNotice] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
   const noticeTimer = useRef<number | null>(null);
+  const compactRef = useRef(false);
 
   const searchResults = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
@@ -84,10 +85,31 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
   }, [products, searchTerm]);
 
   useEffect(() => {
-    const onScroll = () => setCompact(window.scrollY > 220);
-    onScroll();
+    let frame = 0;
+    const updateCompact = () => {
+      const cover = document.querySelector<HTMLElement>(".cm-store-cover");
+      if (!cover) return;
+      const threshold = Math.max(0, cover.offsetHeight - 90);
+      const next = window.scrollY > threshold - (compactRef.current ? 18 : 0);
+      if (next === compactRef.current) return;
+      compactRef.current = next;
+      setCompact(next);
+    };
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        updateCompact();
+      });
+    };
+    updateCompact();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   }, []);
 
   useEffect(() => {
