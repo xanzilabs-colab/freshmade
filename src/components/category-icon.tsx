@@ -26,21 +26,17 @@ function marketIconKind(name: string | null | undefined) {
 
 export function MarketCategoryIllustration({ name, className }: CategoryIconProps) {
   const category = name?.toLowerCase() ?? "";
-  const image = category === "kotas"
-    ? "/assets/categories/Kotas.webp"
-    : category === "desserts"
-      ? "/assets/categories/Desserts.webp"
-      : category === "garden"
-        ? "/assets/categories/Garden.webp"
-        : category === "shisanyama"
-          ? "/assets/categories/Shisanyama.webp"
-          : category === "burgers"
-            ? "/assets/categories/Burgers.webp"
-            : category === "plates"
-              ? "/assets/categories/Plates.webp"
-              : category === "baked"
-                ? "/assets/categories/Baked.webp"
-                : null;
+  const categoryImages: Record<string, string> = {
+    desserts: "/assets/categories/Desserts-2.webp",
+    kotas: "/assets/categories/Kotas-2.webp",
+    drinks: "/assets/categories/Drinks.webp",
+    "frozen treats": "/assets/categories/Frozen-Treats.webp",
+    alcohol: "/assets/categories/Alcohol.webp",
+    chips: "/assets/categories/Chips.webp",
+    wings: "/assets/categories/Wings.webp",
+    livestock: "/assets/categories/Livestock.webp",
+  };
+  const image = categoryImages[category] ?? null;
   if (image) {
     return <Image className={className} src={image} alt="" width={64} height={64} unoptimized />;
   }

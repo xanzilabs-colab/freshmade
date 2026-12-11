@@ -6,18 +6,18 @@ describe("marketBrowseCategories", () => {
     const categories = marketBrowseCategories([]);
 
     expect(categories.map((category) => category.name)).toEqual([
-      "Shisanyama",
+      "Desserts",
       "Kotas",
+      "Drinks",
+      "Frozen Treats",
+      "Alcohol",
+      "Chips",
+      "Wings",
+      "Shisanyama",
       "Plates",
       "Burgers",
-      "Chips",
-      "Offal",
-      "Frozen Treats",
       "Baked",
-      "Desserts",
       "Garden",
-      "Drinks",
-      "Alcohol",
       "Livestock",
     ]);
   });

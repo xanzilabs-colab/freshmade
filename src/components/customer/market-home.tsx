@@ -436,7 +436,7 @@ export function MarketHome() {
     const product = [...vendor.products].sort((a, b) => b.order_count - a.order_count)[0];
     return product ? [{ product, vendor }] : [];
   }).sort((a, b) => b.product.order_count - a.product.order_count).slice(0, 20), [categoryMatches, visible]);
-  const hotPlateItems = useMemo(() => categoryProducts(["Shisanyama", "Plates", "Offal"], 10), [categoryProducts]);
+  const wingsItems = useMemo(() => categoryProducts(["Wings"], 10), [categoryProducts]);
   const freshBakeItems = useMemo(() => categoryProducts(["Baked"], 10), [categoryProducts]);
   const gardenItems = useMemo(() => categoryProducts(["Garden"], 10), [categoryProducts]);
   const drinkItems = useMemo(() => categoryProducts(["Drinks"], 10), [categoryProducts]);
@@ -504,9 +504,9 @@ export function MarketHome() {
             <div className="cm-section-heading"><h2>From local menus</h2><span>{dishes.length} dishes</span></div>
             <div className="cm-dish-rail">{dishes.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
           </section>}
-          {hotPlateItems.length > 0 && <section className="cm-section">
-            <div className="cm-section-heading"><h2>Hot Plates</h2><span>Plates & offal</span></div>
-            <div className="cm-dish-rail">{hotPlateItems.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
+          {wingsItems.length > 0 && <section className="cm-section">
+            <div className="cm-section-heading"><h2>Wings</h2><span>Flame-grilled favourites</span></div>
+            <div className="cm-dish-rail">{wingsItems.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
           </section>}
           {freshBakeItems.length > 0 && <section className="cm-section">
             <div className="cm-section-heading"><h2>Fresh Bakes</h2><span>Fresh from local bakers</span></div>

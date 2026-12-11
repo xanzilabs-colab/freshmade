@@ -6,14 +6,44 @@ type CategoryRecord = {
 
 const browseCategoryDefinitions = [
   {
-    slug: "shisanyama",
-    name: "Shisanyama",
-    categorySlugs: ["shisanyama-braai", "braai-plates", "slap-chips-sides", "hot-plates", "butcheries"],
+    slug: "desserts",
+    name: "Desserts",
+    categorySlugs: ["desserts-ice-cream", "dessert-cups"],
   },
   {
     slug: "kotas",
     name: "Kotas",
     categorySlugs: ["street-food-kotas", "kotas", "bunny-chows", "slap-chips"],
+  },
+  {
+    slug: "drinks",
+    name: "Drinks",
+    categorySlugs: ["drinks-snacks", "beverages-snacks"],
+  },
+  {
+    slug: "frozen-treats",
+    name: "Frozen Treats",
+    categorySlugs: ["frozen-treats", "ice-cream-treats"],
+  },
+  {
+    slug: "alcohol",
+    name: "Alcohol",
+    categorySlugs: ["liquor-stores", "beer-ciders", "wine-spirits"],
+  },
+  {
+    slug: "chips",
+    name: "Chips",
+    categorySlugs: ["fries-chips", "slap-chips", "slap-chips-sides"],
+  },
+  {
+    slug: "wings",
+    name: "Wings",
+    categorySlugs: ["braai-plates"],
+  },
+  {
+    slug: "shisanyama",
+    name: "Shisanyama",
+    categorySlugs: ["shisanyama-braai", "slap-chips-sides", "hot-plates", "butcheries"],
   },
   {
     slug: "plates",
@@ -26,44 +56,14 @@ const browseCategoryDefinitions = [
     categorySlugs: ["restaurants-fast-food", "burgers-fast-food-mains"],
   },
   {
-    slug: "chips",
-    name: "Chips",
-    categorySlugs: ["fries-chips", "slap-chips", "slap-chips-sides"],
-  },
-  {
-    slug: "offal",
-    name: "Offal",
-    categorySlugs: ["offal-walkaways", "mogodu-tripe", "walkaways-chicken-feet-heads", "skopo-smiley"],
-  },
-  {
-    slug: "frozen-treats",
-    name: "Frozen Treats",
-    categorySlugs: ["frozen-treats", "ice-cream-treats"],
-  },
-  {
     slug: "baked",
     name: "Baked",
     categorySlugs: ["bakeries-cafes", "muffins-cupcakes", "whole-cakes-slices", "fresh-bakes", "bakery-desserts"],
   },
   {
-    slug: "desserts",
-    name: "Desserts",
-    categorySlugs: ["desserts-ice-cream", "dessert-cups"],
-  },
-  {
     slug: "garden",
     name: "Garden",
     categorySlugs: ["garden-fresh", "groceries-fresh-produce", "home-garden-nurseries", "fresh-veg-herbs", "plants-garden-stuff", "healthy-salads", "fruit-veg-shops"],
-  },
-  {
-    slug: "drinks",
-    name: "Drinks",
-    categorySlugs: ["drinks-snacks", "beverages-snacks"],
-  },
-  {
-    slug: "alcohol",
-    name: "Alcohol",
-    categorySlugs: ["liquor-stores", "beer-ciders", "wine-spirits"],
   },
   {
     slug: "livestock",
