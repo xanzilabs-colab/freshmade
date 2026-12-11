@@ -494,14 +494,14 @@ export function CheckoutForm() {
           {error && <p role="alert" className="cm-form-error">{error}</p>}
           <button aria-busy={busy} disabled={blocked} className="cm-button cm-checkout-button cm-checkout-desktop-submit">
             {busy ? "Processing…" : walletLabel
-              ? <span className="cm-co-btn-label">{paymentOption === "apple_pay" ? Icon.applePay : Icon.googlePay}Continue with {walletLabel}</span>
+              ? <span className="cm-co-btn-label">{paymentOption === "apple_pay" ? Icon.applePay : Icon.googlePay}Pay with {walletLabel}</span>
               : online ? <span className="cm-co-btn-label">{Icon.lock}Pay {total ?? ""}</span>
                 : <span>Place order{total ? ` · ${total}` : ""}</span>}
           </button>
         </aside>
       </div>
       <div className="cm-checkout-mobile-bar"><button type="submit" className="cm-button" aria-busy={busy} disabled={blocked}><span className="cm-co-btn-label">{busy ? "Processing…" : walletLabel
-        ? <>{paymentOption === "apple_pay" ? Icon.applePay : Icon.googlePay}Continue with {walletLabel}</>
+        ? <>{paymentOption === "apple_pay" ? Icon.applePay : Icon.googlePay}Pay with {walletLabel}</>
         : online ? <>{Icon.lock}Pay now</> : "Place order"}</span><strong>{total ?? "Price at checkout"}</strong></button></div>
     </form>
   );
