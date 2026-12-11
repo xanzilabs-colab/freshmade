@@ -69,7 +69,10 @@ export function CustomerItemOptionsSheet({
   const [galleryIndex, setGalleryIndex] = useState(0);
   const [showReviews, setShowReviews] = useState(false);
   const [failedVendorLogo, setFailedVendorLogo] = useState<string | null>(null);
+  const [deliveryFeeLabel, setDeliveryFeeLabel] = useState("Add address");
   const galleryRef = useRef<HTMLDivElement>(null);
+  const deliveryFeeRequestKey = useRef("");
+  const isMounted = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -79,6 +82,8 @@ export function CustomerItemOptionsSheet({
     setGalleryIndex(0);
     setShowReviews(false);
     setFailedVendorLogo(null);
+    setDeliveryFeeLabel("Add address");
+    deliveryFeeRequestKey.current = "";
     setLoading(true);
     setError("");
     cachedFetch(`/api/catalog/products/${productId}`, {}, { maxAgeMs: 30_000, staleWhileRevalidateMs: 60_000 }).then(async (response) => {
@@ -98,6 +103,11 @@ export function CustomerItemOptionsSheet({
     });
     return () => { active = false; };
   }, [productId, editingLine?.lineKey, editingLine?.optionIds, editingLine?.qty]);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => { isMounted.current = false; };
+  }, []);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -134,6 +144,58 @@ export function CustomerItemOptionsSheet({
     : 1;
   const unitPriceCents = details ? details.product.priceCents + (selection?.priceDeltaCents ?? 0) : 0;
 
+  useEffect(() => {
+    if (!details || details.product.id !== productId) return;
+    if (!canDeliver) {
+      deliveryFeeRequestKey.current = "";
+      setDeliveryFeeLabel(canCollect ? "Collection only" : "Unavailable");
+      return;
+    }
+    if (requiredChoiceMissing || !selection) {
+      deliveryFeeRequestKey.current = "";
+      setDeliveryFeeLabel("Select options");
+      return;
+    }
+
+    let savedLocation: { lat?: number; lng?: number } | null = null;
+    try {
+      const saved = localStorage.getItem("freshamade-location");
+      savedLocation = saved ? JSON.parse(saved) as { lat?: number; lng?: number } : null;
+    } catch (reason) {
+      console.error("Could not read the saved delivery location.", reason);
+      deliveryFeeRequestKey.current = "";
+      setDeliveryFeeLabel("Add address");
+      return;
+    }
+    if (typeof savedLocation?.lat !== "number" || !Number.isFinite(savedLocation.lat)
+      || typeof savedLocation.lng !== "number" || !Number.isFinite(savedLocation.lng)) {
+      deliveryFeeRequestKey.current = "";
+      setDeliveryFeeLabel("Add address");
+      return;
+    }
+
+    const { lat, lng } = savedLocation;
+    const requestKey = JSON.stringify([productId, [...selectedIds].sort(), lat, lng]);
+    if (deliveryFeeRequestKey.current === requestKey) return;
+    deliveryFeeRequestKey.current = requestKey;
+    setDeliveryFeeLabel("Checking…");
+    void fetch("/api/cart/quote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lines: [{ productId, qty: 1, optionIds: selectedIds }], fulfilment: "delivery", lat, lng }),
+    }).then(async (response) => {
+      const result = await response.json() as { deliveryFeeCents?: number; error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not calculate the delivery fee.");
+      if (isMounted.current && deliveryFeeRequestKey.current === requestKey) {
+        setDeliveryFeeLabel(result.deliveryFeeCents ? zar(result.deliveryFeeCents) : "Free");
+      }
+    }).catch((reason: unknown) => {
+      if (!isMounted.current || deliveryFeeRequestKey.current !== requestKey) return;
+      console.error("Could not calculate the delivery fee.", reason);
+      setDeliveryFeeLabel("At checkout");
+    });
+  }, [canCollect, canDeliver, details, productId, requiredChoiceMissing, selectedIds, selection]);
+
   function toggleOption(group: ProductOptionGroup, optionId: string) {
     setSelectedIds((current) => {
       const groupIds = new Set(group.product_options.map((option) => option.id));
@@ -166,10 +228,7 @@ export function CustomerItemOptionsSheet({
     onClose();
   }
 
-  const fulfilmentLabel = [
-    canDeliver ? "Delivery" : null,
-    canCollect ? "Collection" : null,
-  ].filter(Boolean).join(" · ") || "Unavailable";
+  const fulfilmentLabel = canDeliver ? `Delivery fee · ${deliveryFeeLabel}` : deliveryFeeLabel;
   const galleryImages = details?.product.images.length
     ? details.product.images
     : details?.product.image ? [details.product.image] : [];
@@ -293,19 +352,20 @@ export function CustomerItemOptionsSheet({
                 const groupHeading = group.is_required
                   ? normalizedGroupName === "size" ? "Choose a size" : `Choose ${normalizedGroupName}`
                   : normalizedGroupName === "extra" || normalizedGroupName === "extras" ? "Add extras" : `Add ${normalizedGroupName}`;
-                return <fieldset className="cm-item-option-group" key={group.id}>
-                  <legend>
+                const headingId = `cm-item-option-heading-${group.id}`;
+                return <div className="cm-item-option-group" key={group.id} role="group" aria-labelledby={headingId}>
+                  <div className="cm-item-option-heading" id={headingId}>
                     <strong>{groupHeading}</strong>
                     <span className={group.is_required ? "is-required" : ""}>{group.is_required ? "Required" : "Optional"}</span>
-                  </legend>
+                  </div>
                   <div
                     className={`cm-item-option-list ${segmented ? "cm-item-option-list--segmented" : ""} ${group.is_required ? "is-required" : "is-optional"}`}
                     role={group.selection_type === "single" ? "radiogroup" : "group"}
                     aria-label={group.name}
-                    style={segmented ? { "--n": group.product_options.length } as CSSProperties : undefined}
+                    style={segmented ? { "--n": group.product_options.length, "--i": Math.max(selectedIndex, 0) } as CSSProperties : undefined}
                   >
-                    {segmented && <span className="cm-item-option-segment-thumb" aria-hidden="true" style={{ gridColumn: selectedIndex + 1 }} />}
-                    {group.product_options.map((option, optionIndex) => {
+                    {segmented && selectedIndex >= 0 && <span className="cm-item-option-segment-thumb" aria-hidden="true" />}
+                    {group.product_options.map((option) => {
                       const selected = selectedIds.includes(option.id);
                       const optionPrice = details.product.priceCents + option.price_delta_cents;
                       return <button
@@ -314,7 +374,6 @@ export function CustomerItemOptionsSheet({
                         className={`cm-item-option ${segmented ? "cm-item-option--segmented" : ""} ${selected ? "is-selected" : ""}`}
                         role={group.selection_type === "single" ? "radio" : "checkbox"}
                         aria-checked={selected}
-                        style={segmented ? { gridColumn: optionIndex + 1 } : undefined}
                         onClick={() => toggleOption(group, option.id)}
                       >
                         <span>{option.name}</span>
@@ -326,7 +385,7 @@ export function CustomerItemOptionsSheet({
                     })}
                   </div>
                   {group.is_required && selectedInGroup.length === 0 && <p className="cm-item-option-error">Choose one to continue.</p>}
-                </fieldset>;
+                </div>;
               })}
             </> : null}
       </div>
