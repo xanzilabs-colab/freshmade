@@ -12,6 +12,7 @@ import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { requireSavedCustomerSession } from "@/lib/customer-session";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { customerOrderStep, customerOrderStatusLabel, customerOrderSteps } from "@/lib/customer-order-status";
+import { OrderPinCard, OrderThumb } from "./order-ui";
 
 type OrderLine = { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; line_total_cents: number; options_snapshot: OptionSnapshot[] };
 type Order = {
@@ -184,60 +185,69 @@ export function OrderDetail({ id }: { id: string }) {
   const serviceFee = data.group?.service_fee_cents ?? 0;
   const total = subtotal - order.discount_cents + order.delivery_fee_cents + serviceFee;
 
-  return <div className="customer-app cm-order-detail-page">
+    const collection = order.fulfilment === "collection";
+  const done = order.status === "delivered" || order.status === "collected";
+  const tick = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>;
+  return <div className="customer-app cm-order-detail-page cm-odpage">
     <CustomerHeader />
     <main className="cm-page">
-      <CustomerPageBack href="/orders" label="Your orders" />
-      <div className="cm-order-detail-heading">
-        <div><h1>{order.vendors?.business_name ?? "Your order"}</h1><small>Order #{order.number} · {new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(order.created_at))}</small></div>
-        <strong>{zar(order.total_cents)}</strong>
-      </div>
-      <section className={`cm-order-hero ${["cancelled", "declined", "expired", "refunded", "no_show"].includes(order.status) ? "is-cancelled" : ""}`}>
-        <p>ORDER #{order.number}</p><h2>{statusTitle}</h2>
-        {order.status === "preparing" && order.ready_eta && <span>Ready around {new Intl.DateTimeFormat("en-ZA", { hour: "2-digit", minute: "2-digit" }).format(new Date(order.ready_eta))}</span>}
-      </section>
-      {showTracking && <section className="cm-order-section cm-order-tracking">
-        <div className="cm-order-progress" aria-label={`Order progress: ${statusTitle}`}>{steps.map((label, index) => <i key={label} className={index <= step ? "is-done" : ""} />)}</div>
-        <div className="cm-order-timeline">{steps.map((label, index) => <div key={label} className={index < step || order.status === "delivered" || order.status === "collected" ? "is-done" : index === step ? "is-current" : ""}>
-          <i aria-hidden>{index < step || order.status === "delivered" || order.status === "collected" ? "✓" : ""}</i>
-          <span>{label}{index === step && active && <small>{labels[index]}</small>}</span>
-        </div>)}</div>
-      </section>}
-      {["ready", "picked_up", "out_for_delivery"].includes(order.status) && data.pin && <section className="cm-dropoff-pin"><p>{order.fulfilment === "collection" ? "SHOW THIS COLLECTION CODE TO THE SHOP" : "DROP-OFF PIN"}</p><strong>{data.pin.slice(0, 3)} {data.pin.slice(3)}</strong><small>{order.fulfilment === "collection" ? "Show this code when you collect your order." : "Give this code to your driver only when your food arrives."}</small></section>}
-      {order.fulfilment === "collection" && data.collectionLocation?.landmark_note && <p className="cm-order-note">Pickup: {data.collectionLocation.landmark_note}</p>}
+      <CustomerPageBack href="/orders" label="Orders" />
+      <div className="cm-od-top"><h1>{order.vendors?.business_name ?? "Your order"}</h1><small>Order #{order.number} · {new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(order.created_at))}</small></div>
 
-      <section className="cm-order-section">
-        <h2>Your items</h2>
-        {order.order_items.map((item, index) => <div key={`${item.name_snapshot}-${index}`} className="cm-order-line">
-          <span><b>{item.quantity} × {item.name_snapshot}</b>{optionSummary(item.options_snapshot ?? []) && <small>{optionSummary(item.options_snapshot ?? [])}</small>}<small>{zar(item.unit_price_cents)} each</small></span><strong>{zar(item.line_total_cents)}</strong>
+      <section className="cm-od">
+        <div className={`cm-od-st ${["cancelled", "declined", "expired", "refunded", "no_show"].includes(order.status) ? "is-cancelled" : ""}`}>{statusTitle}
+          {order.status === "preparing" && order.ready_eta && <small>Ready around {new Intl.DateTimeFormat("en-ZA", { hour: "2-digit", minute: "2-digit" }).format(new Date(order.ready_eta))}</small>}
+        </div>
+        {showTracking && <>
+          <div className="cm-prog" aria-label={`Order progress: ${statusTitle}`}>{steps.map((label, index) => <i key={label} className={index <= step ? "d" : ""} />)}</div>
+          {["ready", "picked_up", "out_for_delivery"].includes(order.status) && data.pin && <OrderPinCard pin={data.pin} collection={collection} />}
+          <div className="cm-tl">{steps.map((label, index) => <div key={label} className={index < step || done ? "d" : index === step ? "n" : ""}>
+            <i aria-hidden>{index < step || done ? tick : null}</i>
+            <span>{label}{index === step && active && <small>{labels[index]}</small>}</span>
+          </div>)}</div>
+        </>}
+      </section>
+      {collection && data.collectionLocation?.landmark_note && <p className="cm-order-note">Pickup: {data.collectionLocation.landmark_note}</p>}
+
+      <section className="cm-od">
+        <h3>Your items</h3>
+        {order.order_items.map((item, index) => <div key={`${item.name_snapshot}-${index}`} className="cm-od-i">
+          <OrderThumb name={item.name_snapshot} />
+          <div><b>{item.quantity} × {item.name_snapshot}</b>{optionSummary(item.options_snapshot ?? []) && <small>{optionSummary(item.options_snapshot ?? [])}</small>}<small>{zar(item.unit_price_cents)} each</small></div>
+          <span>{zar(item.line_total_cents)}</span>
         </div>)}
       </section>
-      <section className="cm-order-section">
-        <h2>Receipt</h2>
+
+      <section className="cm-od">
+        <h3>Receipt</h3>
         <div className="cm-summary-row"><span>Subtotal</span><strong>{zar(subtotal)}</strong></div>
-        {order.discount_cents > 0 && <div className="cm-summary-row cm-summary-row--saving"><span>Promotions</span><strong>−{zar(order.discount_cents)}</strong></div>}
-        <div className="cm-summary-row"><span>Delivery fee</span><strong>{order.delivery_fee_cents ? zar(order.delivery_fee_cents) : "Free"}</strong></div>
+        {order.discount_cents > 0 && <div className="cm-summary-row cm-summary-row--saving"><span>Promo</span><strong>−{zar(order.discount_cents)}</strong></div>}
+        <div className="cm-summary-row"><span>{collection ? "Collection" : "Delivery fee"}</span><strong>{order.delivery_fee_cents ? zar(order.delivery_fee_cents) : "Free"}</strong></div>
         <div className="cm-summary-row"><span>Service fee</span><strong>{zar(serviceFee)}</strong></div>
         <div className="cm-summary-row cm-summary-total"><span>Total</span><strong>{zar(total)}</strong></div>
       </section>
-      <section className="cm-order-section">
-        <h2>Order details</h2>
-        <dl className="cm-order-details">
-          {order.fulfilment === "delivery" && <><div><dt>Delivery address</dt><dd>{order.delivery_landmark || "Address saved with this order"}</dd></div>{order.delivery_note && <div><dt>Note for the driver</dt><dd>{order.delivery_note}</dd></div>}</>}
-          <div><dt>Fulfilment</dt><dd>{order.fulfilment === "collection" ? "Collection" : "Delivery"}</dd></div>
+
+      <section className="cm-od">
+        <h3>Order details</h3>
+        <dl className="cm-od-kv">
+          {!collection && <><div><dt>Delivery address</dt><dd>{order.delivery_landmark || "Address saved with this order"}</dd></div>{order.delivery_note && <div><dt>Note for the driver</dt><dd>{order.delivery_note}</dd></div>}</>}
+          <div><dt>Fulfilment</dt><dd>{collection ? "Collection" : "Delivery"}</dd></div>
           <div><dt>Payment</dt><dd>{paymentLabel} · {manual ? order.payment_status.replaceAll("_", " ") : data.group?.payment_status ?? "pending"}</dd></div>
           <div><dt>Order number</dt><dd>#{order.number}</dd></div>
         </dl>
       </section>
+
       {order.cancel_reason && <p className="cm-cart-warning">{order.cancel_reason}</p>}
       {error && <p className="cm-form-error" role="alert">{error}</p>}
-      {active && ["pending_payment", "awaiting_vendor"].includes(order.status) && <button className="cm-button cm-button--secondary w-full" aria-busy={busy} disabled={busy} onClick={() => void cancel()}>{busy ? "Cancelling…" : "Cancel order"}</button>}
-      {terminal && order.status !== "cancelled" && <button className="cm-button w-full cm-order-reorder" onClick={reorder}>Reorder</button>}
-      {supportStatus?.eligible && <Link className="cm-button cm-button--secondary w-full cm-order-help" href={supportStatus.existingTicket ? `/account/help/${supportStatus.existingTicket.id}` : `/orders/${id}/help`}>
-        {supportStatus.existingTicket ? `View your request (T-${supportStatus.existingTicket.number})` : "Help with this order"}
-      </Link>}
+      <div className="cm-od-act">
+        {terminal && order.status !== "cancelled" && ["delivered", "collected"].includes(order.status) && <Link className="cm-button" href={`/orders/${id}/review`}>★ Rate order</Link>}
+        {terminal && order.status !== "cancelled" && <button className="cm-button cm-button--secondary" onClick={reorder}>Reorder</button>}
+        {active && ["pending_payment", "awaiting_vendor"].includes(order.status) && <button className="cm-button cm-button--secondary" aria-busy={busy} disabled={busy} onClick={() => void cancel()}>{busy ? "Cancelling…" : "Cancel order"}</button>}
+        {supportStatus?.eligible && <Link className="cm-button cm-button--secondary" href={supportStatus.existingTicket ? `/account/help/${supportStatus.existingTicket.id}` : `/orders/${id}/help`}>
+          {supportStatus.existingTicket ? `View your request (T-${supportStatus.existingTicket.number})` : "Get help with this order"}
+        </Link>}
+      </div>
       <PushSubscribe />
-      <Link href="/orders" className="cm-link-button cm-order-return">All my orders</Link>
     </main>
   </div>;
 }

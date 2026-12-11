@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useCart } from "./cart-store";
+import { requireSavedCustomerSession } from "@/lib/customer-session";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 
 const items = [
   { href: "/order", label: "Home", icon: "home" },
@@ -11,6 +13,8 @@ const items = [
   { href: "/cart", label: "Cart", icon: "cart" },
   { href: "/account", label: "Account", icon: "account" },
 ] as const;
+
+const LIVE_STATUSES = ["pending_payment", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
 
 function NavIcon({ name }: { name: (typeof items)[number]["icon"] }) {
   if (name === "home") return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></svg>;
@@ -23,6 +27,30 @@ export function CustomerBottomNav() {
   const path = usePathname();
   const { lines } = useCart();
   const cartCount = lines.reduce((total, line) => total + line.qty, 0);
+    const [sessionReady, setSessionReady] = useState(false);
+  const [hasLiveOrder, setHasLiveOrder] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void requireSavedCustomerSession().then(() => { if (active) setSessionReady(true); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  const checkLiveOrders = useCallback(async () => {
+    try {
+      const response = await fetch("/api/orders", { cache: "no-store" });
+      if (!response.ok) return;
+      const body = await response.json() as { orders?: { status: string }[]; accountRequired?: boolean };
+      setHasLiveOrder(!body.accountRequired && (body.orders ?? []).some((order) => LIVE_STATUSES.includes(order.status)));
+    } catch { /* dot is optional */ }
+  }, []);
+
+  useRealtimeRefresh({ channelName: "customer-nav-live-orders", table: "orders", onChange: checkLiveOrders, enabled: sessionReady, pollIntervalMs: 15000 });
+
+  useEffect(() => {
+    if (sessionReady) void checkLiveOrders();
+  }, [sessionReady, checkLiveOrders, path]);
+
   const navRef = useRef<HTMLElement | null>(null);
   const itemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
@@ -67,7 +95,7 @@ export function CustomerBottomNav() {
         ? path === "/order" || path.startsWith("/v/")
         : path === item.href || path.startsWith(`${item.href}/`);
       return <Link ref={(element) => { itemRefs.current[index] = element; }} key={item.href} href={item.href} aria-label={item.label} aria-current={active ? "page" : undefined} className={`cm-tab ${active ? "is-active" : ""}`}>
-        <span className="cm-tab-icon"><NavIcon name={item.icon} />{item.href === "/cart" && cartCount > 0 && <span className="cm-tab-count">{cartCount}</span>}</span>
+<span className="cm-tab-icon"><NavIcon name={item.icon} />{item.href === "/cart" && cartCount > 0 && <span className="cm-tab-count">{cartCount}</span>}{item.href === "/orders" && hasLiveOrder && !active && <span className="cm-tab-live" aria-label="Order in progress" />}</span>
         <span className="cm-tab-label" aria-hidden="true">{item.label}</span>
       </Link>;
     })}
