@@ -8,7 +8,7 @@ import { CustomerHeader } from "@/components/customer/customer-header";
 import { clearClientReadCache } from "@/lib/client-read-cache";
 
 type Profile = { full_name: string | null; phone_e164: string | null; phone_verified: boolean; is_guest: boolean };
-type IconName = "profile" | "address" | "notifications" | "help" | "data" | "privacy" | "delete";
+type IconName = "profile" | "address" | "favourites" | "notifications" | "help" | "data" | "privacy" | "delete";
 
 export default function Account() {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -77,6 +77,7 @@ export default function Account() {
       <section className="cm-account-menu" aria-label="Account settings">
         <Link className="cm-account-row" href="/account/profile"><AccountIcon name="profile" /><span>Profile</span><ChevronIcon /></Link>
         <Link className="cm-account-row" href="/account/addresses"><AccountIcon name="address" /><span>Saved addresses</span><ChevronIcon /></Link>
+        <Link className="cm-account-row" href="/account/favourites"><AccountIcon name="favourites" /><span>Favourites</span><ChevronIcon /></Link>
         <Link className="cm-account-row" href="/account/notifications"><AccountIcon name="notifications" /><span>Notifications and location</span><ChevronIcon /></Link>
         <Link className="cm-account-row" href="/account/help"><AccountIcon name="help" /><span>Help and complaints</span>{hasUnreadSupport && <i className="cm-account-unread" aria-label="Unread support reply" />}<ChevronIcon /></Link>
       </section>
@@ -96,6 +97,7 @@ function AccountIcon({ name }: { name: IconName }) {
   const paths: Record<IconName, React.ReactNode> = {
     profile: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></>,
     address: <><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.5" /></>,
+    favourites: <path d="M20.8 8.7c0 5.2-8.8 11-8.8 11S3.2 13.9 3.2 8.7A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z" />,
     notifications: <><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4l2-2z" /><path d="M10 21h4" /></>,
     help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.3a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01" /></>,
     data: <><ellipse cx="12" cy="6" rx="8" ry="3" /><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" /></>,
