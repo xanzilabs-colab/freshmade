@@ -2095,6 +2095,7 @@ html,body{background:#fff}
 .cm-cart-page .cm-checkout-button:focus-visible{outline:3px solid rgba(235,112,51,.4);outline-offset:3px}
 .cm-cart-page .cm-checkout-button>span{font-size:17px;font-weight:800;letter-spacing:-.01em}
 .cm-cart-page .cm-checkout-button strong{flex:none;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.2);font-size:16px;font-weight:800}
+.cm-cart-page .cm-checkout-button>span,.cm-cart-page .cm-checkout-button>strong{color:#fff!important}
 @media(min-width:1024px){
   .cm-cart-page .cm-page{padding-top:16px;padding-bottom:36px}
   .cm-cart-page .cm-page-back{display:none}
