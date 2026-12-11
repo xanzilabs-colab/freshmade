@@ -212,7 +212,7 @@ export function CustomerItemOptionsSheet({
                       }}
                     >
                       {galleryImages.map((image, index) => <div className="cm-item-sheet-image" key={`${image}-${index}`} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${galleryImages.length}`}>
-                        <Image src={image} alt={`${details.product.name} photo ${index + 1}`} fill sizes="(max-width: 720px) 100vw, 560px" unoptimized loading="lazy" decoding="async" />
+                        <Image src={image} alt={`${details.product.name} photo ${index + 1}`} fill sizes="(max-width: 720px) 100vw, 560px" unoptimized priority={index === 0} decoding="async" />
                       </div>)}
                     </div>
                     {galleryImages.length > 1 && <>
@@ -267,7 +267,6 @@ export function CustomerItemOptionsSheet({
                   <strong>★ {details.reviewSummary.reviewCount ? details.reviewSummary.averageRating.toFixed(1) : "New"}</strong>
                   {details.reviewSummary.reviewCount} {details.reviewSummary.reviewCount === 1 ? "review" : "reviews"}
                 </button>
-                {details.product.menuCategory && <span className="cm-item-sheet-chip cm-item-sheet-chip--category">{details.product.menuCategory}</span>}
                 {fulfilmentLabel && <span className="cm-item-sheet-chip">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v11H3zM14 11h4l3 3v4h-7z" /><circle cx="7.5" cy="19" r="1.5" /><circle cx="17.5" cy="19" r="1.5" /></svg>
                   {fulfilmentLabel}
@@ -290,13 +289,17 @@ export function CustomerItemOptionsSheet({
                 const selectedInGroup = group.product_options.filter((option) => selectedIds.includes(option.id));
                 const segmented = group.selection_type === "single" && group.is_required && group.product_options.length <= 3;
                 const selectedIndex = group.product_options.findIndex((option) => selectedIds.includes(option.id));
+                const normalizedGroupName = group.name.trim().toLowerCase();
+                const groupHeading = group.is_required
+                  ? normalizedGroupName === "size" ? "Choose a size" : `Choose ${normalizedGroupName}`
+                  : normalizedGroupName === "extra" || normalizedGroupName === "extras" ? "Add extras" : `Add ${normalizedGroupName}`;
                 return <fieldset className="cm-item-option-group" key={group.id}>
                   <legend>
-                    <strong>{group.name}</strong>
+                    <strong>{groupHeading}</strong>
                     <span className={group.is_required ? "is-required" : ""}>{group.is_required ? "Required" : "Optional"}</span>
                   </legend>
                   <div
-                    className={`cm-item-option-list ${segmented ? "cm-item-option-list--segmented" : ""}`}
+                    className={`cm-item-option-list ${segmented ? "cm-item-option-list--segmented" : ""} ${group.is_required ? "is-required" : "is-optional"}`}
                     role={group.selection_type === "single" ? "radiogroup" : "group"}
                     aria-label={group.name}
                     style={segmented ? { "--n": group.product_options.length } as CSSProperties : undefined}
@@ -328,7 +331,7 @@ export function CustomerItemOptionsSheet({
             </> : null}
       </div>
       {details && !loading && !error && <div className="cm-item-sheet-footer">
-        <div className="cm-quantity" aria-label="Quantity">
+        <div className="cm-quantity cm-item-sheet-quantity" aria-label="Quantity">
           <button type="button" disabled={quantity <= 1} aria-label="Decrease quantity" onClick={() => setQuantity((value) => Math.max(1, value - 1))}>−</button>
           <span>{quantity}</span>
           <button type="button" disabled={quantity >= maxQuantity} aria-label="Increase quantity" onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}>+</button>

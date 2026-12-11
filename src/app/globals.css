@@ -1605,6 +1605,7 @@ textarea.cm-input{min-height:80px}
 .cm-item-sheet-close{top:16px;right:16px;width:36px;height:36px}
 .cm-item-sheet-hero{position:relative;height:230px;margin:0 12px;overflow:hidden;border-radius:20px;background:var(--fm-soft)}
 .cm-item-sheet-gallery{position:absolute;inset:0;width:100%;height:100%}
+.cm-item-sheet-gallery-track{height:100%}
 .cm-item-sheet-image{height:100%}
 .cm-item-sheet-placeholder{display:grid;width:100%;height:100%;place-items:center;font-size:54px}
 .cm-item-sheet-prep{position:absolute;bottom:12px;left:12px;display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border-radius:999px;background:rgba(255,255,255,.95);color:var(--fm-ink);font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.1)}
@@ -1620,22 +1621,33 @@ textarea.cm-input{min-height:80px}
 .cm-item-sheet-description{margin-top:10px;font-size:13.5px;line-height:1.45}
 .cm-item-sheet-meta{gap:7px;padding:14px 20px 14px}
 .cm-item-sheet-chip{min-height:32px;height:32px;padding:0 11px;font-size:12px}
-.cm-item-option-group{margin:8px 14px 0;padding:14px 14px 10px;border:1px solid var(--fm-line);border-radius:16px;background:#fff}
-.cm-item-option-group legend strong{font-size:15px}
-.cm-item-option-group legend span{padding:4px 9px;border-radius:999px;background:var(--fm-soft);font-size:11px}
-.cm-item-option-group legend span.is-required{background:#fff0d4;color:#785000}
+.cm-item-option-group{margin:12px 12px 0;padding:16px;border:1px solid var(--fm-line);border-radius:22px;background:#fff}
+.cm-item-option-group legend strong{font-size:17px;font-weight:800;letter-spacing:-.025em}
+.cm-item-option-group legend span{padding:0;border-radius:0;background:transparent;color:var(--fm-mute);font-size:12.5px;font-weight:600}
+.cm-item-option-group legend span.is-required{padding:4px 10px;border-radius:999px;background:#000;color:#fff}
 .cm-item-option-list:not(.cm-item-option-list--segmented){margin-top:8px}
 .cm-item-option:not(.cm-item-option--segmented){min-height:44px;padding:10px 0}
 .cm-item-option:not(.cm-item-option--segmented)+.cm-item-option:not(.cm-item-option--segmented){border-top:1px solid var(--fm-line)}
-.cm-item-option-list--segmented{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));position:relative;gap:4px;margin-top:12px;padding:4px;border-radius:14px;background:var(--fm-soft)}
-.cm-item-option-segment-thumb{grid-row:1;grid-column:1;z-index:0;border-radius:11px;background:var(--fm-green);box-shadow:0 2px 8px rgba(70,110,30,.25);pointer-events:none}
-.cm-item-option--segmented{z-index:1;grid-row:1;min-height:56px;padding:9px 5px;border-radius:11px}
+.cm-item-option-list--segmented{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));position:relative;gap:0;margin-top:12px;padding:4px;border-radius:20px;background:var(--fm-soft)}
+.cm-item-option-segment-thumb{grid-row:1;grid-column:1;z-index:0;border-radius:16px;background:#000;box-shadow:0 4px 12px rgba(0,0,0,.2);pointer-events:none}
+.cm-item-option--segmented{z-index:1;grid-row:1;min-height:56px;padding:12px 4px 11px;border-radius:16px;text-align:center}
 .cm-item-option--segmented+.cm-item-option--segmented{border-top:0}
 .cm-item-option--segmented.is-selected{background:transparent;box-shadow:none;color:#fff}
 .cm-item-option--segmented.is-selected small{color:rgba(255,255,255,.78)}
 .cm-item-option--segmented:not(.is-selected){background:transparent}
 .cm-item-option--segmented:not(.is-selected):hover{background:rgba(0,0,0,.04)}
+.cm-item-option-list.is-optional:not(.cm-item-option-list--segmented){display:grid;gap:8px}
+.cm-item-option-list.is-optional .cm-item-option:not(.cm-item-option--segmented){min-height:48px;padding:12px 14px;border:2px solid var(--fm-line);border-radius:16px;background:#fff}
+.cm-item-option-list.is-optional .cm-item-option:not(.cm-item-option--segmented)+.cm-item-option:not(.cm-item-option--segmented){border-top:2px solid var(--fm-line)}
+.cm-item-option-list.is-optional .cm-item-option:not(.cm-item-option--segmented).is-selected{border-color:#000;background:#fafaf6}
+.cm-item-option-list.is-optional .cm-item-option[role=checkbox] i{border-radius:50%}
+.cm-item-option-list.is-optional .cm-item-option[role=checkbox].is-selected i{border-color:#000;background:#000}
 .cm-item-sheet-footer{background:#fff}
+.cm-item-sheet-footer .cm-item-sheet-quantity{height:54px;padding:3px}
+.cm-item-sheet-footer .cm-item-sheet-quantity button{width:40px;height:48px;border-radius:999px}
+.cm-item-sheet-footer .cm-item-sheet-quantity span{min-width:28px;font-size:16px;font-weight:800}
+.cm-item-sheet-footer .cm-button{height:54px}
+.cm-item-sheet-footer .cm-button strong{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.2);font-size:15px}
 
 html,body{background:#fff}
 .customer-app,.vendor-shell,.driver-shell{background:#fff}
