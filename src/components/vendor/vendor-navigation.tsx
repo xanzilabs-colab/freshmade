@@ -18,7 +18,7 @@ const tabs = [
 
 const moreGroups = [
   { title: "ACCOUNT", links: [["/vendor/account", "Account and sign out"]] },
-  { title: "GROW YOUR SHOP", links: [["/vendor/promotions", "Promotions"], ["/vendor/promotion-banners", "Homepage banners"], ["/vendor/share", "Share your shop"]] },
+  { title: "GROW YOUR SHOP", links: [["/vendor/promotions", "Promotions & Ads"], ["/vendor/promotion-banners", "Homepage banners"], ["/vendor/share", "Share your shop"]] },
   { title: "MONEY", links: [["/vendor/subscriptions", "Subscriptions"], ["/vendor/wallet", "Wallet and payouts"], ["/vendor/reports", "Reports"]] },
   { title: "HELP", links: [["/vendor/help", "Support inbox"]] },
   { title: "SHOP SETTINGS", links: [["/vendor/settings/profile", "Business profile"], ["/vendor/settings/security", "Sign-in methods"], ["/vendor/settings/hours", "Opening hours"], ["/vendor/settings/fulfilment", "Delivery and collection"], ["/vendor/settings/location", "Location"], ["/vendor/settings/bank", "Bank details"]] },

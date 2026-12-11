@@ -152,7 +152,7 @@ export function PromotionsManager() {
     }
   }
 
-  return <main className="vendor-page vendor-promotions-page mx-auto max-w-3xl px-4 py-6 pb-32">
+  return <section className="vendor-promotions-page">
     <Link href="/vendor" className="font-bold text-[var(--primary-700)]">{"<"} Vendor home</Link>
     <p className="vendor-page-kicker">Bring customers back</p>
     <div className="my-5 flex items-center justify-between gap-3"><h1 className="text-3xl font-black">Promotions and discount codes</h1><button className="btn btn-primary" onClick={() => setOpen((value) => !value)}>+ New</button></div>
@@ -183,5 +183,5 @@ export function PromotionsManager() {
       <p className="mt-3 text-sm">{promotion.performance.uses} uses · {zar(promotion.performance.discount_given_cents)} discount in last 30 days</p>
       <p className="mt-2 text-xs text-[var(--muted)]">{promotion.discount_code ? promotion.discount_scope === "all" ? "Entire menu" : promotion.discount_scope === "categories" ? promotion.promotion_categories.map((row) => row.menu_category).join(" · ") : promotion.promotion_items.map((row) => row.products.name).join(" · ") : promotion.promotion_items.map((row) => `${row.quantity}× ${row.products.name}`).join(" · ")}</p>
     </article>)}</div> : <p className="card p-5 text-sm text-[var(--text-2)]">No promotions yet. Create one to offer your customers a discount.</p>}
-  </main>;
+  </section>;
 }

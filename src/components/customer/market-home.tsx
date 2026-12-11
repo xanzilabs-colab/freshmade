@@ -7,6 +7,7 @@ import { zar } from "@/lib/money";
 import { CustomerHeader } from "./customer-header";
 import { MarketLoadingSkeleton } from "./customer-loading-skeletons";
 import { PromotionBanners } from "./promotion-banners";
+import { AdCampaignSlots } from "./ad-campaign-slots";
 import { PromotionTag } from "./promotion-tag";
 import { CategoryIcon, MarketCategoryIllustration } from "@/components/category-icon";
 import { useCart } from "./cart-store";
@@ -468,13 +469,17 @@ export function MarketHome() {
       <div ref={categoryRowRef} className="cm-category-row">
         <CategoryRail items={categoryItems} selected={selectedCategories} onSelect={toggleMenuCategory} />
       </div>
+      <AdCampaignSlots placement="thin_strip" />
 
       <PromotionBanners />
+      <AdCampaignSlots placement="hero_carousel" />
 
       <div className="cm-filter-rail" role="group" aria-label="Filter shops">
         <button type="button" className={filter === "all" ? "is-active" : ""} aria-pressed={filter === "all"} onClick={() => { setFilter("all"); setSelectedCategories([]); }}>All local shops</button>
         <button type="button" className={filter === "offers" ? "is-active" : ""} aria-pressed={filter === "offers"} onClick={() => setFilter("offers")}>Current offers</button>
       </div>
+      <AdCampaignSlots placement="mid_banner" />
+      <AdCampaignSlots placement="sponsored_listing" />
 
       <div id="market-results">
         {loading ? <MarketLoadingSkeleton /> : loadError ? <section className="cm-empty-state" role="alert">

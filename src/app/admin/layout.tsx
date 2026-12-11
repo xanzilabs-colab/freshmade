@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminPayoutLink } from "@/components/admin/admin-payout-link";
+import { AdminAdCampaignLink } from "@/components/admin/admin-ad-campaign-link";
 import "./admin.css";
 
 export const metadata: Metadata = { title: "Admin | FreshMade", robots: { index: false, follow: false } };
@@ -19,6 +20,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <Link href="/admin/customers">Customers</Link>
           <AdminPayoutLink />
           <Link href="/admin/finance">Finance</Link>
+          <AdminAdCampaignLink />
           <Link href="/admin/orders">Orders</Link>
           <Link href="/admin/refunds">Refunds</Link>
           <Link href="/admin/promotions">Promotions</Link>

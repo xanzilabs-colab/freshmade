@@ -1,0 +1,76 @@
+export type AdPlacement = "hero_carousel" | "mid_banner" | "thin_strip" | "sponsored_listing";
+export type AdTemplateType = "full_hero" | "two_liner" | "single_hook" | "store_card";
+
+export type AdTemplate = {
+  id: string;
+  name: string;
+  placement: Exclude<AdPlacement, "sponsored_listing">;
+  templateType: Exclude<AdTemplateType, "store_card">;
+  headline: string;
+  subtext: string;
+  ctaLabel: string;
+  accentColor: string;
+  imageUrl: string;
+};
+
+// Update starter copy and images here. The builder and preview both consume this registry.
+export const AD_TEMPLATES: AdTemplate[] = [
+  {
+    id: "weekend-feast-hero",
+    name: "Weekend Feast Hero",
+    placement: "hero_carousel",
+    templateType: "full_hero",
+    headline: "Weekend Family Kota Feast",
+    subtext: "Loaded double kotas + 2L cold drink combo",
+    ctaLabel: "Order Now",
+    accentColor: "#E63946",
+    imageUrl: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=1200&q=85",
+  },
+  {
+    id: "payday-combo-split",
+    name: "Payday Combo Split",
+    placement: "mid_banner",
+    templateType: "two_liner",
+    headline: "Lunch Special Deal",
+    subtext: "Freshly grilled chicken & chips ready for fast delivery",
+    ctaLabel: "Claim Deal",
+    accentColor: "#F77F00",
+    imageUrl: "https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?auto=format&fit=crop&w=600&q=85",
+  },
+  {
+    id: "flash-deal-strip",
+    name: "Flash Deal Strip",
+    placement: "thin_strip",
+    templateType: "single_hook",
+    headline: "🔥 Buy 2 Kotas, Get Free Chips Today!",
+    subtext: "",
+    ctaLabel: "View Deal",
+    accentColor: "#1D3557",
+    imageUrl: "https://images.unsplash.com/photo-1572802419224-296b0aeee0d9?auto=format&fit=crop&w=240&q=85",
+  },
+];
+
+export const AD_PRICING = {
+  hero_carousel: 90,
+  mid_banner: 60,
+  thin_strip: 35,
+  sponsored_listing: 45,
+} as const;
+
+export const AD_DURATION_MULTIPLIERS = {
+  "24h": 1,
+  "48h": 1.8,
+  "72h": 2.5,
+  "7d": 5,
+} as const;
+
+export const AD_DURATION_HOURS = {
+  "24h": 24,
+  "48h": 48,
+  "72h": 72,
+  "7d": 168,
+} as const;
+
+export function adCampaignPrice(placement: AdPlacement, duration: keyof typeof AD_DURATION_MULTIPLIERS) {
+  return Math.round(AD_PRICING[placement] * AD_DURATION_MULTIPLIERS[duration] / 5) * 5;
+}
