@@ -2199,3 +2199,33 @@ html,body{background:#fff}
 .cm-order-skeleton-lines .is-line:nth-last-child(1){width:80%}
 .cm-order-skeleton-receipt .is-total{width:100%;height:20px;margin-top:4px;padding-top:12px;border-top:1px solid var(--fm-line);border-radius:0}
 @media(prefers-reduced-motion:reduce){.cm-skeleton-bone{animation:none}}
+
+/* ===== Customer cart: very light grey cards, circle icons, promo redesign ===== */
+.cm-cart-page{--cm-card:#f3f3f2;--cm-card-hover:#ebebea}
+
+/* cards -> very light grey */
+.cm-cart-page .cm-cart-fulfilment,
+.cm-cart-page .cm-cart-summary,
+.cm-cart-page .cm-continue-shopping,
+.cm-cart-page .cm-cart-loading-summary{background:var(--cm-card)}
+.cm-cart-page .cm-quantity{background:var(--cm-card)}
+.cm-cart-page .cm-cart-thumb{background:var(--cm-card)}
+.cm-cart-page .cm-continue-shopping:hover{background:var(--cm-card-hover)}
+.cm-cart-page .cm-cart-summary-rule{background:#dddddb}
+
+/* Add more local food: white circle + icon on the left, grey arrow on the far right */
+.cm-cart-page .cm-continue-shopping{display:flex;align-items:center;gap:14px;min-height:60px;padding:12px 18px;border:0;border-radius:18px}
+.cm-cart-page .cm-cart-circle-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:#fff;color:var(--fm-ink);font-size:0}
+.cm-cart-page .cm-cart-circle-icon svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.cm-cart-page .cm-continue-shopping .cm-continue-label{flex:1;font-size:15.5px;font-weight:600;line-height:1.2}
+.cm-cart-page .cm-continue-chevron{width:18px;height:18px;flex:none;margin-left:auto;fill:none;stroke:#9a9a96;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+/* Promo card: white, bordered, grey icon circle, input + Apply button */
+.cm-cart-page .cm-cart-promo{display:flex;align-items:center;gap:14px;margin-top:12px;padding:6px 6px 6px 14px;border:1.5px solid var(--fm-line);border-radius:18px;background:#fff;transition:border-color .15s}
+.cm-cart-page .cm-cart-promo:focus-within{border-color:var(--fm-green)}
+.cm-cart-page .cm-cart-promo .cm-cart-info-icon{width:36px;height:36px;background:var(--cm-card)}
+.cm-cart-page .cm-cart-promo input{flex:1;min-width:0;height:44px;padding:0;border:0;outline:0;background:transparent;color:var(--fm-ink);font:600 16px var(--fm-body)}
+.cm-cart-page .cm-cart-promo input::placeholder{color:var(--fm-ink);font-weight:500}
+.cm-cart-page .cm-cart-promo input:not(:placeholder-shown){text-transform:uppercase}
+.cm-cart-page .cm-cart-promo button{flex:none;height:44px;padding:0 20px;border:0;border-radius:14px;background:var(--cm-card);color:var(--fm-ink);font:700 15px var(--fm-body);transition:background .15s}
+.cm-cart-page .cm-cart-promo button:hover{background:var(--cm-card-hover)}

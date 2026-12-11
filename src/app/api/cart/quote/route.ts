@@ -5,7 +5,8 @@ import { demoVendorsEnabled } from "@/lib/env";
 import { deliveryFees, type Band } from "@/lib/fees";
 import { haversineM } from "@/lib/geo";
 import { drivingDistances } from "@/lib/routing";
-import { priceLines, type Promo } from "@/lib/pricing";
+import { applyDiscountCode, priceLines, type Promo } from "@/lib/pricing";
+import { getDiscountCodePromotions } from "@/lib/discount-codes";
 import { normalizePhone } from "@/lib/phone";
 import { getSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -24,6 +25,7 @@ const Input = z.object({
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
   phone: z.string().min(5).max(30).optional(),
+  promoCode: z.string().trim().min(1).max(30).optional(),
 });
 export async function POST(request: Request) {
   try {
@@ -34,7 +36,7 @@ export async function POST(request: Request) {
     const ids = [...new Set(input.lines.map((line) => line.productId))];
     const lineKeys = input.lines.map((line) => cartLineKey(line.productId, line.optionIds));
     if (new Set(lineKeys).size !== lineKeys.length) throw new HttpError(400, "Remove duplicate cart items.");
-    const { data: products, error } = await admin.from("products").select("id,vendor_id,name,price_cents,is_available,track_stock,stock_count,available_for_delivery,available_for_collection,deleted_at").in("id", ids);
+    const { data: products, error } = await admin.from("products").select("id,vendor_id,name,menu_category,price_cents,is_available,track_stock,stock_count,available_for_delivery,available_for_collection,deleted_at").in("id", ids);
     if (error) throw error;
     if (!products || products.length !== ids.length || products.some((product) => product.deleted_at || !product.is_available)) throw new HttpError(409, "An item is unavailable.", "unavailable");
     const qty = new Map<string, number>();
@@ -113,11 +115,24 @@ export async function POST(request: Request) {
     }
     const { data: promoRows, error: promoError } = await admin.from("promotions")
       .select("id,type,percent_off,amount_off_cents,bundle_price_cents,promotion_items(product_id,quantity)")
-      .in("vendor_id", vendorIds).eq("is_active", true).lte("starts_at", new Date().toISOString())
+      .in("vendor_id", vendorIds).is("discount_campaign_id", null).eq("is_active", true).lte("starts_at", new Date().toISOString())
       .or(`ends_at.is.null,ends_at.gt.${new Date().toISOString()}`);
     if (promoError) throw promoError;
     const promos = ((promoRows ?? []) as unknown as (Promo & { promotion_items: Promo["items"] })[]).map((promo) => ({ ...promo, items: promo.promotion_items }));
-    const priced = priceLines(selectedLines.map((line) => ({ productId: line.productId, qty: line.qty, unitPrice: line.unitPrice })), promos);
+    const priceInputs = selectedLines.map((line) => ({ productId: line.productId, qty: line.qty, unitPrice: line.unitPrice }));
+    const autoPriced = priceLines(priceInputs, promos);
+    const codePromos = input.promoCode
+      ? await getDiscountCodePromotions(input.promoCode, vendorIds, products.map((product) => ({
+        id: product.id,
+        vendor_id: product.vendor_id,
+        menu_category: product.menu_category,
+      })))
+      : [];
+    if (input.promoCode && !codePromos.length) throw new HttpError(400, "That discount code is invalid, expired, or not for this shop.", "invalid_discount_code");
+    const priced = input.promoCode ? applyDiscountCode(autoPriced, codePromos) : autoPriced;
+    if (input.promoCode && priced.every((line, index) => line.discount === autoPriced[index].discount)) {
+      throw new HttpError(400, "That discount code does not apply to available items in your cart.", "discount_code_not_applicable");
+    }
     const minimumOrderViolations = getMinimumOrderViolations(
       selectedLines.map((line) => ({
         vendorId: productById.get(line.productId)!.vendor_id,
@@ -163,6 +178,7 @@ export async function POST(request: Request) {
       totalCents: subtotalCents - discountCents + deliveryFeeCents + serviceFeeCents,
       minimumOrderViolations,
       cashAllowed,
+      discountCode: input.promoCode ? input.promoCode.trim().toUpperCase() : null,
     });
   } catch (error) { return toResponse(error); }
 }

@@ -7,6 +7,7 @@ export type Promo = {
   items: { product_id: string; quantity: number }[];
 };
 export type PricedLine = { productId: string; qty: number; unitPrice: number; discount: number; promotionId: string | null };
+export type DiscountCodePromo = Promo & { discountCode: string };
 
 type LineInput = { productId: string; qty: number; unitPrice: number };
 
@@ -31,6 +32,7 @@ export function priceLines(lines: LineInput[], promos: Promo[]): PricedLine[] {
           available[lineIndex] -= quantity;
           needed -= quantity;
         }
+
         if (needed > 0) break;
       }
       if (units.reduce((sum, unit) => sum + unit.quantity, 0) < promo.items.reduce((sum, item) => sum + item.quantity, 0)) continue;
@@ -76,4 +78,33 @@ export function priceLines(lines: LineInput[], promos: Promo[]): PricedLine[] {
     discount: Math.min(discounts[index], Math.max(0, (line.unitPrice - 1) * line.qty)),
     promotionId: promotionIds[index],
   }));
+}
+
+export function applyDiscountCode(lines: PricedLine[], promo: DiscountCodePromo[]): PricedLine[] {
+  const promoByProduct = new Map<string, DiscountCodePromo>();
+  for (const discount of promo) {
+    for (const item of discount.items) {
+      const current = promoByProduct.get(item.product_id);
+      const currentSaving = current?.type === "percent"
+        ? current.percent_off ?? 0
+        : current?.amount_off_cents ?? 0;
+      const saving = discount.type === "percent" ? discount.percent_off ?? 0 : discount.amount_off_cents ?? 0;
+      if (!current || saving > currentSaving) promoByProduct.set(item.product_id, discount);
+    }
+  }
+
+  return lines.map((line) => {
+    if (line.discount > 0) return line;
+    const discount = promoByProduct.get(line.productId);
+    if (!discount) return line;
+    const perUnit = discount.type === "percent"
+      ? Math.round(line.unitPrice * (discount.percent_off ?? 0) / 100)
+      : Math.min(discount.amount_off_cents ?? 0, line.unitPrice - 1);
+    if (perUnit <= 0) return line;
+    return {
+      ...line,
+      discount: Math.min(perUnit * line.qty, Math.max(0, (line.unitPrice - 1) * line.qty)),
+      promotionId: discount.id,
+    };
+  });
 }

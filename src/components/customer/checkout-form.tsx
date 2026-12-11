@@ -23,6 +23,7 @@ export function CheckoutForm() {
   const [email, setEmail] = useState("");
   const [landmark, setLandmark] = useState("");
   const [note, setNote] = useState("");
+  const [discountCode, setDiscountCode] = useState("");
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState("");
   const [quoteError, setQuoteError] = useState("");
@@ -34,6 +35,10 @@ export function CheckoutForm() {
   const [accountError, setAccountError] = useState("");
   const paymentOptions: ("card" | "eft" | "cash")[] = fulfilment === "collection" ? ["card", "eft", "cash"] : ["card", "eft"];
   const subtotalCents = cart.lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0);
+
+  useEffect(() => {
+    try { setDiscountCode(localStorage.getItem("freshamade-discount-code") ?? ""); } catch { setDiscountCode(""); }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -125,6 +130,7 @@ export function CheckoutForm() {
         body: JSON.stringify({
           lines: cart.lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })),
           fulfilment,
+          ...(discountCode ? { promoCode: discountCode } : {}),
           ...(location ? { lat: location.lat, lng: location.lng } : {}),
           ...(fulfilment === "collection" && contactPhone.trim() ? { phone: contactPhone } : {}),
         }),
@@ -153,7 +159,7 @@ export function CheckoutForm() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [cart.lines, contactPhone, fulfilment, fulfilmentOptions, fulfilmentOptionsError, location, subtotalCents]);
+  }, [cart.lines, contactPhone, discountCode, fulfilment, fulfilmentOptions, fulfilmentOptionsError, location, subtotalCents]);
 
   useEffect(() => {
     if (fulfilment !== "collection" || !contactPhone.trim() || !cart.lines.length) {
@@ -218,6 +224,7 @@ export function CheckoutForm() {
         body: JSON.stringify({
           lines: cart.lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })),
           fulfilment, paymentMethod, contactName, contactPhone, ...(paymentMethod !== "cash" && email ? { email } : {}), landmark, note, consent, ...coords,
+          ...(discountCode ? { promoCode: discountCode } : {}),
           ref: typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("ref") : null,
         }),
       });
@@ -228,6 +235,7 @@ export function CheckoutForm() {
         return;
       }
       cart.clear();
+      try { localStorage.removeItem("freshamade-discount-code"); } catch { /* The placed order is complete even if local storage is unavailable. */ }
       if (body.orderIds?.[0]) router.push(`/orders/${body.orderIds[0]}`);
       else if (body.groupId) router.push(`/orders?paid=${body.groupId}`);
     } catch (reason) {

@@ -17,6 +17,7 @@ export async function getActiveVendorPromotions(vendorIds: string[]): Promise<Ac
   const { data, error } = await supabaseAdmin().from("promotions")
     .select("id,vendor_id,name,type,percent_off,amount_off_cents,promotion_items(product_id)")
     .in("vendor_id", vendorIds)
+    .is("discount_campaign_id", null)
     .eq("is_active", true)
     .lte("starts_at", now)
     .or(`ends_at.is.null,ends_at.gt.${now}`)

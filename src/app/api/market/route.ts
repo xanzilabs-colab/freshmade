@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { marketBrowseCategories } from "@/lib/market-categories";
 import { getActiveVendorPromotions } from "@/lib/vendor-promotions";
+import { getActiveDiscountCodePromotions } from "@/lib/discount-codes";
 import { oneRelation } from "@/lib/supabase/relations";
 import { vendorOrderLoad } from "@/lib/vendor-order-load";
 
@@ -71,18 +72,30 @@ export async function GET() {
     }
   }
   let promotions;
+  let discountCodes;
   try {
-    promotions = await getActiveVendorPromotions(visibleRows.map((vendor) => vendor.id));
+    [promotions, discountCodes] = await Promise.all([
+      getActiveVendorPromotions(visibleRows.map((vendor) => vendor.id)),
+      getActiveDiscountCodePromotions(visibleRows.map((vendor) => vendor.id)),
+    ]);
   } catch (error) {
     console.error("Could not load active marketplace promotions.", error);
     return Response.json({ error: "Could not load local offers." }, { status: 500 });
   }
   const promotionByProduct = new Map<string, string>();
   const promotionByVendor = new Map<string, (typeof promotions)[number]>();
+  const discountByProduct = new Map<string, string>();
+  const discountByVendor = new Map<string, string>();
   for (const promotion of promotions) {
     if (!promotionByVendor.has(promotion.vendorId)) promotionByVendor.set(promotion.vendorId, promotion);
     for (const productId of promotion.productIds) {
       if (!promotionByProduct.has(productId)) promotionByProduct.set(productId, promotion.name);
+    }
+  }
+  for (const discount of discountCodes) {
+    if (!discountByVendor.has(discount.vendorId)) discountByVendor.set(discount.vendorId, discount.label);
+    for (const productId of discount.productIds) {
+      if (!discountByProduct.has(productId)) discountByProduct.set(productId, discount.label);
     }
   }
   const vendors = visibleRows.map((vendor) => {
@@ -97,7 +110,7 @@ export async function GET() {
         const category = oneRelation(vendor.categories);
         return category ? { ...category, parent_id: categories?.find((row) => row.id === vendor.category_id)?.parent_id ?? null } : null;
       })(),
-      promotionLabel: promotion?.name ?? null,
+      promotionLabel: discountByVendor.get(vendor.id) ?? promotion?.name ?? null,
       high_volume: orderLoadByVendor.get(vendor.id)?.highVolume ?? false,
       capacity_reached: orderLoadByVendor.get(vendor.id)?.capacityReached ?? false,
       products: ((vendor.products as { id: string; name: string; description: string | null; menu_category: string | null; price_cents: number; is_available: boolean; deleted_at: string | null; product_images?: { path: string; sort_order: number }[] }[] | null) ?? []).filter((product) => !product.deleted_at).map((product) => ({
@@ -109,7 +122,7 @@ export async function GET() {
         is_available: product.is_available,
         order_count: popularity.get(product.id) ?? 0,
         image: catalogImageUrl(product.product_images?.sort((a, b) => a.sort_order - b.sort_order)[0]?.path ?? null, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl),
-        promotionLabel: promotionByProduct.get(product.id) ?? null,
+        promotionLabel: discountByProduct.get(product.id) ?? promotionByProduct.get(product.id) ?? null,
       })),
     };
   });

@@ -25,6 +25,9 @@ export function CartPage() {
   const [quoteError, setQuoteError] = useState("");
   const [quoting, setQuoting] = useState(false);
   const [locationRevision, setLocationRevision] = useState(0);
+  const [promoInput, setPromoInput] = useState("");
+  const [promoCode, setPromoCode] = useState("");
+  const [promoMessage, setPromoMessage] = useState("");
   const subtotal = lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0);
 
   useEffect(() => {
@@ -34,12 +37,21 @@ export function CartPage() {
   }, []);
 
   useEffect(() => {
+    try {
+      const savedCode = localStorage.getItem("freshamade-discount-code") ?? "";
+      setPromoInput(savedCode);
+      setPromoCode(savedCode);
+    } catch { /* Discount code entry remains available if browser storage is disabled. */ }
+  }, []);
+
+  useEffect(() => {
     let active = true;
     if (!lines.length) {
       setQuote(null);
       setShopDetails([]);
       setQuoteError("");
       setQuoting(false);
+      setPromoMessage("");
       return () => { active = false; };
     }
     setQuoting(true);
@@ -51,18 +63,20 @@ export function CartPage() {
         const response = await fetch("/api/cart/quote", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ lines: lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })), fulfilment, ...(lat === undefined ? {} : { lat, lng }) }),
-        });
-        const result = await response.json() as Quote & { minimumOrderViolations?: MinimumOrderViolation[]; error?: string };
+  body: JSON.stringify({ lines: lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })), fulfilment, ...(promoCode ? { promoCode } : {}), ...(lat === undefined ? {} : { lat, lng }) }),
+});
+        const result = await response.json() as Quote & { minimumOrderViolations?: MinimumOrderViolation[]; discountCode?: string | null; error?: string };
         if (!response.ok) throw new Error(result.error ?? "Could not confirm your cart.");
         if (active) {
           setQuote({ ...result, minimumOrderViolations: result.minimumOrderViolations ?? [] });
           setQuoteFulfilment(fulfilment);
+          setPromoMessage(result.discountCode ? `Discount code ${result.discountCode} applied.` : "");
         }
       } catch (reason) {
         if (active) {
           setQuote(null);
           setQuoteError(reason instanceof Error ? reason.message : "Could not confirm your cart.");
+          if (promoCode) setPromoMessage("");
         }
       } finally {
         if (active) setQuoting(false);
@@ -103,13 +117,14 @@ export function CartPage() {
       }
       setQuoting(false);
       setQuoteError("Choose a saved address to confirm your delivery fees.");
+      setPromoMessage("");
     }).catch((reason: unknown) => {
       if (!active) return;
       setQuoting(false);
       setQuoteError(reason instanceof Error ? reason.message : "Could not confirm your cart.");
     });
     return () => { active = false; };
-  }, [lines, locationRevision]);
+  }, [lines, locationRevision, promoCode]);
 
   const vendors = [...new Set(lines.map((line) => line.vendorName))];
   const representativeShop = shopDetails.find((shop) => shop.businessName === vendors[0]) ?? shopDetails[0];
@@ -180,7 +195,11 @@ export function CartPage() {
               </button>
             </div>
           </article>)}
-          <Link className="cm-continue-shopping" href="/order"><span aria-hidden>＋</span> Add more local food</Link>
+<Link className="cm-continue-shopping" href="/order">
+  <span className="cm-cart-circle-icon" aria-hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></span>
+  <span className="cm-continue-label">Add more local food</span>
+  <svg className="cm-continue-chevron" viewBox="0 0 24 24" aria-hidden><path d="M9 5l7 7-7 7" /></svg>
+</Link>
         </div>
         <div className="cm-cart-fulfilment">
           <span className="cm-cart-info-icon" aria-hidden><svg viewBox="0 0 24 24"><path d="M12 21s7-5.3 7-12a7 7 0 0 0-14 0c0 6.7 7 12 7 12Z" /><circle cx="12" cy="9" r="2.5" /></svg></span>
@@ -192,11 +211,37 @@ export function CartPage() {
             {quoteError.toLowerCase().includes("address") && <Link className="cm-cart-address-link" href="/account/addresses">Add or choose an address</Link>}
           </div>
         </div>
-        <div className="cm-cart-offers">
-          <span className="cm-cart-info-icon" aria-hidden><svg viewBox="0 0 24 24"><path d="M20 13 13 20l-9-9V4h7l9 9Z" /><circle cx="8" cy="8" r="1" /></svg></span>
-          <span className="cm-cart-offer-copy"><b>Shop offers</b><small>Eligible promotions are applied automatically.</small></span>
-          {quote && quote.discountCents > 0 && <strong className="cm-cart-offer-saving">−{zar(quote.discountCents)}</strong>}
-        </div>
+       <form className="cm-cart-promo" onSubmit={(event) => {
+  event.preventDefault();
+  const code = promoInput.trim().toUpperCase();
+  try {
+    if (code) localStorage.setItem("freshamade-discount-code", code);
+    else localStorage.removeItem("freshamade-discount-code");
+    setPromoCode(code);
+    setPromoMessage(code ? "Checking discount code…" : "");
+  } catch {
+    setQuoteError("This browser could not save your discount code. Please enable local storage and try again.");
+  }
+}}>
+  <span className="cm-cart-info-icon" aria-hidden><svg viewBox="0 0 24 24"><path d="M20 13 13 20l-9-9V4h7l9 9Z" /><circle cx="8" cy="8" r="1" /></svg></span>
+  <input
+    value={promoInput}
+    onChange={(event) => setPromoInput(event.target.value)}
+    placeholder="Got a discount code?"
+    aria-label="Discount code"
+    autoComplete="off"
+    autoCapitalize="characters"
+  />
+  <button type="submit">{promoCode ? "Update" : "Apply"}</button>
+</form>
+        {promoMessage && <p className="cm-summary-note" role="status">{promoMessage}</p>}
+        {promoCode && <button className="cm-link-button" type="button" onClick={() => {
+          try { localStorage.removeItem("freshamade-discount-code"); } catch { setQuoteError("Could not remove the saved discount code."); return; }
+          setPromoCode("");
+          setPromoInput("");
+          setPromoMessage("");
+          setQuoteError("");
+        }}>Remove discount code {promoCode}</button>}
         <div className="cm-cart-summary">
           <h3>Order summary</h3>
           <div className="cm-summary-row"><span>Products</span><strong>{zar(quote?.subtotalCents ?? subtotal)}</strong></div>

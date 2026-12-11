@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { StorefrontExperience } from "@/components/customer/storefront-experience";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { getActiveVendorPromotions, promotionValueLabel } from "@/lib/vendor-promotions";
+import { getActiveDiscountCodePromotions } from "@/lib/discount-codes";
 import { getReviewStats } from "@/lib/reviews";
 import { vendorOrderLoad } from "@/lib/vendor-order-load";
 import { getSettings } from "@/lib/settings";
@@ -33,11 +34,19 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
   if (openError) throw openError;
   if (activeOrdersError) throw activeOrdersError;
   const orderLoad = vendorOrderLoad(activeOrders?.length ?? 0, vendor.auto_accept_volume_limit, vendor.max_active_orders);
-  const promotions = await getActiveVendorPromotions([vendor.id]);
+  const [promotions, discountCodes] = await Promise.all([
+    getActiveVendorPromotions([vendor.id]),
+    getActiveDiscountCodePromotions([vendor.id]),
+  ]);
   const promotionByProduct = new Map<string, string>();
   for (const promotion of promotions) {
     for (const productId of promotion.productIds) {
       if (!promotionByProduct.has(productId)) promotionByProduct.set(productId, promotion.name);
+    }
+  }
+  for (const discount of discountCodes) {
+    for (const productId of discount.productIds) {
+      promotionByProduct.set(productId, discount.label);
     }
   }
   const visibleProducts = (vendor.products ?? []).filter((product) => !product.deleted_at);
@@ -89,11 +98,18 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
       }}
       products={products}
       reviewStats={reviewStats}
-      promotions={promotions.map((promotion) => ({
+      promotions={[
+        ...promotions.map((promotion) => ({
         id: promotion.id,
         name: promotion.name,
         label: promotionValueLabel(promotion),
-      }))}
+        })),
+        ...discountCodes.map((discount) => ({
+          id: discount.id,
+          name: discount.name,
+          label: `Use ${discount.label} at checkout`,
+        })),
+      ]}
     />
   );
 }

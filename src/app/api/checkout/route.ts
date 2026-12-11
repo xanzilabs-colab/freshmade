@@ -4,7 +4,8 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { deliveryFees, type Band } from "@/lib/fees";
 import { haversineM } from "@/lib/geo";
 import { drivingDistances } from "@/lib/routing";
-import { priceLines, type Promo } from "@/lib/pricing";
+import { applyDiscountCode, priceLines, type Promo } from "@/lib/pricing";
+import { getDiscountCodePromotions } from "@/lib/discount-codes";
 import { normalizePhone } from "@/lib/phone";
 import { getSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -34,6 +35,7 @@ const Body = z.object({
   note: z.string().trim().max(300).optional(),
   consent: z.literal(true),
   ref: z.string().max(100).nullable().optional(),
+  promoCode: z.string().trim().min(1).max(30).optional(),
 });
 
 export const runtime = "nodejs";
@@ -57,7 +59,7 @@ export async function POST(request: Request) {
     const quantities = new Map<string, number>();
     body.lines.forEach((line) => quantities.set(line.productId, (quantities.get(line.productId) ?? 0) + line.qty));
     if ([...quantities.values()].some((quantity) => quantity > 50)) throw new HttpError(400, "You can order up to 50 of each item.");
-    const { data: products, error: productError } = await admin.from("products").select("id,vendor_id,price_cents,is_available,available_for_delivery,available_for_collection,deleted_at").in("id", ids);
+    const { data: products, error: productError } = await admin.from("products").select("id,vendor_id,menu_category,price_cents,is_available,available_for_delivery,available_for_collection,deleted_at").in("id", ids);
     if (productError) throw productError;
     if (!products || products.length !== ids.length || products.some((product) => product.deleted_at || !product.is_available)) {
       throw new HttpError(409, "An item is no longer available.", "unavailable");
@@ -153,15 +155,30 @@ export async function POST(request: Request) {
     const { data: promos, error: promoError } = await admin.from("promotions")
       .select("id,type,percent_off,amount_off_cents,bundle_price_cents,promotion_items(product_id,quantity)")
       .in("vendor_id", vendorIds)
+      .is("discount_campaign_id", null)
       .eq("is_active", true)
-      .lte("starts_at", new Date().toISOString());
+      .lte("starts_at", new Date().toISOString())
+      .or(`ends_at.is.null,ends_at.gt.${new Date().toISOString()}`);
     if (promoError) throw promoError;
-    const priceList = priceLines(selectedLines.map((line) => ({
+    const priceInputs = selectedLines.map((line) => ({
       productId: line.productId,
       qty: line.qty,
       unitPrice: line.unitPrice,
-    })), ((promos ?? []) as unknown as (Promo & { promotion_items: Promo["items"] })[])
+    }));
+    const autoPriced = priceLines(priceInputs, ((promos ?? []) as unknown as (Promo & { promotion_items: Promo["items"] })[])
       .map((promo) => ({ ...promo, items: promo.promotion_items })));
+    const codePromos = body.promoCode
+      ? await getDiscountCodePromotions(body.promoCode, vendorIds, products.map((product) => ({
+        id: product.id,
+        vendor_id: product.vendor_id,
+        menu_category: product.menu_category,
+      })))
+      : [];
+    if (body.promoCode && !codePromos.length) throw new HttpError(400, "That discount code is invalid, expired, or not for this shop.", "invalid_discount_code");
+    const priceList = body.promoCode ? applyDiscountCode(autoPriced, codePromos) : autoPriced;
+    if (body.promoCode && priceList.every((line, index) => line.discount === autoPriced[index].discount)) {
+      throw new HttpError(400, "That discount code does not apply to available items in your cart.", "discount_code_not_applicable");
+    }
     const minimumOrderViolations = getMinimumOrderViolations(
       selectedLines.map((line) => ({
         vendorId: productById.get(line.productId)!.vendor_id,
