@@ -95,7 +95,7 @@ function CategoryRail({
     {items.map((item, index) => {
       const active = selected.includes(item.name);
       return compact
-        ? <button key={item.slug} type="button" className={`cm-category-pill ${active ? "is-active" : ""}`} aria-pressed={active} onClick={() => onSelect(item.name)}>
+        ? <button key={item.slug} type="button" className={`cm-category-pill ${active ? "is-active" : ""}`} style={{ backgroundColor: CATEGORY_PUDDLE_COLORS[index % CATEGORY_PUDDLE_COLORS.length] }} aria-pressed={active} onClick={() => onSelect(item.name)}>
           <MarketCategoryIllustration name={item.name} />{item.name}
         </button>
         : <button key={item.slug} type="button" className={`cm-category-card ${active ? "is-active" : ""}`} aria-pressed={active} onClick={() => onSelect(item.name)}>
