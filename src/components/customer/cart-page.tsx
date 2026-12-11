@@ -11,11 +11,13 @@ import { optionSummary } from "@/lib/product-options";
 
 type Quote = { subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number };
 type CartFulfilment = "delivery" | "collection";
+type ShopDetail = { id: string; businessName: string; prepMinutes: number };
 
 export function CartPage() {
   const { lines, setQty, remove, openOptions } = useCart();
   const router = useRouter();
   const [quote, setQuote] = useState<Quote | null>(null);
+  const [shopDetails, setShopDetails] = useState<ShopDetail[]>([]);
   const [quoteFulfilment, setQuoteFulfilment] = useState<CartFulfilment>("delivery");
   const [quoteError, setQuoteError] = useState("");
   const [quoting, setQuoting] = useState(false);
@@ -32,12 +34,14 @@ export function CartPage() {
     let active = true;
     if (!lines.length) {
       setQuote(null);
+      setShopDetails([]);
       setQuoteError("");
       setQuoting(false);
       return () => { active = false; };
     }
     setQuoting(true);
     setQuote(null);
+    setShopDetails([]);
     setQuoteError("");
     const requestQuote = async (fulfilment: CartFulfilment, lat?: number, lng?: number) => {
       try {
@@ -66,10 +70,18 @@ export function CartPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ productIds: [...new Set(lines.map((line) => line.productId))] }),
     }).then(async (response) => {
-      const options = await response.json() as { supportsDelivery?: boolean; supportsCollection?: boolean; error?: string };
+      const options = await response.json() as {
+        supportsDelivery?: boolean;
+        supportsCollection?: boolean;
+        shopDetails?: ShopDetail[];
+        error?: string;
+      };
       if (!response.ok) throw new Error(options.error ?? "Could not check item fulfilment options.");
       const fulfilment = options.supportsDelivery ? "delivery" : options.supportsCollection ? "collection" : null;
       if (!fulfilment) throw new Error("No item in your cart supports delivery or collection. Update your cart to continue.");
+      if (!active) return;
+      setShopDetails(options.shopDetails ?? []);
+      setQuoteFulfilment(fulfilment);
       if (fulfilment === "collection") {
         void requestQuote("collection");
         return;
@@ -97,6 +109,17 @@ export function CartPage() {
   }, [lines, locationRevision]);
 
   const vendors = [...new Set(lines.map((line) => line.vendorName))];
+  const prepMinutes = shopDetails.length ? Math.max(...shopDetails.map((shop) => shop.prepMinutes)) : null;
+  const prepLabel = prepMinutes === null
+    ? "At checkout"
+    : prepMinutes === 0
+      ? "Ready now"
+      : vendors.length > 1 ? `Up to ${prepMinutes} min` : `${prepMinutes} min`;
+  const deliveryLabel = quote
+    ? quoteFulfilment === "collection"
+      ? "Collection"
+      : quote.deliveryFeeCents ? zar(quote.deliveryFeeCents) : "Free"
+    : quoteError.toLowerCase().includes("address") ? "Add address" : quoting ? "Checking…" : "At checkout";
   return <div className="customer-app cm-cart-page">
     <CustomerHeader />
     <main className="cm-page">
@@ -108,9 +131,22 @@ export function CartPage() {
         <Link className="cm-button" href="/order">Browse local food</Link>
       </section> : <section className="cm-cart-panel" aria-label="Your cart">
         <header className="cm-cart-heading">
-          <div><small>Your order from</small><h2>{vendors.length === 1 ? vendors[0] : `${vendors.length} local shops`}</h2></div>
-          {vendors.length > 1 && <p className="cm-cart-warning">Delivery fees may include an extra stop.</p>}
+          <div className="cm-cart-store">
+            <span className="cm-cart-mark" aria-hidden>{vendors.length === 1 ? vendors[0]?.trim().charAt(0).toUpperCase() || "F" : vendors.length}</span>
+            <span><small>Your order from</small><h2>{vendors.length === 1 ? vendors[0] : `${vendors.length} local shops`}</h2></span>
+          </div>
+          {vendors.length > 1 && <p className="cm-cart-multi-warning">Delivery fees may include an extra stop.</p>}
         </header>
+        <div className="cm-cart-stats">
+          <div>
+            <i aria-hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></i>
+            <b>{prepLabel}</b><small>Shop preparation</small>
+          </div>
+          <div>
+            <i aria-hidden><svg viewBox="0 0 24 24"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7z" /><circle cx="7.5" cy="18" r="1.5" /><circle cx="17.5" cy="18" r="1.5" /></svg></i>
+            <b>{deliveryLabel}</b><small>{quoteFulfilment === "collection" ? "Collection" : "Delivery fee"}</small>
+          </div>
+        </div>
         <div className="cm-cart-items">
           {lines.map((line) => <article key={line.lineKey} className="cm-cart-line">
             <button type="button" className="cm-cart-line-edit" onClick={() => openOptions(line.productId, line.lineKey)} aria-label={`Edit ${line.name} in your cart`}>
@@ -124,34 +160,52 @@ export function CartPage() {
                 <strong className="cm-cart-line-total">{zar(line.qty * line.priceCents)}</strong>
               </span>
             </button>
-            <div className="cm-quantity">
-              <button type="button" disabled={line.qty <= 1} onClick={() => setQty(line.lineKey, line.qty - 1)} aria-label={`Remove one ${line.name}`}>−</button>
-              <span>{line.qty}</span>
-              <button type="button" disabled={line.qty >= 50} onClick={() => setQty(line.lineKey, line.qty + 1)} aria-label={`Add one ${line.name}`}>+</button>
+            <div className="cm-cart-actions">
+              <div className="cm-quantity">
+                <button type="button" disabled={line.qty <= 1} onClick={() => setQty(line.lineKey, line.qty - 1)} aria-label={`Remove one ${line.name}`}>−</button>
+                <span>{line.qty}</span>
+                <button type="button" disabled={line.qty >= 50} onClick={() => setQty(line.lineKey, line.qty + 1)} aria-label={`Add one ${line.name}`}>+</button>
+              </div>
+              <button type="button" className="cm-cart-remove" onClick={() => remove(line.lineKey)} aria-label={`Remove ${line.name} from cart`}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" /></svg>
+              </button>
             </div>
-            <button type="button" className="cm-cart-remove" onClick={() => remove(line.lineKey)} aria-label={`Remove ${line.name} from cart`}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" /></svg>
-            </button>
           </article>)}
           <Link className="cm-continue-shopping" href="/order"><span aria-hidden>＋</span> Add more local food</Link>
         </div>
-        <div className="cm-cart-offers"><strong>Promotions</strong><span>Eligible shop offers are applied automatically.</span></div>
+        <div className="cm-cart-fulfilment">
+          <span className="cm-cart-info-icon" aria-hidden><svg viewBox="0 0 24 24"><path d="M12 21s7-5.3 7-12a7 7 0 0 0-14 0c0 6.7 7 12 7 12Z" /><circle cx="12" cy="9" r="2.5" /></svg></span>
+          <div>
+            <b>{quoteFulfilment === "collection" ? "Collection details" : "Delivery address"}</b>
+            <p>{quoteFulfilment === "collection"
+              ? "Collection information is confirmed with the shop at checkout."
+              : "Delivery fees are calculated from your saved address and the shops in this order."}</p>
+            {quoteError.toLowerCase().includes("address") && <Link className="cm-cart-address-link" href="/account/addresses">Add or choose an address</Link>}
+          </div>
+        </div>
+        <div className="cm-cart-offers">
+          <span className="cm-cart-info-icon" aria-hidden><svg viewBox="0 0 24 24"><path d="M20 13 13 20l-9-9V4h7l9 9Z" /><circle cx="8" cy="8" r="1" /></svg></span>
+          <span className="cm-cart-offer-copy"><b>Shop offers</b><small>Eligible promotions are applied automatically.</small></span>
+          {quote && quote.discountCents > 0 && <strong className="cm-cart-offer-saving">−{zar(quote.discountCents)}</strong>}
+        </div>
         <div className="cm-cart-summary">
-          <div className="cm-summary-row"><span>Subtotal</span><strong>{zar(quote?.subtotalCents ?? subtotal)}</strong></div>
-          {quote && <>
-            {quote.discountCents > 0 && <div className="cm-summary-row cm-summary-row--saving"><span>Promotions</span><strong>−{zar(quote.discountCents)}</strong></div>}
-            {quoteFulfilment === "delivery"
-              ? <div className="cm-summary-row"><span>Delivery fee</span><strong>{quote.deliveryFeeCents ? zar(quote.deliveryFeeCents) : "Free"}</strong></div>
-              : <div className="cm-summary-row"><span>Fulfilment</span><strong>Collection / pickup</strong></div>}
-            <div className="cm-summary-row"><span>Service fee</span><strong>{zar(quote.serviceFeeCents)}</strong></div>
-            <div className="cm-summary-row cm-summary-total"><span>Total</span><strong>{zar(quote.totalCents)}</strong></div>
-          </>}
+          <h3>Order summary</h3>
+          <div className="cm-summary-row"><span>Products</span><strong>{zar(quote?.subtotalCents ?? subtotal)}</strong></div>
+          {quote && quote.discountCents > 0 && <div className="cm-summary-row cm-summary-row--saving"><span>Promotions</span><strong>−{zar(quote.discountCents)}</strong></div>}
+          <div className="cm-cart-summary-rule" />
+          <div className="cm-summary-row cm-summary-row--subtotal"><span>Subtotal</span><strong>{zar(quote ? quote.subtotalCents - quote.discountCents : subtotal)}</strong></div>
+          <div className="cm-summary-row"><span>{quoteFulfilment === "collection" ? "Collection" : "Delivery"}</span><strong>{quote ? quoteFulfilment === "collection" || !quote.deliveryFeeCents ? "Free" : zar(quote.deliveryFeeCents) : quoting ? "Checking…" : "—"}</strong></div>
+          <div className="cm-summary-row"><span>Service fee</span><strong>{quote ? zar(quote.serviceFeeCents) : quoting ? "Checking…" : "—"}</strong></div>
+          <div className="cm-cart-summary-rule" />
+          <div className="cm-summary-row cm-summary-total"><span>Total to pay</span><strong>{quote ? zar(quote.totalCents) : "—"}</strong></div>
+          {quote && quote.discountCents > 0 && <div className="cm-cart-saved"><span className="cm-cart-info-icon" aria-hidden><svg viewBox="0 0 24 24"><path d="M20 13 13 20l-9-9V4h7l9 9Z" /><circle cx="8" cy="8" r="1" /></svg></span><span>You&apos;re saving <b>{zar(quote.discountCents)}</b> on this order</span></div>}
           {quoting && <p className="cm-summary-note" role="status">Checking prices, stock and fulfilment options…</p>}
-          {quoteError && <p role="alert" className="cm-cart-warning">{quoteError} {quoteError.includes("address") && <Link className="cm-link-button" href="/account/addresses">Add or choose an address</Link>}</p>}
+          {quoteError && <p role="alert" className="cm-cart-warning">{quoteError}</p>}
           <p className="cm-summary-note">Prices and stock are confirmed again at checkout.</p>
-          <button className="cm-button cm-checkout-button" disabled={quoting || !quote || Boolean(quoteError)} onClick={() => router.push("/checkout")}>Go to checkout <span aria-hidden>→</span></button>
+          <button className="cm-button cm-checkout-button" disabled={quoting || !quote || Boolean(quoteError)} onClick={() => router.push("/checkout")}><span>Go to checkout</span><strong>{quote ? zar(quote.totalCents) : ""}</strong></button>
         </div>
       </section>}
+      <footer className="cm-cart-footer"><span>FreshMade</span><Link href="/privacy">Privacy</Link></footer>
     </main>
   </div>;
 }

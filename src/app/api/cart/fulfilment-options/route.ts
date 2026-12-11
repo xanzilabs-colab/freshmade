@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     const ids = [...new Set(productIds)];
     const admin = supabaseAdmin();
     const { data: products, error: productError } = await admin.from("products")
-      .select("id,vendor_id,is_available,available_for_delivery,available_for_collection,deleted_at").in("id", ids);
+      .select("id,vendor_id,is_available,available_for_delivery,available_for_collection,ready_now,prep_minutes,deleted_at").in("id", ids);
     if (productError) throw productError;
     if (!products || products.length !== ids.length || products.some((product) => !product.is_available || product.deleted_at)) {
       throw new HttpError(409, "An item in your cart is no longer available.", "unavailable");
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
 
     const vendorIds = [...new Set(products.map((product) => product.vendor_id))];
     const { data: vendors, error: vendorError } = await admin.from("vendors")
-      .select("id,accepts_delivery,accepts_collection,orders_paused,auto_accept_volume_limit,max_active_orders").in("id", vendorIds);
+      .select("id,business_name,default_prep_minutes,accepts_delivery,accepts_collection,orders_paused,auto_accept_volume_limit,max_active_orders").in("id", vendorIds);
     if (vendorError) throw vendorError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A shop in your cart is no longer available.", "vendor_closed");
 
@@ -47,6 +47,13 @@ export async function POST(request: Request) {
       }),
       ordersPaused: vendors.some((vendor) => vendor.orders_paused),
       capacityReached: vendors.some((vendor) => vendorOrderLoad(activeCountByVendor.get(vendor.id) ?? 0, vendor.auto_accept_volume_limit, vendor.max_active_orders).capacityReached),
+      shopDetails: vendors.map((vendor) => ({
+        id: vendor.id,
+        businessName: vendor.business_name,
+        prepMinutes: Math.max(...products
+          .filter((product) => product.vendor_id === vendor.id)
+          .map((product) => product.ready_now ? 0 : product.prep_minutes ?? vendor.default_prep_minutes)),
+      })),
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return toResponse(error);
