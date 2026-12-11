@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { readCachedDeliveryLocation, saveCachedDeliveryLocation, type CachedDeliveryLocation } from "@/lib/customer-address-cache";
 import { searchAddressSuggestions, type AddressSuggestion } from "@/lib/address-search";
 
 type Address = {
@@ -34,6 +35,7 @@ export function CustomerAddressPicker() {
   const [open, setOpen] = useState(false);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [selected, setSelected] = useState<SavedPoint | null>(null);
+  const [recoverableLocation, setRecoverableLocation] = useState<CachedDeliveryLocation | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [formOpen, setFormOpen] = useState(false);
@@ -50,12 +52,15 @@ export function CustomerAddressPicker() {
   async function loadAddresses() {
     setLoading(true);
     setError("");
+    setRecoverableLocation(null);
     try {
       await ensureCustomerSession();
       const response = await fetch("/api/account/addresses", { cache: "no-store" });
       const body = await response.json() as { addresses?: Address[]; error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load your saved addresses.");
-      setAddresses(body.addresses ?? []);
+      const saved = body.addresses ?? [];
+      setAddresses(saved);
+      setRecoverableLocation(saved.length === 0 ? readCachedDeliveryLocation() : null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load your saved addresses.");
     } finally {
@@ -124,6 +129,20 @@ export function CustomerAddressPicker() {
     window.dispatchEvent(new CustomEvent("freshmade:location-updated", { detail }));
     setSelected(detail);
     setOpen(false);
+  }
+
+  async function recoverCachedAddress() {
+    if (!recoverableLocation) return;
+    setSaving(true);
+    setError("");
+    try {
+      await saveCachedDeliveryLocation(recoverableLocation);
+      await loadAddresses();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save this address to your account.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   function useCurrentLocation() {
@@ -277,6 +296,10 @@ export function CustomerAddressPicker() {
             const isSelected = selected !== null && Math.abs(selected.lat - address.lat) < 0.00001 && Math.abs(selected.lng - address.lng) < 0.00001;
             return <AddressRow key={address.id} label={address.label} detail={address.landmark ?? ""} selected={isSelected} onClick={() => chooseAddress(address)} />;
           })}
+          {!loading && recoverableLocation && <div className="cm-address-recovery">
+            <p><strong>Last delivery location</strong><small>{recoverableLocation.label} is saved on this browser, not to this account.</small></p>
+            <button className="cm-button cm-button--secondary cm-button--small" type="button" aria-busy={saving} disabled={saving} onClick={() => void recoverCachedAddress()}>{saving ? "Saving..." : "Save to account"}</button>
+          </div>}
           {error && <p className="cm-form-error" role="alert">{error}</p>}
           <button className="cm-address-row cm-address-add" type="button" onClick={openForm}>
             <span className="cm-address-row-icon"><PlusIcon /></span>

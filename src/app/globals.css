@@ -277,7 +277,7 @@ button[aria-busy="true"]{cursor:progress}
 .cm-category-row{width:calc(100% + 32px);margin:14px -16px 0;padding:0 16px}
 .cm-category-dock{position:fixed;top:var(--cm-sticky-top,calc(var(--cm-header-height) + 1px));right:0;left:0;z-index:48;border-bottom:1px solid var(--fm-line);background:rgba(251,250,245,.95);box-shadow:0 8px 18px rgba(30,40,15,.07);-webkit-backdrop-filter:saturate(1.6) blur(12px);backdrop-filter:saturate(1.6) blur(12px);opacity:0;visibility:hidden;transform:translateY(-100%);pointer-events:none;transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .2s,visibility 0s .26s}
 .cm-category-dock.is-visible{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .2s,visibility 0s}
-.cm-category-dock-inner{width:min(100%,1280px);margin:0 auto;padding:10px 16px}
+.cm-category-dock-inner{width:min(100%,1280px);margin:0 auto;padding:6px 16px}
 .cm-categories{display:flex;align-items:center;gap:8px;width:100%;margin:0;padding:6px 0 8px;overflow-x:auto;background:transparent;scroll-padding-left:16px;scrollbar-width:none}
 .cm-category-dock .cm-categories{padding:0}
 .cm-categories::-webkit-scrollbar,.cm-filter-rail::-webkit-scrollbar,.cm-dish-rail::-webkit-scrollbar,.cm-menu-tabs::-webkit-scrollbar{display:none}
@@ -755,6 +755,10 @@ textarea.cm-input{min-height:76px}
 .cm-address-loading{padding:14px 0;color:var(--fm-mute);font-size:13px}
 .cm-address-sheet-footer{flex:none;padding:0 20px calc(18px + env(safe-area-inset-bottom));text-align:center}
 .cm-address-sheet-footer a{color:var(--fm-green-dark);font-size:14px;font-weight:700;text-decoration:underline}
+.cm-address-recovery{display:grid;gap:10px;padding:14px;border:1px solid var(--fm-line);border-radius:14px;background:#fff}
+.cm-address-recovery p{display:grid;gap:3px;margin:0}
+.cm-address-recovery p strong{font-size:14px}
+.cm-address-recovery p small{color:var(--fm-mute);font-size:12px;line-height:1.4}
 .cm-address-quick-form{display:grid;gap:12px;padding-bottom:8px}.cm-address-quick-form .cm-form-field{margin-top:0}
 .cm-address-search-consent,.cm-address-map-confirmation{margin:0;color:var(--fm-mute);font-size:12px}.cm-address-map-confirmation{color:var(--fm-green-dark);font-weight:700}
 .cm-address-suggestions{display:grid;border:1px solid var(--fm-line);border-radius:12px;background:#fff}

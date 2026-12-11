@@ -310,6 +310,7 @@
 
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { readCachedDeliveryLocation, saveCachedDeliveryLocation, type CachedDeliveryLocation } from "@/lib/customer-address-cache";
 import { searchAddressSuggestions, type AddressSuggestion } from "@/lib/address-search";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
 
@@ -324,6 +325,7 @@ type Address = {
 };
 export function CustomerAddresses() {
   const [addresses, setAddresses] = useState<Address[]>([]);
+  const [recoverableLocation, setRecoverableLocation] = useState<CachedDeliveryLocation | null>(null);
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [label, setLabel] = useState("");
@@ -341,6 +343,7 @@ export function CustomerAddresses() {
   async function load() {
     setLoading(true);
     setError("");
+    setRecoverableLocation(null);
     try {
       await ensureCustomerSession();
       const response = await fetch("/api/account/addresses", { cache: "no-store" });
@@ -348,6 +351,7 @@ export function CustomerAddresses() {
       if (!response.ok) throw new Error(result.error ?? "Could not load saved addresses.");
       const saved = result.addresses ?? [];
       setAddresses(saved);
+      setRecoverableLocation(saved.length === 0 ? readCachedDeliveryLocation() : null);
       const preferred = saved.find((address) => address.is_default);
       if (preferred) {
         try {
@@ -378,6 +382,22 @@ export function CustomerAddresses() {
     setPoint(null);
     setSuggestions([]);
     setFormOpen(false);
+  }
+
+  async function recoverCachedAddress() {
+    if (!recoverableLocation) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await saveCachedDeliveryLocation(recoverableLocation);
+      setMessage("Your browser's delivery location is now saved to this account.");
+      await load();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save this address to your account.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function startEditing(address: Address) {
@@ -557,7 +577,13 @@ export function CustomerAddresses() {
         <button className="cm-address-add" type="button" onClick={() => { resetForm(); setFormOpen(true); }}>+ Add address</button>
       </div>
       {loading ? <p className="cm-settings-note">Loading saved addresses...</p> : addresses.length === 0
-        ? <div className="cm-empty-state"><span className="cm-empty-icon" aria-hidden>⌖</span><h2>No saved addresses yet</h2><p>Add your home or work delivery point to make checkout quicker.</p><button className="cm-button" type="button" onClick={() => { resetForm(); setFormOpen(true); }}>Add your first address</button></div>
+        ? recoverableLocation
+          ? <div className="cm-settings-card cm-address-recovery">
+            <p><strong>Last delivery location</strong><small>{recoverableLocation.label} is saved on this browser, not to this account.</small></p>
+            <button className="cm-button cm-button--secondary" type="button" aria-busy={busy} disabled={busy} onClick={() => void recoverCachedAddress()}>{busy ? "Saving..." : "Save to account"}</button>
+            <button className="cm-link-button" type="button" onClick={() => { resetForm(); setFormOpen(true); }}>Add a different address</button>
+          </div>
+          : <div className="cm-empty-state"><span className="cm-empty-icon" aria-hidden>⌖</span><h2>No saved addresses yet</h2><p>Add your home or work delivery point to make checkout quicker.</p><button className="cm-button" type="button" onClick={() => { resetForm(); setFormOpen(true); }}>Add your first address</button></div>
         : addresses.map((address) => <article className="cm-settings-card cm-address-card" key={address.id}>
           <div className="cm-address-card-heading">
             <div><h3>{address.label}</h3>{address.is_default && <span className="cm-status-tag">Default address</span>}</div>
