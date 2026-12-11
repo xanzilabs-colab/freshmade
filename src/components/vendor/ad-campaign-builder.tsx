@@ -110,6 +110,29 @@ export function AdCampaignBuilder() {
 
   useEffect(() => { void load().catch((reason) => setError(reason instanceof Error ? reason.message : "Could not load campaigns.")); }, []);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("adPayment") !== "verify") return;
+    const reference = params.get("reference");
+    if (!reference) return;
+    void (async () => {
+      try {
+        const response = await fetch("/api/vendor/ad-campaigns/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reference }),
+        });
+        const body = await response.json() as { error?: string };
+        if (!response.ok) throw new Error(body.error ?? "Could not verify campaign payment.");
+        window.history.replaceState({}, "", "/vendor/promotions");
+        setMessage("Payment confirmed. Your campaign is waiting for admin review.");
+        await load();
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Could not verify campaign payment.");
+      }
+    })();
+  }, []);
+
   const templates = useMemo(() => AD_TEMPLATES.filter((item) => item.placement === placement), [placement]);
   const price = adCampaignPrice(placement, duration);
   const savings = placement === "hero_carousel"
