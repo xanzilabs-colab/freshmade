@@ -245,9 +245,9 @@ button[aria-busy="true"]{cursor:progress}
 .cm-brand{display:flex;align-items:center;gap:9px;white-space:nowrap;font-size:18px;font-weight:800;color:var(--fm-green-dark)}
 .cm-brand-mark{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:var(--fm-green);color:#fff}
 .cm-brand-mark svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.cm-location{min-width:0;max-width:230px;display:flex;align-items:center;gap:7px;padding:7px 14px 7px 12px;border:0;border-radius:999px;background:var(--fm-soft);font-size:13px;text-align:left}
+.cm-location{min-width:0;max-width:230px;display:flex;align-items:center;gap:7px;padding:7px 16px 7px 14px;border:0;border-radius:999px;background:var(--fm-soft);font-size:13px;text-align:left}
 .cm-location>svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8}
-.cm-location-text{min-width:0;display:grid;line-height:1.1}
+.cm-location-text{min-width:0;display:grid;margin:0 2px;line-height:1.1}
 .cm-location-text small{display:none;color:var(--fm-mute);font-size:10px}
 .cm-location-text strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:700}
 .cm-chevron{font-size:16px;color:var(--fm-mute)}
@@ -880,7 +880,7 @@ textarea.cm-input{min-height:76px}
 .cm-location{min-width:0;overflow:hidden;white-space:nowrap}
 .cm-header-spacer{min-width:0;flex-grow:calc(1 - var(--cm-header-progress))}
 .cm-topbar.is-transform-ready .cm-brand-name{width:calc(var(--cm-brand-name-width) * (1 - var(--cm-header-progress)));max-width:none;opacity:calc(1 - var(--cm-header-progress) * 1.5);transform:translateX(calc(var(--cm-header-progress) * -28px))}
-.cm-topbar.is-transform-ready .cm-location{width:calc(var(--cm-location-width) * (1 - var(--cm-header-progress)));padding-right:calc(14px * (1 - var(--cm-header-progress)));padding-left:calc(12px * (1 - var(--cm-header-progress)));margin-left:calc(var(--cm-header-gap) * var(--cm-header-progress) * -1);opacity:calc(1 - var(--cm-header-progress) * 1.25);transform:scale(calc(1 - var(--cm-header-progress) * .25));transform-origin:left center}
+.cm-topbar.is-transform-ready .cm-location{width:calc(var(--cm-location-width) * (1 - var(--cm-header-progress)));padding-right:calc(16px * (1 - var(--cm-header-progress)));padding-left:calc(14px * (1 - var(--cm-header-progress)));margin-left:calc(var(--cm-header-gap) * var(--cm-header-progress) * -1);opacity:calc(1 - var(--cm-header-progress) * 1.25);transform:scale(calc(1 - var(--cm-header-progress) * .25));transform-origin:left center}
 .cm-topbar.is-transform-ready .cm-location>*{flex-shrink:0}
 .cm-topbar.is-transform-ready .cm-header-spacer{margin-left:calc(var(--cm-header-gap) * var(--cm-header-progress) * -1)}
 .cm-topbar.is-compact .cm-location{pointer-events:none}
@@ -2348,11 +2348,14 @@ html,body{background:#fff}
 .cm-co-savebar i{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:var(--fm-green-dark);color:#fff}
 .cm-co-savebar i svg{width:15px;height:15px}
 .cm-co-summary .cm-consent{margin:16px 0 14px;font-size:13px}
-.cm-co-summary .cm-checkout-button{height:58px;margin-top:0;border-radius:999px;font-size:18px;font-weight:800}
+.cm-co-summary .cm-checkout-button{height:58px;margin-top:0;border-radius:999px;background:var(--fm-orange);color:#fff;font-size:18px;font-weight:800}
+.cm-co-summary .cm-checkout-button:hover:not(:disabled){background:var(--fm-orange-hover)}
+.cm-co-summary .cm-checkout-button:focus-visible{outline:3px solid rgba(235,112,51,.4);outline-offset:3px}
 .cm-co-btn-label{display:inline-flex;align-items:center;gap:8px}
 .cm-co-btn-label svg{width:18px;height:18px}
 .cm-co-btn-label svg[stroke="none"]{width:22px;height:22px}
-.cm-checkout-mobile-bar .cm-button{height:58px;border-radius:999px;font-size:18px;font-weight:800}
+.cm-checkout-mobile-bar .cm-button{height:58px;border-radius:999px;background:var(--fm-orange);color:#fff;font-size:18px;font-weight:800}
+.cm-checkout-mobile-bar .cm-button:hover:not(:disabled){background:var(--fm-orange-hover)}
 .cm-checkout-mobile-bar .cm-button strong{font-size:16px;font-weight:800}
 @media(max-width:639px){
   .cm-co-summary{margin:10px -16px 0;padding:34px 16px 20px;border-radius:50% 50% 0 0/26px 26px 0 0}
