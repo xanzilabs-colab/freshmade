@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { zar } from "@/lib/money";
 import { cachedFetch, clearClientReadCache } from "@/lib/client-read-cache";
@@ -153,9 +152,7 @@ export function PromotionsManager() {
   }
 
   return <section className="vendor-promotions-page">
-    <Link href="/vendor" className="font-bold text-[var(--primary-700)]">{"<"} Vendor home</Link>
-    <p className="vendor-page-kicker">Bring customers back</p>
-    <div className="my-5 flex items-center justify-between gap-3"><h1 className="text-3xl font-black">Promotions and discount codes</h1><button className="btn btn-primary" onClick={() => setOpen((value) => !value)}>+ New</button></div>
+    <div className="vendor-promotions-heading"><div><p className="vendor-page-kicker">Bring customers back</p><h2>Promotions &amp; discount codes</h2><p>Create offers for your existing menu.</p></div><button className="vendor-create-button" type="button" onClick={() => setOpen((value) => !value)}><span aria-hidden>{open ? "×" : "+"}</span>{open ? "Close editor" : "Create promotion"}</button></div>
     {error && <p className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}
     {message && <p className="mb-4 rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]" role="status">{message}</p>}
     {createdCode && <aside className="card mb-5 grid gap-3 p-4 sm:grid-cols-[1fr_auto] sm:items-center"><div><p className="text-sm font-bold">Your new discount code</p><code className="mt-1 block text-2xl font-black tracking-wider">{createdCode}</code></div><div className="flex flex-wrap gap-2"><button className="btn btn-secondary" type="button" onClick={() => void copyCode(createdCode)}>Copy code</button><button className="btn btn-primary" type="button" onClick={() => void shareCode(createdCode, createdCodeName || "Shop discount")}>Share</button><button className="btn btn-secondary" type="button" onClick={() => setCreatedCode("")}>Dismiss</button></div></aside>}
