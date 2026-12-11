@@ -3,6 +3,7 @@ import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { transitionOrder } from "@/lib/orders";
+import { catalogImageUrl } from "@/lib/catalog-images";
 
 const Action = z.object({ action: z.literal("cancel") });
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -20,6 +21,19 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       .select("service_fee_cents,contact_phone_e164,public_code,payment_method,payment_status,delivery_landmark,delivery_note,contact_name")
       .eq("id", order.group_id).eq("customer_id", user.id).maybeSingle();
     if (groupError) throw groupError;
+    const productIds = [...new Set(order.order_items.map((item) => item.product_id))];
+    const { data: products, error: productError } = productIds.length
+      ? await admin.from("products")
+        .select("id,product_images(path,sort_order)")
+        .in("id", productIds)
+      : { data: [], error: null };
+    if (productError) throw productError;
+    const itemImageUrls = new Map((products ?? []).map((product) => {
+      const image = [...(product.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0];
+      return [product.id, catalogImageUrl(image?.path ?? null, (path) =>
+        admin.storage.from("product-images").getPublicUrl(path).data.publicUrl,
+      )];
+    }));
     const codeVisible = ["ready", "picked_up", "out_for_delivery", "delivered", "collected"].includes(order.status);
     const [{ data: pin }, { data: location }] = codeVisible ? await Promise.all([
       admin.from("order_pins").select("pin").eq("order_id", id).eq("kind", "customer").maybeSingle(),
@@ -30,6 +44,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     return Response.json({
       order: {
         ...order,
+        order_items: order.order_items.map((item) => ({
+          ...item,
+          image_url: itemImageUrls.get(item.product_id) ?? null,
+        })),
         delivery_landmark: group?.delivery_landmark ?? null,
         delivery_note: group?.delivery_note ?? null,
         contact_name: group?.contact_name ?? null,

@@ -2594,6 +2594,11 @@ body:has(.cm-checkout-app){background:#fff}
 .cm-od .cm-summary-row{color:var(--fm-ink)}
 .cm-od .cm-summary-row--saving,.cm-od .cm-summary-row--saving strong{color:var(--fm-green-dark)}
 .cm-od .cm-summary-total{border-top-color:var(--cm-rule)}
+.cm-od-receipt{background:linear-gradient(135deg,#d9ebb0,#bfdc84);color:#141414}
+.cm-od-receipt h3{color:#141414}
+.cm-od-receipt .cm-summary-row,.cm-od-receipt .cm-summary-row strong{color:#141414}
+.cm-od-receipt .cm-summary-row--saving,.cm-od-receipt .cm-summary-row--saving strong{color:#2f4d1a}
+.cm-od-receipt .cm-summary-total{border-top-color:rgba(20,20,20,.18)}
 .cm-od-kv{display:grid;gap:14px;margin:10px 0 0}
 .cm-od-kv>div{display:grid;gap:2px}
 .cm-od-kv dt{color:var(--fm-mute);font-size:12.5px;font-weight:600}

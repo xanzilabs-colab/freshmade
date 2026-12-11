@@ -14,7 +14,7 @@ import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { customerOrderStep, customerOrderStatusLabel, customerOrderSteps } from "@/lib/customer-order-status";
 import { OrderPinCard, OrderThumb } from "./order-ui";
 
-type OrderLine = { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; line_total_cents: number; options_snapshot: OptionSnapshot[] };
+type OrderLine = { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; line_total_cents: number; options_snapshot: OptionSnapshot[]; image_url?: string | null };
 type Order = {
   id: string;
   number: number;
@@ -212,13 +212,13 @@ export function OrderDetail({ id }: { id: string }) {
       <section className="cm-od">
         <h3>Your items</h3>
         {order.order_items.map((item, index) => <div key={`${item.name_snapshot}-${index}`} className="cm-od-i">
-          <OrderThumb name={item.name_snapshot} />
+          <OrderThumb name={item.name_snapshot} imageUrl={item.image_url} />
           <div><b>{item.quantity} × {item.name_snapshot}</b>{optionSummary(item.options_snapshot ?? []) && <small>{optionSummary(item.options_snapshot ?? [])}</small>}<small>{zar(item.unit_price_cents)} each</small></div>
           <span>{zar(item.line_total_cents)}</span>
         </div>)}
       </section>
 
-      <section className="cm-od">
+      <section className="cm-od cm-od-receipt">
         <h3>Receipt</h3>
         <div className="cm-summary-row"><span>Subtotal</span><strong>{zar(subtotal)}</strong></div>
         {order.discount_cents > 0 && <div className="cm-summary-row cm-summary-row--saving"><span>Promo</span><strong>−{zar(order.discount_cents)}</strong></div>}
