@@ -12,7 +12,12 @@ export const metadata: Metadata = {
   applicationName: "FreshMade",
 };
 
-export const viewport: Viewport = { themeColor: "#fbfaf5" };
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#fbfaf5",
+};
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="en" data-scroll-behavior="smooth"><body><CartProvider>{children}<RouteLoadingIndicator /><CustomerChrome /></CartProvider></body></html>;

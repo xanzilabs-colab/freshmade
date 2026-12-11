@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { zar } from "@/lib/money";
 import { groupByMenuCategory } from "@/lib/menu-categories";
 import { useCart } from "./cart-store";
@@ -34,40 +34,72 @@ export function ProductList({ products, isOpen, highVolume }: { products: MenuPr
   const hasPopular = popularProducts.length > 0;
   const groupCount = groups.length + Number(hasPopular);
   const [active, setActive] = useState(0);
+  const menuTabsRef = useRef<HTMLElement | null>(null);
+  const pendingActiveRef = useRef<number | null>(null);
+  const pendingScrollTimerRef = useRef<number | null>(null);
   const quantity = cart.lines.reduce((sum, line) => sum + line.qty, 0);
   const unavailable = (product: MenuProduct) => !product.is_available || (product.track_stock && (product.stock_count ?? 0) <= 0);
+
+  const finishPendingNavigation = useCallback(() => {
+    const pending = pendingActiveRef.current;
+    pendingActiveRef.current = null;
+    pendingScrollTimerRef.current = null;
+    if (pending !== null) setActive(pending);
+  }, []);
 
   /* Highlight the menu tab for the section currently under the header (same as the HTML design). */
   useEffect(() => {
     let frame = 0;
     const updateActive = () => {
       frame = 0;
+      if (pendingActiveRef.current !== null) {
+        if (pendingScrollTimerRef.current !== null) window.clearTimeout(pendingScrollTimerRef.current);
+        pendingScrollTimerRef.current = window.setTimeout(finishPendingNavigation, 180);
+        return;
+      }
       const scrollPadding = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
       let current = 0;
-      for (let index = 0; index < groupCount; index += 1) {
-        const section = document.getElementById(`menu-section-${index}`);
-        if (!section) continue;
-        const scrollMargin = Number.parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
-        if (section.getBoundingClientRect().top <= scrollPadding + scrollMargin + 1) current = index;
+      const pageBottom = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+      if (pageBottom > window.innerHeight && window.scrollY + window.innerHeight >= pageBottom - 2) {
+        current = groupCount - 1;
+      } else {
+        for (let index = 0; index < groupCount; index += 1) {
+          const section = document.getElementById(`menu-section-${index}`);
+          if (!section) continue;
+          const scrollMargin = Number.parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
+          if (section.getBoundingClientRect().top <= scrollPadding + scrollMargin + 1) current = index;
+        }
       }
       setActive((previous) => previous === current ? previous : current);
     };
     const onScroll = () => {
       if (!frame) frame = window.requestAnimationFrame(updateActive);
     };
+    const cancelPendingNavigation = () => {
+      if (pendingActiveRef.current === null) return;
+      pendingActiveRef.current = null;
+      if (pendingScrollTimerRef.current !== null) window.clearTimeout(pendingScrollTimerRef.current);
+      pendingScrollTimerRef.current = null;
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("wheel", cancelPendingNavigation, { passive: true });
+    window.addEventListener("touchstart", cancelPendingNavigation, { passive: true });
     return () => {
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("wheel", cancelPendingNavigation);
+      window.removeEventListener("touchstart", cancelPendingNavigation);
       if (frame) window.cancelAnimationFrame(frame);
+      if (pendingScrollTimerRef.current !== null) window.clearTimeout(pendingScrollTimerRef.current);
     };
-  }, [groupCount]);
+  }, [finishPendingNavigation, groupCount]);
 
   return <div className="cm-menu">
     {products.length ? <>
-      <nav className="cm-menu-tabs" aria-label="Menu sections">
+      <nav ref={menuTabsRef} className="cm-menu-tabs" aria-label="Menu sections">
         {[...(hasPopular ? [{ category: "Popular" }] : []), ...groups.map((group) => ({ category: group.category }))].map((group, index) => <a
           key={group.category}
+          data-menu-index={index}
           className={index === active ? "is-active" : ""}
           href={`#menu-section-${index}`}
           aria-current={index === active ? "true" : undefined}
@@ -75,7 +107,17 @@ export function ProductList({ products, isOpen, highVolume }: { products: MenuPr
             event.preventDefault();
             const section = document.getElementById(`menu-section-${index}`);
             if (!section) return;
+            if (pendingScrollTimerRef.current !== null) window.clearTimeout(pendingScrollTimerRef.current);
+            pendingActiveRef.current = index;
             setActive(index);
+            const nav = menuTabsRef.current;
+            if (nav) {
+              const navBounds = nav.getBoundingClientRect();
+              const tabBounds = event.currentTarget.getBoundingClientRect();
+              const centeredLeft = nav.scrollLeft + tabBounds.left - navBounds.left - (nav.clientWidth - tabBounds.width) / 2;
+              nav.scrollTo({ left: centeredLeft, behavior: "smooth" });
+            }
+            pendingScrollTimerRef.current = window.setTimeout(finishPendingNavigation, 180);
             section.scrollIntoView({ behavior: "smooth", block: "start" });
             window.history.replaceState(null, "", `#menu-section-${index}`);
           }}
