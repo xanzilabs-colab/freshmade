@@ -2,12 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { zar } from "@/lib/money";
 import { CustomerHeader } from "./customer-header";
 import { PromotionBanners } from "./promotion-banners";
 import { PromotionTag } from "./promotion-tag";
-import { CategoryIcon } from "@/components/category-icon";
+import { CategoryIcon, MarketCategoryIllustration } from "@/components/category-icon";
 import { useCart } from "./cart-store";
 import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
 import { HighVolumeNotice } from "./high-volume-notice";
@@ -46,6 +46,22 @@ type Vendor = {
 type Category = { id: string; slug: string; name: string; parent_id: string | null; categoryIds?: string[] };
 type MarketFilter = "all" | "offers";
 const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 120_000 };
+const CATEGORY_PUDDLES = [
+  "M23 9C34 1 45 11 57 8C72 5 74 20 90 25C101 31 93 43 96 54C101 71 85 69 75 79C65 91 53 78 40 85C25 94 21 78 10 73C-3 66 11 52 5 41C-1 27 14 24 23 9Z",
+  "M31 8C44 11 52 1 66 8C78 15 91 12 93 28C94 39 102 51 91 60C80 68 86 84 68 83C55 81 47 93 33 85C23 77 6 85 6 67C7 56-2 47 8 36C18 28 14 8 31 8Z",
+  "M19 15C31 4 41 13 53 8C69 0 76 17 86 21C101 27 90 41 95 51C103 66 90 78 76 77C63 76 60 91 45 87C33 83 15 90 11 75C8 63-1 55 8 45C15 36 8 24 19 15Z",
+] as const;
+const CATEGORY_PUDDLE_COLORS = ["#ffe3a3", "#ffd0bd", "#f7dcb4", "#cfe8b8", "#c4e4f5", "#f9d1a6", "#ffdcae", "#e9cfc0", "#ffe08a", "#efd9ad", "#fff0b3", "#c9e6e8", "#dcebb5", "#f8cfe0", "#ded5f6"];
+
+function categoryPuddle(index: number, selected: boolean) {
+  const color = CATEGORY_PUDDLE_COLORS[index % CATEGORY_PUDDLE_COLORS.length];
+  const shape = CATEGORY_PUDDLES[index % CATEGORY_PUDDLES.length];
+  const stroke = selected ? ' stroke="#d07a5c" stroke-width="2.2" stroke-linejoin="round"' : "";
+  const dotX = index % 2 ? 95 : 6;
+  const dotY = index % 2 ? 82 : 87;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 108 102" preserveAspectRatio="none"><path d="${shape}" fill="${color}"${stroke}/><circle cx="${dotX}" cy="${dotY}" r="4" fill="${color}"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
 
 function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) {
   const cart = useCart();
@@ -71,55 +87,22 @@ function CategoryRail({
   onSelect,
 }: {
   items: Category[];
-  selected: string;
+  selected: string[];
   compact?: boolean;
   onSelect: (name: string) => void;
 }) {
-  const railRef = useRef<HTMLElement | null>(null);
-  const indicatorRef = useRef<HTMLSpanElement | null>(null);
-  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const activeIndex = items.findIndex((item) => item.name === selected);
-
-  useLayoutEffect(() => {
-    const rail = railRef.current;
-    const indicator = indicatorRef.current;
-    const activeButton = buttonRefs.current[activeIndex];
-    if (!rail || !indicator) return;
-    if (!activeButton) {
-      indicator.style.visibility = "hidden";
-      return;
-    }
-    indicator.style.visibility = "visible";
-
-    const updateIndicator = () => {
-      const target = compact ? activeButton : activeButton.querySelector<HTMLElement>(".cm-category-icon");
-      if (!target) return;
-      const railRect = rail.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
-      indicator.style.left = `${targetRect.left - railRect.left + rail.scrollLeft}px`;
-      indicator.style.top = `${targetRect.top - railRect.top + rail.scrollTop}px`;
-      indicator.style.width = `${targetRect.width}px`;
-      indicator.style.height = `${targetRect.height}px`;
-    };
-
-    updateIndicator();
-    window.addEventListener("resize", updateIndicator);
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateIndicator);
-    observer?.observe(rail);
-    observer?.observe(activeButton);
-    return () => {
-      window.removeEventListener("resize", updateIndicator);
-      observer?.disconnect();
-    };
-  }, [activeIndex, compact, items]);
-
-  return <nav ref={railRef} className={`cm-categories ${compact ? "is-compact" : ""}`} aria-label="Food categories">
-    <span ref={indicatorRef} className={`cm-category-indicator ${compact ? "is-compact" : ""}`} aria-hidden="true" />
-    {items.map((item, index) => (
-      <button ref={(element) => { buttonRefs.current[index] = element; }} key={item.slug} type="button" className={`cm-category ${selected === item.name ? "is-active" : ""}`} aria-pressed={selected === item.name} onClick={() => onSelect(item.name)}>
-        <span className="cm-category-icon"><CategoryIcon name={item.name} /></span><span>{item.name}</span>
-      </button>
-    ))}
+  return <nav className={`cm-categories ${compact ? "is-compact" : ""}`} aria-label="Food categories">
+    {items.map((item, index) => {
+      const active = selected.includes(item.name);
+      return compact
+        ? <button key={item.slug} type="button" className={`cm-category-pill ${active ? "is-active" : ""}`} aria-pressed={active} onClick={() => onSelect(item.name)}>
+          <MarketCategoryIllustration name={item.name} />{item.name}
+        </button>
+        : <button key={item.slug} type="button" className={`cm-category-card ${active ? "is-active" : ""}`} aria-pressed={active} onClick={() => onSelect(item.name)}>
+          <span className="cm-category-puddle" style={{ backgroundImage: categoryPuddle(index, active) }}><MarketCategoryIllustration name={item.name} /></span>
+          <span>{item.name}</span>
+        </button>;
+    })}
   </nav>;
 }
 
@@ -128,7 +111,7 @@ type SearchItem = { product: Product; vendor: Vendor };
 function SearchSheet({
   categories,
   popularItemsAvailable,
-  selectedCategory,
+  selectedCategories,
   onSelectCategory,
   items,
   query,
@@ -138,7 +121,7 @@ function SearchSheet({
 }: {
   categories: Category[];
   popularItemsAvailable: boolean;
-  selectedCategory: string;
+  selectedCategories: string[];
   onSelectCategory: (category: string) => void;
   items: SearchItem[];
   query: string;
@@ -160,7 +143,7 @@ function SearchSheet({
         <h2>Browse</h2>
         <div className="cm-search-category-list" aria-label="Browse food categories">
           {categories.map((item) => (
-            <button key={item.slug} type="button" className={`cm-search-category ${selectedCategory === item.name ? "is-active" : ""}`} aria-pressed={selectedCategory === item.name} onClick={() => onSelectCategory(item.name)}>
+            <button key={item.slug} type="button" className={`cm-search-category ${selectedCategories.includes(item.name) ? "is-active" : ""}`} aria-pressed={selectedCategories.includes(item.name)} onClick={() => onSelectCategory(item.name)}>
               <CategoryIcon name={item.name} className="h-4 w-4" />{item.name}
             </button>
           ))}
@@ -196,7 +179,7 @@ export function MarketHome() {
   const cachedMarket = peekCachedJson<{ vendors?: Vendor[]; categories?: Category[]; popularItemsAvailable?: boolean }>("/api/market", MARKET_CACHE_POLICY);
   const [vendors, setVendors] = useState<Vendor[]>(cachedMarket?.vendors ?? []);
   const [categories, setCategories] = useState<Category[]>(cachedMarket?.categories ?? []);
-  const [category, setCategory] = useState("All");
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [area, setArea] = useState("Lebowakgomo");
   const [filter, setFilter] = useState<MarketFilter>("all");
@@ -210,6 +193,22 @@ export function MarketHome() {
   const categoryDockRef = useRef<HTMLDivElement | null>(null);
   const categoryDockVisibleRef = useRef(false);
   const closeTimer = useRef<number | null>(null);
+  const toggleCategory = useCallback((name: string) => {
+    setSelectedCategories((current) => current.includes(name)
+      ? current.filter((categoryName) => categoryName !== name)
+      : [...current, name]);
+  }, []);
+  const toggleMenuCategory = useCallback((name: string) => {
+    const shouldScrollToResults = window.scrollY > 260;
+    toggleCategory(name);
+    if (shouldScrollToResults) {
+      const results = document.getElementById("market-results");
+      if (results) window.scrollTo({
+        top: results.getBoundingClientRect().top + window.scrollY - 120,
+        behavior: "smooth",
+      });
+    }
+  }, [toggleCategory]);
 
   const openSearch = useCallback(() => {
     if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
@@ -363,33 +362,30 @@ export function MarketHome() {
     };
   }, [reloadCount]);
 
-  const visible = useMemo(() => vendors.filter((vendor) => {
-    const selectedCategory = categories.find((item) => item.name === category);
-    const matchesCategory = category === "All"
-      || vendor.category?.name === category
+  const matchesSelectedCategories = useCallback((vendor: Vendor) => selectedCategories.length === 0 || selectedCategories.some((name) => {
+    const selectedCategory = categories.find((item) => item.name === name);
+    return vendor.category?.name === name
       || Boolean(selectedCategory?.categoryIds?.includes(vendor.category?.id ?? ""))
       || Boolean(selectedCategory && vendor.category?.parent_id === selectedCategory.id);
+  }), [categories, selectedCategories]);
+  const visible = useMemo(() => vendors.filter((vendor) => {
+    const matchesCategory = matchesSelectedCategories(vendor);
     const matchesOffer = filter === "all" || Boolean(vendor.promotionLabel);
     const text = `${vendor.business_name} ${vendor.description ?? ""} ${vendor.products.map((item) => `${item.name} ${item.description ?? ""}`).join(" ")} ${vendor.category?.name ?? ""} ${vendor.promotionLabel ?? ""}`.toLowerCase();
     return matchesCategory && matchesOffer && text.includes(query.trim().toLowerCase());
-  }), [categories, category, filter, query, vendors]);
+  }), [filter, matchesSelectedCategories, query, vendors]);
 
   const browseCategories = categories;
   const categoryItems = browseCategories;
   const searchItems = useMemo(() => vendors.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
     .filter(({ product, vendor }) => {
-      const selectedCategory = categories.find((item) => item.name === category);
-      const matchesCategory = category === "All"
-        || vendor.category?.name === category
-        || Boolean(selectedCategory?.categoryIds?.includes(vendor.category?.id ?? ""))
-        || Boolean(selectedCategory && vendor.category?.parent_id === selectedCategory.id);
       const searchText = `${product.name} ${product.description ?? ""} ${vendor.business_name} ${vendor.description ?? ""} ${vendor.category?.name ?? ""}`.toLowerCase();
-      return matchesCategory
+      return matchesSelectedCategories(vendor)
         && (query.trim() !== "" || !popularItemsAvailable || product.order_count > 0)
         && searchText.includes(query.trim().toLowerCase());
     })
     .sort((a, b) => (b.product.order_count ?? 0) - (a.product.order_count ?? 0) || a.product.name.localeCompare(b.product.name))
-    .slice(0, 40), [categories, category, popularItemsAvailable, query, vendors]);
+    .slice(0, 40), [matchesSelectedCategories, popularItemsAvailable, query, vendors]);
   const dishes = useMemo(() => visible.flatMap((vendor) => vendor.products.slice(0, 3).map((product) => ({ product, vendor }))), [visible]);
   const platters = useMemo(() => visible.flatMap((vendor) => vendor.products
     .filter((product) => (product.menu_category ?? "").trim().toLowerCase() === "platters")
@@ -406,7 +402,7 @@ export function MarketHome() {
     <CustomerHeader locationLabel={area} onOpenSearch={openSearch} />
     <div ref={categoryDockRef} className={`cm-category-dock ${categoryDockVisible ? "is-visible" : ""}`} aria-hidden={!categoryDockVisible}>
       <div className="cm-category-dock-inner">
-        <CategoryRail items={categoryItems} selected={category} compact onSelect={setCategory} />
+        <CategoryRail items={categoryItems} selected={selectedCategories} compact onSelect={toggleCategory} />
       </div>
     </div>
     <main className="cm-page cm-home-page">
@@ -417,13 +413,13 @@ export function MarketHome() {
       </section>
 
       <div ref={categoryRowRef} className="cm-category-row">
-        <CategoryRail items={categoryItems} selected={category} onSelect={setCategory} />
+        <CategoryRail items={categoryItems} selected={selectedCategories} onSelect={toggleMenuCategory} />
       </div>
 
       <PromotionBanners />
 
       <div className="cm-filter-rail" role="group" aria-label="Filter shops">
-        <button type="button" className={filter === "all" ? "is-active" : ""} aria-pressed={filter === "all"} onClick={() => { setFilter("all"); setCategory("All"); }}>All local shops</button>
+        <button type="button" className={filter === "all" ? "is-active" : ""} aria-pressed={filter === "all"} onClick={() => { setFilter("all"); setSelectedCategories([]); }}>All local shops</button>
         <button type="button" className={filter === "offers" ? "is-active" : ""} aria-pressed={filter === "offers"} onClick={() => setFilter("offers")}>Current offers</button>
       </div>
 
@@ -467,15 +463,15 @@ export function MarketHome() {
           <span className="cm-empty-icon"><CategoryIcon name="Hot Plates" className="h-8 w-8" /></span>
           <h2>{query || filter === "offers" ? "No matches just yet" : "Your local food spots are on their way"}</h2>
           <p>{query || filter === "offers" ? "Try another search or browse all local shops." : "Approved, open vendors will appear here when they are available in your area."}</p>
-          {(query || filter === "offers") && <button type="button" className="cm-button cm-button--small" onClick={() => { setQuery(""); setFilter("all"); setCategory("All"); }}>Show all shops</button>}
+          {(query || filter === "offers") && <button type="button" className="cm-button cm-button--small" onClick={() => { setQuery(""); setFilter("all"); setSelectedCategories([]); }}>Show all shops</button>}
         </section>}
       </div>
     </main>
     {searchSheet !== "closed" && <SearchSheet
       categories={browseCategories}
       popularItemsAvailable={popularItemsAvailable}
-      selectedCategory={category}
-      onSelectCategory={setCategory}
+      selectedCategories={selectedCategories}
+      onSelectCategory={toggleCategory}
       items={searchItems}
       query={query}
       onQueryChange={setQuery}
