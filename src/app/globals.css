@@ -247,9 +247,9 @@ button[aria-busy="true"]{cursor:progress}
 .cm-brand-mark svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .cm-location{min-width:0;max-width:230px;display:flex;align-items:center;gap:8px;padding:7px 18px 7px 14px;border:0;border-radius:999px;background:var(--fm-soft);font-size:13px;text-align:left}
 .cm-location>svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8}
-.cm-location-text{min-width:0;display:grid;flex:1;padding-right:4px;line-height:1.1}
+.cm-location-text{min-width:0;display:grid;flex:1;padding-right:10px;line-height:1.1}
 .cm-location-text small{display:none;color:var(--fm-mute);font-size:10px}
-.cm-location-text strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:700}
+.cm-location-text strong{min-width:0;overflow:hidden;padding-right:8px;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:700}
 .cm-chevron{margin-left:auto;padding-left:2px;font-size:16px;color:var(--fm-mute)}
 .cm-desktop-nav{display:none;align-items:center;gap:3px;margin-left:auto}
 .cm-desktop-nav a{padding:10px 14px;border-radius:999px;font-size:14px;font-weight:600}
@@ -799,6 +799,8 @@ textarea.cm-input{min-height:76px}
 /* customer responsive */
 @media(max-width:639px){
   .cm-location>.cm-chevron{display:none}
+  .cm-location-text{padding-right:10px}
+  .cm-location-text strong{padding-right:6px}
   .cm-back-link{gap:0}.cm-back-link>span:last-child{display:none}
 }
 @media(max-width:359px){.cm-location{display:none}}
