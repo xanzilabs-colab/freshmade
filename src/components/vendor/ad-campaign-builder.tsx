@@ -419,7 +419,7 @@ export function AdCampaignBuilder() {
     {error && <p className="ad-wizard-error" role="alert">{error}</p>}
     {message && <p className="ad-wizard-success" role="status">{message}</p>}
     <div className="ad-campaign-balance"><span>Available earnings</span><strong>R{available.toFixed(2)}</strong></div>
-    <div className="ad-campaign-tabs" role="tablist">
+    <div className="ad-campaign-tabs" role="tablist" aria-label="Ads and promotions">
       <button type="button" role="tab" aria-selected={tab === "campaigns"} onClick={() => setTab("campaigns")}>Campaigns</button>
       <button type="button" role="tab" aria-selected={tab === "promotions"} onClick={() => setTab("promotions")}>Discount codes</button>
     </div>
