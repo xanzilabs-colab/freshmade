@@ -437,6 +437,35 @@ button[aria-busy="true"]{cursor:progress}
 .cm-vendor-menu-preview span{flex:1;min-width:0;overflow:hidden;padding:9px 10px;border:1px solid #e8e6de;border-radius:11px;background:#f8f7f2;font-size:11px;font-weight:600;line-height:1.3;text-overflow:ellipsis;white-space:nowrap}
 .cm-vendor-menu-preview b{display:block;margin-top:5px;color:var(--fm-green-dark);font-size:12px;font-weight:800}
 .cm-demo-note{display:inline-block;margin-top:8px;color:var(--fm-faint);font-size:10px;font-weight:600}
+.cm-vendor-rail .cm-vendor-card--featured{flex-basis:300px;min-height:0;border-radius:16px;border-color:var(--fm-line);box-shadow:none}
+.cm-vendor-card--featured>a{display:flex;height:100%;flex-direction:column;color:var(--fm-ink);text-decoration:none}
+.cm-featured-cover{height:168px;flex:none;border-radius:0;font-size:42px}
+.cm-featured-cover>img:not(.cm-featured-logo){object-fit:cover}
+.cm-featured-sample{position:absolute;top:12px;left:12px;z-index:3;height:24px;padding:0 10px;border-radius:999px;background:rgba(255,255,255,.95);color:#191919;font-size:11px;font-weight:700;line-height:24px}
+.cm-featured-heart{position:absolute;top:12px;right:12px;z-index:3;display:grid;width:32px;height:32px;place-items:center;border-radius:50%;background:rgba(255,255,255,.95);color:#191919}
+.cm-featured-eta{position:absolute;bottom:12px;left:12px;z-index:3;display:inline-flex;height:28px;align-items:center;gap:6px;padding:0 12px;border-radius:999px;background:#fff;color:#191919;font-size:12px;font-weight:700}
+.cm-featured-body{display:flex;flex:1;flex-direction:column;padding:16px}
+.cm-featured-heading{display:flex;align-items:center;gap:12px}
+.cm-featured-logo{width:40px!important;height:40px!important;flex:none;border:1px solid #e4e4de;border-radius:50%;object-fit:cover}
+.cm-featured-initials{display:grid;place-items:center;background:#c98e22;color:#fff;font-size:12px;font-weight:800}
+.cm-featured-title{min-width:0;flex:1}
+.cm-featured-title h3{overflow:hidden;margin:0;font-size:17px;font-weight:700;line-height:1.15;text-overflow:ellipsis;white-space:nowrap}
+.cm-featured-title p{overflow:hidden;margin:3px 0 0;color:var(--fm-mute);font-size:12.5px;text-overflow:ellipsis;white-space:nowrap}
+.cm-featured-new{flex:none;color:var(--fm-mute);font-size:12px;font-weight:700}
+.cm-featured-methods{display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--fm-mute);font-size:12.5px}
+.cm-featured-open{display:inline-flex;align-items:center;gap:6px;color:var(--fm-green-dark);font-weight:700}
+.cm-featured-open i{width:6px;height:6px;border-radius:50%;background:var(--fm-green)}
+.cm-featured-open.is-closed{color:var(--fm-mute)}
+.cm-featured-open.is-closed i{background:#a64a34}
+.cm-featured-popular{margin-top:16px;padding-top:16px;border-top:1px solid var(--fm-line)}
+.cm-featured-popular>p{margin:0;color:var(--fm-mute);font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.cm-featured-items{display:flex;gap:10px;margin:10px -16px 0;padding:0 16px 2px;overflow-x:auto;scrollbar-width:none}
+.cm-featured-items::-webkit-scrollbar{display:none}
+.cm-featured-item{display:block;width:92px;flex:none;padding:0;border:0;background:transparent;text-align:left}
+.cm-featured-item-image{position:relative;display:grid;width:92px;height:92px;place-items:center;overflow:hidden;border-radius:12px;background:var(--fm-soft)}
+.cm-featured-item-image img{object-fit:cover}
+.cm-featured-item>b{display:-webkit-box;min-height:32px;margin-top:6px;overflow:hidden;font-size:12px;font-weight:700;line-height:1.25;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.cm-featured-item>strong{display:block;margin-top:2px;color:var(--fm-green-dark);font-size:12px;font-weight:800}
 .cm-empty-state{display:grid;justify-items:center;gap:8px;max-width:480px;margin:25px auto 0;padding:44px 20px;border:1px solid var(--fm-line);border-radius:22px;background:#fff;text-align:center}
 .cm-empty-icon{display:grid;place-items:center;width:68px;height:68px;margin-bottom:4px;border-radius:50%;background:var(--fm-soft);font-size:32px}
 .cm-empty-state h1,.cm-empty-state h2{margin:0;font-size:24px}
