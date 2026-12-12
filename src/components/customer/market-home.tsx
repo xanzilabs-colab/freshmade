@@ -218,7 +218,7 @@ function PopularNearCarousel({
             <div className="cm-market-popular-media">
               <button type="button" className={`cm-market-popular-photo ${product.image ? "" : "is-empty"}`} onClick={() => cart.openOptions(product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1} aria-label={`Choose ${product.name}`}>
                 {product.image
-                  ? <Image src={product.image} alt="" fill sizes="(max-width: 480px) 56vw, 220px" unoptimized loading="lazy" decoding="async" />
+                  ? <Image src={product.image} alt="" fill sizes="(max-width: 480px) 52vw, 190px" unoptimized loading="lazy" decoding="async" />
                   : <CategoryIcon name={vendor.category?.name} className="h-14 w-14" />}
                 <span className="cm-market-popular-area">{vendor.public_area_label ?? "Nearby"}</span>
                 {unavailable && <span className="cm-market-popular-unavailable">{vendor.is_open ? "Currently unavailable" : "Shop closed"}</span>}
