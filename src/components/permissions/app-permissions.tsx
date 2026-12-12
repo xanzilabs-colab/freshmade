@@ -45,7 +45,7 @@ export function LocationPermissionSettings({ app, embedded = false, onGranted }:
     setBusy(true);
     navigator.geolocation.getCurrentPosition(({ coords }) => {
       if (app === "customer") {
-        const detail = { lat: coords.latitude, lng: coords.longitude, label: "Near you" };
+        const detail = { lat: coords.latitude, lng: coords.longitude, label: "Near you", isCurrentLocation: true };
         try {
           localStorage.setItem("freshamade-location", JSON.stringify(detail));
         } catch {
@@ -79,7 +79,7 @@ export function LocationPermissionSettings({ app, embedded = false, onGranted }:
       ? "Allow location to help set up or confirm your shop location."
       : app === "admin"
         ? "Allow location for admin tools that need your device location."
-        : "Allow location to find nearby shops and make delivery addresses easier to set.";
+        : "Allow location to find nearby shops and make delivery addresses easier to set. When you select current location, Photon (Komoot) looks up a readable nearby address.";
   const content = <>
     <h2 className="font-bold">{title}</h2>
     <p className="mt-1 text-sm text-[var(--text-2)]">{description}</p>

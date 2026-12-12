@@ -16,7 +16,7 @@ type Address = {
   is_default: boolean;
 };
 
-type SavedPoint = { lat: number; lng: number; label?: string };
+type SavedPoint = { lat: number; lng: number; label?: string; isCurrentLocation?: boolean };
 type AddressKind = "Home" | "Work" | "School" | "Other";
 
 const kinds: AddressKind[] = ["Home", "Work", "School", "Other"];
@@ -25,7 +25,7 @@ function readSavedPoint(): SavedPoint | null {
   try {
     const value = JSON.parse(localStorage.getItem("freshamade-location") ?? "null") as Partial<SavedPoint> | null;
     if (value && Number.isFinite(value.lat) && Number.isFinite(value.lng)) {
-      return { lat: value.lat as number, lng: value.lng as number, label: value.label };
+      return { lat: value.lat as number, lng: value.lng as number, label: value.label, isCurrentLocation: value.isCurrentLocation };
     }
   } catch { /* No selected address has been saved yet. */ }
   return null;
@@ -154,7 +154,7 @@ export function CustomerAddressPicker() {
     setLocationBusy(true);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
-        const detail = { lat: coords.latitude, lng: coords.longitude, label: "Current location" };
+        const detail = { lat: coords.latitude, lng: coords.longitude, label: "Current location", isCurrentLocation: true };
         try {
           localStorage.setItem("freshamade-location", JSON.stringify(detail));
         } catch {
@@ -232,6 +232,7 @@ export function CustomerAddressPicker() {
     }
   }
 
+  const currentLocationSelected = selected?.isCurrentLocation === true || selected?.label === "Current location" || selected?.label === "Near you";
   if (!open) return null;
   return <div className="cm-address-overlay" onMouseDown={(event) => {
     if (event.target === event.currentTarget) setOpen(false);
@@ -284,14 +285,15 @@ export function CustomerAddressPicker() {
           {error && <p className="cm-form-error" role="alert">{error}</p>}
           <button className="cm-button cm-address-save" type="submit" aria-busy={saving} disabled={saving || !point}>{saving ? "Saving..." : "Save address"}</button>
         </form> : <>
-          <button className={`cm-address-row ${selected?.label === "Current location" ? "is-selected" : ""}`} type="button" aria-busy={locationBusy} disabled={locationBusy} onClick={useCurrentLocation}>
+          <button className={`cm-address-row ${currentLocationSelected ? "is-selected" : ""}`} type="button" aria-busy={locationBusy} disabled={locationBusy} onClick={useCurrentLocation}>
             <span className="cm-address-row-icon"><LocateIcon /></span>
             <span className="cm-address-row-copy">
-              <strong>{selected?.label === "Current location" ? "Current location" : "Use my current location"}</strong>
-              <small>{locationBusy ? "Finding you…" : selected?.label === "Current location" ? "Selected for delivery" : "Find me automatically"}</small>
+              <strong>{currentLocationSelected ? selected?.label || "Current location" : "Use my current location"}</strong>
+              <small>{locationBusy ? "Finding you…" : currentLocationSelected ? "Selected for delivery" : "Find me automatically"}</small>
             </span>
-            {selected?.label === "Current location" && <span className="cm-address-row-check" aria-label="Selected">✓</span>}
+            {currentLocationSelected && <span className="cm-address-row-check" aria-label="Selected">✓</span>}
           </button>
+          <p className="cm-address-search-consent">Your coordinates are looked up with Photon (Komoot) to show a nearby address.</p>
           {loading ? <p className="cm-address-loading">Loading saved addresses…</p> : addresses.map((address) => {
             const isSelected = selected !== null && Math.abs(selected.lat - address.lat) < 0.00001 && Math.abs(selected.lng - address.lng) < 0.00001;
             return <AddressRow key={address.id} label={address.label} detail={address.landmark ?? ""} selected={isSelected} onClick={() => chooseAddress(address)} />;

@@ -63,3 +63,16 @@ export async function searchAddressSuggestions(query: string, signal?: AbortSign
   if (results.length || /\b(lebowakgomo|limpopo|south africa)\b/i.test(cleanedQuery)) return results;
   return fetchPhotonSuggestions(`${cleanedQuery}, Lebowakgomo, Limpopo, South Africa`, signal);
 }
+
+export async function reverseGeocodeLocation(lat: number, lng: number, signal?: AbortSignal): Promise<string | null> {
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+    throw new Error("Cannot look up an address for invalid coordinates.");
+  }
+  const params = new URLSearchParams({ lat: String(lat), lon: String(lng), lang: "en" });
+  const response = await fetch(`https://photon.komoot.io/reverse?${params.toString()}`, {
+    signal,
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) throw new Error("Address lookup is temporarily unavailable.");
+  return normalizeAddressSearchResults(await response.json() as unknown)[0]?.label ?? null;
+}

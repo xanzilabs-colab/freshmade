@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { reverseGeocodeLocation } from "@/lib/address-search";
 
 type Props = {
   locationLabel?: string;
@@ -10,6 +11,12 @@ type Props = {
   compact?: boolean;
   scrolled?: boolean;
 };
+
+type SelectedLocation = { lat?: number; lng?: number; label?: string; isCurrentLocation?: boolean };
+
+function coordinateLocationLabel(lat: number, lng: number) {
+  return `Address unavailable · ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+}
 
 function SearchIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>;
@@ -29,25 +36,65 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
   const [headerMetricsReady, setHeaderMetricsReady] = useState(false);
 
   useEffect(() => {
-    function syncLocation(label?: string) {
-      if (label) {
-        setSelectedLocation(label);
+    let active = true;
+    let lookupId = 0;
+    let lookupController: AbortController | null = null;
+
+    function syncLocation(location?: SelectedLocation) {
+      lookupController?.abort();
+      lookupController = null;
+      const currentLookupId = ++lookupId;
+      let selected = location;
+      if (!selected) {
+        try {
+          selected = JSON.parse(localStorage.getItem("freshamade-location") ?? "null") as SelectedLocation | undefined;
+        } catch {
+          setSelectedLocation(locationLabel || "Add address");
+          return;
+        }
+      }
+
+      const label = selected?.label?.trim();
+      const lat = selected?.lat;
+      const lng = selected?.lng;
+      const needsAddressLookup = label === "Current location" || label === "Near you";
+      if (needsAddressLookup && typeof lat === "number" && Number.isFinite(lat) && typeof lng === "number" && Number.isFinite(lng)) {
+        const controller = new AbortController();
+        lookupController = controller;
+        setSelectedLocation("Finding address…");
+        const saveLabel = (resolvedLabel: string) => {
+          if (!active || currentLookupId !== lookupId) return;
+          const detail = { ...selected, label: resolvedLabel, isCurrentLocation: true };
+          setSelectedLocation(resolvedLabel);
+          try {
+            localStorage.setItem("freshamade-location", JSON.stringify(detail));
+          } catch (reason) {
+            console.error("Could not save the resolved delivery address.", reason);
+          }
+          window.dispatchEvent(new CustomEvent("freshmade:location-updated", { detail }));
+        };
+        void reverseGeocodeLocation(lat, lng, controller.signal).then((address) => {
+          saveLabel(address || `Address not found · ${lat.toFixed(4)}, ${lng.toFixed(4)}`);
+        }).catch(() => {
+          if (!controller.signal.aborted) saveLabel(coordinateLocationLabel(lat, lng));
+        });
         return;
       }
-      try {
-        const saved = JSON.parse(localStorage.getItem("freshamade-location") ?? "null") as { label?: string } | null;
-        setSelectedLocation(saved?.label?.trim() || locationLabel || "Add address");
-      } catch {
-        setSelectedLocation(locationLabel || "Add address");
-      }
+
+      setSelectedLocation(label || locationLabel || "Add address");
     }
+
     const onLocationUpdated = (event: Event) => {
-      const detail = (event as CustomEvent<{ label?: string }>).detail;
-      syncLocation(detail?.label);
+      const detail = (event as CustomEvent<SelectedLocation>).detail;
+      syncLocation(detail);
     };
     syncLocation();
     window.addEventListener("freshmade:location-updated", onLocationUpdated);
-    return () => window.removeEventListener("freshmade:location-updated", onLocationUpdated);
+    return () => {
+      active = false;
+      lookupController?.abort();
+      window.removeEventListener("freshmade:location-updated", onLocationUpdated);
+    };
   }, [locationLabel]);
 
   useEffect(() => {
@@ -101,7 +148,7 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
   return <header ref={headerRef} className={`cm-topbar${compact ? " is-compact" : ""}${scrolled ? " is-scrolled" : ""}${headerMetricsReady ? " is-transform-ready" : ""}`}>
     <div className="cm-header-inner">
       <Link className="cm-brand" href="/order" aria-label="Freshamade home"><span className="cm-brand-mark" aria-hidden><svg viewBox="0 0 24 24"><path d="M5 19C5 10 10 5 20 4c0 10-4 15-13 15z" /><path d="m5 19 7-7" /></svg></span><span className="cm-brand-name">Freshamade</span></Link>
-      <button className="cm-location" type="button" tabIndex={compact ? -1 : undefined} aria-hidden={compact} onClick={() => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"))} aria-label="Change delivery address">
+      <button className="cm-location" type="button" tabIndex={compact ? -1 : undefined} aria-hidden={compact} onClick={() => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"))} aria-label={`Delivery address: ${selectedLocation}. Change delivery address`}>
         <PinIcon /><span className="cm-location-text"><small>Deliver to</small><strong>{selectedLocation}</strong></span><span className="cm-chevron" aria-hidden>⌄</span>
       </button>
       <span className="cm-header-spacer" aria-hidden="true" />
