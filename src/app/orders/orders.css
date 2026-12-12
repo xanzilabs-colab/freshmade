@@ -1617,8 +1617,38 @@
   content: "";
 }
 
+.cm-opage .cm-oa-art {
+  position: absolute;
+  top: -60px;
+  right: -50px;
+  z-index: 0;
+  width: 190px;
+  height: 190px;
+  overflow: hidden;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.cm-opage .cm-oa-art .cm-oth {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+
+.cm-opage .cm-oa-art .cm-oth img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .cm-opage .cm-oa > * {
   position: relative;
+}
+
+.cm-opage .cm-oa > :not(.cm-oa-art) {
+  z-index: 1;
 }
 
 .cm-opage .cm-oa-h {

@@ -194,6 +194,9 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
               const steps = customerOrderSteps(order.fulfilment);
               const collection = order.fulfilment === "collection";
               return <div key={order.id} className="cm-oa" role="link" tabIndex={0} onClick={() => open(order.id)} onKeyDown={keyOpen(order.id)}>
+                {order.order_items[0]?.image_url && <div className="cm-oa-art" aria-hidden="true">
+                  <OrderThumb name={order.order_items[0].name_snapshot} imageUrl={order.order_items[0].image_url} />
+                </div>}
                 <div className="cm-oa-h">
                   <OrderThumb name={order.vendors?.business_name} imageUrl={order.vendor_logo_url} />
                   <div><b>{order.vendors?.business_name ?? "Local shop"}</b><small>Order #{order.number} · {orderDate(order.created_at)}</small></div>
