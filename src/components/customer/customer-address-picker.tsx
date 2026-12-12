@@ -5,8 +5,9 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { readCachedDeliveryLocation, saveCachedDeliveryLocation, type CachedDeliveryLocation } from "@/lib/customer-address-cache";
-import { searchAddresses, type AddressPrediction } from "@/lib/geocoding";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
+import { useGooglePlacesAutocomplete, type GooglePlaceSuggestion } from "@/hooks/useGooglePlacesAutocomplete";
+import { GooglePlacesAttribution } from "@/components/maps/google-places-attribution";
 
 const DeliveryLocationPicker = dynamic(() => import("../DeliveryLocationPicker"), { ssr: false });
 
@@ -46,15 +47,20 @@ export function CustomerAddressPicker() {
   const [kind, setKind] = useState<AddressKind>("Home");
   const [customLabel, setCustomLabel] = useState("");
   const [addressText, setAddressText] = useState("");
+  const [areaAddress, setAreaAddress] = useState("");
+  const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
+  const [locationSource, setLocationSource] = useState<"search" | "gps" | "map_pin">("map_pin");
   const [note, setNote] = useState("");
   const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
-  const [suggestions, setSuggestions] = useState<AddressPrediction[]>([]);
-  const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [locationBusy, setLocationBusy] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
   const { locate } = useAccurateLocation();
+  const placesSearch = useGooglePlacesAutocomplete(
+    formOpen && !point ? addressText : "",
+    point ?? (selected ? { lat: selected.lat, lng: selected.lng } : null),
+  );
 
   async function loadAddresses() {
     setLoading(true);
@@ -101,30 +107,6 @@ export function CustomerAddressPicker() {
     };
   }, [open]);
 
-  /* Live address suggestions while typing (debounced), like the HTML design. */
-  useEffect(() => {
-    if (!formOpen || point) { setSearching(false); return; }
-    const query = addressText.trim();
-    if (query.length < 4) { setSuggestions([]); setSearching(false); return; }
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      setSearching(true);
-      try {
-        const results = await searchAddresses(query, selected?.lat, selected?.lng, controller.signal);
-        setSuggestions(results);
-        if (!results.length) setError("No matching address found. Try adding your town or a nearby landmark.");
-      } catch (reason) {
-        if (!controller.signal.aborted) {
-          setSuggestions([]);
-          setError(reason instanceof Error ? reason.message : "Could not search for that address.");
-        }
-      } finally {
-        if (!controller.signal.aborted) setSearching(false);
-      }
-    }, 400);
-    return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [addressText, formOpen, point, selected?.lat, selected?.lng]);
-
   function chooseAddress(address: Address) {
     const detail = { lat: address.lat, lng: address.lng, label: address.landmark || address.label };
     try {
@@ -157,6 +139,20 @@ export function CustomerAddressPicker() {
     setLocationBusy(true);
     try {
       const fix = await locate();
+      if (fix.accuracy > 30) {
+        setAddressText("");
+        setAreaAddress("");
+        setGooglePlaceId(null);
+        setNote("");
+        setKind("Home");
+        setPoint({ lat: fix.lat, lng: fix.lng });
+        setLocationAccuracy(fix.accuracy);
+        setLocationSource("gps");
+        setFormOpen(true);
+        setMapOpen(true);
+        setError("GPS accuracy is over 30 m. Confirm your exact pin in satellite view before saving.");
+        return;
+      }
       const detail = { lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy, label: "Current location", isCurrentLocation: true };
       try {
         localStorage.setItem("freshamade-location", JSON.stringify(detail));
@@ -182,24 +178,50 @@ export function CustomerAddressPicker() {
     setCustomLabel("");
     setKind("Home");
     setPoint(null);
-    setSuggestions([]);
+    setAreaAddress("");
+    setGooglePlaceId(null);
+    setLocationSource("map_pin");
     setLocationAccuracy(null);
   }
 
   function chooseMapLocation(selection: { formattedAddress: string; landmarkNote: string; lat: number; lng: number; accuracy: number | null }) {
-    setAddressText(selection.formattedAddress);
+    setAreaAddress(selection.formattedAddress);
     setNote(selection.landmarkNote);
     setPoint({ lat: selection.lat, lng: selection.lng });
     setLocationAccuracy(selection.accuracy);
-    setSuggestions([]);
+    setGooglePlaceId(null);
+    setLocationSource("map_pin");
     setError("");
     setMapOpen(false);
+  }
+
+  async function chooseSuggestion(suggestion: GooglePlaceSuggestion) {
+    setSaving(true);
+    setError("");
+    try {
+      const place = await placesSearch.fetchPlaceDetails(suggestion);
+      setPoint({ lat: place.lat, lng: place.lng });
+      setAddressText(place.street || suggestion.label);
+      setAreaAddress(place.formattedAddress);
+      setGooglePlaceId(place.placeId);
+      setLocationAccuracy(null);
+      setLocationSource("search");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load that Google Maps place.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function saveAddress(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!point) {
-      setError("Choose a matching address from the suggestions to set its map location.");
+      setError("Choose a Google result or pin your delivery point on the map.");
+      return;
+    }
+    if (locationSource === "gps" && locationAccuracy !== null && locationAccuracy > 30) {
+      setError("GPS accuracy is over 30 m. Confirm your exact pin in satellite view before saving.");
+      setMapOpen(true);
       return;
     }
     const label = kind === "Other" ? customLabel.trim() : kind;
@@ -217,6 +239,12 @@ export function CustomerAddressPicker() {
         body: JSON.stringify({
           label,
           landmark: addressText.trim(),
+          typedAddressLine: addressText.trim(),
+          formattedAddress: areaAddress.trim(),
+          googlePlaceId,
+          locationAccuracyM: locationAccuracy === null ? null : Math.ceil(locationAccuracy),
+          locationSource,
+          pinConfirmed: locationSource === "map_pin",
           note: note.trim(),
           lat: point.lat,
           lng: point.lng,
@@ -225,7 +253,7 @@ export function CustomerAddressPicker() {
       });
       const body = await response.json() as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not save this address.");
-      const detail = { ...point, label: addressText.trim() || label };
+      const detail = { ...point, label: [addressText.trim(), areaAddress.trim()].filter(Boolean).join(", ") || label };
       try {
         localStorage.setItem("freshamade-location", JSON.stringify(detail));
       } catch {
@@ -262,22 +290,35 @@ export function CustomerAddressPicker() {
             <input
               className="cm-input"
               value={addressText}
-              onChange={(event) => { setAddressText(event.target.value); setPoint(null); setLocationAccuracy(null); setError(""); }}
-              placeholder="Street, section, town"
+              onChange={(event) => {
+                setAddressText(event.target.value);
+                setPoint(null);
+                setAreaAddress("");
+                setGooglePlaceId(null);
+                setLocationAccuracy(null);
+                setLocationSource("search");
+                setError("");
+              }}
+              placeholder="House number and street"
               autoComplete="off"
               required
             />
           </label>
-          {searching && <p className="cm-address-search-consent" role="status">Searching…</p>}
-          {suggestions.length > 0 && <div className="cm-address-suggestions" aria-label="Address search results">
-            {suggestions.map((suggestion, index) => <button
-              key={`${suggestion.lat}-${suggestion.lng}-${index}`}
+          {placesSearch.searching && <p className="cm-address-search-consent" role="status">Searching Google Maps…</p>}
+          {placesSearch.suggestions.length > 0 && <div className="cm-address-suggestions" aria-label="Google Maps address suggestions">
+            {placesSearch.suggestions.map((suggestion) => <button
+              key={suggestion.placeId}
               type="button"
-              onClick={() => { setAddressText(suggestion.label); setPoint({ lat: suggestion.lat, lng: suggestion.lng }); setLocationAccuracy(null); setSuggestions([]); setError(""); }}
+              disabled={saving}
+              onClick={() => void chooseSuggestion(suggestion)}
             >
               <AddressPinIcon /><span>{suggestion.label}</span>
             </button>)}
+            <GooglePlacesAttribution />
           </div>}
+          {placesSearch.hasSearched && !placesSearch.searching && !placesSearch.suggestions.length
+            && <p className="cm-form-error" role="status">We couldn&apos;t find that address. Tap &apos;Choose on map&apos;, drop the pin on your spot, and type your street yourself.</p>}
+          {areaAddress && <p className="cm-address-search-consent" aria-live="polite">Area: {areaAddress}</p>}
           <div className="cm-address-map-confirmation">
             {point
               ? <p role="status">✓ Map point selected for this address.</p>

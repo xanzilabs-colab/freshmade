@@ -83,7 +83,7 @@ export function LocationPermissionSettings({ app, embedded = false, onGranted }:
       ? "Allow location to help set up or confirm your shop location."
       : app === "admin"
         ? "Allow location for admin tools that need your device location."
-        : "Allow location to find nearby shops and make delivery addresses easier to set. HERE or OpenStreetMap looks up a readable nearby address.";
+        : "Allow location to find nearby shops and make delivery addresses easier to set. Google Maps can look up a nearby address.";
   const content = <>
     <h2 className="font-bold">{title}</h2>
     <p className="mt-1 text-sm text-[var(--text-2)]">{description}</p>

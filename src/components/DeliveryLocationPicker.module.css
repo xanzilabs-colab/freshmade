@@ -16,6 +16,18 @@
   width: 100%;
 }
 
+.mapError {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: #a63e26;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+}
+
 .crosshair {
   position: absolute;
   z-index: 500;

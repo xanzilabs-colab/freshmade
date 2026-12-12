@@ -1,8 +1,7 @@
 "use client";
 
-import L from "leaflet";
+import { APILoadingStatus, Map, useApiLoadingStatus, useMap } from "@vis.gl/react-google-maps";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MapContainer, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import { reverseGeocode } from "@/lib/geocoding";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 import styles from "./DeliveryLocationPicker.module.css";
@@ -17,94 +16,90 @@ type Props = {
   onClose: () => void;
   onConfirm: (selection: Selection) => void;
 };
-type TileStyle = "street" | "satellite";
+type TileStyle = "roadmap" | "satellite";
 
-const defaultPoint = { lat: -24.3050, lng: 29.4650 };
-const hereApiKey = process.env.NEXT_PUBLIC_HERE_API_KEY?.trim() ?? "";
-const hereStreetTiles = `https://maps.hereapi.com/v3/base/mc/{z}/{x}/{y}/png8?style=explore.day&size=256&apiKey=${encodeURIComponent(hereApiKey)}`;
-const hereSatelliteTiles = `https://maps.hereapi.com/v3/base/mc/{z}/{x}/{y}/png8?style=explore.satellite&size=256&apiKey=${encodeURIComponent(hereApiKey)}`;
-const voyagerTiles = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-const satelliteTiles = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
-const hereAttribution = '&copy; <a href="https://www.here.com/">HERE</a>';
-const voyagerAttribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
-const satelliteAttribution = "Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community";
+const defaultPoint = { lat: -24.305, lng: 29.465 };
+const hasGoogleMapsKey = Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim());
 
-function MapEvents({ onCenterChange }: { onCenterChange: (center: Point) => void }) {
+function MapIdleListener({ onIdle }: { onIdle: () => void }) {
   const map = useMap();
-  useMapEvents({
-    moveend() {
-      const center = map.getCenter();
-      onCenterChange({ lat: center.lat, lng: center.lng });
-    },
-  });
+  useEffect(() => {
+    if (!map) return;
+    const listener = map.addListener("idle", onIdle);
+    return () => listener.remove();
+  }, [map, onIdle]);
   return null;
 }
 
-function MapControls({ onReady }: { onReady: (map: L.Map) => void }) {
+function MapController({ onReady }: { onReady: (map: google.maps.Map) => void }) {
   const map = useMap();
-  useEffect(() => onReady(map), [map, onReady]);
+  useEffect(() => {
+    if (map) onReady(map);
+  }, [map, onReady]);
   return null;
 }
 
-export default function DeliveryLocationPicker({ initialPoint, initialLabel = "", initialLandmarkNote = "", initialAccuracy = null, onClose, onConfirm }: Props) {
+export default function DeliveryLocationPicker({
+  initialPoint,
+  initialLabel = "",
+  initialLandmarkNote = "",
+  initialAccuracy = null,
+  onClose,
+  onConfirm,
+}: Props) {
   const initialCenter = initialPoint ?? defaultPoint;
   const [point, setPoint] = useState(initialCenter);
-  const [formattedAddress, setFormattedAddress] = useState(initialLabel);
+  const [addressText, setAddressText] = useState(initialLabel);
+  const [area, setArea] = useState("");
   const [landmarkNote, setLandmarkNote] = useState(initialLandmarkNote);
   const [accuracy, setAccuracy] = useState<number | null>(initialAccuracy);
-  const [tileStyle, setTileStyle] = useState<TileStyle>("street");
-  const [usingFallbackTiles, setUsingFallbackTiles] = useState(!hereApiKey);
+  const poorInitialFix = initialAccuracy !== null && initialAccuracy > 30;
+  const [tileStyle, setTileStyle] = useState<TileStyle>(poorInitialFix ? "satellite" : "roadmap");
   const [lookingUp, setLookingUp] = useState(false);
   const [error, setError] = useState("");
-  const accuracyRef = useRef<number | null>(initialAccuracy);
-  // true = the address text is the user's (or came from a chosen suggestion), so don't overwrite it
-  const addressEdited = useRef(initialLabel.trim().length > 0);
-  useEffect(() => { accuracyRef.current = accuracy; }, [accuracy]);
-  const mapRef = useRef<L.Map | null>(null);
+  const apiStatus = useApiLoadingStatus();
+  const mapRef = useRef<google.maps.Map | null>(null);
   const lastCenter = useRef<Point>(initialCenter);
-  const lastGpsPoint = useRef<Point | null>(initialAccuracy !== null ? initialPoint : null);
+  const gpsPoint = useRef<Point | null>(poorInitialFix ? initialPoint : null);
+  const [pinAdjustedAfterPoorFix, setPinAdjustedAfterPoorFix] = useState(!poorInitialFix);
+  const accuracyRef = useRef<number | null>(initialAccuracy);
   const { locate, loading: locating, error: locationError } = useAccurateLocation();
-  const onMapReady = useCallback((map: L.Map) => { mapRef.current = map; }, []);
-  const fallbackToPublicTiles = useCallback(() => {
-    if (!usingFallbackTiles) setUsingFallbackTiles(true);
-  }, [usingFallbackTiles]);
+  const onMapReady = useCallback((map: google.maps.Map) => { mapRef.current = map; }, []);
 
-  function selectTileStyle(style: TileStyle) {
-    setTileStyle(style);
-    setUsingFallbackTiles(!hereApiKey);
-  }
+  useEffect(() => { accuracyRef.current = accuracy; }, [accuracy]);
 
-  const updateCenter = useCallback((center: Point) => {
-    setPoint(center);
-    const moved = Math.abs(lastCenter.current.lat - center.lat) > 0.00001
-      || Math.abs(lastCenter.current.lng - center.lng) > 0.00001;
-    if (moved) {
-      addressEdited.current = false;
-      setFormattedAddress("");
-      const gpsPoint = lastGpsPoint.current;
-      if (!gpsPoint || Math.abs(gpsPoint.lat - center.lat) > 0.00001 || Math.abs(gpsPoint.lng - center.lng) > 0.00001) {
-        setAccuracy(null);
-      }
+  const updateCenter = useCallback(() => {
+    const center = mapRef.current?.getCenter();
+    if (!center) return;
+    const next = { lat: center.lat(), lng: center.lng() };
+    const moved = Math.abs(lastCenter.current.lat - next.lat) > 0.00001
+      || Math.abs(lastCenter.current.lng - next.lng) > 0.00001;
+    if (moved && gpsPoint.current) {
+      const movedFromGps = Math.abs(gpsPoint.current.lat - next.lat) > 0.00003
+        || Math.abs(gpsPoint.current.lng - next.lng) > 0.00003;
+      if (movedFromGps) setPinAdjustedAfterPoorFix(true);
     }
-    lastCenter.current = center;
+    lastCenter.current = next;
+    setPoint(next);
   }, []);
 
   useEffect(() => {
-    if (addressEdited.current) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setLookingUp(true);
       void reverseGeocode(point.lat, point.lng, controller.signal, accuracyRef.current ?? undefined).then((result) => {
-        if (result && !addressEdited.current) {
-          setFormattedAddress(result.formattedAddress);
+        if (result) {
+          setArea(result.formattedAddress);
           setError("");
+        } else {
+          setArea("");
         }
       }).catch((reason: unknown) => {
-        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Could not look up this address.");
+        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Could not look up this area.");
       }).finally(() => {
         if (!controller.signal.aborted) setLookingUp(false);
       });
-    }, 400);
+    }, 350);
     return () => {
       controller.abort();
       window.clearTimeout(timer);
@@ -116,47 +111,47 @@ export default function DeliveryLocationPicker({ initialPoint, initialLabel = ""
     try {
       const fix = await locate();
       const next = { lat: fix.lat, lng: fix.lng };
-      lastGpsPoint.current = next;
-      addressEdited.current = false;
-      setFormattedAddress("");
       setPoint(next);
       setAccuracy(fix.accuracy);
-      mapRef.current?.setView([fix.lat, fix.lng], 18);
+      accuracyRef.current = fix.accuracy;
+      lastCenter.current = next;
+      gpsPoint.current = fix.accuracy > 30 ? next : null;
+      setPinAdjustedAfterPoorFix(fix.accuracy <= 30);
+      if (fix.accuracy > 30) setTileStyle("satellite");
+      mapRef.current?.setCenter(next);
+      mapRef.current?.setZoom(18);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : locationError || "Could not read your location.");
     }
   }
 
   function confirm() {
-    const address = formattedAddress.trim() || `Unlisted location · ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
-    onConfirm({ formattedAddress: address, landmarkNote: landmarkNote.trim(), lat: point.lat, lng: point.lng, accuracy });
+    if (poorGpsNeedsPinAdjustment && (!pinAdjustedAfterPoorFix || tileStyle !== "satellite")) {
+      setError("Your GPS accuracy is over 30 m. Keep satellite view on, move the map pin to your exact spot, and confirm again.");
+      return;
+    }
+    onConfirm({ formattedAddress: area, landmarkNote: landmarkNote.trim(), lat: point.lat, lng: point.lng, accuracy });
   }
 
+  const poorGpsNeedsPinAdjustment = accuracy !== null && accuracy > 30 && gpsPoint.current !== null;
+
   return <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="delivery-location-title">
-    <MapContainer
-      center={[initialCenter.lat, initialCenter.lng]}
-      zoom={16}
-      minZoom={3}
-      maxZoom={22}
-      zoomControl={false}
-      scrollWheelZoom
-      className={styles.map}
-    >
-      <TileLayer
-        key={`${tileStyle}-${usingFallbackTiles ? "fallback" : "here"}`}
-        url={usingFallbackTiles
-          ? tileStyle === "street" ? voyagerTiles : satelliteTiles
-          : tileStyle === "street" ? hereStreetTiles : hereSatelliteTiles}
-        attribution={usingFallbackTiles
-          ? tileStyle === "street" ? voyagerAttribution : satelliteAttribution
-          : hereAttribution}
-        maxNativeZoom={19}
-        maxZoom={22}
-        eventHandlers={{ tileerror: fallbackToPublicTiles }}
-      />
-      <MapControls onReady={onMapReady} />
-      <MapEvents onCenterChange={updateCenter} />
-    </MapContainer>
+    {hasGoogleMapsKey && apiStatus !== APILoadingStatus.FAILED && apiStatus !== APILoadingStatus.AUTH_FAILURE
+      ? <Map
+        className={styles.map}
+        defaultCenter={initialCenter}
+        defaultZoom={17}
+        minZoom={3}
+        maxZoom={21}
+        mapTypeId={tileStyle}
+        gestureHandling="greedy"
+        disableDefaultUI
+        onIdle={updateCenter}
+      >
+        <MapController onReady={onMapReady} />
+        <MapIdleListener onIdle={updateCenter} />
+      </Map>
+      : <div className={styles.mapError} role="alert">{hasGoogleMapsKey ? "Google Maps could not load. Please try again later." : "Google Maps is not configured for this deployment. Please try again later."}</div>}
     <div className={styles.crosshair} aria-hidden="true"><span /></div>
 
     <header className={styles.header}>
@@ -169,27 +164,29 @@ export default function DeliveryLocationPicker({ initialPoint, initialLabel = ""
 
     <div className={styles.mapTools}>
       <div className={styles.layers} aria-label="Map style">
-        <button type="button" aria-pressed={tileStyle === "street"} onClick={() => selectTileStyle("street")}>Map</button>
-        <button type="button" aria-pressed={tileStyle === "satellite"} onClick={() => selectTileStyle("satellite")}>Satellite</button>
+        <button type="button" aria-pressed={tileStyle === "roadmap"} onClick={() => setTileStyle("roadmap")}>Map</button>
+        <button type="button" aria-pressed={tileStyle === "satellite"} onClick={() => setTileStyle("satellite")}>Satellite</button>
       </div>
-      <button type="button" className={styles.locate} aria-busy={locating} disabled={locating} onClick={() => void handleUseCurrentLocation()}>
+      <button type="button" className={styles.locate} aria-busy={locating} disabled={locating || !hasGoogleMapsKey} onClick={() => void handleUseCurrentLocation()}>
         {locating ? "Finding you…" : "Use my location"}
       </button>
     </div>
 
     <section className={styles.details}>
-            <label>
-        Street address {lookingUp && <em>(looking up…)</em>}
+      <label>
+        House number and street
         <input
-          value={formattedAddress}
+          value={addressText}
           maxLength={200}
-          onChange={(event) => { addressEdited.current = true; setFormattedAddress(event.target.value); }}
-          placeholder="Street, area, town. Edit if this isn't right"
+          onChange={(event) => setAddressText(event.target.value)}
+          placeholder="e.g. 761 Sebata Street"
         />
       </label>
       <p className={styles.address} aria-live="polite">
+        <strong>{lookingUp ? "Finding area…" : area || "Move the map to set your delivery point"}</strong>
         <small>{accuracy === null ? `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` : `GPS accuracy ±${Math.round(accuracy)} m · ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`}</small>
       </p>
+      {poorGpsNeedsPinAdjustment && <p className={styles.error} role="status">GPS accuracy is over 30 m. Satellite view is required; adjust the map pin to confirm your exact spot.</p>}
       <label>
         House Number / Zone / Landmark Note
         <input
@@ -203,9 +200,9 @@ export default function DeliveryLocationPicker({ initialPoint, initialLabel = ""
       {locationError && !error && <p className={styles.error} role="status">{locationError}</p>}
       <div className={styles.actions}>
         <button type="button" onClick={onClose}>Cancel</button>
-        <button type="button" className={styles.confirm} onClick={confirm}>Confirm location</button>
+        <button type="button" className={styles.confirm} disabled={!hasGoogleMapsKey} onClick={confirm}>Confirm location</button>
       </div>
-      <small className={styles.credit}>© OpenStreetMap contributors · CARTO · Esri</small>
+      <small className={styles.credit}>Map data © Google Maps</small>
     </section>
   </div>;
 }

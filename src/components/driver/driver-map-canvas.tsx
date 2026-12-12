@@ -1,8 +1,7 @@
 "use client";
 
-import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
-import L from "leaflet";
-import { useEffect } from "react";
+import { InfoWindow, Map, Marker, useMap } from "@vis.gl/react-google-maps";
+import { useEffect, useState } from "react";
 
 type Stop = { lat: number; lng: number; landmark_note?: string | null; delivery_landmark?: string | null; contact_name?: string | null };
 type Order = {
@@ -13,40 +12,73 @@ type Order = {
   pickup?: Stop | null;
   dropoff?: Stop | null;
 };
+type SelectedStop = { order: Order; kind: "pickup" | "dropoff"; point: Stop };
 
-const pickupIcon = L.divIcon({ className: "", html: '<div style="background:#71a43f;color:white;border:3px solid white;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font-weight:800;box-shadow:0 2px 8px #0005">P</div>', iconSize: [30, 30], iconAnchor: [15, 15] });
-const dropoffIcon = L.divIcon({ className: "", html: '<div style="background:#c8532b;color:white;border:3px solid white;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font-weight:800;box-shadow:0 2px 8px #0005">D</div>', iconSize: [30, 30], iconAnchor: [15, 15] });
-const DEFAULT_CENTER: [number, number] = [-24.2, 29.5];
-const MAP_TILES = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-const MAP_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
+const DEFAULT_CENTER = { lat: -24.2, lng: 29.5 };
+const hasGoogleMapsKey = Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim());
 
 function FitOrders({ orders }: { orders: Order[] }) {
   const map = useMap();
   useEffect(() => {
+    if (!map) return;
     const points = orders.flatMap((order) => [
-      ...(order.pickup ? [[order.pickup.lat, order.pickup.lng] as [number, number]] : []),
-      ...(order.dropoff ? [[order.dropoff.lat, order.dropoff.lng] as [number, number]] : []),
+      ...(order.pickup ? [order.pickup] : []),
+      ...(order.dropoff ? [order.dropoff] : []),
     ]);
-    if (points.length === 1) map.setView(points[0], 14);
-    else if (points.length > 1) map.fitBounds(points, { padding: [32, 32], maxZoom: 14 });
+    if (points.length === 1) {
+      map.setCenter({ lat: points[0].lat, lng: points[0].lng });
+      map.setZoom(14);
+    } else if (points.length > 1) {
+      const bounds = new google.maps.LatLngBounds();
+      points.forEach((point) => bounds.extend({ lat: point.lat, lng: point.lng }));
+      map.fitBounds(bounds, 32);
+    }
   }, [map, orders]);
   return null;
 }
 
 export default function DriverMapCanvas({ orders }: { orders: Order[] }) {
-  const points = orders.flatMap((order) => order.pickup ? [[order.pickup.lat, order.pickup.lng] as [number, number]] : []);
-  const center = points[0] ?? DEFAULT_CENTER;
+  const pickupPoints = orders.flatMap((order) => order.pickup ? [order.pickup] : []);
+  const center = pickupPoints[0] ?? DEFAULT_CENTER;
+  const [selectedStop, setSelectedStop] = useState<SelectedStop | null>(null);
 
-  return <MapContainer center={center} zoom={12} maxZoom={22} scrollWheelZoom className="driver-map-canvas">
-    <TileLayer attribution={MAP_ATTRIBUTION} url={MAP_TILES} maxNativeZoom={19} maxZoom={22} />
+  if (!hasGoogleMapsKey) {
+    return <div className="driver-map-canvas grid place-items-center" role="alert">Google Maps is not configured for this deployment.</div>;
+  }
+
+  return <Map
+    className="driver-map-canvas"
+    defaultCenter={center}
+    defaultZoom={12}
+    maxZoom={21}
+    gestureHandling="greedy"
+    disableDefaultUI
+  >
     <FitOrders orders={orders} />
     {orders.map((order) => <span key={order.id}>
-      {order.pickup && <Marker position={[order.pickup.lat, order.pickup.lng]} icon={pickupIcon}>
-        <Popup><strong>Pickup · #{order.number}</strong><br />{order.vendors?.business_name}<br />{order.pickup.landmark_note}</Popup>
-      </Marker>}
-      {order.dropoff && <Marker position={[order.dropoff.lat, order.dropoff.lng]} icon={dropoffIcon}>
-        <Popup><strong>Drop-off · #{order.number}</strong><br />{order.dropoff.contact_name}<br />{order.dropoff.delivery_landmark}</Popup>
-      </Marker>}
+      {order.pickup && <Marker
+        position={{ lat: order.pickup.lat, lng: order.pickup.lng }}
+        title={`Pickup · #${order.number}`}
+        label={{ text: "P", color: "#fff", fontWeight: "700" }}
+        onClick={() => setSelectedStop({ order, kind: "pickup", point: order.pickup! })}
+      />}
+      {order.dropoff && <Marker
+        position={{ lat: order.dropoff.lat, lng: order.dropoff.lng }}
+        title={`Drop-off · #${order.number}`}
+        label={{ text: "D", color: "#fff", fontWeight: "700" }}
+        onClick={() => setSelectedStop({ order, kind: "dropoff", point: order.dropoff! })}
+      />}
     </span>)}
-  </MapContainer>;
+    {selectedStop && <InfoWindow
+      position={{ lat: selectedStop.point.lat, lng: selectedStop.point.lng }}
+      onCloseClick={() => setSelectedStop(null)}
+    >
+      <div>
+        <strong>{selectedStop.kind === "pickup" ? "Pickup" : "Drop-off"} · #{selectedStop.order.number}</strong><br />
+        {selectedStop.kind === "pickup"
+          ? <>{selectedStop.order.vendors?.business_name}<br />{selectedStop.point.landmark_note}</>
+          : <>{selectedStop.point.contact_name}<br />{selectedStop.point.delivery_landmark}</>}
+      </div>
+    </InfoWindow>}
+  </Map>;
 }

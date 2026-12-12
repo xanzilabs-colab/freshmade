@@ -15,7 +15,7 @@ const VendorLocationMapPicker = dynamic(() => import("./vendor-location-map-pick
 
 type Kind = "hours" | "location" | "bank";
 type Hour = { dow: number; open_time: string; close_time: string; open: boolean };
-type Location = { lat: string; lng: string; landmark: string; area: string };
+type Location = { lat: string; lng: string; landmark: string; area: string; googlePlaceId: string | null };
 type PaymentBank = { name: string; code: string };
 const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const endpoint = (kind: Kind) => `/api/vendor/settings/${kind}`;
@@ -24,8 +24,10 @@ const defaultHours = (): Hour[] => days.map((_day, dow) => ({ dow, open_time: "0
 export function VendorSettingsForm({ kind }: { kind: Kind }) {
   const { locate, loading: locating } = useAccurateLocation();
   const [hours, setHours] = useState<Hour[]>(defaultHours);
-  const [location, setLocation] = useState<Location>({ lat: "-24.2", lng: "29.5", landmark: "", area: "" });
+  const [location, setLocation] = useState<Location>({ lat: "-24.2", lng: "29.5", landmark: "", area: "", googlePlaceId: null });
   const [locationConfirmed, setLocationConfirmed] = useState(false);
+  const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
+  const [locationSource, setLocationSource] = useState<"search" | "gps" | "map_pin">("map_pin");
   const [locationSelection, setLocationSelection] = useState<{ mode: "pin" | "area"; areaBounds?: MapBounds }>({ mode: "pin" });
   const [mapPickerOpen, setMapPickerOpen] = useState(false);
   const [bank, setBank] = useState({ bankName: "", bankCode: "", accountType: "", accountHolder: "", accountNumber: "", branchCode: "", accountLast4: "" });
@@ -44,7 +46,7 @@ export function VendorSettingsForm({ kind }: { kind: Kind }) {
         const result = await response.json() as {
           error?: string;
           hours?: Omit<Hour, "open">[];
-          location?: { lat: number; lng: number; landmark_note: string | null; location_confirmed_at: string | null; area_bounds: MapBounds | null } | null;
+          location?: { lat: number; lng: number; landmark_note: string | null; location_confirmed_at: string | null; area_bounds: MapBounds | null; google_place_id: string | null; location_accuracy_m: number | null; location_capture_source: "search" | "gps" | "map_pin" | null } | null;
           area?: string;
           bank?: { bankName: string | null; bankCode: string | null; accountType: string | null; accountHolder: string | null; branchCode: string | null; accountLast4: string | null; bankProofOnFile?: boolean; bankProofUrl?: string | null } | null;
         };
@@ -56,8 +58,10 @@ export function VendorSettingsForm({ kind }: { kind: Kind }) {
             return { dow, open: Boolean(saved), open_time: saved?.open_time.slice(0, 5) ?? "09:00", close_time: saved?.close_time.slice(0, 5) ?? "17:00" };
           }));
         } else if (kind === "location" && result.location) {
-          setLocation({ lat: String(result.location.lat), lng: String(result.location.lng), landmark: result.location.landmark_note ?? "", area: result.area ?? "" });
+          setLocation({ lat: String(result.location.lat), lng: String(result.location.lng), landmark: result.location.landmark_note ?? "", area: result.area ?? "", googlePlaceId: result.location.google_place_id });
           setLocationConfirmed(Boolean(result.location.location_confirmed_at));
+          setLocationAccuracy(result.location.location_accuracy_m);
+          setLocationSource(result.location.location_capture_source ?? "map_pin");
           setLocationSelection(result.location.area_bounds
             ? { mode: "area", areaBounds: result.location.area_bounds }
             : { mode: "pin" });
@@ -117,6 +121,10 @@ export function VendorSettingsForm({ kind }: { kind: Kind }) {
         if (!schedule.length) throw new Error("Choose at least one open day.");
         payload = { hours: schedule };
       } else if (kind === "location") {
+        if (!locationConfirmed) throw new Error("Confirm the pickup pin on satellite view before saving.");
+        if (locationSource === "gps" && (locationAccuracy ?? Infinity) > 30) {
+          throw new Error("GPS accuracy is over 30 m. Move and confirm the pin on satellite view before saving.");
+        }
         payload = {
           lat: Number(location.lat),
           lng: Number(location.lng),
@@ -124,6 +132,10 @@ export function VendorSettingsForm({ kind }: { kind: Kind }) {
           area: location.area,
           mode: locationSelection.mode,
           areaBounds: locationSelection.mode === "area" ? locationSelection.areaBounds : null,
+          googlePlaceId: location.googlePlaceId,
+          locationAccuracyM: locationAccuracy === null ? null : Math.ceil(locationAccuracy),
+          locationSource,
+          satelliteConfirmed: locationConfirmed,
         };
       } else {
         payload = { bankName: bank.bankName, bankCode: bank.bankCode, accountType: bank.accountType, accountHolder: bank.accountHolder, accountNumber: bank.accountNumber, branchCode: bank.branchCode };
@@ -146,8 +158,12 @@ export function VendorSettingsForm({ kind }: { kind: Kind }) {
     try {
       const current = await locate();
       setLocation((value) => ({ ...value, lat: String(current.lat), lng: String(current.lng) }));
-      setLocationConfirmed(true);
+      setLocationAccuracy(current.accuracy);
+      setLocationSource("gps");
+      setLocationConfirmed(false);
       setLocationSelection({ mode: "pin" });
+      setMapPickerOpen(true);
+      if (current.accuracy > 30) setMessage("GPS accuracy is over 30 m. Move the map to your exact spot and confirm the pin in satellite view.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not read your location. Allow access or set the pin on the map.");
     }
@@ -156,6 +172,8 @@ export function VendorSettingsForm({ kind }: { kind: Kind }) {
   function applyMapSelection(selection: MapSelection) {
     setLocation((current) => ({ ...current, lat: String(selection.lat), lng: String(selection.lng) }));
     setLocationConfirmed(true);
+    setLocationAccuracy(selection.accuracy);
+    setLocationSource(selection.source);
     setLocationSelection(selection.mode === "area"
       ? { mode: "area", areaBounds: selection.areaBounds }
       : { mode: "pin" });
@@ -181,8 +199,8 @@ export function VendorSettingsForm({ kind }: { kind: Kind }) {
       </div>
       {locationConfirmed && <p className="rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]">{locationSelection.mode === "area" ? "Operating area box selected." : "Pickup pin selected."}{Number.isFinite(latitude) && Number.isFinite(longitude) ? ` ${Number(latitude.toFixed(5))}, ${Number(longitude.toFixed(5))}` : ""}</p>}
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-sm font-semibold">Latitude<input className="field mt-1" type="number" step="any" min="-90" max="90" required value={location.lat} onChange={(event) => { setLocation((current) => ({ ...current, lat: event.target.value })); setLocationConfirmed(true); setLocationSelection({ mode: "pin" }); }} /></label>
-        <label className="text-sm font-semibold">Longitude<input className="field mt-1" type="number" step="any" min="-180" max="180" required value={location.lng} onChange={(event) => { setLocation((current) => ({ ...current, lng: event.target.value })); setLocationConfirmed(true); setLocationSelection({ mode: "pin" }); }} /></label>
+        <label className="text-sm font-semibold">Latitude<input className="field mt-1" type="number" step="any" min="-90" max="90" required value={location.lat} onChange={(event) => { setLocation((current) => ({ ...current, lat: event.target.value })); setLocationConfirmed(false); setLocationSelection({ mode: "pin" }); }} /></label>
+        <label className="text-sm font-semibold">Longitude<input className="field mt-1" type="number" step="any" min="-180" max="180" required value={location.lng} onChange={(event) => { setLocation((current) => ({ ...current, lng: event.target.value })); setLocationConfirmed(false); setLocationSelection({ mode: "pin" }); }} /></label>
       </div>
       <label className="block text-sm font-semibold">Area shown to customers<input className="field mt-1" required minLength={2} maxLength={60} value={location.area} onChange={(event) => setLocation((current) => ({ ...current, area: event.target.value }))} placeholder="e.g. Lebowakgomo Zone A" /></label>
       <label className="block text-sm font-semibold">Pickup directions or landmark<textarea className="field mt-1" required minLength={2} maxLength={200} rows={3} value={location.landmark} onChange={(event) => setLocation((current) => ({ ...current, landmark: event.target.value }))} placeholder="Gate, landmark or directions" /></label>
@@ -196,6 +214,7 @@ export function VendorSettingsForm({ kind }: { kind: Kind }) {
     initialCenter={mapCenter}
     initialPin={locationConfirmed && locationSelection.mode === "pin" ? mapCenter : null}
     initialAreaBounds={locationSelection.mode === "area" ? locationSelection.areaBounds ?? null : null}
+    initialAccuracy={locationAccuracy}
     onClose={() => setMapPickerOpen(false)}
     onConfirm={applyMapSelection}
   />}

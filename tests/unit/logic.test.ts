@@ -371,13 +371,11 @@ describe("drivingDistances", () => {
       "vendor-b": 23456,
     });
 
-    const url = new URL(fetchMock.mock.calls[0][0] as string);
-    expect(url.pathname).toBe("/v8/routes");
-    expect(url.searchParams.get("origin")).toBe("-24.2,29.5");
-    expect(url.searchParams.get("destination")).toBe("-24.21,29.51");
-    expect(url.searchParams.get("transportMode")).toBe("car");
-    expect(url.searchParams.get("return")).toBe("summary");
-    expect(url.searchParams.get("apiKey")).toBe("test-here-key");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://routes.googleapis.com/directions/v2:computeRoutes",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({ "X-Goog-Api-Key": "test-routes-key" });
   });
 
 });

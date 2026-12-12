@@ -1,204 +1,74 @@
 "use client";
 
-import L from "leaflet";
+import { APILoadingStatus, Map, Marker, Rectangle, useApiLoadingStatus, useMap } from "@vis.gl/react-google-maps";
 import { useCallback, useEffect, useState } from "react";
-import { CircleMarker, MapContainer, Rectangle, TileLayer, useMap, useMapEvents } from "react-leaflet";
 
 export type MapPoint = { lat: number; lng: number };
 export type MapBounds = { south: number; west: number; north: number; east: number };
 export type MapSelection =
-  | { mode: "pin"; lat: number; lng: number }
-  | { mode: "area"; lat: number; lng: number; areaBounds: MapBounds };
+  | { mode: "pin"; lat: number; lng: number; source: "map_pin"; accuracy: number | null; satelliteConfirmed: true }
+  | { mode: "area"; lat: number; lng: number; areaBounds: MapBounds; source: "map_pin"; accuracy: number | null; satelliteConfirmed: true };
 
 type Props = {
   initialCenter: MapPoint;
   initialPin: MapPoint | null;
   initialAreaBounds: MapBounds | null;
+  initialAccuracy?: number | null;
   onClose: () => void;
   onConfirm: (selection: MapSelection) => void;
 };
 
 type MapTool = "pin" | "area" | null;
-type TileStyle = "street" | "satellite";
+type TileStyle = "roadmap" | "satellite";
+const hasGoogleMapsKey = Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim());
 
-const STREET_TILES = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-const SATELLITE_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
-const STREET_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
-const SATELLITE_ATTRIBUTION = "Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community";
-
-function boundsForLeaflet(bounds: MapBounds): [[number, number], [number, number]] {
-  return [[bounds.south, bounds.west], [bounds.north, bounds.east]];
-}
-
-function centerOfBounds(bounds: MapBounds): MapPoint {
-  return { lat: (bounds.south + bounds.north) / 2, lng: (bounds.west + bounds.east) / 2 };
-}
-
-function MapController({ locked, onReady }: { locked: boolean; onReady: (map: L.Map) => void }) {
+function MapController({ locked, onReady }: { locked: boolean; onReady: (map: google.maps.Map) => void }) {
   const map = useMap();
-
-  useEffect(() => onReady(map), [map, onReady]);
   useEffect(() => {
-    const handlers = [map.dragging, map.touchZoom, map.scrollWheelZoom, map.doubleClickZoom, map.boxZoom, map.keyboard];
-    for (const handler of handlers) {
-      if (locked) handler.disable();
-      else handler.enable();
-    }
-  }, [locked, map]);
-
+    if (!map) return;
+    onReady(map);
+    map.setOptions({ gestureHandling: locked ? "none" : "greedy", disableDoubleClickZoom: locked });
+  }, [locked, map, onReady]);
   return null;
 }
 
-function InitialView({ center, bounds }: { center: MapPoint; bounds: MapBounds | null }) {
+function MapCameraListener({ initialCenter, onMoved }: { initialCenter: MapPoint; onMoved: () => void }) {
   const map = useMap();
-
   useEffect(() => {
-    if (bounds) map.fitBounds(boundsForLeaflet(bounds), { padding: [72, 72], maxZoom: 17 });
-    else map.setView([center.lat, center.lng], 15);
-  }, [bounds, center.lat, center.lng, map]);
-
-  return null;
-}
-
-function PinPlacement({ enabled, onPlace }: { enabled: boolean; onPlace: (point: MapPoint) => void }) {
-  useMapEvents({
-    click(event) {
-      if (enabled) onPlace({ lat: event.latlng.lat, lng: event.latlng.lng });
-    },
-  });
-  return null;
-}
-
-function DrawArea({ enabled, onComplete, onError }: {
-  enabled: boolean;
-  onComplete: (bounds: MapBounds) => void;
-  onError: (message: string) => void;
-}) {
-  const map = useMap();
-  const [preview, setPreview] = useState<MapBounds | null>(null);
-
-  useEffect(() => {
-    if (!enabled) {
-      setPreview(null);
-      return;
-    }
-
-    const container = map.getContainer();
-    const originalTouchAction = container.style.touchAction;
-    const originalCursor = container.style.cursor;
-    container.style.touchAction = "none";
-    container.style.cursor = "crosshair";
-    let start: L.LatLng | null = null;
-    let startPoint: L.Point | null = null;
-    let pointerId: number | null = null;
-
-    const toLatLng = (event: PointerEvent) => {
-      const rect = container.getBoundingClientRect();
-      return map.containerPointToLatLng(L.point(event.clientX - rect.left, event.clientY - rect.top));
-    };
-    const toBounds = (first: L.LatLng, second: L.LatLng): MapBounds => ({
-      south: Math.min(first.lat, second.lat),
-      west: Math.min(first.lng, second.lng),
-      north: Math.max(first.lat, second.lat),
-      east: Math.max(first.lng, second.lng),
+    if (!map) return;
+    const listener = map.addListener("idle", () => {
+      const center = map.getCenter();
+      if (!center) return;
+      if (Math.abs(center.lat() - initialCenter.lat) > 0.00003
+        || Math.abs(center.lng() - initialCenter.lng) > 0.00003) onMoved();
     });
-    const onPointerDown = (event: PointerEvent) => {
-      if (event.pointerType === "mouse" && event.button !== 0) return;
-      event.preventDefault();
-      event.stopPropagation();
-      start = toLatLng(event);
-      startPoint = map.latLngToContainerPoint(start);
-      pointerId = event.pointerId;
-      container.setPointerCapture(pointerId);
-      setPreview(null);
-    };
-    const onPointerMove = (event: PointerEvent) => {
-      if (!start) return;
-      event.preventDefault();
-      event.stopPropagation();
-      setPreview(toBounds(start, toLatLng(event)));
-    };
-    const onPointerUp = (event: PointerEvent) => {
-      if (!start || !startPoint) return;
-      event.preventDefault();
-      event.stopPropagation();
-      const end = toLatLng(event);
-      const endPoint = map.latLngToContainerPoint(end);
-      const bounds = toBounds(start, end);
-      if (startPoint.distanceTo(endPoint) < 12 || bounds.south === bounds.north || bounds.west === bounds.east) {
-        setPreview(null);
-        onError("Drag across the map to draw a larger operating area.");
-      } else {
-        setPreview(null);
-        onComplete(bounds);
-      }
-      start = null;
-      startPoint = null;
-      pointerId = null;
-    };
-    const onPointerCancel = () => {
-      start = null;
-      startPoint = null;
-      pointerId = null;
-      setPreview(null);
-    };
-
-    container.addEventListener("pointerdown", onPointerDown);
-    container.addEventListener("pointermove", onPointerMove);
-    container.addEventListener("pointerup", onPointerUp);
-    container.addEventListener("pointercancel", onPointerCancel);
-    return () => {
-      container.removeEventListener("pointerdown", onPointerDown);
-      container.removeEventListener("pointermove", onPointerMove);
-      container.removeEventListener("pointerup", onPointerUp);
-      container.removeEventListener("pointercancel", onPointerCancel);
-      if (pointerId !== null && container.hasPointerCapture(pointerId)) container.releasePointerCapture(pointerId);
-      container.style.touchAction = originalTouchAction;
-      container.style.cursor = originalCursor;
-    };
-  }, [enabled, map, onComplete, onError]);
-
-  return preview
-    ? <Rectangle bounds={boundsForLeaflet(preview)} pathOptions={{ color: "#e45b36", weight: 3, fillColor: "#e45b36", fillOpacity: 0.18, dashArray: "7 5" }} interactive={false} />
-    : null;
+    return () => listener.remove();
+  }, [initialCenter.lat, initialCenter.lng, map, onMoved]);
+  return null;
 }
 
-function SelectionOverlay({ pin, areaBounds }: { pin: MapPoint | null; areaBounds: MapBounds | null }) {
-  if (areaBounds) {
-    const center = centerOfBounds(areaBounds);
-    return <>
-      <Rectangle bounds={boundsForLeaflet(areaBounds)} pathOptions={{ color: "#1d5a3c", weight: 3, fillColor: "#8ebf72", fillOpacity: 0.22 }} />
-      <CircleMarker center={[center.lat, center.lng]} radius={7} pathOptions={{ color: "#fff", weight: 3, fillColor: "#1d5a3c", fillOpacity: 1 }} />
-    </>;
-  }
-  return pin
-    ? <CircleMarker center={[pin.lat, pin.lng]} radius={9} pathOptions={{ color: "#fff", weight: 3, fillColor: "#e45b36", fillOpacity: 1 }} />
-    : null;
-}
-
-export default function VendorLocationMapPicker({ initialCenter, initialPin, initialAreaBounds, onClose, onConfirm }: Props) {
-  const [map, setMap] = useState<L.Map | null>(null);
-  const [tileStyle, setTileStyle] = useState<TileStyle>("street");
+export default function VendorLocationMapPicker({
+  initialCenter,
+  initialPin,
+  initialAreaBounds,
+  initialAccuracy = null,
+  onClose,
+  onConfirm,
+}: Props) {
+  const [map, setMap] = useState<google.maps.Map | null>(null);
+  const [tileStyle, setTileStyle] = useState<TileStyle>(initialAccuracy !== null && initialAccuracy > 30 ? "satellite" : "roadmap");
   const [locked, setLocked] = useState(false);
   const [tool, setTool] = useState<MapTool>(null);
   const [pin, setPin] = useState<MapPoint | null>(initialPin);
   const [areaBounds, setAreaBounds] = useState<MapBounds | null>(initialAreaBounds);
-  const [selectionMode, setSelectionMode] = useState<"pin" | "area" | null>(initialAreaBounds ? "area" : initialPin ? "pin" : null);
+  const [areaStart, setAreaStart] = useState<MapPoint | null>(null);
+  const [selectionMode, setSelectionMode] = useState<"pin" | "area" | null>(null);
+  const [pinConfirmed, setPinConfirmed] = useState(false);
+  const [movedFromPoorGps, setMovedFromPoorGps] = useState(initialAccuracy === null || initialAccuracy <= 30);
   const [message, setMessage] = useState("");
-  const onMapReady = useCallback((instance: L.Map) => setMap(instance), []);
-  const onDrawComplete = useCallback((bounds: MapBounds) => {
-    setAreaBounds(bounds);
-    setPin(null);
-    setSelectionMode("area");
-    setMessage("Area selected. Confirm to save it.");
-  }, []);
-  const onDrawError = useCallback((error: string) => setMessage(error), []);
-  const placePin = useCallback((point: MapPoint) => {
-    setPin(point);
-    setAreaBounds(null);
-    setSelectionMode("pin");
-    setMessage("Pin placed. Confirm to save this location.");
-  }, []);
+  const apiStatus = useApiLoadingStatus();
+  const onMapReady = useCallback((instance: google.maps.Map) => setMap(instance), []);
+  const markMovedFromGps = useCallback(() => setMovedFromPoorGps(true), []);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -208,66 +78,119 @@ export default function VendorLocationMapPicker({ initialCenter, initialPin, ini
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [onClose]);
 
+  const poorFixNeedsMove = initialAccuracy !== null && initialAccuracy > 30;
   const instructions = !locked
-    ? "Move and zoom the map to your shop. Lock it when you’re ready to choose a pin or area."
+    ? "Move and zoom the map to your shop, then switch to satellite and lock the map."
     : tool === "pin"
-      ? "Tap or click the map to place your pickup pin."
+      ? "Tap your exact shop entrance on the satellite map."
       : tool === "area"
-        ? "Drag over the map to draw a box around your operating area."
-        : "Map locked. Choose Add pin or Draw area.";
+        ? "Tap two opposite corners to draw the operating area. A confirmed satellite pin is still required."
+        : "Map locked. Add a pickup pin or draw an operating area.";
+
+  function placePin(position: MapPoint) {
+    if (tileStyle !== "satellite") {
+      setMessage("Switch to satellite view before placing or confirming the shop pin.");
+      return;
+    }
+    if (poorFixNeedsMove && !movedFromPoorGps) {
+      setMessage("GPS accuracy is over 30 m. Move the map away from the GPS estimate, then place the exact pin in satellite view.");
+      return;
+    }
+    setPin(position);
+    setPinConfirmed(true);
+    setSelectionMode("pin");
+    setMessage("Satellite pickup pin confirmed. You can now confirm this location.");
+  }
+
+  function placeAreaCorner(position: MapPoint) {
+    if (!areaStart) {
+      setAreaStart(position);
+      setMessage("Tap the opposite corner of the operating area.");
+      return;
+    }
+    const bounds = {
+      south: Math.min(areaStart.lat, position.lat),
+      west: Math.min(areaStart.lng, position.lng),
+      north: Math.max(areaStart.lat, position.lat),
+      east: Math.max(areaStart.lng, position.lng),
+    };
+    if (bounds.north - bounds.south < 0.0001 || bounds.east - bounds.west < 0.0001) {
+      setAreaStart(null);
+      setMessage("Choose corners farther apart to draw a larger operating area.");
+      return;
+    }
+    setAreaBounds(bounds);
+    setAreaStart(null);
+    setSelectionMode("area");
+    setMessage("Operating area drawn. Confirmed satellite pickup pin is required to save.");
+  }
 
   function confirmSelection() {
-    if (!locked || !selectionMode) return;
+    if (!pinConfirmed || !pin || tileStyle !== "satellite") return;
     if (selectionMode === "area" && areaBounds) {
-      const center = centerOfBounds(areaBounds);
-      onConfirm({ mode: "area", ...center, areaBounds });
-    } else if (selectionMode === "pin" && pin) {
-      onConfirm({ mode: "pin", ...pin });
+      onConfirm({
+        mode: "area",
+        lat: pin.lat,
+        lng: pin.lng,
+        areaBounds,
+        source: "map_pin",
+        accuracy: initialAccuracy,
+        satelliteConfirmed: true,
+      });
+    } else {
+      onConfirm({ mode: "pin", ...pin, source: "map_pin", accuracy: initialAccuracy, satelliteConfirmed: true });
     }
   }
 
   return <div className="fixed inset-0 z-[100] bg-[#18251c]" role="dialog" aria-modal="true" aria-label="Choose your shop location">
-    <MapContainer
-      center={[initialCenter.lat, initialCenter.lng]}
-      zoom={15}
-      maxZoom={22}
-      zoomControl={false}
-      scrollWheelZoom
-      touchZoom
-      className="absolute inset-0 h-full w-full"
-    >
-      <TileLayer
-        key={tileStyle}
-        url={tileStyle === "street" ? STREET_TILES : SATELLITE_TILES}
-        attribution={tileStyle === "street" ? STREET_ATTRIBUTION : SATELLITE_ATTRIBUTION}
-        maxNativeZoom={19}
-        maxZoom={22}
-      />
-      <MapController locked={locked} onReady={onMapReady} />
-      <InitialView center={initialCenter} bounds={initialAreaBounds} />
-      <PinPlacement enabled={locked && tool === "pin"} onPlace={placePin} />
-      <DrawArea enabled={locked && tool === "area"} onComplete={onDrawComplete} onError={onDrawError} />
-      <SelectionOverlay pin={pin} areaBounds={areaBounds} />
-    </MapContainer>
+    {hasGoogleMapsKey && apiStatus !== APILoadingStatus.FAILED && apiStatus !== APILoadingStatus.AUTH_FAILURE
+      ? <Map
+        className="absolute inset-0 h-full w-full"
+        defaultCenter={initialCenter}
+        defaultZoom={17}
+        maxZoom={21}
+        mapTypeId={tileStyle}
+        gestureHandling={locked ? "none" : "greedy"}
+        disableDefaultUI
+        onClick={(event) => {
+          if (!locked || !event.detail.latLng) return;
+          const point = { lat: event.detail.latLng.lat, lng: event.detail.latLng.lng };
+          if (tool === "pin") placePin(point);
+          if (tool === "area") placeAreaCorner(point);
+        }}
+      >
+        <MapController locked={locked} onReady={onMapReady} />
+        <MapCameraListener initialCenter={initialCenter} onMoved={markMovedFromGps} />
+        {pin && <Marker position={pin} title="Confirmed vendor pickup pin" />}
+        {areaBounds && <Rectangle
+          bounds={{ north: areaBounds.north, south: areaBounds.south, east: areaBounds.east, west: areaBounds.west }}
+          strokeColor="#1d5a3c"
+          strokeWeight={3}
+          fillColor="#8ebf72"
+          fillOpacity={0.22}
+          clickable={false}
+        />}
+      </Map>
+      : <div className="absolute inset-0 grid place-items-center p-8 text-center font-bold text-white" role="alert">{hasGoogleMapsKey ? "Google Maps could not load. Please try again later." : "Google Maps is not configured for this deployment."}</div>}
 
     <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] flex justify-center px-3 pt-[max(12px,env(safe-area-inset-top))]">
       <div className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/60 bg-white/95 p-1.5 shadow-[0_12px_40px_#10211640] backdrop-blur-xl">
         <div className="flex shrink-0 rounded-full bg-[#edf1e9] p-1">
-          <button type="button" className={`rounded-full px-3 py-2 text-xs font-extrabold ${tileStyle === "street" ? "bg-[#1d5a3c] text-white" : "text-[#425347]"}`} aria-pressed={tileStyle === "street"} onClick={() => setTileStyle("street")}>Map</button>
+          <button type="button" className={`rounded-full px-3 py-2 text-xs font-extrabold ${tileStyle === "roadmap" ? "bg-[#1d5a3c] text-white" : "text-[#425347]"}`} aria-pressed={tileStyle === "roadmap"} onClick={() => { setTileStyle("roadmap"); setPinConfirmed(false); }}>Map</button>
           <button type="button" className={`rounded-full px-3 py-2 text-xs font-extrabold ${tileStyle === "satellite" ? "bg-[#1d5a3c] text-white" : "text-[#425347]"}`} aria-pressed={tileStyle === "satellite"} onClick={() => setTileStyle("satellite")}>Satellite</button>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <button type="button" className="grid h-9 w-9 place-items-center rounded-full text-lg font-bold text-[#20372a] hover:bg-[#edf1e9] disabled:opacity-40" aria-label="Zoom in" disabled={!map || locked} onClick={() => map?.zoomIn()}>+</button>
-          <button type="button" className="grid h-9 w-9 place-items-center rounded-full text-lg font-bold text-[#20372a] hover:bg-[#edf1e9] disabled:opacity-40" aria-label="Zoom out" disabled={!map || locked} onClick={() => map?.zoomOut()}>−</button>
+          <button type="button" className="grid h-9 w-9 place-items-center rounded-full text-lg font-bold text-[#20372a] hover:bg-[#edf1e9] disabled:opacity-40" aria-label="Zoom in" disabled={!map || locked} onClick={() => map?.setZoom((map.getZoom() ?? 15) + 1)}>+</button>
+          <button type="button" className="grid h-9 w-9 place-items-center rounded-full text-lg font-bold text-[#20372a] hover:bg-[#edf1e9] disabled:opacity-40" aria-label="Zoom out" disabled={!map || locked} onClick={() => map?.setZoom((map.getZoom() ?? 15) - 1)}>−</button>
         </div>
         <span className="h-7 w-px shrink-0 bg-black/10" />
         <button type="button" className={`shrink-0 rounded-full px-3 py-2 text-xs font-extrabold ${locked ? "bg-[#eaf2df] text-[#1d5a3c]" : "bg-[#20372a] text-white"}`} aria-pressed={locked} onClick={() => { setLocked((value) => !value); setTool(null); setMessage(""); }}>
           {locked ? "🔒 Locked" : "🔓 Lock map"}
         </button>
-        <button type="button" className={`shrink-0 rounded-full px-3 py-2 text-xs font-extrabold disabled:opacity-40 ${tool === "pin" ? "bg-[#e45b36] text-white" : "text-[#20372a] hover:bg-[#edf1e9]"}`} disabled={!locked} aria-pressed={tool === "pin"} onClick={() => { setTool("pin"); setSelectionMode("pin"); setPin(null); setAreaBounds(null); setMessage("Tap the map to place your pin."); }}>
+        <button type="button" className={`shrink-0 rounded-full px-3 py-2 text-xs font-extrabold disabled:opacity-40 ${tool === "pin" ? "bg-[#e45b36] text-white" : "text-[#20372a] hover:bg-[#edf1e9]"}`} disabled={!locked} aria-pressed={tool === "pin"} onClick={() => { setTool("pin"); setSelectionMode("pin"); setPin(null); setPinConfirmed(false); setMessage(tileStyle === "satellite" ? "Tap your exact shop entrance." : "Switch to satellite view to confirm a pickup pin."); }}>
           Add pin
         </button>
-        <button type="button" className={`shrink-0 rounded-full px-3 py-2 text-xs font-extrabold disabled:opacity-40 ${tool === "area" ? "bg-[#e45b36] text-white" : "text-[#20372a] hover:bg-[#edf1e9]"}`} disabled={!locked} aria-pressed={tool === "area"} onClick={() => { setTool("area"); setSelectionMode("area"); setPin(null); setAreaBounds(null); setMessage("Drag over the map to draw your operating area."); }}>
+        <button type="button" className={`shrink-0 rounded-full px-3 py-2 text-xs font-extrabold disabled:opacity-40 ${tool === "area" ? "bg-[#e45b36] text-white" : "text-[#20372a] hover:bg-[#edf1e9]"}`} disabled={!locked} aria-pressed={tool === "area"} onClick={() => { setTool("area"); setAreaStart(null); setSelectionMode("area"); setAreaBounds(null); setMessage(pinConfirmed ? "Tap two opposite corners of the operating area." : "Place and confirm a pickup pin on satellite view first."); }}>
           Draw area
         </button>
         <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-xl text-[#59675d] hover:bg-[#edf1e9]" aria-label="Close location map" onClick={onClose}>×</button>
@@ -278,13 +201,14 @@ export default function VendorLocationMapPicker({ initialCenter, initialPin, ini
       <div className="pointer-events-auto w-full max-w-xl rounded-3xl border border-white/60 bg-white/95 p-4 shadow-[0_12px_40px_#10211640] backdrop-blur-xl sm:p-5">
         <p className="text-sm font-extrabold text-[#20372a]">{instructions}</p>
         {message && <p className="mt-1 text-xs text-[#5b665d]" role="status">{message}</p>}
+        {!pinConfirmed && <p className="mt-1 text-xs font-semibold text-[#a63e26]">Satellite pickup-pin confirmation is required before saving.</p>}
         <div className="mt-3 flex gap-2">
           <button type="button" className="flex-1 rounded-full border border-[#d6ded1] px-4 py-3 text-sm font-bold text-[#20372a]" onClick={onClose}>Cancel</button>
-          <button type="button" className="flex-1 rounded-full bg-[#1d5a3c] px-4 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-40" disabled={!locked || !selectionMode || (selectionMode === "pin" && !pin) || (selectionMode === "area" && !areaBounds)} onClick={confirmSelection}>
+          <button type="button" className="flex-1 rounded-full bg-[#1d5a3c] px-4 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-40" disabled={!hasGoogleMapsKey || !locked || !pinConfirmed || tileStyle !== "satellite" || (selectionMode === "area" && !areaBounds)} onClick={confirmSelection}>
             Confirm location
           </button>
         </div>
-        <p className="mt-2 text-center text-[10px] text-[#69756b]">Map data © OpenStreetMap contributors · CARTO · Satellite imagery © Esri</p>
+        <p className="mt-2 text-center text-[10px] text-[#69756b]">Map data © Google Maps</p>
       </div>
     </div>
   </div>;

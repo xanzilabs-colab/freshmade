@@ -681,7 +681,7 @@
   font-size: 12px;
 }
 
-.driver-shell .leaflet-container.driver-map-canvas {
+.driver-shell .driver-map-canvas {
   height: min(62vh, 520px);
   min-height: 360px;
   margin-top: 14px;

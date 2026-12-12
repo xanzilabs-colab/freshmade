@@ -12,12 +12,8 @@ const cacheLimit = 500;
 const routeCache = new Map<string, CachedRoute>();
 const routeResponse = z.object({
   routes: z.array(z.object({
-    sections: z.array(z.object({
-      summary: z.object({
-        length: z.number().nonnegative(),
-        duration: z.number().nonnegative(),
-      }),
-    })),
+    distanceMeters: z.number().nonnegative(),
+    duration: z.string().regex(/^\d+(?:\.\d+)?s$/),
   })),
 });
 
@@ -61,10 +57,10 @@ export async function getDrivingRouteInfo(originLat: number, originLng: number, 
   const cached = routeCache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
 
-  const apiKey = process.env.NEXT_PUBLIC_HERE_API_KEY?.trim();
+  const apiKey = process.env.GOOGLE_MAPS_SERVER_API_KEY?.trim();
   if (!apiKey) {
     if (!missingKeyWarningShown) {
-      console.warn("HERE routing key is missing; delivery distances are using a buffered straight-line estimate.");
+      console.warn("Google Maps server API key is missing; delivery distances are using a buffered straight-line estimate.");
       missingKeyWarningShown = true;
     }
     const estimate = bufferedEstimate(origin, destination);
@@ -72,25 +68,35 @@ export async function getDrivingRouteInfo(originLat: number, originLng: number, 
     return estimate;
   }
 
-  const url = new URL("https://router.hereapi.com/v8/routes");
-  url.searchParams.set("transportMode", "car");
-  url.searchParams.set("origin", `${origin.lat},${origin.lng}`);
-  url.searchParams.set("destination", `${destination.lat},${destination.lng}`);
-  url.searchParams.set("return", "summary");
-  url.searchParams.set("apiKey", apiKey);
-
   try {
-    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
-    if (!response.ok) throw new Error("HERE routing returned an unsuccessful response.");
+    const response = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
+      method: "POST",
+      cache: "no-store",
+      signal: AbortSignal.timeout(8_000),
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": apiKey,
+        "X-Goog-FieldMask": "routes.distanceMeters,routes.duration",
+      },
+      body: JSON.stringify({
+        origin: { location: { latLng: { latitude: origin.lat, longitude: origin.lng } } },
+        destination: { location: { latLng: { latitude: destination.lat, longitude: destination.lng } } },
+        travelMode: "DRIVE",
+        regionCode: "ZA",
+        units: "METRIC",
+      }),
+    });
+    if (!response.ok) throw new Error("Google Routes returned an unsuccessful response.");
     const parsed = routeResponse.safeParse(await response.json() as unknown);
-    const summary = parsed.success ? parsed.data.routes[0]?.sections[0]?.summary : undefined;
-    if (!summary) throw new Error("HERE routing returned no route summary.");
-    const result = { distanceKm: summary.length / 1_000, durationMinutes: Math.round(summary.duration / 60) };
+    const route = parsed.success ? parsed.data.routes[0] : undefined;
+    if (!route) throw new Error("Google Routes returned no route summary.");
+    const durationSeconds = Number(route.duration.slice(0, -1));
+    const result = { distanceKm: route.distanceMeters / 1_000, durationMinutes: Math.round(durationSeconds / 60) };
     remember(key, result);
     return result;
   } catch {
     if (!providerFailureWarningShown) {
-      console.warn("HERE routing is unavailable; delivery distances are using a buffered straight-line estimate.");
+      console.warn("Google Routes is unavailable; delivery distances are using a buffered straight-line estimate.");
       providerFailureWarningShown = true;
     }
     const estimate = bufferedEstimate(origin, destination);
