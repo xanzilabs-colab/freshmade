@@ -42,11 +42,24 @@ const Body = z.object({
   email: z.string().trim().email().max(254).optional(),
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
-  landmark: z.string().trim().max(200).optional(),
+  deliveryDescription: z.string().trim().max(300).optional(),
+  deliveryAccuracyM: z.number().int().min(0).max(100_000).optional(),
+  pinConfirmed: z.boolean().optional(),
   note: z.string().trim().max(300).optional(),
   consent: z.literal(true),
   ref: z.string().max(100).nullable().optional(),
   promoCode: z.string().trim().min(1).max(30).optional(),
+}).superRefine((body, context) => {
+  if (body.fulfilment !== "delivery") return;
+  if (body.lat === undefined || body.lng === undefined) {
+    context.addIssue({ code: "custom", path: ["lat"], message: "Set your delivery pin on the map." });
+  }
+  if (!body.deliveryDescription || body.deliveryDescription.trim().length < 5) {
+    context.addIssue({ code: "custom", path: ["deliveryDescription"], message: "Enter your house or stand number, street or village, and a landmark." });
+  }
+  if (body.pinConfirmed !== true) {
+    context.addIssue({ code: "custom", path: ["pinConfirmed"], message: "Confirm your delivery pin on the map." });
+  }
 });
 
 export const runtime = "nodejs";
@@ -69,7 +82,6 @@ export async function POST(request: Request) {
     if (body.paymentOption === "saved_card" && !body.savedPaymentMethodId) {
       throw new HttpError(400, "Choose a saved card.");
     }
-    if (body.fulfilment === "delivery" && (body.lat === undefined || body.lng === undefined || !body.landmark)) throw new HttpError(400, "Add your delivery location and a gate or landmark.");
 
     const admin = supabaseAdmin();
     const settings = await getSettings();
@@ -240,7 +252,7 @@ export async function POST(request: Request) {
       p_contact_phone: phone,
       p_lat: body.lat ?? 0,
       p_lng: body.lng ?? 0,
-      p_landmark: body.landmark ?? null,
+      p_landmark: body.fulfilment === "delivery" ? body.deliveryDescription ?? null : null,
       p_note: body.note ?? null,
       p_service_fee_cents: calculatedServiceFeeCents,
       p_vendor_delivery_fees: deliveryFeeByVendor,
@@ -284,6 +296,18 @@ export async function POST(request: Request) {
         hint: checkoutError.hint,
       });
       throw new HttpError(500, "We couldn't create your order. Please try again. If this keeps happening, contact support.", "checkout_failed");
+    }
+    if (body.fulfilment === "delivery" && body.deliveryAccuracyM !== undefined) {
+      const { error: accuracyError } = await admin.from("checkout_groups")
+        .update({ delivery_location_accuracy_m: body.deliveryAccuracyM })
+        .eq("id", result.group_id);
+      if (accuracyError) {
+        if (accuracyError.code === "42703" || accuracyError.code === "PGRST204") {
+          console.warn("Order GPS accuracy was not saved; apply the order delivery accuracy migration.");
+        } else {
+          console.error("Could not save order GPS accuracy.", { code: accuracyError.code });
+        }
+      }
     }
     if (body.ref) {
       const { error } = await admin.from("orders").update({ ref: body.ref }).in("id", result.order_ids);

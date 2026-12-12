@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { Map, useMap } from "@vis.gl/react-google-maps";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "./cart-store";
 import { zar } from "@/lib/money";
@@ -9,6 +11,8 @@ import { optionSummary } from "@/lib/product-options";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
+
+const DeliveryLocationPicker = dynamic(() => import("@/components/DeliveryLocationPicker"), { ssr: false });
 
 type MinimumOrderViolation = { vendorId: string; businessName: string; subtotalCents: number; minimumOrderCents: number; shortfallCents: number };
 type PaymentOption = "apple_pay" | "google_pay" | "card" | "saved_card" | "pay_online" | "cash_delivery" | "card_delivery" | "cash_collection" | "card_collection";
@@ -30,23 +34,66 @@ const Icon = {
   googlePay: <svg {...svgProps} stroke="none"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.4Z" /><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1a5.9 5.9 0 0 1-5.5-4.1H3.2v2.6A10 10 0 0 0 12 22Z" /><path fill="#FBBC05" d="M6.5 14a6 6 0 0 1 0-3.9V7.5H3.2a10 10 0 0 0 0 9l3.3-2.5Z" /><path fill="#EA4335" d="M12 6a5.4 5.4 0 0 1 3.8 1.5l2.9-2.9A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.8 5.5l3.3 2.6A5.9 5.9 0 0 1 12 6Z" /></svg>,
 };
 
-function CheckoutMap({ location, editable }: { location: { lat: number; lng: number } | null; editable: boolean }) {
-  const openAddresses = () => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"));
+function CheckoutMap({ location, editable, onEdit, onCenterChange }: {
+  location: { lat: number; lng: number } | null;
+  editable: boolean;
+  onEdit: () => void;
+  onCenterChange: (center: { lat: number; lng: number }) => void;
+}) {
   if (!location) {
     return <div className="cm-co-map is-empty">
-      <span>Add an address to see it on the map</span>
-      <button type="button" className="cm-button cm-button--secondary cm-button--small" onClick={openAddresses}>Add address</button>
+      <span>Set your delivery pin on the map</span>
+      <button type="button" className="cm-button cm-button--secondary cm-button--small" onClick={onEdit}>Choose pin</button>
     </div>;
   }
-  const dx = 0.0042, dy = 0.0026;
-  const bbox = [location.lng - dx, location.lat - dy, location.lng + dx, location.lat + dy].map((n) => n.toFixed(5)).join(",");
   return <div className="cm-co-map">
-    <iframe title="Map showing your delivery address" src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik`} loading="lazy" tabIndex={-1} referrerPolicy="no-referrer" />
+    <Map
+      className="cm-co-map-canvas"
+      defaultCenter={{ lat: location.lat, lng: location.lng }}
+      defaultZoom={16}
+      maxZoom={21}
+      gestureHandling="greedy"
+      disableDefaultUI
+    >
+      <CheckoutMapCamera
+        center={{ lat: location.lat, lng: location.lng }}
+        onCenterChange={onCenterChange}
+      />
+    </Map>
+    <span className="cm-co-map-location-status">Pin set on map</span>
     <span className="cm-co-map-pin" aria-hidden>
       <svg viewBox="0 0 44 56"><ellipse cx="22" cy="53" rx="8" ry="2.5" fill="rgba(0,0,0,.18)" /><path d="M22 1C10.4 1 1 10.1 1 21.7c0 14.6 17.2 28.6 19.8 30.8a1.7 1.7 0 0 0 2.4 0C25.8 50.3 43 36.3 43 21.7 43 10.1 33.6 1 22 1z" fill="#4a7324" /><circle cx="22" cy="21.5" r="12.5" fill="#e2edc5" /><circle cx="22" cy="21.5" r="5" fill="#4a7324" /></svg>
     </span>
-    {editable && <button type="button" className="cm-co-map-edit" aria-label="Change delivery address" onClick={openAddresses}>{Icon.edit}</button>}
+    {editable && <button type="button" className="cm-co-map-edit" aria-label="Change delivery pin" onClick={onEdit}>{Icon.edit}</button>}
   </div>;
+}
+
+function CheckoutMapCamera({ center, onCenterChange }: {
+  center: { lat: number; lng: number };
+  onCenterChange: (center: { lat: number; lng: number }) => void;
+}) {
+  const map = useMap();
+  const lastCenter = useRef(center);
+  const { lat, lng } = center;
+  useEffect(() => {
+    if (!map) return;
+    const previous = lastCenter.current;
+    if (Math.abs(previous.lat - lat) > 0.00001 || Math.abs(previous.lng - lng) > 0.00001) {
+      lastCenter.current = { lat, lng };
+      map.setCenter({ lat, lng });
+    }
+    const listener = map.addListener("idle", () => {
+      const current = map.getCenter();
+      if (!current) return;
+      const next = { lat: current.lat(), lng: current.lng() };
+      if (Math.abs(lastCenter.current.lat - next.lat) <= 0.00001
+        && Math.abs(lastCenter.current.lng - next.lng) <= 0.00001) return;
+      lastCenter.current = next;
+      onCenterChange(next);
+    });
+    return () => listener.remove();
+  }, [lat, lng, map, onCenterChange]);
+  return null;
 }
 
 export function CheckoutForm() {
@@ -72,7 +119,9 @@ export function CheckoutForm() {
   const [error, setError] = useState("");
   const [quoteError, setQuoteError] = useState("");
   const [quote, setQuote] = useState<{ subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number; minimumOrderViolations: MinimumOrderViolation[] } | null>(null);
-  const [location, setLocation] = useState<{ lat: number; lng: number; label?: string } | null>(null);
+  const [location, setLocation] = useState<{ lat: number; lng: number; label?: string; accuracy?: number } | null>(null);
+  const [pinConfirmed, setPinConfirmed] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [accountStatus, setAccountStatus] = useState<"checking" | "guest" | "saved" | "error">("checking");
   const [accountError, setAccountError] = useState("");
@@ -89,6 +138,18 @@ export function CheckoutForm() {
   const subtotalCents = cart.lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0);
   const itemCount = cart.lines.reduce((sum, line) => sum + line.qty, 0);
   const vendorName = cart.lines[0]?.vendorName ?? "the shop";
+
+  const updateMapPin = useCallback((point: { lat: number; lng: number }) => {
+    setLocation((current) => current ? { ...current, ...point, label: "Pin set on map" } : null);
+    setPinConfirmed(true);
+    const detail = { ...location, ...point, label: "Pin set on map", pinConfirmed: true };
+    try {
+      localStorage.setItem("freshamade-location", JSON.stringify(detail));
+    } catch {
+      // The selected pin remains available for this checkout session.
+    }
+    window.dispatchEvent(new CustomEvent("freshmade:location-updated", { detail }));
+  }, [location]);
 
   useEffect(() => {
     let active = true;
@@ -158,24 +219,73 @@ export function CheckoutForm() {
   useEffect(() => {
     function readLocation() {
       try {
-        const saved = JSON.parse(localStorage.getItem("freshamade-location") ?? "null") as { lat?: number; lng?: number; label?: string } | null;
+        const saved = JSON.parse(localStorage.getItem("freshamade-location") ?? "null") as { lat?: number; lng?: number; label?: string; accuracy?: number } | null;
         if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lng)) {
-          setLocation({ lat: saved.lat as number, lng: saved.lng as number, label: saved.label });
-        } else setLocation(null);
+          setLocation({ lat: saved.lat as number, lng: saved.lng as number, label: saved.label, accuracy: saved.accuracy });
+          setPinConfirmed(saved.accuracy === undefined || saved.accuracy <= 50);
+        } else {
+          setLocation(null);
+          setPinConfirmed(false);
+        }
       } catch {
         setLocation(null);
       }
     }
     const onLocationUpdated = (event: Event) => {
-      const detail = (event as CustomEvent<{ lat: number; lng: number; label?: string }>).detail;
+      const detail = (event as CustomEvent<{ lat: number; lng: number; label?: string; accuracy?: number; pinConfirmed?: boolean }>).detail;
       if (Number.isFinite(detail?.lat) && Number.isFinite(detail?.lng)) {
-        setLocation({ lat: detail.lat, lng: detail.lng, label: detail.label });
+        setLocation({ lat: detail.lat, lng: detail.lng, label: detail.label, accuracy: detail.accuracy });
+        setPinConfirmed(detail.pinConfirmed ?? (detail.accuracy === undefined || detail.accuracy <= 50));
       } else readLocation();
     };
     readLocation();
     window.addEventListener("freshmade:location-updated", onLocationUpdated);
     return () => window.removeEventListener("freshmade:location-updated", onLocationUpdated);
   }, []);
+
+  function confirmDeliveryPin(selection: { formattedAddress: string; landmarkNote: string; lat: number; lng: number; accuracy: number | null }) {
+    const updated = {
+      lat: selection.lat,
+      lng: selection.lng,
+      accuracy: selection.accuracy ?? undefined,
+      label: selection.formattedAddress.trim() || "Pin set on map",
+      pinConfirmed: true,
+    };
+    setLocation(updated);
+    setPinConfirmed(true);
+    setMapOpen(false);
+    setError("");
+    try {
+      localStorage.setItem("freshamade-location", JSON.stringify(updated));
+    } catch {
+      setError("Pin is set for this checkout, but this browser could not save it for next time.");
+    }
+    window.dispatchEvent(new CustomEvent("freshmade:location-updated", { detail: updated }));
+  }
+
+  async function handleUseMyLocation() {
+    setError("");
+    try {
+      const fix = await locate();
+      const updated = { lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy, label: "Pin set on map", pinConfirmed: fix.accuracy <= 50 };
+      setLocation(updated);
+      setPinConfirmed(fix.accuracy <= 50);
+      try {
+        localStorage.setItem("freshamade-location", JSON.stringify(updated));
+      } catch {
+        // Location remains available in this checkout session.
+      }
+      window.dispatchEvent(new CustomEvent("freshmade:location-updated", { detail: updated }));
+      if (fix.accuracy > 50) {
+        setError(`GPS accuracy is about ${Math.round(fix.accuracy)} m. Check and confirm the pin on the map before ordering.`);
+        setMapOpen(true);
+      }
+    } catch {
+      setPinConfirmed(false);
+      setError("Location access is unavailable. Set your pin manually on the map.");
+      setMapOpen(true);
+    }
+  }
 
   useEffect(() => {
     if (!cart.lines.length || !fulfilmentOptions) {
@@ -185,7 +295,7 @@ export function CheckoutForm() {
     }
     if (fulfilment === "delivery" && !location) {
       setQuote(null);
-      setQuoteError("Choose a saved delivery address to check delivery fees.");
+      setQuoteError("Set a delivery pin to calculate the delivery fee.");
       return;
     }
     let active = true;
@@ -242,16 +352,13 @@ export function CheckoutForm() {
       await ensureCustomerSession();
       let coords: { lat: number; lng: number } | undefined;
       if (fulfilment === "delivery") {
-        try {
-        const saved = localStorage.getItem("freshamade-location");
-        const savedLocation = saved ? JSON.parse(saved) as { lat?: number; lng?: number } : null;
-        if (savedLocation && Number.isFinite(savedLocation.lat) && Number.isFinite(savedLocation.lng)) coords = { lat: savedLocation.lat!, lng: savedLocation.lng! };
-        } catch { /* Fall back to the browser location picker. */ }
-        if (!coords) {
-          const current = await locate();
-          coords = { lat: current.lat, lng: current.lng };
-          try { localStorage.setItem("freshamade-location", JSON.stringify(coords)); } catch { /* Location storage is optional. */ }
+        if (!location || !pinConfirmed) {
+          setError("Set and confirm your delivery pin on the map before ordering.");
+          setMapOpen(true);
+          setBusy(false);
+          return;
         }
+        coords = { lat: location.lat, lng: location.lng };
       }
       const orderNote = [note.trim(), cutlery ? "Cutlery needed" : ""].filter(Boolean).join(" · ");
       const response = await fetch("/api/checkout", {
@@ -268,7 +375,9 @@ export function CheckoutForm() {
           contactName,
           contactPhone,
           ...(paymentOption !== "cash_delivery" && paymentOption !== "cash_collection" && email ? { email } : {}),
-          landmark,
+          deliveryDescription: fulfilment === "delivery" ? landmark.trim() : undefined,
+          deliveryAccuracyM: fulfilment === "delivery" && location?.accuracy !== undefined ? Math.ceil(location.accuracy) : undefined,
+          pinConfirmed: fulfilment === "delivery" ? pinConfirmed : undefined,
           note: orderNote,
           consent,
           ...coords,
@@ -309,13 +418,15 @@ export function CheckoutForm() {
   </section>;
 
   const blocked = busy || !consent || !quote || quote.minimumOrderViolations.length > 0 || Boolean(quoteError)
-    || (paymentOption === "saved_card" && !savedPaymentMethodId);
+    || (paymentOption === "saved_card" && !savedPaymentMethodId)
+    || (fulfilment === "delivery" && (!location || !pinConfirmed || !landmark.trim()));
   const total = quote ? zar(quote.totalCents) : null;
   const online = !paymentOption.includes("cash") && !paymentOption.includes("card_delivery") && !paymentOption.includes("card_collection");
   const walletLabel = paymentOption === "apple_pay" ? "Apple Pay" : paymentOption === "google_pay" ? "Google Pay" : null;
   const modeIndex = fulfilment === "collection" ? 1 : 0;
 
   return (
+    <>
     <form onSubmit={submit} className="cm-checkout-form">
       <div className="cm-checkout-layout">
         <div className="cm-checkout-fields">
@@ -387,14 +498,19 @@ export function CheckoutForm() {
           {/* Delivery address */}
           {fulfilment === "delivery" && <section className="cm-co-sec">
             <h2>Delivery address</h2>
-            <CheckoutMap location={location} editable />
+            <CheckoutMap location={location} editable onEdit={() => setMapOpen(true)} onCenterChange={updateMapPin} />
             <button type="button" className="cm-checkout-address" onClick={() => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"))}>
               <span className="cm-checkout-address-icon" aria-hidden>{Icon.pin}</span>
-              <span><strong>{location?.label || "Choose a delivery address"}</strong><small>{location ? "Saved location for delivery fees" : "Choose or search for your address"}</small></span>
+              <span><strong>{location?.label && !/address not found|address unavailable|current location|^-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?$/i.test(location.label) ? location.label : "Pin set on map"}</strong><small>{location ? "Pin location for delivery" : "Choose a saved address or set a map pin"}</small></span>
               <span className="cm-checkout-address-change">Change</span>
             </button>
-            <p className="cm-checkout-hint">Searching for an address lets us calculate your delivery fee and route.</p>
-            <label className="cm-form-field">Gate, landmark or directions<input required maxLength={200} className="cm-input" value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="e.g. Blue gate opposite the clinic" /></label>
+            <div className="cm-checkout-address-actions">
+              <button type="button" className="cm-button cm-button--secondary cm-button--small" onClick={() => setMapOpen(true)}>Open full map</button>
+              <button type="button" className="cm-button cm-button--secondary cm-button--small" onClick={() => void handleUseMyLocation()}>Use my location</button>
+            </div>
+            <p className="cm-checkout-hint">A map pin sets your delivery point. Address lookup is optional.</p>
+            {location?.accuracy !== undefined && location.accuracy > 50 && !pinConfirmed && <p className="cm-cart-warning" role="status">GPS accuracy is about {Math.round(location.accuracy)} m. Please check and confirm the pin on the map.</p>}
+            <label className="cm-form-field">House or stand number, street or village, and landmark<input required minLength={5} maxLength={300} className="cm-input" value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="e.g. Stand 761, Sebata Street, Zone F, blue gate by the clinic" /></label>
             <label className="cm-form-field">Note for the driver (optional)<textarea className="cm-input" value={note} onChange={(event) => setNote(event.target.value)} maxLength={280} rows={2} placeholder="Gate colour, call on arrival…" /></label>
           </section>}
 
@@ -500,5 +616,13 @@ export function CheckoutForm() {
         ? <>{paymentOption === "apple_pay" ? Icon.applePay : Icon.googlePay}Pay with {walletLabel}</>
         : online ? <>{Icon.lock}Pay now</> : "Place order"}</span><strong>{total ?? "Price at checkout"}</strong></button></div>
     </form>
+    {mapOpen && <DeliveryLocationPicker
+      initialPoint={location}
+      initialLabel={location?.label === "Pin set on map" ? "" : location?.label ?? ""}
+      initialAccuracy={location?.accuracy}
+      onClose={() => setMapOpen(false)}
+      onConfirm={confirmDeliveryPin}
+    />}
+    </>
   );
 }

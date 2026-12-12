@@ -64,6 +64,7 @@ export default function DeliveryLocationPicker({
   const lastCenter = useRef<Point>(initialCenter);
   const gpsPoint = useRef<Point | null>(poorInitialFix ? initialPoint : null);
   const [pinAdjustedAfterPoorFix, setPinAdjustedAfterPoorFix] = useState(!poorInitialFix);
+  const [pinPositioned, setPinPositioned] = useState(Boolean(initialPoint));
   const accuracyRef = useRef<number | null>(initialAccuracy);
   const { locate, loading: locating, error: locationError } = useAccurateLocation();
   const onMapReady = useCallback((map: google.maps.Map) => { mapRef.current = map; }, []);
@@ -76,6 +77,7 @@ export default function DeliveryLocationPicker({
     const next = { lat: center.lat(), lng: center.lng() };
     const moved = Math.abs(lastCenter.current.lat - next.lat) > 0.00001
       || Math.abs(lastCenter.current.lng - next.lng) > 0.00001;
+    if (moved) setPinPositioned(true);
     if (moved && gpsPoint.current) {
       const movedFromGps = Math.abs(gpsPoint.current.lat - next.lat) > 0.00003
         || Math.abs(gpsPoint.current.lng - next.lng) > 0.00003;
@@ -95,11 +97,11 @@ export default function DeliveryLocationPicker({
         if (result) {
           setArea(result.formattedAddress);
         } else {
-          setAreaLookupMessage("No street address found here. Your pin coordinates are still set.");
+          setAreaLookupMessage("Pin set on map. No street address was found.");
         }
       }).catch((reason: unknown) => {
         if (!controller.signal.aborted) {
-          setAreaLookupMessage("Street address lookup failed. Your pin coordinates are still set; enter the street yourself.");
+          setAreaLookupMessage("Address lookup is unavailable. Your pin coordinates are still set.");
           console.error("Could not reverse-geocode the selected map point.", reason);
         }
       }).finally(() => {
@@ -132,6 +134,10 @@ export default function DeliveryLocationPicker({
   }
 
   function confirm() {
+    if (!pinPositioned) {
+      setError("Move the map to your delivery spot before confirming the pin.");
+      return;
+    }
     if (poorGpsNeedsPinAdjustment && (!pinAdjustedAfterPoorFix || tileStyle !== "satellite")) {
       setError("Your GPS accuracy is over 30 m. Keep satellite view on, move the map pin to your exact spot, and confirm again.");
       return;
@@ -180,7 +186,11 @@ export default function DeliveryLocationPicker({
       </div>
       <p className={styles.address} aria-live="polite">
         <strong>{lookingUp ? "Finding area…" : area || areaLookupMessage || "Move the map to set your delivery point"}</strong>
-        <small>{accuracy === null ? `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` : `GPS accuracy ±${Math.round(accuracy)} m · ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`}</small>
+        <small>{!pinPositioned
+          ? "Move the map to set a delivery pin"
+          : accuracy === null
+            ? `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`
+            : `GPS accuracy ±${Math.round(accuracy)} m · ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`}</small>
       </p>
       {poorGpsNeedsPinAdjustment && <p className={styles.error} role="status">GPS accuracy is over 30 m. Satellite view is required; adjust the map pin to confirm your exact spot.</p>}
       <button

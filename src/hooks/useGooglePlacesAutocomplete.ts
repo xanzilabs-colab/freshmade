@@ -55,7 +55,7 @@ export function useGooglePlacesAutocomplete(
         setSuggestions([]);
         setSearching(false);
         setHasSearched(true);
-        setError("Google Maps failed to load. Check the browser key, website restrictions, and Places API (New) access.");
+        setError("Address search is unavailable. Continue with the map pin.");
         return;
       }
       setSearching(hasGoogleMapsKey);
@@ -65,8 +65,8 @@ export function useGooglePlacesAutocomplete(
       const timer = window.setTimeout(() => {
         setSearching(false);
         setHasSearched(true);
-        setError("Google Places did not load. Check the browser key and Places API (New) access.");
-      }, 12_000);
+        setError("Address search is unavailable. Continue with the map pin.");
+      }, 5_000);
       return () => window.clearTimeout(timer);
     }
 
@@ -76,6 +76,14 @@ export function useGooglePlacesAutocomplete(
       setSearching(true);
       setError("");
       tokenRef.current ??= new places.AutocompleteSessionToken();
+      const requestTimeout = window.setTimeout(() => {
+        if (requestId.current !== currentRequest) return;
+        requestId.current += 1;
+        setSuggestions([]);
+        setSearching(false);
+        setHasSearched(true);
+        setError("Address search timed out. Continue with the map pin.");
+      }, 5_000);
       void places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
         input: query,
         sessionToken: tokenRef.current,
@@ -89,14 +97,13 @@ export function useGooglePlacesAutocomplete(
           if (!prediction?.placeId) return [];
           return [{ placeId: prediction.placeId, label: prediction.text.toString(), prediction }];
         }));
-      }).catch((reason: unknown) => {
+      }).catch(() => {
         if (requestId.current !== currentRequest) return;
         setSuggestions([]);
         setHasSearched(true);
-        setError(reason instanceof Error
-          ? `Google address search failed: ${reason.message}`
-          : "Google address search is unavailable. Check Places API (New) access and key restrictions.");
+        setError("Address search is unavailable. Continue with the map pin.");
       }).finally(() => {
+        window.clearTimeout(requestTimeout);
         if (requestId.current === currentRequest) setSearching(false);
       });
     }, 300);

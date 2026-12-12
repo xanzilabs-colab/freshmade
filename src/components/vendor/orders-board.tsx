@@ -7,9 +7,11 @@ import { zar } from "@/lib/money";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { isSameSouthAfricanDay } from "@/lib/south-africa-date";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { googleMapsNavigationUrl } from "@/lib/navigation";
 
 type CheckoutGroup = { contact_name: string; payment_method: string; payment_status: string };
-export type VendorDemoOrder = { id: string; number: number; status: string; fulfilment: string; total_cents: number; payment_method?: string; payment_option?: string; payment_status?: string; amount_received?: number; created_at: string; delivered_at?: string | null; ready_eta: string | null; ready_at: string | null; prep_minutes: number; is_immediate: boolean; handoverPin?: string | null; checkout_groups?: CheckoutGroup | CheckoutGroup[] | null; order_items: { name_snapshot: string; quantity: number; line_total_cents: number; options_snapshot?: OptionSnapshot[] | null }[] };
+type Dropoff = { lat: number; lng: number; delivery_landmark: string | null; delivery_note: string | null };
+export type VendorDemoOrder = { id: string; number: number; status: string; fulfilment: string; total_cents: number; payment_method?: string; payment_option?: string; payment_status?: string; amount_received?: number; created_at: string; delivered_at?: string | null; ready_eta: string | null; ready_at: string | null; prep_minutes: number; is_immediate: boolean; handoverPin?: string | null; dropoff?: Dropoff | null; checkout_groups?: CheckoutGroup | CheckoutGroup[] | null; order_items: { name_snapshot: string; quantity: number; line_total_cents: number; options_snapshot?: OptionSnapshot[] | null }[] };
 
 const tabs = [
   ["new", "New", ["awaiting_vendor"]],
@@ -128,6 +130,11 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { re
         <div className="oc-h"><span className="oc-id">Order #{order.number}</span><span className="oc-st">{LABEL[order.status] ?? order.status}</span></div>
         <div className="oc-sub">{g?.contact_name} · {ago(order.created_at)}</div>
         <div className="oc-meta"><span>{order.fulfilment === "delivery" ? "Delivery" : "Collection"}</span>{manual ? <span className={order.payment_status === "paid" ? "ok" : "due"}>{order.payment_status === "paid" ? "Paid at handoff" : order.payment_status?.replaceAll("_", " ")}</span> : <span className="ok">{g?.payment_status === "paid" ? "Paid online" : g?.payment_status}</span>}</div>
+        {order.fulfilment === "delivery" && order.dropoff && <div className="oc-sub">
+          <strong>Delivery:</strong> {order.dropoff.delivery_landmark || "Customer pin"}
+          {order.dropoff.delivery_note && <><br />{order.dropoff.delivery_note}</>}
+          <br /><a href={googleMapsNavigationUrl(order.dropoff.lat, order.dropoff.lng)} target="_blank" rel="noreferrer">Navigate</a>
+        </div>}
         <div className="oc-items">{order.order_items.map((item, i) => { const options = optionSummary(item.options_snapshot ?? []); return <div key={`${item.name_snapshot}-${i}`}><span className="q">{item.quantity}</span><span>{item.name_snapshot}{options && <small className="oc-item-options">{options}</small>}</span></div>; })}</div>
         <div className="oc-foot"><span>Total</span><b>{zar(order.total_cents)}</b></div>
         {!readOnly && <Link className="vendor-order-help" href={`/vendor/help/new?orderId=${order.id}`}>Report a problem</Link>}

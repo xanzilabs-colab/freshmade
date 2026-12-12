@@ -16,6 +16,7 @@ type Address = {
   label: string;
   lat: number;
   lng: number;
+  location_accuracy_m?: number | null;
   landmark: string | null;
   note: string | null;
   is_default: boolean;
@@ -108,7 +109,12 @@ export function CustomerAddressPicker() {
   }, [open]);
 
   function chooseAddress(address: Address) {
-    const detail = { lat: address.lat, lng: address.lng, label: address.landmark || address.label };
+    const detail = {
+      lat: address.lat,
+      lng: address.lng,
+      accuracy: address.location_accuracy_m ?? undefined,
+      label: address.landmark || address.label,
+    };
     try {
       localStorage.setItem("freshamade-location", JSON.stringify(detail));
     } catch {
@@ -316,7 +322,7 @@ export function CustomerAddressPicker() {
             </button>)}
             <GooglePlacesAttribution />
           </div>}
-          {placesSearch.error && <p className="cm-form-error" role="alert">{placesSearch.error} You can still choose the location on the map and type the street yourself.</p>}
+          {placesSearch.error && <p className="cm-address-search-consent" role="status">{placesSearch.error}</p>}
           {placesSearch.hasSearched && !placesSearch.searching && !placesSearch.suggestions.length && !placesSearch.error
             && <p className="cm-form-error" role="status">We couldn&apos;t find that address. Tap &apos;Choose on map&apos;, drop the pin on your spot, and type your street yourself.</p>}
           {areaAddress && <p className="cm-address-search-consent" aria-live="polite">Area: {areaAddress}</p>}

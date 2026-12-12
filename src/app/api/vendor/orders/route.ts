@@ -16,7 +16,7 @@ export async function GET() {
   try {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
-    const selection = "id,number,status,fulfilment,total_cents,payment_method,payment_option,payment_status,amount_received,created_at,delivered_at,ready_eta,ready_at,prep_minutes,is_immediate,checkout_groups(contact_name,payment_method,payment_status),order_items(name_snapshot,quantity,line_total_cents,options_snapshot)";
+    const selection = "id,number,status,fulfilment,total_cents,group_id,payment_method,payment_option,payment_status,amount_received,created_at,delivered_at,ready_eta,ready_at,prep_minutes,is_immediate,checkout_groups(contact_name,payment_method,payment_status),order_items(name_snapshot,quantity,line_total_cents,options_snapshot)";
     const { start, end } = southAfricanDayBounds();
     const [{ data: recentOrders, error: recentError }, { data: inTransitOrders, error: inTransitError }, { data: completedToday, error: completedError }] = await Promise.all([
       admin.from("orders").select(selection).eq("vendor_id", vendor.id).order("created_at", { ascending: false }).limit(100),
@@ -31,13 +31,22 @@ export async function GET() {
     const orders = Array.from(new Map([...(recentOrders ?? []), ...(inTransitOrders ?? []), ...(completedToday ?? [])].map((order) => [order.id, order])).values())
       .sort((left, right) => new Date(right.created_at).getTime() - new Date(left.created_at).getTime());
     const ids = orders.filter((order) => order.status === "ready").map((order) => order.id);
-    const { data: pins, error: pinError } = ids.length
-      ? await admin.from("order_pins").select("order_id,kind,pin").in("order_id", ids)
-      : { data: [], error: null };
+    const groupIds = [...new Set(orders.map((order) => order.group_id))];
+    const [{ data: pins, error: pinError }, { data: dropoffs, error: dropoffError }] = await Promise.all([
+      ids.length
+        ? admin.from("order_pins").select("order_id,kind,pin").in("order_id", ids)
+        : Promise.resolve({ data: [], error: null }),
+      groupIds.length
+        ? admin.from("group_dropoff_v").select("group_id,lat,lng,delivery_landmark,delivery_note").in("group_id", groupIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
     if (pinError) throw pinError;
+    if (dropoffError) throw dropoffError;
     const pinByOrder = new Map((pins ?? []).map((row) => [`${row.order_id}:${row.kind}`, row.pin]));
+    const dropoffByGroup = new Map((dropoffs ?? []).map((dropoff) => [dropoff.group_id, dropoff]));
     return Response.json({ orders: orders.map((order) => ({
       ...order,
+      dropoff: dropoffByGroup.get(order.group_id) ?? null,
       handoverPin: pinByOrder.get(`${order.id}:${order.fulfilment === "delivery" ? "pickup" : "customer"}`) ?? null,
     })) });
   } catch (error) { return toResponse(error); }

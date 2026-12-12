@@ -72,6 +72,7 @@ export function CustomerAddresses() {
             localStorage.setItem("freshamade-location", JSON.stringify({
               lat: preferred.lat,
               lng: preferred.lng,
+              accuracy: preferred.location_accuracy_m ?? undefined,
               label: preferred.landmark || preferred.label,
             }));
           }
@@ -397,7 +398,7 @@ export function CustomerAddresses() {
             {placesSearch.suggestions.map((suggestion) => <button key={suggestion.placeId} type="button" disabled={busy} onClick={() => void chooseSuggestion(suggestion)}><AddressLocationIcon /><span>{suggestion.label}</span></button>)}
             <GooglePlacesAttribution />
           </div>}
-          {placesSearch.error && <p className="cm-form-error" role="alert">{placesSearch.error} You can still choose the location on the map and type the street yourself.</p>}
+          {placesSearch.error && <p className="cm-address-search-consent" role="status">{placesSearch.error}</p>}
           {placesSearch.hasSearched && !placesSearch.searching && !placesSearch.suggestions.length && !placesSearch.error
             && <p className="cm-form-error" role="status">We couldn&apos;t find that address. Tap &apos;Choose on map&apos;, drop the pin on your spot, and type your street yourself.</p>}
           {formattedAddress && <p className="cm-address-search-consent" aria-live="polite">Area: {formattedAddress}</p>}

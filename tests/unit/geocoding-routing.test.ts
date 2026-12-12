@@ -8,6 +8,7 @@ import { getDrivingRouteInfo } from "@/lib/routing";
 vi.mock("server-only", () => ({}));
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -91,6 +92,18 @@ describe("Google reverse geocoding", () => {
     await reverseGeocode(-24.3, 29.5, undefined, 44);
 
     expect(new URL(fetchMock.mock.calls[0][0] as string, "https://freshmade.test").searchParams.get("accuracy")).toBe("44");
+  });
+
+  it("returns no result after the five-second reverse lookup timeout", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn((_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+    })));
+    const lookup = reverseGeocode(-24.3, 29.5);
+
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    await expect(lookup).resolves.toBeNull();
   });
 });
 

@@ -14,8 +14,12 @@ type Props = {
 
 type SelectedLocation = { lat?: number; lng?: number; accuracy?: number; label?: string; isCurrentLocation?: boolean };
 
-function coordinateLocationLabel(lat: number, lng: number) {
-  return `Current location · street unavailable (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+function coordinateLocationLabel() {
+  return "Current location";
+}
+
+function isUnresolvedLocationLabel(label: string) {
+  return /address not found|address unavailable|finding address|pin set on map|^-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?$/i.test(label.trim());
 }
 
 function SearchIcon() {
@@ -82,7 +86,7 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
         };
         const showLocationFallback = () => {
           if (!active || currentLookupId !== lookupId) return;
-          setSelectedLocation(coordinateLocationLabel(lat, lng));
+          setSelectedLocation(coordinateLocationLabel());
         };
         void reverseGeocode(lat, lng, controller.signal, selected?.accuracy).then((address) => {
           if (address?.formattedAddress) saveLabel(address.formattedAddress);
@@ -93,7 +97,11 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
         return;
       }
 
-      setSelectedLocation(label || locationLabel || "Add address");
+      setSelectedLocation(label && !isUnresolvedLocationLabel(label)
+        ? label
+        : typeof lat === "number" && Number.isFinite(lat) && typeof lng === "number" && Number.isFinite(lng)
+          ? coordinateLocationLabel()
+          : locationLabel || "Add address");
     }
 
     const onLocationUpdated = (event: Event) => {

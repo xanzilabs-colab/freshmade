@@ -23,13 +23,28 @@ export async function reverseGeocode(
   }
   const params = new URLSearchParams({ lat: String(lat), lng: String(lng) });
   if (accuracyM !== undefined && Number.isFinite(accuracyM)) params.set("accuracy", String(accuracyM));
-  const response = await fetch(`/api/geocoding/reverse?${params}`, {
-    signal,
-    headers: { Accept: "application/json" },
-  });
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error("Google address lookup is temporarily unavailable.");
-  const payload: unknown = await response.json();
+  const controller = new AbortController();
+  const relayAbort = () => controller.abort(signal?.reason);
+  if (signal?.aborted) relayAbort();
+  else signal?.addEventListener("abort", relayAbort, { once: true });
+  const timeout = setTimeout(() => controller.abort(), 5_000);
+  let payload: unknown;
+  try {
+    const response = await fetch(`/api/geocoding/reverse?${params}`, {
+      signal: controller.signal,
+      headers: { Accept: "application/json" },
+    });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error("Google address lookup is temporarily unavailable.");
+    payload = await response.json();
+  } catch (reason) {
+    if (signal?.aborted) throw reason;
+    if (controller.signal.aborted) return null;
+    throw reason;
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener("abort", relayAbort);
+  }
   if (!isRecord(payload) || typeof payload.formattedAddress !== "string") {
     throw new Error("Google address lookup returned an invalid response.");
   }
