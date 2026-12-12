@@ -78,6 +78,23 @@ describe("HERE address search", () => {
     expect(new URL(fetchMock.mock.calls[1][0] as string).pathname).toBe("/v1/geocode");
   });
 
+  it("keeps numbered street suggestions when a provider omits a locality token", async () => {
+    vi.stubEnv("NEXT_PUBLIC_HERE_API_KEY", "test-here-key");
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      items: [{
+        title: "761 Example Street",
+        position: { lat: -24.2941, lng: 29.5283 },
+        address: { label: "761 Example Street", houseNumber: "761", street: "Example Street" },
+      }],
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(searchAddresses("761 Example St, Sampletown, 1234")).resolves.toMatchObject([{
+      formattedAddress: "761 Example Street",
+      street: "761 Example Street",
+    }]);
+  });
+
   it("falls back to relevant OSM results when HERE suggestions do not match", async () => {
     vi.stubEnv("NEXT_PUBLIC_HERE_API_KEY", "test-here-key");
     const fetchMock = vi.fn()
@@ -234,6 +251,31 @@ describe("HERE address search", () => {
     await expect(reverseGeocode(-24.2941, 29.5283, undefined, 20)).resolves.toMatchObject({
       formattedAddress: "Example Street, Sampletown, 1234",
       street: "Example Street",
+      city: "Sampletown",
+    });
+  });
+
+  it("omits street details when GPS accuracy is too broad to identify a street", async () => {
+    vi.stubEnv("NEXT_PUBLIC_HERE_API_KEY", "test-here-key");
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        items: [{
+          resultType: "street",
+          position: { lat: -24.2941, lng: 29.5283 },
+          address: { label: "Main Street, Sampletown", street: "Main Street", city: "Sampletown" },
+        }],
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        display_name: "Main Street, Sampletown, 1234, South Africa",
+        lat: "-24.2941",
+        lon: "29.5283",
+        address: { road: "Main Street", town: "Sampletown", postcode: "1234" },
+      }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(reverseGeocode(-24.2941, 29.5283, undefined, 40)).resolves.toMatchObject({
+      formattedAddress: "Sampletown, 1234",
+      street: null,
       city: "Sampletown",
     });
   });

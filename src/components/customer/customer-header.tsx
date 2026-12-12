@@ -39,6 +39,7 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
     let active = true;
     let lookupId = 0;
     let lookupController: AbortController | null = null;
+    let resolvedLocationKey: string | null = null;
 
     function syncLocation(location?: SelectedLocation) {
       lookupController?.abort();
@@ -57,15 +58,19 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
       const label = selected?.label?.trim();
       const lat = selected?.lat;
       const lng = selected?.lng;
+      const locationKey = typeof lat === "number" && typeof lng === "number"
+        ? `${lat}:${lng}:${selected?.accuracy ?? ""}`
+        : "";
       const needsAddressLookup = label === "Current location"
         || label === "Near you"
-        || (selected?.isCurrentLocation === true && /^Address (not found|unavailable) ·/.test(label ?? ""));
+        || (selected?.isCurrentLocation === true && resolvedLocationKey !== locationKey);
       if (needsAddressLookup && typeof lat === "number" && Number.isFinite(lat) && typeof lng === "number" && Number.isFinite(lng)) {
         const controller = new AbortController();
         lookupController = controller;
         setSelectedLocation("Finding address…");
         const saveLabel = (resolvedLabel: string) => {
           if (!active || currentLookupId !== lookupId) return;
+          resolvedLocationKey = locationKey;
           const detail = { ...selected, label: resolvedLabel, isCurrentLocation: true };
           setSelectedLocation(resolvedLabel);
           try {
