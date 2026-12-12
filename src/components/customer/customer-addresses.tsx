@@ -381,6 +381,40 @@ export function CustomerAddresses() {
 
   useEffect(() => { void load(); }, []);
 
+  useEffect(() => {
+    if (!formOpen || point) {
+      setSearching(false);
+      return;
+    }
+    const query = landmark.trim();
+    if (query.length < 4) {
+      setSuggestions([]);
+      setSearching(false);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setSearching(true);
+      setError("");
+      try {
+        const matches = await searchAddresses(query, undefined, undefined, controller.signal);
+        setSuggestions(matches);
+        if (!matches.length) setError("No matching address found. Try adding your town or a nearby landmark.");
+      } catch (reason) {
+        if (!controller.signal.aborted) {
+          setSuggestions([]);
+          setError(reason instanceof Error ? reason.message : "Could not search for that address.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setSearching(false);
+      }
+    }, 400);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [formOpen, landmark, point]);
+
   function resetForm() {
     setEditingAddress(null);
     setLabel("");
@@ -433,25 +467,6 @@ export function CustomerAddresses() {
       setError(reason instanceof Error ? reason.message : "Could not read your location.");
     } finally {
       setLocationBusy(false);
-    }
-  }
-
-  async function searchAddress() {
-    const query = landmark.trim();
-    if (query.length < 4) {
-      setError("Enter at least four characters to search for an address.");
-      return;
-    }
-    setSearching(true);
-    setError("");
-    try {
-      const matches = await searchAddresses(query, point?.lat, point?.lng);
-      setSuggestions(matches);
-      if (!matches.length) setError("No matching address found. Try adding your town or a nearby landmark.");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not search for that address.");
-    } finally {
-      setSearching(false);
     }
   }
 
@@ -618,9 +633,9 @@ export function CustomerAddresses() {
         <div className="cm-modal-heading"><h2 id="cm-address-modal-title">{editingAddress ? "Edit address" : "Add an address"}</h2><button className="cm-modal-close" type="button" aria-label="Close" onClick={resetForm}>×</button></div>
         <form className="cm-settings-card cm-address-form" onSubmit={(event) => void save(event)}>
           <label className="cm-form-field">Address label<input className="cm-input" required maxLength={40} value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Home, work..." /></label>
-          <label className="cm-form-field">Street / area or landmark<input className="cm-input" required minLength={2} maxLength={200} value={landmark} onChange={(event) => { setLandmark(event.target.value); setPoint(null); setLocationAccuracy(null); setSuggestions([]); }} placeholder="Street, township, nearby landmark" autoComplete="street-address" /></label>
+          <label className="cm-form-field">Street / area or landmark<input className="cm-input" required minLength={2} maxLength={200} value={landmark} onChange={(event) => { setLandmark(event.target.value); setPoint(null); setLocationAccuracy(null); setSuggestions([]); setError(""); }} placeholder="Street, township, nearby landmark" autoComplete="street-address" /></label>
           <p className="cm-address-search-consent">Address search uses HERE when configured, with OpenStreetMap as a fallback.</p>
-          <button className="cm-button cm-button--secondary cm-button--small cm-address-search" type="button" aria-busy={searching} disabled={searching} onClick={() => void searchAddress()}>{searching ? "Searching..." : "Search address"}</button>
+          {searching && <p className="cm-address-search-consent" role="status">Searching addresses...</p>}
           {suggestions.length > 0 && <div className="cm-address-suggestions" aria-label="Address search results">
             {suggestions.map((suggestion, index) => <button key={`${suggestion.lat}-${suggestion.lng}-${index}`} type="button" onClick={() => { setLandmark(suggestion.label); setPoint({ lat: suggestion.lat, lng: suggestion.lng }); setLocationAccuracy(null); setSuggestions([]); setError(""); }}><AddressLocationIcon /><span>{suggestion.label}</span></button>)}
           </div>}
