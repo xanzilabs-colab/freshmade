@@ -1,10 +1,15 @@
 import { NextResponse } from "next/server";
 import { reverseNominatim } from "@/lib/nominatim";
 
+function readNumber(value: string | null) {
+  return value === null || value.trim() === "" ? NaN : Number(value);
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const lat = Number(searchParams.get("lat"));
-  const lng = Number(searchParams.get("lng"));
+  const lat = readNumber(searchParams.get("lat"));
+  // The client sends "lon"; accept "lng" too.
+  const lng = readNumber(searchParams.get("lon") ?? searchParams.get("lng"));
   if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
     return NextResponse.json({ error: "Valid latitude and longitude are required." }, { status: 400 });
   }

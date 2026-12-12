@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export type AccurateLocation = { lat: number; lng: number; accuracy: number };
 
 const options = { enableHighAccuracy: true, timeout: 12_000, maximumAge: 0 };
-const lockTimeoutMs = 5_000;
+const lockTimeoutMs = 10_000;
 
 function locationErrorMessage(reason: unknown) {
   const error = reason as { code?: number | string; message?: string };
@@ -18,8 +18,8 @@ function locationErrorMessage(reason: unknown) {
   if (message.includes("secure") || message.includes("https")) {
     return "Location access requires a secure HTTPS connection.";
   }
-  if (message.includes("no location fix") || message.includes("5 seconds")) {
-    return "GPS did not provide a location fix within 5 seconds. Check device location settings and try again.";
+  if (message.includes("no location fix") || message.includes("10 seconds")) {
+    return "GPS did not provide a location fix within 10 seconds. Check device location settings and try again.";
   }
   if (message.includes("disabled") || message.includes("unavailable") || error?.code === 2) {
     return "GPS is disabled or your location is unavailable. Turn on device location and try again.";
@@ -75,7 +75,7 @@ export function useAccurateLocation() {
           setLocation(fix);
           resolve(fix);
         } else {
-          const result = failure ?? new Error("No location fix was received within 5 seconds.");
+          const result = failure ?? new Error("No location fix was received within 10 seconds.");
           const message = locationErrorMessage(result);
           setError(message);
           reject(new Error(message));
@@ -97,7 +97,7 @@ export function useAccurateLocation() {
       const startLockTimer = () => {
         const timer = window.setTimeout(() => {
           if (best) finish(best);
-          else finish(null, new Error("No location fix was received within 5 seconds."));
+          else finish(null, new Error("No location fix was received within 10 seconds."));
         }, lockTimeoutMs);
         stopLockTimer = () => window.clearTimeout(timer);
       };

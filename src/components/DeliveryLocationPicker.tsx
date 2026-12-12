@@ -56,6 +56,10 @@ export default function DeliveryLocationPicker({ initialPoint, initialLabel = ""
   const [usingFallbackTiles, setUsingFallbackTiles] = useState(!hereApiKey);
   const [lookingUp, setLookingUp] = useState(false);
   const [error, setError] = useState("");
+  const accuracyRef = useRef<number | null>(initialAccuracy);
+  // true = the address text is the user's (or came from a chosen suggestion), so don't overwrite it
+  const addressEdited = useRef(initialLabel.trim().length > 0);
+  useEffect(() => { accuracyRef.current = accuracy; }, [accuracy]);
   const mapRef = useRef<L.Map | null>(null);
   const lastCenter = useRef<Point>(initialCenter);
   const lastGpsPoint = useRef<Point | null>(initialAccuracy !== null ? initialPoint : null);
@@ -72,12 +76,13 @@ export default function DeliveryLocationPicker({ initialPoint, initialLabel = ""
 
   const updateCenter = useCallback((center: Point) => {
     setPoint(center);
-    const moved = Math.abs(lastCenter.current.lat - center.lat) > 0.000001
-      || Math.abs(lastCenter.current.lng - center.lng) > 0.000001;
+    const moved = Math.abs(lastCenter.current.lat - center.lat) > 0.00001
+      || Math.abs(lastCenter.current.lng - center.lng) > 0.00001;
     if (moved) {
+      addressEdited.current = false;
       setFormattedAddress("");
       const gpsPoint = lastGpsPoint.current;
-      if (!gpsPoint || Math.abs(gpsPoint.lat - center.lat) > 0.000001 || Math.abs(gpsPoint.lng - center.lng) > 0.000001) {
+      if (!gpsPoint || Math.abs(gpsPoint.lat - center.lat) > 0.00001 || Math.abs(gpsPoint.lng - center.lng) > 0.00001) {
         setAccuracy(null);
       }
     }
@@ -85,11 +90,12 @@ export default function DeliveryLocationPicker({ initialPoint, initialLabel = ""
   }, []);
 
   useEffect(() => {
+    if (addressEdited.current) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setLookingUp(true);
-      void reverseGeocode(point.lat, point.lng, controller.signal, accuracy ?? undefined).then((result) => {
-        if (result) {
+      void reverseGeocode(point.lat, point.lng, controller.signal, accuracyRef.current ?? undefined).then((result) => {
+        if (result && !addressEdited.current) {
           setFormattedAddress(result.formattedAddress);
           setError("");
         }
@@ -103,7 +109,7 @@ export default function DeliveryLocationPicker({ initialPoint, initialLabel = ""
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [accuracy, point.lat, point.lng]);
+  }, [point.lat, point.lng]);
 
   async function handleUseCurrentLocation() {
     setError("");
@@ -111,6 +117,8 @@ export default function DeliveryLocationPicker({ initialPoint, initialLabel = ""
       const fix = await locate();
       const next = { lat: fix.lat, lng: fix.lng };
       lastGpsPoint.current = next;
+      addressEdited.current = false;
+      setFormattedAddress("");
       setPoint(next);
       setAccuracy(fix.accuracy);
       mapRef.current?.setView([fix.lat, fix.lng], 18);
@@ -170,8 +178,16 @@ export default function DeliveryLocationPicker({ initialPoint, initialLabel = ""
     </div>
 
     <section className={styles.details}>
+            <label>
+        Street address {lookingUp && <em>(looking up…)</em>}
+        <input
+          value={formattedAddress}
+          maxLength={200}
+          onChange={(event) => { addressEdited.current = true; setFormattedAddress(event.target.value); }}
+          placeholder="Street, area, town. Edit if this isn't right"
+        />
+      </label>
       <p className={styles.address} aria-live="polite">
-        <strong>{lookingUp ? "Finding address…" : formattedAddress || "Move the map to set your delivery point"}</strong>
         <small>{accuracy === null ? `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` : `GPS accuracy ±${Math.round(accuracy)} m · ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`}</small>
       </p>
       <label>
