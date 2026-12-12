@@ -260,23 +260,47 @@ export function PromotionBanners() {
           const clone = slideCount > 1 && (index === 0 || index === carouselSlides.length - 1);
           const logicalIndex = clone ? (index === 0 ? slideCount - 1 : 0) : index - 1;
           const isActive = !clone && logicalIndex === active;
+          if (banner.adCampaignId) {
+            return <article
+              key={`${clone ? `clone-${index}` : "slide"}-${banner.id}`}
+              className="cm-promo-banner cm-promo-ad"
+              role="group"
+              aria-roledescription="slide"
+              aria-label={`${logicalIndex + 1} of ${slideCount}`}
+              aria-hidden={!isActive}
+            >
+              <Link
+                className="cm-ad-hero"
+                style={{ background: banner.accentColor ?? "#25400f" }}
+                href={banner.href}
+                tabIndex={isActive ? 0 : -1}
+                draggable={false}
+                onClick={() => {
+                  void fetch(`/api/ad-campaigns/${banner.adCampaignId}/track`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ type: "click" }),
+                  }).catch(() => undefined);
+                }}
+              >
+                {banner.imageUrl && <Image src={banner.imageUrl} alt="" fill sizes="(max-width: 640px) 100vw, 700px" draggable={false} unoptimized />}
+                <span>
+                  <strong>{banner.title}</strong>
+                  <small>{banner.description}</small>
+                  <b>{banner.ctaLabel}</b>
+                </span>
+              </Link>
+            </article>;
+          }
           return <article
             key={`${clone ? `clone-${index}` : "slide"}-${banner.id}`}
-            className={`cm-promo-banner cm-promo-banner--${banner.templateKey}${banner.adCampaignId ? " is-ad-campaign" : ""}`}
+            className={`cm-promo-banner cm-promo-banner--${banner.templateKey}`}
             role="group"
             aria-roledescription="slide"
             aria-label={`${logicalIndex + 1} of ${slideCount}`}
             aria-hidden={!isActive}
-            style={banner.accentColor ? { "--ad-accent": banner.accentColor } as React.CSSProperties : undefined}
           >
-            <Link className="cm-promo-link" href={banner.href} tabIndex={isActive ? 0 : -1} draggable={false} onClick={() => {
-              if (!banner.adCampaignId) return;
-              void fetch(`/api/ad-campaigns/${banner.adCampaignId}/track`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ type: "click" }),
-              }).catch(() => undefined);
-            }}>
+            <Link className="cm-promo-link" href={banner.href} tabIndex={isActive ? 0 : -1} draggable={false}>
               <div className="cm-promo-copy">
                 <span className="cm-promo-eyebrow">{banner.eyebrow}</span>
                 <h2>{banner.title}</h2>
