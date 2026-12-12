@@ -16,7 +16,7 @@ function missingParentColumn(error: { code?: string; message?: string; details?:
 }
 
 export async function GET(request: Request) {
-  if (!hasSupabaseEnv()) return Response.json({ vendors: [] }, { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=120" } });
+  if (!hasSupabaseEnv()) return Response.json({ vendors: [] }, { headers: { "Cache-Control": "no-store" } });
   const admin = supabaseAdmin();
   const url = new URL(request.url);
   const lat = Number(url.searchParams.get("lat"));
@@ -135,7 +135,8 @@ export async function GET(request: Request) {
         description: product.description,
         menu_category: product.menu_category ?? "Other",
         price_cents: product.price_cents,
-        prep_minutes: product.ready_now ? 0 : product.prep_minutes ?? vendor.default_prep_minutes,
+        prep_minutes: product.prep_minutes ?? vendor.default_prep_minutes,
+        ready_now: product.ready_now,
         is_available: product.is_available,
         order_count: popularity.get(product.id) ?? 0,
         image: catalogImageUrl(product.product_images?.sort((a, b) => a.sort_order - b.sort_order)[0]?.path ?? null, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl),
@@ -145,6 +146,6 @@ export async function GET(request: Request) {
   });
   const categoriesForBrowsing = marketBrowseCategories(categories ?? []);
   return Response.json({ vendors, categories: categoriesForBrowsing, popularItemsAvailable }, {
-    headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=120" },
+    headers: { "Cache-Control": "no-store" },
   });
 }

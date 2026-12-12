@@ -13,6 +13,7 @@ import { CategoryIcon, MarketCategoryIllustration } from "@/components/category-
 import { useCart } from "./cart-store";
 import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
 import { HighVolumeNotice } from "./high-volume-notice";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 
 type Product = {
   id: string;
@@ -21,6 +22,7 @@ type Product = {
   menu_category: string;
   price_cents: number;
   prep_minutes: number;
+  ready_now: boolean;
   is_available: boolean;
   image: string | null;
   promotionLabel: string | null;
@@ -49,6 +51,7 @@ type Vendor = {
 type Category = { id: string; slug: string; name: string; parent_id: string | null; categoryIds?: string[] };
 type MarketFilter = "all" | "offers";
 const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 120_000 };
+const MARKET_REALTIME_TABLES = ["vendors", "products", "product_images"] as const;
 const CATEGORY_PUDDLES = [
   "M23 9C34 1 45 11 57 8C72 5 74 20 90 25C101 31 93 43 96 54C101 71 85 69 75 79C65 91 53 78 40 85C25 94 21 78 10 73C-3 66 11 52 5 41C-1 27 14 24 23 9Z",
   "M31 8C44 11 52 1 66 8C78 15 91 12 93 28C94 39 102 51 91 60C80 68 86 84 68 83C55 81 47 93 33 85C23 77 6 85 6 67C7 56-2 47 8 36C18 28 14 8 31 8Z",
@@ -219,10 +222,11 @@ function PopularNearCarousel({
           <article className="cm-market-popular-card">
             <div className="cm-market-popular-media">
               <button type="button" className={`cm-market-popular-photo ${product.image ? "" : "is-empty"}`} onClick={() => openProduct(index, product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1} aria-label={`Choose ${product.name}`}>
+                <CategoryIcon name={vendor.category?.name} className="h-14 w-14" />
                 {product.image
-                  ? <Image src={product.image} alt="" width={600} height={600} sizes="(max-width: 480px) 56vw, 220px" unoptimized loading="lazy" decoding="async" />
-                  : <CategoryIcon name={vendor.category?.name} className="h-14 w-14" />}
-                <span className="cm-market-popular-area">{product.prep_minutes === 0 ? "Ready now" : `${product.prep_minutes} min`}</span>
+                  ? <Image src={product.image} alt="" width={600} height={600} sizes="(max-width: 480px) 56vw, 220px" unoptimized loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                  : null}
+                <span className="cm-market-popular-area">{product.ready_now ? "Ready now" : `${product.prep_minutes} min`}</span>
                 <span className="cm-market-popular-price">{zar(product.price_cents)}</span>
                 {unavailable && <span className="cm-market-popular-unavailable">{vendor.is_open ? "Currently unavailable" : "Shop closed"}</span>}
               </button>
@@ -422,6 +426,13 @@ export function MarketHome() {
   const categoryDockRef = useRef<HTMLDivElement | null>(null);
   const categoryDockVisibleRef = useRef(false);
   const closeTimer = useRef<number | null>(null);
+  const refreshMarket = useCallback(() => setReloadCount((count) => count + 1), []);
+  useRealtimeRefresh({
+    channelName: "market-catalog",
+    table: MARKET_REALTIME_TABLES,
+    onChange: refreshMarket,
+    enabled: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
+  });
   const toggleCategory = useCallback((name: string) => {
     setSelectedCategories((current) => current.includes(name)
       ? current.filter((categoryName) => categoryName !== name)
@@ -553,7 +564,7 @@ export function MarketHome() {
         const params = lat !== undefined && lng !== undefined
           ? `?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`
           : "";
-        const result = await cachedFetch(`/api/market${params}`, {}, MARKET_CACHE_POLICY);
+        const result = await cachedFetch(`/api/market${params}`, { cache: "no-store" }, MARKET_CACHE_POLICY);
         if (!result.ok) {
           const errorBody = await result.json().catch(() => null) as { error?: string } | null;
           throw new Error(errorBody?.error ?? "Could not load local shops.");

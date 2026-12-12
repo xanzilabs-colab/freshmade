@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
-type RealtimeTable = "marketplace_promotion_banners" | "orders" | "tickets" | "ticket_messages";
+type RealtimeTable = "marketplace_promotion_banners" | "orders" | "tickets" | "ticket_messages" | "vendors" | "products" | "product_images";
 
 export function useRealtimeRefresh({
   channelName,
@@ -14,7 +14,7 @@ export function useRealtimeRefresh({
   pollIntervalMs = 0,
 }: {
   channelName: string;
-  table: RealtimeTable;
+  table: RealtimeTable | readonly RealtimeTable[];
   onChange: () => void;
   filter?: string;
   enabled?: boolean;
@@ -43,19 +43,21 @@ export function useRealtimeRefresh({
       if (refreshTimer) window.clearTimeout(refreshTimer);
       refreshTimer = window.setTimeout(refresh, 150);
     };
-    const channel = client.channel(`live:${channelName}`)
-      .on("postgres_changes", {
+    let channel = client.channel(`live:${channelName}`);
+    for (const subscribedTable of Array.isArray(table) ? table : [table]) {
+      channel = channel.on("postgres_changes", {
         event: "*",
         schema: "public",
-        table,
+        table: subscribedTable,
         ...(filter ? { filter } : {}),
-      }, queueRefresh)
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") queueRefresh();
-        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          console.error(`Realtime subscription ${channelName} failed: ${status}`);
-        }
-      });
+      }, queueRefresh);
+    }
+    channel = channel.subscribe((status) => {
+      if (status === "SUBSCRIBED") queueRefresh();
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        console.error(`Realtime subscription ${channelName} failed: ${status}`);
+      }
+    });
     const pollTimer = pollIntervalMs > 0
       ? window.setInterval(() => {
         if (document.visibilityState === "visible") queueRefresh();
