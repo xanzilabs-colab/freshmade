@@ -193,9 +193,10 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
               const step = customerOrderStep(order);
               const steps = customerOrderSteps(order.fulfilment);
               const collection = order.fulfilment === "collection";
+              const featuredItem = order.order_items.find((item) => item.image_url);
               return <div key={order.id} className="cm-oa" role="link" tabIndex={0} onClick={() => open(order.id)} onKeyDown={keyOpen(order.id)}>
-                {order.order_items[0]?.image_url && <div className="cm-oa-art" aria-hidden="true">
-                  <OrderThumb name={order.order_items[0].name_snapshot} imageUrl={order.order_items[0].image_url} />
+                {featuredItem?.image_url && <div className="cm-oa-art" aria-hidden="true">
+                  <OrderThumb name={featuredItem.name_snapshot} imageUrl={featuredItem.image_url} />
                 </div>}
                 <div className="cm-oa-h">
                   <OrderThumb name={order.vendors?.business_name} imageUrl={order.vendor_logo_url} />
@@ -215,8 +216,9 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
           <div className="cm-olist">
             {past.map((order) => {
               const canRate = ["delivered", "collected"].includes(order.status) && !order.is_demo;
+              const featuredItem = order.order_items.find((item) => item.image_url) ?? order.order_items[0];
               return <article key={order.id} className="cm-op">
-                <OrderThumb name={order.order_items[0]?.name_snapshot} imageUrl={order.order_items[0]?.image_url} />
+                <OrderThumb name={featuredItem?.name_snapshot} imageUrl={featuredItem?.image_url} />
                 <div className="cm-ob">
                   <button className="cm-order-open" type="button" onClick={() => open(order.id)}>
                     <b>{order.vendors?.business_name ?? "Local shop"}</b>

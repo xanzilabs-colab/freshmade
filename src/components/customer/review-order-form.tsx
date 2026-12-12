@@ -98,6 +98,7 @@ export function ReviewOrderForm({
   const [showPrivacy, setShowPrivacy] = useState(false);
   const currentSnapshot = snapshot(rating, body, tags, photoPaths, itemReviews);
   const itemCount = data?.order.items.reduce((total, item) => total + item.quantity, 0) ?? 0;
+  const featuredItem = data?.order.items.find((item) => item.image_url);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -265,8 +266,8 @@ export function ReviewOrderForm({
         ? <section className="cm-rload-error" role="alert"><h2>Could not load this order</h2><p>{error}</p></section>
         : data && <>
           <div className="cm-rhero">
-            {data.order.items[0]?.image_url && <Image
-              src={data.order.items[0].image_url}
+            {featuredItem?.image_url && <Image
+              src={featuredItem.image_url}
               alt=""
               width={300}
               height={220}

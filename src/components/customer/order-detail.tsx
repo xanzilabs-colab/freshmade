@@ -175,6 +175,7 @@ export function OrderDetail({ id }: { id: string }) {
   if (!data) return <div className="customer-app cm-order-detail-page"><CustomerHeader /><main className="cm-page"><CustomerPageBack href="/orders" label="Orders" /><OrderDetailLoadingSkeleton /></main></div>;
 
   const order = data.order;
+  const featuredItem = order.order_items.find((item) => item.image_url) ?? order.order_items[0];
   const steps = customerOrderSteps(order.fulfilment);
   const step = customerOrderStep(order);
   const statusTitle = customerOrderStatusLabel(order);
@@ -221,9 +222,9 @@ export function OrderDetail({ id }: { id: string }) {
           {supportStatus?.eligible && <Link className="cm-od-help" href={supportStatus.existingTicket ? `/account/help/${supportStatus.existingTicket.id}` : `/orders/${id}/help`}>Help</Link>}
         </div>
         <span className="cm-od-food">
-          {order.order_items[0]?.image_url
-            ? <Image src={order.order_items[0].image_url} alt={order.order_items[0].name_snapshot} width={500} height={300} unoptimized />
-            : <OrderThumb name={order.order_items[0]?.name_snapshot} />}
+          {featuredItem?.image_url
+            ? <Image src={featuredItem.image_url} alt={featuredItem.name_snapshot} width={500} height={300} unoptimized />
+            : <OrderThumb name={featuredItem?.name_snapshot} />}
         </span>
         <h1>{done
           ? <>{order.status === "collected" ? "Collected" : "Delivered"}<small>at {completedTime ? formatOrderTime(completedTime) : formatOrderTime(order.created_at)}</small></>
