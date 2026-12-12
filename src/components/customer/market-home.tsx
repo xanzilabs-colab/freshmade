@@ -107,7 +107,10 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
             <h3>{vendor.business_name}</h3>
             <p>{vendor.category?.name ?? "Local favourite"} · {vendor.public_area_label ?? "Lebowakgomo"}</p>
           </div>
-          <span className="cm-featured-new">New</span>
+          <span className="cm-featured-new" aria-label="New store">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 21h4V9H2zm20-11a2 2 0 0 0-2-2h-6.3l1-4.6v-.3a1.5 1.5 0 0 0-.4-1L13.2 1 7.6 6.6A2 2 0 0 0 7 8v11a2 2 0 0 0 2 2h9a2 2 0 0 0 1.8-1.2l3-7A2 2 0 0 0 23 12z"/></svg>
+            New
+          </span>
         </span>
       </div>
       {vendor.products.length > 0 && <div className="cm-featured-items">
