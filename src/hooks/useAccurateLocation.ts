@@ -46,6 +46,7 @@ export function useAccurateLocation() {
       let watchId: string | null = null;
       let browserWatchId: number | null = null;
       let best: AccurateLocation | null = null;
+      let accurateReadingCount = 0;
       let settled = false;
       let stopLockTimer = () => {};
 
@@ -86,7 +87,8 @@ export function useAccurateLocation() {
         if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !Number.isFinite(accuracy)) return;
         const fix = { lat: latitude, lng: longitude, accuracy };
         if (!best || fix.accuracy < best.accuracy) best = fix;
-        if (fix.accuracy <= 25) finish(fix);
+        if (fix.accuracy <= 25) accurateReadingCount += 1;
+        if (accurateReadingCount >= 3 || (accurateReadingCount >= 2 && best.accuracy <= 10)) finish(best);
       };
       const fail = (reason: unknown) => {
         if (best) finish(best);

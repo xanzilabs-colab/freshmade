@@ -33,6 +33,7 @@ describe("HERE address search", () => {
       district: "Zone A",
       suburb: "Lebowakgomo-P",
       city: "Lebowakgomo",
+      postalCode: null,
       lat: -24.2941,
       lng: 29.5283,
     }]);
@@ -43,6 +44,38 @@ describe("HERE address search", () => {
     expect(url.searchParams.get("in")).toBe("countryCode:ZAF");
     expect(url.searchParams.get("limit")).toBe("6");
     expect(url.searchParams.get("apiKey")).toBe("test-here-key");
+  });
+
+  it("uses HERE geocoding when autocomplete misses the typed street", async () => {
+    vi.stubEnv("NEXT_PUBLIC_HERE_API_KEY", "test-here-key");
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        items: [{
+          resultType: "houseNumber",
+          houseNumberType: "interpolated",
+          title: "42 Other Street, Sampletown",
+          position: { lat: -24.2941, lng: 29.5283 },
+          address: { label: "42 Other Street, Sampletown", houseNumber: "42", street: "Other Street", city: "Sampletown" },
+        }],
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        items: [{
+          resultType: "houseNumber",
+          houseNumberType: "PA",
+          title: "42 Example Street, Sampletown",
+          position: { lat: -24.2942, lng: 29.5284 },
+          address: { label: "42 Example Street, Sampletown", houseNumber: "42", street: "Example Street", city: "Sampletown" },
+        }],
+      }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(searchAddresses("42 Example St, Sampletown")).resolves.toMatchObject([{
+      formattedAddress: "42 Example Street, Sampletown",
+      street: "42 Example Street",
+      city: "Sampletown",
+    }]);
+    expect(new URL(fetchMock.mock.calls[0][0] as string).pathname).toBe("/v1/autosuggest");
+    expect(new URL(fetchMock.mock.calls[1][0] as string).pathname).toBe("/v1/geocode");
   });
 
   it("falls back to OpenStreetMap when no HERE key is set", async () => {
@@ -66,19 +99,27 @@ describe("HERE address search", () => {
     expect(String(fetchMock.mock.calls[0][0])).toContain("/api/geocoding/search?");
   });
 
-  it("reverse geocodes coordinates with HERE", async () => {
+  it("confirms HERE street names with the local reverse lookup", async () => {
     vi.stubEnv("NEXT_PUBLIC_HERE_API_KEY", "test-here-key");
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      items: [{
-        position: { lat: -24.2941, lng: 29.5283 },
-        address: { label: "Lebowakgomo Hospital, Zone A", street: "Zone A", district: "Zone A", city: "Lebowakgomo" },
-      }],
-    }), { status: 200 }));
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        items: [{
+          resultType: "street",
+          position: { lat: -24.2941, lng: 29.5283 },
+          address: { label: "Zone A, Lebowakgomo", street: "Zone A", district: "Zone A", city: "Lebowakgomo" },
+        }],
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        display_name: "Zone A, Lebowakgomo, 0737, South Africa",
+        lat: "-24.2941",
+        lon: "29.5283",
+        address: { road: "Zone A", suburb: "Lebowakgomo", town: "Lebowakgomo", postcode: "0737" },
+      }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(reverseGeocode(-24.2941, 29.5283)).resolves.toMatchObject({
-      formattedAddress: "Lebowakgomo Hospital, Zone A",
-      district: "Zone A",
+      formattedAddress: "Zone A, Lebowakgomo, 0737",
+      street: "Zone A",
       city: "Lebowakgomo",
       lat: -24.2941,
       lng: 29.5283,
@@ -86,6 +127,7 @@ describe("HERE address search", () => {
     const url = new URL(fetchMock.mock.calls[0][0] as string);
     expect(url.pathname).toBe("/v1/revgeocode");
     expect(url.searchParams.get("at")).toBe("-24.2941,29.5283");
+    expect(String(fetchMock.mock.calls[1][0])).toContain("/api/geocoding/reverse?");
   });
 
   it("uses a Nominatim display name when structured address fields are missing", async () => {
@@ -104,6 +146,93 @@ describe("HERE address search", () => {
       lng: 29.5283,
     });
     expect(String(fetchMock.mock.calls[0][0])).toContain("/api/geocoding/reverse?");
+  });
+
+  it("rejects interpolated HERE house numbers and falls back to the mapped local address", async () => {
+    vi.stubEnv("NEXT_PUBLIC_HERE_API_KEY", "test-here-key");
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        items: [{
+          resultType: "houseNumber",
+          houseNumberType: "interpolated",
+          position: { lat: -24.2941, lng: 29.5283 },
+          address: {
+            label: "999 Fake Street, Lebowakgomo, 0737",
+            houseNumber: "999",
+            street: "Fake Street",
+            city: "Lebowakgomo",
+            postalCode: "0737",
+          },
+        }],
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        display_name: "Zone F, Lebowakgomo, 0737, South Africa",
+        lat: "-24.2941",
+        lon: "29.5283",
+        address: { road: "Zone F", suburb: "Lebowakgomo", town: "Lebowakgomo", postcode: "0737" },
+      }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(reverseGeocode(-24.2941, 29.5283)).resolves.toMatchObject({
+      formattedAddress: "Zone F, Lebowakgomo, 0737",
+      street: "Zone F",
+      city: "Lebowakgomo",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[1][0])).toContain("/api/geocoding/reverse?");
+  });
+
+  it("omits a house number when GPS accuracy cannot distinguish neighboring homes", async () => {
+    vi.stubEnv("NEXT_PUBLIC_HERE_API_KEY", "test-here-key");
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        items: [{
+          resultType: "houseNumber",
+          houseNumberType: "PA",
+          distance: 3,
+          position: { lat: -24.2941, lng: 29.5283 },
+          address: { label: "41 Example Street, Sampletown", houseNumber: "41", street: "Example Street", city: "Sampletown" },
+        }],
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        display_name: "42 Example Street, Sampletown, 1234, South Africa",
+        lat: "-24.2941",
+        lon: "29.5283",
+        address: { house_number: "42", road: "Example Street", town: "Sampletown", postcode: "1234" },
+      }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(reverseGeocode(-24.2941, 29.5283, undefined, 20)).resolves.toMatchObject({
+      formattedAddress: "Example Street, Sampletown, 1234",
+      street: "Example Street",
+      city: "Sampletown",
+    });
+  });
+
+  it("falls back to township and postal details when HERE and OSM street names disagree", async () => {
+    vi.stubEnv("NEXT_PUBLIC_HERE_API_KEY", "test-here-key");
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        items: [{
+          resultType: "street",
+          position: { lat: -24.2941, lng: 29.5283 },
+          address: { label: "Wrong Road, Sampletown", street: "Wrong Road", city: "Sampletown" },
+        }],
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        display_name: "Correct Road, Sampletown, 1234, South Africa",
+        lat: "-24.2941",
+        lon: "29.5283",
+        address: { road: "Correct Road", town: "Sampletown", postcode: "1234" },
+      }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(reverseGeocode(-24.2941, 29.5283)).resolves.toMatchObject({
+      formattedAddress: "Sampletown, 1234",
+      street: null,
+      city: "Sampletown",
+      postalCode: "1234",
+    });
   });
 });
 

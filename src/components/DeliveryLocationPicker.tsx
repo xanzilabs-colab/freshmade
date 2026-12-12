@@ -88,7 +88,7 @@ export default function DeliveryLocationPicker({ initialPoint, initialLabel = ""
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setLookingUp(true);
-      void reverseGeocode(point.lat, point.lng, controller.signal).then((result) => {
+      void reverseGeocode(point.lat, point.lng, controller.signal, accuracy ?? undefined).then((result) => {
         if (result) {
           setFormattedAddress(result.formattedAddress);
           setError("");
@@ -103,7 +103,7 @@ export default function DeliveryLocationPicker({ initialPoint, initialLabel = ""
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [point.lat, point.lng]);
+  }, [accuracy, point.lat, point.lng]);
 
   async function handleUseCurrentLocation() {
     setError("");

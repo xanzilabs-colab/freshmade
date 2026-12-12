@@ -1,5 +1,6 @@
 const DEFAULT_LOCATION = { lat: -24.3050, lng: 29.4650 };
 const HERE_AUTOSUGGEST = "https://autosuggest.search.hereapi.com/v1/autosuggest";
+const HERE_GEOCODE = "https://geocode.search.hereapi.com/v1/geocode";
 const HERE_REVERSE = "https://revgeocode.search.hereapi.com/v1/revgeocode";
 
 type JsonRecord = Record<string, unknown>;
@@ -11,8 +12,16 @@ export type AddressPrediction = {
   district: string | null;
   suburb: string | null;
   city: string | null;
+  postalCode: string | null;
   lat: number;
   lng: number;
+};
+
+type HereReverseCandidate = {
+  prediction: AddressPrediction;
+  resultType: string | null;
+  houseNumberType: string | null;
+  distance: number | null;
 };
 
 function isRecord(value: unknown): value is JsonRecord {
@@ -31,13 +40,79 @@ function cleanParts(parts: Array<string | null | undefined>) {
   return [...new Set(parts.map((part) => part?.trim()).filter((part): part is string => Boolean(part)))];
 }
 
-function makePrediction(address: JsonRecord, lat: number, lng: number, label?: string): AddressPrediction {
-  const houseNumber = readString(address, "houseNumber", "house_number");
+function splitHouseNumber(street: string | null) {
+  const match = street?.match(/^(\d+[a-z]?(?:[-/]\d+[a-z]?)?)\s+(.+)$/i);
+  return { houseNumber: match?.[1] ?? null, streetName: match?.[2] ?? street?.trim() ?? null };
+}
+
+function normalizedStreet(street: string | null) {
+  return normalizedSearchText(splitHouseNumber(street).streetName ?? "");
+}
+
+function localityOnly(prediction: AddressPrediction): AddressPrediction | null {
+  const formattedAddress = cleanParts([
+    prediction.suburb,
+    prediction.city,
+    prediction.district,
+    prediction.postalCode,
+  ]).join(", ");
+  return formattedAddress
+    ? { ...prediction, label: formattedAddress, formattedAddress, street: null }
+    : null;
+}
+
+function withConfirmedStreet(prediction: AddressPrediction, streetName: string, houseNumber?: string): AddressPrediction {
+  const street = cleanParts([houseNumber, streetName]).join(" ");
+  const formattedAddress = cleanParts([
+    street,
+    prediction.suburb,
+    prediction.city,
+    prediction.district,
+    prediction.postalCode,
+  ]).join(", ");
+  return { ...prediction, label: formattedAddress, formattedAddress, street };
+}
+
+function normalizedSearchText(value: string) {
+  return value
+    .replace(/\b[sS][tT](?:[rR])?(?=[A-Z])/g, "$& ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(" ")
+    .map((token) => ({ st: "street", str: "street", rd: "road", ave: "avenue" }[token] ?? token))
+    .join(" ");
+}
+
+function isRelevantPrediction(query: string, prediction: AddressPrediction) {
+  const normalizedQuery = normalizedSearchText(query);
+  const normalizedAddress = normalizedSearchText([
+    prediction.formattedAddress,
+    prediction.street,
+    prediction.district,
+    prediction.suburb,
+    prediction.city,
+  ].filter(Boolean).join(" "));
+  if (!normalizedQuery || !normalizedAddress) return false;
+
+  const queryTokens = normalizedQuery.split(" ");
+  const addressTokens = new Set(normalizedAddress.split(" "));
+  if (!queryTokens.filter((token) => /\d/.test(token)).every((token) => addressTokens.has(token))) return false;
+
+  return queryTokens.every((token) => addressTokens.has(token)
+    || (token.length >= 3 && [...addressTokens].some((addressToken) => addressToken.startsWith(token))));
+}
+
+function makePrediction(address: JsonRecord, lat: number, lng: number, label?: string, includeHouseNumber = true): AddressPrediction {
+  const houseNumber = includeHouseNumber ? readString(address, "houseNumber", "house_number") : null;
   const streetName = readString(address, "street", "road");
   const street = cleanParts([houseNumber, streetName]).join(" ") || null;
   const district = readString(address, "district", "cityDistrict", "city_district", "county", "zone");
   const suburb = readString(address, "subdistrict", "suburb", "neighbourhood", "neighborhood", "locality");
   const city = readString(address, "town", "city", "village", "municipality");
+  const postalCode = readString(address, "postalCode", "postcode");
   const formattedAddress = label?.trim() || cleanParts([
     readString(address, "name"),
     street,
@@ -45,9 +120,9 @@ function makePrediction(address: JsonRecord, lat: number, lng: number, label?: s
     suburb,
     city,
     readString(address, "state", "province"),
-    readString(address, "postalCode", "postcode"),
+    postalCode,
   ]).join(", ");
-  return { label: formattedAddress, formattedAddress, street, district, suburb, city, lat, lng };
+  return { label: formattedAddress, formattedAddress, street, district, suburb, city, postalCode, lat, lng };
 }
 
 function parseHereItems(payload: unknown): AddressPrediction[] {
@@ -57,6 +132,7 @@ function parseHereItems(payload: unknown): AddressPrediction[] {
     const lat = item.position.lat;
     const lng = item.position.lng;
     if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
+    if (readString(item, "houseNumberType") === "interpolated") return [];
     const title = readString(item, "title");
     const address = isRecord(item.address) ? item.address : {};
     const prediction = makePrediction(address, lat, lng, readString(address, "label") ?? title ?? undefined);
@@ -75,13 +151,21 @@ function parseNominatimItems(payload: unknown): AddressPrediction[] {
   });
 }
 
-function parseNominatimReverse(payload: unknown): AddressPrediction | null {
+function parseNominatimReverse(payload: unknown, accuracyM?: number): AddressPrediction | null {
   if (!isRecord(payload)) return null;
   const lat = typeof payload.lat === "string" ? Number(payload.lat) : payload.lat;
   const lng = typeof payload.lon === "string" ? Number(payload.lon) : payload.lon;
   if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   const address = isRecord(payload.address) ? payload.address : {};
-  const prediction = makePrediction(address, lat, lng, readString(payload, "display_name") ?? undefined);
+  const hasHouseNumber = Boolean(readString(address, "house_number", "houseNumber"));
+  const preciseGpsFix = typeof accuracyM === "number" && Number.isFinite(accuracyM) && accuracyM <= 10;
+  const prediction = makePrediction(
+    address,
+    lat,
+    lng,
+    hasHouseNumber && !preciseGpsFix ? undefined : readString(payload, "display_name") ?? undefined,
+    !hasHouseNumber || preciseGpsFix,
+  );
   return prediction.formattedAddress ? prediction : null;
 }
 
@@ -97,6 +181,17 @@ function isAbortError(reason: unknown, signal?: AbortSignal) {
 
 async function searchHere(query: string, userLat: number, userLng: number, apiKey: string, signal?: AbortSignal) {
   const url = new URL(HERE_AUTOSUGGEST);
+  url.searchParams.set("q", query);
+  url.searchParams.set("at", `${userLat},${userLng}`);
+  url.searchParams.set("in", "countryCode:ZAF");
+  url.searchParams.set("limit", "6");
+  url.searchParams.set("lang", "en-ZA");
+  url.searchParams.set("apiKey", apiKey);
+  return parseHereItems(await fetchJson(url.toString(), signal));
+}
+
+async function geocodeHere(query: string, userLat: number, userLng: number, apiKey: string, signal?: AbortSignal) {
+  const url = new URL(HERE_GEOCODE);
   url.searchParams.set("q", query);
   url.searchParams.set("at", `${userLat},${userLng}`);
   url.searchParams.set("in", "countryCode:ZAF");
@@ -141,40 +236,59 @@ export async function searchAddresses(
     : DEFAULT_LOCATION;
   const failures: Error[] = [];
   const apiKey = process.env.NEXT_PUBLIC_HERE_API_KEY?.trim();
+  let providerAttempts = 0;
 
   if (apiKey) {
+    providerAttempts += 1;
     try {
       const results = await searchHere(cleanedQuery, coords.lat, coords.lng, apiKey, signal);
-      if (results.length) return results;
+      const relevantResults = results.filter((result) => isRelevantPrediction(cleanedQuery, result));
+      if (relevantResults.length) return relevantResults;
     } catch (reason) {
       if (isAbortError(reason, signal)) throw reason;
       failures.push(reason instanceof Error ? reason : new Error("HERE address search failed."));
     }
+
+    if (/\d/.test(cleanedQuery)) {
+      providerAttempts += 1;
+      try {
+        const results = await geocodeHere(cleanedQuery, coords.lat, coords.lng, apiKey, signal);
+        const relevantResults = results.filter((result) => isRelevantPrediction(cleanedQuery, result));
+        if (relevantResults.length) return relevantResults;
+      } catch (reason) {
+        if (isAbortError(reason, signal)) throw reason;
+        failures.push(reason instanceof Error ? reason : new Error("HERE address geocoding failed."));
+      }
+    }
   }
 
+  providerAttempts += 1;
   try {
     const results = await searchNominatim(cleanedQuery, signal);
-    if (results.length) return results;
+    const relevantResults = results.filter((result) => isRelevantPrediction(cleanedQuery, result));
+    if (relevantResults.length) return relevantResults;
   } catch (reason) {
     if (isAbortError(reason, signal)) throw reason;
     failures.push(reason instanceof Error ? reason : new Error("OpenStreetMap address search failed."));
   }
 
+  providerAttempts += 1;
   try {
     const results = await searchPhoton(cleanedQuery, signal);
-    if (results.length) return results;
+    const relevantResults = results.filter((result) => isRelevantPrediction(cleanedQuery, result));
+    if (relevantResults.length) return relevantResults;
   } catch (reason) {
     if (isAbortError(reason, signal)) throw reason;
     failures.push(reason instanceof Error ? reason : new Error("Photon address search failed."));
   }
 
-  if (failures.length === 3 || (!apiKey && failures.length === 2)) {
+  if (failures.length === providerAttempts) {
     throw new Error("Address search is temporarily unavailable. Please try again.");
   }
   return [];
 }
 
-async function reverseHere(lat: number, lng: number, apiKey: string, signal?: AbortSignal) {
+async function reverseHere(lat: number, lng: number, apiKey: string, signal?: AbortSignal): Promise<HereReverseCandidate | null> {
   const url = new URL(HERE_REVERSE);
   url.searchParams.set("at", `${lat},${lng}`);
   url.searchParams.set("lang", "en-ZA");
@@ -186,14 +300,53 @@ async function reverseHere(lat: number, lng: number, apiKey: string, signal?: Ab
   if (!isRecord(item) || !isRecord(item.position) || !isRecord(item.address)) return null;
   const resultLat = typeof item.position.lat === "number" ? item.position.lat : lat;
   const resultLng = typeof item.position.lng === "number" ? item.position.lng : lng;
-  return makePrediction(item.address, resultLat, resultLng, readString(item.address, "label") ?? undefined);
+  return {
+    prediction: makePrediction(item.address, resultLat, resultLng, readString(item.address, "label") ?? undefined),
+    resultType: readString(item, "resultType"),
+    houseNumberType: readString(item, "houseNumberType"),
+    distance: typeof item.distance === "number" && Number.isFinite(item.distance) ? item.distance : null,
+  };
 }
 
-async function reverseNominatim(lat: number, lng: number, signal?: AbortSignal) {
+function isPreciseHereHouseNumber(candidate: HereReverseCandidate, accuracyM?: number) {
+  const { houseNumber } = splitHouseNumber(candidate.prediction.street);
+  if (!houseNumber
+    || candidate.resultType !== "houseNumber"
+    || candidate.houseNumberType !== "PA"
+    || candidate.distance === null) return false;
+  const maxDistance = accuracyM === undefined ? 5 : Math.min(10, accuracyM);
+  return (accuracyM === undefined || accuracyM <= 10) && candidate.distance <= maxDistance;
+}
+
+function reconcileReverseResults(here: HereReverseCandidate, nominatim: AddressPrediction, accuracyM?: number) {
+  const hereStreetName = splitHouseNumber(here.prediction.street).streetName;
+  const osmStreetName = splitHouseNumber(nominatim.street).streetName;
+  if (here.houseNumberType === "interpolated") {
+    return osmStreetName
+      ? withConfirmedStreet(nominatim, osmStreetName)
+      : localityOnly(nominatim);
+  }
+  if (!hereStreetName) return nominatim;
+  if (!osmStreetName || normalizedStreet(here.prediction.street) !== normalizedStreet(nominatim.street)) {
+    return localityOnly(nominatim) ?? localityOnly(here.prediction);
+  }
+
+  const hereHouse = splitHouseNumber(here.prediction.street).houseNumber;
+  const osmHouse = splitHouseNumber(nominatim.street).houseNumber;
+  const confirmedHouse = isPreciseHereHouseNumber(here, accuracyM)
+    && hereHouse
+    && osmHouse
+    && normalizedSearchText(hereHouse) === normalizedSearchText(osmHouse)
+    ? osmHouse
+    : undefined;
+  return withConfirmedStreet(nominatim, osmStreetName, confirmedHouse);
+}
+
+async function reverseNominatim(lat: number, lng: number, signal?: AbortSignal, accuracyM?: number) {
   const params = new URLSearchParams({ lat: String(lat), lon: String(lng) });
   const response = await fetch(`/api/geocoding/reverse?${params}`, { signal, headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error("OpenStreetMap address lookup is temporarily unavailable.");
-  return parseNominatimReverse(await response.json() as unknown);
+  return parseNominatimReverse(await response.json() as unknown, accuracyM);
 }
 
 async function reversePhoton(lat: number, lng: number, signal?: AbortSignal) {
@@ -205,28 +358,33 @@ async function reversePhoton(lat: number, lng: number, signal?: AbortSignal) {
   return makePrediction(feature.properties, lat, lng);
 }
 
-export async function reverseGeocode(lat: number, lng: number, signal?: AbortSignal): Promise<AddressPrediction | null> {
+export async function reverseGeocode(lat: number, lng: number, signal?: AbortSignal, accuracyM?: number): Promise<AddressPrediction | null> {
   if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
     throw new Error("Cannot look up an address for invalid coordinates.");
   }
   const failures: Error[] = [];
   const apiKey = process.env.NEXT_PUBLIC_HERE_API_KEY?.trim();
+  let hereCandidate: HereReverseCandidate | null = null;
 
   if (apiKey) {
     try {
-      const result = await reverseHere(lat, lng, apiKey, signal);
-      if (result) return result;
+      hereCandidate = await reverseHere(lat, lng, apiKey, signal);
     } catch (reason) {
       if (isAbortError(reason, signal)) throw reason;
       failures.push(reason instanceof Error ? reason : new Error("HERE reverse geocoding failed."));
     }
   }
   try {
-    const result = await reverseNominatim(lat, lng, signal);
-    if (result) return result;
+    const result = await reverseNominatim(lat, lng, signal, accuracyM);
+    if (result) return hereCandidate ? reconcileReverseResults(hereCandidate, result, accuracyM) : result;
   } catch (reason) {
     if (isAbortError(reason, signal)) throw reason;
     failures.push(reason instanceof Error ? reason : new Error("OpenStreetMap reverse geocoding failed."));
+  }
+  if (hereCandidate) {
+    if (isPreciseHereHouseNumber(hereCandidate, accuracyM)) return hereCandidate.prediction;
+    const locality = localityOnly(hereCandidate.prediction);
+    if (locality) return locality;
   }
   try {
     const result = await reversePhoton(lat, lng, signal);

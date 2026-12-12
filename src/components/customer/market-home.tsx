@@ -543,10 +543,10 @@ export function MarketHome() {
 
   useEffect(() => {
     let active = true;
-    const load = async (lat?: number, lng?: number, savedLabel?: string, isCurrentLocation?: boolean) => {
+    const load = async (lat?: number, lng?: number, savedLabel?: string, isCurrentLocation?: boolean, accuracy?: number) => {
       try {
         if (lat !== undefined && lng !== undefined) {
-          try { localStorage.setItem("freshamade-location", JSON.stringify({ lat, lng, label: savedLabel, isCurrentLocation })); } catch { /* Location storage is optional. */ }
+          try { localStorage.setItem("freshamade-location", JSON.stringify({ lat, lng, accuracy, label: savedLabel, isCurrentLocation })); } catch { /* Location storage is optional. */ }
         }
         const params = lat !== undefined && lng !== undefined
           ? `?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`
@@ -575,18 +575,18 @@ export function MarketHome() {
       }
     };
     const onLocationUpdated = (event: Event) => {
-      const { lat, lng, label, isCurrentLocation } = (event as CustomEvent<{ lat: number; lng: number; label?: string; isCurrentLocation?: boolean }>).detail;
-      if (Number.isFinite(lat) && Number.isFinite(lng)) void load(lat, lng, label, isCurrentLocation);
+      const { lat, lng, accuracy, label, isCurrentLocation } = (event as CustomEvent<{ lat: number; lng: number; accuracy?: number; label?: string; isCurrentLocation?: boolean }>).detail;
+      if (Number.isFinite(lat) && Number.isFinite(lng)) void load(lat, lng, label, isCurrentLocation, accuracy);
     };
-    let savedLocation: { lat: number; lng: number; label?: string; isCurrentLocation?: boolean } | null = null;
+    let savedLocation: { lat: number; lng: number; accuracy?: number; label?: string; isCurrentLocation?: boolean } | null = null;
     try {
-      const stored = JSON.parse(localStorage.getItem("freshamade-location") ?? "null") as { lat?: number; lng?: number; label?: string; isCurrentLocation?: boolean } | null;
+      const stored = JSON.parse(localStorage.getItem("freshamade-location") ?? "null") as { lat?: number; lng?: number; accuracy?: number; label?: string; isCurrentLocation?: boolean } | null;
       if (stored && Number.isFinite(stored.lat) && Number.isFinite(stored.lng)) {
-        savedLocation = { lat: stored.lat as number, lng: stored.lng as number, label: stored.label, isCurrentLocation: stored.isCurrentLocation };
+        savedLocation = { lat: stored.lat as number, lng: stored.lng as number, accuracy: stored.accuracy, label: stored.label, isCurrentLocation: stored.isCurrentLocation };
       }
     } catch { /* Location storage is optional. */ }
     window.addEventListener("freshmade:location-updated", onLocationUpdated);
-    if (savedLocation) void load(savedLocation.lat, savedLocation.lng, savedLocation.label, savedLocation.isCurrentLocation);
+    if (savedLocation) void load(savedLocation.lat, savedLocation.lng, savedLocation.label, savedLocation.isCurrentLocation, savedLocation.accuracy);
     else void load();
     return () => {
       active = false;

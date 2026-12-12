@@ -20,7 +20,7 @@ type Address = {
   is_default: boolean;
 };
 
-type SavedPoint = { lat: number; lng: number; label?: string; isCurrentLocation?: boolean };
+type SavedPoint = { lat: number; lng: number; accuracy?: number; label?: string; isCurrentLocation?: boolean };
 type AddressKind = "Home" | "Work" | "School" | "Other";
 
 const kinds: AddressKind[] = ["Home", "Work", "School", "Other"];
@@ -29,7 +29,7 @@ function readSavedPoint(): SavedPoint | null {
   try {
     const value = JSON.parse(localStorage.getItem("freshamade-location") ?? "null") as Partial<SavedPoint> | null;
     if (value && Number.isFinite(value.lat) && Number.isFinite(value.lng)) {
-      return { lat: value.lat as number, lng: value.lng as number, label: value.label, isCurrentLocation: value.isCurrentLocation };
+      return { lat: value.lat as number, lng: value.lng as number, accuracy: value.accuracy, label: value.label, isCurrentLocation: value.isCurrentLocation };
     }
   } catch { /* No selected address has been saved yet. */ }
   return null;
@@ -157,7 +157,7 @@ export function CustomerAddressPicker() {
     setLocationBusy(true);
     try {
       const fix = await locate();
-      const detail = { lat: fix.lat, lng: fix.lng, label: "Current location", isCurrentLocation: true };
+      const detail = { lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy, label: "Current location", isCurrentLocation: true };
       try {
         localStorage.setItem("freshamade-location", JSON.stringify(detail));
       } catch {

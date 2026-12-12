@@ -12,7 +12,7 @@ type Props = {
   scrolled?: boolean;
 };
 
-type SelectedLocation = { lat?: number; lng?: number; label?: string; isCurrentLocation?: boolean };
+type SelectedLocation = { lat?: number; lng?: number; accuracy?: number; label?: string; isCurrentLocation?: boolean };
 
 function coordinateLocationLabel(lat: number, lng: number) {
   return `Address unavailable · ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
@@ -79,7 +79,7 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
           if (!active || currentLookupId !== lookupId) return;
           setSelectedLocation(coordinateLocationLabel(lat, lng));
         };
-        void reverseGeocode(lat, lng, controller.signal).then((address) => {
+        void reverseGeocode(lat, lng, controller.signal, selected?.accuracy).then((address) => {
           if (address?.formattedAddress) saveLabel(address.formattedAddress);
           else showLocationFallback();
         }).catch(() => {
