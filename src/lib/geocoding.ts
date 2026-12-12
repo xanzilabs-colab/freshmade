@@ -99,9 +99,14 @@ function isRelevantPrediction(query: string, prediction: AddressPrediction) {
 
   const queryTokens = normalizedQuery.split(" ");
   const addressTokens = new Set(normalizedAddress.split(" "));
-  if (!queryTokens.filter((token) => /\d/.test(token)).every((token) => addressTokens.has(token))) return false;
+  const postalTokenIndex = queryTokens.length > 1 && /^\d{4}$/.test(queryTokens[queryTokens.length - 1])
+    ? queryTokens.length - 1
+    : -1;
+  const requiredTokens = queryTokens.filter((_, index) => index !== postalTokenIndex);
+  const houseNumberTokens = requiredTokens.filter((token) => /\d/.test(token));
+  if (!houseNumberTokens.every((token) => addressTokens.has(token))) return false;
 
-  return queryTokens.every((token) => addressTokens.has(token)
+  return requiredTokens.every((token) => addressTokens.has(token)
     || (token.length >= 3 && [...addressTokens].some((addressToken) => addressToken.startsWith(token))));
 }
 
@@ -249,16 +254,14 @@ export async function searchAddresses(
       failures.push(reason instanceof Error ? reason : new Error("HERE address search failed."));
     }
 
-    if (/\d/.test(cleanedQuery)) {
-      providerAttempts += 1;
-      try {
-        const results = await geocodeHere(cleanedQuery, coords.lat, coords.lng, apiKey, signal);
-        const relevantResults = results.filter((result) => isRelevantPrediction(cleanedQuery, result));
-        if (relevantResults.length) return relevantResults;
-      } catch (reason) {
-        if (isAbortError(reason, signal)) throw reason;
-        failures.push(reason instanceof Error ? reason : new Error("HERE address geocoding failed."));
-      }
+    providerAttempts += 1;
+    try {
+      const results = await geocodeHere(cleanedQuery, coords.lat, coords.lng, apiKey, signal);
+      const relevantResults = results.filter((result) => isRelevantPrediction(cleanedQuery, result));
+      if (relevantResults.length) return relevantResults;
+    } catch (reason) {
+      if (isAbortError(reason, signal)) throw reason;
+      failures.push(reason instanceof Error ? reason : new Error("HERE address geocoding failed."));
     }
   }
 

@@ -69,13 +69,42 @@ describe("HERE address search", () => {
       }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(searchAddresses("42 Example St, Sampletown")).resolves.toMatchObject([{
+    await expect(searchAddresses("42 Example St, Sampletown, 1234")).resolves.toMatchObject([{
       formattedAddress: "42 Example Street, Sampletown",
       street: "42 Example Street",
       city: "Sampletown",
     }]);
     expect(new URL(fetchMock.mock.calls[0][0] as string).pathname).toBe("/v1/autosuggest");
     expect(new URL(fetchMock.mock.calls[1][0] as string).pathname).toBe("/v1/geocode");
+  });
+
+  it("falls back to relevant OSM results when HERE suggestions do not match", async () => {
+    vi.stubEnv("NEXT_PUBLIC_HERE_API_KEY", "test-here-key");
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        items: [{
+          title: "Other Township",
+          position: { lat: -24.2941, lng: 29.5283 },
+          address: { label: "Other Township" },
+        }],
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ items: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([{
+        display_name: "Zone F, Sampletown, South Africa",
+        lat: "-24.3",
+        lon: "29.5",
+        address: { road: "Zone F", town: "Sampletown" },
+      }]), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(searchAddresses("Zone F, Sampletown")).resolves.toMatchObject([{
+      formattedAddress: "Zone F, Sampletown, South Africa",
+      street: "Zone F",
+      city: "Sampletown",
+    }]);
+    expect(new URL(fetchMock.mock.calls[0][0] as string).hostname).toBe("autosuggest.search.hereapi.com");
+    expect(new URL(fetchMock.mock.calls[1][0] as string).hostname).toBe("geocode.search.hereapi.com");
+    expect(String(fetchMock.mock.calls[2][0])).toContain("/api/geocoding/search?");
   });
 
   it("falls back to OpenStreetMap when no HERE key is set", async () => {
