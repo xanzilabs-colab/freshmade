@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import styles from "./review-feed.module.css";
 
 type Review = {
   rating: number;
@@ -7,6 +8,12 @@ type Review = {
   createdAt: string;
   photos?: string[];
 };
+
+const reviewDateFormatter = new Intl.DateTimeFormat("en-ZA", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
 
 export function ReviewFeed({
   title,
@@ -25,33 +32,57 @@ export function ReviewFeed({
   reviewCount: number;
   reviews: Review[];
 }) {
-  return <section className="cm-reviews-page">
-    <Link href={backHref} className="cm-page-back"><span aria-hidden>{"<"}</span> {backLabel}</Link>
-    <header className="cm-reviews-heading">
-      <p className="cm-eyebrow">Verified order reviews</p>
-      <h1>{title}</h1>
-      <p>{description}</p>
-      <div className="cm-reviews-summary">
-        <strong>★ {reviewCount ? averageRating.toFixed(1) : "—"}</strong>
-        <span>{reviewCount} {reviewCount === 1 ? "review" : "reviews"}</span>
+  const roundedRating = Math.max(0, Math.min(5, Math.round(averageRating)));
+
+  return <section className={styles.page}>
+    <Link href={backHref} className={styles.back}>
+      <span className={styles.backIcon} aria-hidden="true">←</span>
+      <span>Back to {backLabel}</span>
+    </Link>
+    <header className={styles.heading}>
+      <div className={styles.intro}>
+        <p className={styles.eyebrow}>Customer reviews</p>
+        <h1>{title}</h1>
+        <p className={styles.description}>{description}</p>
+      </div>
+      <div className={styles.summary}>
+        <strong className={styles.score}>{reviewCount ? averageRating.toFixed(1) : "—"}</strong>
+        <div className={styles.summaryDetails}>
+          <span className={styles.summaryStars} role="img" aria-label={reviewCount ? `${averageRating.toFixed(1)} out of 5 stars` : "No reviews yet"}>
+            {Array.from({ length: 5 }, (_, index) => <span className={index < roundedRating ? styles.activeStar : styles.mutedStar} key={index}>★</span>)}
+          </span>
+          <span className={styles.summaryCount}>{reviewCount} {reviewCount === 1 ? "review" : "reviews"}</span>
+          <span className={styles.summaryCaption}>From completed orders</span>
+        </div>
       </div>
     </header>
-    {reviews.length ? <div className="cm-review-list">
-      {reviews.map((review, index) => <article className="cm-review-card-entry" key={`${review.createdAt}-${index}`}>
-        <div className="cm-review-entry-heading">
-          <strong aria-label={`${review.rating} out of 5 stars`}>{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}</strong>
-          <span>{new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", year: "numeric" }).format(new Date(review.createdAt))}</span>
-        </div>
-        {review.body && <p>{review.body}</p>}
-        {review.photos?.length ? <div className="cm-review-entry-photos">
-          {review.photos.map((photo, photoIndex) => <Image key={`${photo}-${photoIndex}`} src={photo} alt="Photo attached to a verified review" width={112} height={112} unoptimized />)}
-        </div> : null}
-        <span className="cm-review-verified">Verified order</span>
-      </article>)}
-    </div> : <section className="cm-empty-state">
-      <span className="cm-empty-icon" aria-hidden>☆</span>
+    <div className={styles.listHeading}>
+      <h2>Reviews</h2>
+      <span>{reviewCount} {reviewCount === 1 ? "customer" : "customers"}</span>
+    </div>
+    {reviews.length ? <div className={styles.list}>
+      {reviews.map((review, index) => {
+        const rating = Math.max(0, Math.min(5, Math.round(review.rating)));
+        return <article className={styles.review} key={`${review.createdAt}-${index}`}>
+          <div className={styles.reviewHeader}>
+            <div className={styles.reviewMeta}>
+              <span className={styles.reviewStars} role="img" aria-label={`${rating} out of 5 stars`}>
+                {Array.from({ length: 5 }, (_, starIndex) => <span className={starIndex < rating ? styles.activeStar : styles.mutedStar} key={starIndex}>★</span>)}
+              </span>
+              <time dateTime={review.createdAt}>{reviewDateFormatter.format(new Date(review.createdAt))}</time>
+            </div>
+            <span className={styles.verified}><span aria-hidden="true">✓</span> Verified order</span>
+          </div>
+          {review.body && <p className={styles.body}>{review.body}</p>}
+          {review.photos?.length ? <div className={styles.photos}>
+            {review.photos.map((photo, photoIndex) => <Image className={styles.photo} key={`${photo}-${photoIndex}`} src={photo} alt="Photo attached to a verified review" width={112} height={112} unoptimized />)}
+          </div> : null}
+        </article>;
+      })}
+    </div> : <div className={styles.empty}>
+      <span className={styles.emptyIcon} aria-hidden="true">☆</span>
       <h2>No reviews yet</h2>
-      <p>After a completed order, customers can share a rating and review here.</p>
-    </section>}
+      <p>Once a customer completes an order, their rating and feedback will appear here.</p>
+    </div>}
   </section>;
 }
