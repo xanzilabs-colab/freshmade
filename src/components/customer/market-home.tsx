@@ -86,6 +86,166 @@ function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) 
   </button>;
 };
 
+function PopularNearCarousel({
+  items,
+  onSeeAll,
+}: {
+  items: { product: Product; vendor: Vendor }[];
+  onSeeAll: () => void;
+}) {
+  const cart = useCart();
+  const railRef = useRef<HTMLDivElement | null>(null);
+  const goToRef = useRef<(index: number, smooth?: boolean) => void>(() => {});
+  const activeIndexRef = useRef(0);
+  const draggingRef = useRef(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail || items.length === 0) return;
+
+    const midpoint = items.length * 2;
+    const slots = Array.from(rail.children) as HTMLElement[];
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let frame = 0;
+    let settleTimer = 0;
+
+    const leftFor = (index: number) => slots[index].offsetLeft - slots[0].offsetLeft;
+    const goTo = (index: number, smooth = true) => {
+      rail.scrollTo({ left: leftFor(index), behavior: smooth && !reducedMotion ? "smooth" : "auto" });
+    };
+    const paint = () => {
+      const width = slots[0]?.offsetWidth;
+      if (!width) return;
+      const position = rail.scrollLeft / width;
+      slots.forEach((slot, index) => {
+        const offset = index - position;
+        const focus = Math.max(0, 1 - Math.abs(offset));
+        const card = slot.firstElementChild as HTMLElement | null;
+        card?.style.setProperty("--focus", focus.toFixed(3));
+        card?.style.setProperty("--side", Math.max(-1, Math.min(1, offset)).toFixed(3));
+        slot.style.zIndex = String(Math.round(focus * 10));
+      });
+      const next = Math.max(0, Math.min(slots.length - 1, Math.round(position)));
+      activeIndexRef.current = next;
+      setActiveIndex(next);
+    };
+    const recentre = () => {
+      if (draggingRef.current) return;
+      const width = slots[0]?.offsetWidth;
+      if (!width) return;
+      const current = Math.max(0, Math.min(slots.length - 1, Math.round(rail.scrollLeft / width)));
+      const home = midpoint + (current % items.length);
+      if (home !== current) {
+        goTo(home, false);
+        paint();
+      }
+    };
+    const queueRecentre = () => {
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(recentre, 160);
+    };
+    const onScroll = () => {
+      if (!frame) {
+        frame = window.requestAnimationFrame(() => {
+          frame = 0;
+          paint();
+        });
+      }
+      queueRecentre();
+    };
+    const onPointerUp = () => {
+      draggingRef.current = false;
+      queueRecentre();
+    };
+    const onPointerDown = () => {
+      draggingRef.current = true;
+    };
+    const onResize = () => {
+      goTo(activeIndexRef.current, false);
+      paint();
+    };
+
+    goToRef.current = goTo;
+    rail.addEventListener("scroll", onScroll, { passive: true });
+    rail.addEventListener("pointerdown", onPointerDown, { passive: true });
+    window.addEventListener("pointerup", onPointerUp, { passive: true });
+    window.addEventListener("pointercancel", onPointerUp, { passive: true });
+    window.addEventListener("resize", onResize);
+    frame = window.requestAnimationFrame(() => {
+      frame = 0;
+      goTo(midpoint, false);
+      paint();
+    });
+
+    return () => {
+      rail.removeEventListener("scroll", onScroll);
+      rail.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+      window.removeEventListener("resize", onResize);
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(settleTimer);
+    };
+  }, [items]);
+
+  const midpoint = items.length * 2;
+  return <section className="cm-section cm-market-popular" aria-labelledby="cm-market-popular-title">
+    <div className="cm-market-popular-heading">
+      <h2 id="cm-market-popular-title">Popular near you</h2>
+      <button type="button" onClick={onSeeAll}>See all</button>
+    </div>
+    <div className="cm-market-popular-rail" ref={railRef} aria-label="Popular dishes" aria-roledescription="carousel">
+      {Array.from({ length: items.length * 5 }, (_, index) => {
+        const { product, vendor } = items[index % items.length];
+        const unavailable = !vendor.is_open || !product.is_available;
+        return <div
+          className="cm-market-popular-slot"
+          key={`${index}-${product.id}`}
+          role="group"
+          aria-roledescription="slide"
+          aria-label={`${(index % items.length) + 1} of ${items.length}: ${product.name}`}
+          aria-hidden={index !== activeIndex}
+          onClick={(event) => {
+            if (index !== activeIndexRef.current) {
+              event.preventDefault();
+              event.stopPropagation();
+              goToRef.current(index);
+            }
+          }}
+        >
+          <article className="cm-market-popular-card">
+            <button type="button" className={`cm-market-popular-photo ${product.image ? "" : "is-empty"}`} onClick={() => cart.openOptions(product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1} aria-label={`Choose ${product.name}`}>
+              {product.image
+                ? <Image src={product.image} alt="" fill sizes="(max-width: 480px) 62vw, 250px" unoptimized loading="lazy" decoding="async" />
+                : <CategoryIcon name={vendor.category?.name} className="h-14 w-14" />}
+              <span className="cm-market-popular-area">{vendor.public_area_label ?? "Nearby"}</span>
+              {unavailable && <span className="cm-market-popular-unavailable">{vendor.is_open ? "Currently unavailable" : "Shop closed"}</span>}
+            </button>
+            <button type="button" className="cm-market-popular-add" onClick={() => cart.openOptions(product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1} aria-label={`Choose options for ${product.name}`}>
+              <span aria-hidden="true">+</span>
+            </button>
+            <button type="button" className="cm-market-popular-info" onClick={() => cart.openOptions(product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1}>
+              <strong>{product.name}</strong>
+              <span>{product.description || vendor.business_name}</span>
+              <b>{zar(product.price_cents)}</b>
+            </button>
+          </article>
+        </div>;
+      })}
+    </div>
+    <div className="cm-market-popular-dots" aria-label="Choose a popular dish">
+      {items.map(({ product }, index) => <button
+        key={product.id}
+        type="button"
+        aria-label={`Show ${product.name}`}
+        aria-current={index === activeIndex % items.length}
+        onClick={() => goToRef.current(midpoint + index)}
+      />)}
+    </div>
+  </section>;
+}
+
 function VendorCard({ vendor }: { vendor: Vendor }) {
   const initials = vendor.business_name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   const status = [vendor.is_open ? "Open now" : "Closed now", vendor.accepts_delivery ? "Delivery" : null, vendor.accepts_collection ? "Pickup" : null].filter(Boolean).join(" · ");
@@ -519,10 +679,7 @@ export function MarketHome() {
         {loading ? <MarketLoadingSkeleton /> : loadError ? <section className="cm-empty-state" role="alert">
           <h2>Shops couldn’t load</h2><p>{loadError}</p><button type="button" className="cm-button cm-button--small" onClick={() => { setLoading(true); setReloadCount((count) => count + 1); }}>Try again</button>
         </section> : visible.length ? <>
-          {popularItems.length > 0 && <section className="cm-section">
-            <div className="cm-section-heading"><h2>Popular near you</h2><span>Top 10</span></div>
-            <div className="cm-dish-rail">{popularItems.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
-          </section>}
+          {popularItems.length > 0 && <PopularNearCarousel items={popularItems} onSeeAll={openSearch} />}
           {featuredStores.length > 0 && <section className="cm-section">
             <div className="cm-section-heading"><h2>Featured stores</h2><span>Near you</span></div>
             <div className="cm-vendor-rail">{featuredStores.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
