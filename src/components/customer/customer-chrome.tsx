@@ -26,6 +26,6 @@ export function CustomerChrome() {
     <CustomerAddressPicker />
     <ActiveOrderBar />
     {!hasOrdersDock && <CustomerBottomNav />}
-    {footerHost ? createPortal(<CustomerFooter />, footerHost) : <CustomerFooter />}
+    {hasOrdersDock || !footerHost ? <CustomerFooter /> : createPortal(<CustomerFooter />, footerHost)}
   </>;
 }

@@ -301,11 +301,11 @@
 
 .cm-od-hero::before {
   position: absolute;
-  top: -40px;
-  right: -90px;
+  top: -28px;
+  right: -54px;
   z-index: -1;
-  width: 310px;
-  height: 310px;
+  width: 220px;
+  height: 220px;
   border-radius: 50%;
   background: rgba(255,255,255,.38);
   content: "";
@@ -1978,12 +1978,12 @@
 
 .cm-odpage .cm-od-food {
   position: absolute;
-  top: -40px;
-  right: -90px;
+  top: -28px;
+  right: -54px;
   z-index: 0;
   display: block;
-  width: 310px;
-  height: 310px;
+  width: 220px;
+  height: 220px;
   margin: 0;
   overflow: hidden;
   border-radius: 50%;
@@ -2006,7 +2006,7 @@
 }
 
 .cm-odpage .cm-od-hero h1 {
-  margin: 220px 0 0;
+  margin: 135px 0 0;
   font: 800 34px/1.1 var(--fm-head);
   letter-spacing: -.025em;
 }
