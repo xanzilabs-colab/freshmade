@@ -61,7 +61,22 @@ function categoryPuddle(index: number, selected: boolean) {
   const stroke = selected ? ' stroke="#d07a5c" stroke-width="2.2" stroke-linejoin="round"' : "";
   const dotX = index % 2 ? 95 : 6;
   const dotY = index % 2 ? 82 : 87;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 108 102" preserveAspectRatio="none"><path d="${shape}" fill="${color}"${stroke}/><circle cx="${dotX}" cy="${dotY}" r="4" fill="${color}"/></svg>`;
+  const id = `puddle-${index}`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 108 102" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="${id}" x1="18%" y1="8%" x2="82%" y2="92%">
+        <stop offset="0" stop-color="#fff" stop-opacity=".72"/>
+        <stop offset=".38" stop-color="${color}" stop-opacity=".98"/>
+        <stop offset="1" stop-color="${color}" stop-opacity=".72"/>
+      </linearGradient>
+      <filter id="${id}-shadow" x="-30%" y="-30%" width="160%" height="180%">
+        <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#5f5a49" flood-opacity=".19"/>
+      </filter>
+    </defs>
+    <path d="${shape}" fill="url(#${id})" filter="url(#${id}-shadow)"${stroke}/>
+    <path d="${shape}" fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="2.2" stroke-linejoin="round" transform="translate(0 -1.2) scale(.98)" transform-origin="50 50"/>
+    <circle cx="${dotX}" cy="${dotY}" r="4" fill="${color}" opacity=".82"/>
+  </svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
