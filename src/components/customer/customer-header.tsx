@@ -57,7 +57,9 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
       const label = selected?.label?.trim();
       const lat = selected?.lat;
       const lng = selected?.lng;
-      const needsAddressLookup = label === "Current location" || label === "Near you";
+      const needsAddressLookup = label === "Current location"
+        || label === "Near you"
+        || (selected?.isCurrentLocation === true && /^Address (not found|unavailable) ·/.test(label ?? ""));
       if (needsAddressLookup && typeof lat === "number" && Number.isFinite(lat) && typeof lng === "number" && Number.isFinite(lng)) {
         const controller = new AbortController();
         lookupController = controller;
@@ -73,10 +75,15 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
           }
           window.dispatchEvent(new CustomEvent("freshmade:location-updated", { detail }));
         };
+        const showLocationFallback = () => {
+          if (!active || currentLookupId !== lookupId) return;
+          setSelectedLocation(coordinateLocationLabel(lat, lng));
+        };
         void reverseGeocode(lat, lng, controller.signal).then((address) => {
-          saveLabel(address?.formattedAddress || `Address not found · ${lat.toFixed(4)}, ${lng.toFixed(4)}`);
+          if (address?.formattedAddress) saveLabel(address.formattedAddress);
+          else showLocationFallback();
         }).catch(() => {
-          if (!controller.signal.aborted) saveLabel(coordinateLocationLabel(lat, lng));
+          if (!controller.signal.aborted) showLocationFallback();
         });
         return;
       }

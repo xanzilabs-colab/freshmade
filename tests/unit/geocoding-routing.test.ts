@@ -87,6 +87,24 @@ describe("HERE address search", () => {
     expect(url.pathname).toBe("/v1/revgeocode");
     expect(url.searchParams.get("at")).toBe("-24.2941,29.5283");
   });
+
+  it("uses a Nominatim display name when structured address fields are missing", async () => {
+    vi.stubEnv("NEXT_PUBLIC_HERE_API_KEY", "");
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      display_name: "Lebowakgomo Hospital, Lebowakgomo, Limpopo, South Africa",
+      lat: "-24.2941",
+      lon: "29.5283",
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(reverseGeocode(-24.2941, 29.5283)).resolves.toMatchObject({
+      formattedAddress: "Lebowakgomo Hospital, Lebowakgomo, Limpopo, South Africa",
+      city: null,
+      lat: -24.2941,
+      lng: 29.5283,
+    });
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/api/geocoding/reverse?");
+  });
 });
 
 describe("Google Maps navigation URLs", () => {

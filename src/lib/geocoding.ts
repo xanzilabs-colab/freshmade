@@ -37,8 +37,9 @@ function makePrediction(address: JsonRecord, lat: number, lng: number, label?: s
   const street = cleanParts([houseNumber, streetName]).join(" ") || null;
   const district = readString(address, "district", "cityDistrict", "city_district", "county", "zone");
   const suburb = readString(address, "subdistrict", "suburb", "neighbourhood", "neighborhood", "locality");
-  const city = readString(address, "city", "town", "village", "municipality");
+  const city = readString(address, "town", "city", "village", "municipality");
   const formattedAddress = label?.trim() || cleanParts([
+    readString(address, "name"),
     street,
     district,
     suburb,
@@ -75,11 +76,13 @@ function parseNominatimItems(payload: unknown): AddressPrediction[] {
 }
 
 function parseNominatimReverse(payload: unknown): AddressPrediction | null {
-  if (!isRecord(payload) || !isRecord(payload.address)) return null;
+  if (!isRecord(payload)) return null;
   const lat = typeof payload.lat === "string" ? Number(payload.lat) : payload.lat;
   const lng = typeof payload.lon === "string" ? Number(payload.lon) : payload.lon;
   if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  return makePrediction(payload.address, lat, lng, readString(payload, "display_name") ?? undefined);
+  const address = isRecord(payload.address) ? payload.address : {};
+  const prediction = makePrediction(address, lat, lng, readString(payload, "display_name") ?? undefined);
+  return prediction.formattedAddress ? prediction : null;
 }
 
 async function fetchJson(url: string, signal?: AbortSignal): Promise<unknown> {
