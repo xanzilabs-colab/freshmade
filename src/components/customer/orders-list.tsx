@@ -200,7 +200,6 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
                   <span className="cm-chv">{chev}</span>
                 </div>
                 <div className="cm-ostat">{activeHeading(order)}</div>
-                <span className="cm-order-tag"><i />{steps[step] ?? customerOrderStatusLabel(order)}</span>
                 <div className="cm-prog" aria-label={`Order progress: ${customerOrderStatusLabel(order)}`}>{steps.map((label, k) => <i key={label} className={k < step ? "d" : k === step ? "now" : ""} />)}</div>
                 {pins[order.id] && PIN_STATUSES.includes(order.status) && <OrderPinCard pin={pins[order.id]} collection={collection} />}
                 <div className="cm-oa-i"><span>{summary(order)}</span><b>{zar(order.total_cents)}</b></div>

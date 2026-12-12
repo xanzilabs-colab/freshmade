@@ -1677,25 +1677,6 @@
   letter-spacing: -.025em;
 }
 
-.cm-opage .cm-order-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 99px;
-  background: #fff;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.cm-opage .cm-order-tag i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #c8532a;
-  animation: cm-order-blink 1.4s infinite;
-}
-
 .cm-opage .cm-prog {
   display: flex;
   gap: 4px;
@@ -2725,10 +2706,6 @@ dialog.cm-rsheet h2 {
 @keyframes cm-order-run {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(170%); }
-}
-
-@keyframes cm-order-blink {
-  50% { opacity: .3; }
 }
 
 @keyframes cm-order-sheet-up {
