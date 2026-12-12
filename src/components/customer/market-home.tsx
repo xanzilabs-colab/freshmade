@@ -215,16 +215,18 @@ function PopularNearCarousel({
           }}
         >
           <article className="cm-market-popular-card">
-            <button type="button" className={`cm-market-popular-photo ${product.image ? "" : "is-empty"}`} onClick={() => cart.openOptions(product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1} aria-label={`Choose ${product.name}`}>
-              {product.image
-                ? <Image src={product.image} alt="" fill sizes="(max-width: 480px) 62vw, 250px" unoptimized loading="lazy" decoding="async" />
-                : <CategoryIcon name={vendor.category?.name} className="h-14 w-14" />}
-              <span className="cm-market-popular-area">{vendor.public_area_label ?? "Nearby"}</span>
-              {unavailable && <span className="cm-market-popular-unavailable">{vendor.is_open ? "Currently unavailable" : "Shop closed"}</span>}
-            </button>
-            <button type="button" className="cm-market-popular-add" onClick={() => cart.openOptions(product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1} aria-label={`Choose options for ${product.name}`}>
-              <span aria-hidden="true">+</span>
-            </button>
+            <div className="cm-market-popular-media">
+              <button type="button" className={`cm-market-popular-photo ${product.image ? "" : "is-empty"}`} onClick={() => cart.openOptions(product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1} aria-label={`Choose ${product.name}`}>
+                {product.image
+                  ? <Image src={product.image} alt="" fill sizes="(max-width: 480px) 56vw, 220px" unoptimized loading="lazy" decoding="async" />
+                  : <CategoryIcon name={vendor.category?.name} className="h-14 w-14" />}
+                <span className="cm-market-popular-area">{vendor.public_area_label ?? "Nearby"}</span>
+                {unavailable && <span className="cm-market-popular-unavailable">{vendor.is_open ? "Currently unavailable" : "Shop closed"}</span>}
+              </button>
+              <button type="button" className="cm-market-popular-add" onClick={() => cart.openOptions(product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1} aria-label={`Choose options for ${product.name}`}>
+                <span aria-hidden="true">+</span>
+              </button>
+            </div>
             <button type="button" className="cm-market-popular-info" onClick={() => cart.openOptions(product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1}>
               <strong>{product.name}</strong>
               <span>{product.description || vendor.business_name}</span>
