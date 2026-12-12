@@ -472,7 +472,6 @@ export function MarketHome() {
       <AdCampaignSlots placement="thin_strip" />
 
       <PromotionBanners />
-      <AdCampaignSlots placement="hero_carousel" />
 
       <div className="cm-filter-rail" role="group" aria-label="Filter shops">
         <button type="button" className={filter === "all" ? "is-active" : ""} aria-pressed={filter === "all"} onClick={() => { setFilter("all"); setSelectedCategories([]); }}>All local shops</button>

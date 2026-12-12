@@ -19,6 +19,18 @@ type BannerContent = {
   imageUrl: string;
   href: string;
   ctaLabel: string;
+  adCampaignId?: string;
+};
+
+type AdCampaign = {
+  id: string;
+  headline: string | null;
+  subtext: string | null;
+  cta_label: string;
+  image_url: string | null;
+  target_type: "store" | "menu_item";
+  target_item_id: string | null;
+  vendors?: { slug?: string; business_name?: string } | { slug?: string; business_name?: string }[];
 };
 
 const FALLBACK_BANNERS: BannerContent[] = PROMOTION_BANNER_TEMPLATES.map((template) => ({
@@ -45,8 +57,26 @@ function toBanner(campaign: PromotionBannerCampaign): BannerContent {
   };
 }
 
+function toAdBanner(campaign: AdCampaign): BannerContent {
+  const vendor = Array.isArray(campaign.vendors) ? campaign.vendors[0] : campaign.vendors;
+  const href = campaign.target_type === "menu_item" && campaign.target_item_id && vendor?.slug
+    ? `/v/${vendor.slug}/i/${campaign.target_item_id}`
+    : vendor?.slug ? `/v/${vendor.slug}` : "#market-results";
+  return {
+    id: `ad-${campaign.id}`,
+    templateKey: "green",
+    eyebrow: "SPONSORED",
+    title: campaign.headline || vendor?.business_name || "Featured local shop",
+    description: campaign.subtext || "Explore this featured local menu.",
+    imageUrl: campaign.image_url || "/assets/categories/Wings.webp",
+    href,
+    ctaLabel: campaign.cta_label,
+    adCampaignId: campaign.id,
+  };
+}
+
 export function PromotionBanners() {
-  const [campaigns, setCampaigns] = useState<PromotionBannerCampaign[] | null>(null);
+  const [campaigns, setCampaigns] = useState<BannerContent[] | null>(null);
   const [position, setPosition] = useState(0);
   const [paused, setPaused] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -55,7 +85,8 @@ export function PromotionBanners() {
   const requestRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
   const suppressClick = useRef(false);
-  const banners = campaigns === null ? FALLBACK_BANNERS : campaigns.map(toBanner);
+  const trackedAds = useRef(new Set<string>());
+  const banners = campaigns ?? FALLBACK_BANNERS;
   const slideCount = banners.length;
   const carouselSlides = slideCount > 1
     ? [banners[slideCount - 1], ...banners, banners[0]]
@@ -71,11 +102,21 @@ export function PromotionBanners() {
     const requestId = ++requestIdRef.current;
     const timeout = window.setTimeout(() => controller.abort(), 10_000);
     try {
-      const response = await fetch("/api/promotion-banners", { cache: "no-store", signal: controller.signal });
-      if (!response.ok) throw new Error("Could not load promotional banners.");
-      const body = await response.json() as { banners?: PromotionBannerCampaign[] };
+      const [bannerResponse, adResponse] = await Promise.all([
+        fetch("/api/promotion-banners", { cache: "no-store", signal: controller.signal }),
+        fetch("/api/ad-campaigns?placement=hero_carousel", { cache: "no-store", signal: controller.signal }),
+      ]);
+      if (!bannerResponse.ok) throw new Error("Could not load promotional banners.");
+      if (!adResponse.ok) throw new Error("Could not load sponsored banners.");
+      const body = await bannerResponse.json() as { banners?: PromotionBannerCampaign[] };
+      const adBody = await adResponse.json() as { campaigns?: AdCampaign[] };
       if (!Array.isArray(body.banners)) throw new Error("Promotional banners response was invalid.");
-      if (requestId === requestIdRef.current && body.banners.length > 0) setCampaigns(body.banners);
+      if (!Array.isArray(adBody.campaigns)) throw new Error("Sponsored banners response was invalid.");
+      const nextCampaigns = [
+        ...body.banners.map(toBanner),
+        ...adBody.campaigns.map(toAdBanner),
+      ];
+      if (requestId === requestIdRef.current && nextCampaigns.length > 0) setCampaigns(nextCampaigns);
     } finally {
       window.clearTimeout(timeout);
       if (requestRef.current === controller) requestRef.current = null;
@@ -101,6 +142,18 @@ export function PromotionBanners() {
     setPosition(slideCount > 1 ? 1 : 0);
     setDragOffset(0);
   }, [carouselKey, slideCount]);
+
+  useEffect(() => {
+    for (const banner of banners) {
+      if (!banner.adCampaignId || trackedAds.current.has(banner.adCampaignId)) continue;
+      trackedAds.current.add(banner.adCampaignId);
+      void fetch(`/api/ad-campaigns/${banner.adCampaignId}/track`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "impression" }),
+      }).catch(() => undefined);
+    }
+  }, [banners]);
 
   const move = useCallback((direction: -1 | 1) => {
     if (slideCount < 2) return;
@@ -212,7 +265,14 @@ export function PromotionBanners() {
             aria-label={`${logicalIndex + 1} of ${slideCount}`}
             aria-hidden={!isActive}
           >
-            <Link className="cm-promo-link" href={banner.href} tabIndex={isActive ? 0 : -1} draggable={false}>
+            <Link className="cm-promo-link" href={banner.href} tabIndex={isActive ? 0 : -1} draggable={false} onClick={() => {
+              if (!banner.adCampaignId) return;
+              void fetch(`/api/ad-campaigns/${banner.adCampaignId}/track`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ type: "click" }),
+              }).catch(() => undefined);
+            }}>
               <div className="cm-promo-copy">
                 <span className="cm-promo-eyebrow">{banner.eyebrow}</span>
                 <h2>{banner.title}</h2>
