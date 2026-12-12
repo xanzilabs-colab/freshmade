@@ -13,6 +13,7 @@ import { CustomerFooter } from "./customer-footer";
 export function CustomerChrome() {
   const path = usePathname();
   const [footerHost, setFooterHost] = useState<HTMLElement | null>(null);
+  const hasOrdersDock = path === "/orders" || /^\/orders\/[^/]+$/.test(path);
 
   useEffect(() => {
     setFooterHost(document.querySelector<HTMLElement>(".customer-app"));
@@ -24,7 +25,7 @@ export function CustomerChrome() {
     <CustomerPermissionPrompt />
     <CustomerAddressPicker />
     <ActiveOrderBar />
-    <CustomerBottomNav />
+    {!hasOrdersDock && <CustomerBottomNav />}
     {footerHost ? createPortal(<CustomerFooter />, footerHost) : <CustomerFooter />}
   </>;
 }
