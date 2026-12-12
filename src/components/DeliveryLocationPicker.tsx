@@ -20,8 +20,12 @@ type Props = {
 type TileStyle = "street" | "satellite";
 
 const defaultPoint = { lat: -24.3050, lng: 29.4650 };
+const hereApiKey = process.env.NEXT_PUBLIC_HERE_API_KEY?.trim() ?? "";
+const hereStreetTiles = `https://maps.hereapi.com/v3/base/mc/{z}/{x}/{y}/png8?style=explore.day&size=256&apiKey=${encodeURIComponent(hereApiKey)}`;
+const hereSatelliteTiles = `https://maps.hereapi.com/v3/base/mc/{z}/{x}/{y}/png8?style=explore.satellite&size=256&apiKey=${encodeURIComponent(hereApiKey)}`;
 const voyagerTiles = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
 const satelliteTiles = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+const hereAttribution = '&copy; <a href="https://www.here.com/">HERE</a>';
 const voyagerAttribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
 const satelliteAttribution = "Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community";
 
@@ -49,6 +53,7 @@ export default function DeliveryLocationPicker({ initialPoint, initialLabel = ""
   const [landmarkNote, setLandmarkNote] = useState(initialLandmarkNote);
   const [accuracy, setAccuracy] = useState<number | null>(initialAccuracy);
   const [tileStyle, setTileStyle] = useState<TileStyle>("street");
+  const [usingFallbackTiles, setUsingFallbackTiles] = useState(!hereApiKey);
   const [lookingUp, setLookingUp] = useState(false);
   const [error, setError] = useState("");
   const mapRef = useRef<L.Map | null>(null);
@@ -56,6 +61,14 @@ export default function DeliveryLocationPicker({ initialPoint, initialLabel = ""
   const lastGpsPoint = useRef<Point | null>(initialAccuracy !== null ? initialPoint : null);
   const { locate, loading: locating, error: locationError } = useAccurateLocation();
   const onMapReady = useCallback((map: L.Map) => { mapRef.current = map; }, []);
+  const fallbackToPublicTiles = useCallback(() => {
+    if (!usingFallbackTiles) setUsingFallbackTiles(true);
+  }, [usingFallbackTiles]);
+
+  function selectTileStyle(style: TileStyle) {
+    setTileStyle(style);
+    setUsingFallbackTiles(!hereApiKey);
+  }
 
   const updateCenter = useCallback((center: Point) => {
     setPoint(center);
@@ -122,11 +135,16 @@ export default function DeliveryLocationPicker({ initialPoint, initialLabel = ""
       className={styles.map}
     >
       <TileLayer
-        key={tileStyle}
-        url={tileStyle === "street" ? voyagerTiles : satelliteTiles}
-        attribution={tileStyle === "street" ? voyagerAttribution : satelliteAttribution}
+        key={`${tileStyle}-${usingFallbackTiles ? "fallback" : "here"}`}
+        url={usingFallbackTiles
+          ? tileStyle === "street" ? voyagerTiles : satelliteTiles
+          : tileStyle === "street" ? hereStreetTiles : hereSatelliteTiles}
+        attribution={usingFallbackTiles
+          ? tileStyle === "street" ? voyagerAttribution : satelliteAttribution
+          : hereAttribution}
         maxNativeZoom={19}
         maxZoom={22}
+        eventHandlers={{ tileerror: fallbackToPublicTiles }}
       />
       <MapControls onReady={onMapReady} />
       <MapEvents onCenterChange={updateCenter} />
@@ -143,8 +161,8 @@ export default function DeliveryLocationPicker({ initialPoint, initialLabel = ""
 
     <div className={styles.mapTools}>
       <div className={styles.layers} aria-label="Map style">
-        <button type="button" aria-pressed={tileStyle === "street"} onClick={() => setTileStyle("street")}>Map</button>
-        <button type="button" aria-pressed={tileStyle === "satellite"} onClick={() => setTileStyle("satellite")}>Satellite</button>
+        <button type="button" aria-pressed={tileStyle === "street"} onClick={() => selectTileStyle("street")}>Map</button>
+        <button type="button" aria-pressed={tileStyle === "satellite"} onClick={() => selectTileStyle("satellite")}>Satellite</button>
       </div>
       <button type="button" className={styles.locate} aria-busy={locating} disabled={locating} onClick={() => void handleUseCurrentLocation()}>
         {locating ? "Finding you…" : "Use my location"}
