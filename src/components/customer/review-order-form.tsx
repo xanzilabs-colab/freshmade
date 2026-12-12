@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ORDER_REVIEW_MAX_TAGS, type OrderReviewTag } from "@/lib/order-review-tags";
 import { supabaseBrowser } from "@/lib/supabase/browser";
@@ -23,9 +23,49 @@ type OrderReviewData = {
   productReviews: { product_id: string; rating: number; body: string }[];
 };
 
-const RATING_WORDS = ["Tap a star", "Bad", "Not great", "Okay", "Good", "Loved it!"];
-const GOOD_TAGS = ["Tasty", "Fresh", "Good portion", "Well packed", "On time", "Friendly driver"] as const;
-const POOR_TAGS = ["Cold food", "Late", "Small portion", "Wrong item", "Spilled", "Not fresh"] as const;
+type ItemReview = { rating: number; body: string };
+
+const RATING_WORDS = ["", "Poor", "Fair", "Good", "Great", "Excellent"];
+const REVIEW_TAGS: OrderReviewTag[] = [
+  "Fresh and hot",
+  "Fast prep",
+  "Generous portion",
+  "Great packaging",
+  "Friendly service",
+];
+const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+function snapshot(
+  rating: number,
+  body: string,
+  tags: OrderReviewTag[],
+  photoPaths: string[],
+  itemReviews: Record<string, ItemReview>,
+) {
+  return JSON.stringify({ rating, body, tags, photoPaths, itemReviews });
+}
+
+function StarRating({
+  group,
+  rating,
+  onChange,
+}: {
+  group: string;
+  rating: number;
+  onChange: (value: number) => void;
+}) {
+  return <div className="cm-rstars" role="group" aria-label={`Rate ${group === "shop" ? "the store" : "this item"} from 1 to 5 stars`}>
+    {[1, 2, 3, 4, 5].map((value) => <button
+      key={value}
+      type="button"
+      className={value <= rating ? "is-selected" : ""}
+      aria-label={`${value} ${value === 1 ? "star" : "stars"}`}
+      aria-pressed={rating === value}
+      onClick={() => onChange(value)}
+    >★</button>)}
+  </div>;
+}
 
 export function ReviewOrderForm({
   orderId,
@@ -40,16 +80,24 @@ export function ReviewOrderForm({
 }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const initialSnapshot = useRef("");
   const [data, setData] = useState<OrderReviewData | null>(null);
   const [rating, setRating] = useState(0);
   const [body, setBody] = useState("");
   const [tags, setTags] = useState<OrderReviewTag[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [photoError, setPhotoError] = useState("");
   const [photoPaths, setPhotoPaths] = useState<string[]>([]);
-  const [itemReviews, setItemReviews] = useState<Record<string, { rating: number; body: string }>>({});
+  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
+  const [itemReviews, setItemReviews] = useState<Record<string, ItemReview>>({});
+  const [showDiscard, setShowDiscard] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
+  const currentSnapshot = snapshot(rating, body, tags, photoPaths, itemReviews);
+  const itemCount = data?.order.items.reduce((total, item) => total + item.quantity, 0) ?? 0;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -67,15 +115,22 @@ export function ReviewOrderForm({
       if (!active) return;
       setData(result);
       const requestedRating = Number(new URLSearchParams(window.location.search).get("rating"));
-      setRating(result.review?.rating ?? (initialRating ?? (requestedRating >= 1 && requestedRating <= 5 ? requestedRating : 0)));
-      setBody(result.review?.body ?? "");
-      setTags(result.review?.tags ?? []);
-      setPhotoPaths(result.review?.photoPaths ?? []);
+      const nextRating = result.review?.rating ?? (initialRating ?? (requestedRating >= 1 && requestedRating <= 5 ? requestedRating : 0));
+      const nextBody = result.review?.body ?? "";
+      const nextTags = result.review?.tags ?? [];
+      const nextPhotoPaths = result.review?.photoPaths ?? [];
       const existing = new Map(result.productReviews.map((review) => [review.product_id, review]));
-      setItemReviews(Object.fromEntries(result.order.items.map((item) => {
+      const nextItemReviews = Object.fromEntries(result.order.items.map((item) => {
         const review = existing.get(item.product_id);
         return [item.product_id, { rating: review?.rating ?? 0, body: review?.body ?? "" }];
-      })));
+      }));
+      setRating(nextRating);
+      setBody(nextBody);
+      setTags(nextTags);
+      setPhotoPaths(nextPhotoPaths);
+      setPhotoUrls(result.review?.photos ?? []);
+      setItemReviews(nextItemReviews);
+      initialSnapshot.current = snapshot(nextRating, nextBody, nextTags, nextPhotoPaths, nextItemReviews);
     }).catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : "Could not load this order review.");
     }).finally(() => {
@@ -89,19 +144,80 @@ export function ReviewOrderForm({
     else router.push(`/orders/${orderId}`);
   }
 
+  function requestClose() {
+    if (saving || uploadingPhotos) return;
+    if (data && currentSnapshot !== initialSnapshot.current) setShowDiscard(true);
+    else close();
+  }
+
   function handleBackdropClick(event: MouseEvent<HTMLDialogElement>) {
-    if (event.target === event.currentTarget) close();
+    if (event.target === event.currentTarget) requestClose();
+  }
+
+  async function addPhotos(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    if (!files.length || !data) return;
+    setPhotoError("");
+    setUploadingPhotos(true);
+    try {
+      const { data: authData, error: authError } = await supabaseBrowser().auth.getUser();
+      if (authError) throw authError;
+      if (!authData.user) throw new Error("Sign in to add review photos.");
+
+      let nextPaths = [...photoPaths];
+      let nextUrls = [...photoUrls];
+      const messages: string[] = [];
+      for (const file of files) {
+        if (nextPaths.length >= 3) {
+          messages.push("You can add up to 3 photos.");
+          break;
+        }
+        if (file.size > MAX_PHOTO_SIZE) {
+          messages.push(`${file.name} is over 5 MB.`);
+          continue;
+        }
+        if (!PHOTO_TYPES.includes(file.type)) {
+          messages.push(`${file.name} is not a JPG, PNG or WEBP image.`);
+          continue;
+        }
+        const extension = file.type === "image/jpeg" ? "jpg" : file.type.slice("image/".length);
+        const path = `${authData.user.id}/${orderId}/${crypto.randomUUID()}.${extension}`;
+        const { error: uploadError } = await supabaseBrowser().storage
+          .from("review-images")
+          .upload(path, file, { contentType: file.type, upsert: false });
+        if (uploadError) {
+          messages.push(`Could not upload ${file.name}: ${uploadError.message}`);
+          continue;
+        }
+        nextPaths = [...nextPaths, path];
+        nextUrls = [...nextUrls, supabaseBrowser().storage.from("review-images").getPublicUrl(path).data.publicUrl];
+        setPhotoPaths(nextPaths);
+        setPhotoUrls(nextUrls);
+      }
+      setPhotoError(messages.join(" "));
+    } catch (reason) {
+      setPhotoError(reason instanceof Error ? reason.message : "Could not upload review photos.");
+    } finally {
+      setUploadingPhotos(false);
+    }
+  }
+
+  function removePhoto(index: number) {
+    setPhotoPaths((current) => current.filter((_, photoIndex) => photoIndex !== index));
+    setPhotoUrls((current) => current.filter((_, photoIndex) => photoIndex !== index));
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!data || rating < 1 || rating > 5) {
-      setError("Choose a star rating for the shop before saving.");
+      setError("Select a star rating to continue.");
+      document.getElementById("cm-rshop-card")?.scrollIntoView({ block: "center" });
       return;
     }
+    if (uploadingPhotos) return;
     setSaving(true);
     setError("");
-    setMessage("");
     try {
       const { data: authData, error: authError } = await supabaseBrowser().auth.getUser();
       if (authError) throw authError;
@@ -110,28 +226,18 @@ export function ReviewOrderForm({
       const productReviewPayload = data.order.items.map((item) => ({
         productId: item.product_id,
         rating: itemReviews[item.product_id]?.rating || null,
-        body: itemReviews[item.product_id]?.body ?? "",
+        body: itemReviews[item.product_id]?.body.trim() ?? "",
       }));
       const response = await fetch(`/api/orders/${orderId}/review`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rating, body, tags, photoPaths, productReviews: productReviewPayload }),
+        body: JSON.stringify({ rating, body: body.trim(), tags, photoPaths, productReviews: productReviewPayload }),
       });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not save your review.");
 
-      setData((current) => current ? {
-        ...current,
-        review: {
-          rating,
-          body,
-          tags,
-          photoPaths,
-          photos: current.review?.photos ?? [],
-        },
-      } : current);
-      setMessage("Your review has been saved. Thank you!");
       onSaved?.();
+      close();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save your review.");
     } finally {
@@ -139,70 +245,171 @@ export function ReviewOrderForm({
     }
   }
 
-  const tagOptions = rating > 0 && rating <= 3 ? POOR_TAGS : GOOD_TAGS;
-  const image = data?.order.items[0]?.image_url;
-
   return <dialog
     ref={dialogRef}
     className="cm-rsheet"
     aria-labelledby="cm-rsheet-title"
     onClick={handleBackdropClick}
-    onCancel={(event) => { event.preventDefault(); close(); }}
+    onCancel={(event) => { event.preventDefault(); requestClose(); }}
   >
-    <div className="cm-rgrip" aria-hidden="true" />
-    <button className="cm-rclose" type="button" onClick={close} aria-label="Close review">×</button>
+    <header className="cm-rhead">
+      <button className="cm-rback" type="button" onClick={requestClose} aria-label="Back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      </button>
+      <strong>Rate order</strong>
+      <span />
+    </header>
     {loading
       ? <p className="cm-rloading" role="status">Loading your order…</p>
       : error && !data
         ? <section className="cm-rload-error" role="alert"><h2>Could not load this order</h2><p>{error}</p></section>
         : data && <>
-          {image && <Image className="cm-rdish" src={image} alt="" width={300} height={220} unoptimized />}
-          <h2 id="cm-rsheet-title">Rate your order</h2>
-          <p className="cm-rsubtitle">{data.order.vendor?.business_name ?? "Local shop"} · Order #{data.order.number}</p>
-          <form onSubmit={(event) => void save(event)}>
-            <div className="cm-rsheet-stars" role="group" aria-label="Rate your order from 1 to 5 stars">
-              {[1, 2, 3, 4, 5].map((value) => <button
-                key={value}
-                type="button"
-                className={value <= rating ? "is-selected" : ""}
-                aria-label={`${value} ${value === 1 ? "star" : "stars"}`}
-                aria-pressed={rating === value}
-                onClick={() => {
-                  if (rating && (rating <= 3) !== (value <= 3)) setTags([]);
-                  setRating(value);
-                }}
-              >★</button>)}
-            </div>
-            <p className="cm-rword" aria-live="polite">{RATING_WORDS[rating]}</p>
-            {rating > 0 && <div className="cm-rchips" aria-label="What stood out?">
-              {tagOptions.map((tag) => {
-                const selected = tags.includes(tag);
-                return <button
-                  key={tag}
+          <div className="cm-rhero">
+            {data.order.items[0]?.image_url && <Image
+              src={data.order.items[0].image_url}
+              alt=""
+              width={300}
+              height={220}
+              unoptimized
+            />}
+            <p>Order #{data.order.number}</p>
+            <h1 id="cm-rsheet-title">How was your order?</h1>
+            <span>{data.order.vendor?.business_name ?? "Local shop"} · {itemCount} {itemCount === 1 ? "item" : "items"}</span>
+          </div>
+          <form className="cm-rform" onSubmit={(event) => void save(event)}>
+            <section className="cm-rsection" id="cm-rshop-card">
+              <div className="cm-rsection-heading">
+                <h2>Rate the store</h2>
+                <strong aria-live="polite">{RATING_WORDS[rating]}</strong>
+              </div>
+              <StarRating group="shop" rating={rating} onChange={(value) => {
+                setRating(value);
+                setError("");
+              }} />
+              {error && <p className="cm-rerror" role="alert">{error}</p>}
+              <h3>What stood out?</h3>
+              <div className="cm-rtags">
+                {REVIEW_TAGS.map((tag) => {
+                  const selected = tags.includes(tag);
+                  return <button
+                    key={tag}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setTags((current) => {
+                      if (current.includes(tag)) return current.filter((value) => value !== tag);
+                      return current.length < ORDER_REVIEW_MAX_TAGS ? [...current, tag] : current;
+                    })}
+                  >{tag}</button>;
+                })}
+              </div>
+              <label className="cm-rfield">
+                <span><b>Add a comment</b><em>· Optional</em></span>
+                <small>{body.length}/500</small>
+                <textarea
+                  rows={3}
+                  maxLength={500}
+                  placeholder="What did you enjoy? What could be better?"
+                  value={body}
+                  onChange={(event) => setBody(event.target.value)}
+                />
+              </label>
+            </section>
+            <section className="cm-rsection">
+              <div className="cm-rsection-heading">
+                <h2>Add photos</h2>
+                <strong>{photoPaths.length ? `${photoPaths.length} of 3` : "Optional · up to 3"}</strong>
+              </div>
+              <input
+                ref={fileRef}
+                className="cm-rfile-input"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                onChange={(event) => void addPhotos(event)}
+              />
+              <div className="cm-rphotos">
+                {photoUrls.map((url, index) => <div className="cm-rphoto" key={photoPaths[index]}>
+                  <Image src={url} alt={`Review photo ${index + 1}`} width={88} height={88} unoptimized />
+                  <button type="button" onClick={() => removePhoto(index)} aria-label={`Remove photo ${index + 1}`}>×</button>
+                </div>)}
+                {photoPaths.length < 3 && <button
+                  className="cm-rphoto-add"
                   type="button"
-                  aria-pressed={selected}
-                  onClick={() => setTags((current) => {
-                    if (current.includes(tag)) return current.filter((value) => value !== tag);
-                    return current.length < ORDER_REVIEW_MAX_TAGS ? [...current, tag] : current;
-                  })}
-                >{tag}</button>;
+                  disabled={uploadingPhotos}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.2" /></svg>
+                  {uploadingPhotos ? "Uploading…" : "Add"}
+                </button>}
+              </div>
+              {photoError && <p className="cm-rerror" role="alert">{photoError}</p>}
+              <p className="cm-rhint">JPG, PNG or WEBP, up to 5 MB each.</p>
+            </section>
+            <section className="cm-rsection">
+              <div className="cm-rsection-heading">
+                <h2>Rate your items</h2>
+                <strong>Optional</strong>
+              </div>
+              {data.order.items.map((item, index) => {
+                const itemReview = itemReviews[item.product_id] ?? { rating: 0, body: "" };
+                return <div className="cm-ritem" key={`${item.product_id}-${index}`}>
+                  <div className="cm-ritem-heading">
+                    <span className="cm-ritem-thumb">
+                      {item.image_url && <Image src={item.image_url} alt="" width={56} height={56} unoptimized />}
+                    </span>
+                    <span><b>{item.name_snapshot}</b><small>Qty {item.quantity}</small></span>
+                    <strong>{RATING_WORDS[itemReview.rating]}</strong>
+                  </div>
+                  <StarRating
+                    group={item.name_snapshot}
+                    rating={itemReview.rating}
+                    onChange={(value) => setItemReviews((current) => ({
+                      ...current,
+                      [item.product_id]: { ...itemReview, rating: value },
+                    }))}
+                  />
+                  <label className="cm-rfield">
+                    <span><b>Add a note</b><em>· Optional</em></span>
+                    <small>{itemReview.body.length}/250</small>
+                    <textarea
+                      rows={2}
+                      maxLength={250}
+                      placeholder="Freshness, spice level, portion size…"
+                      value={itemReview.body}
+                      onChange={(event) => setItemReviews((current) => ({
+                        ...current,
+                        [item.product_id]: { ...itemReview, body: event.target.value },
+                      }))}
+                    />
+                  </label>
+                </div>;
               })}
-            </div>}
-            <textarea
-              className="cm-rcomment"
-              rows={3}
-              maxLength={300}
-              aria-label="Your review"
-              placeholder="Tell others what you thought (optional)"
-              value={body}
-              onChange={(event) => setBody(event.target.value)}
-            />
-            {error && <p className="cm-rerror" role="alert">{error}</p>}
-            {message && <p className="cm-rmessage" role="status">{message}</p>}
-            <button className="cm-rsheet-submit" type="submit" disabled={saving || rating < 1}>
-              {saving ? "Saving review…" : "Submit review"}
-            </button>
+              <p className="cm-rhint">
+                Item ratings and notes appear on the item page. Your first name is shown with public reviews.{" "}
+                <button type="button" onClick={() => setShowPrivacy(true)}>Privacy</button>
+              </p>
+            </section>
+            <div className="cm-rfoot">
+              <button className="cm-rsubmit" type="submit" disabled={saving || uploadingPhotos}>
+                {saving ? "Saving review…" : "Submit review"}
+              </button>
+            </div>
           </form>
+          {showDiscard && <div className="cm-rmodal-backdrop" role="presentation">
+            <section className="cm-rmodal" role="alertdialog" aria-labelledby="cm-rdiscard-title" aria-describedby="cm-rdiscard-copy">
+              <h2 id="cm-rdiscard-title">Discard your review?</h2>
+              <p id="cm-rdiscard-copy">Your ratings, notes and photos won’t be saved.</p>
+              <button className="cm-rsubmit" type="button" onClick={() => setShowDiscard(false)}>Keep editing</button>
+              <button className="cm-rghost" type="button" onClick={close}>Discard</button>
+            </section>
+          </div>}
+          {showPrivacy && <div className="cm-rmodal-backdrop" role="presentation">
+            <section className="cm-rmodal" role="dialog" aria-labelledby="cm-rprivacy-title" aria-describedby="cm-rprivacy-copy">
+              <h2 id="cm-rprivacy-title">Reviews and privacy</h2>
+              <p id="cm-rprivacy-copy">Your store rating, comment and photos are shown publicly under your first name on {data.order.vendor?.business_name ?? "this shop"}. Item ratings and notes appear on each item’s page.</p>
+              <button className="cm-rsubmit" type="button" onClick={() => setShowPrivacy(false)}>Got it</button>
+            </section>
+          </div>}
         </>}
   </dialog>;
 }
