@@ -2,14 +2,14 @@ import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { catalogImageUrl } from "@/lib/catalog-images";
-import { ORDER_REVIEW_TAGS } from "@/lib/order-review-tags";
+import { ORDER_REVIEW_MAX_TAGS, ORDER_REVIEW_TAGS } from "@/lib/order-review-tags";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const OrderId = z.string().uuid();
 const ReviewInput = z.object({
   rating: z.number().int().min(1).max(5),
   body: z.string().trim().max(2000).default(""),
-  tags: z.array(z.enum(ORDER_REVIEW_TAGS)).max(ORDER_REVIEW_TAGS.length).default([]),
+  tags: z.array(z.enum(ORDER_REVIEW_TAGS)).max(ORDER_REVIEW_MAX_TAGS).default([]),
   photoPaths: z.array(z.string().min(1).max(500)).max(3).default([]),
   productReviews: z.array(z.object({
     productId: z.string().uuid(),

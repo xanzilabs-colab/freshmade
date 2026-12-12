@@ -15,17 +15,26 @@ export async function GET() {
     if (error) throw error;
     const orderIds = (data ?? []).map((order) => order.id);
     const productIds = [...new Set((data ?? []).flatMap((order) => order.order_items.map((item) => item.product_id)))];
-    const [{ data: reviews, error: reviewError }, { data: products, error: productError }] = await Promise.all([
+    const [{ data: reviews, error: reviewError }, { data: products, error: productError }, { data: statusEvents, error: eventsError }] = await Promise.all([
       orderIds.length
         ? admin.from("shop_reviews").select("order_id,rating").in("order_id", orderIds)
         : Promise.resolve({ data: [], error: null }),
       productIds.length
         ? admin.from("products").select("id,product_images(path,sort_order)").in("id", productIds)
         : Promise.resolve({ data: [], error: null }),
+      orderIds.length
+        ? admin.from("order_events").select("order_id,to_status,created_at").in("order_id", orderIds).in("to_status", ["delivered", "collected"])
+        : Promise.resolve({ data: [], error: null }),
     ]);
     if (reviewError) throw reviewError;
     if (productError) throw productError;
+    if (eventsError) throw eventsError;
     const reviewedOrders = new Map((reviews ?? []).map((review) => [review.order_id, review.rating]));
+    const completedAt = new Map<string, string>();
+    for (const event of statusEvents ?? []) {
+      const current = completedAt.get(event.order_id);
+      if (!current || event.created_at > current) completedAt.set(event.order_id, event.created_at);
+    }
     const itemImageUrls = new Map((products ?? []).map((product) => {
       const image = [...(product.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0];
       return [product.id, catalogImageUrl(image?.path ?? null, (path) =>
@@ -35,6 +44,7 @@ export async function GET() {
     return Response.json({
       orders: (data ?? []).map((order) => ({
         ...order,
+        completed_at: completedAt.get(order.id) ?? null,
         order_items: order.order_items.map((item) => ({
           ...item,
           image_url: itemImageUrls.get(item.product_id) ?? null,

@@ -5,13 +5,14 @@ import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type Mou
 import { useRouter } from "next/navigation";
 import { zar } from "@/lib/money";
 import { useCart } from "./cart-store";
-import { CustomerHeader, CustomerPageBack } from "./customer-header";
 import { OrdersLoadingSkeleton } from "./customer-loading-skeletons";
 import { OrderPinCard, OrderThumb } from "./order-ui";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { requireSavedCustomerSession } from "@/lib/customer-session";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { customerOrderStep, customerOrderStatusLabel, customerOrderSteps } from "@/lib/customer-order-status";
+import { OrdersBottomDock } from "./orders-bottom-dock";
+import { ReviewOrderForm } from "./review-order-form";
 
 type Order = {
   id: string;
@@ -20,6 +21,7 @@ type Order = {
   fulfilment: string;
   total_cents: number;
   created_at: string;
+  completed_at: string | null;
   ready_eta: string | null;
   vendor_id: string;
   is_demo: boolean;
@@ -32,21 +34,17 @@ type Order = {
 
 const ACTIVE = ["pending_payment", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
 const PIN_STATUSES = ["ready", "picked_up", "out_for_delivery"];
-const hm = (v: string) => new Intl.DateTimeFormat("en-ZA", { hour: "2-digit", minute: "2-digit" }).format(new Date(v));
-
 function orderDate(value: string) {
   return new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 }
 
-function orderSub(order: Order) {
-  const collection = order.fulfilment === "collection";
-  if (order.status === "pending_payment") return "Complete payment to send it to the shop.";
-  if (order.status === "awaiting_vendor") return "We sent your order to the shop.";
-  if (order.status === "preparing") return order.ready_eta ? `Ready around ${hm(order.ready_eta)}` : "The shop is preparing your food.";
-  if (order.status === "ready") return collection ? "Show your PIN at the counter." : "Your order is ready for driver pickup.";
-  if (order.status === "picked_up") return "Your driver has your order.";
-  if (order.status === "out_for_delivery") return "Your driver is heading to you.";
-  return "";
+function activeHeading(order: Order) {
+  if (order.status === "pending_payment") return "Complete your payment";
+  if (order.status === "awaiting_vendor") return "Your order was sent";
+  if (order.status === "preparing") return "Your food is being prepared";
+  if (order.status === "ready") return order.fulfilment === "collection" ? "Ready to collect" : "Ready for pickup";
+  if (order.status === "picked_up") return "Your order is on its way";
+  return "Your driver is heading to you";
 }
 
 function summary(order: Order) {
@@ -54,6 +52,10 @@ function summary(order: Order) {
     const opts = optionSummary(item.options_snapshot ?? []);
     return `${item.quantity} × ${item.name_snapshot}${opts ? ` (${opts})` : ""}`;
   }).join(", ");
+}
+
+function itemCount(order: Order) {
+  return order.order_items.reduce((count, item) => count + item.quantity, 0);
 }
 
 export function OrdersList({ paymentComplete = false }: { paymentComplete?: boolean }) {
@@ -65,6 +67,7 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
   const [sessionReady, setSessionReady] = useState(false);
   const [accountRequired, setAccountRequired] = useState(false);
   const [filter, setFilter] = useState<"all" | "live" | "past">("all");
+  const [reviewOrderId, setReviewOrderId] = useState<string | null>(null);
   const cart = useCart();
   const router = useRouter();
 
@@ -164,13 +167,8 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
   const chev = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>;
 
   return <div className="customer-app cm-orders-page cm-opage">
-    <CustomerHeader />
     <main className="cm-page">
-      <CustomerPageBack href="/order" label="Home" />
-      <div className="cm-orders-heading">
-        <p className="cm-orders-eyebrow">FRESHAMADE</p>
-        <h1>Your orders</h1>
-      </div>
+      <div className="cm-orders-heading"><h1>Your orders</h1></div>
       <div className="cm-orders-filters" aria-label="Filter orders">
         {([
           ["all", "All"],
@@ -190,24 +188,22 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
       </section> : error ? <section className="cm-empty-state" role="alert"><h2>We couldn’t load your orders</h2><p>{error}</p><button className="cm-button" type="button" onClick={() => window.location.reload()}>Try again</button></section>
         : !loaded ? <OrdersLoadingSkeleton /> : orders.length ? <>
         {filter !== "past" && active.length > 0 && <>
-          <h2 className="cm-osec">In progress</h2>
           <div className="cm-ord-wrap">
             {active.map((order) => {
               const step = customerOrderStep(order);
               const steps = customerOrderSteps(order.fulfilment);
               const collection = order.fulfilment === "collection";
-              const sub = orderSub(order);
               return <div key={order.id} className="cm-oa" role="link" tabIndex={0} onClick={() => open(order.id)} onKeyDown={keyOpen(order.id)}>
                 <div className="cm-oa-h">
                   <OrderThumb name={order.vendors?.business_name} imageUrl={order.vendor_logo_url} />
                   <div><b>{order.vendors?.business_name ?? "Local shop"}</b><small>Order #{order.number} · {orderDate(order.created_at)}</small></div>
                   <span className="cm-chv">{chev}</span>
                 </div>
-                <div className="cm-ostat">{customerOrderStatusLabel(order)}{sub && <small>{sub}</small>}</div>
-                <div className="cm-prog" aria-label={`Order progress: ${customerOrderStatusLabel(order)}`}>{steps.map((label, k) => <i key={label} className={k <= step ? "d" : ""} />)}</div>
+                <div className="cm-ostat">{activeHeading(order)}</div>
+                <span className="cm-order-tag"><i />{steps[step] ?? customerOrderStatusLabel(order)}</span>
+                <div className="cm-prog" aria-label={`Order progress: ${customerOrderStatusLabel(order)}`}>{steps.map((label, k) => <i key={label} className={k < step ? "d" : k === step ? "now" : ""} />)}</div>
                 {pins[order.id] && PIN_STATUSES.includes(order.status) && <OrderPinCard pin={pins[order.id]} collection={collection} />}
                 <div className="cm-oa-i"><span>{summary(order)}</span><b>{zar(order.total_cents)}</b></div>
-                <div className="cm-oa-act"><button type="button" className="cm-opill" onClick={stop(() => reorder(order))}>Reorder</button></div>
               </div>;
             })}
           </div>
@@ -217,23 +213,25 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
           <div className="cm-olist">
             {past.map((order) => {
               const canRate = ["delivered", "collected"].includes(order.status) && !order.is_demo;
-              return <div key={order.id} className="cm-op" role="link" tabIndex={0} onClick={() => open(order.id)} onKeyDown={keyOpen(order.id)}>
+              return <article key={order.id} className="cm-op">
                 <OrderThumb name={order.order_items[0]?.name_snapshot} imageUrl={order.order_items[0]?.image_url} />
                 <div className="cm-ob">
-                  <b>{order.vendors?.business_name ?? "Local shop"}</b>
-                  <small>{orderDate(order.created_at)} · {zar(order.total_cents)}</small>
-                  <small className="cm-oi">{summary(order) || "Order details"}</small>
+                  <button className="cm-order-open" type="button" onClick={() => open(order.id)}>
+                    <b>{order.vendors?.business_name ?? "Local shop"}</b>
+                    <small>{summary(order) || "Order details"}</small>
+                    <small>{zar(order.total_cents)} · {itemCount(order)} {itemCount(order) === 1 ? "item" : "items"}</small>
+                    {order.completed_at && <small className="cm-order-done">✓ {order.status === "collected" ? "Collected" : "Delivered"} {orderDate(order.completed_at)}</small>}
+                  </button>
                   {["cancelled", "declined", "expired", "refunded", "no_show"].includes(order.status) && <small className="cm-ocancel">{customerOrderStatusLabel(order)}</small>}
                   <div className="cm-op-act">
-                    {canRate && <Link className="cm-opill cm-opill--light cm-opill--review" href={`/orders/${order.id}/review`} onClick={(e) => e.stopPropagation()}>
+                    {canRate && <button className="cm-opill cm-opill--light cm-opill--review" type="button" onClick={stop(() => setReviewOrderId(order.id))}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l11-11a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4" /></svg>
                       {order.has_review ? `★ ${order.review_rating ?? ""} · Edit` : "Review"}
-                    </Link>}
+                    </button>}
                     {order.status !== "cancelled" && <button type="button" className="cm-opill cm-opill--dark" onClick={stop(() => reorder(order))}>Reorder</button>}
                   </div>
                 </div>
-                <span className="cm-chv">{chev}</span>
-              </div>;
+              </article>;
             })}
           </div>
         </>}
@@ -245,5 +243,7 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
         <Link className="cm-button" href="/order">Browse local food</Link>
       </section>}
     </main>
+    <OrdersBottomDock />
+    {reviewOrderId && <ReviewOrderForm orderId={reviewOrderId} onClose={() => setReviewOrderId(null)} onSaved={() => void reload()} />}
   </div>;
 }

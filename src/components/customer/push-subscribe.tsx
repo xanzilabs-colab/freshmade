@@ -13,7 +13,7 @@ function applicationKey(value: string) {
   return Uint8Array.from(raw, (character) => character.charCodeAt(0));
 }
 
-export function PushSubscribe({ embedded = false, onEnabled, app = "customer" }: { embedded?: boolean; onEnabled?: () => void; app?: AppRole }) {
+export function PushSubscribe({ embedded = false, onEnabled, app = "customer", appearance = "default" }: { embedded?: boolean; onEnabled?: () => void; app?: AppRole; appearance?: "default" | "order-switch" }) {
   const [message, setMessage] = useState("");
   const [messageKind, setMessageKind] = useState<"error" | "info" | "success">("info");
   const [busy, setBusy] = useState(false);
@@ -163,6 +163,39 @@ export function PushSubscribe({ embedded = false, onEnabled, app = "customer" }:
     } finally {
       setTesting(false);
     }
+  }
+
+  function toggleNotifications() {
+    if (configurationCheckFailed) {
+      setConfigurationRetry((retry) => retry + 1);
+      return;
+    }
+    void (enabled ? disable() : enable());
+  }
+
+  if (appearance === "order-switch") {
+    return <section className="cm-push-order">
+      <div className="cm-push-order-row">
+        <span className="cm-push-order-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
+        </span>
+        <span className="cm-push-order-copy"><b>Order updates</b><small>Know when your food is ready</small></span>
+        <button
+          className="cm-push-order-switch"
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          aria-label="Order notifications"
+          aria-busy={busy}
+          disabled={busy || (!enabled && configured !== true && !configurationCheckFailed)}
+          onClick={toggleNotifications}
+        />
+      </div>
+      {enabled && <button className="cm-push-order-test" type="button" aria-busy={testing} disabled={testing} onClick={() => void sendTest()}>
+        {testing ? "Sending test…" : "Send a test notification"}
+      </button>}
+      {message && <p className={`fm-snackbar fm-snackbar--${messageKind}`} role={messageKind === "error" ? "alert" : "status"}>{message}</p>}
+    </section>;
   }
 
   return <section className={embedded ? "cm-push-settings" : "cm-settings-card cm-settings-section"}>
