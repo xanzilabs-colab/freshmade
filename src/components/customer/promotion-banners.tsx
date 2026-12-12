@@ -45,6 +45,7 @@ const FALLBACK_BANNERS: BannerContent[] = PROMOTION_BANNER_TEMPLATES.map((templa
   href: template.href,
   ctaLabel: template.ctaLabel,
 }));
+const PROMOTION_TABLES = ["marketplace_promotion_banners", "ad_campaigns"] as const;
 
 function toBanner(campaign: PromotionBannerCampaign): BannerContent {
   return {
@@ -81,6 +82,7 @@ function toAdBanner(campaign: AdCampaign): BannerContent {
 export function PromotionBanners() {
   const [campaigns, setCampaigns] = useState<BannerContent[] | null>(null);
   const [position, setPosition] = useState(0);
+  const [repositioning, setRepositioning] = useState(false);
   const [paused, setPaused] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState(0);
@@ -119,7 +121,7 @@ export function PromotionBanners() {
         ...body.banners.map(toBanner),
         ...adBody.campaigns.map(toAdBanner),
       ];
-      if (requestId === requestIdRef.current && nextCampaigns.length > 0) setCampaigns(nextCampaigns);
+      if (requestId === requestIdRef.current) setCampaigns(nextCampaigns.length ? nextCampaigns : null);
     } finally {
       window.clearTimeout(timeout);
       if (requestRef.current === controller) requestRef.current = null;
@@ -135,7 +137,7 @@ export function PromotionBanners() {
   }, [load]);
   useRealtimeRefresh({
     channelName: "homepage-promotion-banners",
-    table: "marketplace_promotion_banners",
+    table: PROMOTION_TABLES,
     onChange: load,
     enabled: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
     pollIntervalMs: 60_000,
@@ -221,7 +223,11 @@ export function PromotionBanners() {
   function onTransitionEnd(event: React.TransitionEvent<HTMLDivElement>) {
     if (event.target !== event.currentTarget || event.propertyName !== "transform") return;
     if (position === 0 || position === slideCount + 1) {
+      setRepositioning(true);
       setPosition(position === 0 ? slideCount : 1);
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => setRepositioning(false));
+      });
     }
   }
 
@@ -252,7 +258,7 @@ export function PromotionBanners() {
       }}
     >
       <div
-        className={`cm-promo-track ${dragging ? "is-dragging" : ""}`}
+        className={`cm-promo-track${dragging ? " is-dragging" : ""}${repositioning ? " is-repositioning" : ""}`}
         style={{ transform: `translate3d(calc(-${trackPercent}% + ${dragOffset}px), 0, 0)` }}
         onTransitionEnd={onTransitionEnd}
       >

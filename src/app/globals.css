@@ -345,6 +345,7 @@ button[aria-busy="true"]{cursor:progress}
 .cm-promo-stage:active{cursor:grabbing}
 .cm-promo-track{display:flex;width:100%;transition:transform .72s cubic-bezier(.22,1,.36,1);will-change:transform}
 .cm-promo-track.is-dragging{transition:none;will-change:transform}
+.cm-promo-track.is-repositioning{transition:none}
 .cm-promo-banner{position:relative;display:flex;flex:0 0 100%;min-width:0;min-height:156px;overflow:hidden;border-radius:24px;background:linear-gradient(120deg,var(--fm-green-bg) 30%,var(--fm-green-2))}
 .cm-promo-link{position:relative;z-index:1;display:flex;width:100%;min-width:0;min-height:156px;align-items:center;justify-content:space-between;gap:8px;overflow:hidden;padding:18px 18px 18px 20px;color:inherit;text-decoration:none}
 .cm-promo-banner::before,.cm-promo-banner::after{content:"";position:absolute;border-radius:50%;pointer-events:none}
@@ -427,7 +428,7 @@ button[aria-busy="true"]{cursor:progress}
 .cm-market-popular-card:hover .cm-market-popular-photo img{transform:scale(1.035)}
 .cm-market-popular-photo.is-empty:before{position:absolute;inset:0;background:linear-gradient(135deg,#f3f1e6,#e8e5d4);content:""}
 .cm-market-popular-photo>svg{position:relative;z-index:0}
-.cm-market-popular-area{position:absolute;top:9px;left:9px;z-index:2;max-width:calc(100% - 18px);overflow:hidden;padding:5px 11px;border-radius:99px;background:#fff;color:var(--fm-ink);font-size:12.5px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
+.cm-market-popular-prep{position:absolute;top:9px;right:9px;z-index:2;max-width:calc(100% - 18px)}
 .cm-market-popular-price{position:absolute;bottom:9px;left:9px;z-index:2;padding:6px 12px;border-radius:99px;background:#fff;color:var(--fm-ink);font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;box-shadow:0 3px 10px rgba(0,0,0,.12)}
 .cm-market-popular-photo:disabled{cursor:not-allowed}
 .cm-market-popular-unavailable{position:absolute;inset:0;z-index:3;display:grid;place-items:center;padding:12px;background:rgba(20,20,20,.4);color:#fff;font-size:13px;font-weight:800;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.4)}

@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     if (params.categorySlug) query = query.eq("category_slug", params.categorySlug);
     const { data, error } = await query;
     if (error) throw error;
-    return Response.json({ campaigns: data ?? [] }, { headers: { "Cache-Control": "public, max-age=30, stale-while-revalidate=60" } });
+    return Response.json({ campaigns: data ?? [] }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return toResponse(error);
   }

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
-type RealtimeTable = "marketplace_promotion_banners" | "orders" | "tickets" | "ticket_messages" | "vendors" | "products" | "product_images";
+type RealtimeTable = "marketplace_promotion_banners" | "ad_campaigns" | "orders" | "tickets" | "ticket_messages" | "vendors" | "products" | "product_images";
 
 export function useRealtimeRefresh({
   channelName,
