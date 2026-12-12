@@ -20,6 +20,7 @@ type Product = {
   description: string | null;
   menu_category: string;
   price_cents: number;
+  prep_minutes: number;
   is_available: boolean;
   image: string | null;
   promotionLabel: string | null;
@@ -219,9 +220,9 @@ function PopularNearCarousel({
             <div className="cm-market-popular-media">
               <button type="button" className={`cm-market-popular-photo ${product.image ? "" : "is-empty"}`} onClick={() => openProduct(index, product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1} aria-label={`Choose ${product.name}`}>
                 {product.image
-                  ? <Image src={product.image} alt="" width={600} height={600} sizes="(max-width: 480px) 62vw, 250px" unoptimized loading="lazy" decoding="async" />
+                  ? <Image src={product.image} alt="" width={600} height={600} sizes="(max-width: 480px) 56vw, 220px" unoptimized loading="lazy" decoding="async" />
                   : <CategoryIcon name={vendor.category?.name} className="h-14 w-14" />}
-                <span className="cm-market-popular-area">Popular</span>
+                <span className="cm-market-popular-area">{product.prep_minutes === 0 ? "Ready now" : `${product.prep_minutes} min`}</span>
                 <span className="cm-market-popular-price">{zar(product.price_cents)}</span>
                 {unavailable && <span className="cm-market-popular-unavailable">{vendor.is_open ? "Currently unavailable" : "Shop closed"}</span>}
               </button>

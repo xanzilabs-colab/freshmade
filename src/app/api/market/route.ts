@@ -33,7 +33,7 @@ export async function GET(request: Request) {
   }
   if (categoryError) return Response.json({ error: "Could not load food categories." }, { status: 500 });
   let query = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,accepts_delivery,accepts_collection,compliance_documents_due_at,category_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,accepts_delivery,accepts_collection,default_prep_minutes,compliance_documents_due_at,category_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
     .in("status", ["active", "proxy_approved"])
     .eq("is_store_active", true)
     .is("products.deleted_at", null)
@@ -129,12 +129,13 @@ export async function GET(request: Request) {
       promotionLabel: discountByVendor.get(vendor.id) ?? promotion?.name ?? null,
       high_volume: orderLoadByVendor.get(vendor.id)?.highVolume ?? false,
       capacity_reached: orderLoadByVendor.get(vendor.id)?.capacityReached ?? false,
-      products: ((vendor.products as { id: string; name: string; description: string | null; menu_category: string | null; price_cents: number; is_available: boolean; deleted_at: string | null; product_images?: { path: string; sort_order: number }[] }[] | null) ?? []).filter((product) => !product.deleted_at).map((product) => ({
+      products: ((vendor.products as { id: string; name: string; description: string | null; menu_category: string | null; price_cents: number; is_available: boolean; ready_now: boolean; prep_minutes: number | null; deleted_at: string | null; product_images?: { path: string; sort_order: number }[] }[] | null) ?? []).filter((product) => !product.deleted_at).map((product) => ({
         id: product.id,
         name: product.name,
         description: product.description,
         menu_category: product.menu_category ?? "Other",
         price_cents: product.price_cents,
+        prep_minutes: product.ready_now ? 0 : product.prep_minutes ?? vendor.default_prep_minutes,
         is_available: product.is_available,
         order_count: popularity.get(product.id) ?? 0,
         image: catalogImageUrl(product.product_images?.sort((a, b) => a.sort_order - b.sort_order)[0]?.path ?? null, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl),
