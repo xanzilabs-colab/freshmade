@@ -55,16 +55,23 @@ export function useGooglePlacesAutocomplete(
         setSuggestions([]);
         setSearching(false);
         setHasSearched(true);
-        setError("Google Maps address search is unavailable. Choose the location on the map and type your street yourself.");
+        setError("Google Maps failed to load. Check the browser key, website restrictions, and Places API (New) access.");
         return;
       }
       setSearching(hasGoogleMapsKey);
       setHasSearched(!hasGoogleMapsKey);
       setError(hasGoogleMapsKey ? "" : "Google Maps is not configured for this deployment.");
-      return;
+      if (!hasGoogleMapsKey) return;
+      const timer = window.setTimeout(() => {
+        setSearching(false);
+        setHasSearched(true);
+        setError("Google Places did not load. Check the browser key and Places API (New) access.");
+      }, 12_000);
+      return () => window.clearTimeout(timer);
     }
 
     setHasSearched(false);
+    setSuggestions([]);
     const timer = window.setTimeout(() => {
       setSearching(true);
       setError("");
@@ -86,7 +93,9 @@ export function useGooglePlacesAutocomplete(
         if (requestId.current !== currentRequest) return;
         setSuggestions([]);
         setHasSearched(true);
-        setError(reason instanceof Error ? reason.message : "Google address search is unavailable.");
+        setError(reason instanceof Error
+          ? `Google address search failed: ${reason.message}`
+          : "Google address search is unavailable. Check Places API (New) access and key restrictions.");
       }).finally(() => {
         if (requestId.current === currentRequest) setSearching(false);
       });

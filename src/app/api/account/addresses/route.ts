@@ -26,6 +26,11 @@ const AddressInput = z.object({
   }
 });
 
+function isMissingLocationMetadata(error: { code?: string; message: string }) {
+  const missingColumn = /typed_address_line|formatted_address|google_place_id|location_accuracy_m|location_source/i.test(error.message);
+  return missingColumn && (error.code === "42703" || error.code === "PGRST204");
+}
+
 export async function GET() {
   try {
     const user = await requireCustomer();
@@ -34,7 +39,24 @@ export async function GET() {
       .select("id,label,lat,lng,landmark,note,is_default,created_at,typed_address_line,formatted_address,google_place_id,location_accuracy_m,location_source")
       .eq("customer_id", user.id)
       .order("created_at", { ascending: false });
-    if (error) throw error;
+    if (error) {
+      if (!isMissingLocationMetadata(error)) throw error;
+      const legacy = await supabaseAdmin()
+        .from("customer_address_details")
+        .select("id,label,lat,lng,landmark,note,is_default,created_at")
+        .eq("customer_id", user.id)
+        .order("created_at", { ascending: false });
+      if (legacy.error) throw legacy.error;
+      const addresses = (legacy.data ?? []).map((address) => ({
+        ...address,
+        typed_address_line: address.landmark,
+        formatted_address: null,
+        google_place_id: null,
+        location_accuracy_m: null,
+        location_source: null,
+      }));
+      return Response.json({ addresses });
+    }
     return Response.json({ addresses: data ?? [] });
   } catch (error) { return toResponse(error); }
 }

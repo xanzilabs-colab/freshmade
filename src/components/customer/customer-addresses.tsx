@@ -3,12 +3,13 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { readCachedDeliveryLocation, saveCachedDeliveryLocation, type CachedDeliveryLocation } from "@/lib/customer-address-cache";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 import { useGooglePlacesAutocomplete, type GooglePlaceSuggestion } from "@/hooks/useGooglePlacesAutocomplete";
 import { GooglePlacesAttribution } from "@/components/maps/google-places-attribution";
+import { reverseGeocode } from "@/lib/geocoding";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
 
 const DeliveryLocationPicker = dynamic(() => import("../DeliveryLocationPicker"), { ssr: false });
@@ -43,10 +44,12 @@ export function CustomerAddresses() {
   const [locationBusy, setLocationBusy] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
+  const [locationLookupMessage, setLocationLookupMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const { locate: getAccurateLocation } = useAccurateLocation();
+  const locationLookupId = useRef(0);
   const placesSearch = useGooglePlacesAutocomplete(formOpen ? landmark : "", point);
 
   async function load() {
@@ -84,6 +87,7 @@ export function CustomerAddresses() {
   useEffect(() => { void load(); }, []);
 
   function resetForm() {
+    locationLookupId.current += 1;
     setEditingAddress(null);
     setLabel("");
     setLandmark("");
@@ -93,6 +97,7 @@ export function CustomerAddresses() {
     setNote("");
     setPoint(null);
     setLocationAccuracy(null);
+    setLocationLookupMessage("");
     setMapOpen(false);
     setFormOpen(false);
   }
@@ -114,6 +119,7 @@ export function CustomerAddresses() {
   }
 
   function startEditing(address: Address) {
+    locationLookupId.current += 1;
     setEditingAddress(address);
     setLabel(address.label);
     setLandmark(address.landmark ?? "");
@@ -123,6 +129,7 @@ export function CustomerAddresses() {
     setNote(address.note ?? "");
     setPoint({ lat: address.lat, lng: address.lng });
     setLocationAccuracy(address.location_accuracy_m);
+    setLocationLookupMessage("");
     setError("");
     setMessage("");
     setFormOpen(true);
@@ -134,12 +141,29 @@ export function CustomerAddresses() {
     setLocationBusy(true);
     try {
       const fix = await getAccurateLocation();
+      const lookupId = ++locationLookupId.current;
       setPoint({ lat: fix.lat, lng: fix.lng });
       setLocationAccuracy(fix.accuracy);
       setLocationSource("gps");
+      setGooglePlaceId(null);
+      setFormattedAddress("");
+      setLocationLookupMessage(fix.accuracy <= 30 ? "Looking up the nearby area…" : "");
       if (fix.accuracy > 30) {
         setMapOpen(true);
         setError("GPS accuracy is over 30 m. Confirm your exact pin in satellite view before saving.");
+      } else {
+        void reverseGeocode(fix.lat, fix.lng, undefined, fix.accuracy).then((address) => {
+          if (locationLookupId.current !== lookupId) return;
+          setFormattedAddress(address?.formattedAddress ?? "");
+          setGooglePlaceId(address?.placeId ?? null);
+          setLocationLookupMessage(address
+            ? ""
+            : "No nearby street address was found. Your GPS pin is still set; enter the street yourself.");
+        }).catch(() => {
+          if (locationLookupId.current === lookupId) {
+            setLocationLookupMessage("Address lookup failed. Your GPS pin is still set; enter the street yourself.");
+          }
+        });
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not read your location.");
@@ -149,7 +173,9 @@ export function CustomerAddresses() {
   }
 
   function chooseMapLocation(selection: { formattedAddress: string; landmarkNote: string; lat: number; lng: number; accuracy: number | null }) {
+    locationLookupId.current += 1;
     setFormattedAddress(selection.formattedAddress);
+    setLocationLookupMessage("");
     setNote(selection.landmarkNote);
     setPoint({ lat: selection.lat, lng: selection.lng });
     setLocationAccuracy(selection.accuracy);
@@ -160,6 +186,7 @@ export function CustomerAddresses() {
   }
 
   async function chooseSuggestion(suggestion: GooglePlaceSuggestion) {
+    locationLookupId.current += 1;
     setBusy(true);
     setError("");
     try {
@@ -167,6 +194,7 @@ export function CustomerAddresses() {
       setPoint({ lat: place.lat, lng: place.lng });
       setLandmark(place.street || suggestion.label);
       setFormattedAddress(place.formattedAddress);
+      setLocationLookupMessage("");
       setGooglePlaceId(place.placeId);
       setLocationAccuracy(null);
       setLocationSource("search");
@@ -354,6 +382,8 @@ export function CustomerAddresses() {
         <form className="cm-settings-card cm-address-form" onSubmit={(event) => void save(event)}>
           <label className="cm-form-field">Address label<input className="cm-input" required maxLength={40} value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Home, work..." /></label>
           <label className="cm-form-field">House number and street<input className="cm-input" required minLength={2} maxLength={200} value={landmark} onChange={(event) => {
+            locationLookupId.current += 1;
+            setLocationLookupMessage("");
             setLandmark(event.target.value);
             setPoint(null);
             setFormattedAddress("");
@@ -367,7 +397,8 @@ export function CustomerAddresses() {
             {placesSearch.suggestions.map((suggestion) => <button key={suggestion.placeId} type="button" disabled={busy} onClick={() => void chooseSuggestion(suggestion)}><AddressLocationIcon /><span>{suggestion.label}</span></button>)}
             <GooglePlacesAttribution />
           </div>}
-          {placesSearch.hasSearched && !placesSearch.searching && !placesSearch.suggestions.length
+          {placesSearch.error && <p className="cm-form-error" role="alert">{placesSearch.error} You can still choose the location on the map and type the street yourself.</p>}
+          {placesSearch.hasSearched && !placesSearch.searching && !placesSearch.suggestions.length && !placesSearch.error
             && <p className="cm-form-error" role="status">We couldn&apos;t find that address. Tap &apos;Choose on map&apos;, drop the pin on your spot, and type your street yourself.</p>}
           {formattedAddress && <p className="cm-address-search-consent" aria-live="polite">Area: {formattedAddress}</p>}
           <label className="cm-form-field">Delivery note <span>Optional</span><textarea className="cm-input" maxLength={500} rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Gate, directions, or other delivery details" /></label>
@@ -379,6 +410,7 @@ export function CustomerAddresses() {
             </div>
           </div>
           {point && <p className="cm-address-coordinates">Location captured: {point.lat.toFixed(5)}, {point.lng.toFixed(5)}{locationAccuracy !== null ? ` · GPS accuracy ±${Math.round(locationAccuracy)} m` : ""}</p>}
+          {locationLookupMessage && <p className="cm-address-search-consent" role="status">{locationLookupMessage}</p>}
           {error && <p className="cm-form-error" role="alert">{error}</p>}
           {message && <p className="cm-form-success" role="status">{message}</p>}
           <div className="cm-address-actions">

@@ -54,7 +54,6 @@
 }
 
 .header,
-.mapTools,
 .details {
   position: absolute;
   z-index: 600;
@@ -104,10 +103,11 @@
 }
 
 .mapTools {
-  top: calc(max(12px, env(safe-area-inset-top)) + 96px);
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
+  margin-bottom: 8px;
 }
 
 .layers,
@@ -147,19 +147,22 @@
 }
 
 .details {
-  bottom: max(12px, env(safe-area-inset-bottom));
+  bottom: max(8px, env(safe-area-inset-bottom));
+  max-height: 45dvh;
+  overflow-y: auto;
   border: 1px solid #ffffffa8;
-  border-radius: 26px;
-  padding: 16px;
+  border-radius: 22px;
+  padding: 10px 12px;
   background: #ffffffed;
   box-shadow: 0 10px 35px #10211630;
   backdrop-filter: blur(14px);
+  overscroll-behavior: contain;
 }
 
 .address {
   display: grid;
   gap: 4px;
-  margin: 0 0 12px;
+  margin: 0 0 5px;
 }
 
 .address strong {
@@ -193,20 +196,51 @@
 }
 
 .error {
-  margin: 8px 0 0;
+  margin: 5px 0 0;
   color: #a63e26;
   font-size: 12px;
+}
+
+.detailsToggle {
+  border: 0;
+  padding: 4px 0;
+  background: transparent;
+  color: #1d5a3c;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+.expandedDetails {
+  display: grid;
+  gap: 9px;
+  margin-top: 5px;
+}
+
+.streetDetails {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.streetDetails p {
+  margin: 0;
+  color: #6b776e;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .actions {
   display: flex;
   gap: 9px;
-  margin-top: 12px;
+  margin-top: 7px;
 }
 
 .actions button {
   flex: 1;
-  min-height: 44px;
+  min-height: 40px;
   border: 1px solid #d6ded1;
   border-radius: 999px;
   background: #fff;
@@ -225,12 +259,14 @@
 
 .credit {
   display: block;
-  margin-top: 8px;
+  margin-top: 5px;
   text-align: center;
 }
 
 @media (min-width: 700px) {
   .details {
     bottom: 20px;
+    max-height: 42vh;
+    padding: 12px 14px;
   }
 }

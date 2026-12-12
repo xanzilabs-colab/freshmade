@@ -316,7 +316,8 @@ export function CustomerAddressPicker() {
             </button>)}
             <GooglePlacesAttribution />
           </div>}
-          {placesSearch.hasSearched && !placesSearch.searching && !placesSearch.suggestions.length
+          {placesSearch.error && <p className="cm-form-error" role="alert">{placesSearch.error} You can still choose the location on the map and type the street yourself.</p>}
+          {placesSearch.hasSearched && !placesSearch.searching && !placesSearch.suggestions.length && !placesSearch.error
             && <p className="cm-form-error" role="status">We couldn&apos;t find that address. Tap &apos;Choose on map&apos;, drop the pin on your spot, and type your street yourself.</p>}
           {areaAddress && <p className="cm-address-search-consent" aria-live="polite">Area: {areaAddress}</p>}
           <div className="cm-address-map-confirmation">

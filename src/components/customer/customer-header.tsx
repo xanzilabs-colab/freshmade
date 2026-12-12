@@ -15,7 +15,7 @@ type Props = {
 type SelectedLocation = { lat?: number; lng?: number; accuracy?: number; label?: string; isCurrentLocation?: boolean };
 
 function coordinateLocationLabel(lat: number, lng: number) {
-  return `Address unavailable · ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+  return `Current location · street unavailable (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
 }
 
 function SearchIcon() {

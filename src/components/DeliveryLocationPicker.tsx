@@ -49,12 +49,14 @@ export default function DeliveryLocationPicker({
 }: Props) {
   const initialCenter = initialPoint ?? defaultPoint;
   const [point, setPoint] = useState(initialCenter);
-  const [addressText, setAddressText] = useState(initialLabel);
+  const addressText = initialLabel;
   const [area, setArea] = useState("");
+  const [areaLookupMessage, setAreaLookupMessage] = useState("");
   const [landmarkNote, setLandmarkNote] = useState(initialLandmarkNote);
   const [accuracy, setAccuracy] = useState<number | null>(initialAccuracy);
   const poorInitialFix = initialAccuracy !== null && initialAccuracy > 30;
   const [tileStyle, setTileStyle] = useState<TileStyle>(poorInitialFix ? "satellite" : "roadmap");
+  const [detailsExpanded, setDetailsExpanded] = useState(false);
   const [lookingUp, setLookingUp] = useState(false);
   const [error, setError] = useState("");
   const apiStatus = useApiLoadingStatus();
@@ -85,17 +87,21 @@ export default function DeliveryLocationPicker({
 
   useEffect(() => {
     const controller = new AbortController();
+    setArea("");
+    setAreaLookupMessage("");
     const timer = window.setTimeout(() => {
       setLookingUp(true);
       void reverseGeocode(point.lat, point.lng, controller.signal, accuracyRef.current ?? undefined).then((result) => {
         if (result) {
           setArea(result.formattedAddress);
-          setError("");
         } else {
-          setArea("");
+          setAreaLookupMessage("No street address found here. Your pin coordinates are still set.");
         }
       }).catch((reason: unknown) => {
-        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Could not look up this area.");
+        if (!controller.signal.aborted) {
+          setAreaLookupMessage("Street address lookup failed. Your pin coordinates are still set; enter the street yourself.");
+          console.error("Could not reverse-geocode the selected map point.", reason);
+        }
       }).finally(() => {
         if (!controller.signal.aborted) setLookingUp(false);
       });
@@ -162,40 +168,44 @@ export default function DeliveryLocationPicker({
       <button type="button" className={styles.close} aria-label="Close location picker" onClick={onClose}>×</button>
     </header>
 
-    <div className={styles.mapTools}>
-      <div className={styles.layers} aria-label="Map style">
-        <button type="button" aria-pressed={tileStyle === "roadmap"} onClick={() => setTileStyle("roadmap")}>Map</button>
-        <button type="button" aria-pressed={tileStyle === "satellite"} onClick={() => setTileStyle("satellite")}>Satellite</button>
-      </div>
-      <button type="button" className={styles.locate} aria-busy={locating} disabled={locating || !hasGoogleMapsKey} onClick={() => void handleUseCurrentLocation()}>
-        {locating ? "Finding you…" : "Use my location"}
-      </button>
-    </div>
-
     <section className={styles.details}>
-      <label>
-        House number and street
-        <input
-          value={addressText}
-          maxLength={200}
-          onChange={(event) => setAddressText(event.target.value)}
-          placeholder="e.g. 761 Sebata Street"
-        />
-      </label>
+      <div className={styles.mapTools}>
+        <div className={styles.layers} aria-label="Map style">
+          <button type="button" aria-pressed={tileStyle === "roadmap"} onClick={() => setTileStyle("roadmap")}>Map</button>
+          <button type="button" aria-pressed={tileStyle === "satellite"} onClick={() => setTileStyle("satellite")}>Satellite</button>
+        </div>
+        <button type="button" className={styles.locate} aria-busy={locating} disabled={locating || !hasGoogleMapsKey} onClick={() => void handleUseCurrentLocation()}>
+          {locating ? "Finding you…" : "Use my location"}
+        </button>
+      </div>
       <p className={styles.address} aria-live="polite">
-        <strong>{lookingUp ? "Finding area…" : area || "Move the map to set your delivery point"}</strong>
+        <strong>{lookingUp ? "Finding area…" : area || areaLookupMessage || "Move the map to set your delivery point"}</strong>
         <small>{accuracy === null ? `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` : `GPS accuracy ±${Math.round(accuracy)} m · ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`}</small>
       </p>
       {poorGpsNeedsPinAdjustment && <p className={styles.error} role="status">GPS accuracy is over 30 m. Satellite view is required; adjust the map pin to confirm your exact spot.</p>}
-      <label>
-        House Number / Zone / Landmark Note
-        <input
-          value={landmarkNote}
-          maxLength={500}
-          onChange={(event) => setLandmarkNote(event.target.value)}
-          placeholder="e.g. Zone F, next to the blue spaza shop"
-        />
-      </label>
+      <button
+        type="button"
+        className={styles.detailsToggle}
+        aria-expanded={detailsExpanded}
+        onClick={() => setDetailsExpanded((expanded) => !expanded)}
+      >
+        {detailsExpanded ? "Hide address details" : "Add street and driver note"}
+      </button>
+      {detailsExpanded && <div className={styles.expandedDetails}>
+        <div className={styles.streetDetails}>
+          <strong>House number and street</strong>
+          <p>{addressText || "Enter the street in the address form after confirming the pin."}</p>
+        </div>
+        <label>
+          House Number / Zone / Landmark Note
+          <input
+            value={landmarkNote}
+            maxLength={500}
+            onChange={(event) => setLandmarkNote(event.target.value)}
+            placeholder="e.g. Zone F, next to the blue spaza shop"
+          />
+        </label>
+      </div>}
       {error && <p className={styles.error} role="status">{error}</p>}
       {locationError && !error && <p className={styles.error} role="status">{locationError}</p>}
       <div className={styles.actions}>

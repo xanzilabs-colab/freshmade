@@ -15,6 +15,7 @@ type Order = {
   status: string;
   is_livestock_order?: boolean;
   total_cents: number;
+  amount_received?: number;
   payment_option: string;
   payment_status: string;
   delivery_fee_cents: number;
@@ -31,6 +32,7 @@ type Order = {
 type BoardResponse = { board?: Order[]; active?: Order[]; isDemo?: boolean; error?: string };
 
 const money = (cents: number) => new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(cents / 100);
+const paymentDue = (order: Order) => Math.max(0, order.total_cents - (order.amount_received ?? 0));
 const mapsUrl = (stop: Stop) => googleMapsNavigationUrl(stop.lat, stop.lng);
 const deliveryEarning = (order: Order) => {
   const cents = typeof order.driver_payout === "number" && Number.isFinite(order.driver_payout)
@@ -291,11 +293,36 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
     }
   }
 
+  async function collectCashPayment() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/orders/${order.id}/payment`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          outcome: "paid",
+          method: "cash",
+          amountReceived: paymentDue(order),
+          changeGiven: 0,
+          note: "Cash collected at delivery",
+        }),
+      });
+      const body = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not confirm cash payment.");
+      await reload();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not confirm cash payment.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return <article className="driver-card driver-job driver-job-active">
     <div className="driver-job-head"><div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>Order #{order.number}</small></div><span className="driver-chip driver-chip-green">{order.status.replaceAll("_", " ")}</span></div>
     <div className="driver-facts"><span className="driver-chip">{deliveryEarning(order)}</span></div>
     {["cash_delivery", "card_delivery"].includes(order.payment_option) && <div className="driver-notice">
-      <strong>Payment at delivery:</strong> {order.payment_status === "paid" ? "Confirmed paid" : `${money(order.total_cents)} still to collect`}
+      <strong>Payment at delivery:</strong> {order.payment_status === "paid" ? "Confirmed paid" : `${money(paymentDue(order))} still to collect`}
     </div>}
     <div className="driver-steps" aria-label={`Delivery progress: ${currentStep + 1} of 4`}>
       {steps.map((step, index) => <i key={step} className={index <= currentStep ? "done" : ""} />)}
@@ -337,7 +364,9 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
     {order.status === "ready" && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("picked_up")}>{busy ? "Updating…" : "Picked up"}</button>}
     {order.status === "picked_up" && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("on_the_way")}>{busy ? "Updating…" : "On my way"}</button>}
     {order.status === "out_for_delivery" && ["cash_delivery", "card_delivery"].includes(order.payment_option) && order.payment_status !== "paid" && <div className="driver-actions">
-      <button type="button" className="driver-button driver-button-green" disabled={busy} onClick={() => void confirmPayment("paid")}>Confirm payment</button>
+      {order.payment_option === "cash_delivery"
+        ? <button type="button" className="driver-button driver-button-green" aria-busy={busy} disabled={busy} onClick={() => void collectCashPayment()}>{busy ? "Recording…" : "Payment collected"}</button>
+        : <button type="button" className="driver-button driver-button-green" disabled={busy} onClick={() => void confirmPayment("paid")}>Confirm payment</button>}
       <button type="button" className="driver-button" disabled={busy} onClick={() => void confirmPayment("not_collected")}>Payment not collected</button>
     </div>}
     {order.status === "out_for_delivery" && (order.payment_status === "paid" || !["cash_delivery", "card_delivery"].includes(order.payment_option)) && <button type="button" className="driver-button driver-action-button" onClick={() => setKeypadOpen(true)}>Mark delivered</button>}
