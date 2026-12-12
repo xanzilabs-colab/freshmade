@@ -9,7 +9,7 @@ describe("marketBrowseCategories", () => {
       "Desserts",
       "Kotas",
       "Drinks",
-      "Frozen Treats",
+      "Frozen",
       "Alcohol",
       "Chips",
       "Wings",

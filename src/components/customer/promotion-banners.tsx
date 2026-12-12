@@ -20,6 +20,7 @@ type BannerContent = {
   href: string;
   ctaLabel: string;
   adCampaignId?: string;
+  accentColor?: string;
 };
 
 type AdCampaign = {
@@ -28,6 +29,7 @@ type AdCampaign = {
   subtext: string | null;
   cta_label: string;
   image_url: string | null;
+  accent_color: string;
   target_type: "store" | "menu_item";
   target_item_id: string | null;
   vendors?: { slug?: string; business_name?: string } | { slug?: string; business_name?: string }[];
@@ -72,6 +74,7 @@ function toAdBanner(campaign: AdCampaign): BannerContent {
     href,
     ctaLabel: campaign.cta_label,
     adCampaignId: campaign.id,
+    accentColor: campaign.accent_color,
   };
 }
 
@@ -259,11 +262,12 @@ export function PromotionBanners() {
           const isActive = !clone && logicalIndex === active;
           return <article
             key={`${clone ? `clone-${index}` : "slide"}-${banner.id}`}
-            className={`cm-promo-banner cm-promo-banner--${banner.templateKey}`}
+            className={`cm-promo-banner cm-promo-banner--${banner.templateKey}${banner.adCampaignId ? " is-ad-campaign" : ""}`}
             role="group"
             aria-roledescription="slide"
             aria-label={`${logicalIndex + 1} of ${slideCount}`}
             aria-hidden={!isActive}
+            style={banner.accentColor ? { "--ad-accent": banner.accentColor } as React.CSSProperties : undefined}
           >
             <Link className="cm-promo-link" href={banner.href} tabIndex={isActive ? 0 : -1} draggable={false} onClick={() => {
               if (!banner.adCampaignId) return;

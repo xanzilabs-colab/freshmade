@@ -30,7 +30,7 @@ export function MarketCategoryIllustration({ name, className }: CategoryIconProp
     desserts: "/assets/categories/Desserts-2.webp",
     kotas: "/assets/categories/Kotas-2.webp",
     drinks: "/assets/categories/Drinks.webp",
-    "frozen treats": "/assets/categories/Frozen-Treats.webp",
+    frozen: "/assets/categories/Frozen-Treats.webp",
     alcohol: "/assets/categories/Alcohol.webp",
     chips: "/assets/categories/Chips.webp",
     wings: "/assets/categories/Wings.webp",

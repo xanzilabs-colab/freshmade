@@ -22,7 +22,7 @@ const browseCategoryDefinitions = [
   },
   {
     slug: "frozen-treats",
-    name: "Frozen Treats",
+    name: "Frozen",
     categorySlugs: ["frozen-treats", "ice-cream-treats"],
   },
   {
