@@ -224,7 +224,7 @@ function PopularNearCarousel({
               <button type="button" className={`cm-market-popular-photo ${product.image ? "" : "is-empty"}`} onClick={() => openProduct(index, product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1} aria-label={`Choose ${product.name}`}>
                 <CategoryIcon name={vendor.category?.name} className="h-14 w-14" />
                 {product.image
-                  ? <Image src={product.image} alt="" width={600} height={600} sizes="(max-width: 480px) 56vw, 220px" unoptimized loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                  ? <Image src={product.image} alt="" width={600} height={600} sizes="(max-width: 480px) 48vw, 180px" unoptimized loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = "none"; }} />
                   : null}
                 <span className="cm-market-popular-area">{product.ready_now ? "Ready now" : `${product.prep_minutes} min`}</span>
                 <span className="cm-market-popular-price">{zar(product.price_cents)}</span>
