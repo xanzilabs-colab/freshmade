@@ -2563,6 +2563,11 @@ body:has(.cm-checkout-app){background:#fff}
 
 /* ORDER DETAIL panels */
 .cm-od-top{margin:6px 0 16px}
+.cm-od-shop{display:flex;align-items:center;gap:8px}
+.cm-od-shop>a:first-child,.cm-od-shop>span{min-width:0;color:var(--fm-ink);font:800 34px/1.05 var(--fm-head);letter-spacing:-.035em;text-decoration:none}
+.cm-od-shop>a:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cm-od-shop-arrow{display:grid;place-items:center;flex:none;width:28px;height:28px;color:#858b82;font-size:34px;font-weight:800;line-height:1;text-decoration:none;transition:transform .15s,color .15s}
+.cm-od-shop-arrow:hover{color:var(--fm-ink);transform:translateX(2px)}
 .cm-od-top small{color:var(--fm-mute);font-size:14px}
 .cm-od{margin-top:14px;padding:22px 20px;border:0;border-radius:24px;background:var(--cm-panel)}
 .cm-od h3{margin:0 0 8px;font:800 22px var(--fm-head);letter-spacing:-.03em}
@@ -2601,10 +2606,17 @@ body:has(.cm-checkout-app){background:#fff}
 .cm-od-receipt .cm-summary-row--saving,.cm-od-receipt .cm-summary-row--saving strong{color:#2f4d1a}
 .cm-od-receipt .cm-summary-total{margin-top:8px;padding-top:16px;border-top-color:rgba(20,20,20,.18);font-size:20px}
 .cm-od-receipt .cm-summary-total strong{font-size:22px}
-.cm-od-kv{display:grid;gap:14px;margin:10px 0 0}
-.cm-od-kv>div{display:grid;gap:2px}
-.cm-od-kv dt{color:var(--fm-mute);font-size:12.5px;font-weight:600}
-.cm-od-kv dd{margin:0;font-size:15px}
+.cm-od-details{padding:0;overflow:hidden;background:#fff;border:1px solid var(--fm-line)}
+.cm-od-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px;border-bottom:1px solid var(--fm-line)}
+.cm-od-section-heading h3{margin:0}
+.cm-od-section-heading>span{padding:5px 9px;border-radius:999px;background:var(--fm-soft);color:var(--fm-mute);font-size:11px;font-weight:800}
+.cm-od-kv{display:grid;gap:0;margin:0}
+.cm-od-kv>div{display:grid;grid-template-columns:minmax(105px,.7fr) minmax(0,1.3fr);gap:14px;padding:15px 20px}
+.cm-od-kv>div+div{border-top:1px solid var(--fm-line)}
+.cm-od-kv dt{color:var(--fm-mute);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.cm-od-kv dd{margin:0;color:var(--fm-ink);font-size:14px;font-weight:600;line-height:1.45;text-align:right}
+.cm-od-kv dd b,.cm-od-kv dd small{display:block}
+.cm-od-kv dd small{margin-top:2px;color:var(--fm-mute);font-size:12px;font-weight:500;text-transform:capitalize}
 .cm-od-act{display:grid;gap:10px;margin-top:16px;padding-bottom:16px}
 .cm-od-act .cm-button{height:54px;border-radius:999px}
 .cm-od-act .cm-button--secondary{background:var(--cm-panel)}

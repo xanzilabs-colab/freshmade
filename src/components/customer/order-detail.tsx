@@ -192,7 +192,15 @@ export function OrderDetail({ id }: { id: string }) {
     <CustomerHeader />
     <main className="cm-page">
       <CustomerPageBack href="/orders" label="Orders" />
-      <div className="cm-od-top"><h1>{order.vendors?.business_name ?? "Your order"}</h1><small>Order #{order.number} · {new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(order.created_at))}</small></div>
+      <div className="cm-od-top">
+        <div className="cm-od-shop">
+          {order.vendors?.slug
+            ? <Link href={`/v/${order.vendors.slug}`}>{order.vendors.business_name}</Link>
+            : <span>{order.vendors?.business_name ?? "Your order"}</span>}
+          {order.vendors?.slug && <Link className="cm-od-shop-arrow" href={`/v/${order.vendors.slug}`} aria-label={`Open ${order.vendors.business_name}`}>›</Link>}
+        </div>
+        <small>Order #{order.number} · {new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(order.created_at))}</small>
+      </div>
 
       <section className="cm-od">
         <div className={`cm-od-st ${["cancelled", "declined", "expired", "refunded", "no_show"].includes(order.status) ? "is-cancelled" : ""}`}>{statusTitle}
@@ -227,13 +235,13 @@ export function OrderDetail({ id }: { id: string }) {
         <div className="cm-summary-row cm-summary-total"><span>Total</span><strong>{zar(total)}</strong></div>
       </section>
 
-      <section className="cm-od">
-        <h3>Order details</h3>
+      <section className="cm-od cm-od-details">
+        <div className="cm-od-section-heading"><h3>Order details</h3><span>#{order.number}</span></div>
         <dl className="cm-od-kv">
-          {!collection && <><div><dt>Delivery address</dt><dd>{order.delivery_landmark || "Address saved with this order"}</dd></div>{order.delivery_note && <div><dt>Note for the driver</dt><dd>{order.delivery_note}</dd></div>}</>}
+          {!collection && <><div><dt>Delivery address</dt><dd>{order.delivery_landmark || "Address saved with this order"}</dd></div>{order.delivery_note && <div><dt>Driver note</dt><dd>{order.delivery_note}</dd></div>}</>}
           <div><dt>Fulfilment</dt><dd>{collection ? "Collection" : "Delivery"}</dd></div>
-          <div><dt>Payment</dt><dd>{paymentLabel} · {manual ? order.payment_status.replaceAll("_", " ") : data.group?.payment_status ?? "pending"}</dd></div>
-          <div><dt>Order number</dt><dd>#{order.number}</dd></div>
+          <div><dt>Payment</dt><dd><b>{paymentLabel}</b><small>{manual ? order.payment_status.replaceAll("_", " ") : data.group?.payment_status ?? "pending"}</small></dd></div>
+          <div><dt>Placed</dt><dd>{new Intl.DateTimeFormat("en-ZA", { dateStyle: "medium", timeStyle: "short" }).format(new Date(order.created_at))}</dd></div>
         </dl>
       </section>
 
