@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { zar } from "@/lib/money";
@@ -73,6 +74,8 @@ export function CustomerItemOptionsSheet({
   const galleryRef = useRef<HTMLDivElement>(null);
   const deliveryFeeRequestKey = useRef("");
   const isMounted = useRef(false);
+  const pathname = usePathname();
+  const sheetPathname = useRef(pathname);
 
   useEffect(() => {
     let active = true;
@@ -108,6 +111,12 @@ export function CustomerItemOptionsSheet({
     isMounted.current = true;
     return () => { isMounted.current = false; };
   }, []);
+
+  useEffect(() => {
+    if (sheetPathname.current === pathname) return;
+    sheetPathname.current = pathname;
+    onClose();
+  }, [onClose, pathname]);
 
   useEffect(() => {
     const body = document.body;
@@ -363,7 +372,7 @@ export function CustomerItemOptionsSheet({
                     {review.body && <p>{review.body}</p>}
                     <small>{new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", year: "numeric" }).format(new Date(review.created_at))} · Verified order</small>
                   </article>)}
-                <Link href={`/v/${details.vendor.slug}/i/${details.product.id}/reviews`}>See all {details.reviewSummary.reviewCount} reviews <span aria-hidden>→</span></Link>
+                <Link href={`/v/${details.vendor.slug}/i/${details.product.id}/reviews`} onClick={onClose}>See all {details.reviewSummary.reviewCount} reviews <span aria-hidden>→</span></Link>
               </section>}
               {details.optionGroups.map((group) => {
                 const selectedInGroup = group.product_options.filter((option) => selectedIds.includes(option.id));
