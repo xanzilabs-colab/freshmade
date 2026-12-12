@@ -118,7 +118,7 @@ function AdPreview({ draft }: { draft: Draft }) {
   } else {
     ad = <div className="cm-ad-hero" style={{ background: draft.accentColor }}>
       {draft.imageUrl && <img src={draft.imageUrl} alt="" />}
-      <span><strong>{headline}</strong><small>{subtext}</small><b>{draft.ctaLabel}</b></span>
+      <span><em>Sponsored</em><strong>{headline}</strong><small>{subtext}</small><b>{draft.ctaLabel}</b></span>
     </div>;
   }
 

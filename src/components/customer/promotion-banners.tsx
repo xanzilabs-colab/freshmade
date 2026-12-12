@@ -271,7 +271,7 @@ export function PromotionBanners() {
             >
               <Link
                 className="cm-ad-hero"
-                style={{ background: banner.accentColor ?? "#25400f" }}
+                style={{ "--ad-accent": banner.accentColor ?? "#25400f" } as React.CSSProperties}
                 href={banner.href}
                 tabIndex={isActive ? 0 : -1}
                 draggable={false}
@@ -285,6 +285,7 @@ export function PromotionBanners() {
               >
                 {banner.imageUrl && <Image src={banner.imageUrl} alt="" fill sizes="(max-width: 640px) 100vw, 700px" draggable={false} unoptimized />}
                 <span>
+                  <em>Sponsored</em>
                   <strong>{banner.title}</strong>
                   <small>{banner.description}</small>
                   <b>{banner.ctaLabel}</b>
