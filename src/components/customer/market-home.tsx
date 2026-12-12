@@ -104,7 +104,7 @@ function PopularNearCarousel({
     const rail = railRef.current;
     if (!rail || items.length === 0) return;
 
-    const midpoint = items.length * 2;
+    const midpoint = items.length;
     const slots = Array.from(rail.children) as HTMLElement[];
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
@@ -189,7 +189,14 @@ function PopularNearCarousel({
     };
   }, [items]);
 
-  const midpoint = items.length * 2;
+  const midpoint = items.length;
+  const openProduct = (index: number, productId: string) => {
+    if (index !== activeIndexRef.current) {
+      goToRef.current(index);
+      return;
+    }
+    cart.openOptions(productId);
+  };
   return <section className="cm-section cm-market-popular" aria-labelledby="cm-market-popular-title">
     <div className="cm-market-popular-heading">
       <h2 id="cm-market-popular-title">Popular near you</h2>
@@ -199,6 +206,7 @@ function PopularNearCarousel({
       {Array.from({ length: items.length * 5 }, (_, index) => {
         const { product, vendor } = items[index % items.length];
         const unavailable = !vendor.is_open || !product.is_available;
+        const quantity = cart.lines.reduce((total, line) => line.productId === product.id ? total + line.qty : total, 0);
         return <div
           className="cm-market-popular-slot"
           key={`${index}-${product.id}`}
@@ -206,31 +214,33 @@ function PopularNearCarousel({
           aria-roledescription="slide"
           aria-label={`${(index % items.length) + 1} of ${items.length}: ${product.name}`}
           aria-hidden={index !== activeIndex}
-          onClick={(event) => {
-            if (index !== activeIndexRef.current) {
-              event.preventDefault();
-              event.stopPropagation();
-              goToRef.current(index);
-            }
-          }}
         >
           <article className="cm-market-popular-card">
             <div className="cm-market-popular-media">
-              <button type="button" className={`cm-market-popular-photo ${product.image ? "" : "is-empty"}`} onClick={() => cart.openOptions(product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1} aria-label={`Choose ${product.name}`}>
+              <button type="button" className={`cm-market-popular-photo ${product.image ? "" : "is-empty"}`} onClick={() => openProduct(index, product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1} aria-label={`Choose ${product.name}`}>
                 {product.image
-                  ? <Image src={product.image} alt="" fill sizes="(max-width: 480px) 52vw, 190px" unoptimized loading="lazy" decoding="async" />
+                  ? <Image src={product.image} alt="" width={600} height={600} sizes="(max-width: 480px) 62vw, 250px" unoptimized loading="lazy" decoding="async" />
                   : <CategoryIcon name={vendor.category?.name} className="h-14 w-14" />}
-                <span className="cm-market-popular-area">{vendor.public_area_label ?? "Nearby"}</span>
+                <span className="cm-market-popular-area">Popular</span>
+                <span className="cm-market-popular-price">{zar(product.price_cents)}</span>
                 {unavailable && <span className="cm-market-popular-unavailable">{vendor.is_open ? "Currently unavailable" : "Shop closed"}</span>}
               </button>
-              <button type="button" className="cm-market-popular-add" onClick={() => cart.openOptions(product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1} aria-label={`Choose options for ${product.name}`}>
-                <span aria-hidden="true">+</span>
-              </button>
+              <div className={`cm-market-popular-qty${quantity > 0 ? " on" : ""}`} role="group" aria-label={`Quantity in your order for ${product.name}`}>
+                {quantity > 0 && <button type="button" tabIndex={index === activeIndex ? 0 : -1} aria-label={`Remove one ${product.name}`} onClick={() => {
+                  if (index !== activeIndexRef.current) {
+                    goToRef.current(index);
+                    return;
+                  }
+                  const line = [...cart.lines].reverse().find((item) => item.productId === product.id);
+                  if (line) cart.setQty(line.lineKey, line.qty - 1);
+                }}>−</button>}
+                {quantity > 0 && <b aria-live="polite">{quantity}</b>}
+                <button type="button" tabIndex={index === activeIndex ? 0 : -1} disabled={unavailable} aria-label={quantity > 0 ? `Add another ${product.name}` : `Add ${product.name}`} onClick={() => openProduct(index, product.id)}>+</button>
+              </div>
             </div>
-            <button type="button" className="cm-market-popular-info" onClick={() => cart.openOptions(product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1}>
+            <button type="button" className="cm-market-popular-info" onClick={() => openProduct(index, product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1}>
               <strong>{product.name}</strong>
               <span>{product.description || vendor.business_name}</span>
-              <b>{zar(product.price_cents)}</b>
             </button>
           </article>
         </div>;

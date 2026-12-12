@@ -412,28 +412,34 @@ button[aria-busy="true"]{cursor:progress}
 .cm-market-popular-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:min(100%,480px);margin:0 auto;padding:0 16px}
 .cm-market-popular-heading h2{margin:0;font:800 24px/1.1 var(--fm-head);letter-spacing:-.02em}
 .cm-market-popular-heading button{flex:none;padding:0;border:0;background:transparent;color:#47741f;font-size:14px;font-weight:700}
-.cm-market-popular-rail{--cm-market-card-width:min(52vw,190px);position:relative;display:flex;width:min(100%,480px);margin:0 auto;padding:22px calc((100% - var(--cm-market-card-width))/2) 34px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.cm-market-popular-rail{--cm-market-card-width:min(62vw,250px);position:relative;display:flex;width:min(100%,480px);margin:0 auto;padding:22px calc((100% - var(--cm-market-card-width))/2) 34px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
 .cm-market-popular-rail::-webkit-scrollbar{display:none}
 .cm-market-popular-slot{position:relative;flex:0 0 var(--cm-market-card-width);min-width:0;scroll-snap-align:center;scroll-snap-stop:always}
-.cm-market-popular-card{--focus:0;position:relative;padding:9px 9px 12px;border-radius:24px;background:#fff;cursor:pointer;transform:translateX(calc(var(--side,0) * -8px)) scale(calc(.83 + var(--focus)*.17));opacity:calc(.68 + var(--focus)*.32);box-shadow:0 calc(4px + var(--focus)*12px) calc(14px + var(--focus)*22px) rgba(122,96,38,calc(.07 + var(--focus)*.11))}
+.cm-market-popular-card{--focus:0;position:relative;padding:9px 9px 13px;border-radius:24px;background:#fff;cursor:pointer;transform:translateX(calc(var(--side,0) * -8px)) scale(calc(.83 + var(--focus)*.17));opacity:calc(.68 + var(--focus)*.32);box-shadow:0 calc(4px + var(--focus)*12px) calc(14px + var(--focus)*22px) rgba(122,96,38,calc(.07 + var(--focus)*.11))}
 .cm-market-popular-media{position:relative}
-.cm-market-popular-photo{position:relative;display:grid;width:100%;aspect-ratio:1.12 / 1;place-items:center;padding:0;border:0;border-radius:17px;overflow:hidden;background:#f1f0e7;color:#9a9d8d}
-.cm-market-popular-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
-.cm-market-popular-card:hover .cm-market-popular-photo img{transform:scale(1.035)}
+.cm-market-popular-photo{position:relative;isolation:isolate;display:grid;width:100%;aspect-ratio:11 / 10;place-items:center;padding:0;border:0;border-radius:17px;overflow:hidden;background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='4' seed='8'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.9 0 0 0 -.75'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23c)'/%3E%3C/svg%3E") center/cover,
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.007' numOctaves='4' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 .66 0 0 0 0 .66 0 0 0 0 .66 1.2 0 0 0 -.42'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23c)'/%3E%3C/svg%3E") center/cover,
+  radial-gradient(70% 55% at 50% 38%,rgba(255,255,255,.75),transparent 100%),
+  linear-gradient(180deg,#e6e7e6,#d9dad8 65%,#c9cac7);color:#9a9d8d}
+.cm-market-popular-photo:after{position:absolute;right:20%;bottom:19%;left:20%;z-index:-1;height:8%;border-radius:50%;background:rgba(45,48,55,.28);filter:blur(7px);content:""}
+.cm-market-popular-photo img{position:absolute;top:12%;left:7%;width:86%;height:66%;object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 7px 9px rgba(45,48,55,.25));transition:filter .35s cubic-bezier(.2,.8,.2,1)}
 .cm-market-popular-photo.is-empty:before{position:absolute;inset:0;background:linear-gradient(135deg,#f3f1e6,#e8e5d4);content:""}
 .cm-market-popular-photo.is-empty svg{position:relative;z-index:1}
-.cm-market-popular-area{position:absolute;top:9px;right:9px;max-width:calc(100% - 18px);overflow:hidden;padding:5px 11px;border-radius:99px;background:rgba(255,255,255,.95);color:var(--fm-ink);font-size:12px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
+.cm-market-popular-area{position:absolute;top:9px;left:9px;max-width:calc(100% - 18px);overflow:hidden;padding:5px 11px;border-radius:99px;background:#fff;color:var(--fm-ink);font-size:12.5px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
+.cm-market-popular-price{position:absolute;bottom:9px;left:9px;padding:6px 12px;border-radius:99px;background:#fff;color:var(--fm-ink);font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;box-shadow:0 3px 10px rgba(0,0,0,.12)}
 .cm-market-popular-photo:disabled{cursor:not-allowed}
 .cm-market-popular-unavailable{position:absolute;inset:0;z-index:1;display:grid;place-items:center;padding:12px;background:rgba(20,20,20,.4);color:#fff;font-size:13px;font-weight:800;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.4)}
-.cm-market-popular-add{position:absolute;right:9px;bottom:9px;display:flex;min-width:44px;height:44px;align-items:center;justify-content:flex-end;padding:0;border:0;border-radius:99px;background:#fff;color:var(--fm-ink);box-shadow:0 3px 10px rgba(0,0,0,.2)}
-.cm-market-popular-add span{display:grid;width:44px;height:44px;flex:none;place-items:center;border-radius:50%;font-size:24px;font-weight:400;line-height:1}
-.cm-market-popular-add:disabled{opacity:.5}
-.cm-market-popular-info{display:grid;width:100%;gap:3px;padding:12px 6px 0;border:0;background:transparent;color:var(--fm-ink);text-align:left}
+.cm-market-popular-qty{position:absolute;right:9px;bottom:9px;display:flex;min-width:44px;height:44px;align-items:center;justify-content:flex-end;padding:0;border-radius:99px;background:#fff;color:var(--fm-ink);box-shadow:0 3px 10px rgba(0,0,0,.18)}
+.cm-market-popular-qty.on{background:var(--fm-ink);color:#fff}
+.cm-market-popular-qty button{display:grid;width:44px;height:44px;flex:none;place-items:center;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font-size:24px;font-weight:400;line-height:1}
+.cm-market-popular-qty button:disabled{opacity:.5}
+.cm-market-popular-qty b{min-width:18px;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
+.cm-market-popular-info{display:grid;width:100%;gap:3px;padding:10px 6px 0;border:0;background:transparent;color:var(--fm-ink);text-align:left}
 .cm-market-popular-info strong,.cm-market-popular-info>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cm-market-popular-info strong{font-size:17px;font-weight:700;letter-spacing:-.01em}
 .cm-market-popular-info>span{color:var(--fm-mute);font-size:14px}
-.cm-market-popular-info b{margin-top:6px;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
-.cm-market-popular-add:focus-visible,.cm-market-popular-info:focus-visible,.cm-market-popular-photo:focus-visible,.cm-market-popular-heading button:focus-visible{outline:2px solid var(--fm-green);outline-offset:2px}
+.cm-market-popular-qty button:focus-visible,.cm-market-popular-info:focus-visible,.cm-market-popular-photo:focus-visible,.cm-market-popular-heading button:focus-visible{outline:2px solid var(--fm-green);outline-offset:2px}
 .cm-market-popular-dots{display:flex;justify-content:center;gap:6px;margin-top:-10px}
 .cm-market-popular-dots button{width:7px;height:7px;padding:0;border:0;border-radius:99px;background:#d6d5c8;transition:width .2s,background .2s}
 .cm-market-popular-dots button[aria-current="true"]{width:20px;background:var(--fm-ink)}
