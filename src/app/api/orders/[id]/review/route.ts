@@ -1,12 +1,15 @@
 import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
+import { catalogImageUrl } from "@/lib/catalog-images";
+import { ORDER_REVIEW_TAGS } from "@/lib/order-review-tags";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const OrderId = z.string().uuid();
 const ReviewInput = z.object({
   rating: z.number().int().min(1).max(5),
   body: z.string().trim().max(2000).default(""),
+  tags: z.array(z.enum(ORDER_REVIEW_TAGS)).max(ORDER_REVIEW_TAGS.length).default([]),
   photoPaths: z.array(z.string().min(1).max(500)).max(3).default([]),
   productReviews: z.array(z.object({
     productId: z.string().uuid(),
@@ -16,6 +19,9 @@ const ReviewInput = z.object({
 }).strict().superRefine((value, context) => {
   if (new Set(value.photoPaths).size !== value.photoPaths.length) {
     context.addIssue({ code: "custom", path: ["photoPaths"], message: "Review photos must be unique." });
+  }
+  if (new Set(value.tags).size !== value.tags.length) {
+    context.addIssue({ code: "custom", path: ["tags"], message: "Review tags must be unique." });
   }
   if (new Set(value.productReviews.map((review) => review.productId)).size !== value.productReviews.length) {
     context.addIssue({ code: "custom", path: ["productReviews"], message: "Each menu item can only be rated once per order." });
@@ -40,22 +46,37 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const user = await requireCustomer();
     const id = OrderId.parse((await context.params).id);
     const { admin, order } = await loadReviewableOrder(id, user.id);
-    const [{ data: review, error: reviewError }, { data: productReviews, error: productError }] = await Promise.all([
-      admin.from("shop_reviews").select("rating,body,photo_paths,created_at").eq("order_id", id).maybeSingle(),
+    const productIds = [...new Set(order.order_items.map((item) => item.product_id))];
+    const [{ data: review, error: reviewError }, { data: productReviews, error: productError }, { data: products, error: productsError }] = await Promise.all([
+      admin.from("shop_reviews").select("rating,body,tags,photo_paths,created_at").eq("order_id", id).maybeSingle(),
       admin.from("product_reviews").select("product_id,rating,body").eq("order_id", id).eq("customer_id", user.id),
+      productIds.length
+        ? admin.from("products").select("id,product_images(path,sort_order)").in("id", productIds)
+        : Promise.resolve({ data: [], error: null }),
     ]);
     if (reviewError) throw reviewError;
     if (productError) throw productError;
+    if (productsError) throw productsError;
+    const itemImageUrls = new Map((products ?? []).map((product) => {
+      const image = [...(product.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0];
+      return [product.id, catalogImageUrl(image?.path ?? null, (path) =>
+        admin.storage.from("product-images").getPublicUrl(path).data.publicUrl,
+      )];
+    }));
     return Response.json({
       order: {
         id: order.id,
         number: order.number,
         vendor: order.vendors,
-        items: order.order_items,
+        items: order.order_items.map((item) => ({
+          ...item,
+          image_url: itemImageUrls.get(item.product_id) ?? null,
+        })),
       },
       review: review ? {
         rating: review.rating,
         body: review.body,
+        tags: review.tags ?? [],
         photoPaths: review.photo_paths,
         photos: (review.photo_paths ?? []).map((path: string) => admin.storage.from("review-images").getPublicUrl(path).data.publicUrl),
         createdAt: review.created_at,
@@ -91,11 +112,12 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       }
     }
 
-    const { error } = await admin.rpc("save_order_reviews", {
+    const { error } = await admin.rpc("save_order_reviews_with_tags", {
       p_order_id: id,
       p_customer_id: user.id,
       p_shop_rating: input.rating,
       p_shop_body: input.body,
+      p_shop_tags: input.tags,
       p_photo_paths: input.photoPaths,
       p_product_reviews: input.productReviews,
     });

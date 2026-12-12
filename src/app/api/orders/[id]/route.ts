@@ -13,7 +13,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const admin = supabaseAdmin();
     const { data: order, error } = await admin.from("orders")
-      .select("id,number,status,fulfilment,total_cents,subtotal_cents,discount_cents,delivery_fee_cents,payment_method,payment_option,payment_status,amount_received,created_at,ready_eta,ready_at,driver_id,cancel_reason,vendor_id,group_id,vendors(business_name,slug),order_items(product_id,name_snapshot,quantity,unit_price_cents,line_total_cents,options_snapshot)")
+      .select("id,number,status,fulfilment,is_demo,total_cents,subtotal_cents,discount_cents,delivery_fee_cents,payment_method,payment_option,payment_status,amount_received,created_at,ready_eta,ready_at,driver_id,cancel_reason,vendor_id,group_id,vendors(business_name,slug),order_items(product_id,name_snapshot,quantity,unit_price_cents,line_total_cents,options_snapshot)")
       .eq("id", id).eq("customer_id", user.id).maybeSingle();
     if (error) throw error;
     if (!order) throw new HttpError(404, "This order is not linked to the account currently signed in.");
@@ -28,6 +28,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         .in("id", productIds)
       : { data: [], error: null };
     if (productError) throw productError;
+    const { data: statusEvents, error: eventsError } = await admin.from("order_events")
+      .select("to_status,created_at")
+      .eq("order_id", id)
+      .order("created_at", { ascending: true });
+    if (eventsError) throw eventsError;
     const itemImageUrls = new Map((products ?? []).map((product) => {
       const image = [...(product.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0];
       return [product.id, catalogImageUrl(image?.path ?? null, (path) =>
@@ -41,6 +46,24 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         ? admin.from("vendor_pin_v").select("lat,lng,landmark_note,entrance_photo_path").eq("vendor_id", order.vendor_id).maybeSingle()
         : Promise.resolve({ data: null }),
     ]) : [{ data: null }, { data: null }];
+    let review = null;
+    if (["delivered", "collected"].includes(order.status) && !order.is_demo) {
+      const [{ data: shopReview, error: shopReviewError }, { data: productReviews, error: productReviewsError }] = await Promise.all([
+        admin.from("shop_reviews").select("rating,body,tags,photo_paths").eq("order_id", id).maybeSingle(),
+        admin.from("product_reviews").select("product_id,rating,body").eq("order_id", id).eq("customer_id", user.id),
+      ]);
+      if (shopReviewError) throw shopReviewError;
+      if (productReviewsError) throw productReviewsError;
+      if (shopReview) {
+        review = {
+          rating: shopReview.rating,
+          body: shopReview.body,
+          tags: shopReview.tags ?? [],
+          photos: (shopReview.photo_paths ?? []).map((path: string) => admin.storage.from("review-images").getPublicUrl(path).data.publicUrl),
+          items: productReviews ?? [],
+        };
+      }
+    }
     return Response.json({
       order: {
         ...order,
@@ -55,6 +78,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       group,
       pin: pin?.pin ?? null,
       collectionLocation: location,
+      statusEvents: statusEvents ?? [],
+      review,
     });
   } catch (error) { return toResponse(error); }
 }

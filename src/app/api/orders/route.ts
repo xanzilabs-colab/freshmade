@@ -14,18 +14,36 @@ export async function GET() {
       .eq("customer_id", user.id).order("created_at", { ascending: false }).limit(50);
     if (error) throw error;
     const orderIds = (data ?? []).map((order) => order.id);
-    const { data: reviews, error: reviewError } = orderIds.length
-      ? await admin.from("shop_reviews").select("order_id").in("order_id", orderIds)
-      : { data: [], error: null };
+    const productIds = [...new Set((data ?? []).flatMap((order) => order.order_items.map((item) => item.product_id)))];
+    const [{ data: reviews, error: reviewError }, { data: products, error: productError }] = await Promise.all([
+      orderIds.length
+        ? admin.from("shop_reviews").select("order_id,rating").in("order_id", orderIds)
+        : Promise.resolve({ data: [], error: null }),
+      productIds.length
+        ? admin.from("products").select("id,product_images(path,sort_order)").in("id", productIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
     if (reviewError) throw reviewError;
-    const reviewedOrders = new Set((reviews ?? []).map((review) => review.order_id));
+    if (productError) throw productError;
+    const reviewedOrders = new Map((reviews ?? []).map((review) => [review.order_id, review.rating]));
+    const itemImageUrls = new Map((products ?? []).map((product) => {
+      const image = [...(product.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0];
+      return [product.id, catalogImageUrl(image?.path ?? null, (path) =>
+        admin.storage.from("product-images").getPublicUrl(path).data.publicUrl,
+      )];
+    }));
     return Response.json({
       orders: (data ?? []).map((order) => ({
         ...order,
+        order_items: order.order_items.map((item) => ({
+          ...item,
+          image_url: itemImageUrls.get(item.product_id) ?? null,
+        })),
         vendor_logo_url: catalogImageUrl(oneRelation(order.vendors)?.logo_path ?? null, (path) =>
           admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl,
         ),
         has_review: reviewedOrders.has(order.id),
+        review_rating: reviewedOrders.get(order.id) ?? null,
       })),
     });
   } catch (error) { return toResponse(error); }

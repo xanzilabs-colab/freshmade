@@ -26,7 +26,8 @@ type Order = {
   has_review: boolean;
   vendor_logo_url?: string | null;
   vendors?: { business_name: string; slug: string; logo_path?: string | null } | null;
-  order_items: { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; options_snapshot: OptionSnapshot[] }[];
+  order_items: { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; options_snapshot: OptionSnapshot[]; image_url?: string | null }[];
+  review_rating: number | null;
 };
 
 const ACTIVE = ["pending_payment", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
@@ -63,6 +64,7 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
   const [message, setMessage] = useState("");
   const [sessionReady, setSessionReady] = useState(false);
   const [accountRequired, setAccountRequired] = useState(false);
+  const [filter, setFilter] = useState<"all" | "live" | "past">("all");
   const cart = useCart();
   const router = useRouter();
 
@@ -165,14 +167,29 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
     <CustomerHeader />
     <main className="cm-page">
       <CustomerPageBack href="/order" label="Home" />
-      <h1>Orders</h1>
+      <div className="cm-orders-heading">
+        <p className="cm-orders-eyebrow">FRESHAMADE</p>
+        <h1>Your orders</h1>
+      </div>
+      <div className="cm-orders-filters" aria-label="Filter orders">
+        {([
+          ["all", "All"],
+          ["live", "In progress"],
+          ["past", "Past"],
+        ] as const).map(([value, label]) => <button
+          key={value}
+          type="button"
+          aria-pressed={filter === value}
+          onClick={() => setFilter(value)}
+        >{label}</button>)}
+      </div>
       {message && <p className="fm-snackbar fm-snackbar--info" role="status">{message}</p>}
       {accountRequired ? <section className="cm-empty-state"><span className="cm-empty-icon" aria-hidden>🔐</span><h2>Sign in to see your orders</h2>
         <p>Orders are private to the account that placed them. Sign in with Google or link your WhatsApp number to this guest account to keep its order history.</p>
         <Link className="cm-button" href="/account/sign-in?preserve=guest">Sign in or save account</Link>
       </section> : error ? <section className="cm-empty-state" role="alert"><h2>We couldn’t load your orders</h2><p>{error}</p><button className="cm-button" type="button" onClick={() => window.location.reload()}>Try again</button></section>
         : !loaded ? <OrdersLoadingSkeleton /> : orders.length ? <>
-        {active.length > 0 && <>
+        {filter !== "past" && active.length > 0 && <>
           <h2 className="cm-osec">In progress</h2>
           <div className="cm-ord-wrap">
             {active.map((order) => {
@@ -195,13 +212,13 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
             })}
           </div>
         </>}
-        {past.length > 0 && <>
+        {filter !== "live" && past.length > 0 && <>
           <h2 className="cm-osec">Past orders</h2>
           <div className="cm-olist">
             {past.map((order) => {
               const canRate = ["delivered", "collected"].includes(order.status) && !order.is_demo;
               return <div key={order.id} className="cm-op" role="link" tabIndex={0} onClick={() => open(order.id)} onKeyDown={keyOpen(order.id)}>
-                <OrderThumb name={order.vendors?.business_name} imageUrl={order.vendor_logo_url} />
+                <OrderThumb name={order.order_items[0]?.name_snapshot} imageUrl={order.order_items[0]?.image_url} />
                 <div className="cm-ob">
                   <b>{order.vendors?.business_name ?? "Local shop"}</b>
                   <small>{orderDate(order.created_at)} · {zar(order.total_cents)}</small>
@@ -210,7 +227,7 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
                   <div className="cm-op-act">
                     {canRate && <Link className="cm-opill cm-opill--light cm-opill--review" href={`/orders/${order.id}/review`} onClick={(e) => e.stopPropagation()}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l11-11a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4" /></svg>
-                      Review
+                      {order.has_review ? `★ ${order.review_rating ?? ""} · Edit` : "Review"}
                     </Link>}
                     {order.status !== "cancelled" && <button type="button" className="cm-opill cm-opill--dark" onClick={stop(() => reorder(order))}>Reorder</button>}
                   </div>
@@ -220,6 +237,8 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
             })}
           </div>
         </>}
+        {filter === "live" && active.length === 0 && <section className="cm-orders-empty"><h2>No orders in progress</h2><p>Your next order update will appear here.</p></section>}
+        {filter === "past" && past.length === 0 && <section className="cm-orders-empty"><h2>No past orders yet</h2><p>Completed orders will be saved here.</p></section>}
       </> : <section className="cm-empty-state">
         <span className="cm-empty-icon" aria-hidden>🧾</span><h2>No orders yet</h2>
         <p>When you order from a local shop, it will show up here.</p>

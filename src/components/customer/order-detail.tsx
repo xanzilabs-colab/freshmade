@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -20,6 +21,7 @@ type Order = {
   number: number;
   status: string;
   fulfilment: string;
+  is_demo: boolean;
   total_cents: number;
   payment_method: string;
   payment_option: string;
@@ -42,8 +44,24 @@ type Details = {
   group: { service_fee_cents: number; payment_method: string; payment_status: string } | null;
   pin: string | null;
   collectionLocation: { landmark_note: string | null } | null;
+  statusEvents: { to_status: string; created_at: string }[];
+  review: {
+    rating: number;
+    body: string;
+    tags: string[];
+    photos: string[];
+    items: { product_id: string; rating: number; body: string }[];
+  } | null;
 };
 type SupportStatus = { eligible: boolean; existingTicket: { id: string; number: number } | null };
+
+function formatOrderTime(value: string) {
+  return new Intl.DateTimeFormat("en-ZA", { hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+}
+
+function formatOrderDate(value: string) {
+  return new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+}
 
 export function OrderDetail({ id }: { id: string }) {
   const [data, setData] = useState<Details | null>(null);
@@ -157,16 +175,22 @@ export function OrderDetail({ id }: { id: string }) {
   const step = customerOrderStep(order);
   const statusTitle = customerOrderStatusLabel(order);
   const active = ["pending_payment", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"].includes(order.status);
-  const terminal = ["delivered", "collected", "cancelled"].includes(order.status);
+  const done = order.status === "delivered" || order.status === "collected";
+  const collection = order.fulfilment === "collection";
+  const canRate = done && !order.is_demo;
   const showTracking = !["cancelled", "declined", "expired", "refunded", "no_show"].includes(order.status);
-  const labels = [
-    "We sent your order to the shop.",
-    "The shop is preparing your food.",
-    order.fulfilment === "collection" ? "Your order is ready to collect." : "Your order is ready for driver pickup.",
-    "Your driver has picked up your order.",
-    "Your driver is heading to you.",
-    "Your order has been delivered.",
-  ];
+  const trackingMessages = collection
+    ? ["Your order was received.", "The shop is preparing your food.", "Your order is ready to collect.", "Your order was collected."]
+    : ["Your order was received.", "The shop is preparing your food.", "Your order is ready for driver pickup.", "Your driver has picked up your order.", "Your driver is heading to you.", "Your order has been delivered."];
+  const eventStatuses = collection
+    ? [[], ["awaiting_vendor", "preparing"], ["ready"], ["collected"]]
+    : [[], ["awaiting_vendor", "preparing"], ["ready"], ["picked_up"], ["out_for_delivery"], ["delivered"]];
+  const stepTime = (index: number) => {
+    if (index === 0) return formatOrderTime(order.created_at);
+    const event = data.statusEvents.find((item) => eventStatuses[index]?.includes(item.to_status));
+    return event ? formatOrderTime(event.created_at) : "–";
+  };
+  const completedTime = data.statusEvents.find((item) => item.to_status === order.status)?.created_at;
   const manual = ["cash_delivery", "card_delivery", "cash_collection", "card_collection"].includes(order.payment_option);
   const paymentLabel = order.payment_option === "cash_delivery"
     ? "Cash on delivery"
@@ -184,41 +208,73 @@ export function OrderDetail({ id }: { id: string }) {
   const subtotal = order.subtotal_cents;
   const serviceFee = data.group?.service_fee_cents ?? 0;
   const total = subtotal - order.discount_cents + order.delivery_fee_cents + serviceFee;
-
-    const collection = order.fulfilment === "collection";
-  const done = order.status === "delivered" || order.status === "collected";
   const tick = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>;
   return <div className="customer-app cm-order-detail-page cm-odpage">
     <CustomerHeader />
     <main className="cm-page">
-      <CustomerPageBack href="/orders" label="Orders" />
-      <div className="cm-od-top">
-        <div className="cm-od-shop">
-          {order.vendors?.slug
-            ? <Link href={`/v/${order.vendors.slug}`}>{order.vendors.business_name}</Link>
-            : <span>{order.vendors?.business_name ?? "Your order"}</span>}
-          {order.vendors?.slug && <Link className="cm-od-shop-arrow" href={`/v/${order.vendors.slug}`} aria-label={`Open ${order.vendors.business_name}`}>›</Link>}
+      <section className={`cm-od-hero${done ? " is-delivered" : ""}${!showTracking ? " is-cancelled" : ""}`}>
+        <div className="cm-od-nav">
+          <Link className="cm-od-back" href="/orders" aria-label="Back to orders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></Link>
+          {supportStatus?.eligible && <Link className="cm-od-help" href={supportStatus.existingTicket ? `/account/help/${supportStatus.existingTicket.id}` : `/orders/${id}/help`}>Help</Link>}
         </div>
-        <small>Order #{order.number} · {new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(order.created_at))}</small>
-      </div>
+        <span className="cm-od-food">
+          <OrderThumb name={order.order_items[0]?.name_snapshot} imageUrl={order.order_items[0]?.image_url} />
+        </span>
+        <h1>{done
+          ? <>{order.status === "collected" ? "Collected" : "Delivered"}<small>at {completedTime ? formatOrderTime(completedTime) : formatOrderTime(order.created_at)}</small></>
+          : statusTitle}</h1>
+        <p>Order #{order.number} · Placed {formatOrderDate(order.created_at)}</p>
+        {order.status === "preparing" && order.ready_eta && <span className="cm-od-eta">Ready around {formatOrderTime(order.ready_eta)}</span>}
+      </section>
 
-      <section className="cm-od">
-        <div className={`cm-od-st ${["cancelled", "declined", "expired", "refunded", "no_show"].includes(order.status) ? "is-cancelled" : ""}`}>{statusTitle}
-          {order.status === "preparing" && order.ready_eta && <small>Ready around {new Intl.DateTimeFormat("en-ZA", { hour: "2-digit", minute: "2-digit" }).format(new Date(order.ready_eta))}</small>}
-        </div>
+      <section className="cm-od cm-od-tracking">
+        <div className={`cm-od-status${showTracking ? "" : " is-cancelled"}`}>{statusTitle}</div>
         {showTracking && <>
           <div className="cm-prog" aria-label={`Order progress: ${statusTitle}`}>{steps.map((label, index) => <i key={label} className={index <= step ? "d" : ""} />)}</div>
           {["ready", "picked_up", "out_for_delivery"].includes(order.status) && data.pin && <OrderPinCard pin={data.pin} collection={collection} />}
-          <div className="cm-tl">{steps.map((label, index) => <div key={label} className={index < step || done ? "d" : index === step ? "n" : ""}>
-            <i aria-hidden>{index < step || done ? tick : null}</i>
-            <span>{label}{index === step && active && <small>{labels[index]}</small>}</span>
-          </div>)}</div>
+          <details className="cm-od-timeline" open>
+            <summary><span>Tracking updates</span><strong>Show / hide</strong></summary>
+            <ol>{steps.map((label, index) => <li key={label} className={index < step || done ? "is-done" : index === step ? "is-current" : "is-todo"}>
+              <i aria-hidden>{index < step || done ? tick : null}</i>
+              <span>{label}{index === step && active && <small>{trackingMessages[index]}</small>}</span>
+              <time>{stepTime(index)}</time>
+            </li>)}</ol>
+          </details>
         </>}
       </section>
+
       {collection && data.collectionLocation?.landmark_note && <p className="cm-order-note">Pickup: {data.collectionLocation.landmark_note}</p>}
 
-      <section className="cm-od">
-        <h3>Your items</h3>
+      {canRate && <section className="cm-od cm-od-review">
+        <div className="cm-od-review-heading">
+          <div><h2>{data.review ? "Your review" : "How was your food?"}</h2><p>{order.vendors?.business_name ?? "Local shop"}</p></div>
+          {data.review && <span aria-label={`${data.review.rating} out of 5 stars`}>{"★".repeat(data.review.rating)}{"☆".repeat(5 - data.review.rating)}</span>}
+        </div>
+        {data.review
+          ? <>
+            {data.review.tags.length > 0 && <div className="cm-od-review-tags">{data.review.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}
+            {data.review.body && <blockquote>“{data.review.body}”</blockquote>}
+            {data.review.photos.length > 0 && <div className="cm-od-review-photos">{data.review.photos.map((url, index) => <Image key={url} src={url} alt={`Your review photo ${index + 1}`} width={72} height={72} unoptimized />)}</div>}
+            {data.review.items.map((itemReview) => {
+              const item = order.order_items.find((line) => line.product_id === itemReview.product_id);
+              if (!item || (!itemReview.rating && !itemReview.body)) return null;
+              return <p className="cm-od-item-review" key={itemReview.product_id}><b>{item.name_snapshot}</b>{itemReview.rating ? ` · ★ ${itemReview.rating}` : ""}{itemReview.body && <><br />{itemReview.body}</>}</p>;
+            })}
+            <Link className="cm-od-edit-review" href={`/orders/${id}/review`}>Edit review</Link>
+          </>
+          : <>
+            <div className="cm-od-quick-rating" aria-label="Choose a rating">
+              {[1, 2, 3, 4, 5].map((value) => <Link key={value} href={`/orders/${id}/review?rating=${value}`} aria-label={`Rate ${value} ${value === 1 ? "star" : "stars"}`}>★</Link>)}
+            </div>
+            <Link className="cm-od-rate-link" href={`/orders/${id}/review`}>★ Rate order</Link>
+          </>}
+      </section>}
+
+      <section className="cm-od cm-od-items">
+        {order.vendors?.slug
+          ? <Link className="cm-od-store" href={`/v/${order.vendors.slug}`}><span className="cm-od-store-icon" aria-hidden>⌂</span><span><b>{order.vendors.business_name}</b><small>View store</small></span><span aria-hidden>›</span></Link>
+          : <div className="cm-od-store"><span className="cm-od-store-icon" aria-hidden>⌂</span><span><b>{order.vendors?.business_name ?? "Your shop"}</b><small>Store</small></span></div>}
+        <h2>Your items</h2>
         {order.order_items.map((item, index) => <div key={`${item.name_snapshot}-${index}`} className="cm-od-i">
           <OrderThumb name={item.name_snapshot} imageUrl={item.image_url} />
           <div><b>{item.quantity} × {item.name_snapshot}</b>{optionSummary(item.options_snapshot ?? []) && <small>{optionSummary(item.options_snapshot ?? [])}</small>}<small>{zar(item.unit_price_cents)} each</small></div>
@@ -248,8 +304,6 @@ export function OrderDetail({ id }: { id: string }) {
       {order.cancel_reason && <p className="cm-cart-warning">{order.cancel_reason}</p>}
       {error && <p className="cm-form-error" role="alert">{error}</p>}
       <div className="cm-od-act">
-        {terminal && order.status !== "cancelled" && ["delivered", "collected"].includes(order.status) && <Link className="cm-button" href={`/orders/${id}/review`}>★ Rate order</Link>}
-        {terminal && order.status !== "cancelled" && <button className="cm-button cm-button--secondary" onClick={reorder}>Reorder</button>}
         {active && ["pending_payment", "awaiting_vendor"].includes(order.status) && <button className="cm-button cm-button--secondary" aria-busy={busy} disabled={busy} onClick={() => void cancel()}>{busy ? "Cancelling…" : "Cancel order"}</button>}
         {supportStatus?.eligible && <Link className="cm-button cm-button--secondary" href={supportStatus.existingTicket ? `/account/help/${supportStatus.existingTicket.id}` : `/orders/${id}/help`}>
           {supportStatus.existingTicket ? `View your request (T-${supportStatus.existingTicket.number})` : "Get help with this order"}
@@ -257,5 +311,6 @@ export function OrderDetail({ id }: { id: string }) {
       </div>
       <PushSubscribe />
     </main>
+    {done && <div className="cm-order-dock"><button className="cm-order-dock-cta" type="button" onClick={reorder}><span aria-hidden>↻</span>Reorder</button></div>}
   </div>;
 }
