@@ -389,7 +389,10 @@ button[aria-busy="true"]{cursor:progress}
 @media(prefers-reduced-motion:reduce){.cm-promo-track{transition-duration:.01ms}.cm-promo-dots button{transition:none}}
 
 .cm-promo-ad{padding:0;background:transparent}
-.cm-promo-ad .cm-ad-hero{width:100%;border-radius:24px}
+.cm-promo-ad::before,.cm-promo-ad::after{display:none}
+.cm-promo-ad .cm-ad-hero{width:100%;border-radius:24px;color:#fff}
+.cm-promo-ad .cm-ad-hero>span{color:#fff}
+.cm-promo-ad .cm-ad-hero strong,.cm-promo-ad .cm-ad-hero small{display:block;color:#fff}
 
 /* sections, dishes, vendors */
 .cm-section{margin-top:30px}
