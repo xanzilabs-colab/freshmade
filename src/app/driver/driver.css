@@ -809,7 +809,9 @@
   color: #fff;
   font-size: 16px;
   font-weight: 700;
+  line-height: 1.2;
   text-align: center;
+  white-space: nowrap;
   transition: background .15s ease, transform .1s ease;
 }
 

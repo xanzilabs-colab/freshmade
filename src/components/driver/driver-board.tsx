@@ -318,7 +318,7 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
       <button type="button" className="driver-button driver-button-green" disabled={busy} onClick={() => void confirmPayment("paid")}>Confirm payment</button>
       <button type="button" className="driver-button" disabled={busy} onClick={() => void confirmPayment("not_collected")}>Payment not collected</button>
     </div>}
-    {order.status === "out_for_delivery" && (order.payment_status === "paid" || !["cash_delivery", "card_delivery"].includes(order.payment_option)) && <button type="button" className="driver-button driver-action-button" onClick={() => setKeypadOpen(true)}>Delivered · enter customer code</button>}
+    {order.status === "out_for_delivery" && (order.payment_status === "paid" || !["cash_delivery", "card_delivery"].includes(order.payment_option)) && <button type="button" className="driver-button driver-action-button" onClick={() => setKeypadOpen(true)}>Mark delivered</button>}
     <Link className="driver-order-help" href={`/driver/help/new?orderId=${order.id}`}>Report a problem</Link>
     {error && <p role="alert" className="driver-notice driver-notice-error">{error}</p>}
     {keypadOpen && <div className="driver-overlay" role="dialog" aria-modal="true" aria-labelledby={`delivery-code-title-${order.id}`}>
