@@ -215,6 +215,7 @@ export function OrderDetail({ id }: { id: string }) {
   const total = subtotal - order.discount_cents + order.delivery_fee_cents + serviceFee;
   const tick = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>;
   return <div className="customer-app cm-order-detail-page cm-odpage">
+    <CustomerHeader />
     <main className="cm-page">
       <section className={`cm-od-hero${done ? " is-delivered" : ""}${!showTracking ? " is-cancelled" : ""}`}>
         <div className="cm-od-nav">

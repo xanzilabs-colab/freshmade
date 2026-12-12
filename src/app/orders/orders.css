@@ -301,11 +301,11 @@
 
 .cm-od-hero::before {
   position: absolute;
-  top: -28px;
-  right: -54px;
+  top: -40px;
+  right: -40px;
   z-index: -1;
-  width: 220px;
-  height: 220px;
+  width: 190px;
+  height: 190px;
   border-radius: 50%;
   background: rgba(255,255,255,.38);
   content: "";
@@ -1481,8 +1481,7 @@
 }
 
 @media (max-width: 520px) {
-  .cm-opage .cm-topbar,
-  .cm-odpage .cm-topbar {
+  .cm-opage .cm-topbar {
     display: none;
   }
 }
@@ -1537,8 +1536,7 @@
   -webkit-font-smoothing: antialiased;
 }
 
-.cm-opage .cm-topbar,
-.cm-odpage > .cm-topbar {
+.cm-opage .cm-topbar {
   display: none;
 }
 
@@ -1942,13 +1940,13 @@
 }
 
 .cm-odpage .cm-page {
-  padding: 0 16px 30px;
+  padding: 16px 16px 30px;
 }
 
 .cm-odpage .cm-od-hero {
-  margin: 0 -16px;
-  padding: calc(14px + env(safe-area-inset-top)) 16px 24px;
-  border-radius: 0 0 34px 34px;
+  margin: 0;
+  padding: 18px;
+  border-radius: 26px;
   background: #ffd352;
 }
 
@@ -1978,12 +1976,12 @@
 
 .cm-odpage .cm-od-food {
   position: absolute;
-  top: -28px;
-  right: -54px;
+  top: -40px;
+  right: -40px;
   z-index: 0;
   display: block;
-  width: 220px;
-  height: 220px;
+  width: 190px;
+  height: 190px;
   margin: 0;
   overflow: hidden;
   border-radius: 50%;
@@ -2006,7 +2004,7 @@
 }
 
 .cm-odpage .cm-od-hero h1 {
-  margin: 135px 0 0;
+  margin: 90px 0 0;
   font: 800 34px/1.1 var(--fm-head);
   letter-spacing: -.025em;
 }
