@@ -88,23 +88,18 @@ function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) 
 
 function VendorCard({ vendor }: { vendor: Vendor }) {
   const initials = vendor.business_name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
-  const eta = "15–20 min";
+  const status = [vendor.is_open ? "Open now" : "Closed now", vendor.accepts_delivery ? "Delivery" : null, vendor.accepts_collection ? "Pickup" : null].filter(Boolean).join(" · ");
   return <article className="cm-vendor-card cm-vendor-card--featured">
     <Link href={`/v/${vendor.slug}`} aria-label={`Open ${vendor.business_name}`}>
       <div className="cm-vendor-photo cm-featured-cover">
         {vendor.cover ? <Image src={vendor.cover} alt="" fill sizes="(max-width: 639px) 300px, 320px" unoptimized /> : <CategoryIcon name={vendor.category?.name} className="h-14 w-14" />}
         {vendor.promotionLabel && <PromotionTag label={vendor.promotionLabel} />}
-        {vendor.is_demo && <span className="cm-featured-sample">Sample shop</span>}
-        <span className="cm-featured-heart" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M12 20.5s-8-4.7-8-10.5a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 10.5-8 10.5z"/></svg>
+        <span className="cm-featured-scrim" aria-hidden="true" />
+        <span className="cm-featured-status">
+          <i className={vendor.is_open ? "is-open" : "is-closed"} />
+          {status}
         </span>
-        <span className="cm-featured-eta">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          {eta}
-        </span>
-      </div>
-      <div className="cm-featured-body">
-        <div className="cm-featured-heading">
+        <span className="cm-featured-identity">
           {vendor.logo
             ? <Image src={vendor.logo} alt="" width={40} height={40} unoptimized className="cm-featured-logo" />
             : <span className="cm-featured-logo cm-featured-initials">{initials}</span>}
@@ -113,30 +108,27 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
             <p>{vendor.category?.name ?? "Local favourite"} · {vendor.public_area_label ?? "Lebowakgomo"}</p>
           </div>
           <span className="cm-featured-new">New</span>
-        </div>
-        <div className="cm-featured-methods">
-          <span className={`cm-featured-open ${vendor.is_open ? "" : "is-closed"}`}><i />{vendor.is_open ? "Open now" : "Closed now"}</span>
-          <span aria-hidden="true">·</span>
-          {vendor.accepts_delivery && <span>Delivery</span>}
-          {vendor.accepts_delivery && vendor.accepts_collection && <span aria-hidden="true">·</span>}
-          {vendor.accepts_collection && <span>Pickup</span>}
-        </div>
-        {vendor.products.length > 0 && <div className="cm-featured-popular">
-          <p>Popular</p>
-          <div className="cm-featured-items">
-            {vendor.products.slice(0, 3).map((product) => <span key={product.id} className="cm-featured-item">
-              <span className="cm-featured-item-image">
-                {product.image
-                  ? <Image src={product.image} alt="" fill sizes="92px" unoptimized />
-                  : <CategoryIcon name={vendor.category?.name} className="h-8 w-8" />}
-              </span>
-              <b>{product.name}</b>
-              <strong>{zar(product.price_cents)}</strong>
-            </span>)}
-          </div>
-        </div>}
+        </span>
       </div>
+      {vendor.products.length > 0 && <div className="cm-featured-items">
+        {vendor.products.slice(0, 3).map((product) => <span key={product.id} className="cm-featured-item">
+          <span className="cm-featured-item-image">
+            {product.image
+              ? <Image src={product.image} alt="" fill sizes="92px" unoptimized />
+              : <CategoryIcon name={vendor.category?.name} className="h-8 w-8" />}
+          </span>
+          <b>{product.name}</b>
+          <strong>{zar(product.price_cents)}</strong>
+        </span>)}
+      </div>}
     </Link>
+    <button type="button" className="cm-featured-heart" aria-label={`Save ${vendor.business_name}`} aria-pressed="false" onClick={(event) => {
+      event.preventDefault();
+      const next = event.currentTarget.getAttribute("aria-pressed") !== "true";
+      event.currentTarget.setAttribute("aria-pressed", String(next));
+    }}>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M12 20.5s-8-4.7-8-10.5a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 10.5-8 10.5z"/></svg>
+    </button>
   </article>;
 }
 
