@@ -230,18 +230,17 @@ function PopularNearCarousel({
                 <span className="cm-market-popular-price">{zar(product.price_cents)}</span>
                 {unavailable && <span className="cm-market-popular-unavailable">{vendor.is_open ? "Currently unavailable" : "Shop closed"}</span>}
               </button>
-              <div className={`cm-market-popular-qty${quantity > 0 ? " on" : ""}`} role="group" aria-label={`Quantity in your order for ${product.name}`}>
-                {quantity > 0 && <button type="button" tabIndex={index === activeIndex ? 0 : -1} aria-label={`Remove one ${product.name}`} onClick={() => {
+              {quantity > 0 && <div className="cm-market-popular-qty on" role="group" aria-label={`Quantity in your order for ${product.name}`}>
+                <button type="button" tabIndex={index === activeIndex ? 0 : -1} aria-label={`Remove one ${product.name}`} onClick={() => {
                   if (index !== activeIndexRef.current) {
                     goToRef.current(index);
                     return;
                   }
                   const line = [...cart.lines].reverse().find((item) => item.productId === product.id);
                   if (line) cart.setQty(line.lineKey, line.qty - 1);
-                }}>−</button>}
-                {quantity > 0 && <b aria-live="polite">{quantity}</b>}
-                <button type="button" tabIndex={index === activeIndex ? 0 : -1} disabled={unavailable} aria-label={quantity > 0 ? `Add another ${product.name}` : `Add ${product.name}`} onClick={() => openProduct(index, product.id)}>+</button>
-              </div>
+                }}>−</button>
+                <b aria-live="polite">{quantity}</b>
+              </div>}
             </div>
             <button type="button" className="cm-market-popular-info" onClick={() => openProduct(index, product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1}>
               <strong>{product.name}</strong>
