@@ -53,7 +53,7 @@ export function BankAccountForm({ endpoint, title = "Payout bank account" }: Pro
       });
       const result = await response.json() as { error?: string; accountLast4?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not save payout bank details.");
-      setForm((current) => ({ ...current, accountLast4: result.accountLast4 ?? current.accountNumber.slice(-4), accountNumber: "" }));
+      setForm((current) => ({ ...current, accountLast4: result.accountLast4 ?? current.accountNumber.slice(-4) }));
       setMessage("Bank details saved securely.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save payout bank details.");

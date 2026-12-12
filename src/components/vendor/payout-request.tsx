@@ -126,8 +126,8 @@ export function PayoutRequest({ audience = "vendor" }: { audience?: "vendor" | "
     </div>
 
     <div className="mt-6">
-      <div className="grid grid-cols-3 rounded-xl bg-[var(--bg)] p-1" role="tablist" aria-label="Payout status">
-        {tabs.map((item) => <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} className={`rounded-lg px-2 py-2 text-sm font-bold transition ${tab === item.key ? "bg-white shadow-sm" : "text-[var(--text-2)]"}`} onClick={() => setTab(item.key)}>{item.label}</button>)}
+      <div className="payout-status-tabs" role="tablist" aria-label="Payout status">
+        {tabs.map((item) => <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} className={tab === item.key ? "is-active" : ""} onClick={() => setTab(item.key)}>{item.label}</button>)}
       </div>
       <p className="mt-3 text-sm text-[var(--text-2)]">{tabs.find((item) => item.key === tab)?.description}</p>
       <div className="mt-3 grid gap-3">
