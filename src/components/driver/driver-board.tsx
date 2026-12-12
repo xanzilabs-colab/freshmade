@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useDriverPortal } from "./driver-shell";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { useAccurateLocation } from "@/hooks/useAccurateLocation";
+import { googleMapsNavigationUrl, openGoogleMapsNavigation } from "@/lib/navigation";
 
 type Stop = { lat: number; lng: number; landmark_note?: string | null; delivery_landmark?: string | null; delivery_note?: string | null; contact_name?: string | null; contact_phone_e164?: string | null };
 type Order = {
@@ -16,6 +18,8 @@ type Order = {
   payment_option: string;
   payment_status: string;
   delivery_fee_cents: number;
+  driver_payout?: number | null;
+  distance_km?: number | null;
   ready_eta: string | null;
   pickupPin?: string | null;
   demoDeliveryPin?: string | null;
@@ -27,7 +31,16 @@ type Order = {
 type BoardResponse = { board?: Order[]; active?: Order[]; isDemo?: boolean; error?: string };
 
 const money = (cents: number) => new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(cents / 100);
-const mapsUrl = (stop: Stop) => `https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}&travelmode=driving`;
+const mapsUrl = (stop: Stop) => googleMapsNavigationUrl(stop.lat, stop.lng);
+const deliveryEarning = (order: Order) => {
+  const cents = typeof order.driver_payout === "number" && Number.isFinite(order.driver_payout)
+    ? Math.round(order.driver_payout * 100)
+    : order.delivery_fee_cents;
+  const routeDistance = typeof order.distance_km === "number" && order.distance_km > 0
+    ? ` · ${order.distance_km.toFixed(1)} km road route`
+    : "";
+  return `Your delivery earning · ${money(cents)}${routeDistance}`;
+};
 
 export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   const { setActiveCount, profile } = useDriverPortal();
@@ -37,6 +50,8 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   const [claiming, setClaiming] = useState<Set<string>>(() => new Set());
   const [isDemo, setIsDemo] = useState(false);
   const [locationError, setLocationError] = useState("");
+  const { locate, cancel: cancelLocation } = useAccurateLocation();
+  const locationRequestInFlight = useRef(false);
 
   const reload = useCallback(async () => {
     try {
@@ -65,32 +80,36 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
       setLocationError("");
       return;
     }
-    const sendLocation = () => navigator.geolocation.getCurrentPosition(async ({ coords }) => {
-      if (coords.accuracy > 100) return;
+    let active = true;
+    const sendLocation = async () => {
+      if (!active) return;
+      if (locationRequestInFlight.current) return;
+      locationRequestInFlight.current = true;
       try {
+        const coords = await locate();
+        if (!active) return;
+        if (coords.accuracy > 100) return;
         const response = await fetch("/api/driver/ping", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy }),
+          body: JSON.stringify({ lat: coords.lat, lng: coords.lng, accuracy: coords.accuracy }),
         });
         if (!response.ok) setLocationError("Location update failed. Check your connection.");
         else setLocationError("");
-      } catch {
-        setLocationError("Location update failed. Check your connection.");
+      } catch (reason) {
+        if (active) setLocationError(reason instanceof Error ? reason.message : "Could not share your location.");
+      } finally {
+        locationRequestInFlight.current = false;
       }
-    }, () => setLocationError("Location permission is off. Turn it on to receive delivery offers."), {
-      enableHighAccuracy: true,
-      maximumAge: 10000,
-      timeout: 10000,
-    });
-    if (!navigator.geolocation) {
-      setLocationError("This device does not support location sharing.");
-      return;
-    }
+    };
     sendLocation();
     const timer = window.setInterval(sendLocation, 20000);
-    return () => window.clearInterval(timer);
-  }, [profile?.is_on_duty, profile?.is_demo, isDemo]);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      cancelLocation();
+    };
+  }, [profile?.is_on_duty, profile?.is_demo, isDemo, locate, cancelLocation]);
 
   async function claim(orderId: string) {
     setClaiming((current) => new Set(current).add(orderId));
@@ -151,7 +170,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
               <span className="driver-pin driver-pin-pickup">P</span><div><b>Pickup location</b><small>{order.pickup.landmark_note ?? "Vendor pickup point"}</small></div>
             </div></div>}
             <div className="driver-items">{order.order_items.map((item, index) => { const options = optionSummary(item.options_snapshot ?? []); return <div key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}{options && <small>{options}</small>}</div>; })}</div>
-            <div className="driver-facts"><span className="driver-chip">Your delivery earning · {money(order.delivery_fee_cents)}</span></div>
+            <div className="driver-facts"><span className="driver-chip">{deliveryEarning(order)}</span></div>
             <button type="button" className="driver-button" aria-busy={claiming.has(order.id)} disabled={claiming.has(order.id)} onClick={() => void claim(order.id)}>{claiming.has(order.id) ? "Claiming…" : "Claim delivery"}</button>
           </article>) : <div className="driver-card driver-empty">
             <span className="driver-empty-icon" aria-hidden="true"><BikeIcon /></span>
@@ -274,7 +293,7 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
 
   return <article className="driver-card driver-job driver-job-active">
     <div className="driver-job-head"><div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>Order #{order.number}</small></div><span className="driver-chip driver-chip-green">{order.status.replaceAll("_", " ")}</span></div>
-    <div className="driver-facts"><span className="driver-chip">Your delivery earning · {money(order.delivery_fee_cents)}</span></div>
+    <div className="driver-facts"><span className="driver-chip">{deliveryEarning(order)}</span></div>
     {["cash_delivery", "card_delivery"].includes(order.payment_option) && <div className="driver-notice">
       <strong>Payment at delivery:</strong> {order.payment_status === "paid" ? "Confirmed paid" : `${money(order.total_cents)} still to collect`}
     </div>}
@@ -311,6 +330,9 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
       <div className="driver-actions"><a className="driver-circle-link" href={mapsUrl(order.dropoff)} aria-label="Navigate to customer"><NavIcon /></a>
         {!order.demoDeliveryPin && order.dropoff.contact_phone_e164 && <a className="driver-circle-link" href={`tel:${order.dropoff.contact_phone_e164}`} aria-label="Call customer"><PhoneIcon /></a>}</div>
     </section>}
+    {order.dropoff && <button type="button" className="driver-button driver-button-green driver-action-button" onClick={() => openGoogleMapsNavigation(order.dropoff!.lat, order.dropoff!.lng)}>
+      Navigate in Google Maps
+    </button>}
     {order.status === "preparing" && <p className="driver-sub driver-preparing">The vendor is preparing the order. The pickup code appears when it is ready.</p>}
     {order.status === "ready" && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("picked_up")}>{busy ? "Updating…" : "Picked up"}</button>}
     {order.status === "picked_up" && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("on_the_way")}>{busy ? "Updating…" : "On my way"}</button>}

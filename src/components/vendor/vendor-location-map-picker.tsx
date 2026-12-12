@@ -21,9 +21,9 @@ type Props = {
 type MapTool = "pin" | "area" | null;
 type TileStyle = "street" | "satellite";
 
-const STREET_TILES = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+const STREET_TILES = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
 const SATELLITE_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
-const STREET_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const STREET_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
 const SATELLITE_ATTRIBUTION = "Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community";
 
 function boundsForLeaflet(bounds: MapBounds): [[number, number], [number, number]] {
@@ -230,6 +230,7 @@ export default function VendorLocationMapPicker({ initialCenter, initialPin, ini
     <MapContainer
       center={[initialCenter.lat, initialCenter.lng]}
       zoom={15}
+      maxZoom={22}
       zoomControl={false}
       scrollWheelZoom
       touchZoom
@@ -239,7 +240,8 @@ export default function VendorLocationMapPicker({ initialCenter, initialPin, ini
         key={tileStyle}
         url={tileStyle === "street" ? STREET_TILES : SATELLITE_TILES}
         attribution={tileStyle === "street" ? STREET_ATTRIBUTION : SATELLITE_ATTRIBUTION}
-        maxZoom={tileStyle === "street" ? 19 : 19}
+        maxNativeZoom={19}
+        maxZoom={22}
       />
       <MapController locked={locked} onReady={onMapReady} />
       <InitialView center={initialCenter} bounds={initialAreaBounds} />
@@ -282,7 +284,7 @@ export default function VendorLocationMapPicker({ initialCenter, initialPin, ini
             Confirm location
           </button>
         </div>
-        <p className="mt-2 text-center text-[10px] text-[#69756b]">Map data © OpenStreetMap contributors · Satellite imagery © Esri</p>
+        <p className="mt-2 text-center text-[10px] text-[#69756b]">Map data © OpenStreetMap contributors · CARTO · Satellite imagery © Esri</p>
       </div>
     </div>
   </div>;

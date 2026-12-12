@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { uploadVendorDocument } from "@/lib/vendor-document-upload";
 import { SOUTH_AFRICAN_ACCOUNT_TYPES } from "@/lib/vendor-banking";
+import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 import type { MapBounds, MapPoint, MapSelection } from "./vendor-location-map-picker";
 
 const VendorLocationMapPicker = dynamic(() => import("./vendor-location-map-picker"), {
@@ -21,6 +22,7 @@ const endpoint = (kind: Kind) => `/api/vendor/settings/${kind}`;
 const defaultHours = (): Hour[] => days.map((_day, dow) => ({ dow, open_time: "09:00", close_time: "17:00", open: dow > 0 && dow < 6 }));
 
 export function VendorSettingsForm({ kind }: { kind: Kind }) {
+  const { locate, loading: locating } = useAccurateLocation();
   const [hours, setHours] = useState<Hour[]>(defaultHours);
   const [location, setLocation] = useState<Location>({ lat: "-24.2", lng: "29.5", landmark: "", area: "" });
   const [locationConfirmed, setLocationConfirmed] = useState(false);
@@ -139,18 +141,16 @@ export function VendorSettingsForm({ kind }: { kind: Kind }) {
     }
   }
 
-  function useCurrentLocation() {
+  async function handleUseCurrentLocation() {
     setError("");
-    if (!navigator.geolocation) { setError("Location is not available in this browser."); return; }
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setLocation((current) => ({ ...current, lat: String(coords.latitude), lng: String(coords.longitude) }));
-        setLocationConfirmed(true);
-        setLocationSelection({ mode: "pin" });
-      },
-      () => setError("Could not read your location. Allow location access or set the pin on the map."),
-      { enableHighAccuracy: true, timeout: 10000 },
-    );
+    try {
+      const current = await locate();
+      setLocation((value) => ({ ...value, lat: String(current.lat), lng: String(current.lng) }));
+      setLocationConfirmed(true);
+      setLocationSelection({ mode: "pin" });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not read your location. Allow access or set the pin on the map.");
+    }
   }
 
   function applyMapSelection(selection: MapSelection) {
@@ -177,7 +177,7 @@ export function VendorSettingsForm({ kind }: { kind: Kind }) {
       <p className="text-sm text-[var(--text-2)]">Set a pickup pin or draw your operating area. Customers see the public area and pickup directions, not your exact pin or boundary.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <button type="button" className="btn btn-primary w-full" onClick={() => setMapPickerOpen(true)}>Choose pin or draw area on map</button>
-        <button type="button" className="btn btn-secondary w-full" onClick={useCurrentLocation}>Use my current location</button>
+        <button type="button" className="btn btn-secondary w-full" aria-busy={locating} disabled={locating} onClick={() => void handleUseCurrentLocation()}>{locating ? "Finding location…" : "Use my current location"}</button>
       </div>
       {locationConfirmed && <p className="rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]">{locationSelection.mode === "area" ? "Operating area box selected." : "Pickup pin selected."}{Number.isFinite(latitude) && Number.isFinite(longitude) ? ` ${Number(latitude.toFixed(5))}, ${Number(longitude.toFixed(5))}` : ""}</p>}
       <div className="grid gap-3 sm:grid-cols-2">

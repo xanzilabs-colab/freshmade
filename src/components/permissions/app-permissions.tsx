@@ -2,12 +2,23 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { PushSubscribe } from "@/components/customer/push-subscribe";
+import { Capacitor } from "@capacitor/core";
+import { Geolocation } from "@capacitor/geolocation";
+import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 
 type AppRole = "customer" | "vendor" | "driver" | "admin";
 type LocationState = "checking" | "granted" | "prompt" | "denied" | "unsupported";
 
-function locationState(): Promise<LocationState> {
-  if (!("geolocation" in navigator)) return Promise.resolve("unsupported");
+async function locationState(): Promise<LocationState> {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const permission = await Geolocation.checkPermissions();
+      return permission.location === "granted" ? "granted" : permission.location === "denied" ? "denied" : "prompt";
+    } catch {
+      return "prompt";
+    }
+  }
+  if (!("geolocation" in navigator)) return Promise.resolve(window.isSecureContext ? "unsupported" : "prompt");
   if (!navigator.permissions?.query) return Promise.resolve("prompt");
   return navigator.permissions.query({ name: "geolocation" })
     .then((permission) => permission.state)
@@ -15,6 +26,7 @@ function locationState(): Promise<LocationState> {
 }
 
 export function LocationPermissionSettings({ app, embedded = false, onGranted }: { app: AppRole; embedded?: boolean; onGranted?: () => void }) {
+  const { locate } = useAccurateLocation();
   const [state, setState] = useState<LocationState>("checking");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -28,30 +40,24 @@ export function LocationPermissionSettings({ app, embedded = false, onGranted }:
     refresh();
   }, [refresh]);
 
-  function requestLocation() {
+  async function requestLocation() {
     setMessage("");
     setMessageKind("info");
-    if (!navigator.geolocation) {
-      setState("unsupported");
-      setMessageKind("error");
-      setMessage("This browser does not support location access.");
-      return;
-    }
     if (state === "denied") {
       setMessageKind("error");
       setMessage("Location is blocked for this site. Allow it in your browser or device settings, then return here.");
       return;
     }
     setBusy(true);
-    navigator.geolocation.getCurrentPosition(({ coords }) => {
+    try {
+      const current = await locate();
       if (app === "customer") {
-        const detail = { lat: coords.latitude, lng: coords.longitude, label: "Near you", isCurrentLocation: true };
+        const detail = { lat: current.lat, lng: current.lng, accuracy: current.accuracy, label: "Near you", isCurrentLocation: true };
         try {
           localStorage.setItem("freshamade-location", JSON.stringify(detail));
         } catch {
           setMessageKind("error");
           setMessage("Location was allowed, but this browser could not save it.");
-          setBusy(false);
           refresh();
           return;
         }
@@ -60,16 +66,14 @@ export function LocationPermissionSettings({ app, embedded = false, onGranted }:
       setState("granted");
       setMessageKind("success");
       setMessage(app === "driver" ? "Location is allowed. Turn on duty to share your live location." : "Location access is enabled on this device.");
-      setBusy(false);
       onGranted?.();
-    }, (error) => {
-      setBusy(false);
-      if (error.code === error.PERMISSION_DENIED) setState("denied");
+    } catch (reason) {
+      if (reason instanceof Error && reason.message.toLowerCase().includes("permission")) setState("denied");
       setMessageKind("error");
-      setMessage(error.code === error.PERMISSION_DENIED
-        ? "Location was not allowed. You can enable it in your browser or device settings."
-        : "Could not read your location. Check your connection and try again.");
-    }, { enableHighAccuracy: app === "driver", timeout: 15_000, maximumAge: 300_000 });
+      setMessage(reason instanceof Error ? reason.message : "Could not read your location.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   const title = app === "driver" ? "Location sharing" : app === "vendor" ? "Shop location" : "Location access";
@@ -79,7 +83,7 @@ export function LocationPermissionSettings({ app, embedded = false, onGranted }:
       ? "Allow location to help set up or confirm your shop location."
       : app === "admin"
         ? "Allow location for admin tools that need your device location."
-        : "Allow location to find nearby shops and make delivery addresses easier to set. When you select current location, Photon (Komoot) looks up a readable nearby address.";
+        : "Allow location to find nearby shops and make delivery addresses easier to set. HERE or OpenStreetMap looks up a readable nearby address.";
   const content = <>
     <h2 className="font-bold">{title}</h2>
     <p className="mt-1 text-sm text-[var(--text-2)]">{description}</p>

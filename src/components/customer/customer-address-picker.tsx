@@ -1,10 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { readCachedDeliveryLocation, saveCachedDeliveryLocation, type CachedDeliveryLocation } from "@/lib/customer-address-cache";
-import { searchAddressSuggestions, type AddressSuggestion } from "@/lib/address-search";
+import { searchAddresses, type AddressPrediction } from "@/lib/geocoding";
+import { useAccurateLocation } from "@/hooks/useAccurateLocation";
+
+const DeliveryLocationPicker = dynamic(() => import("../DeliveryLocationPicker"), { ssr: false });
 
 type Address = {
   id: string;
@@ -44,10 +48,13 @@ export function CustomerAddressPicker() {
   const [addressText, setAddressText] = useState("");
   const [note, setNote] = useState("");
   const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
-  const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
+  const [suggestions, setSuggestions] = useState<AddressPrediction[]>([]);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [locationBusy, setLocationBusy] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
+  const { locate } = useAccurateLocation();
 
   async function loadAddresses() {
     setLoading(true);
@@ -103,7 +110,7 @@ export function CustomerAddressPicker() {
     const timer = window.setTimeout(async () => {
       setSearching(true);
       try {
-        const results = await searchAddressSuggestions(query, controller.signal);
+        const results = await searchAddresses(query, selected?.lat, selected?.lng, controller.signal);
         setSuggestions(results);
         if (!results.length) setError("No matching address found. Try adding your town or a nearby landmark.");
       } catch (reason) {
@@ -114,9 +121,9 @@ export function CustomerAddressPicker() {
       } finally {
         if (!controller.signal.aborted) setSearching(false);
       }
-    }, 450);
+    }, 400);
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [addressText, formOpen, point]);
+  }, [addressText, formOpen, point, selected?.lat, selected?.lng]);
 
   function chooseAddress(address: Address) {
     const detail = { lat: address.lat, lng: address.lng, label: address.landmark || address.label };
@@ -145,34 +152,26 @@ export function CustomerAddressPicker() {
     }
   }
 
-  function useCurrentLocation() {
+  async function useCurrentLocation() {
     setError("");
-    if (!navigator.geolocation) {
-      setError("Location is not available in this browser.");
-      return;
-    }
     setLocationBusy(true);
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        const detail = { lat: coords.latitude, lng: coords.longitude, label: "Current location", isCurrentLocation: true };
-        try {
-          localStorage.setItem("freshamade-location", JSON.stringify(detail));
-        } catch {
-          setError("Could not save this location in your browser.");
-          setLocationBusy(false);
-          return;
-        }
-        window.dispatchEvent(new CustomEvent("freshmade:location-updated", { detail }));
-        setSelected(detail);
-        setLocationBusy(false);
-        setOpen(false);
-      },
-      () => {
-        setError("Could not get your location. Allow access or search for an address.");
-        setLocationBusy(false);
-      },
-      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 300_000 },
-    );
+    try {
+      const fix = await locate();
+      const detail = { lat: fix.lat, lng: fix.lng, label: "Current location", isCurrentLocation: true };
+      try {
+        localStorage.setItem("freshamade-location", JSON.stringify(detail));
+      } catch {
+        throw new Error("Could not save this location in your browser.");
+      }
+      window.dispatchEvent(new CustomEvent("freshmade:location-updated", { detail }));
+      setSelected(detail);
+      setLocationAccuracy(fix.accuracy);
+      setOpen(false);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not read your location.");
+    } finally {
+      setLocationBusy(false);
+    }
   }
 
   function openForm() {
@@ -184,6 +183,17 @@ export function CustomerAddressPicker() {
     setKind("Home");
     setPoint(null);
     setSuggestions([]);
+    setLocationAccuracy(null);
+  }
+
+  function chooseMapLocation(selection: { formattedAddress: string; landmarkNote: string; lat: number; lng: number; accuracy: number | null }) {
+    setAddressText(selection.formattedAddress);
+    setNote(selection.landmarkNote);
+    setPoint({ lat: selection.lat, lng: selection.lng });
+    setLocationAccuracy(selection.accuracy);
+    setSuggestions([]);
+    setError("");
+    setMapOpen(false);
   }
 
   async function saveAddress(event: React.FormEvent<HTMLFormElement>) {
@@ -234,7 +244,7 @@ export function CustomerAddressPicker() {
 
   const currentLocationSelected = selected?.isCurrentLocation === true || selected?.label === "Current location" || selected?.label === "Near you";
   if (!open) return null;
-  return <div className="cm-address-overlay" onMouseDown={(event) => {
+  return <><div className="cm-address-overlay" onMouseDown={(event) => {
     if (event.target === event.currentTarget) setOpen(false);
   }}>
     <section className="cm-address-sheet" role="dialog" aria-modal="true" aria-labelledby="cm-address-title">
@@ -252,7 +262,7 @@ export function CustomerAddressPicker() {
             <input
               className="cm-input"
               value={addressText}
-              onChange={(event) => { setAddressText(event.target.value); setPoint(null); setError(""); }}
+              onChange={(event) => { setAddressText(event.target.value); setPoint(null); setLocationAccuracy(null); setError(""); }}
               placeholder="Street, section, town"
               autoComplete="off"
               required
@@ -263,14 +273,19 @@ export function CustomerAddressPicker() {
             {suggestions.map((suggestion, index) => <button
               key={`${suggestion.lat}-${suggestion.lng}-${index}`}
               type="button"
-              onClick={() => { setAddressText(suggestion.label); setPoint({ lat: suggestion.lat, lng: suggestion.lng }); setSuggestions([]); setError(""); }}
+              onClick={() => { setAddressText(suggestion.label); setPoint({ lat: suggestion.lat, lng: suggestion.lng }); setLocationAccuracy(null); setSuggestions([]); setError(""); }}
             >
               <AddressPinIcon /><span>{suggestion.label}</span>
             </button>)}
           </div>}
-          {point
-            ? <p className="cm-address-map-confirmation" role="status">✓ Map point selected for this address.</p>
-            : <p className="cm-address-search-consent">Search shares this text with Photon (Komoot), which uses OpenStreetMap data. Pick a result for the delivery location.</p>}
+          <div className="cm-address-map-confirmation">
+            {point
+              ? <p role="status">✓ Map point selected for this address.</p>
+              : <p className="cm-address-search-consent">Choose a search result or pin your delivery point on the map.</p>}
+            <button type="button" className="cm-button cm-button--secondary cm-button--small" onClick={() => setMapOpen(true)}>
+              {point ? "Adjust pin on map" : "Choose on map"}
+            </button>
+          </div>
 
           <fieldset className="cm-address-label-field">
             <legend>Save as</legend>
@@ -293,7 +308,7 @@ export function CustomerAddressPicker() {
             </span>
             {currentLocationSelected && <span className="cm-address-row-check" aria-label="Selected">✓</span>}
           </button>
-          <p className="cm-address-search-consent">Your coordinates are looked up with Photon (Komoot) to show a nearby address.</p>
+          <p className="cm-address-search-consent">Your coordinates are used to find a nearby address.</p>
           {loading ? <p className="cm-address-loading">Loading saved addresses…</p> : addresses.map((address) => {
             const isSelected = selected !== null && Math.abs(selected.lat - address.lat) < 0.00001 && Math.abs(selected.lng - address.lng) < 0.00001;
             return <AddressRow key={address.id} label={address.label} detail={address.landmark ?? ""} selected={isSelected} onClick={() => chooseAddress(address)} />;
@@ -311,7 +326,14 @@ export function CustomerAddressPicker() {
       </div>
       {!formOpen && <footer className="cm-address-sheet-footer"><Link href="/account/addresses" onClick={() => setOpen(false)}>Manage saved addresses</Link></footer>}
     </section>
-  </div>;
+  </div>{mapOpen && <DeliveryLocationPicker
+    initialPoint={point ?? selected}
+    initialLabel={addressText}
+    initialLandmarkNote={note}
+    initialAccuracy={locationAccuracy}
+    onClose={() => setMapOpen(false)}
+    onConfirm={chooseMapLocation}
+  />}</>;
 }
 
 function AddressRow({ label, detail, selected, onClick }: { label: string; detail: string; selected: boolean; onClick: () => void }) {

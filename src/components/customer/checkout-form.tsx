@@ -8,6 +8,7 @@ import { zar } from "@/lib/money";
 import { optionSummary } from "@/lib/product-options";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 
 type MinimumOrderViolation = { vendorId: string; businessName: string; subtotalCents: number; minimumOrderCents: number; shortfallCents: number };
 type PaymentOption = "apple_pay" | "google_pay" | "card" | "saved_card" | "pay_online" | "cash_delivery" | "card_delivery" | "cash_collection" | "card_collection";
@@ -51,6 +52,7 @@ function CheckoutMap({ location, editable }: { location: { lat: number; lng: num
 export function CheckoutForm() {
   const cart = useCart();
   const router = useRouter();
+  const { locate } = useAccurateLocation();
   const [fulfilment, setFulfilment] = useState<"delivery" | "collection">("delivery");
   const [fulfilmentOptions, setFulfilmentOptions] = useState<{ delivery: boolean; collection: boolean } | null>(null);
   const [fulfilmentOptionsError, setFulfilmentOptionsError] = useState("");
@@ -246,14 +248,8 @@ export function CheckoutForm() {
         if (savedLocation && Number.isFinite(savedLocation.lat) && Number.isFinite(savedLocation.lng)) coords = { lat: savedLocation.lat!, lng: savedLocation.lng! };
         } catch { /* Fall back to the browser location picker. */ }
         if (!coords) {
-          coords = await new Promise((resolve, reject) => {
-            if (!navigator.geolocation) return reject(new Error("Enable location or choose collection."));
-            navigator.geolocation.getCurrentPosition(
-              ({ coords: point }) => resolve({ lat: point.latitude, lng: point.longitude }),
-              () => reject(new Error("We need your delivery location. Allow location access or choose collection.")),
-              { enableHighAccuracy: true, timeout: 10000 },
-            );
-          });
+          const current = await locate();
+          coords = { lat: current.lat, lng: current.lng };
           try { localStorage.setItem("freshamade-location", JSON.stringify(coords)); } catch { /* Location storage is optional. */ }
         }
       }

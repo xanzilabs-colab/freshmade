@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { reverseGeocodeLocation } from "@/lib/address-search";
+import { reverseGeocode } from "@/lib/geocoding";
 
 type Props = {
   locationLabel?: string;
@@ -73,8 +73,8 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
           }
           window.dispatchEvent(new CustomEvent("freshmade:location-updated", { detail }));
         };
-        void reverseGeocodeLocation(lat, lng, controller.signal).then((address) => {
-          saveLabel(address || `Address not found · ${lat.toFixed(4)}, ${lng.toFixed(4)}`);
+        void reverseGeocode(lat, lng, controller.signal).then((address) => {
+          saveLabel(address?.formattedAddress || `Address not found · ${lat.toFixed(4)}, ${lng.toFixed(4)}`);
         }).catch(() => {
           if (!controller.signal.aborted) saveLabel(coordinateLocationLabel(lat, lng));
         });

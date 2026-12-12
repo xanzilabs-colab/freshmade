@@ -308,11 +308,15 @@
 
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { readCachedDeliveryLocation, saveCachedDeliveryLocation, type CachedDeliveryLocation } from "@/lib/customer-address-cache";
-import { searchAddressSuggestions, type AddressSuggestion } from "@/lib/address-search";
+import { searchAddresses, type AddressPrediction } from "@/lib/geocoding";
+import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
+
+const DeliveryLocationPicker = dynamic(() => import("../DeliveryLocationPicker"), { ssr: false });
 
 type Address = {
   id: string;
@@ -332,13 +336,16 @@ export function CustomerAddresses() {
   const [landmark, setLandmark] = useState("");
   const [note, setNote] = useState("");
   const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
-  const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
+  const [suggestions, setSuggestions] = useState<AddressPrediction[]>([]);
   const [searching, setSearching] = useState(false);
   const [loading, setLoading] = useState(true);
   const [locationBusy, setLocationBusy] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const { locate: getAccurateLocation } = useAccurateLocation();
 
   async function load() {
     setLoading(true);
@@ -381,6 +388,8 @@ export function CustomerAddresses() {
     setNote("");
     setPoint(null);
     setSuggestions([]);
+    setLocationAccuracy(null);
+    setMapOpen(false);
     setFormOpen(false);
   }
 
@@ -406,30 +415,25 @@ export function CustomerAddresses() {
     setLandmark(address.landmark ?? "");
     setNote(address.note ?? "");
     setPoint({ lat: address.lat, lng: address.lng });
+    setLocationAccuracy(null);
     setError("");
     setMessage("");
     setFormOpen(true);
   }
 
-  function locate() {
+  async function locate() {
     setError("");
     setMessage("");
-    if (!navigator.geolocation) {
-      setError("Location is not available in this browser.");
-      return;
-    }
     setLocationBusy(true);
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setPoint({ lat: coords.latitude, lng: coords.longitude });
-        setLocationBusy(false);
-      },
-      () => {
-        setError("Could not read your location. Allow location access and try again.");
-        setLocationBusy(false);
-      },
-      { enableHighAccuracy: true, timeout: 15_000 },
-    );
+    try {
+      const fix = await getAccurateLocation();
+      setPoint({ lat: fix.lat, lng: fix.lng });
+      setLocationAccuracy(fix.accuracy);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not read your location.");
+    } finally {
+      setLocationBusy(false);
+    }
   }
 
   async function searchAddress() {
@@ -441,7 +445,7 @@ export function CustomerAddresses() {
     setSearching(true);
     setError("");
     try {
-      const matches = await searchAddressSuggestions(query);
+      const matches = await searchAddresses(query, point?.lat, point?.lng);
       setSuggestions(matches);
       if (!matches.length) setError("No matching address found. Try adding your town or a nearby landmark.");
     } catch (reason) {
@@ -449,6 +453,15 @@ export function CustomerAddresses() {
     } finally {
       setSearching(false);
     }
+  }
+
+  function chooseMapLocation(selection: { formattedAddress: string; landmarkNote: string; lat: number; lng: number; accuracy: number | null }) {
+    setLandmark(selection.formattedAddress);
+    setNote(selection.landmarkNote);
+    setPoint({ lat: selection.lat, lng: selection.lng });
+    setLocationAccuracy(selection.accuracy);
+    setMapOpen(false);
+    setError("");
   }
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
@@ -537,7 +550,7 @@ export function CustomerAddresses() {
     }
   }
 
-  return <div className="customer-app cm-account-page cm-saved-addresses">
+  return <><div className="customer-app cm-account-page cm-saved-addresses">
     <style>{`
       .cm-saved-addresses .cm-page{max-width:760px;margin:0 auto;padding:28px 20px 64px}
       .cm-saved-addresses .cm-page-heading{margin:18px 0 24px}
@@ -605,18 +618,21 @@ export function CustomerAddresses() {
         <div className="cm-modal-heading"><h2 id="cm-address-modal-title">{editingAddress ? "Edit address" : "Add an address"}</h2><button className="cm-modal-close" type="button" aria-label="Close" onClick={resetForm}>×</button></div>
         <form className="cm-settings-card cm-address-form" onSubmit={(event) => void save(event)}>
           <label className="cm-form-field">Address label<input className="cm-input" required maxLength={40} value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Home, work..." /></label>
-          <label className="cm-form-field">Street / area or landmark<input className="cm-input" required minLength={2} maxLength={200} value={landmark} onChange={(event) => { setLandmark(event.target.value); setPoint(null); setSuggestions([]); }} placeholder="Street, township, nearby landmark" autoComplete="street-address" /></label>
-          <p className="cm-address-search-consent">Searching shares this text with Photon (Komoot), which uses OpenStreetMap data.</p>
+          <label className="cm-form-field">Street / area or landmark<input className="cm-input" required minLength={2} maxLength={200} value={landmark} onChange={(event) => { setLandmark(event.target.value); setPoint(null); setLocationAccuracy(null); setSuggestions([]); }} placeholder="Street, township, nearby landmark" autoComplete="street-address" /></label>
+          <p className="cm-address-search-consent">Address search uses HERE when configured, with OpenStreetMap as a fallback.</p>
           <button className="cm-button cm-button--secondary cm-button--small cm-address-search" type="button" aria-busy={searching} disabled={searching} onClick={() => void searchAddress()}>{searching ? "Searching..." : "Search address"}</button>
           {suggestions.length > 0 && <div className="cm-address-suggestions" aria-label="Address search results">
-            {suggestions.map((suggestion, index) => <button key={`${suggestion.lat}-${suggestion.lng}-${index}`} type="button" onClick={() => { setLandmark(suggestion.label); setPoint({ lat: suggestion.lat, lng: suggestion.lng }); setSuggestions([]); setError(""); }}><AddressLocationIcon /><span>{suggestion.label}</span></button>)}
+            {suggestions.map((suggestion, index) => <button key={`${suggestion.lat}-${suggestion.lng}-${index}`} type="button" onClick={() => { setLandmark(suggestion.label); setPoint({ lat: suggestion.lat, lng: suggestion.lng }); setLocationAccuracy(null); setSuggestions([]); setError(""); }}><AddressLocationIcon /><span>{suggestion.label}</span></button>)}
           </div>}
           <label className="cm-form-field">Delivery note <span>Optional</span><textarea className="cm-input" maxLength={500} rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Gate, directions, or other delivery details" /></label>
           <div className="cm-address-location">
             <div><strong>Map location</strong><p>{point ? "Coordinates saved for delivery distance." : "Required to calculate delivery distance."}</p></div>
-            <button className="cm-button cm-button--secondary cm-button--small" type="button" aria-busy={locationBusy} disabled={locationBusy} onClick={locate}>{locationBusy ? "Getting location..." : "Use my location"}</button>
+            <div className="cm-address-card-actions">
+              <button className="cm-button cm-button--secondary cm-button--small" type="button" onClick={() => setMapOpen(true)}>{point ? "Adjust on map" : "Choose on map"}</button>
+              <button className="cm-button cm-button--secondary cm-button--small" type="button" aria-busy={locationBusy} disabled={locationBusy} onClick={() => void locate()}>{locationBusy ? "Getting location..." : "Use my location"}</button>
+            </div>
           </div>
-          {point && <p className="cm-address-coordinates">Location captured: {point.lat.toFixed(5)}, {point.lng.toFixed(5)}</p>}
+          {point && <p className="cm-address-coordinates">Location captured: {point.lat.toFixed(5)}, {point.lng.toFixed(5)}{locationAccuracy !== null ? ` · GPS accuracy ±${Math.round(locationAccuracy)} m` : ""}</p>}
           {error && <p className="cm-form-error" role="alert">{error}</p>}
           {message && <p className="cm-form-success" role="status">{message}</p>}
           <div className="cm-address-actions">
@@ -626,7 +642,14 @@ export function CustomerAddresses() {
         </form>
       </section>
     </div>}
-  </div>;
+  </div>{mapOpen && <DeliveryLocationPicker
+    initialPoint={point}
+    initialLabel={landmark}
+    initialLandmarkNote={note}
+    initialAccuracy={locationAccuracy}
+    onClose={() => setMapOpen(false)}
+    onConfirm={chooseMapLocation}
+  />}</>;
 }
 
 function AddressLocationIcon() {

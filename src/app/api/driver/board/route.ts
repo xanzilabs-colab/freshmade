@@ -22,11 +22,11 @@ export async function GET() {
       .select("is_demo,is_livestock_courier,vehicle_type,is_cod_enabled,unremitted_cash_debt").eq("user_id", user.id).single();
     if (profileError) throw profileError;
     const isDemo = driverProfile.is_demo;
-    const availableQuery = admin.from("orders").select("id,number,status,fulfilment,is_livestock_order,total_cents,delivery_fee_cents,payment_option,payment_status,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
+    const availableQuery = admin.from("orders").select("id,number,status,fulfilment,is_livestock_order,total_cents,delivery_fee_cents,driver_payout,distance_km,payment_option,payment_status,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
       .is("driver_id", null).eq("is_demo", isDemo).eq("is_livestock_order", false).eq("fulfilment", "delivery").in("status", ["preparing", "ready"]).order("ready_eta", { ascending: true }).limit(50);
     const [{ data: board, error }, { data: active, error: activeError }] = await Promise.all([
       availableQuery,
-      admin.from("orders").select("id,number,status,fulfilment,is_livestock_order,total_cents,delivery_fee_cents,payment_option,payment_status,ready_eta,vendor_id,group_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
+      admin.from("orders").select("id,number,status,fulfilment,is_livestock_order,total_cents,delivery_fee_cents,driver_payout,distance_km,payment_option,payment_status,ready_eta,vendor_id,group_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
         .eq("driver_id", user.id).eq("is_demo", isDemo).in("status", ["preparing", "ready", "picked_up", "out_for_delivery"]).order("driver_claimed_at", { ascending: true }),
     ]);
     if (error) throw error;
@@ -34,7 +34,7 @@ export async function GET() {
     let livestockBoard = [] as NonNullable<typeof board>;
     if (driverProfile.is_livestock_courier && driverProfile.vehicle_type === "van") {
       const { data, error: livestockError } = await admin.from("orders")
-        .select("id,number,status,fulfilment,is_livestock_order,total_cents,delivery_fee_cents,payment_option,payment_status,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
+        .select("id,number,status,fulfilment,is_livestock_order,total_cents,delivery_fee_cents,driver_payout,distance_km,payment_option,payment_status,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
         .is("driver_id", null).eq("is_demo", isDemo).eq("is_livestock_order", true).eq("fulfilment", "delivery")
         .in("status", ["preparing", "ready"]).order("ready_eta", { ascending: true }).limit(50);
       if (livestockError) throw livestockError;

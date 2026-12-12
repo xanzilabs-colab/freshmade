@@ -351,11 +351,15 @@ describe("deliveryFees", () => {
 });
 
 describe("drivingDistances", () => {
-  it("requests driving distance from each vendor pickup to the customer", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      code: "Ok",
-      distances: [[12345], [23456]],
-    }), { status: 200 }));
+  it("requests HERE road routes from each vendor pickup to the customer", async () => {
+    vi.stubEnv("NEXT_PUBLIC_HERE_API_KEY", "test-here-key");
+    const fetchMock = vi.fn().mockImplementation((input: string | URL) => {
+      const url = new URL(input);
+      const length = url.searchParams.get("destination") === "-24.21,29.51" ? 12345 : 23456;
+      return Promise.resolve(new Response(JSON.stringify({
+        routes: [{ sections: [{ summary: { length, duration: 1200 } }] }],
+      }), { status: 200 }));
+    });
     vi.stubGlobal("fetch", fetchMock);
     const destinations = [
       { id: "vendor-a", lat: -24.21, lng: 29.51 },
@@ -368,11 +372,14 @@ describe("drivingDistances", () => {
     });
 
     const url = new URL(fetchMock.mock.calls[0][0] as string);
-    expect(url.pathname).toContain("-24.2");
-    expect(url.searchParams.get("sources")).toBe("1;2");
-    expect(url.searchParams.get("destinations")).toBe("0");
-    expect(url.searchParams.get("annotations")).toBe("distance");
+    expect(url.pathname).toBe("/v8/routes");
+    expect(url.searchParams.get("origin")).toBe("-24.2,29.5");
+    expect(url.searchParams.get("destination")).toBe("-24.21,29.51");
+    expect(url.searchParams.get("transportMode")).toBe("car");
+    expect(url.searchParams.get("return")).toBe("summary");
+    expect(url.searchParams.get("apiKey")).toBe("test-here-key");
   });
+
 });
 
 describe("WhatsApp item captions", () => {

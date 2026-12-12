@@ -1,0 +1,20 @@
+import { NextResponse } from "next/server";
+import { reverseNominatim } from "@/lib/nominatim";
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const lat = Number(searchParams.get("lat"));
+  const lng = Number(searchParams.get("lng"));
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+    return NextResponse.json({ error: "Valid latitude and longitude are required." }, { status: 400 });
+  }
+
+  try {
+    const value = await reverseNominatim(lat, lng, request.signal);
+    return NextResponse.json(value, { headers: { "Cache-Control": "private, max-age=60" } });
+  } catch {
+    if (request.signal.aborted) return NextResponse.json({ error: "Address lookup was cancelled." }, { status: 499 });
+    console.error("Nominatim reverse geocoding failed.");
+    return NextResponse.json({ error: "OpenStreetMap address lookup is temporarily unavailable." }, { status: 502 });
+  }
+}
