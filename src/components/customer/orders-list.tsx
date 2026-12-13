@@ -195,6 +195,7 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
               const collection = order.fulfilment === "collection";
               const featuredItem = order.order_items.find((item) => item.image_url);
               return <div key={order.id} className="cm-oa" role="link" tabIndex={0} onClick={() => open(order.id)} onKeyDown={keyOpen(order.id)}>
+                <span className="cm-oa-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg></span>
                 <div className="cm-oa-h">
                   <OrderThumb
                     name={featuredItem?.image_url ? featuredItem.name_snapshot : order.vendors?.business_name}

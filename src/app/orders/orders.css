@@ -1620,6 +1620,32 @@
   z-index: 1;
 }
 
+.cm-opage .cm-oa > .cm-oa-arrow {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: #24311a;
+  box-shadow: 0 3px 10px rgb(34 49 19 / 12%);
+  pointer-events: none;
+}
+
+.cm-opage .cm-oa-arrow svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+
 .cm-opage .cm-oa-h {
   display: flex;
   align-items: center;
@@ -1948,8 +1974,14 @@
 }
 
 .cm-odpage .cm-od-help {
+  display: inline-flex;
   width: auto;
-  padding: 0 18px;
+  min-width: 72px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  border-radius: 14px;
   font-weight: 700;
 }
 
