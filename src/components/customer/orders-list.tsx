@@ -195,11 +195,12 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
               const collection = order.fulfilment === "collection";
               const featuredItem = order.order_items.find((item) => item.image_url);
               return <div key={order.id} className="cm-oa" role="link" tabIndex={0} onClick={() => open(order.id)} onKeyDown={keyOpen(order.id)}>
-                {featuredItem?.image_url && <div className="cm-oa-art" aria-hidden="true">
-                  <OrderThumb name={featuredItem.name_snapshot} imageUrl={featuredItem.image_url} />
-                </div>}
                 <div className="cm-oa-h">
-                  <OrderThumb name={order.vendors?.business_name} imageUrl={order.vendor_logo_url} />
+                  <OrderThumb
+                    name={featuredItem?.image_url ? featuredItem.name_snapshot : order.vendors?.business_name}
+                    imageUrl={featuredItem?.image_url ?? order.vendor_logo_url}
+                    className={featuredItem?.image_url ? "cm-oa-product-thumb" : undefined}
+                  />
                   <div><b>{order.vendors?.business_name ?? "Local shop"}</b><small>Order #{order.number} · {orderDate(order.created_at)}</small></div>
                   <span className="cm-chv">{chev}</span>
                 </div>

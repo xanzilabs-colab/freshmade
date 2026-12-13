@@ -1,5 +1,5 @@
-export function OrderThumb({ name, imageUrl }: { name?: string | null; imageUrl?: string | null }) {
-  return <span className="cm-oth" aria-hidden="true">
+export function OrderThumb({ name, imageUrl, className }: { name?: string | null; imageUrl?: string | null; className?: string }) {
+  return <span className={`cm-oth${className ? ` ${className}` : ""}`} aria-hidden="true">
     {imageUrl
       ? <img src={imageUrl} alt="" />
       : (name ?? "F").trim().charAt(0).toUpperCase()}
