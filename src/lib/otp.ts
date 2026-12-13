@@ -57,7 +57,11 @@ export async function sendLoginCode(inputPhone: string, purpose: Purpose) {
   const needsSignup = purpose === "vendor" && !identity.data;
   if (identity.data) await createCode(phone, purpose);
   else if (needsSignup) await createCode(phone, "vendor_signup");
-  return { phone, needsSignup };
+  return {
+    phone,
+    needsSignup,
+    ...(purpose === "customer" ? { requiresWhatsAppLogin: !identity.data } : {}),
+  };
 }
 
 export async function sendCustomerPhoneLinkCode(inputPhone: string, userId: string) {

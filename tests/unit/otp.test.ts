@@ -107,6 +107,21 @@ describe("vendor WhatsApp code requests", () => {
   });
 });
 
+describe("customer WhatsApp code requests", () => {
+  it("routes an unrecognized number to WhatsApp account setup instead of showing an unsent code field", async () => {
+    mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
+
+    const result = await sendLoginCode("+27815918802", "customer");
+
+    expect(result).toEqual({
+      phone: "+27815918802",
+      needsSignup: false,
+      requiresWhatsAppLogin: true,
+    });
+    expect(mocks.sendWa).not.toHaveBeenCalled();
+  });
+});
+
 describe("driver application WhatsApp codes", () => {
   it("uses a separate signup purpose for verified driver applications", async () => {
     await sendDriverSignupCode("+27815918802");

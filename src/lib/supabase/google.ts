@@ -7,6 +7,7 @@ export type GoogleApp = "customer" | "vendor" | "driver";
 export async function startGoogleAuth(app: GoogleApp, linkCurrentIdentity = false) {
   const callbackUrl = new URL("/auth/callback", window.location.origin);
   callbackUrl.searchParams.set("app", app);
+  if (app === "customer" && linkCurrentIdentity) callbackUrl.searchParams.set("intent", "link");
   const supabase = supabaseBrowser();
   const options = { redirectTo: callbackUrl.toString() };
   const result = linkCurrentIdentity

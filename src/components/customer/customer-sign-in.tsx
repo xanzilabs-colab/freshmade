@@ -24,14 +24,12 @@ export function CustomerSignIn() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [preserveGuest, setPreserveGuest] = useState(false);
-  const [whatsappMode, setWhatsappMode] = useState<"sign-in" | "link">("sign-in");
   const [needsSwitch, setNeedsSwitch] = useState(false);
+  const [linkWhatsApp, setLinkWhatsApp] = useState(false);
   const exchangingLogin = useRef(false);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    setPreserveGuest(params.get("preserve") === "guest");
-    if (params.get("link") === "whatsapp") setWhatsappMode("link");
+    setLinkWhatsApp(params.get("link") === "whatsapp");
     if (params.has("oauth")) {
       setError("Google sign-in could not be completed. Check your Google account and try again.");
     }
@@ -163,53 +161,42 @@ export function CustomerSignIn() {
     setMessage("");
     try {
       await ensureCustomerSession();
-      const action = whatsappMode === "link"
-        ? `link/${sent ? "verify-code" : "request-code"}`
-        : sent ? "verify-code" : "request-code";
+      const action = linkWhatsApp ? `link/${sent ? "verify-code" : "request-code"}` : sent ? "verify-code" : "request-code";
       const response = await fetch(`/api/customer/auth/${action}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(sent ? { phone, code } : { phone }),
       });
-      const result = await response.json() as { error?: string; message?: string; verified?: boolean };
+      const result = await response.json() as { error?: string; message?: string; verified?: boolean; requiresWhatsAppLogin?: boolean };
       if (!response.ok) {
-        if (whatsappMode === "sign-in" && !sent && isMissingLoginCodeTemplateError(result.error ?? "")) {
-          await startWhatsAppLogin("returning");
+        if (!sent && isMissingLoginCodeTemplateError(result.error ?? "")) {
+            await startWhatsAppLogin(linkWhatsApp ? "new" : "returning");
           return;
         }
         throw new Error(result.error ?? "Could not continue.");
       }
-      if (sent && result.verified) window.location.assign(whatsappMode === "link" ? "/account/profile" : "/orders");
-      else { setSent(true); setMessage(result.message ?? "If this number is verified, a code is on its way."); }
+      if (sent && result.verified) window.location.assign(linkWhatsApp ? "/account/profile" : "/orders");
+      else if (!linkWhatsApp && result.requiresWhatsAppLogin) await startWhatsAppLogin("new");
+      else { setSent(true); setMessage(result.message ?? "Enter the 6-digit code sent to your WhatsApp."); }
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not continue."); }
     finally { setBusy(false); }
   }
-  async function google(linkCurrentAccount: boolean) {
+  async function google() {
     setBusy(true);
     setError("");
     try {
       const supabase = supabaseBrowser();
-      if (linkCurrentAccount) {
-        await ensureCustomerSession();
-        const { data, error } = await supabase.auth.getSession();
-        if (error) throw error;
-        if (!data.session?.user.is_anonymous) throw new Error("This account is already linked. Use Google sign-in instead.");
-      } else {
-        const { data, error } = await supabase.auth.getSession();
-        if (error) throw error;
-        if (data.session?.user.is_anonymous) {
-          const { error: signOutError } = await supabase.auth.signOut();
-          if (signOutError) throw signOutError;
-          clearClientReadCache();
-        }
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      if (data.session?.user.is_anonymous) {
+        const { error: signOutError } = await supabase.auth.signOut();
+        if (signOutError) throw signOutError;
+        clearClientReadCache();
       }
-      await startGoogleAuth("customer", linkCurrentAccount);
+      await startGoogleAuth("customer");
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "Google sign-in could not be started.";
-      const lowerMessage = message.toLowerCase();
-      setError(linkCurrentAccount && lowerMessage.includes("manual") && lowerMessage.includes("link") && lowerMessage.includes("disabled")
-        ? "Google linking is disabled in this Supabase project. Enable manual identity linking in Supabase Auth settings, then try again."
-        : message);
+      setError(message);
       setBusy(false);
     }
   }
@@ -217,54 +204,28 @@ export function CustomerSignIn() {
     <CustomerHeader />
     <main className="cm-page cm-settings-page">
       <CustomerPageBack />
-      <div className="cm-page-heading"><p className="cm-eyebrow">KEEP YOUR ORDERS</p><h1>Save your account</h1><p>Recover your order history when you change phones.</p></div>
+      <div className="cm-page-heading"><h1>{linkWhatsApp ? "Link WhatsApp" : "Sign in"}</h1></div>
       <section className="cm-settings-card cm-settings-form">
         {needsSwitch &&         <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busy} disabled={busy} onClick={() => void switchFromStaffAccount()}>Sign out of staff account and continue</button>}
-        {!preserveGuest && <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busy} disabled={busy} onClick={() => void google(false)}>{busy ? "Connecting to Google…" : "Continue with Google"}</button>}
-        <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busy} disabled={busy} onClick={() => void google(true)}>{busy ? "Connecting to Google…" : "Link Google to this guest account"}</button>
-        {preserveGuest && <p className="cm-settings-note">Link Google to keep orders from this guest session and return to your saved cart. WhatsApp sign-in is for an account you have already saved.</p>}
-        <div className="cm-settings-divider">WHATSAPP SIGN-IN</div>
+        {!linkWhatsApp && !pendingLogin && <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busy} disabled={busy} onClick={() => void google()}>{busy ? "Connecting…" : "Continue with Google"}</button>}
+        {!linkWhatsApp && !pendingLogin && whatsappAuthEnabled && <div className="cm-settings-divider">OR</div>}
         {pendingLogin ? <div className="cm-settings-form">
-          <h2 className="font-bold">{loginTimedOut ? "Login timed out" : loginFailed ? "Login couldn’t be completed" : "Waiting for WhatsApp…"}</h2>
-          <p className="cm-settings-note">{loginTimedOut
-            ? "We didn’t receive your message in time. Start again to get a new, single-use code."
-            : loginFailed
-              ? "The WhatsApp message was received, but this number could not be linked to an eligible customer account. Start again and send the code from the WhatsApp number linked to your account."
-              : pendingLogin.mode === "new"
-              ? "Send the pre-filled message from the WhatsApp number you want to link."
-              : "Send the pre-filled message from the WhatsApp number already linked to your account."}</p>
-          {!loginTimedOut && !loginFailed && <a className="cm-button w-full" href={pendingLogin.waLink} target="_blank" rel="noreferrer">Open WhatsApp and send login code</a>}
-          {!loginTimedOut && !loginFailed && <p className="cm-settings-note">This code expires in 10 minutes and can only be used once. Keep this page open while you send the message.</p>}
-          {(loginTimedOut || loginFailed) && <button type="button" className="cm-button w-full" aria-busy={busy} disabled={busy} onClick={() => void startWhatsAppLogin(pendingLogin.mode)}>{busy ? "Starting…" : "Try again"}</button>}
-          <button type="button" className="cm-settings-inline" disabled={busy} onClick={() => { setPendingLogin(null); setLoginTimedOut(false); setLoginFailed(false); setError(""); }}>Cancel</button>
-        </div> : <div className="grid gap-3">
-          <p className="cm-settings-note">No OTP template is needed. Send a one-time login code to FreshMade from your own WhatsApp account.</p>
-          <button type="button" className="cm-button w-full" aria-busy={busy} disabled={busy} onClick={() => void startWhatsAppLogin("new")}>
-            {busy ? "Starting…" : "First time here? Link WhatsApp"}
-          </button>
-          <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busy} disabled={busy} onClick={() => void startWhatsAppLogin("returning")}>
-            {busy ? "Starting…" : "Already linked? Log in via WhatsApp"}
-          </button>
-        </div>}
+          <h2 className="font-bold">{loginTimedOut ? "Code expired" : loginFailed ? "Could not sign in" : "Continue in WhatsApp"}</h2>
+          {(loginTimedOut || loginFailed) && <p className="cm-settings-note">{loginTimedOut ? "Start again to get a new code." : "Use the WhatsApp number linked to your account and try again."}</p>}
+          {!loginTimedOut && !loginFailed && <a className="cm-button w-full" href={pendingLogin.waLink} target="_blank" rel="noreferrer">Open WhatsApp</a>}
+          {!loginTimedOut && !loginFailed && <p className="cm-settings-note">Send the pre-filled message, then return here.</p>}
+          {(loginTimedOut || loginFailed) && <button type="button" className="cm-button w-full" aria-busy={busy} disabled={busy} onClick={() => void startWhatsAppLogin(pendingLogin.mode)}>{busy ? "Please wait…" : "Try again"}</button>}
+          <button type="button" className="cm-settings-inline" disabled={busy} onClick={() => { setPendingLogin(null); setLoginTimedOut(false); setLoginFailed(false); setError(""); }}>Use another method</button>
+        </div> : whatsappAuthEnabled ? <form className="cm-settings-form" onSubmit={(event) => void submit(event)}>
+          <label className="cm-form-field">WhatsApp number<input className="cm-input" required disabled={busy || sent} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
+          {sent && <>
+            <label className="cm-form-field">6-digit code<input className="cm-input text-center text-xl tracking-[.3em]" required disabled={busy} autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>
+            {message && <p className="cm-settings-note" role="status">{message}</p>}
+          </>}
+          <button aria-busy={busy} disabled={busy} className="cm-button">{busy ? "Please wait…" : sent ? "Verify and continue" : linkWhatsApp ? "Send WhatsApp code" : "Continue with WhatsApp"}</button>
+          {sent && <button type="button" className="cm-settings-inline" disabled={busy} onClick={() => { setSent(false); setCode(""); setMessage(""); setError(""); }}>Use another number</button>}
+        </form> : null}
         {error && <p className="cm-form-error" role="alert">{error}</p>}
-        {whatsappAuthEnabled && !pendingLogin && <div className="cm-settings-form">
-          <p className="cm-settings-note">Or receive a standard WhatsApp verification code.</p>
-          <button type="button" className="cm-settings-inline text-center" disabled={busy} onClick={() => {
-            setWhatsappMode((mode) => mode === "link" ? "sign-in" : "link");
-            setSent(false);
-            setCode("");
-            setError("");
-            setMessage("");
-          }}>
-            {whatsappMode === "link" ? "I already have an account — sign in instead" : "Link a new WhatsApp number"}
-          </button>
-          <form className="cm-settings-form" onSubmit={(event) => void submit(event)}>
-            <label className="cm-form-field">{whatsappMode === "link" ? "WhatsApp number to link" : "Verified WhatsApp number"}<input className="cm-input" required disabled={busy} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
-            {sent && <label className="cm-form-field">6-digit code<input className="cm-input text-center text-xl tracking-[.3em]" required disabled={busy} autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
-            {message && <p className="cm-settings-note">{message}</p>}
-            <button aria-busy={busy} disabled={busy} className="cm-button">{busy ? "Please wait…" : sent ? whatsappMode === "link" ? "Verify and link number" : "Verify and sign in" : "Send WhatsApp code"}</button>
-          </form>
-        </div>}
       </section>
     </main>
   </div>;

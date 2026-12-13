@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { GoogleIdentitySettings } from "@/components/auth/google-identity-settings";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
 
 type Profile = { full_name: string | null; phone_e164: string | null; phone_verified: boolean; is_guest: boolean; email: string | null };
@@ -55,6 +56,7 @@ export function AccountProfile() {
           <p className="cm-settings-warning">Verify your WhatsApp number to recover your order history on another phone.</p>
           <Link className="cm-settings-inline text-center" href="/account/sign-in?link=whatsapp">Link and verify WhatsApp</Link>
         </>}
+        {profile?.is_guest && <GoogleIdentitySettings app="customer" />}
         {error && <p className="cm-form-error" role="alert">{error}</p>}
         {message && <p className="cm-form-success" role="status">{message}</p>}
         <button className="cm-button" aria-busy={busy} disabled={busy}>{busy ? "Saving..." : "Save profile"}</button>

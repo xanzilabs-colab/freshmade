@@ -6,7 +6,9 @@ const Input = z.object({ phone: z.string().min(5).max(30) });
 export async function POST(request: Request) {
   try {
     const { phone } = Input.parse(await request.json());
-    await sendLoginCode(phone, "customer");
-    return Response.json({ message: "If this number is verified, a code is on its way." });
+    const result = await sendLoginCode(phone, "customer");
+    return Response.json(result.requiresWhatsAppLogin
+      ? { requiresWhatsAppLogin: true }
+      : { message: "We sent a sign-in code to your WhatsApp." });
   } catch (error) { return toResponse(error); }
 }

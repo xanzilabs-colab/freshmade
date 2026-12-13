@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { startGoogleAuth, type GoogleApp } from "@/lib/supabase/google";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
-export function GoogleIdentitySettings({ app }: { app: Exclude<GoogleApp, "customer"> }) {
+export function GoogleIdentitySettings({ app }: { app: GoogleApp }) {
   const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -25,7 +25,10 @@ export function GoogleIdentitySettings({ app }: { app: Exclude<GoogleApp, "custo
     try {
       await startGoogleAuth(app, true);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not connect Google sign-in.");
+      const message = reason instanceof Error ? reason.message : "Could not connect Google sign-in.";
+      setError(app === "customer" && /manual.*link.*disabled/i.test(message)
+        ? "Google linking is unavailable right now. Try again later."
+        : message);
       setBusy(false);
     }
   }
@@ -63,9 +66,9 @@ export function GoogleIdentitySettings({ app }: { app: Exclude<GoogleApp, "custo
 
   return <section className="card mt-4 p-5">
     <h2 className="font-bold">Google sign-in</h2>
-    <p className="mt-1 text-sm text-[var(--text-2)]">{connected ? "Google is connected to this account." : "Connect Google to sign in without a WhatsApp code or password."}</p>
+    <p className="mt-1 text-sm text-[var(--text-2)]">{connected ? "Google is connected to this account." : app === "customer" ? "Keep this account and its order history when you connect Google." : "Connect Google to sign in without a WhatsApp code or password."}</p>
     {error && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{error}</p>}
-    {!connected && <button type="button" aria-busy={busy} className="btn btn-primary mt-4" disabled={busy} onClick={() => void connect()}>{busy ? "Connecting…" : "Connect Google"}</button>}
+    {!connected && <button type="button" aria-busy={busy} className="btn btn-primary mt-4" disabled={busy} onClick={() => void connect()}>{busy ? "Connecting…" : app === "customer" ? "Save account with Google" : "Connect Google"}</button>}
   </section>;
 }
 

@@ -49,6 +49,8 @@ export async function GET(request: NextRequest) {
     ? "/vendor"
     : profile.role === "driver"
       ? "/driver"
+      : app === "customer" && request.nextUrl.searchParams.get("intent") === "link"
+        ? "/account/profile"
       : app === "vendor"
         ? "/vendor/google-signup"
         : app === "driver"
