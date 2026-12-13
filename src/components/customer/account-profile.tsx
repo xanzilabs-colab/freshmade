@@ -56,7 +56,7 @@ export function AccountProfile() {
           <p className="cm-settings-warning">Verify your WhatsApp number to recover your order history on another phone.</p>
           <Link className="cm-settings-inline text-center" href="/account/sign-in?link=whatsapp">Link and verify WhatsApp</Link>
         </>}
-        {profile?.is_guest && <GoogleIdentitySettings app="customer" />}
+        {profile && <GoogleIdentitySettings app="customer" />}
         {error && <p className="cm-form-error" role="alert">{error}</p>}
         {message && <p className="cm-form-success" role="status">{message}</p>}
         <button className="cm-button" aria-busy={busy} disabled={busy}>{busy ? "Saving..." : "Save profile"}</button>
