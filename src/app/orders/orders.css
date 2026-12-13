@@ -1651,6 +1651,11 @@
   object-fit: cover;
 }
 
+.cm-opage .cm-oa-h .cm-oth.cm-oa-product-thumb {
+  padding: 0;
+  background: transparent;
+}
+
 .cm-opage .cm-oa-h > div {
   flex: 1;
   min-width: 0;

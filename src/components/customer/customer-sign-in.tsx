@@ -24,6 +24,7 @@ export function CustomerSignIn() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<"google" | "whatsapp" | "switch" | null>(null);
   const [needsSwitch, setNeedsSwitch] = useState(false);
   const [linkWhatsApp, setLinkWhatsApp] = useState(false);
   const exchangingLogin = useRef(false);
@@ -97,6 +98,7 @@ export function CustomerSignIn() {
 
   async function startWhatsAppLogin(mode: "new" | "returning") {
     setBusy(true);
+    setBusyAction("whatsapp");
     setError("");
     setMessage("");
     setLoginTimedOut(false);
@@ -136,11 +138,13 @@ export function CustomerSignIn() {
       setError(reason instanceof Error ? reason.message : "Could not start WhatsApp login.");
     } finally {
       setBusy(false);
+      setBusyAction(null);
     }
   }
 
   async function switchFromStaffAccount() {
     setBusy(true);
+    setBusyAction("switch");
     setError("");
     setMessage("");
     try {
@@ -152,11 +156,13 @@ export function CustomerSignIn() {
       setError(reason instanceof Error ? reason.message : "Could not switch accounts.");
     } finally {
       setBusy(false);
+      setBusyAction(null);
     }
   }
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
+    setBusyAction("whatsapp");
     setError("");
     setMessage("");
     try {
@@ -170,7 +176,7 @@ export function CustomerSignIn() {
       const result = await response.json() as { error?: string; message?: string; verified?: boolean; requiresWhatsAppLogin?: boolean };
       if (!response.ok) {
         if (!sent && isMissingLoginCodeTemplateError(result.error ?? "")) {
-            await startWhatsAppLogin(linkWhatsApp ? "new" : "returning");
+          await startWhatsAppLogin(linkWhatsApp ? "new" : "returning");
           return;
         }
         throw new Error(result.error ?? "Could not continue.");
@@ -179,10 +185,11 @@ export function CustomerSignIn() {
       else if (!linkWhatsApp && result.requiresWhatsAppLogin) await startWhatsAppLogin("new");
       else { setSent(true); setMessage(result.message ?? "Enter the 6-digit code sent to your WhatsApp."); }
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not continue."); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setBusyAction(null); }
   }
   async function google() {
     setBusy(true);
+    setBusyAction("google");
     setError("");
     try {
       const supabase = supabaseBrowser();
@@ -198,6 +205,7 @@ export function CustomerSignIn() {
       const message = reason instanceof Error ? reason.message : "Google sign-in could not be started.";
       setError(message);
       setBusy(false);
+      setBusyAction(null);
     }
   }
   return <div className="customer-app">
@@ -206,15 +214,15 @@ export function CustomerSignIn() {
       <CustomerPageBack />
       <div className="cm-page-heading"><h1>{linkWhatsApp ? "Link WhatsApp" : "Sign in"}</h1></div>
       <section className="cm-settings-card cm-settings-form">
-        {needsSwitch &&         <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busy} disabled={busy} onClick={() => void switchFromStaffAccount()}>Sign out of staff account and continue</button>}
-        {!linkWhatsApp && !pendingLogin && <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busy} disabled={busy} onClick={() => void google()}>{busy ? "Connecting…" : "Continue with Google"}</button>}
+        {needsSwitch && <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busyAction === "switch"} disabled={busy} onClick={() => void switchFromStaffAccount()}>{busyAction === "switch" ? "Switching…" : "Sign out of staff account and continue"}</button>}
+        {!linkWhatsApp && !pendingLogin && <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busyAction === "google"} disabled={busy} onClick={() => void google()}>{busyAction === "google" ? "Connecting…" : "Continue with Google"}</button>}
         {!linkWhatsApp && !pendingLogin && whatsappAuthEnabled && <div className="cm-settings-divider">OR</div>}
         {pendingLogin ? <div className="cm-settings-form">
           <h2 className="font-bold">{loginTimedOut ? "Code expired" : loginFailed ? "Could not sign in" : "Continue in WhatsApp"}</h2>
           {(loginTimedOut || loginFailed) && <p className="cm-settings-note">{loginTimedOut ? "Start again to get a new code." : "Use the WhatsApp number linked to your account and try again."}</p>}
           {!loginTimedOut && !loginFailed && <a className="cm-button w-full" href={pendingLogin.waLink} target="_blank" rel="noreferrer">Open WhatsApp</a>}
           {!loginTimedOut && !loginFailed && <p className="cm-settings-note">Send the pre-filled message, then return here.</p>}
-          {(loginTimedOut || loginFailed) && <button type="button" className="cm-button w-full" aria-busy={busy} disabled={busy} onClick={() => void startWhatsAppLogin(pendingLogin.mode)}>{busy ? "Please wait…" : "Try again"}</button>}
+          {(loginTimedOut || loginFailed) && <button type="button" className="cm-button w-full" aria-busy={busyAction === "whatsapp"} disabled={busy} onClick={() => void startWhatsAppLogin(pendingLogin.mode)}>{busyAction === "whatsapp" ? "Please wait…" : "Try again"}</button>}
           <button type="button" className="cm-settings-inline" disabled={busy} onClick={() => { setPendingLogin(null); setLoginTimedOut(false); setLoginFailed(false); setError(""); }}>Use another method</button>
         </div> : whatsappAuthEnabled ? <form className="cm-settings-form" onSubmit={(event) => void submit(event)}>
           <label className="cm-form-field">WhatsApp number<input className="cm-input" required disabled={busy || sent} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
@@ -222,7 +230,7 @@ export function CustomerSignIn() {
             <label className="cm-form-field">6-digit code<input className="cm-input text-center text-xl tracking-[.3em]" required disabled={busy} autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>
             {message && <p className="cm-settings-note" role="status">{message}</p>}
           </>}
-          <button aria-busy={busy} disabled={busy} className="cm-button">{busy ? "Please wait…" : sent ? "Verify and continue" : linkWhatsApp ? "Send WhatsApp code" : "Continue with WhatsApp"}</button>
+          <button aria-busy={busyAction === "whatsapp"} disabled={busy} className="cm-button">{busyAction === "whatsapp" ? "Please wait…" : sent ? "Verify and continue" : linkWhatsApp ? "Send WhatsApp code" : "Continue with WhatsApp"}</button>
           {sent && <button type="button" className="cm-settings-inline" disabled={busy} onClick={() => { setSent(false); setCode(""); setMessage(""); setError(""); }}>Use another number</button>}
         </form> : null}
         {error && <p className="cm-form-error" role="alert">{error}</p>}
