@@ -26,7 +26,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     }));
     const paymentReady = data.payment_status !== "pending" && data.payment_status !== "failed" && data.payment_status !== "refunded";
     const pins = {
-      pickupPin: paymentReady && ["requested", "assigned"].includes(data.status) && pickup_pin_encrypted
+      pickupPin: paymentReady && ["requested", "assigned", "picked_up", "out_for_delivery"].includes(data.status) && pickup_pin_encrypted
         ? decryptParcelPickupPin(pickup_pin_encrypted)
         : null,
       dropoffPin: paymentReady && ["picked_up", "out_for_delivery"].includes(data.status) && dropoff_pin_encrypted
