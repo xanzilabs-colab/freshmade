@@ -281,10 +281,10 @@ export function ParcelRequest() {
     <CustomerHeader />
     <main className="cm-page">
       <div className="fp">
-        <header className="fp-head">
+        <div className="fp-head">
           <h1>Send a parcel</h1>
           <Link className="fp-link" href="/parcels/history">My deliveries</Link>
-        </header>
+        </div>
 
         {created && <section className="fp-created" role="status">
           <h2>Driver requested</h2>
@@ -345,7 +345,7 @@ export function ParcelRequest() {
           {/* CONTENTS */}
           <h2>What is inside?</h2>
           <label className="fp-field fp-plain"><input required minLength={3} maxLength={240} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="e.g. Documents, clothing, small box" /></label>
-          <div className="fp-note">The parcel must fit the size and weight you choose. Quotes cover local deliveries in the Lebowakgomo area.</div>
+          <div className="fp-note">The parcel must fit the size and weight you choose.</div>
 
           {/* PHOTOS */}
           <h2>Parcel photos<span className="fp-opt-l">Optional · up to 5</span></h2>
@@ -503,7 +503,7 @@ export function ParcelHistory() {
     <CustomerHeader />
     <main className="cm-page">
       <div className="fp">
-        <header className="fp-head"><h1>My parcels</h1></header>
+        <div className="fp-head"><h1>My parcels</h1></div>
         <div className="fp-tabs" role="group" aria-label="Parcel delivery history">
           <button type="button" aria-pressed={tab === "live"} onClick={() => setTab("live")}>In progress{liveParcels.length ? ` · ${liveParcels.length}` : ""}</button>
           <button type="button" aria-pressed={tab === "past"} onClick={() => setTab("past")}>Past</button>
@@ -675,7 +675,7 @@ export function PublicParcelTracking({ token }: { token: string }) {
     <CustomerHeader />
     <main className="cm-page">
       <div className="fp">
-        <header className="fp-head"><h1>Parcel tracking</h1></header>
+        <div className="fp-head"><h1>Parcel tracking</h1></div>
         <p className="fp-sub fp-mt0">Live delivery progress shared by the sender.</p>
         {error && <p role="alert">{error}</p>}
         {parcel && <article className="fp-pc fp-mt22">
