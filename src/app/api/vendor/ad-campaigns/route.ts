@@ -83,8 +83,11 @@ export async function POST(request: Request) {
       return Response.json({ campaign: data });
     }
 
+    if (input.paymentMethod === "paystack" && !user.email) {
+      throw new HttpError(400, "Add an email address before paying for an ad campaign.");
+    }
+
     const reference = randomUUID();
-    const status = input.paymentMethod === "manual_eft_cash" ? "pending_payment" : "pending_payment";
     const { data: campaign, error } = await admin.from("ad_campaigns").insert({
       merchant_id: vendor.id,
       placement: input.placement,
@@ -103,28 +106,37 @@ export async function POST(request: Request) {
       payment_method: input.paymentMethod,
       payment_status: "unpaid",
       paystack_reference: input.paymentMethod === "paystack" ? reference : null,
-      status,
+      status: "pending_payment",
     }).select("*").single();
     if (error) throw error;
 
     if (input.paymentMethod === "manual_eft_cash") {
       return Response.json({ campaign });
     }
-    const provider = getPayments();
-    if (!user.email) throw new HttpError(400, "Add an email address before paying for an ad campaign.");
-    const url = new URL(request.url);
-    const checkout = await provider.createCheckout({
-      groupId: reference,
-      reference,
-      amountCents: Math.round(price * 100),
-      paymentMethod: "card",
-      paymentOption: "pay_online",
-      customer: { name: user.user_metadata?.full_name ?? vendor.business_name, phone: vendor.whatsapp_e164, email: user.email },
-      metadata: { kind: "ad_campaign", campaignId: campaign.id, merchantId: vendor.id },
-      returnUrl: new URL("/vendor/promotions?adPayment=verify&reference=" + reference, url.origin).toString(),
-      cancelUrl: new URL("/vendor/promotions?adPayment=cancelled", url.origin).toString(),
-      notifyUrl: new URL("/api/webhooks/payments", url.origin).toString(),
-    });
+    let checkout: Awaited<ReturnType<ReturnType<typeof getPayments>["createCheckout"]>>;
+    try {
+      const provider = getPayments();
+      const url = new URL(request.url);
+      checkout = await provider.createCheckout({
+        groupId: reference,
+        reference,
+        amountCents: Math.round(price * 100),
+        paymentMethod: "card",
+        paymentOption: "pay_online",
+        customer: { name: user.user_metadata?.full_name ?? vendor.business_name, phone: vendor.whatsapp_e164, email: user.email! },
+        metadata: { kind: "ad_campaign", campaignId: campaign.id, merchantId: vendor.id },
+        returnUrl: new URL("/vendor/promotions?adPayment=verify&reference=" + reference, url.origin).toString(),
+        cancelUrl: new URL("/vendor/promotions?adPayment=cancelled", url.origin).toString(),
+        notifyUrl: new URL("/api/webhooks/payments", url.origin).toString(),
+      });
+    } catch (reason) {
+      const { error: cleanupError } = await admin.from("ad_campaigns").update({
+        status: "rejected",
+        rejection_reason: "Payment checkout could not be started.",
+      }).eq("id", campaign.id).eq("payment_status", "unpaid").eq("status", "pending_payment");
+      if (cleanupError) throw cleanupError;
+      throw reason;
+    }
     return Response.json({ campaign, redirectUrl: checkout.redirectUrl });
   } catch (error) {
     return toResponse(error);

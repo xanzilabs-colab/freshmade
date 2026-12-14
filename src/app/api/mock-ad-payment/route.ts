@@ -31,12 +31,11 @@ export async function POST(request: Request) {
       if (failedError) throw failedError;
       return Response.json({ status: "rejected" });
     }
-    const { error: paidError } = await admin.from("ad_campaigns").update({
-      payment_status: "paid",
-      status: "pending_review",
-    }).eq("id", campaign.id).eq("payment_status", "unpaid");
+    const { error: paidError } = await admin.rpc("activate_paid_ad_campaign", {
+      p_campaign_id: campaign.id,
+    });
     if (paidError) throw paidError;
-    return Response.json({ status: "pending_review" });
+    return Response.json({ status: "active" });
   } catch (error) {
     return toResponse(error);
   }

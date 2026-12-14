@@ -15,13 +15,13 @@ const tabs = [
   { href: "/vendor", label: "Home", icon: "M3 11l9-8 9 8M5 10v10h14V10" },
   { href: "/vendor/orders", label: "Orders", icon: "M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4" },
   { href: "/vendor/menu", label: "Menu", icon: "M4 10a8 5.5 0 0 1 16 0zM3 13h18M5 19h14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" },
-  { href: "/vendor/analytics", label: "Insights", icon: "M4 20V10M10 20V4M16 20v-8M22 20H2" },
+  { href: "/vendor/wallet", label: "Earnings", icon: "M3 7h18v13H3zM3 7l2-4h14l2 4M16 13h5" },
 ];
 
 const moreGroups = [
   { title: "ACCOUNT", links: [["/vendor/account", "Account and sign out"]] },
   { title: "GROW YOUR SHOP", links: [["/vendor/promotions", "Promotions & Ads"], ["/vendor/promotion-banners", "Homepage banners"], ["/vendor/share", "Share your shop"]] },
-  { title: "MONEY", links: [["/vendor/subscriptions", "Subscriptions"], ["/vendor/wallet", "Wallet and payouts"], ["/vendor/reports", "Reports"]] },
+  { title: "MONEY", links: [["/vendor/subscriptions", "Subscriptions"], ["/vendor/wallet", "Earnings and payouts"], ["/vendor/analytics", "Insights"], ["/vendor/reports", "Reports"]] },
   { title: "HELP", links: [["/vendor/help", "Support inbox"]] },
   { title: "SHOP SETTINGS", links: [["/vendor/settings/profile", "Business profile"], ["/vendor/settings/security", "Sign-in methods"], ["/vendor/settings/hours", "Opening hours"], ["/vendor/settings/fulfilment", "Delivery and collection"], ["/vendor/settings/location", "Location"], ["/vendor/settings/bank", "Bank details"]] },
 ] as const;

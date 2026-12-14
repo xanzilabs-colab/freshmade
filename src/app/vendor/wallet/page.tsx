@@ -4,6 +4,7 @@ import { requireVendor } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { zar } from "@/lib/money";
 import { PayoutRequest } from "@/components/vendor/payout-request";
+import { VendorPayoutSchedule } from "@/components/vendor/vendor-payout-schedule";
 import { isPaystackTestMode } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
@@ -20,12 +21,13 @@ export default async function WalletPage() {
   return <main className="vendor-page vendor-wallet-page mx-auto max-w-3xl px-4 py-6">
     <Link href="/vendor" className="text-sm font-bold text-[var(--primary-700)]">{"<"} Vendor home</Link>
     <p className="vendor-page-kicker">Sales and payouts</p>
-    <h1 className="my-2 text-3xl font-black">Your wallet</h1>
-    <p className="vendor-page-intro">Keep track of completed sales, payouts and your available balance.</p>
+    <h1 className="my-2 text-3xl font-black">Earnings and payouts</h1>
+    <p className="vendor-page-intro">Track completed sales, request payouts and set a recurring request schedule.</p>
     {paystackTestMode
       ? <p className="fm-snackbar fm-snackbar--info" role="status">Paystack test mode is active. Test transactions do not create real sale earnings or payouts; previous test orders remain excluded. Cash collected directly by you also does not appear in this wallet.</p>
       : <p className="mt-4 text-sm text-[var(--text-2)]">Cash collected directly by you does not appear in the Fetcha wallet.</p>}
     <PayoutRequest />
+    <VendorPayoutSchedule />
     <section className="vendor-wallet-activity card mt-6 p-4" aria-labelledby="vendor-wallet-activity-heading">
       <div className="vendor-sec-h"><h2 id="vendor-wallet-activity-heading">Recent wallet activity</h2><Link href="/vendor/orders">Orders</Link></div>
       {entries?.length ? <div>{entries.map((entry) => {

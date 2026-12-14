@@ -14,7 +14,7 @@ export type AdTemplate = {
 };
 
 // Update starter copy and images here. The builder and preview both consume this registry.
-export const AD_TEMPLATES: AdTemplate[] = [
+export const AD_TEMPLATES = [
   {
     id: "weekend-feast-hero",
     name: "Weekend Feast Hero",
@@ -48,7 +48,9 @@ export const AD_TEMPLATES: AdTemplate[] = [
     accentColor: "#1D3557",
     imageUrl: "https://images.unsplash.com/photo-1572802419224-296b0aeee0d9?auto=format&fit=crop&w=240&q=85",
   },
-];
+] satisfies AdTemplate[];
+
+export type AdTemplateId = (typeof AD_TEMPLATES)[number]["id"];
 
 export const AD_PRICING = {
   hero_carousel: 90,

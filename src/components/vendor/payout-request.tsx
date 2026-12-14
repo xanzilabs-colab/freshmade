@@ -122,7 +122,9 @@ export function PayoutRequest({ audience = "vendor" }: { audience?: "vendor" | "
       <button type="button" className="btn btn-primary mt-5 w-full" disabled={loading || available <= 0 || !bankDetailsSaved} onClick={openRequest}>
         {available <= 0 ? "No balance available" : "Request Payout"}
       </button>
-      {!bankDetailsSaved && !loading && <p className="mt-3 text-sm text-[var(--danger)]">Save your South African bank details before requesting a payout.</p>}
+      {!bankDetailsSaved && !loading && <p className="mt-3 text-sm text-[var(--danger)]">
+        Save your South African bank details before requesting a payout. {audience === "vendor" && <a className="font-bold underline" href="/vendor/settings/bank">Add bank details</a>}
+      </p>}
     </div>
 
     <div className="mt-6">

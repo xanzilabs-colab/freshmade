@@ -55,5 +55,8 @@ export async function POST(request: Request) {
   summary.vendorExpired = vendorExpired;
   summary.vendorNoticesRecovered = await recoverVendorOrderNotifications();
   await dispatchOutbox(50);
+  const { data: scheduledPayoutRequests, error: payoutScheduleError } = await admin.rpc("process_due_vendor_payouts");
+  if (payoutScheduleError) throw payoutScheduleError;
+  summary.scheduledVendorPayoutRequests = Number(scheduledPayoutRequests ?? 0);
   return Response.json(summary);
 }

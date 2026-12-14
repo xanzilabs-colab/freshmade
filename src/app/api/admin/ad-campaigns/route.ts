@@ -6,6 +6,10 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("approve"), campaignId: z.string().uuid(), confirmPayment: z.boolean().default(false) }),
   z.object({ action: z.literal("reject"), campaignId: z.string().uuid(), reason: z.string().trim().max(300).optional() }),
+  z.object({ action: z.literal("pause"), campaignId: z.string().uuid() }),
+  z.object({ action: z.literal("resume"), campaignId: z.string().uuid() }),
+  z.object({ action: z.literal("remove"), campaignId: z.string().uuid() }),
+  z.object({ action: z.literal("save_note"), campaignId: z.string().uuid(), note: z.string().trim().max(2_000) }),
 ]);
 
 export async function GET() {
@@ -28,39 +32,74 @@ export async function POST(request: Request) {
     const input = Action.parse(await request.json());
     const admin = supabaseAdmin();
     const { data: campaign, error: readError } = await admin.from("ad_campaigns")
-      .select("id,status,payment_method,payment_status,duration_hours")
+      .select("id,status,payment_method,payment_status,duration_hours,starts_at,expires_at,moderation_note")
       .eq("id", input.campaignId).maybeSingle();
     if (readError) throw readError;
     if (!campaign) throw new HttpError(404, "Campaign not found.");
-    if (input.action === "approve") {
+
+    let auditDetails: Record<string, unknown> = {};
+    if (input.action === "save_note") {
+      const { error } = await admin.from("ad_campaigns")
+        .update({ moderation_note: input.note })
+        .eq("id", campaign.id);
+      if (error) throw error;
+      auditDetails = { note: input.note };
+    } else if (input.action === "approve") {
       if (!["pending_review", "pending_payment"].includes(campaign.status)) {
-        throw new HttpError(409, "This campaign is no longer awaiting approval.");
+        throw new HttpError(409, "This campaign is no longer awaiting payment confirmation.");
       }
-      if (campaign.payment_method === "manual_eft_cash" && !input.confirmPayment) {
-        throw new HttpError(409, "Confirm receipt of the Cash/EFT payment before approval.");
+      if (campaign.payment_method === "manual_eft_cash") {
+        if (!input.confirmPayment) throw new HttpError(409, "Confirm receipt of the Cash/EFT payment before approval.");
+      } else if (campaign.payment_status !== "paid") {
+        throw new HttpError(409, "This campaign cannot go live until payment is confirmed.");
       }
       const now = new Date();
-      const expires = new Date(now.getTime() + campaign.duration_hours * 60 * 60_000);
-      const { error } = await admin.from("ad_campaigns").update({
+      const startsAt = campaign.starts_at ?? now.toISOString();
+      const expiresAt = campaign.expires_at ?? new Date(Date.parse(startsAt) + campaign.duration_hours * 60 * 60_000).toISOString();
+      const { data: updated, error } = await admin.from("ad_campaigns").update({
         status: "active",
         payment_status: "paid",
         approved_at: now.toISOString(),
-        starts_at: now.toISOString(),
-        expires_at: expires.toISOString(),
-      }).eq("id", campaign.id).in("status", ["pending_review", "pending_payment"]);
+        starts_at: startsAt,
+        expires_at: expiresAt,
+      }).eq("id", campaign.id).in("status", ["pending_review", "pending_payment"]).select("id").maybeSingle();
       if (error) throw error;
-    } else {
+      if (!updated) throw new HttpError(409, "This campaign changed before it could be approved.");
+      auditDetails = { confirmPayment: input.confirmPayment, paymentMethod: campaign.payment_method };
+    } else if (input.action === "reject") {
+      if (!["pending_review", "pending_payment"].includes(campaign.status)) {
+        throw new HttpError(409, "Only campaigns awaiting payment or review can be rejected.");
+      }
       const { error } = await admin.from("ad_campaigns").update({
         status: "rejected",
         rejection_reason: input.reason ?? null,
       }).eq("id", campaign.id).in("status", ["pending_review", "pending_payment"]);
       if (error) throw error;
+      auditDetails = { reason: input.reason ?? null };
+    } else if (input.action === "pause") {
+      if (campaign.status !== "active") throw new HttpError(409, "Only live campaigns can be paused.");
+      const { error } = await admin.from("ad_campaigns").update({ status: "paused" })
+        .eq("id", campaign.id).eq("status", "active");
+      if (error) throw error;
+    } else if (input.action === "resume") {
+      if (campaign.status !== "paused" || !campaign.expires_at || Date.parse(campaign.expires_at) <= Date.now()) {
+        throw new HttpError(409, "Only paused campaigns with remaining time can be resumed.");
+      }
+      const { error } = await admin.from("ad_campaigns").update({ status: "active" })
+        .eq("id", campaign.id).eq("status", "paused");
+      if (error) throw error;
+    } else {
+      if (campaign.status === "removed") throw new HttpError(409, "This campaign has already been removed.");
+      const { error } = await admin.from("ad_campaigns").update({ status: "removed" })
+        .eq("id", campaign.id);
+      if (error) throw error;
     }
+
     const { error: auditError } = await admin.from("admin_audit").insert({
       actor_id: user.id,
-      action: `ad_campaign_${input.action}`,
+      action: input.action === "save_note" ? "ad_campaign_moderation_note" : `ad_campaign_${input.action}`,
       target: input.campaignId,
-      details: input.action === "reject" ? { reason: input.reason ?? null } : { confirmPayment: input.confirmPayment },
+      details: auditDetails,
     });
     if (auditError) throw auditError;
     return Response.json({ saved: true });

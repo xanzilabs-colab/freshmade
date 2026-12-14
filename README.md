@@ -49,6 +49,8 @@ Browser push uses `push_subscriptions` and `notification_outbox` from `0004_mess
 
 For automatic delivery and retries, add `freshamade_app_url` and `freshamade_cron_secret` to Supabase Vault, then apply `0007_cron.sql` followed by `0035_schedule_notification_dispatch.sql`. Migration `0035` enables `pg_cron` and `pg_net` when available, verifies the Vault secrets, and replaces any prior sweep schedule. Set the same secret as `CRON_SECRET` in Vercel. Successful payment confirmation attempts the vendor's new-order WhatsApp immediately; the scheduled job dispatches pending WhatsApp and push notifications and retries failures through `/api/cron/sweep`.
 
+Vendor earnings, payout requests, and recurring payout schedules are available from the vendor app's Earnings tab. Scheduling is enabled after a shop has been approved and operating for more than 30 days, and requires saved bank details. A weekly or monthly schedule creates a normal payout request for the available balance; admins still approve and transfer it manually. Scheduled requests run at 09:00 South African time, and monthly dates that do not exist in a shorter month use that month's last day. Apply `20261214201000_vendor_scheduled_payouts.sql` and keep the `0035` cron sweep configured for due schedules to be processed.
+
 ## WhatsApp
 
 WhatsApp is integrated through Zernio; this app does not call Meta APIs directly. Customer login uses a one-time code sent by the customer to Fetcha, so it does not depend on an approved Authentication template. The signed Zernio webhook is hosted as a Supabase Edge Function and forwards unrelated WhatsApp messages to the Next.js webhook.

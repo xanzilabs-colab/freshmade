@@ -20,7 +20,7 @@ export default async function MockAdPayment({ params }: { params: Promise<{ refe
     .maybeSingle();
   if (error || !campaign) notFound();
   if (campaign.payment_status === "paid") return <main className="mx-auto min-h-screen max-w-lg px-4 py-10">
-    <section className="card mt-8 p-6"><h1 className="text-2xl font-black">Payment already confirmed</h1><p className="mt-3 text-[var(--text-2)]">Your campaign is waiting for admin review.</p><Link className="btn btn-primary mt-5" href="/vendor/promotions">View campaign</Link></section>
+    <section className="card mt-8 p-6"><h1 className="text-2xl font-black">Payment already confirmed</h1><p className="mt-3 text-[var(--text-2)]">Your campaign is live or has been updated by an administrator.</p><Link className="btn btn-primary mt-5" href="/vendor/promotions">View campaign</Link></section>
   </main>;
 
   return <main className="mx-auto min-h-screen max-w-lg px-4 py-10">

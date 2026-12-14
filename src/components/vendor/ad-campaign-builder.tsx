@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AD_TEMPLATES, adCampaignPrice, type AdPlacement, type AdTemplateType } from "@/lib/ad-templates";
 import { PromotionsManager } from "./promotions-manager";
 
@@ -16,6 +16,7 @@ type Campaign = {
   cta_label: string;
   image_url: string | null;
   accent_color: string;
+  moderation_note: string | null;
   status: string;
   payment_method: string;
   impressions_count: number;
@@ -79,10 +80,12 @@ function blankDraft(): Draft {
 
 function statusLabel(status: string) {
   if (status === "pending_payment") return "Payment pending";
-  if (status === "pending_review") return "In review · starts after approval";
+  if (status === "pending_review") return "In review";
   if (status === "active") return "Live";
+  if (status === "paused") return "Paused";
   if (status === "expired") return "Expired";
   if (status === "rejected") return "Rejected";
+  if (status === "removed") return "Removed";
   return status.replaceAll("_", " ");
 }
 
@@ -156,6 +159,7 @@ export function AdCampaignBuilder() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [imageError, setImageError] = useState("");
+  const wizardMainRef = useRef<HTMLElement>(null);
 
   async function load() {
     const [campaignResponse, menuResponse] = await Promise.all([
@@ -176,6 +180,11 @@ export function AdCampaignBuilder() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    if (params.get("adPayment") === "cancelled") {
+      window.history.replaceState({}, "", "/vendor/promotions");
+      setMessage("Payment was cancelled. No payment was confirmed; you can create a campaign when you are ready.");
+      return;
+    }
     if (params.get("adPayment") !== "verify") return;
     const reference = params.get("reference");
     if (!reference) return;
@@ -186,11 +195,19 @@ export function AdCampaignBuilder() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ reference }),
         });
-        const body = await response.json() as { error?: string };
+        const body = await response.json() as { error?: string; status?: string };
         if (!response.ok) throw new Error(body.error ?? "Could not verify campaign payment.");
         window.history.replaceState({}, "", "/vendor/promotions");
-        setMessage("Payment confirmed. Your campaign is waiting for admin review.");
-        await load();
+        const successMessage = body.status === "active"
+          ? "Payment confirmed. Your campaign is live now."
+          : "Payment confirmed. Your campaign status has been updated.";
+        setMessage(successMessage);
+        setError("");
+        try {
+          await load();
+        } catch {
+          setMessage(`${successMessage} The campaign list could not be refreshed yet.`);
+        }
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : "Could not verify campaign payment.");
       }
@@ -217,6 +234,7 @@ export function AdCampaignBuilder() {
     setDraft(blankDraft());
     setStep(0);
     setError("");
+    setMessage("");
     setImageError("");
     setView("wizard");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -293,16 +311,25 @@ export function AdCampaignBuilder() {
           paymentMethod: draft.paymentMethod,
         }),
       });
-      const body = await response.json() as { redirectUrl?: string; error?: string };
+      const body = await response.json() as { redirectUrl?: string; error?: string; campaign?: Campaign };
       if (!response.ok) throw new Error(body.error ?? "Could not create campaign.");
       if (body.redirectUrl) {
         window.location.assign(body.redirectUrl);
         return;
       }
-      await load();
+      const successMessage = draft.paymentMethod === "earnings_balance"
+        ? "Payment confirmed from your earnings balance. Your campaign is live now."
+        : "Campaign submitted. It will go live after an admin confirms your Cash/EFT payment.";
+      setMessage(successMessage);
       setView("done");
+      try {
+        await load();
+      } catch {
+        setMessage(`${successMessage} Your campaign was saved successfully, but the campaign list could not be refreshed.`);
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not create campaign.");
+      wizardMainRef.current?.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setBusy(false);
     }
@@ -312,7 +339,7 @@ export function AdCampaignBuilder() {
     if (!valid) return;
     if (step < 5) {
       setStep((current) => current + 1);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (wizardMainRef.current) wizardMainRef.current.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     void submit();
@@ -321,7 +348,7 @@ export function AdCampaignBuilder() {
   function back() {
     if (step > 0) {
       setStep((current) => current - 1);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (wizardMainRef.current) wizardMainRef.current.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     setView("home");
@@ -356,7 +383,7 @@ export function AdCampaignBuilder() {
       <label className="ad-wizard-field"><span>Headline <small>{draft.headline.length}/{draft.templateType === "full_hero" ? 30 : draft.templateType === "two_liner" ? 28 : 45}</small></span><input className="ad-wizard-input" maxLength={draft.templateType === "full_hero" ? 30 : draft.templateType === "two_liner" ? 28 : 45} value={draft.headline} placeholder="Weekend Kota Feast" onChange={(event) => updateDraft("headline", event.target.value)} /></label>
       {draft.templateType !== "single_hook" && <label className="ad-wizard-field"><span>Subtext <small>{draft.subtext.length}/{draft.templateType === "full_hero" ? 50 : 65}</small></span><input className="ad-wizard-input" maxLength={draft.templateType === "full_hero" ? 50 : 65} value={draft.subtext} placeholder="Feed the whole family for less" onChange={(event) => updateDraft("subtext", event.target.value)} /></label>}
       <label className="ad-wizard-field"><span>Button text</span><select className="ad-wizard-input" value={draft.ctaLabel} onChange={(event) => updateDraft("ctaLabel", event.target.value)}><option>Order now</option><option>View menu</option><option>Get the deal</option></select></label>
-      <fieldset className="ad-wizard-field"><legend>Colour</legend><div className="ad-wizard-colors">{["#E63946", "#D9822B", "#4C7A2A", "#2E7D6B", "#3A4A8C", "#7A3E8E"].map((color) => <button key={color} type="button" aria-label={color} aria-checked={draft.accentColor === color} style={{ background: color }} onClick={() => updateDraft("accentColor", color)} />)}</div></fieldset>
+      <fieldset className="ad-wizard-field"><legend>Colour</legend><div className="ad-wizard-colors">{["#E63946", "#D9822B", "#4C7A2A", "#2E7D6B", "#3A4A8C", "#7A3E8E", "#0D2423", "#FFC149", "#04BDB7"].map((color) => <button key={color} type="button" aria-label={color} aria-checked={draft.accentColor === color} style={{ background: color }} onClick={() => updateDraft("accentColor", color)} />)}</div></fieldset>
       <label className="ad-wizard-upload"><span className="ad-wizard-upload-image" style={{ backgroundImage: draft.imageUrl ? `url("${draft.imageUrl}")` : undefined }} /><span><b>{draft.imageUrl ? "Change photo" : "Add a photo"}</b><small>JPEG, PNG or WebP, up to 5 MB</small></span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadImage(event.target.files?.[0])} /></label>
       {imageError && <p className="ad-wizard-error" role="alert">{imageError}</p>}
     </>;
@@ -368,7 +395,7 @@ export function AdCampaignBuilder() {
       {draft.placement === "sponsored_listing" && <label className="ad-wizard-field"><span>Category slug</span><input className="ad-wizard-input" value={draft.categorySlug} onChange={(event) => updateDraft("categorySlug", event.target.value)} placeholder="e.g. kotas" /></label>}
     </>;
     if (step === 4) return <>
-      {stepHeading("How long should it run?", "The clock starts when we approve your ad, not when you pay.")}
+      {stepHeading("How long should it run?", "The clock starts when payment is confirmed.")}
       <div className="ad-wizard-options">{durations.map((duration) => <button key={duration.value} type="button" role="radio" aria-checked={draft.durationCode === duration.value} className="ad-wizard-option" onClick={() => updateDraft("durationCode", duration.value)}>
         <span className="ad-wizard-radio" /><span><b>{duration.label}</b><small>{duration.saving || "Standard rate"}</small></span><strong>R{adCampaignPrice(draft.placement, duration.value).toFixed(2)}</strong>
       </button>)}</div>
@@ -388,7 +415,9 @@ export function AdCampaignBuilder() {
         <button type="button" role="radio" aria-checked={draft.paymentMethod === "paystack"} className="ad-wizard-option" onClick={() => updateDraft("paymentMethod", "paystack")}><span className="ad-wizard-radio" /><span><b>Card or online</b><small>Secure payment with Paystack</small></span></button>
         <button type="button" role="radio" aria-checked={draft.paymentMethod === "manual_eft_cash"} className="ad-wizard-option" onClick={() => updateDraft("paymentMethod", "manual_eft_cash")}><span className="ad-wizard-radio" /><span><b>Cash or direct EFT</b><small>We approve once your payment clears</small></span></button>
       </div>
-      <p className="ad-wizard-note">Your ad is checked by our team before it goes live. Time only starts counting once it is approved.</p>
+      <p className="ad-wizard-note">{draft.paymentMethod === "manual_eft_cash"
+        ? "Your campaign goes live as soon as an admin confirms receipt of your Cash/EFT payment."
+        : "Your campaign goes live automatically as soon as your payment is confirmed."} Time only starts counting once it is live.</p>
     </>;
   }
 
@@ -399,7 +428,7 @@ export function AdCampaignBuilder() {
     return <section className="ad-wizard-shell">
       <header className="ad-wizard-header"><button type="button" aria-label="Back" onClick={back}>←</button><b>New campaign</b><button type="button" aria-label="Close" onClick={() => setView("home")}>×</button></header>
       <div className="ad-wizard-progress" aria-hidden>{steps.map((_, index) => <i key={index} className={index <= step ? "is-active" : ""} />)}</div>
-      <main className="ad-wizard-main">
+      <main ref={wizardMainRef} className="ad-wizard-main">
         {error && <p className="ad-wizard-error" role="alert">{error}</p>}
         <AdPreview draft={draft} />
         {renderStep()}
@@ -410,8 +439,8 @@ export function AdCampaignBuilder() {
 
   if (view === "done") return <section className="ad-wizard-done">
     <div className="ad-wizard-done-icon">✓</div>
-    <h1>Sent for approval</h1>
-    <p>{draft.paymentMethod === "paystack" ? "We will approve your ad once your payment clears." : "We usually approve ads within a few hours. Your time starts then."}</p>
+    <h1>{draft.paymentMethod === "earnings_balance" ? "Campaign is live" : "Campaign submitted"}</h1>
+    <p role="status">{message}</p>
     <button type="button" onClick={() => setView("home")}>Back to campaigns</button>
   </section>;
 
@@ -429,7 +458,7 @@ export function AdCampaignBuilder() {
       <div className="ad-campaign-heading"><h2>{campaigns.length} campaigns</h2><button type="button" onClick={startCampaign}>Create campaign</button></div>
       {campaigns.length ? <div className="ad-campaign-list-clean">{campaigns.map((campaign) => <article key={campaign.id}>
         <div className="ad-campaign-thumb" style={{ background: campaign.accent_color }}>{campaign.placement.split("_")[0]}</div>
-        <div className="ad-campaign-copy"><b>{campaign.headline || campaign.placement.replaceAll("_", " ")}</b><span>{campaign.placement.replaceAll("_", " ")} · {campaign.duration_hours} hours</span><small className={statusClass(campaign.status)}>{statusLabel(campaign.status)}</small></div>
+        <div className="ad-campaign-copy"><b>{campaign.headline || campaign.placement.replaceAll("_", " ")}</b><span>{campaign.placement.replaceAll("_", " ")} · {campaign.duration_hours} hours</span><small className={statusClass(campaign.status)}>{statusLabel(campaign.status)}</small>{campaign.moderation_note && <small className="ad-campaign-moderation-note">Admin note: {campaign.moderation_note}</small>}</div>
         <div className="ad-campaign-stats"><strong>R{Number(campaign.price).toFixed(2)}</strong><span>{campaign.impressions_count} views · {campaign.clicks_count} clicks</span></div>
       </article>)}</div> : <div className="ad-campaign-empty"><h3>No campaigns yet</h3><p>Create your first campaign to reach more local customers.</p><button type="button" onClick={startCampaign}>Create campaign</button></div>}
     </> : <PromotionsManager />}

@@ -163,10 +163,9 @@ export async function POST(request: Request) {
       }).eq("id", campaign.id).eq("status", "pending_payment");
       if (error) throw error;
     } else if (adCampaign && event.status === "paid") {
-      const { error } = await admin.from("ad_campaigns").update({
-        payment_status: "paid",
-        status: "pending_review",
-      }).eq("id", adCampaign.id).eq("payment_status", "unpaid");
+      const { error } = await admin.rpc("activate_paid_ad_campaign", {
+        p_campaign_id: adCampaign.id,
+      });
       if (error) throw error;
     } else if (subscription && event.status === "paid") {
       if (subscription.status !== "pending_payment") return new Response("subscription payment already processed", { status: 200 });

@@ -26,12 +26,11 @@ export async function POST(request: Request) {
     if (event.reference !== reference || event.status !== "paid" || event.amountCents !== Math.round(Number(campaign.price) * 100)) {
       throw new HttpError(409, "We could not verify this campaign payment.");
     }
-    const { error: updateError } = await admin.from("ad_campaigns").update({
-      payment_status: "paid",
-      status: "pending_review",
-    }).eq("id", campaign.id).eq("payment_status", "unpaid");
+    const { data: status, error: updateError } = await admin.rpc("activate_paid_ad_campaign", {
+      p_campaign_id: campaign.id,
+    });
     if (updateError) throw updateError;
-    return Response.json({ status: "pending_review" });
+    return Response.json({ status: status ?? "active" });
   } catch (error) {
     return toResponse(error);
   }

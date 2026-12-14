@@ -19,6 +19,9 @@ type Campaign = {
   payment_method: string;
   payment_status: string;
   status: string;
+  moderation_note: string | null;
+  starts_at: string | null;
+  expires_at: string | null;
   created_at: string;
 };
 
@@ -31,6 +34,7 @@ export function AdminAdCampaigns() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
   async function load() {
     const response = await fetch("/api/admin/ad-campaigns", { cache: "no-store" });
@@ -41,23 +45,35 @@ export function AdminAdCampaigns() {
 
   useEffect(() => { void load().catch((reason) => setError(reason instanceof Error ? reason.message : "Could not load campaigns.")); }, []);
 
-  async function action(campaign: Campaign, next: "approve" | "reject") {
+  async function saveAction(campaign: Campaign, action: "approve" | "reject" | "pause" | "resume" | "remove") {
     setBusy(campaign.id);
     setError("");
+    setMessage("");
     try {
-      const reason = next === "reject" ? window.prompt("Rejection reason (optional)")?.trim() || undefined : undefined;
-      const confirmPayment = campaign.payment_method === "manual_eft_cash"
+      const reason = action === "reject" ? window.prompt("Rejection reason (optional)")?.trim() || undefined : undefined;
+      const confirmPayment = action === "approve" && campaign.payment_method === "manual_eft_cash"
         ? window.confirm("Confirm that the Cash/EFT payment has been received?")
         : false;
-      if (campaign.payment_method === "manual_eft_cash" && !confirmPayment) return;
+      if (action === "approve" && campaign.payment_method === "manual_eft_cash" && !confirmPayment) return;
+      if (action === "remove" && !window.confirm("Remove this campaign from the customer app?")) return;
       const response = await fetch("/api/admin/ad-campaigns", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: next, campaignId: campaign.id, ...(reason ? { reason } : {}), confirmPayment }),
+        body: JSON.stringify({ action, campaignId: campaign.id, confirmPayment, ...(reason ? { reason } : {}) }),
       });
       const body = await response.json() as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not update campaign.");
-      await load();
+      setMessage(action === "approve"
+        ? "Payment confirmed. The campaign is live."
+        : action === "pause" ? "Campaign paused."
+          : action === "resume" ? "Campaign resumed."
+            : action === "remove" ? "Campaign removed from customer placements."
+              : "Campaign rejected.");
+      try {
+        await load();
+      } catch {
+        setMessage((current) => `${current} The update succeeded, but the campaign list could not be refreshed.`);
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not update campaign.");
     } finally {
@@ -65,17 +81,68 @@ export function AdminAdCampaigns() {
     }
   }
 
-  const queue = campaigns.filter((campaign) => ["pending_review", "pending_payment"].includes(campaign.status));
+  async function saveNote(campaign: Campaign) {
+    setBusy(campaign.id);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/ad-campaigns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "save_note", campaignId: campaign.id, note: campaign.moderation_note ?? "" }),
+      });
+      const body = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not save moderation note.");
+      setMessage("Moderation note saved.");
+      try {
+        await load();
+      } catch {
+        setMessage("Moderation note saved, but the campaign list could not be refreshed.");
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save moderation note.");
+    } finally {
+      setBusy("");
+    }
+  }
 
-  return <section>
-    {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
-    {queue.length ? <div className="grid gap-4">{queue.map((campaign) => <article key={campaign.id} className="card p-5">
+  function campaignCard(campaign: Campaign) {
+    const awaiting = ["pending_review", "pending_payment"].includes(campaign.status);
+    return <article key={campaign.id} className="card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-black">{vendorName(campaign)}</h2><p className="text-sm text-[var(--text-2)]">{campaign.placement.replaceAll("_", " ")} · {campaign.duration_hours} hours · R{Number(campaign.price).toFixed(2)}</p><p className="text-xs text-[var(--text-2)]">{campaign.payment_method.replaceAll("_", " ")} · {campaign.payment_status}</p></div><span className="rounded-full bg-[var(--bg)] px-3 py-1 text-xs font-bold">{campaign.status.replaceAll("_", " ")}</span></div>
+      {campaign.starts_at && <p className="mt-2 text-xs text-[var(--text-2)]">Starts {new Date(campaign.starts_at).toLocaleString()}{campaign.expires_at ? ` · Ends ${new Date(campaign.expires_at).toLocaleString()}` : ""}</p>}
       <div className="mt-4 overflow-hidden rounded-2xl" style={{ background: campaign.accent_color, color: "#fff" }}>
         {campaign.image_url && <Image className="h-44 w-full object-cover" src={campaign.image_url} alt="" width={800} height={400} unoptimized />}
         <div className="p-4"><h3 className="text-xl font-black">{campaign.headline ?? "Store campaign"}</h3>{campaign.subtext && <p className="mt-1 text-sm">{campaign.subtext}</p>}<span className="mt-3 inline-block rounded-full bg-white px-3 py-2 text-xs font-bold text-black">{campaign.cta_label}</span></div>
       </div>
-      <div className="mt-4 flex gap-2"><button type="button" className="btn btn-primary" disabled={Boolean(busy)} onClick={() => void action(campaign, "approve")}>{busy === campaign.id ? "Saving…" : "Approve & Go Live"}</button><button type="button" className="btn btn-secondary" disabled={Boolean(busy)} onClick={() => void action(campaign, "reject")}>Reject</button></div>
-    </article>)}</div> : <p className="card p-5 text-[var(--text-2)]">No campaigns are waiting for review.</p>}
+      <label className="mt-4 grid gap-2 text-sm font-bold">Moderation note
+        <textarea className="min-h-20 w-full rounded-xl border border-[var(--line)] bg-white p-3 font-normal" maxLength={2000} value={campaign.moderation_note ?? ""} placeholder="Explain any changes required or moderation decision." onChange={(event) => {
+          setCampaigns((current) => current.map((item) => item.id === campaign.id ? { ...item, moderation_note: event.target.value } : item));
+        }} />
+      </label>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" className="btn btn-secondary" disabled={Boolean(busy)} onClick={() => void saveNote(campaign)}>{busy === campaign.id ? "Saving…" : "Save moderation note"}</button>
+        {awaiting && <button type="button" className="btn btn-primary" disabled={Boolean(busy)} onClick={() => void saveAction(campaign, "approve")}>{campaign.payment_method === "manual_eft_cash" ? "Confirm payment & go live" : "Approve & go live"}</button>}
+        {awaiting && <button type="button" className="btn btn-secondary" disabled={Boolean(busy)} onClick={() => void saveAction(campaign, "reject")}>Reject</button>}
+        {campaign.status === "active" && <button type="button" className="btn btn-secondary" disabled={Boolean(busy)} onClick={() => void saveAction(campaign, "pause")}>Pause</button>}
+        {campaign.status === "paused" && <>
+          <button type="button" className="btn btn-primary" disabled={Boolean(busy)} onClick={() => void saveAction(campaign, "resume")}>Resume</button>
+          <button type="button" className="btn btn-secondary" disabled={Boolean(busy)} onClick={() => void saveAction(campaign, "remove")}>Remove</button>
+        </>}
+        {campaign.status === "active" && <button type="button" className="btn btn-secondary" disabled={Boolean(busy)} onClick={() => void saveAction(campaign, "remove")}>Remove</button>}
+      </div>
+    </article>;
+  }
+
+  const awaiting = campaigns.filter((campaign) => ["pending_review", "pending_payment"].includes(campaign.status));
+  const live = campaigns.filter((campaign) => ["active", "paused"].includes(campaign.status));
+  const history = campaigns.filter((campaign) => !["pending_review", "pending_payment", "active", "paused"].includes(campaign.status));
+
+  return <section className="grid gap-6">
+    {error && <p role="alert" className="rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
+    {message && <p role="status" className="rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]">{message}</p>}
+    <div><h2 className="mb-3 text-lg font-black">Awaiting payment or review ({awaiting.length})</h2>{awaiting.length ? <div className="grid gap-4">{awaiting.map(campaignCard)}</div> : <p className="card p-5 text-[var(--text-2)]">No campaigns are waiting for payment confirmation.</p>}</div>
+    <div><h2 className="mb-3 text-lg font-black">Live campaigns ({live.length})</h2>{live.length ? <div className="grid gap-4">{live.map(campaignCard)}</div> : <p className="card p-5 text-[var(--text-2)]">No live campaigns.</p>}</div>
+    {history.length > 0 && <div><h2 className="mb-3 text-lg font-black">Campaign history ({history.length})</h2><div className="grid gap-4">{history.map(campaignCard)}</div></div>}
   </section>;
 }
