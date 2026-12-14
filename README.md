@@ -57,6 +57,8 @@ To deploy the customer WhatsApp login, link the Supabase CLI to the project, app
 
 Keep the `login_code` Authentication template approved if vendor sign-in or the optional legacy customer OTP flow is still enabled; customer code-link sign-in itself does not use it. The `vendor_new_order` template is still required for vendor order notifications. Unknown vendor numbers receive a signup code and are moved into vendor onboarding. See [docs/zernio-gaps.md](./docs/zernio-gaps.md) for live-provider checks that still require credentials.
 
+Parcel WhatsApp tracking requires the approved Utility template `customer_parcel_update` with five body variables in this order: contact name, parcel reference, status, status detail (including any PIN), and public tracking URL. Order arrival notifications use `customer_driver_outside` with two variables: customer name and order number. Enable WhatsApp updates when booking only after the sender confirms the recipient has agreed to receive them; existing WhatsApp opt-outs are always respected. If automatic recipient messages are not enabled, the sender can share the live tracking link and delivery PIN from the parcel tracking page.
+
 ## Maps
 
 The driver map uses OpenStreetMap raster tiles and displays customer drop-off locations only for orders claimed by the signed-in driver. Review the tile provider's usage policy and attribution requirements before launch.

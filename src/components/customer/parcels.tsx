@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { CustomerHeader } from "./customer-header";
 import { requireSavedCustomerSession } from "@/lib/customer-session";
 import { PARCEL_SERVICE_FEE_CENTS, PARCEL_SIZES, type ParcelSize, parcelQuote } from "@/lib/parcel-pricing";
+import { parcelStatusLabel } from "@/lib/parcel-notifications";
+import { e164ToWaDigits, normalizePhone } from "@/lib/phone";
 
 type Parcel = {
   id: string;
@@ -24,28 +26,26 @@ type Parcel = {
   service_fee_cents?: number;
   fare_cents: number;
   cash_collected_at?: string | null;
+  driver_arrived_at?: string | null;
   requested_at: string;
   assigned_at?: string | null;
   picked_up_at?: string | null;
   out_for_delivery_at?: string | null;
   delivered_at?: string | null;
+  tracking_url?: string;
 };
 
 const money = (cents: number) => new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(cents / 100);
-const statusNames: Record<string, string> = {
-  requested: "Finding a driver",
-  assigned: "Driver assigned",
-  picked_up: "Picked up",
-  out_for_delivery: "On the way",
-  delivered: "Delivered",
-  cancelled: "Cancelled",
+const whatsappDigits = (phone?: string | null) => {
+  const normalized = phone ? normalizePhone(phone) : null;
+  return normalized ? e164ToWaDigits(normalized) : null;
 };
 
-function ParcelSteps({ status }: { status: string }) {
+function ParcelSteps({ status, driverArrivedAt }: { status: string; driverArrivedAt?: string | null }) {
   const steps = ["requested", "assigned", "picked_up", "out_for_delivery", "delivered"];
   const current = steps.indexOf(status);
-  return <div className="cm-parcel-steps" aria-label={`Parcel progress: ${statusNames[status] ?? status}`}>
-    {steps.map((step, index) => <span key={step} className={index <= current ? "is-done" : ""} title={statusNames[step]} />)}
+  return <div className="cm-parcel-steps" aria-label={`Parcel progress: ${parcelStatusLabel(status, driverArrivedAt)}`}>
+    {steps.map((step, index) => <span key={step} className={index <= current ? "is-done" : ""} title={parcelStatusLabel(step)} />)}
   </div>;
 }
 
@@ -62,9 +62,17 @@ export function ParcelRequest() {
   const [description, setDescription] = useState("");
   const [payer, setPayer] = useState<"sender" | "recipient">("sender");
   const [confirmed, setConfirmed] = useState(false);
+  const [whatsappUpdatesEnabled, setWhatsappUpdatesEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [created, setCreated] = useState<{ id: string; pickupPin: string; dropoffPin: string } | null>(null);
+  const [created, setCreated] = useState<{ id: string; pickupPin: string; dropoffPin: string; trackingUrl: string; notificationWarning?: string } | null>(null);
+  const createdRecipientDigits = whatsappDigits(recipientPhone);
+  const createdShareText = created
+    ? `FreshMade parcel #${created.id.slice(0, 8).toUpperCase()} is finding a driver. Delivery PIN: ${created.dropoffPin}. Share it only after the parcel arrives. Track progress: ${created.trackingUrl}`
+    : "";
+  const createdShareUrl = created && createdRecipientDigits
+    ? `https://wa.me/${createdRecipientDigits}?text=${encodeURIComponent(createdShareText)}`
+    : null;
 
   useEffect(() => {
     try {
@@ -84,15 +92,20 @@ export function ParcelRequest() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           parcelSize: size, description, pickupAddress, pickupLandmark, senderName, senderPhone,
-          dropoffAddress, dropoffLandmark, recipientName, recipientPhone, payer,
+          dropoffAddress, dropoffLandmark, recipientName, recipientPhone, payer, whatsappUpdatesEnabled,
         }),
       });
-      const body = await response.json() as { parcel?: Parcel; pickupPin?: string; dropoffPin?: string; error?: string };
-      if (!response.ok || !body.parcel || !body.pickupPin || !body.dropoffPin) throw new Error(body.error ?? "Could not request a parcel delivery.");
-      setCreated({ id: body.parcel.id, pickupPin: body.pickupPin, dropoffPin: body.dropoffPin });
+      const body = await response.json() as { parcel?: Parcel; pickupPin?: string; dropoffPin?: string; trackingUrl?: string; notificationWarning?: string; error?: string };
+      if (!response.ok || !body.parcel || !body.pickupPin || !body.dropoffPin || !body.trackingUrl) throw new Error(body.error ?? "Could not request a parcel delivery.");
+      setCreated({ id: body.parcel.id, pickupPin: body.pickupPin, dropoffPin: body.dropoffPin, trackingUrl: body.trackingUrl, notificationWarning: body.notificationWarning });
       try {
         sessionStorage.setItem(`freshmade-parcel-pins:${body.parcel.id}`, JSON.stringify({ pickupPin: body.pickupPin, dropoffPin: body.dropoffPin }));
       } catch {
+        setBusy(false);
+        return;
+      }
+      if (body.notificationWarning) {
+        setError(body.notificationWarning);
         setBusy(false);
         return;
       }
@@ -114,6 +127,8 @@ export function ParcelRequest() {
         <h2>Driver requested</h2>
         <p>Save these handover PINs and share the delivery PIN with the recipient.</p>
         <div className="cm-parcel-pin-grid"><div><small>Pickup PIN</small><strong>{created.pickupPin}</strong></div><div><small>Delivery PIN · share with recipient</small><strong>{created.dropoffPin}</strong></div></div>
+        {created.notificationWarning && <p className="cm-parcel-error" role="status">{created.notificationWarning}</p>}
+        {createdShareUrl && <a className="cm-parcel-submit" href={createdShareUrl} target="_blank" rel="noopener noreferrer">Share delivery PIN and tracking on WhatsApp</a>}
         <Link className="cm-parcel-submit" href={`/parcels/${created.id}`}>Track parcel</Link>
       </section>}
       <form className="cm-parcel-form" onSubmit={(event) => void submit(event)}>
@@ -138,6 +153,7 @@ export function ParcelRequest() {
             <label className="cm-parcel-field">Receiver name<input required minLength={2} maxLength={100} autoComplete="name" value={recipientName} onChange={(event) => setRecipientName(event.target.value)} /></label>
             <label className="cm-parcel-field">Receiver number<input required type="tel" autoComplete="tel" value={recipientPhone} onChange={(event) => setRecipientPhone(event.target.value)} placeholder="e.g. 071 234 5678" /></label>
           </div>
+          <label className="cm-parcel-consent"><input type="checkbox" checked={whatsappUpdatesEnabled} onChange={(event) => setWhatsappUpdatesEnabled(event.target.checked)} /> Send WhatsApp status updates to both numbers. I confirm the recipient agreed to receive them.</label>
         </section>
         <section className="cm-parcel-form-section">
           <h2>Parcel</h2>
@@ -204,8 +220,8 @@ export function ParcelHistory() {
       <header className="cm-browse-heading"><p className="cm-orders-eyebrow">LOCAL COURIER</p><h1>My parcels</h1><p>Track deliveries you have requested.</p></header>
       {loading ? <p role="status">Loading deliveries…</p> : error ? <p role="alert">{error}</p> : parcels.length ? <div className="cm-parcel-history">
         {parcels.map((parcel) => <Link href={`/parcels/${parcel.id}`} key={parcel.id} className="cm-parcel-history-card">
-          <div className="cm-parcel-history-heading"><strong>{statusNames[parcel.status] ?? parcel.status}</strong><span>{money(parcel.fare_cents)}</span></div>
-          <ParcelSteps status={parcel.status} />
+          <div className="cm-parcel-history-heading"><strong>{parcelStatusLabel(parcel.status, parcel.driver_arrived_at)}</strong><span>{money(parcel.fare_cents)}</span></div>
+          <ParcelSteps status={parcel.status} driverArrivedAt={parcel.driver_arrived_at} />
           <p>{parcel.pickup_address} <span>→</span> {parcel.dropoff_address}</p>
           <small>{parcel.description} · {new Date(parcel.requested_at).toLocaleString("en-ZA")}</small>
         </Link>)}
@@ -239,6 +255,15 @@ export function ParcelTracking({ id }: { id: string }) {
       setPins(JSON.parse(sessionStorage.getItem(`freshmade-parcel-pins:${id}`) ?? "null") as { pickupPin: string; dropoffPin: string } | null);
     } catch { setPins(null); }
   }, [id]);
+  const recipientDigits = whatsappDigits(parcel?.recipient_phone_e164);
+  const shareText = parcel ? [
+    `FreshMade parcel #${parcel.id.slice(0, 8).toUpperCase()} is ${parcelStatusLabel(parcel.status, parcel.driver_arrived_at)}.`,
+    pins ? `Delivery PIN: ${pins.dropoffPin}. Share it only after the parcel arrives.` : "",
+    parcel.tracking_url ? `Track progress: ${parcel.tracking_url}` : "",
+  ].filter(Boolean).join("\n") : "";
+  const shareUrl = recipientDigits && parcel?.tracking_url
+    ? `https://wa.me/${recipientDigits}?text=${encodeURIComponent(shareText)}`
+    : null;
 
   return <div className="customer-app cm-home cm-parcel-page">
     <CustomerHeader />
@@ -246,19 +271,69 @@ export function ParcelTracking({ id }: { id: string }) {
       <header className="cm-browse-heading"><p className="cm-orders-eyebrow">LOCAL COURIER</p><h1>Parcel tracking</h1><p>Follow your local delivery from request to handover.</p></header>
       {error && <p role="alert">{error}</p>}
       {parcel && <article className="cm-parcel-tracking-card">
-        <div className="cm-parcel-history-heading"><strong>{statusNames[parcel.status] ?? parcel.status}</strong><span>{money(parcel.fare_cents)}</span></div>
-        <ParcelSteps status={parcel.status} />
+        <div className="cm-parcel-history-heading"><strong>{parcelStatusLabel(parcel.status, parcel.driver_arrived_at)}</strong><span>{money(parcel.fare_cents)}</span></div>
+        <ParcelSteps status={parcel.status} driverArrivedAt={parcel.driver_arrived_at} />
         <p className="cm-parcel-tracking-item">{parcel.description} · {parcel.parcel_size}</p>
         <div className="cm-parcel-route"><div><b>Pickup</b><p>{parcel.pickup_address}{parcel.pickup_landmark ? ` · ${parcel.pickup_landmark}` : ""}</p><small>{parcel.sender_name} · {parcel.sender_phone_e164}</small></div><span aria-hidden="true">↓</span><div><b>Drop-off</b><p>{parcel.dropoff_address}{parcel.dropoff_landmark ? ` · ${parcel.dropoff_landmark}` : ""}</p><small>{parcel.recipient_name} · {parcel.recipient_phone_e164}</small></div></div>
         <p className="cm-parcel-note">{parcel.cash_collected_at ? "Cash fare collected by the driver." : `Cash fare is due from the ${parcel.payer} to the driver.`}</p>
         <p className="cm-parcel-total">Parcel fare <strong>{money(parcel.parcel_price_cents ?? parcel.fare_cents)}</strong></p>
         <p className="cm-parcel-total">Service fee <strong>{money(parcel.service_fee_cents ?? PARCEL_SERVICE_FEE_CENTS)}</strong></p>
+        {shareUrl && <a className="cm-parcel-submit" href={shareUrl} target="_blank" rel="noopener noreferrer">Share update and PIN with recipient on WhatsApp</a>}
         {pins ? <div className="cm-parcel-pin-grid">
           {parcel.status === "requested" || parcel.status === "assigned" ? <div><small>Pickup handover PIN · give to sender</small><strong>{pins.pickupPin}</strong></div> : null}
           {parcel.status !== "delivered" && parcel.status !== "cancelled" ? <div><small>Delivery PIN · share with recipient</small><strong>{pins.dropoffPin}</strong></div> : null}
         </div> : parcel.status !== "delivered" && parcel.status !== "cancelled" ? <p className="cm-parcel-note">Handover PINs are shown once after booking on the device used to request the delivery. Keep the delivery PIN private and share it only with the recipient.</p> : null}
       </article>}
       <Link href="/parcels/history" className="cm-parcel-history-link">All parcel deliveries</Link>
+    </main>
+  </div>;
+}
+
+type PublicParcel = {
+  id: string;
+  status: string;
+  status_label: string;
+  parcel_size: "small" | "medium" | "large";
+  requested_at: string;
+  assigned_at: string | null;
+  picked_up_at: string | null;
+  out_for_delivery_at: string | null;
+  driver_arrived_at: string | null;
+  delivered_at: string | null;
+};
+
+export function PublicParcelTracking({ token }: { token: string }) {
+  const [parcel, setParcel] = useState<PublicParcel | null>(null);
+  const [error, setError] = useState("");
+  const reload = useCallback(async () => {
+    try {
+      const response = await fetch(`/api/parcels/track/${encodeURIComponent(token)}`, { cache: "no-store" });
+      const body = await response.json() as { parcel?: PublicParcel; error?: string };
+      if (!response.ok || !body.parcel) throw new Error(body.error ?? "Could not load this parcel.");
+      setParcel(body.parcel);
+      setError("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load this parcel.");
+    }
+  }, [token]);
+  useEffect(() => {
+    void reload();
+    const timer = window.setInterval(() => void reload(), 10000);
+    return () => window.clearInterval(timer);
+  }, [reload]);
+
+  return <div className="customer-app cm-home cm-parcel-page">
+    <CustomerHeader />
+    <main className="cm-page">
+      <header className="cm-browse-heading"><p className="cm-orders-eyebrow">LOCAL COURIER</p><h1>Parcel tracking</h1><p>Live delivery progress shared by the sender.</p></header>
+      {error && <p role="alert">{error}</p>}
+      {parcel && <article className="cm-parcel-tracking-card">
+        <div className="cm-parcel-history-heading"><strong>{parcel.status_label}</strong><span>#{parcel.id.slice(0, 8).toUpperCase()}</span></div>
+        <ParcelSteps status={parcel.status} driverArrivedAt={parcel.driver_arrived_at} />
+        <p className="cm-parcel-tracking-item">Local parcel · {parcel.parcel_size}</p>
+        <p className="cm-parcel-note">Last updated {new Date(parcel.delivered_at ?? parcel.driver_arrived_at ?? parcel.out_for_delivery_at ?? parcel.picked_up_at ?? parcel.assigned_at ?? parcel.requested_at).toLocaleString("en-ZA")}</p>
+        {parcel.status === "delivered" && parcel.delivered_at && <p className="cm-parcel-note">Delivered {new Date(parcel.delivered_at).toLocaleString("en-ZA")}.</p>}
+      </article>}
     </main>
   </div>;
 }

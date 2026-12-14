@@ -1,5 +1,5 @@
 import "server-only";
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import { HttpError } from "./errors";
 
 function bankKey() {
@@ -10,11 +10,32 @@ function bankKey() {
   return key;
 }
 
+function parcelPinKey() {
+  return Buffer.from(hkdfSync("sha256", bankKey(), "freshmade-v1", "parcel-dropoff-pin", 32));
+}
+
 export function encryptBankAccount(accountNumber: string) {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", bankKey(), iv);
   const ciphertext = Buffer.concat([cipher.update(accountNumber, "utf8"), cipher.final()]);
   return `v1:${iv.toString("base64")}:${cipher.getAuthTag().toString("base64")}:${ciphertext.toString("base64")}`;
+}
+
+export function encryptParcelDropoffPin(pin: string) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", parcelPinKey(), iv);
+  const ciphertext = Buffer.concat([cipher.update(pin, "utf8"), cipher.final()]);
+  return `v1:${iv.toString("base64")}:${cipher.getAuthTag().toString("base64")}:${ciphertext.toString("base64")}`;
+}
+
+export function decryptParcelDropoffPin(value: string) {
+  const [version, encodedIv, encodedTag, encodedData, ...extra] = value.split(":");
+  if (version !== "v1" || !encodedIv || !encodedTag || !encodedData || extra.length) throw new Error("Stored parcel PIN has an unsupported format.");
+  const decipher = createDecipheriv("aes-256-gcm", parcelPinKey(), Buffer.from(encodedIv, "base64"));
+  decipher.setAuthTag(Buffer.from(encodedTag, "base64"));
+  const pin = Buffer.concat([decipher.update(Buffer.from(encodedData, "base64")), decipher.final()]).toString("utf8");
+  if (!/^\d{6}$/.test(pin)) throw new Error("Stored parcel PIN is invalid.");
+  return pin;
 }
 
 export function decryptBankAccount(value: string) {

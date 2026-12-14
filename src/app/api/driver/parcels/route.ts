@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { notifyParcelEvent } from "@/lib/notify";
 
 const Claim = z.object({ parcelId: z.string().uuid() });
 
@@ -18,6 +19,7 @@ export async function POST(request: Request) {
     if (error?.message.includes("parcel_driver_required")) throw new HttpError(403, "Parcel deliveries are not available to demo drivers.");
     if (error) throw error;
     const parcel = data as { id: string; status: string; assigned_at: string };
+    await notifyParcelEvent(parcel.id, "assigned");
     return Response.json({ parcel: { id: parcel.id, status: parcel.status, assigned_at: parcel.assigned_at } });
   } catch (error) {
     return toResponse(error);

@@ -26,13 +26,13 @@ export async function GET() {
       .is("driver_id", null).eq("is_demo", isDemo).eq("is_livestock_order", false).eq("fulfilment", "delivery").in("status", ["preparing", "ready"]).order("ready_eta", { ascending: true }).limit(50);
     const [{ data: board, error }, { data: active, error: activeError }, { data: parcelBoard, error: parcelBoardError }, { data: parcelActive, error: parcelActiveError }] = await Promise.all([
       availableQuery,
-      admin.from("orders").select("id,number,status,fulfilment,is_livestock_order,total_cents,amount_received,delivery_fee_cents,driver_payout,distance_km,payment_option,payment_status,ready_eta,vendor_id,group_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
+      admin.from("orders").select("id,number,status,fulfilment,is_livestock_order,total_cents,amount_received,delivery_fee_cents,driver_payout,distance_km,payment_option,payment_status,ready_eta,driver_arrived_at,vendor_id,group_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
         .eq("driver_id", user.id).eq("is_demo", isDemo).in("status", ["preparing", "ready", "picked_up", "out_for_delivery"]).order("driver_claimed_at", { ascending: true }),
       isDemo || !driverProfile.is_cod_enabled || driverProfile.unremitted_cash_debt >= 500 ? Promise.resolve({ data: [], error: null }) : admin.from("parcel_deliveries")
-        .select("id,status,parcel_size,description,pickup_address,pickup_landmark,dropoff_address,dropoff_landmark,sender_name,sender_phone_e164,recipient_name,recipient_phone_e164,payer,parcel_price_cents,fare_cents,cash_collected_at,requested_at")
+        .select("id,status,parcel_size,description,pickup_address,pickup_landmark,dropoff_address,dropoff_landmark,sender_name,sender_phone_e164,recipient_name,recipient_phone_e164,payer,parcel_price_cents,fare_cents,cash_collected_at,driver_arrived_at,requested_at")
         .is("driver_id", null).eq("status", "requested").order("requested_at", { ascending: true }).limit(50),
       isDemo ? Promise.resolve({ data: [], error: null }) : admin.from("parcel_deliveries")
-        .select("id,status,parcel_size,description,pickup_address,pickup_landmark,dropoff_address,dropoff_landmark,sender_name,sender_phone_e164,recipient_name,recipient_phone_e164,payer,parcel_price_cents,fare_cents,cash_collected_at,requested_at")
+        .select("id,status,parcel_size,description,pickup_address,pickup_landmark,dropoff_address,dropoff_landmark,sender_name,sender_phone_e164,recipient_name,recipient_phone_e164,payer,parcel_price_cents,fare_cents,cash_collected_at,driver_arrived_at,requested_at")
         .eq("driver_id", user.id).in("status", ["assigned", "picked_up", "out_for_delivery"]).order("assigned_at", { ascending: true }),
     ]);
     if (error) throw error;
@@ -88,6 +88,7 @@ export async function GET() {
       created_at: parcel.requested_at,
       payer: parcel.payer,
       cashCollectedAt: parcel.cash_collected_at,
+      driver_arrived_at: assigned ? parcel.driver_arrived_at : null,
       vendors: { business_name: `Parcel · ${parcel.parcel_size}`, whatsapp_e164: null },
       order_items: [{ name_snapshot: parcel.description, quantity: 1, options_snapshot: null }],
       pickup: assigned ? {

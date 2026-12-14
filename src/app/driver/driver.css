@@ -212,6 +212,51 @@
   font-size: 15px;
 }
 
+.driver-delivery-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 18px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #f3f3ef;
+}
+
+.driver-delivery-tabs button {
+  display: flex;
+  min-width: 0;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mute);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.driver-delivery-tabs button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.driver-delivery-tabs span {
+  display: grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, .08);
+  font-size: 12px;
+}
+
+.driver-delivery-tabs button[aria-pressed="true"] span {
+  background: rgba(255, 255, 255, .18);
+}
+
 .driver-section {
   margin-top: 26px;
 }

@@ -6,6 +6,8 @@ import { outboxRetry } from "./notification-retry";
 import { oneRelation } from "./supabase/relations";
 import { getVapidConfig } from "./vapid";
 import { getZernioWhatsAppAccountId, zernioRequest } from "./wa/zernio-client";
+import { parcelNotificationContent, type ParcelNotificationEvent } from "./parcel-notifications";
+import { decryptParcelDropoffPin } from "./crypto";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -108,6 +110,15 @@ export async function notifyOrderEvent(orderId: string, event: string) {
   } else if (event === "out_for_delivery") {
     await enqueue(group.contact_phone_e164, event, { orderId, text: `Your driver is on the way with order #${order.number}.`, template: "customer_on_the_way", vars: [group.contact_name, `#${order.number}`] }, `wa:${orderId}:customer:${event}`);
     await enqueuePush(order.customer_id, event, { title: "Your driver is on the way", body: `Order #${order.number} is on its way.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
+  } else if (event === "driver_outside") {
+    const text = `Your driver is outside with order #${order.number}. Please meet them now.`;
+    await enqueue(group.contact_phone_e164, event, {
+      orderId,
+      text,
+      template: "customer_driver_outside",
+      vars: [group.contact_name, `#${order.number}`],
+    }, `wa:${orderId}:customer:${event}`);
+    await enqueuePush(order.customer_id, event, { title: "Your driver is outside", body: text, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
   } else if (["delivered", "collected", "declined", "cancelled", "expired", "no_show"].includes(event)) {
     const unsuccessful = ["declined", "cancelled", "expired"].includes(event);
     const text = unsuccessful
@@ -129,6 +140,72 @@ export async function notifyOrderEvent(orderId: string, event: string) {
   }
   await dispatchOutbox(10, { channel: "whatsapp", orderId });
   await dispatchOutbox(50, { channel: "push" });
+}
+
+export async function notifyParcelEvent(
+  parcelId: string,
+  event: ParcelNotificationEvent,
+  pins: { pickupPin?: string; dropoffPin?: string } = {},
+) {
+  const { data: parcel, error } = await supabaseAdmin().from("parcel_deliveries")
+    .select("id,customer_id,status,payer,sender_name,sender_phone_e164,recipient_name,recipient_phone_e164,whatsapp_updates_enabled,tracking_token,dropoff_pin_encrypted")
+    .eq("id", parcelId).single();
+  if (error || !parcel) throw error ?? new Error("Parcel notification target was not found.");
+
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required to send parcel tracking links.");
+  const trackingUrl = new URL(`/parcels/track/${parcel.tracking_token}`, appUrl).toString();
+  const eventPins = { ...pins };
+  if (!eventPins.dropoffPin && ["out_for_delivery", "driver_outside"].includes(event) && parcel.dropoff_pin_encrypted) {
+    eventPins.dropoffPin = decryptParcelDropoffPin(parcel.dropoff_pin_encrypted);
+  }
+  const recipients = [
+    { party: "sender" as const, name: parcel.sender_name, phone: parcel.sender_phone_e164 },
+    { party: "recipient" as const, name: parcel.recipient_name, phone: parcel.recipient_phone_e164 },
+  ];
+  const queuedPhones = new Set<string>();
+  const senderUpdate = parcelNotificationContent({
+    event,
+    party: "sender",
+    name: parcel.sender_name,
+    parcelId,
+    trackingUrl,
+    ...eventPins,
+    payer: parcel.payer,
+  });
+
+  if (parcel.whatsapp_updates_enabled) {
+    for (const recipient of recipients) {
+      if (queuedPhones.has(recipient.phone)) continue;
+      queuedPhones.add(recipient.phone);
+      const content = parcelNotificationContent({
+        event,
+        party: recipient.party,
+        name: recipient.name,
+        parcelId,
+        trackingUrl,
+        ...eventPins,
+        payer: parcel.payer,
+      });
+      await enqueue(recipient.phone, event, { parcelId, ...content }, `wa:parcel:${parcelId}:${recipient.party}:${event}`);
+    }
+  }
+
+  const pushTitle = event === "driver_outside"
+    ? "The parcel driver is outside"
+    : event === "delivered"
+      ? "Parcel delivered"
+      : event === "out_for_delivery"
+        ? "Parcel on the way"
+        : "Parcel update";
+  await enqueuePush(parcel.customer_id, event, {
+    parcelId,
+    title: pushTitle,
+    body: senderUpdate.text,
+    url: `/parcels/${parcelId}`,
+  }, `push:parcel:${parcelId}:${event}`);
+  await dispatchOutbox(10, { channel: "whatsapp", parcelId });
+  await dispatchOutbox(10, { channel: "push", parcelId });
 }
 
 export async function processNewVendorOrder(orderId: string, alreadyAccepted = false) {
@@ -207,13 +284,14 @@ export async function recoverVendorOrderNotifications() {
   return recovered?.length ?? 0;
 }
 
-export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "whatsapp"; vendorOrdersOnly?: boolean; orderId?: string } = {}) {
+export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "whatsapp"; vendorOrdersOnly?: boolean; orderId?: string; parcelId?: string } = {}) {
   const admin = supabaseAdmin();
   let query = admin.from("notification_outbox").select("*").eq("status", "pending")
     .lte("next_attempt_at", new Date().toISOString()).order("created_at");
   if (options.channel) query = query.eq("channel", options.channel);
   if (options.vendorOrdersOnly) query = query.contains("payload", { kind: "vendor_new_order" });
   if (options.orderId) query = query.contains("payload", { orderId: options.orderId });
+  if (options.parcelId) query = query.contains("payload", { parcelId: options.parcelId });
   const { data: messages, error } = await query.limit(limit);
   if (error) throw error;
   for (const message of messages ?? []) {

@@ -25,6 +25,7 @@ type Order = {
   delivery_fee_cents: number;
   driver_payout?: number | null;
   distance_km?: number | null;
+  driver_arrived_at?: string | null;
   ready_eta: string | null;
   pickupPin?: string | null;
   demoDeliveryPin?: string | null;
@@ -61,6 +62,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   const [claiming, setClaiming] = useState<Set<string>>(() => new Set());
   const [isDemo, setIsDemo] = useState(false);
   const [locationError, setLocationError] = useState("");
+  const [deliveryType, setDeliveryType] = useState<"orders" | "parcels">("orders");
   const { locate, cancel: cancelLocation } = useAccurateLocation();
   const locationRequestInFlight = useRef(false);
 
@@ -80,7 +82,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
       setError(reason instanceof Error ? reason.message : "Could not load the board.");
     }
   }, [setActiveCount]);
-  useRealtimeRefresh({ channelName: "driver-orders", table: "orders", onChange: reload, pollIntervalMs: 5000 });
+  useRealtimeRefresh({ channelName: "driver-deliveries", table: ["orders", "parcel_deliveries"], onChange: reload, pollIntervalMs: 5000 });
 
   useEffect(() => {
     void reload();
@@ -148,10 +150,20 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   }
 
   const activeView = view === "active";
+  const orderActive = active.filter((order) => !order.isParcel);
+  const parcelActive = active.filter((order) => order.isParcel);
+  const orderBoard = board.filter((order) => !order.isParcel);
+  const parcelBoard = board.filter((order) => order.isParcel);
+  const selectedActive = deliveryType === "orders" ? orderActive : parcelActive;
+  const selectedBoard = deliveryType === "orders" ? orderBoard : parcelBoard;
   return <main className="driver-main">
     <div className="driver-page">
       <h1 className="driver-h1">{activeView ? "Active deliveries" : "Delivery board"}</h1>
-      <p className="driver-sub">{activeView ? "Your claimed orders and the next step for each." : "Claim multiple deliveries if you can manage them; all claimed orders stay listed here."}</p>
+      <p className="driver-sub">{activeView ? `Your active ${deliveryType} and their next steps.` : `Browse and claim available ${deliveryType}.`}</p>
+      <div className="driver-delivery-tabs" role="group" aria-label="Delivery type">
+        <button type="button" aria-pressed={deliveryType === "orders"} onClick={() => setDeliveryType("orders")}>Orders <span>{activeView ? orderActive.length : orderBoard.length}</span></button>
+        <button type="button" aria-pressed={deliveryType === "parcels"} onClick={() => setDeliveryType("parcels")}>Parcels <span>{activeView ? parcelActive.length : parcelBoard.length}</span></button>
+      </div>
       {isDemo && <p className="driver-notice">Demo driver: all deliveries, history, and earnings are fictional. Demo jobs are isolated from real driver offers. GPS sharing, customer notifications, and real payouts are disabled.</p>}
       {!activeView && profile && !profile.is_on_duty && !profile.is_demo && <p className="driver-notice">Available orders stay visible while you are off duty. Turn on duty to share your live location.</p>}
       {profile?.is_livestock_courier && <p className="driver-notice">Dedicated Live Stock van: take each live bird delivery directly from its supplier to the customer. Do not accept another delivery until it is complete.</p>}
@@ -159,21 +171,21 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
       {error && <p role="alert" className="driver-notice driver-notice-error">{error}</p>}
 
       {activeView ? <section className="driver-section">
-        <div className="driver-section-heading"><h2>Your deliveries</h2><span>{active.length} active</span></div>
-        {active.length ? active.map((order) => <DriverOrder key={order.id} order={order} reload={reload} />) : <div className="driver-card driver-empty">
+        <div className="driver-section-heading"><h2>Active {deliveryType}</h2><span>{selectedActive.length} active</span></div>
+        {selectedActive.length ? selectedActive.map((order) => <DriverOrder key={order.id} order={order} reload={reload} />) : <div className="driver-card driver-empty">
           <span className="driver-empty-icon" aria-hidden="true"><BikeIcon /></span>
-          <h3>No active deliveries</h3>
-          <p>Claim an available delivery from your board to see it here.</p>
+          <h3>No active {deliveryType}</h3>
+          <p>Claim an available {deliveryType === "orders" ? "order" : "parcel"} from your board to see it here.</p>
           <Link className="driver-button driver-button-small driver-button-green" href="/driver">View delivery board</Link>
         </div>}
       </section> : <>
-        {active.length > 0 && <section className="driver-section">
-          <div className="driver-section-heading"><h2>Your deliveries</h2><span>{active.length} active</span></div>
-          {active.map((order) => <DriverOrder key={order.id} order={order} reload={reload} />)}
+        {selectedActive.length > 0 && <section className="driver-section">
+          <div className="driver-section-heading"><h2>Active {deliveryType}</h2><span>{selectedActive.length} active</span></div>
+          {selectedActive.map((order) => <DriverOrder key={order.id} order={order} reload={reload} />)}
         </section>}
         <section className="driver-section">
-          <div className="driver-section-heading"><h2>Available orders</h2><span>{board.length} nearby</span></div>
-          {board.length ? board.map((order) => <article key={order.id} className="driver-card driver-job">
+          <div className="driver-section-heading"><h2>Available {deliveryType}</h2><span>{selectedBoard.length} nearby</span></div>
+          {selectedBoard.length ? selectedBoard.map((order) => <article key={order.id} className="driver-card driver-job">
             <div className="driver-job-head">
               <div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>{order.isParcel ? "Parcel delivery" : `Order #${order.number}`} · {order.status === "ready" ? "Ready for pickup" : "Preparing"}{order.is_livestock_order ? " · Direct Live Stock delivery" : ""}</small></div>
               <span className={`driver-chip ${order.status === "ready" ? "driver-chip-green" : "driver-chip-yellow"}`}>{order.status === "ready" ? "Ready" : "Preparing"}</span>
@@ -187,8 +199,8 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
             <button type="button" className="driver-button" aria-busy={claiming.has(order.id)} disabled={claiming.has(order.id)} onClick={() => void claim(order.id)}>{claiming.has(order.id) ? "Claiming…" : "Claim delivery"}</button>
           </article>) : <div className="driver-card driver-empty">
             <span className="driver-empty-icon" aria-hidden="true"><BikeIcon /></span>
-            <h3>All caught up</h3>
-            <p>No unassigned deliveries right now. Check back soon.</p>
+            <h3>No available {deliveryType}</h3>
+            <p>There are no unassigned {deliveryType} right now. Check back soon.</p>
           </div>}
         </section>
       </>}
@@ -256,7 +268,7 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
       const response = await fetch(order.isParcel ? `/api/driver/parcels/${order.parcelId}` : `/api/driver/orders/${order.id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, pin: handoverPin ?? pin }),
+        body: JSON.stringify({ action, ...(handoverPin ? { pin: handoverPin } : {}) }),
       });
       const body = await response.json() as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not update delivery.");
@@ -330,9 +342,10 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
   }
 
   return <article className="driver-card driver-job driver-job-active">
-    <div className="driver-job-head"><div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>{order.isParcel ? "Parcel delivery" : `Order #${order.number}`}</small></div><span className="driver-chip driver-chip-green">{order.status.replaceAll("_", " ")}</span></div>
+    <div className="driver-job-head"><div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>{order.isParcel ? "Parcel delivery" : `Order #${order.number}`}</small></div><span className="driver-chip driver-chip-green">{order.driver_arrived_at && order.status === "out_for_delivery" ? "Driver outside" : order.status.replaceAll("_", " ")}</span></div>
     <div className="driver-facts"><span className="driver-chip">{deliveryEarning(order)}</span></div>
     {order.isParcel && <div className="driver-notice">{order.cashCollectedAt ? "Cash fare collected." : `Collect the fare in cash from the ${order.payer}.`}</div>}
+    {order.driver_arrived_at && order.status === "out_for_delivery" && <div className="driver-notice">You marked yourself outside. The customer and sender have been notified.</div>}
     {["cash_delivery", "card_delivery"].includes(order.payment_option) && <div className="driver-notice">
       <strong>Payment at delivery:</strong> {order.payment_status === "paid" ? "Confirmed paid" : `${money(paymentDue(order))} still to collect`}
     </div>}
@@ -381,6 +394,7 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
     {order.isParcel && order.status === "ready" && order.payer === "sender" && !order.cashCollectedAt && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("collect_cash")}>{busy ? "Recording…" : "Confirm cash fare collected"}</button>}
     {order.status === "ready" && (!order.isParcel || order.payer !== "sender" || Boolean(order.cashCollectedAt)) && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => order.isParcel ? setKeypadOpen(true) : void act("picked_up")}>{busy ? "Updating…" : order.isParcel ? "Confirm pickup with PIN" : "Picked up"}</button>}
     {order.status === "picked_up" && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("on_the_way")}>{busy ? "Updating…" : "On my way"}</button>}
+    {order.status === "out_for_delivery" && !order.driver_arrived_at && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("driver_outside")}>{busy ? "Updating…" : "I'm outside"}</button>}
     {order.isParcel && order.status === "out_for_delivery" && order.payer === "recipient" && !order.cashCollectedAt && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("collect_cash")}>{busy ? "Recording…" : "Confirm cash fare collected"}</button>}
     {order.status === "out_for_delivery" && ["cash_delivery", "card_delivery"].includes(order.payment_option) && order.payment_status !== "paid" && <div className="driver-actions">
       {order.payment_option === "cash_delivery"

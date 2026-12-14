@@ -36,6 +36,7 @@ type Order = {
   contact_name: string;
   created_at: string;
   ready_eta: string | null;
+  driver_arrived_at: string | null;
   cancel_reason: string | null;
   vendor_id: string;
   vendors?: { business_name: string; slug: string } | null;
@@ -178,7 +179,8 @@ export function OrderDetail({ id }: { id: string }) {
   const featuredItem = order.order_items.find((item) => item.image_url) ?? order.order_items[0];
   const steps = customerOrderSteps(order.fulfilment);
   const step = customerOrderStep(order);
-  const statusTitle = customerOrderStatusLabel(order);
+  const driverOutside = order.status === "out_for_delivery" && Boolean(order.driver_arrived_at);
+  const statusTitle = driverOutside ? "Your driver is outside" : customerOrderStatusLabel(order);
   const active = ["pending_payment", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"].includes(order.status);
   const done = order.status === "delivered" || order.status === "collected";
   const collection = order.fulfilment === "collection";
@@ -186,12 +188,13 @@ export function OrderDetail({ id }: { id: string }) {
   const showTracking = !["cancelled", "declined", "expired", "refunded", "no_show"].includes(order.status);
   const trackingMessages = collection
     ? ["Your order was received.", "The shop is preparing your food.", "Your order is ready to collect.", "Your order was collected."]
-    : ["Your order was received.", "The shop is preparing your food.", "Your order is ready for driver pickup.", "Your driver has picked up your order.", "Your driver is heading to you.", "Your order has been delivered."];
+    : ["Your order was received.", "The shop is preparing your food.", "Your order is ready for driver pickup.", "Your driver has picked up your order.", driverOutside ? "Your driver has arrived outside. Please meet them now." : "Your driver is heading to you.", "Your order has been delivered."];
   const eventStatuses = collection
     ? [[], ["awaiting_vendor", "preparing"], ["ready"], ["collected"]]
     : [[], ["awaiting_vendor", "preparing"], ["ready"], ["picked_up"], ["out_for_delivery"], ["delivered"]];
   const stepTime = (index: number) => {
     if (index === 0) return formatOrderTime(order.created_at);
+    if (index === 4 && driverOutside && order.driver_arrived_at) return formatOrderTime(order.driver_arrived_at);
     const event = data.statusEvents.find((item) => eventStatuses[index]?.includes(item.to_status));
     return event ? formatOrderTime(event.created_at) : "–";
   };
