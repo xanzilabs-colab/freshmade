@@ -905,6 +905,7 @@ textarea.cm-input{min-height:76px}
 @media(prefers-reduced-motion:reduce){.cm-store-icon-button[aria-pressed="true"] svg{animation:none}}
 .cm-settings-page{max-width:560px}
 .cm-settings-form,.cm-address-form{display:grid;gap:14px}.cm-settings-form .cm-form-field{margin-top:0}.cm-settings-form .cm-input{min-height:50px}
+.cm-settings-form .customer-sign-in-code{font-size:30px;font-weight:700;letter-spacing:.35em}
 .cm-settings-field-value{margin:4px 0 0;color:var(--fm-mute);font-size:14px}
 .cm-settings-warning{margin:0;padding:12px;border-radius:12px;background:var(--fm-warn-bg);color:var(--fm-warn-ink);font-size:13px}
 .cm-settings-note{margin:12px 0 0;color:var(--fm-mute);font-size:13px;line-height:1.5}

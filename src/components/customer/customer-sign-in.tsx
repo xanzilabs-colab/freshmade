@@ -227,7 +227,7 @@ export function CustomerSignIn() {
         </div> : whatsappAuthEnabled ? <form className="cm-settings-form" onSubmit={(event) => void submit(event)}>
           <label className="cm-form-field">WhatsApp number<input className="cm-input" required disabled={busy || sent} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
           {sent && <>
-            <label className="cm-form-field">6-digit code<input className="cm-input text-center text-xl tracking-[.3em]" required disabled={busy} autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>
+            <label className="cm-form-field">6-digit code<input className="cm-input customer-sign-in-code" required disabled={busy} autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>
             {message && <p className="cm-settings-note" role="status">{message}</p>}
           </>}
           <button aria-busy={busyAction === "whatsapp"} disabled={busy} className="cm-button">{busyAction === "whatsapp" ? "Please wait…" : sent ? "Verify and continue" : linkWhatsApp ? "Send WhatsApp code" : "Continue with WhatsApp"}</button>
