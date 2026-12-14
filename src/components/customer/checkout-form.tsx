@@ -62,7 +62,7 @@ function CheckoutMap({ location, editable, onEdit, onCenterChange }: {
     </Map>
     <span className="cm-co-map-location-status">Pin set on map</span>
     <span className="cm-co-map-pin" aria-hidden>
-      <svg viewBox="0 0 44 56"><ellipse cx="22" cy="53" rx="8" ry="2.5" fill="rgba(0,0,0,.18)" /><path d="M22 1C10.4 1 1 10.1 1 21.7c0 14.6 17.2 28.6 19.8 30.8a1.7 1.7 0 0 0 2.4 0C25.8 50.3 43 36.3 43 21.7 43 10.1 33.6 1 22 1z" fill="#4a7324" /><circle cx="22" cy="21.5" r="12.5" fill="#e2edc5" /><circle cx="22" cy="21.5" r="5" fill="#4a7324" /></svg>
+      <svg viewBox="0 0 44 56"><ellipse cx="22" cy="53" rx="8" ry="2.5" fill="rgba(0,0,0,.18)" /><path d="M22 1C10.4 1 1 10.1 1 21.7c0 14.6 17.2 28.6 19.8 30.8a1.7 1.7 0 0 0 2.4 0C25.8 50.3 43 36.3 43 21.7 43 10.1 33.6 1 22 1z" fill="#037f7b" /><circle cx="22" cy="21.5" r="12.5" fill="#dcf6f4" /><circle cx="22" cy="21.5" r="5" fill="#037f7b" /></svg>
     </span>
     {editable && <button type="button" className="cm-co-map-edit" aria-label="Change delivery pin" onClick={onEdit}>{Icon.edit}</button>}
   </div>;

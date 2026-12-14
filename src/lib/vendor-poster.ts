@@ -61,28 +61,28 @@ export async function renderVendorPoster(slug: string, format: "portrait" | "lan
   const qrSvg = qr.replace("<svg ", `<svg x="${qrX}" y="${qrY}" `);
   return {
     svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-      <rect width="100%" height="100%" fill="#fbfaf5"/>
-      <rect x="28" y="28" width="${width - 56}" height="${isLandscape ? 150 : 290}" rx="38" fill="#14532d"/>
-      <circle cx="${width - 86}" cy="62" r="${isLandscape ? 92 : 176}" fill="#86efac" opacity=".12"/>
-      <circle cx="${isLandscape ? 980 : 970}" cy="${isLandscape ? 96 : 230}" r="48" fill="#f59e0b" opacity=".18"/>
-      <rect x="66" y="54" width="58" height="58" rx="17" fill="#f59e0b"/>
-      <path d="M15.5 19.5C15.2 11.6 19.1 5.7 27.5 4c-.6 8.2-3.8 14.6-12 15.5Z" transform="translate(78 61) scale(1.55)" fill="#14532d"/>
+      <rect width="100%" height="100%" fill="#FFF4DC"/>
+      <rect x="28" y="28" width="${width - 56}" height="${isLandscape ? 150 : 290}" rx="38" fill="#037f7b"/>
+      <circle cx="${width - 86}" cy="62" r="${isLandscape ? 92 : 176}" fill="#b2ece8" opacity=".3"/>
+      <circle cx="${isLandscape ? 980 : 970}" cy="${isLandscape ? 96 : 230}" r="48" fill="#FFC149" opacity=".28"/>
+      <rect x="66" y="54" width="58" height="58" rx="17" fill="#FFC149"/>
+      <path d="M15.5 19.5C15.2 11.6 19.1 5.7 27.5 4c-.6 8.2-3.8 14.6-12 15.5Z" transform="translate(78 61) scale(1.55)" fill="#037f7b"/>
       <path d="M15.2 19.5c.6-6-1.6-10.5-6.9-13.5.1 6.1 1.8 11.5 6.9 13.5Z" transform="translate(78 61) scale(1.55)" fill="#fff"/>
       <path d="M15.3 20.8c.1-7.3 2.4-12.6 6.8-17.4" transform="translate(78 61) scale(1.55)" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="1.2"/>
       <text x="142" y="91" fill="#ffffff" font-family="system-ui, sans-serif" font-size="${isLandscape ? 34 : 38}" font-weight="800">Fetcha</text>
-      <text x="144" y="119" fill="#d8e8c1" font-family="system-ui, sans-serif" font-size="14" font-weight="700" letter-spacing="2">LOCAL FOOD, MADE CLOSE</text>
-      <text x="${textX}" y="${textY - 40}" fill="#4a7324" font-family="system-ui, sans-serif" font-size="17" font-weight="800" letter-spacing="2">YOUR NEIGHBOURHOOD FAVOURITE</text>
-      <text x="${textX}" y="${textY}" fill="#17210f" font-family="system-ui, sans-serif" font-size="${titleSize}" font-weight="800">${titleText}</text>
-      <text x="${textX}" y="${detailsY}" fill="#5c6554" font-family="system-ui, sans-serif" font-size="${isLandscape ? 21 : 24}" font-weight="600">Good food, made with care and found close to home.</text>
-      <rect x="${textX}" y="${chipY}" width="${chipWidth}" height="44" rx="22" fill="#e4eecb"/>
-      <text x="${textX + chipWidth / 2}" y="${chipY + 29}" text-anchor="middle" fill="#31551d" font-family="system-ui, sans-serif" font-size="17" font-weight="800">${categoryName}</text>
-      <rect x="${textX + chipWidth + 12}" y="${chipY}" width="150" height="44" rx="22" fill="#fff0d1"/>
-      <text x="${textX + chipWidth + 87}" y="${chipY + 29}" text-anchor="middle" fill="#754500" font-family="system-ui, sans-serif" font-size="16" font-weight="800">MADE LOCAL</text>
+      <text x="144" y="119" fill="#b2ece8" font-family="system-ui, sans-serif" font-size="14" font-weight="700" letter-spacing="2">LOCAL FOOD, MADE CLOSE</text>
+      <text x="${textX}" y="${textY - 40}" fill="#037f7b" font-family="system-ui, sans-serif" font-size="17" font-weight="800" letter-spacing="2">YOUR NEIGHBOURHOOD FAVOURITE</text>
+      <text x="${textX}" y="${textY}" fill="#0d2423" font-family="system-ui, sans-serif" font-size="${titleSize}" font-weight="800">${titleText}</text>
+      <text x="${textX}" y="${detailsY}" fill="#536968" font-family="system-ui, sans-serif" font-size="${isLandscape ? 21 : 24}" font-weight="600">Good food, made with care and found close to home.</text>
+      <rect x="${textX}" y="${chipY}" width="${chipWidth}" height="44" rx="22" fill="#dcf6f4"/>
+      <text x="${textX + chipWidth / 2}" y="${chipY + 29}" text-anchor="middle" fill="#037f7b" font-family="system-ui, sans-serif" font-size="17" font-weight="800">${categoryName}</text>
+      <rect x="${textX + chipWidth + 12}" y="${chipY}" width="150" height="44" rx="22" fill="#fff3d1"/>
+      <text x="${textX + chipWidth + 87}" y="${chipY + 29}" text-anchor="middle" fill="#4a3200" font-family="system-ui, sans-serif" font-size="16" font-weight="800">MADE LOCAL</text>
       <rect x="${qrX - 28}" y="${qrY - 28}" width="${qrBox + 56}" height="${isLandscape ? 380 : 446}" rx="30" fill="#ffffff" stroke="#e9e6da" stroke-width="2"/>
       ${qrSvg}
-      <text x="${qrX + qrBox / 2}" y="${qrY + qrBox + (isLandscape ? 36 : 42)}" text-anchor="middle" fill="#17210f" font-family="system-ui, sans-serif" font-size="${isLandscape ? 20 : 23}" font-weight="800">SCAN TO OPEN THE MENU</text>
-      <text x="${qrX + qrBox / 2}" y="${qrY + qrBox + (isLandscape ? 65 : 76)}" text-anchor="middle" fill="#5c6554" font-family="system-ui, sans-serif" font-size="${isLandscape ? 14 : 16}">Order on Fetcha</text>
-      <text x="${isLandscape ? 72 : width / 2}" y="${isLandscape ? 594 : 1320}" text-anchor="${isLandscape ? "start" : "middle"}" fill="#5c6554" font-family="system-ui, sans-serif" font-size="16" font-weight="600">${escape(base.replace(/^https?:\/\//, ""))} · ${categoryName} · Fetcha</text>
+      <text x="${qrX + qrBox / 2}" y="${qrY + qrBox + (isLandscape ? 36 : 42)}" text-anchor="middle" fill="#0d2423" font-family="system-ui, sans-serif" font-size="${isLandscape ? 20 : 23}" font-weight="800">SCAN TO OPEN THE MENU</text>
+      <text x="${qrX + qrBox / 2}" y="${qrY + qrBox + (isLandscape ? 65 : 76)}" text-anchor="middle" fill="#536968" font-family="system-ui, sans-serif" font-size="${isLandscape ? 14 : 16}">Order on Fetcha</text>
+      <text x="${isLandscape ? 72 : width / 2}" y="${isLandscape ? 594 : 1320}" text-anchor="${isLandscape ? "start" : "middle"}" fill="#536968" font-family="system-ui, sans-serif" font-size="16" font-weight="600">${escape(base.replace(/^https?:\/\//, ""))} · ${categoryName} · Fetcha</text>
     </svg>`,
     qrSvg: qr,
     businessName,

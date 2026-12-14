@@ -46,17 +46,17 @@ export function VendorShare({ slug, businessName }: { slug: string; businessName
         <span className="vendor-share-eyebrow">YOUR NEIGHBOURHOOD FAVOURITE</span>
         <h2>{businessName}</h2>
         <p>Good food, made with care and found close to home.</p>
-        <div className="vendor-share-tags"><span>LOCAL SHOP</span><span>ON FRESHMADE</span></div>
+        <div className="vendor-share-tags"><span>LOCAL SHOP</span><span>ON FETCHA</span></div>
       </div>
       <div className="vendor-share-illustration" aria-hidden>
         <svg viewBox="0 0 180 140">
-          <circle cx="92" cy="73" r="61" fill="#d2e4aa" />
-          <ellipse cx="92" cy="81" rx="47" ry="34" fill="#fff" />
-          <ellipse cx="92" cy="81" rx="34" ry="23" fill="#f3a712" />
-          <path d="M67 82c10-18 25-18 35-2 8-11 17-11 25-2-2 16-14 26-35 26-12 0-21-7-25-22Z" fill="#71a43f" />
-          <circle cx="81" cy="76" r="5" fill="#c8532b" />
-          <circle cx="105" cy="89" r="4" fill="#c8532b" />
-          <path d="M65 36c12 7 19 17 20 29M122 37c-9 8-14 18-13 29" fill="none" stroke="#4a7324" strokeWidth="5" strokeLinecap="round" />
+          <circle cx="92" cy="73" r="61" fill="#dcf6f4" />
+          <ellipse cx="92" cy="81" rx="47" ry="34" fill="#FFF4DC" />
+          <ellipse cx="92" cy="81" rx="34" ry="23" fill="#FFC149" />
+          <path d="M67 82c10-18 25-18 35-2 8-11 17-11 25-2-2 16-14 26-35 26-12 0-21-7-25-22Z" fill="#04BDB7" />
+          <circle cx="81" cy="76" r="5" fill="#037f7b" />
+          <circle cx="105" cy="89" r="4" fill="#037f7b" />
+          <path d="M65 36c12 7 19 17 20 29M122 37c-9 8-14 18-13 29" fill="none" stroke="#037f7b" strokeWidth="5" strokeLinecap="round" />
         </svg>
       </div>
       <div className="vendor-share-qr-card">

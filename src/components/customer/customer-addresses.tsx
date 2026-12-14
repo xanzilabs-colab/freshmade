@@ -317,7 +317,7 @@ export function CustomerAddresses() {
       .cm-saved-addresses .cm-page-heading p:last-child{color:#777;max-width:520px}
       .cm-saved-addresses .cm-address-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:26px 0 12px}
       .cm-saved-addresses .cm-address-toolbar h2{font-size:18px;margin:0;font-weight:750}
-      .cm-saved-addresses .cm-address-add{border:0;border-radius:12px;padding:12px 17px;background:#171717;color:#fff;font-weight:700;cursor:pointer}
+      .cm-saved-addresses .cm-address-add{border:0;border-radius:12px;padding:12px 17px;background:var(--fm-teal-hover);color:#fff;font-weight:700;cursor:pointer}
       .cm-saved-addresses .cm-address-card{border:1px solid #e9e9e5;border-radius:16px;padding:18px;margin:0 0 12px;background:#fff;box-shadow:0 3px 14px rgba(20,20,20,.035)}
       .cm-saved-addresses .cm-address-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
       .cm-saved-addresses .cm-address-card-heading h3{font-size:16px;font-weight:750;margin:0 0 5px}
@@ -325,7 +325,7 @@ export function CustomerAddresses() {
       .cm-saved-addresses .cm-address-note{color:#888;font-size:13px;margin:7px 0 0}
       .cm-saved-addresses .cm-address-card-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}
       .cm-saved-addresses .cm-address-card-actions .cm-button{min-height:40px}
-      .cm-saved-addresses .cm-status-tag{display:inline-flex;background:#edf4e5;color:#4a7324;border-radius:6px;padding:4px 7px;font-size:11px;font-weight:750}
+      .cm-saved-addresses .cm-status-tag{display:inline-flex;background:var(--fm-teal-bg);color:var(--fm-teal-dark);border-radius:6px;padding:4px 7px;font-size:11px;font-weight:750}
       .cm-saved-addresses .cm-address-modal{position:fixed;inset:0;z-index:1000;background:rgba(18,20,16,.42);display:flex;align-items:flex-end;justify-content:center;padding-top:24px}
       .cm-saved-addresses .cm-address-modal-panel{background:#fff;width:min(100%,620px);max-height:92dvh;overflow:auto;border-radius:22px 22px 0 0;padding:22px 22px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.12)}
       .cm-saved-addresses .cm-modal-grab{height:4px;width:38px;border-radius:9px;background:#d8d8d4;margin:-8px auto 18px}
