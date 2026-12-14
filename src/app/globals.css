@@ -3122,17 +3122,17 @@ body:has(.cm-parcel-send-page) .cm-parcel-submit-bar{bottom:calc(68px + env(safe
 }
 
 /* =====================================================================
-   PARCEL PAGES: exact match of freshamade-parcel-redesign.html
-   PASTE AT THE VERY BOTTOM of globals.css (must come last).
-   Uses its own .fp-* classes, so it never fights the old .cm-parcel-* rules.
-   Header (yellow), bottom tab bar and footer are NOT touched.
+   PARCEL PAGES v2: exact match of freshamade-parcel-redesign.html
+   MUST BE THE LAST BLOCK IN globals.css
    ===================================================================== */
 
 .fp{--fp-ink:#111411;--fp-ink2:#5b625b;--fp-ink3:#8d948d;--fp-line:#e6e8e4;--fp-soft:#f4f5f2;--fp-bg2:#f3f3f0;--fp-green:#00a082;--fp-yellow:#ffc244;color:var(--fp-ink);font-family:Figtree,system-ui,sans-serif;font-size:16px;line-height:1.4}
 .fp *{box-sizing:border-box}
-.fp button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;text-align:left}
-.fp input{font:inherit;color:inherit}
-.fp p{margin:0}
+/* :where() = zero specificity, so the .fp-* classes below always win */
+.fp :where(button){font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;text-align:left}
+.fp :where(input){font:inherit;color:inherit}
+.fp :where(p){margin:0}
+.fp :where(a){color:inherit;text-decoration:none}
 
 /* headings */
 .cm-parcel-page .fp h1,.cm-parcel-page .fp h2{font-family:Figtree,system-ui,sans-serif;color:var(--fp-ink);margin:0}
@@ -3140,7 +3140,7 @@ body:has(.cm-parcel-send-page) .cm-parcel-submit-bar{bottom:calc(68px + env(safe
 .cm-parcel-page .fp h2{font-size:17px;font-weight:700;letter-spacing:0;line-height:1.3;margin:22px 0 12px;padding-top:22px;border-top:1px solid var(--fp-line)}
 .cm-parcel-page .fp h2.fp-first{border-top:0;padding-top:0;margin-top:24px}
 .fp-opt-l{font-size:13px;font-weight:500;color:var(--fp-ink3);margin-left:6px}
-.fp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:8px 0 18px}
+.fp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:8px 0 18px;height:auto;position:static;z-index:auto;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
 .fp-link{font-weight:700;font-size:13px;text-decoration:underline;text-underline-offset:3px;color:var(--fp-ink)}
 .fp-all{display:block;text-align:center;margin-top:18px}
 .fp-mt{margin-top:12px}.fp-mt8{margin-top:8px}.fp-mt0{margin-top:0}.fp-mt22{margin-top:22px}
@@ -3210,7 +3210,7 @@ body:has(.cm-parcel-send-page) .cm-parcel-submit-bar{bottom:calc(68px + env(safe
 .fp-paycard{background:#fff;border:1px solid var(--fp-line);border-radius:18px;box-shadow:0 2px 10px rgba(0,0,0,.06);padding:0 16px 16px;margin-top:22px}
 .cm-parcel-page .fp .fp-paycard>h2:first-child{border-top:0;padding-top:0;margin:16px 0 4px}
 
-/* sticky request bar (fixed above the existing tab bar) */
+/* sticky request bar */
 .fp-submit{position:fixed;left:0;right:0;bottom:calc(68px + env(safe-area-inset-bottom));z-index:44;display:flex;align-items:center;gap:14px;width:min(100%,760px);margin:0 auto;padding:14px 16px;background:#fff;border-top:1px solid var(--fp-line)}
 .fp-sum{flex:1;min-width:0;line-height:1.2}
 .fp-sum small{display:block;font-size:12px;color:var(--fp-ink2)}
@@ -3222,7 +3222,7 @@ body:has(.cm-parcel-send-page) .cm-parcel-submit-bar{bottom:calc(68px + env(safe
 @media(max-width:380px){.fp-btn{padding:14px 18px;font-size:15px}}
 @media(min-width:1024px){.fp-submit{bottom:0}}
 
-/* "driver requested" card shown after submit */
+/* "driver requested" card */
 .fp-created{margin:0 0 16px;padding:16px;border:1px solid var(--fp-line);border-radius:18px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.06)}
 .cm-parcel-page .fp .fp-created h2{border-top:0;padding-top:0;margin:0 0 6px}
 .fp-created>p{font-size:14px;color:var(--fp-ink2);margin-bottom:10px}
@@ -3290,3 +3290,104 @@ article.fp-pc{cursor:default}
 @media(prefers-reduced-motion:reduce){
   .fp-pst i,.fp-pulse,.fp-prog i.n::after{animation:none}
 }
+
+/* =====================================================================
+   PARCEL CHROME: header, active-orders strip, bottom nav (match the HTML)
+   (delete the "HEADER" part if you want to keep the yellow header)
+   ===================================================================== */
+
+/* HEADER: white, green logo, black round cart (HTML v5) */
+.cm-parcel-page .cm-topbar{background:#fff;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.cm-parcel-page .cm-brand-mark{width:36px;height:36px;border-radius:9px;background:#5e9b2f}
+.cm-parcel-page .cm-brand-mark svg{stroke:#fff}
+.cm-parcel-page .cm-location{height:40px;padding:0 14px;border-radius:999px;background:var(--fp-soft,#f4f5f2);font-size:15px}
+.cm-parcel-page .cm-cart-open{width:36px;height:36px;background:#111411;color:#fff}
+.cm-parcel-page .cm-cart-open:hover{background:#2a2d29}
+.cm-parcel-page .cm-cart-count{top:-3px;right:-3px;min-width:16px;height:16px;padding:0;border:0;background:#c0392b;font-size:10px}
+
+@media(max-width:1023px){
+  /* ACTIVE ORDERS STRIP: black, sits directly above the nav */
+  body:has(.cm-parcel-page) .cm-active-order{bottom:calc(76px + env(safe-area-inset-bottom));min-height:54px;padding:10px 14px;gap:12px;border-radius:16px;background:#111411;box-shadow:none}
+  body:has(.cm-parcel-page) .cm-active-order :is(small,span):not(.cm-active-order-icon):not(.cm-active-order-badge){color:#cfd2cc;opacity:1}
+
+  /* REQUEST BAR: above the strip, white backing so no content shows between them */
+  body:has(.cm-parcel-page):has(.cm-active-order) .fp-submit{bottom:calc(138px + env(safe-area-inset-bottom))}
+  body:has(.cm-parcel-page):has(.cm-active-order) .fp-submit::after{content:"";position:absolute;left:0;right:0;top:100%;height:70px;background:#fff;z-index:-1}
+
+  /* BOTTOM NAV: label under icon, active = black icon square */
+  body:has(.cm-parcel-page) .cm-tabbar{border-top:0;box-shadow:none;background:#fff}
+  body:has(.cm-parcel-page) .cm-tab-indicator{display:none}
+  body:has(.cm-parcel-page) .cm-tab{gap:3px;font-size:11px;font-weight:600;color:#8d948d!important}
+  body:has(.cm-parcel-page) .cm-tab.is-active,
+  body:has(.cm-parcel-page) .cm-tab.is-active:hover{color:#111411!important;background:transparent!important}
+  body:has(.cm-parcel-page) .cm-tab.is-active .cm-tab-icon{width:34px;height:34px;margin:-6px 0 -2px;border-radius:11px;background:#111411;color:#fff}
+}
+
+/* =====================================================================
+   PARCEL FORCE FIX: paste at the VERY END of globals.css
+   ===================================================================== */
+
+/* --- buttons: stop the old ".fp button{padding:0;border:0}" killing everything --- */
+.fp .fp-opt{display:flex;align-items:center;gap:14px;width:100%;margin:0;padding:14px 0;border:0;border-bottom:1px solid #e6e8e4;border-radius:0;background:none;text-align:left}
+.fp .fp-opt:last-child{border-bottom:0}
+.fp .fp-opt::after{content:"";width:22px;height:22px;border-radius:50%;border:2px solid #b9beb8;flex:none;box-sizing:border-box}
+.fp .fp-opt.is-on::after{border:7px solid #111411}
+.fp .fp-ic{width:40px;height:40px;border-radius:10px;background:#f4f5f2;display:grid;place-items:center;flex:none}
+.fp .fp-opt.is-on .fp-ic{background:#111411;color:#fff}
+.fp .fp-tx{flex:1;min-width:0;font-size:13px;color:#5b625b}
+.fp .fp-tx b{display:block;font-size:16px;color:#111411}
+
+/* photos: dashed add box */
+.fp .fp-add{aspect-ratio:1;padding:0;border:2px dashed #c4c8c1;border-radius:14px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:700;text-align:center}
+.fp .fp-add small{font-weight:600;color:#8d948d;font-size:12px}
+.fp .fp-ph button{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;background:#111411;display:grid;place-items:center;padding:0}
+
+/* map button, main buttons, tabs, segmented control */
+.fp .fp-mapbtn{display:flex;align-items:center;gap:6px;background:#f4f5f2;border-radius:8px;padding:8px 11px;font-size:13px;font-weight:700;flex:none}
+.fp .fp-btn{display:flex;align-items:center;justify-content:center;flex:none;background:#ffc244;color:#111411;font-weight:800;font-size:16px;line-height:1.2;padding:15px 26px;border-radius:14px;border:0;text-align:center;white-space:nowrap}
+.fp .fp-btn:disabled{background:#e4e5e0;color:#a2a79f;cursor:not-allowed}
+.fp .fp-btn.ghost{background:#ececE8;color:#111411}
+.fp .fp-btn.full{width:100%}
+.fp .fp-tabs button{padding:8px 15px;border-radius:99px;background:#f4f5f2;font-weight:700;font-size:14px;text-align:center}
+.fp .fp-tabs button[aria-pressed=true]{background:#111411;color:#fff}
+.fp .fp-seg button{padding:10px 8px;border-radius:12px;font-weight:700;font-size:14px;color:#5b625b;text-align:center}
+.fp .fp-seg button.is-on{background:#111411;color:#fff}
+
+/* paragraph spacing helpers */
+.fp p.fp-help{margin-top:8px}
+.fp p.fp-mt8,.fp .fp-sub.fp-mt8{margin-top:8px}
+.fp .fp-mt{margin-top:12px}.fp .fp-mt22{margin-top:22px}
+
+/* --- header: white, green logo, black cart --- */
+html body .cm-parcel-page .cm-topbar{background:#fff!important;border-radius:0!important;box-shadow:none!important}
+html body .cm-parcel-page .cm-brand-mark{width:36px;height:36px;border-radius:9px;background:#5e9b2f!important}
+html body .cm-parcel-page .cm-brand-mark svg{stroke:#fff!important}
+html body .cm-parcel-page .cm-cart-open{width:36px;height:36px;background:#111411!important;color:#fff!important}
+html body .cm-parcel-page .cm-cart-count{top:-3px;right:-3px;min-width:16px;height:16px;padding:0;border:0;background:#c0392b!important;font-size:10px}
+
+@media(max-width:1023px){
+  /* --- active orders strip: black, directly above nav --- */
+  html body .cm-active-order{bottom:calc(76px + env(safe-area-inset-bottom))!important;min-height:54px;padding:10px 14px;gap:12px;border-radius:16px;background:#111411!important;box-shadow:none}
+  html body .cm-active-order :is(small,span):not(.cm-active-order-icon):not(.cm-active-order-badge){color:#cfd2cc!important;opacity:1}
+
+  /* --- request bar sits above the strip --- */
+  html body:has(.cm-parcel-page):has(.cm-active-order) .fp-submit{bottom:calc(138px + env(safe-area-inset-bottom))!important}
+  html body:has(.cm-parcel-page):has(.cm-active-order) .fp-submit::after{content:"";position:absolute;left:0;right:0;top:100%;height:70px;background:#fff;z-index:-1}
+
+  /* --- bottom nav: label under icon, active = black icon square --- */
+  html body:has(.cm-parcel-page) .cm-tabbar{border-top:0!important;box-shadow:none!important;background:#fff!important}
+  html body:has(.cm-parcel-page) .cm-tab-indicator{display:none!important}
+  html body:has(.cm-parcel-page) .cm-tab{gap:3px!important;font-size:11px!important;font-weight:600!important;color:#8d948d!important;background:transparent!important}
+  html body:has(.cm-parcel-page) .cm-tab.is-active,
+  html body:has(.cm-parcel-page) .cm-tab.is-active:hover{color:#111411!important;background:transparent!important}
+  html body:has(.cm-parcel-page) .cm-tab.is-active .cm-tab-icon{width:34px;height:34px;margin:-6px 0 -2px;border-radius:11px;background:#111411!important;color:#fff!important}
+}
+
+/* REQUEST RIDER BUTTON + BAR (paste at the VERY END) */
+html body .fp .fp-submit{position:fixed;left:0;right:0;margin:0 auto;width:min(100%,760px);display:flex;align-items:center;gap:14px;padding:14px 16px;background:#fff;border-top:1px solid #e6e8e4;border-radius:0;box-shadow:none}
+html body .fp .fp-submit .fp-sum{flex:1;min-width:0;line-height:1.2}
+html body .fp .fp-submit .fp-sum small{display:block;font-size:12px;color:#5b625b}
+html body .fp .fp-submit .fp-sum b{font-size:22px;font-weight:800;letter-spacing:-.01em;color:#111411}
+html body .fp .fp-submit .fp-btn{display:flex;align-items:center;justify-content:center;flex:none;min-height:52px;padding:15px 26px;border:0;border-radius:14px;background:#ffc244;color:#111411;font-size:16px;font-weight:800;line-height:1.2;text-align:center;white-space:nowrap}
+html body .fp .fp-submit .fp-btn:disabled{background:#e4e5e0;color:#a2a79f;cursor:not-allowed}
+@media(max-width:380px){html body .fp .fp-submit .fp-btn{padding:14px 18px;font-size:15px}}
