@@ -81,7 +81,7 @@
 .cm-opage .cm-oa {
   padding: 18px;
   border-radius: 26px;
-  background: var(--fm-yellow);
+  background: var(--fm-cream);
   color: var(--fm-ink);
   box-shadow: none;
 }
@@ -120,7 +120,7 @@
 .cm-opage .cm-oa-h small {
   display: block;
   margin-top: 2px;
-  color: var(--fm-teal-dark);
+  color: var(--fm-ink);
   font-size: 13px;
 }
 
@@ -133,7 +133,7 @@
 .cm-opage .cm-ostat small {
   display: block;
   margin-top: 6px;
-  color: var(--fm-teal-dark);
+  color: var(--fm-ink);
   font: 500 13px/1.4 var(--fm-body);
   letter-spacing: 0;
 }
@@ -160,7 +160,7 @@
   justify-content: space-between;
   gap: 10px;
   margin-top: 14px;
-  color: var(--fm-teal-dark);
+  color: var(--fm-ink);
   font-size: 13px;
 }
 
@@ -1596,7 +1596,7 @@
   overflow: hidden;
   border: 0;
   border-radius: 26px;
-  background: var(--fm-yellow);
+  background: var(--fm-cream);
   color: var(--fm-ink);
   text-align: left;
   cursor: pointer;
@@ -1631,7 +1631,7 @@
   place-items: center;
   border-radius: 50%;
   background: #fff;
-  color: var(--fm-ink);
+  color: var(--fm-teal);
   box-shadow: 0 3px 10px rgb(34 49 19 / 12%);
   pointer-events: none;
 }
@@ -1749,7 +1749,7 @@
 }
 
 .cm-opage .cm-pincard small {
-  color: var(--fm-teal-dark);
+  color: var(--fm-ink);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: .14em;
