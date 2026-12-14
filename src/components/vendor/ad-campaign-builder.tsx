@@ -389,8 +389,10 @@ export function AdCampaignBuilder() {
     </>;
     if (step === 3) return <>
       {stepHeading("Where should it send people?", "Customers land here when they tap your ad.")}
-      <button type="button" role="radio" aria-checked={draft.targetType === "store"} className="ad-wizard-option" onClick={() => updateDraft("targetType", "store")}><span className="ad-wizard-radio" /><span><b>Your store</b><small>Opens your full menu</small></span></button>
-      <button type="button" role="radio" aria-checked={draft.targetType === "menu_item"} className="ad-wizard-option" onClick={() => updateDraft("targetType", "menu_item")}><span className="ad-wizard-radio" /><span><b>One menu item</b><small>Opens a specific dish</small></span></button>
+      <div className="ad-wizard-options">
+        <button type="button" role="radio" aria-checked={draft.targetType === "store"} className="ad-wizard-option" onClick={() => updateDraft("targetType", "store")}><span className="ad-wizard-radio" /><span><b>Your store</b><small>Opens your full menu</small></span></button>
+        <button type="button" role="radio" aria-checked={draft.targetType === "menu_item"} className="ad-wizard-option" onClick={() => updateDraft("targetType", "menu_item")}><span className="ad-wizard-radio" /><span><b>One menu item</b><small>Opens a specific dish</small></span></button>
+      </div>
       {draft.targetType === "menu_item" && <label className="ad-wizard-field"><span>Menu item</span><select className="ad-wizard-input" value={draft.targetItemId} onChange={(event) => updateDraft("targetItemId", event.target.value)}><option value="">Choose a menu item</option>{items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
       {draft.placement === "sponsored_listing" && <label className="ad-wizard-field"><span>Category slug</span><input className="ad-wizard-input" value={draft.categorySlug} onChange={(event) => updateDraft("categorySlug", event.target.value)} placeholder="e.g. kotas" /></label>}
     </>;
