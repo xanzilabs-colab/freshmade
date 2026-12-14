@@ -130,7 +130,7 @@ create or replace function public.transition_parcel_delivery(
 returns public.parcel_deliveries
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, extensions, public, pg_temp
 as $$
 declare
   parcel public.parcel_deliveries%rowtype;
