@@ -14,7 +14,7 @@ import type { MenuProduct } from "@/components/customer/product-list";
 export const dynamic = "force-dynamic";
 
 export default async function Storefront({ params }: { params: Promise<{ slug: string }> }) {
-  if (!hasSupabaseEnv()) return <div className="customer-app"><main className="cm-page"><section className="cm-empty-state"><h1>Set up FreshMade first</h1><p>Add your Supabase project keys to load vendor storefronts.</p></section></main></div>;
+  if (!hasSupabaseEnv()) return <div className="customer-app"><main className="cm-page"><section className="cm-empty-state"><h1>Set up Fetcha first</h1><p>Add your Supabase project keys to load vendor storefronts.</p></section></main></div>;
   const { slug } = await params;
   const admin = supabaseAdmin();
   let vendorQuery = admin.from("vendors")

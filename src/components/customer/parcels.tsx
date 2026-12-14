@@ -167,7 +167,7 @@ export function ParcelRequest() {
   const failedImages = images.filter((image) => image.uploadStatus === "failed").length;
   const createdRecipientDigits = whatsappDigits(recipientPhone);
   const createdShareText = created
-    ? `FreshMade parcel #${created.id.slice(0, 8).toUpperCase()} is finding a driver. The delivery PIN will be sent after pickup is confirmed. Track progress: ${created.trackingUrl}`
+    ? `Fetcha parcel #${created.id.slice(0, 8).toUpperCase()} is finding a driver. The delivery PIN will be sent after pickup is confirmed. Track progress: ${created.trackingUrl}`
     : "";
   const createdShareUrl = created && createdRecipientDigits
     ? `https://wa.me/${createdRecipientDigits}?text=${encodeURIComponent(createdShareText)}`
@@ -560,7 +560,7 @@ export function ParcelTracking({ id }: { id: string }) {
   }, [reload]);
   const recipientDigits = whatsappDigits(parcel?.recipient_phone_e164);
   const shareText = parcel ? [
-    `FreshMade parcel #${parcel.id.slice(0, 8).toUpperCase()} is ${parcelStatusLabel(parcel.status, parcel.driver_arrived_at)}.`,
+    `Fetcha parcel #${parcel.id.slice(0, 8).toUpperCase()} is ${parcelStatusLabel(parcel.status, parcel.driver_arrived_at)}.`,
     pins?.dropoffPin ? `Delivery PIN: ${pins.dropoffPin}. Share it only after the parcel arrives.` : "",
     parcel.tracking_url ? `Track progress: ${parcel.tracking_url}` : "",
   ].filter(Boolean).join("\n") : "";
@@ -575,7 +575,7 @@ export function ParcelTracking({ id }: { id: string }) {
         : parcel.status === "picked_up" ? "Your parcel is on its way."
           : parcel.status === "out_for_delivery" && parcel.driver_arrived_at ? "Your rider is outside the drop-off address."
             : parcel.status === "out_for_delivery" ? "Your parcel is on its way to the recipient."
-              : parcel.status === "delivered" ? "Delivered. Thanks for using FreshMade."
+              : parcel.status === "delivered" ? "Delivered. Thanks for using Fetcha."
                 : "This parcel request was cancelled."
     : "";
   const showPulse = parcel ? parcel.status !== "delivered" && parcel.status !== "cancelled" : false;

@@ -26,7 +26,7 @@ export function VendorReports() {
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = `freshamade-${type}-${from}-to-${to}.${format}`;
+      anchor.download = `fetcha-${type}-${from}-to-${to}.${format}`;
       anchor.click();
       URL.revokeObjectURL(url);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not create this report."); }

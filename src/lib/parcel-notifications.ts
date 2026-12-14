@@ -85,7 +85,7 @@ export function parcelNotificationContent({
   }
 
   const status = eventLabels[event];
-  const text = `Hi ${name}, FreshMade parcel ${reference} is ${status}. ${detail} Track progress: ${trackingUrl}`;
+  const text = `Hi ${name}, Fetcha parcel ${reference} is ${status}. ${detail} Track progress: ${trackingUrl}`;
   return {
     text,
     template: "customer_parcel_update",

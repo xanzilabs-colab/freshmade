@@ -129,7 +129,7 @@ export function VendorProfileSettings() {
         {uploadingMedia && <p className="text-sm text-[var(--text-2)]"><LoadingIndicator label={`Uploading ${uploadingMedia}…`} /></p>}
       </section>
       <section className="space-y-4 rounded-xl border border-[var(--line)] p-4">
-        <div><h2 className="font-bold">Identity verification (required before approval)</h2><p className="mt-1 text-sm text-[var(--text-2)]">Upload a clear government ID as a PDF or image, and a clear front-facing selfie. These private files are visible only to you and authorized FreshMade reviewers, and are kept until replaced or your vendor account is deleted.</p></div>
+        <div><h2 className="font-bold">Identity verification (required before approval)</h2><p className="mt-1 text-sm text-[var(--text-2)]">Upload a clear government ID as a PDF or image, and a clear front-facing selfie. These private files are visible only to you and authorized Fetcha reviewers, and are kept until replaced or your vendor account is deleted.</p></div>
         <label className="block text-sm font-semibold">Government ID document (PDF or image)
           <input className="field mt-1" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={Boolean(uploading)} onChange={(event) => { void uploadDocument("id_document", event.target.files?.[0]); event.currentTarget.value = ""; }} />
         </label>

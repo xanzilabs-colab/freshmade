@@ -35,7 +35,7 @@ async function createCode(phone: string, purpose: CodePurpose) {
   });
   if (error) throw error;
   try {
-    await sendWa(phone, { type: "text", body: `Your FreshMade sign-in code is ${code}. It expires in 10 minutes. Never share it.` }, { name: "login_code", vars: [code] });
+    await sendWa(phone, { type: "text", body: `Your Fetcha sign-in code is ${code}. It expires in 10 minutes. Never share it.` }, { name: "login_code", vars: [code] });
   } catch (sendError) {
     const { error: deleteError } = await admin.from("login_codes").delete().eq("id", codeId);
     if (deleteError) throw deleteError;

@@ -101,18 +101,18 @@ export function AccountNotifications() {
         <button className="cm-button cm-button--secondary w-full" aria-busy={busy} disabled={!preferences?.whatsappLinked || busy} onClick={() => void toggleWhatsapp()}>{busy ? "Updating…" : preferences?.whatsappUpdates ? "Turn off WhatsApp updates" : "Turn on WhatsApp updates"}</button>
       </section>
       <section className="cm-settings-card cm-settings-section">
-        <h2>Messages from FreshMade</h2>
+        <h2>Messages from Fetcha</h2>
         {!notifications.length ? <p>No new messages.</p> : <div className="cm-message-list">{notifications.map((notification) => <article className="cm-message-thread" key={notification.id}>
           <div><strong>{notification.subject}</strong><small>{new Date(notification.created_at).toLocaleString("en-ZA")}</small></div>
           <p>{notification.body}</p>
           {notification.messages.map((message) => <div className={`cm-message ${message.author_role}`} key={message.id}>
-            <small>{message.author_role === "admin" ? "FreshMade" : "You"}</small>
+            <small>{message.author_role === "admin" ? "Fetcha" : "You"}</small>
             <p>{message.body}</p>
             {message.attachments.map((attachment) => <a key={attachment.id} href={attachment.url} target="_blank" rel="noreferrer">{attachment.file_name}</a>)}
           </div>)}
           {notification.reply_allowed && !notification.closed_at && <>
             {replying === notification.id ? <div className="cm-message-reply">
-              <textarea className="cm-input" rows={3} maxLength={4000} value={replyBody} onChange={(event) => setReplyBody(event.target.value)} placeholder="Reply to FreshMade…" />
+              <textarea className="cm-input" rows={3} maxLength={4000} value={replyBody} onChange={(event) => setReplyBody(event.target.value)} placeholder="Reply to Fetcha…" />
               <input type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" multiple onChange={(event) => setReplyFiles(Array.from(event.target.files ?? []).slice(0, 4))} />
               <button className="cm-button cm-button--small" disabled={busy || !replyBody.trim()} onClick={() => void reply(notification.id)}>{busy ? "Sending…" : "Send reply"}</button>
             </div> : <button className="cm-button cm-button--secondary cm-button--small" onClick={() => setReplying(notification.id)}>Reply</button>}

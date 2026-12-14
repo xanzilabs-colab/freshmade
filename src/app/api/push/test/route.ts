@@ -34,7 +34,7 @@ export async function POST(request: Request) {
       await webpush.sendNotification(
         { endpoint: subscription.endpoint, keys: subscription.keys as { p256dh: string; auth: string } },
         JSON.stringify({
-          title: "FreshMade test",
+          title: "Fetcha test",
           body: "Push notifications are reaching this device.",
           url: profile.role === "admin" ? "/admin/account" : profile.role === "vendor" ? "/vendor/account" : profile.role === "driver" ? "/driver/account" : "/account/notifications",
         }),

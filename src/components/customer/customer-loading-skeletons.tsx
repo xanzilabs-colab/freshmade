@@ -1,3 +1,5 @@
+import Image from "next/image";
+
 function Bone({ className = "" }: { className?: string }) {
   return <span className={`cm-skeleton-bone ${className}`} aria-hidden="true" />;
 }
@@ -17,6 +19,7 @@ function VendorCardSkeleton() {
 
 export function MarketLoadingSkeleton() {
   return <section className="cm-section cm-market-loading" role="status" aria-label="Loading local shops" aria-busy="true">
+    <Image className="cm-market-loading-runner" src="/fetcha-assets/runner-teal.png" alt="" width={1134} height={968} />
     <div className="cm-section-heading"><Bone className="is-section-title" /><Bone className="is-count" /></div>
     <div className="cm-vendor-grid">{[0, 1, 2].map((item) => <VendorCardSkeleton key={item} />)}</div>
   </section>;

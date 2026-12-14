@@ -1,6 +1,6 @@
-# FreshMade
+# Fetcha
 
-FreshMade is a Next.js marketplace for local vendors, customers, and delivery drivers. The customer storefront, vendor portal, driver portal, and admin portal live in one app under separate route groups.
+Fetcha is a Next.js marketplace for local vendors, customers, and delivery drivers. The customer storefront, vendor portal, driver portal, and admin portal live in one app under separate route groups.
 
 ## Apps and routes
 
@@ -51,7 +51,7 @@ For automatic delivery and retries, add `freshamade_app_url` and `freshamade_cro
 
 ## WhatsApp
 
-WhatsApp is integrated through Zernio; this app does not call Meta APIs directly. Customer login uses a one-time code sent by the customer to FreshMade, so it does not depend on an approved Authentication template. The signed Zernio webhook is hosted as a Supabase Edge Function and forwards unrelated WhatsApp messages to the Next.js webhook.
+WhatsApp is integrated through Zernio; this app does not call Meta APIs directly. Customer login uses a one-time code sent by the customer to Fetcha, so it does not depend on an approved Authentication template. The signed Zernio webhook is hosted as a Supabase Edge Function and forwards unrelated WhatsApp messages to the Next.js webhook.
 
 To deploy the customer WhatsApp login, link the Supabase CLI to the project, apply migrations with `supabase db push`, and deploy both functions with `supabase functions deploy create-whatsapp-login` and `supabase functions deploy zernio-whatsapp-webhook`. Set the following as Supabase Edge Function secrets (never as `NEXT_PUBLIC_*` values): `WHATSAPP_LOGIN_CODE_SECRET` (at least 32 random characters), `WHATSAPP_BUSINESS_NUMBER` (international digits, e.g. `27821234567`), `ZERNIO_WEBHOOK_SECRET` (the same secret registered with Zernio), `ZERNIO_API_KEY`, and `NEXT_PUBLIC_APP_URL` (the deployed Next.js origin, used to forward existing bot traffic). Supabase supplies `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` must also be set for the app. In a trusted local environment, set `ZERNIO_API_KEY`, `ZERNIO_WEBHOOK_SECRET`, `NEXT_PUBLIC_APP_URL`, and `NEXT_PUBLIC_SUPABASE_URL` in `.env.local`, connect exactly one healthy WhatsApp account in Zernio, then run `npm run wa:register`; it registers or updates the account-scoped `message.received` webhook to the Edge Function and sends a test event.
 

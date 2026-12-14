@@ -177,7 +177,7 @@ export async function POST(request: Request) {
       } else {
         try {
           const plan = await provider.createPlan({
-            name: `FreshMade ${subscription.interval} vendor plan`,
+            name: `Fetcha ${subscription.interval} vendor plan`,
             amountCents: subscription.amount_cents,
             interval: subscription.interval,
           });

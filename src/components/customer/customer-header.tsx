@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { reverseGeocode } from "@/lib/geocoding";
@@ -169,7 +170,7 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
 
   return <header ref={headerRef} className={`cm-topbar${compact ? " is-compact" : ""}${scrolled ? " is-scrolled" : ""}${headerMetricsReady ? " is-transform-ready" : ""}`}>
     <div className="cm-header-inner">
-      <Link className="cm-brand" href="/order" aria-label="Freshamade home"><span className="cm-brand-mark" aria-hidden><svg viewBox="0 0 24 24"><path d="M5 19C5 10 10 5 20 4c0 10-4 15-13 15z" /><path d="m5 19 7-7" /></svg></span><span className="cm-brand-name">Freshamade</span></Link>
+      <Link className="cm-brand" href="/order" aria-label="Fetcha home"><Image className="cm-brand-name" src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} priority /></Link>
       <button className="cm-location" type="button" tabIndex={compact ? -1 : undefined} aria-hidden={compact} onClick={() => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"))} aria-label={`Delivery address: ${selectedLocation}. Change delivery address`}>
         <PinIcon /><span className="cm-location-text"><small>Deliver to</small><strong>{selectedLocation}</strong></span><span className="cm-chevron" aria-hidden>⌄</span>
       </button>

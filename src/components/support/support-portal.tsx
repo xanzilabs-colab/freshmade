@@ -248,7 +248,7 @@ export function SupportCenter({ role, basePath }: { role: SupportRole; basePath:
     </section>
     {role === "vendor" && <section className="support-section">
       <div className="support-section-title"><h2>Driver reports about your orders</h2><button type="button" onClick={() => void loadDriverReports()}>Refresh</button></div>
-      <p className="support-muted">These are order issues reported by drivers. Customer reports are private to FreshMade Support unless an administrator shares them with you.</p>
+      <p className="support-muted">These are order issues reported by drivers. Customer reports are private to Fetcha Support unless an administrator shares them with you.</p>
       {driverReportsError && <p className="support-error" role="alert">{driverReportsError}</p>}
       {driverReportsLoading ? <div className="support-skeleton" /> : driverReports.length ? <>
         <p className="support-report-count">{driverReportCounts.total} reports · {driverReportCounts.open} open{driverReportCounts.total > driverReports.length ? " · showing the latest 100" : ""}</p>
@@ -267,7 +267,7 @@ export function SupportCenter({ role, basePath }: { role: SupportRole; basePath:
       <div className="support-faq">{faqs.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div>
     </section>
     <a className="support-whatsapp-link" href={supportWhatsapp ? `https://wa.me/${supportWhatsapp.replace(/^\+/, "")}` : `${basePath}/new`}>
-      {supportWhatsapp ? "Contact FreshMade on WhatsApp" : "Contact support in the app"}
+      {supportWhatsapp ? "Contact Fetcha on WhatsApp" : "Contact support in the app"}
     </a>
     {showOrders && <div className="support-overlay" role="presentation" onClick={() => setShowOrders(false)}>
       <section className="support-order-sheet" role="dialog" aria-modal="true" aria-labelledby="support-order-title" onClick={(event) => event.stopPropagation()}>
@@ -536,7 +536,7 @@ export function SupportThread({ role, basePath, ticketId }: { role: SupportRole;
       <div className="support-conversation" aria-live="polite">
         {whatsNew.map((item) => <article key={item.id} className={`support-message ${item.author_role === role ? "mine" : item.author_role === "system" ? "system" : "theirs"}`}>
           {item.author_role === "system" ? <p>{item.body}</p> : <div className="support-message-bubble">
-            {item.author_role !== role && <strong>{item.author_role === "admin" ? "FreshMade Support" : "Support"}</strong>}
+            {item.author_role !== role && <strong>{item.author_role === "admin" ? "Fetcha Support" : "Support"}</strong>}
             <p>{item.body}</p>
             {item.attachments.map((file) => file.mime.startsWith("image/")
               ? <a key={file.id} href={file.url} target="_blank" rel="noreferrer"><Image src={file.url} alt={file.fileName} width={120} height={96} unoptimized /></a>

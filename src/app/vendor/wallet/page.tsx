@@ -24,7 +24,7 @@ export default async function WalletPage() {
     <p className="vendor-page-intro">Keep track of completed sales, payouts and your available balance.</p>
     {paystackTestMode
       ? <p className="fm-snackbar fm-snackbar--info" role="status">Paystack test mode is active. Test transactions do not create real sale earnings or payouts; previous test orders remain excluded. Cash collected directly by you also does not appear in this wallet.</p>
-      : <p className="mt-4 text-sm text-[var(--text-2)]">Cash collected directly by you does not appear in the FreshMade wallet.</p>}
+      : <p className="mt-4 text-sm text-[var(--text-2)]">Cash collected directly by you does not appear in the Fetcha wallet.</p>}
     <PayoutRequest />
     <section className="vendor-wallet-activity card mt-6 p-4" aria-labelledby="vendor-wallet-activity-heading">
       <div className="vendor-sec-h"><h2 id="vendor-wallet-activity-heading">Recent wallet activity</h2><Link href="/vendor/orders">Orders</Link></div>

@@ -20,17 +20,17 @@ type DocumentPage = {
 const audiences: Record<Audience, { name: string; app: string; description: string }> = {
   customers: {
     name: "Customers",
-    app: "FreshMade",
+    app: "Fetcha",
     description: "Order food and fresh produce from cooks, bakers and growers near you.",
   },
   vendors: {
     name: "Vendors",
-    app: "FreshMade Vendor",
+    app: "Fetcha Vendor",
     description: "Run your home kitchen or shop: take orders, manage your menu and get paid.",
   },
   riders: {
     name: "Drivers",
-    app: "FreshMade Driver",
+    app: "Fetcha Driver",
     description: "Deliver nearby orders on your own schedule and keep your earnings in one wallet.",
   },
 };
@@ -63,7 +63,7 @@ const privacyDetails: Record<Audience, { who: string; collected: string[]; share
     shared: [
       "Customers see your shop name, area, menu and ratings",
       "Drivers see your pickup address and order details",
-      "Authorized FreshMade reviewers to verify identity and review agreement evidence",
+      "Authorized Fetcha reviewers to verify identity and review agreement evidence",
       "Our payment and banking partners to process payouts",
       "Authorities where the law requires it (for example tax requests)",
     ],
@@ -90,7 +90,7 @@ const commonPrivacySections = (audience: Audience): DocumentSection[] => {
     {
       heading: "Who we are",
       paragraphs: [
-        `FreshMade (Pty) Ltd (“FreshMade”, “we”) is the responsible party under the Protection of Personal Information Act 4 of 2013 (POPIA). This notice explains how we handle the personal information of ${details.who}s who use the ${audiences[audience].app} app and website.`,
+        `Fetcha (Pty) Ltd (“Fetcha”, “we”) is the responsible party under the Protection of Personal Information Act 4 of 2013 (POPIA). This notice explains how we handle the personal information of ${details.who}s who use the ${audiences[audience].app} app and website.`,
       ],
     },
     { heading: "Information we collect", list: details.collected },
@@ -109,7 +109,7 @@ const commonPrivacySections = (audience: Audience): DocumentSection[] => {
       heading: "How long we keep it",
       paragraphs: [
         "Account details are kept while your account is active. Order and payment records are kept for five years for tax and consumer-protection purposes. Location pings are deleted after 90 days. You can ask us to delete your account at any time, subject to what the law requires us to keep.",
-        ...(audience === "vendors" ? ["Vendor agreement selfies and acceptance records are stored privately and accessible to the vendor and authorized FreshMade reviewers. They are kept while the vendor account is active and as long as needed for legal, safety, and dispute-resolution obligations; you may make a data request using the contact details below."] : []),
+        ...(audience === "vendors" ? ["Vendor agreement selfies and acceptance records are stored privately and accessible to the vendor and authorized Fetcha reviewers. They are kept while the vendor account is active and as long as needed for legal, safety, and dispute-resolution obligations; you may make a data request using the contact details below."] : []),
       ],
     },
     {
@@ -134,7 +134,7 @@ const commonPrivacySections = (audience: Audience): DocumentSection[] => {
     },
     {
       heading: "Children",
-      paragraphs: ["FreshMade is for people aged 18 and over. We do not knowingly collect information from children."],
+      paragraphs: ["Fetcha is for people aged 18 and over. We do not knowingly collect information from children."],
     },
     {
       heading: "Cookies and local storage",
@@ -160,7 +160,7 @@ const termsPage: DocumentPage = {
     {
       heading: "1. About these terms",
       paragraphs: [
-        "These terms govern your use of the FreshMade apps and website. By creating an account or placing, accepting or delivering an order, you agree to them. FreshMade is a marketplace: we connect customers, vendors and drivers but do not prepare food or employ vendors or drivers.",
+        "These terms govern your use of the Fetcha apps and website. By creating an account or placing, accepting or delivering an order, you agree to them. Fetcha is a marketplace: we connect customers, vendors and drivers but do not prepare food or employ vendors or drivers.",
       ],
     },
     {
@@ -263,7 +263,7 @@ const compliancePage: DocumentPage = {
   sections: [
     {
       heading: "Our commitments",
-      paragraphs: ["FreshMade is built for South African law and South African communities. This page summarises the frameworks we work within."],
+      paragraphs: ["Fetcha is built for South African law and South African communities. This page summarises the frameworks we work within."],
     },
     {
       heading: "Privacy (POPIA)",
@@ -382,7 +382,7 @@ export function resolveLandingRoute(hash: string): LandingRoute | null {
 }
 
 export function landingDocumentTitle(route: LandingRoute): string {
-  return `${getDocument(route).title} — FreshMade`;
+  return `${getDocument(route).title} — Fetcha`;
 }
 
 export function LandingDocument({ route }: { route: LandingRoute | null }) {

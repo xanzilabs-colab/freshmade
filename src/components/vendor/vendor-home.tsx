@@ -337,7 +337,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
   return <main className="vendor-page vendor-home">
     <h1>{greet()}, {first}</h1>
     <p className="vendor-sub">{vendor.business_name} · {vendor.status === "active" ? "Verified shop" : vendor.status === "proxy_approved" ? "Temporarily approved" : <span style={{ textTransform: "capitalize" }}>{vendor.status.replaceAll("_", " ")}</span>}</p>
-    {["suspended", "revoked", "rejected"].includes(vendor.status) && <p className="vendor-note" role="status">{vendor.status === "rejected" ? "FreshMade did not approve this vendor application." : vendor.status === "revoked" ? "Your vendor account has been revoked." : "Your vendor account is suspended."}{vendor.status_reason ? ` Reason: ${vendor.status_reason}` : ""} Contact FreshMade support if you need help.</p>}
+    {["suspended", "revoked", "rejected"].includes(vendor.status) && <p className="vendor-note" role="status">{vendor.status === "rejected" ? "Fetcha did not approve this vendor application." : vendor.status === "revoked" ? "Your vendor account has been revoked." : "Your vendor account is suspended."}{vendor.status_reason ? ` Reason: ${vendor.status_reason}` : ""} Contact Fetcha support if you need help.</p>}
     {subscriptionExpired && <p className="vendor-note" role="status">Your subscription has expired. Renew your Daily (R35) or Weekly (R180) plan to reopen your store to customers.</p>}
 
     <section className="card vendor-subscription-card p-4">
@@ -367,9 +367,9 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     </div>
 
     {vendor.is_demo && <p className="vendor-note">{readOnly ? "This is a public, read-only preview using fictional sample data. Sign in with the owner's WhatsApp number to manage the shop." : "Demo workspace: sample orders and trends are fictional. Menu edits are saved, but demo sales do not create withdrawable funds."}</p>}
-    {vendor.status === "proxy_approved" && !readOnly && !proxyApprovalExpired && <p className="vendor-note" role="status">Your shop has temporary approval while the FreshMade team reviews your documents and business details. You can open your shop during this period. Please check your Account page; this temporary approval ends {proxyReviewDeadline?.toLocaleString()}. Orders pause automatically if review is still pending then.</p>}
-    {vendor.status === "proxy_approved" && !readOnly && proxyApprovalExpired && <p className="vendor-note" role="status">Your 7-day temporary approval period has ended, so your shop is paused while the FreshMade team reviews your account, shop details, and documents. You do not need to submit again; check your Account page for updates.</p>}
-    {vendor.status === "pending_review" && !readOnly && <p className="vendor-note" role="status">{vendor.proxy_approved_at ? "Your temporary approval period has ended and your shop is paused while the FreshMade team reviews your account, shop details, and documents. You do not need to submit again; check your Account page for updates." : "Your shop is pending review. You can complete any outstanding approval checklist items below while it is reviewed."}</p>}
+    {vendor.status === "proxy_approved" && !readOnly && !proxyApprovalExpired && <p className="vendor-note" role="status">Your shop has temporary approval while the Fetcha team reviews your documents and business details. You can open your shop during this period. Please check your Account page; this temporary approval ends {proxyReviewDeadline?.toLocaleString()}. Orders pause automatically if review is still pending then.</p>}
+    {vendor.status === "proxy_approved" && !readOnly && proxyApprovalExpired && <p className="vendor-note" role="status">Your 7-day temporary approval period has ended, so your shop is paused while the Fetcha team reviews your account, shop details, and documents. You do not need to submit again; check your Account page for updates.</p>}
+    {vendor.status === "pending_review" && !readOnly && <p className="vendor-note" role="status">{vendor.proxy_approved_at ? "Your temporary approval period has ended and your shop is paused while the Fetcha team reviews your account, shop details, and documents. You do not need to submit again; check your Account page for updates." : "Your shop is pending review. You can complete any outstanding approval checklist items below while it is reviewed."}</p>}
     {vendor.status === "active" && checklist?.complianceDueAt && <p className="vendor-note">{complianceExpired ? "New orders are paused until you upload your ID, front-facing selfie, and proof of account." : `Upload your ID, front-facing selfie, and proof of account by ${new Date(checklist.complianceDueAt).toLocaleDateString()} to keep accepting new orders.`} <Link href="/vendor/settings/profile">Upload identity documents</Link> · <Link href="/vendor/settings/bank">Upload bank proof</Link></p>}
     {error && !showSelfieCamera && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
     {message && <p role="status" className="fm-snackbar fm-snackbar--success">{message}</p>}
@@ -392,7 +392,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
         {savingAgreement && <p className="vendor-legal-saving" role="status">Saving your agreement…</p>}
       </div>}
       {vendor.status === "draft" && <button className="btn btn-primary" aria-busy={submitting} style={{ width: "100%", marginTop: 14 }} onClick={() => void submitForReview()} disabled={!complete || submitting || savingAgreement}>{submitting ? "Submitting…" : "Complete setup and get temporary approval"}</button>}
-      {vendor.status === "pending_review" && complete && !savingAgreement && <p className="vendor-note">Your checklist is complete. FreshMade can finish reviewing your shop.</p>}
+      {vendor.status === "pending_review" && complete && !savingAgreement && <p className="vendor-note">Your checklist is complete. Fetcha can finish reviewing your shop.</p>}
     </div>}
 
     {["active", "suspended", "revoked"].includes(vendor.status) && showLegalAgreements && <div id="vendor-legal-agreements" className="card vendor-setup vendor-legal-card">
@@ -421,10 +421,10 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     {showSelfieCamera && <div className="vendor-selfie-backdrop" onKeyDown={(event) => { if (event.key === "Escape" && !savingAgreement) setShowSelfieCamera(false); }}>
       <section className="vendor-selfie-dialog" role="dialog" aria-modal="true" aria-labelledby="vendor-selfie-title">
         <h2 id="vendor-selfie-title">Capture your agreement selfie</h2>
-        <p>The camera is used only for this photo. It is stored privately for authorized FreshMade reviewers alongside the server-recorded time and exact versions of the agreements. Your agreements will not be recorded unless the photo is captured and uploaded.</p>
+        <p>The camera is used only for this photo. It is stored privately for authorized Fetcha reviewers alongside the server-recorded time and exact versions of the agreements. Your agreements will not be recorded unless the photo is captured and uploaded.</p>
         <label className="vendor-selfie-consent">
           <input type="checkbox" required checked={selfieConsent} disabled={savingAgreement} onChange={(event) => { setError(""); setSelfieConsent(event.target.checked); }} />
-          <span>I consent to FreshMade capturing and storing this selfie with my agreement record for vendor verification. See the <Link href="/privacy" target="_blank" rel="noreferrer">privacy notice</Link>.</span>
+          <span>I consent to Fetcha capturing and storing this selfie with my agreement record for vendor verification. See the <Link href="/privacy" target="_blank" rel="noreferrer">privacy notice</Link>.</span>
         </label>
         {selfieConsent && !cameraReady && <p className="vendor-legal-saving" role="status"><span className="fm-loading-spinner" aria-hidden="true" /> Waiting for camera permission and preview…</p>}
         {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}

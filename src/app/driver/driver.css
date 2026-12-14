@@ -6,19 +6,19 @@
   --soft: #fff;
   --soft2: #fff;
   --bg: #fff;
-  --green: #71a43f;
-  --greenhov: #639636;
-  --greendk: #4a7324;
-  --greenbg: #e4eecb;
-  --green2: #d2e4aa;
-  --orange: #c8532b;
-  --orangehov: #b04620;
-  --gold: #f0a91c;
+  --green: var(--fm-teal);
+  --greenhov: var(--fm-teal-hover);
+  --greendk: var(--fm-teal-dark);
+  --greenbg: var(--fm-teal-bg);
+  --green2: var(--fm-teal-2);
+  --orange: var(--fm-teal-hover);
+  --orangehov: var(--fm-teal-press);
+  --gold: var(--fm-yellow);
   --red: #c4302b;
-  --primary-700: #4a7324;
-  --primary-600: #71a43f;
-  --success: #4a7324;
-  --success-bg: #e4eecb;
+  --primary-700: var(--fm-teal-dark);
+  --primary-600: var(--fm-teal);
+  --success: var(--fm-teal-dark);
+  --success-bg: var(--fm-teal-bg);
   --warn: #7a5200;
   --warn-bg: #fdf3d8;
   --danger: #c4302b;
@@ -108,14 +108,12 @@
   font-weight: 800;
 }
 
-.driver-logo i {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border-radius: 10px;
-  background: var(--green);
-  color: #fff;
+.driver-logo img {
+  display: block;
+  width: auto;
+  height: 30px;
+  max-width: 154px;
+  object-fit: contain;
 }
 
 .driver-logo em {
@@ -993,8 +991,12 @@
   place-items: center;
   margin-bottom: 6px;
   border-radius: 50%;
-  background: var(--soft);
-  color: var(--mute);
+  background: url("/fetcha-assets/runner-teal.png") center / contain no-repeat;
+  font-size: 0;
+}
+
+.driver-empty-icon > * {
+  display: none;
 }
 
 .driver-empty h3 {

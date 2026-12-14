@@ -410,7 +410,7 @@ export function CheckoutForm() {
       <p className="cm-settings-note">
         {accountStatus === "guest"
           ? "This browser is using a guest session. If that session is lost, you may lose access to your order history. Link Google to this guest account or sign in with your verified WhatsApp number before placing the order."
-          : accountError || "You are signed in to another FreshMade app. Switch accounts before placing a customer order."}
+          : accountError || "You are signed in to another Fetcha app. Switch accounts before placing a customer order."}
       </p>
       <Link className="cm-button" href={accountStatus === "guest" ? "/account/sign-in?preserve=guest" : "/account/sign-in"}>Save account and continue</Link>
       <p className="cm-settings-note">Your cart is saved on this device and will be here when you return.</p>
@@ -575,7 +575,7 @@ export function CheckoutForm() {
               </div>}
               <label className="cm-form-field">Card nickname (optional)<input className="cm-input" maxLength={40} value={cardNickname} onChange={(event) => setCardNickname(event.target.value)} placeholder="e.g. My FNB card" /></label>
               <label className="cm-pay-save"><input type="checkbox" checked={saveCard} onChange={(event) => setSaveCard(event.target.checked)} /><span>Save this card for next time. Paystack securely stores the reusable authorization.</span></label>
-              <p className="cm-co-secure">{Icon.lock}You will enter card details on Paystack. FreshMade never stores your PAN or CVV.</p>
+              <p className="cm-co-secure">{Icon.lock}You will enter card details on Paystack. Fetcha never stores your PAN or CVV.</p>
             </div>}
             {paymentOption === "card_delivery" || paymentOption === "card_collection"
               ? <p className="cm-co-secure">{Icon.lock}The order stays unpaid until the vendor or driver confirms payment received.</p>

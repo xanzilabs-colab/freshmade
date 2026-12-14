@@ -77,7 +77,7 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
       if (pickupPinError) throw pickupPinError;
       await enqueue(vendor.whatsapp_e164, event, {
         orderId,
-        text: `Order #${order.number} is ready for driver pickup. Before handing over the order, ask the driver to show their FreshMade app and match this pickup code: ${pickupPin.pin}.`,
+        text: `Order #${order.number} is ready for driver pickup. Before handing over the order, ask the driver to show their Fetcha app and match this pickup code: ${pickupPin.pin}.`,
         template: "vendor_driver_pickup",
         vars: [`#${order.number}`, pickupPin.pin],
       }, `wa:${orderId}:vendor:${event}:pickup-code`);
@@ -125,7 +125,7 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
       ? `${vendor.business_name} could not fulfil order #${order.number}. Any payment will be refunded.`
       : event === "no_show"
         ? `Order #${order.number} was marked as not collected.`
-      : `Order #${order.number} has been ${event}. Thanks for ordering with FreshMade.`;
+      : `Order #${order.number} has been ${event}. Thanks for ordering with Fetcha.`;
     await enqueue(group.contact_phone_e164, event, {
       orderId,
       text,
@@ -356,12 +356,12 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
           if (payload.autoAccepted) {
             await sendWa(message.phone_e164!, {
               type: "text",
-              body: `FreshMade order #${payload.number} was automatically accepted and is ready to prepare.\n${payload.items}\nTotal: R${(Number(payload.total) / 100).toFixed(2)}\nOpen the vendor app to update its status.`,
+              body: `Fetcha order #${payload.number} was automatically accepted and is ready to prepare.\n${payload.items}\nTotal: R${(Number(payload.total) / 100).toFixed(2)}\nOpen the vendor app to update its status.`,
             }, template, message.id);
           } else {
             await sendWa(message.phone_e164!, {
               type: "buttons",
-              body: `New FreshMade order #${payload.number}\n${payload.items}\nTotal: R${(Number(payload.total) / 100).toFixed(2)}\nChoose an action or reply ORDERS to view all orders.`,
+              body: `New Fetcha order #${payload.number}\n${payload.items}\nTotal: R${(Number(payload.total) / 100).toFixed(2)}\nChoose an action or reply ORDERS to view all orders.`,
               buttons: [
                 { id: `ord:acc:${payload.orderId}`, title: "Accept" },
                 { id: `ord:dec:${payload.orderId}`, title: "Decline" },
@@ -369,7 +369,7 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
             }, template, message.id, { fallbackOnAnySendError: true });
           }
         } else {
-          await sendWa(message.phone_e164!, { type: "text", body: payload.text ?? "FreshMade has an update for your order." }, payload.template ? { name: payload.template, vars: payload.vars ?? [] } : undefined, message.id);
+          await sendWa(message.phone_e164!, { type: "text", body: payload.text ?? "Fetcha has an update for your order." }, payload.template ? { name: payload.template, vars: payload.vars ?? [] } : undefined, message.id);
         }
       }
       const { error: updateError } = await admin.from("notification_outbox").update({ status: "sent", sent_at: new Date().toISOString(), attempts: message.attempts + 1 }).eq("id", message.id);

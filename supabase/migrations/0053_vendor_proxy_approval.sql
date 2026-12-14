@@ -107,7 +107,7 @@ begin
       is_checked_in = false,
       checked_in_at = null,
       status_changed_at = now(),
-      status_reason = 'Temporary approval expired after 7 days. Awaiting FreshMade review.'
+      status_reason = 'Temporary approval expired after 7 days. Awaiting Fetcha review.'
   where status::text = 'proxy_approved'
     and proxy_approved_at <= now() - interval '7 days';
 

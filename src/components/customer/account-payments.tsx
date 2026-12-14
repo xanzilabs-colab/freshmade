@@ -87,7 +87,7 @@ export function AccountPayments() {
     <main className="cm-page cm-settings-page">
       <CustomerPageBack href="/account" label="Account" />
       <div className="cm-page-heading"><p className="cm-eyebrow">PAYMENTS</p><h1>Saved cards</h1></div>
-      <p className="cm-settings-note">FreshMade never stores your card number or CVV. Paystack stores the reusable authorization used for future payments.</p>
+      <p className="cm-settings-note">Fetcha never stores your card number or CVV. Paystack stores the reusable authorization used for future payments.</p>
       {loading ? <p className="cm-settings-card">Loading saved cards…</p> : methods.length === 0
         ? <section className="cm-settings-card"><h2>No saved cards</h2><p>Save a card after a successful online payment, or verify a card below.</p></section>
         : <section className="cm-payment-list">{methods.map((card) => <article className="cm-payment-card" key={card.id}>

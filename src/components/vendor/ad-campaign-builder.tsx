@@ -125,7 +125,7 @@ function AdPreview({ draft }: { draft: Draft }) {
   return <div className="ad-wizard-preview" style={{ "--ad-accent": draft.accentColor } as React.CSSProperties}>
     <div className="ad-wizard-preview-heading"><small>How customers will see it</small><span><i />{draft.accentColor.toUpperCase()}</span></div>
     <div className="ad-wizard-phone">
-      <div className="ad-wizard-phone-head"><b>FreshMade</b><span>Lebowakgomo</span></div>
+      <div className="ad-wizard-phone-head"><b>Fetcha</b><span>Lebowakgomo</span></div>
       <div className="ad-wizard-search">Search local food</div>
       {placement === "hero_carousel" && <div className="ad-wizard-label">Sponsored</div>}
       {placement === "mid_banner" && <><div className="ad-wizard-skeleton" /><div className="ad-wizard-skeleton" /></>}

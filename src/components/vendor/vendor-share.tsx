@@ -13,7 +13,7 @@ export function VendorShare({ slug, businessName }: { slug: string; businessName
   const link = `${origin}/v/${slug}?ref=poster`;
   const image = `/api/vendors/${slug}/poster?format=${format}&output=png`;
   const qr = `/api/vendors/${slug}/poster?format=${format}&output=qr`;
-  const encoded = encodeURIComponent(`🍽 ${businessName} is on FreshMade! Order for delivery or collection 👉 ${link}`);
+  const encoded = encodeURIComponent(`🍽 ${businessName} is on Fetcha! Order for delivery or collection 👉 ${link}`);
 
   async function copyLink() {
     if (copying) return;
@@ -28,7 +28,7 @@ export function VendorShare({ slug, businessName }: { slug: string; businessName
   function download() {
     const anchor = document.createElement("a");
     anchor.href = image;
-    anchor.download = `${slug}-freshamade-poster.png`;
+    anchor.download = `${slug}-fetcha-poster.png`;
     anchor.click();
   }
 
@@ -39,8 +39,8 @@ export function VendorShare({ slug, businessName }: { slug: string; businessName
     <div className="mb-4 grid grid-cols-2 gap-2">{(["portrait", "landscape"] as const).map((value) => <button key={value} className={`btn ${format === value ? "btn-primary" : "btn-secondary"}`} onClick={() => setFormat(value)}>{value === "portrait" ? "Portrait" : "Landscape"}</button>)}</div>
     <figure className={`vendor-share-poster vendor-share-poster--${format}`} aria-label={`${businessName} shop poster`}>
       <div className="vendor-share-brand">
-        <span className="vendor-share-brand-mark" aria-hidden><svg viewBox="0 0 24 24"><path d="M5 19C5 10 10 5 20 4c0 10-4 15-13 15z" /><path d="m5 19 7-7" /></svg></span>
-        <span><strong>FreshMade</strong><small>LOCAL FOOD, MADE CLOSE</small></span>
+        <Image className="vendor-share-logo" src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} />
+        <span><small>LOCAL FOOD, MADE CLOSE</small></span>
       </div>
       <div className="vendor-share-copy">
         <span className="vendor-share-eyebrow">YOUR NEIGHBOURHOOD FAVOURITE</span>
@@ -61,9 +61,9 @@ export function VendorShare({ slug, businessName }: { slug: string; businessName
       </div>
       <div className="vendor-share-qr-card">
         <div className="vendor-share-qr">
-          <Image src={qr} alt={`QR code to open ${businessName}'s FreshMade menu`} fill sizes="(max-width: 480px) 108px, 132px" unoptimized />
+          <Image src={qr} alt={`QR code to open ${businessName}'s Fetcha menu`} fill sizes="(max-width: 480px) 108px, 132px" unoptimized />
         </div>
-        <span><strong>SCAN TO OPEN THE MENU</strong><small>Order on FreshMade</small></span>
+        <span><strong>SCAN TO OPEN THE MENU</strong><small>Order on Fetcha</small></span>
       </div>
       <figcaption className="vendor-share-footer">{link.replace(/^https?:\/\//, "")}</figcaption>
     </figure>

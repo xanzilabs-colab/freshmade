@@ -71,7 +71,7 @@ async function handleAdminMessage(input: WaIn, reply: Reply, adminId: string) {
   if (command === "menu" || replyId === "ad:menu") {
     return reply({
       type: "list",
-      body: `FreshMade admin tools${hint}`,
+      body: `Fetcha admin tools${hint}`,
       button: "Admin menu",
       sections: [
         { title: "Operations", rows: [
@@ -356,7 +356,7 @@ async function handleOnboarding(input: WaIn, session: Session, reply: Reply) {
       return finishOnboarding(session, reply);
     }
   }
-  return reply({ type: "text", body: `Let's continue your FreshMade setup. Type *exit* to stop.${hint}` });
+  return reply({ type: "text", body: `Let's continue your Fetcha setup. Type *exit* to stop.${hint}` });
 }
 
 async function askHours(reply: Reply, intro?: string) {
@@ -559,7 +559,7 @@ async function processInbound(input: WaIn) {
       ? [{ id: vendor.is_checked_in ? "m:closed" : "m:open", title: vendor.is_checked_in ? "Pause orders" : "Open for orders" }]
       : [];
     const statusText = vendor.status === "proxy_approved"
-      ? vendor.is_checked_in ? "temporarily open for orders while FreshMade reviews your shop" : "temporarily approved, paused while FreshMade reviews your shop"
+      ? vendor.is_checked_in ? "temporarily open for orders while Fetcha reviews your shop" : "temporarily approved, paused while Fetcha reviews your shop"
       : vendor.status === "active"
         ? vendor.is_checked_in ? "open for orders" : "paused"
         : "awaiting approval";
@@ -584,7 +584,7 @@ async function processInbound(input: WaIn) {
       !vendor.proxy_approved_at
       || Date.parse(vendor.proxy_approved_at) <= Date.now() - 7 * 24 * 60 * 60 * 1000
     )) {
-      return reply({ type: "text", body: "Your temporary approval has ended. Your shop is paused while FreshMade reviews your account." });
+      return reply({ type: "text", body: "Your temporary approval has ended. Your shop is paused while Fetcha reviews your account." });
     }
     if (isOpen && vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now()) {
       return reply({ type: "text", body: "Your verification documents are overdue. Upload your ID, front-facing selfie, and proof of account in the vendor app before opening your shop." });
@@ -605,7 +605,7 @@ async function processInbound(input: WaIn) {
   if (!vendor) {
     if (command === "register" || (input.replyId ?? "") === "ob:start") {
       await setState(session, "ob_name", {});
-      return reply({ type: "text", body: `Welcome to FreshMade. What is the name of your business?${hint}` });
+      return reply({ type: "text", body: `Welcome to Fetcha. What is the name of your business?${hint}` });
     }
     if (command === "help" || command === "menu" || (input.replyId ?? "") === "ob:help") {
       await setState(session, "ob_welcome", {});
@@ -615,7 +615,7 @@ async function processInbound(input: WaIn) {
       ));
     }
     await setState(session, "ob_welcome", {});
-    return reply(buttons("Welcome to FreshMade! Register your local food business or type HELP to learn more.", [{ id: "ob:start", title: "Register my business" }, { id: "ob:help", title: "How it works" }]));
+    return reply(buttons("Welcome to Fetcha! Register your local food business or type HELP to learn more.", [{ id: "ob:start", title: "Register my business" }, { id: "ob:help", title: "How it works" }]));
   }
   if (command === "login" || command === "code") {
     const { sendLoginCode } = await import("@/lib/otp");

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
@@ -45,7 +46,7 @@ export function RouteLoadingIndicator() {
 
   return navigationLoading ? <div className="app-route-progress" role="status" aria-live="polite">
     <div className="app-route-progress-card">
-    <span className="fm-loading-spinner" aria-hidden="true" />
+      <Image src="/fetcha-assets/runner-teal.png" alt="" width={1134} height={968} />
       <span>Loading page…</span>
     </div>
   </div> : null;

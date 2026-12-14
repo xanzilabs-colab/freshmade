@@ -69,7 +69,7 @@ export async function renderVendorPoster(slug: string, format: "portrait" | "lan
       <path d="M15.5 19.5C15.2 11.6 19.1 5.7 27.5 4c-.6 8.2-3.8 14.6-12 15.5Z" transform="translate(78 61) scale(1.55)" fill="#14532d"/>
       <path d="M15.2 19.5c.6-6-1.6-10.5-6.9-13.5.1 6.1 1.8 11.5 6.9 13.5Z" transform="translate(78 61) scale(1.55)" fill="#fff"/>
       <path d="M15.3 20.8c.1-7.3 2.4-12.6 6.8-17.4" transform="translate(78 61) scale(1.55)" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="1.2"/>
-      <text x="142" y="91" fill="#ffffff" font-family="system-ui, sans-serif" font-size="${isLandscape ? 34 : 38}" font-weight="800">FreshMade</text>
+      <text x="142" y="91" fill="#ffffff" font-family="system-ui, sans-serif" font-size="${isLandscape ? 34 : 38}" font-weight="800">Fetcha</text>
       <text x="144" y="119" fill="#d8e8c1" font-family="system-ui, sans-serif" font-size="14" font-weight="700" letter-spacing="2">LOCAL FOOD, MADE CLOSE</text>
       <text x="${textX}" y="${textY - 40}" fill="#4a7324" font-family="system-ui, sans-serif" font-size="17" font-weight="800" letter-spacing="2">YOUR NEIGHBOURHOOD FAVOURITE</text>
       <text x="${textX}" y="${textY}" fill="#17210f" font-family="system-ui, sans-serif" font-size="${titleSize}" font-weight="800">${titleText}</text>
@@ -81,8 +81,8 @@ export async function renderVendorPoster(slug: string, format: "portrait" | "lan
       <rect x="${qrX - 28}" y="${qrY - 28}" width="${qrBox + 56}" height="${isLandscape ? 380 : 446}" rx="30" fill="#ffffff" stroke="#e9e6da" stroke-width="2"/>
       ${qrSvg}
       <text x="${qrX + qrBox / 2}" y="${qrY + qrBox + (isLandscape ? 36 : 42)}" text-anchor="middle" fill="#17210f" font-family="system-ui, sans-serif" font-size="${isLandscape ? 20 : 23}" font-weight="800">SCAN TO OPEN THE MENU</text>
-      <text x="${qrX + qrBox / 2}" y="${qrY + qrBox + (isLandscape ? 65 : 76)}" text-anchor="middle" fill="#5c6554" font-family="system-ui, sans-serif" font-size="${isLandscape ? 14 : 16}">Order on FreshMade</text>
-      <text x="${isLandscape ? 72 : width / 2}" y="${isLandscape ? 594 : 1320}" text-anchor="${isLandscape ? "start" : "middle"}" fill="#5c6554" font-family="system-ui, sans-serif" font-size="16" font-weight="600">${escape(base.replace(/^https?:\/\//, ""))} · ${categoryName} · FreshMade</text>
+      <text x="${qrX + qrBox / 2}" y="${qrY + qrBox + (isLandscape ? 65 : 76)}" text-anchor="middle" fill="#5c6554" font-family="system-ui, sans-serif" font-size="${isLandscape ? 14 : 16}">Order on Fetcha</text>
+      <text x="${isLandscape ? 72 : width / 2}" y="${isLandscape ? 594 : 1320}" text-anchor="${isLandscape ? "start" : "middle"}" fill="#5c6554" font-family="system-ui, sans-serif" font-size="16" font-weight="600">${escape(base.replace(/^https?:\/\//, ""))} · ${categoryName} · Fetcha</text>
     </svg>`,
     qrSvg: qr,
     businessName,

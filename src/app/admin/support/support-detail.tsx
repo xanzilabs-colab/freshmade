@@ -183,8 +183,8 @@ export function AdminSupportDetail({ ticketId }: { ticketId: string }) {
     const orderNumber = order?.number;
     const subject = ticket?.subject || "the reported order issue";
     setRequestMessage(orderNumber
-      ? `FreshMade Support is following up on Order #${orderNumber} regarding "${subject}". Please review the order and reply here with your findings.`
-      : `FreshMade Support is following up regarding "${subject}". Please reply here with your findings.`);
+      ? `Fetcha Support is following up on Order #${orderNumber} regarding "${subject}". Please review the order and reply here with your findings.`
+      : `Fetcha Support is following up regarding "${subject}". Please reply here with your findings.`);
   }
 
   if (loading && !ticket) return <p className="card p-5">Loading support ticket…</p>;
@@ -260,7 +260,7 @@ export function AdminSupportDetail({ ticketId }: { ticketId: string }) {
 
         {requestParty && <form className="card p-4" onSubmit={(event) => void submitPartyRequest(event)}>
           <h2 className="font-extrabold">{requestParty === "vendor" ? "Relay this order report to the vendor" : "Request a response from the driver"}</h2>
-          <p className="mt-1 text-xs text-[var(--text-2)]">This opens a separate FreshMade Support conversation linked to Order #{order?.number ?? "—"}.</p>
+          <p className="mt-1 text-xs text-[var(--text-2)]">This opens a separate Fetcha Support conversation linked to Order #{order?.number ?? "—"}.</p>
           <label className="mt-3 block text-sm font-bold" htmlFor="support-party-message">Message</label>
           <textarea id="support-party-message" className="field mt-1" rows={3} maxLength={2000} required value={requestMessage} onChange={(event) => setRequestMessage(event.target.value)} />
           <div className="mt-3 flex gap-2">

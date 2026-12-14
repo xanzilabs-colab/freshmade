@@ -1,12 +1,17 @@
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open("freshamade-shell-v3").then((cache) => cache.addAll(["/", "/offline.html"])));
+  event.waitUntil(caches.open("freshamade-shell-v4").then((cache) => cache.addAll([
+    "/",
+    "/offline.html",
+    "/fetcha-assets/logo-teal.png",
+    "/fetcha-assets/runner-teal.png",
+  ])));
   self.skipWaiting();
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys
-        .filter((key) => key.startsWith("freshamade-shell-") && key !== "freshamade-shell-v3")
+        .filter((key) => key.startsWith("freshamade-shell-") && key !== "freshamade-shell-v4")
         .map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
@@ -15,14 +20,14 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/vendor") || url.pathname.startsWith("/driver") || url.pathname.startsWith("/admin") || url.pathname.startsWith("/checkout")) return;
   event.respondWith(fetch(event.request).catch(async () => {
-    const cache = await caches.open("freshamade-shell-v3");
+    const cache = await caches.open("freshamade-shell-v4");
     return (await cache.match(event.request)) || (await cache.match("/offline.html"));
   }));
 });
 self.addEventListener("push", (event) => {
   let payload = {};
-  try { payload = event.data ? event.data.json() : {}; } catch { payload = { title: "FreshMade", body: event.data?.text() ?? "" }; }
-  event.waitUntil(self.registration.showNotification(payload.title || "FreshMade", { body: payload.body || "", data: { url: payload.url || "/" } }));
+  try { payload = event.data ? event.data.json() : {}; } catch { payload = { title: "Fetcha", body: event.data?.text() ?? "" }; }
+  event.waitUntil(self.registration.showNotification(payload.title || "Fetcha", { body: payload.body || "", data: { url: payload.url || "/" } }));
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
@@ -37,7 +42,7 @@ self.addEventListener("notificationclick", (event) => {
         await (navigatedClient ?? windowClient).focus();
         return;
       } catch (error) {
-        console.warn("Could not navigate the open FreshMade app to the notification target.", error);
+        console.warn("Could not navigate the open Fetcha app to the notification target.", error);
       }
     }
     await self.clients.openWindow(target.href);

@@ -157,7 +157,7 @@ export function AppPermissionPrompt({ app }: { app: AppRole }) {
     <section className="cm-permission-sheet" role="dialog" aria-modal="true" aria-labelledby={`permission-title-${app}`}>
       <div className="cm-permission-grab" aria-hidden />
       <h2 id={`permission-title-${app}`}>Set up app permissions</h2>
-      <p className="cm-permission-intro">Allow location and notifications so FreshMade can provide relevant updates. You can change these later in account settings.</p>
+      <p className="cm-permission-intro">Allow location and notifications so Fetcha can provide relevant updates. You can change these later in account settings.</p>
       {locationSupported && !locationGranted && <LocationPermissionSettings app={app} embedded onGranted={() => { setLocationGranted(true); finishIfEnabled(); }} />}
       {pushSupported && !pushEnabled && <PushSubscribe app={app} embedded onEnabled={() => { setPushEnabled(true); finishIfEnabled(); }} />}
       {!locationSupported && !pushSupported && <p className="cm-permission-status" role="status">This browser does not support location or push notifications.</p>}

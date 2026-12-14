@@ -22,7 +22,7 @@ export async function GET() {
       savedAddresses: addresses ?? [],
     }, {
       headers: {
-        "Content-Disposition": 'attachment; filename="freshamade-account-data.json"',
+        "Content-Disposition": 'attachment; filename="fetcha-account-data.json"',
         "Cache-Control": "no-store",
       },
     });

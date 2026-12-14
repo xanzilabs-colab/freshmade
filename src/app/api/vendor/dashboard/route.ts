@@ -195,7 +195,7 @@ export async function POST(request: Request) {
       !vendor.proxy_approved_at
       || Date.parse(vendor.proxy_approved_at) <= Date.now() - 7 * 24 * 60 * 60 * 1000
     )) {
-      throw new HttpError(409, "Your temporary approval has ended. Your shop is paused while FreshMade reviews your account.");
+      throw new HttpError(409, "Your temporary approval has ended. Your shop is paused while Fetcha reviews your account.");
     }
     if (input.open && vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now()) {
       throw new HttpError(409, "Upload your ID, front-facing selfie, and proof of account before opening your shop.");

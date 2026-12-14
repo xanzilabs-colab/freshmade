@@ -147,7 +147,7 @@ export async function POST(request: Request) {
         if (!provider.createTransferRecipient || !provider.transfer) throw new HttpError(503, "Refund transfers are not configured.");
         const { decryptBankAccount } = await import("@/lib/crypto");
         const recipient = await provider.createTransferRecipient({
-          name: "FreshMade customer",
+          name: "Fetcha customer",
           accountNumber: decryptBankAccount(bank.account_number_enc),
           bankCode: bank.bank_code,
         });

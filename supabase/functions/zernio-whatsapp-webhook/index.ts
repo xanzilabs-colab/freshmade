@@ -130,11 +130,11 @@ async function handleLoginCode(admin: ReturnType<typeof createClient>, phone: st
   const { data: allowed, error: attemptError } = await admin.rpc("record_whatsapp_login_attempt", { p_phone_e164: phone });
   if (attemptError) throw attemptError;
   if (allowed !== true) {
-    await reply(phone, input.conversationId, "Too many login-code attempts. Wait an hour and start again in FreshMade.", input.messageId);
+    await reply(phone, input.conversationId, "Too many login-code attempts. Wait an hour and start again in Fetcha.", input.messageId);
     return true;
   }
   if (!candidate || candidate.status !== "waiting" || Date.parse(String(candidate.expires_at)) <= Date.now()) {
-    await reply(phone, input.conversationId, "That login code is invalid or expired. Go back to FreshMade and start again.", input.messageId);
+    await reply(phone, input.conversationId, "That login code is invalid or expired. Go back to Fetcha and start again.", input.messageId);
     return true;
   }
 
@@ -145,7 +145,7 @@ async function handleLoginCode(admin: ReturnType<typeof createClient>, phone: st
     .select("id,requested_by_user_id,phone_e164,expires_at").maybeSingle();
   if (claimError) throw claimError;
   if (!pending) {
-    await reply(phone, input.conversationId, "That login code is invalid or expired. Go back to FreshMade and start again.", input.messageId);
+    await reply(phone, input.conversationId, "That login code is invalid or expired. Go back to Fetcha and start again.", input.messageId);
     return true;
   }
 
@@ -155,11 +155,11 @@ async function handleLoginCode(admin: ReturnType<typeof createClient>, phone: st
   if (profile) {
     const known = await completeKnownUser(admin, pending, profile);
     if (!known) {
-      await reply(phone, input.conversationId, "This number cannot be used for customer sign-in. Contact FreshMade support.", input.messageId);
+      await reply(phone, input.conversationId, "This number cannot be used for customer sign-in. Contact Fetcha support.", input.messageId);
       return true;
     }
     const appLink = new URL("/orders", Deno.env.get("NEXT_PUBLIC_APP_URL")!).toString();
-    await reply(phone, input.conversationId, `Welcome back${known.name ? `, ${known.name}` : ""}! You're logged in. Return to FreshMade: ${appLink}`, input.messageId);
+    await reply(phone, input.conversationId, `Welcome back${known.name ? `, ${known.name}` : ""}! You're logged in. Return to Fetcha: ${appLink}`, input.messageId);
     return true;
   }
 
@@ -190,11 +190,11 @@ async function handleName(admin: ReturnType<typeof createClient>, phone: string,
   if (existing) {
     const known = await completeKnownUser(admin, pending, existing);
     if (!known) {
-      await reply(phone, input.conversationId, "This number cannot be used for customer sign-in. Contact FreshMade support.", input.messageId);
+      await reply(phone, input.conversationId, "This number cannot be used for customer sign-in. Contact Fetcha support.", input.messageId);
       return true;
     }
     const appLink = new URL("/orders", Deno.env.get("NEXT_PUBLIC_APP_URL")!).toString();
-    await reply(phone, input.conversationId, `Welcome back${known.name ? `, ${known.name}` : ""}! You're logged in. Return to FreshMade: ${appLink}`, input.messageId);
+    await reply(phone, input.conversationId, `Welcome back${known.name ? `, ${known.name}` : ""}! You're logged in. Return to Fetcha: ${appLink}`, input.messageId);
     return true;
   }
 
@@ -204,7 +204,7 @@ async function handleName(admin: ReturnType<typeof createClient>, phone: string,
   if (!owner || owner.role !== "customer" || (owner.phone_e164 && owner.phone_e164 !== phone)) {
     const { error: failError } = await admin.from("pending_logins").update({ status: "failed" }).eq("id", pending.id).eq("status", "verified");
     if (failError) throw failError;
-    await reply(phone, input.conversationId, "We couldn't link this number to the current account. Sign in again and retry from FreshMade.", input.messageId);
+    await reply(phone, input.conversationId, "We couldn't link this number to the current account. Sign in again and retry from Fetcha.", input.messageId);
     return true;
   }
 
@@ -228,7 +228,7 @@ async function handleName(admin: ReturnType<typeof createClient>, phone: string,
       const known = await completeKnownUser(admin, pending, racedProfile);
       if (!known) throw new Error("Could not complete the customer account.");
       const appLink = new URL("/orders", Deno.env.get("NEXT_PUBLIC_APP_URL")!).toString();
-      await reply(phone, input.conversationId, `Welcome back${known.name ? `, ${known.name}` : ""}! You're logged in. Return to FreshMade: ${appLink}`, input.messageId);
+      await reply(phone, input.conversationId, `Welcome back${known.name ? `, ${known.name}` : ""}! You're logged in. Return to Fetcha: ${appLink}`, input.messageId);
       return true;
     }
     userId = created.user.id;
@@ -252,7 +252,7 @@ async function handleName(admin: ReturnType<typeof createClient>, phone: string,
 
   await finishForUser(admin, pending, userId, cleanedName);
   const appLink = new URL("/orders", Deno.env.get("NEXT_PUBLIC_APP_URL")!).toString();
-  await reply(phone, input.conversationId, `Thanks ${cleanedName}! Head back to FreshMade: ${appLink}`, input.messageId);
+  await reply(phone, input.conversationId, `Thanks ${cleanedName}! Head back to Fetcha: ${appLink}`, input.messageId);
   return true;
 }
 
@@ -264,7 +264,7 @@ async function forwardToApp(raw: string, signature: string) {
     headers: { "Content-Type": "application/json", "x-zernio-signature": signature },
     body: raw,
   });
-  if (!response.ok) throw new Error(`FreshMade WhatsApp handler returned ${response.status}.`);
+  if (!response.ok) throw new Error(`Fetcha WhatsApp handler returned ${response.status}.`);
   return new Response("ok", { status: 200 });
 }
 

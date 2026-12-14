@@ -93,7 +93,7 @@ export async function POST(request: Request) {
       paymentOption: "card",
       saveCard: true,
       cardNickname: input.nickname,
-      customer: { name: "FreshMade customer", email: input.email, phone: "" },
+      customer: { name: "Fetcha customer", email: input.email, phone: "" },
       metadata: {
         transaction_id: transaction.id,
         transaction_type: "verification",

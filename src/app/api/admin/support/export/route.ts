@@ -70,7 +70,7 @@ export async function GET(request: Request) {
     return new Response(content, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="freshmade-support-${new Date().toISOString().slice(0, 10)}.csv"`,
+        "Content-Disposition": `attachment; filename="fetcha-support-${new Date().toISOString().slice(0, 10)}.csv"`,
         "Cache-Control": "private, no-store",
       },
     });

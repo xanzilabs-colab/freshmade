@@ -9,7 +9,7 @@ import { getActiveVendorPromotions } from "@/lib/vendor-promotions";
 export const dynamic = "force-dynamic";
 
 export default async function ItemPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
-  if (!hasSupabaseEnv()) return <div className="customer-app"><CustomerHeader /><main className="cm-page"><CustomerPageBack href="/order" label="FreshMade" /><section className="cm-empty-state"><p>Set up Supabase to load this item.</p></section></main></div>;
+  if (!hasSupabaseEnv()) return <div className="customer-app"><CustomerHeader /><main className="cm-page"><CustomerPageBack href="/order" label="Fetcha" /><section className="cm-empty-state"><p>Set up Supabase to load this item.</p></section></main></div>;
   const { slug, id } = await params;
   const admin = supabaseAdmin();
   let vendorQuery = admin.from("vendors").select("id,slug,business_name,status,is_demo,compliance_documents_due_at").eq("slug", slug).in("status", ["active", "proxy_approved"]).eq("is_store_active", true);

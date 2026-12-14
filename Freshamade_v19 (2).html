@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Freshamade – Order from local cooks, bakers and growers</title>
+<title>Fetcha – Order from local cooks, bakers and growers</title>
 <meta name="theme-color" content="#fbfaf5">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -587,7 +587,7 @@ body.comode .tabbar{display:none}
   .cat{min-width:92px;width:auto;flex:none}
 }
 
-/* ===== Freshamade identity v4: fresh green, warm neutrals, friendly type ===== */
+/* ===== Fetcha identity v4: fresh green, warm neutrals, friendly type ===== */
 :root{
   --ink:#17210f; --mute:#5c6554; --faint:#8c9484; --line:#e9e6da; --soft:#f2f0e6; --soft2:#f8f7f0;
   --green:#71a43f; --greenhov:#639636; --greendk:#4a7324; --greenbg:#e4eecb; --green2:#d2e4aa; --gold:#f0a91c; --bg:#fbfaf5;
@@ -1557,7 +1557,7 @@ body.sbar-on .sbar{transform:none;visibility:visible;transition:transform .22s}
 
 <header class="top">
   <div class="wrap in">
-    <button class="logo" data-a="nav" data-to="home" aria-label="Freshamade home"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19C5 10 10 5 20 4c0 10-4 15-13 15z"/><path d="M5 19l7-7"/></svg></i><span class="lt">Freshamade</span></button>
+    <button class="logo" data-a="nav" data-to="home" aria-label="Fetcha home"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19C5 10 10 5 20 4c0 10-4 15-13 15z"/><path d="M5 19l7-7"/></svg></i><span class="lt">Fetcha</span></button>
     <button class="locbtn" data-a="addr" aria-label="Change delivery address">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
       <small>Deliver to</small><span id="locname">Add address</span>
@@ -1604,7 +1604,7 @@ body.sbar-on .sbar{transform:none;visibility:visible;transition:transform .22s}
 
 <script>
 /* =========================================================
-   Freshamade – ordering app (single file, no build step)
+   Fetcha – ordering app (single file, no build step)
 
    • DEMO_DATA=false previews the "no approved vendors yet" state.
    • Photos: set `img` on a vendor (cover) or a menu item to a real
@@ -1767,7 +1767,7 @@ S.orders.forEach(o=>{if(o.hold!=null)o.ts=Date.now()-18*6e4});
 const allRv=()=>SEED_RV.concat(S.reviews);
 const itemRv=pid=>allRv().filter(r=>r.pid===pid);
 function itemStats(pid){const l=itemRv(pid),d=[0,0,0,0,0];l.forEach(r=>d[r.rating-1]++);const c=l.length;return {count:c,avg:c?Math.round(l.reduce((a,r)=>a+r.rating,0)/c*10)/10:0,dist:d}}
-const dispName=()=>{const n=(S.profile.name||'').trim();if(!n)return 'Freshamade customer';const w=n.split(/\s+/);return w.length>1?w[0]+' '+w[w.length-1][0].toUpperCase()+'.':w[0]};
+const dispName=()=>{const n=(S.profile.name||'').trim();if(!n)return 'Fetcha customer';const w=n.split(/\s+/);return w.length>1?w[0]+' '+w[w.length-1][0].toUpperCase()+'.':w[0]};
 const ago=ts=>{const m=(Date.now()-ts)/60000;if(m<60)return 'Just now';if(m<1440)return Math.round(m/60)+' h ago';const d=Math.round(m/1440);if(d<30)return d+(d===1?' day ago':' days ago');return new Date(ts).toLocaleDateString('en-ZA',{day:'numeric',month:'short',year:'numeric'})};
 const draftFor=pid=>(S.rv.r[pid]=S.rv.r[pid]||{rating:0,text:'',imgs:[]});
 const readImg=f=>new Promise(res=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,720/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.72))};im.onerror=()=>res(null);im.src=fr.result};fr.onerror=()=>res(null);fr.readAsDataURL(f)});
@@ -1807,7 +1807,7 @@ function itemRow(p,showStore){
     <div class="ip ${p.img?'has':''}">${p.img?ph(p.img,I[p.cat]):''}<span class="plus">${I.plus}</span></div></button>`;
 }
 function emptyBlock(ic,t,p,btn){return `<div class="empty"><div class="ei">${ic}</div><h3>${t}</h3><p>${p}</p>${btn||''}</div>`}
-const footer=()=>`<footer class="footer"><span>Freshamade · Lebowakgomo</span><a href="#/account">Privacy</a></footer>`;
+const footer=()=>`<footer class="footer"><span>Fetcha · Lebowakgomo</span><a href="#/account">Privacy</a></footer>`;
 
 /* ---------- views ---------- */
 function visibleStores(){
@@ -1905,7 +1905,7 @@ function viewStore(id){
   const secs=[]; const pops=its.filter(i=>i.pop); if(pops.length)secs.push({k:'popular',t:'Popular',list:pops});
   [...new Set(its.map(i=>i.cat))].forEach(c=>secs.push({k:c,t:CATLABEL[c],list:its.filter(i=>i.cat===c)}));
   const fav=S.favs.includes(v.id);
-  const btns=(cls)=>`<button class="hb fav ${fav?'on':''}" data-a="fav" data-id="${v.id}" aria-label="Favourite" aria-pressed="${fav}">${SI.heart}</button><button class="hb" data-a="ssearch" aria-label="Search">${I.search}</button><button class="hb" data-a="share" data-name="Freshamade" aria-label="Share">${SI.more}</button>`;
+  const btns=(cls)=>`<button class="hb fav ${fav?'on':''}" data-a="fav" data-id="${v.id}" aria-label="Favourite" aria-pressed="${fav}">${SI.heart}</button><button class="hb" data-a="ssearch" aria-label="Search">${I.search}</button><button class="hb" data-a="share" data-name="Fetcha" aria-label="Share">${SI.more}</button>`;
   const code=v.fee===0?null:(/FRESH10/.test(v.offer||'')?'FRESH10':'FREEDEL');
   const applied=code&&S.promo&&S.promo.code===code;
   const tk=v.fee===0?{t:'Free delivery on every order',a:`<strong>Minimum order ${R(v.min)}</strong>`}
@@ -2095,7 +2095,7 @@ function viewCheckout(){
       <div class="rule"></div>
       <div class="tot"><span>Total to pay</span><span>${R(t.total)}</span></div></div>
     ${t.save>0?`<div class="savebar"><i>${I.check}</i><span>You're saving <b>${R(t.save)}</b> on this order</span></div>`:''}
-    <p class="legal">Freshamade passes your order to the store. By confirming, you agree to the privacy notice.</p>
+    <p class="legal">Fetcha passes your order to the store. By confirming, you agree to the privacy notice.</p>
     <button class="btn block ${S.pay==='wallet'?'wal':''}" data-a="place" ${S.paying?'disabled':''}>${ctaL}</button></div></div></div></div>
   <div class="cobar"><button class="btn ${S.pay==='wallet'?'wal':''}" data-a="place" ${S.paying?'disabled':''}>${S.paying?'<span class="spin"></span>Processing…':`<span class="bl">${S.pay==='wallet'?PI.wallet+'Pay with '+W.name:['card','paystack'].includes(S.pay)?PI.lock+'Pay now':'Place order'}</span><span>${R(t.total)}</span>`}</button></div>${footer()}`;
 }
@@ -2381,7 +2381,7 @@ const PERM=store.get('fm_perm',{});
 const savePerm=()=>store.set('fm_perm',PERM);
 const PINFO={
  loc:{ico:I.pin,t:'Use your location?',yes:'Allow location',
-  s:'Freshamade uses your location to show stores that deliver to you and to help your rider find your door.'},
+  s:'Fetcha uses your location to show stores that deliver to you and to help your rider find your door.'},
  push:{ico:I.bell,t:'Get updates on your order',yes:'Turn on notifications',
   s:'Know when your food is being prepared, when your rider is on the way and when they arrive with your drop-off PIN.'}
 };
@@ -2537,7 +2537,7 @@ document.addEventListener('click',e=>{
     case 'tab': {const t=document.getElementById('m-'+d.k);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});break}
     case 'ssearch': openSearch();break;
     case 'feeinfo': toast((+d.fee?'Delivery '+R(+d.fee)+' + ':'Free delivery + ')+R(SERVICE_FEE)+' service fee per order');break;
-    case 'share': {const u=location.href,cp=()=>{try{navigator.clipboard.writeText(u).then(()=>toast('Link copied')).catch(()=>toast('Copy the link from your browser'))}catch(e){toast('Copy the link from your browser')}};if(navigator.share)navigator.share({title:'Freshamade',url:u}).catch(()=>{});else cp();break}
+    case 'share': {const u=location.href,cp=()=>{try{navigator.clipboard.writeText(u).then(()=>toast('Link copied')).catch(()=>toast('Copy the link from your browser'))}catch(e){toast('Copy the link from your browser')}};if(navigator.share)navigator.share({title:'Fetcha',url:u}).catch(()=>{});else cp();break}
     case 'fav': {const id=d.id,was=S.favs.includes(id);S.favs=was?S.favs.filter(x=>x!==id):[...S.favs,id];store.set('fm_favs',S.favs);document.querySelectorAll('.hb.fav').forEach(b=>{b.classList.toggle('on',!was);b.setAttribute('aria-pressed',String(!was))});toast(was?'Removed from favourites':'Saved to favourites');break}
     case 'open': {if($('#sov').classList.contains('open')){noteRecent();closeSearch()}const p=P(d.id);
       if(S.cart.items.length&&S.cart.sid!==p.v){pending=d.id;dialog('Start a new order?',`Your cart has items from ${V(S.cart.sid).name}. Adding from ${V(p.v).name} will clear it.`,'New order','Keep current order','newo')}

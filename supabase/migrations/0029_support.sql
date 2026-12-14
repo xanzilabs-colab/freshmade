@@ -68,7 +68,7 @@ insert into support_categories(slug, name, roles, kind, priority, sort_order) va
   ('d_bug', 'App or location problem', '{driver}', 'general', 'normal', 120),
   ('d_feedback', 'Suggestion or feedback', '{driver}', 'general', 'low', 130),
   ('d_other', 'Other', '{driver}', 'general', 'normal', 199),
-  ('admin_request', 'Request from FreshMade', '{customer,vendor,driver}', 'order', 'normal', 900);
+  ('admin_request', 'Request from Fetcha', '{customer,vendor,driver}', 'order', 'normal', 900);
 
 create table tickets (
   id uuid primary key default gen_random_uuid(),

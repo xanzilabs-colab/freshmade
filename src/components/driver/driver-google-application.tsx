@@ -80,7 +80,7 @@ export function DriverGoogleApplication() {
         <Link href="/driver/login" className="driver-button mt-6 block text-center">Back to driver sign in</Link>
       </> : <>
         <p className="driver-login-kicker mt-8">Google account</p>
-        <h1 className="driver-login-title">Apply to deliver with FreshMade</h1>
+        <h1 className="driver-login-title">Apply to deliver with Fetcha</h1>
         <p className="driver-login-description">Verify your WhatsApp number and choose your vehicle. Admin approval is required before driver tools are enabled.</p>
         {!whatsappAuthEnabled && <p className="fm-snackbar fm-snackbar--info" role="status">WhatsApp verification is disabled in this deployment. Try again later or contact support.</p>}
         {wasRejected && <p className="fm-snackbar fm-snackbar--error">Your previous application was not approved. You can update your details and apply again.</p>}
@@ -90,7 +90,7 @@ export function DriverGoogleApplication() {
           <label>WhatsApp number<input className="driver-field" required readOnly={sent} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
           {sent && <label>6-digit WhatsApp code<input className="driver-field text-center text-xl tracking-[.3em]" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
           <label>Vehicle type<select className="driver-field" value={vehicleType} onChange={(event) => setVehicleType(event.target.value === "bike" ? "bike" : "car")}><option value="car">Car</option><option value="bike">Motorbike</option></select></label>
-          <label className="flex items-start gap-3 text-sm"><input className="mt-1" type="checkbox" required checked={consentAccepted} onChange={(event) => setConsentAccepted(event.target.checked)} /><span>I agree to the privacy notice and consent to FreshMade reviewing these details for driver onboarding.</span></label>
+          <label className="flex items-start gap-3 text-sm"><input className="mt-1" type="checkbox" required checked={consentAccepted} onChange={(event) => setConsentAccepted(event.target.checked)} /><span>I agree to the privacy notice and consent to Fetcha reviewing these details for driver onboarding.</span></label>
           {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
           <button aria-busy={busy} disabled={busy || !whatsappAuthEnabled} className="driver-button">{busy ? "Please wait…" : !whatsappAuthEnabled ? "WhatsApp verification unavailable" : sent ? "Submit driver application" : "Send WhatsApp verification code"}</button>
         </form>

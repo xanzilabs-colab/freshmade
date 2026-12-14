@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { AppPermissionPrompt } from "@/components/permissions/app-permissions";
@@ -92,9 +93,9 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
     <div className={`driver-shell ${isLogin ? "driver-login-shell" : ""}`}>
       {!isLogin && <header className="driver-top">
         <div className="driver-wrap driver-top-inner">
-          <Link className="driver-logo" href="/driver" aria-label="FreshMade Driver home">
-            <i aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 19C5 10 10 5 20 4c0 10-4 15-13 15z"/><path d="M5 19l7-7"/></svg></i>
-            Freshamade <em>Driver</em>
+          <Link className="driver-logo" href="/driver" aria-label="Fetcha Driver home">
+            <Image src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} priority />
+            <em>Driver</em>
           </Link>
           <span className="driver-spacer" />
           <button

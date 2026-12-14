@@ -235,7 +235,7 @@ export function PromotionBanners() {
 
   return <section
     className="cm-promo-section"
-    aria-label="FreshMade highlights"
+    aria-label="Fetcha highlights"
     onMouseEnter={() => setPaused(true)}
     onMouseLeave={() => setPaused(false)}
     onFocusCapture={() => setPaused(true)}

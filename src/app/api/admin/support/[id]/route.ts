@@ -59,8 +59,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const messageList = messages.map((message) => ({
       ...message,
       sender_type: message.author_role === "admin" && message.internal ? "admin_internal" : message.author_role,
-      sender_name: message.author_role === "admin" ? "FreshMade Support"
-        : message.author_role === "system" ? "FreshMade"
+      sender_name: message.author_role === "admin" ? "Fetcha Support"
+        : message.author_role === "system" ? "Fetcha"
           : message.author_id === ticket.reporter_id ? reporter?.full_name ?? "Reporter"
             : message.author_id ? profiles.get(message.author_id)?.full_name ?? null : null,
     }));

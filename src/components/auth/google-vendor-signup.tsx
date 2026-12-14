@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
@@ -69,6 +70,7 @@ export function GoogleVendorSignup() {
 
   return <main className="vendor-centered-page grid min-h-screen place-items-center px-4 py-8">
     <section className="card w-full max-w-lg p-6 sm:p-8">
+      <Link href="/order" aria-label="Fetcha home"><Image className="fetcha-auth-logo" src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} /></Link>
       <Link href="/vendor/login" className="text-sm font-bold text-[var(--primary-700)]">{"<"} Vendor sign in</Link>
       <p className="mt-8 text-sm font-bold uppercase tracking-widest text-[var(--primary-700)]">Google account</p>
       <h1 className="mt-2 text-3xl font-black">Finish your vendor signup</h1>
@@ -80,7 +82,7 @@ export function GoogleVendorSignup() {
         <label className="block text-sm font-semibold">Business email <span className="font-normal text-[var(--muted)]">(optional)</span><input className="field mt-1" type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
         <label className="block text-sm font-semibold">WhatsApp number<input className="field mt-1" required readOnly={sent} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
         {sent && <label className="block text-sm font-semibold">6-digit WhatsApp code<input className="field mt-1 text-center text-xl tracking-[.3em]" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
-        <label className="vendor-consent"><input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and understand this verified number will identify my FreshMade vendor and WhatsApp conversations.</span></label>
+        <label className="vendor-consent"><input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and understand this verified number will identify my Fetcha vendor and WhatsApp conversations.</span></label>
         {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
         <button aria-busy={busy} disabled={busy || !whatsappAuthEnabled} className="btn btn-primary w-full">{busy ? "Please wait…" : !whatsappAuthEnabled ? "WhatsApp verification unavailable" : sent ? "Verify and create account" : "Send WhatsApp verification code"}</button>
       </form>

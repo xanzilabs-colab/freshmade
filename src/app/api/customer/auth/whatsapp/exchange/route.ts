@@ -18,7 +18,7 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (pendingError) throw pendingError;
     if (!pending || pending.status !== "completed" || !pending.verified_user_id || Date.parse(pending.expires_at) <= Date.now()) {
-      throw new HttpError(410, "This WhatsApp login has expired. Start again in FreshMade.");
+      throw new HttpError(410, "This WhatsApp login has expired. Start again in Fetcha.");
     }
 
     const { data: profile, error: profileError } = await admin.from("profiles")

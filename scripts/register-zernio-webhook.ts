@@ -25,7 +25,7 @@ async function main() {
   const existing = webhooks.find((webhook) => isRecord(webhook) && (webhook.url === url || webhook.url === previousUrl));
   const existingId = isRecord(existing) ? existing._id ?? existing.id ?? existing.webhookId : undefined;
   const configuration = {
-    name: "FreshMade",
+    name: "Fetcha",
     url,
     secret,
     events: ["message.received"],

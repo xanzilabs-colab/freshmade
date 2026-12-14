@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PublicParcelTracking } from "@/components/customer/parcels";
 
 export const metadata: Metadata = {
-  title: "Parcel tracking | FreshMade",
+  title: "Parcel tracking | Fetcha",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

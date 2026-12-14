@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AppPermissionPrompt } from "@/components/permissions/app-permissions";
@@ -87,10 +88,8 @@ export function VendorNavigation() {
 
   const brand = (
     <>
-      <span className="vendor-brand-mark" aria-hidden="true">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 19C5 10 10 5 20 4c0 10-4 15-13 15z" /><path d="M5 19l7-7" /></svg>
-      </span>
-      Freshamade <em>Vendor</em>
+      <Image className="vendor-brand-logo" src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} priority />
+      <em>Vendor</em>
     </>
   );
 
@@ -104,7 +103,7 @@ export function VendorNavigation() {
     <>
       <header className="vendor-header">
         <div className="vendor-nav">
-          <Link className="vendor-brand" href="/vendor" aria-label="Freshamade Vendor home">{brand}</Link>
+          <Link className="vendor-brand" href="/vendor" aria-label="Fetcha Vendor home">{brand}</Link>
           <span className="vendor-sp" />
         </div>
       </header>

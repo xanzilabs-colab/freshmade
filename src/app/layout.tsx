@@ -6,17 +6,25 @@ import { RouteLoadingIndicator } from "@/components/ui/route-loading-indicator";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Freshamade – Order from local cooks, bakers and growers",
+  title: "Fetcha – Order from local cooks, bakers and growers",
   description: "Discover local cooks, bakers, and growers around Lebowakgomo. Order for delivery or collection.",
   manifest: "/manifest.webmanifest",
-  applicationName: "FreshMade",
+  applicationName: "Fetcha",
+  icons: {
+    icon: [
+      { url: "/fetcha-assets/favicon.png", type: "image/png", sizes: "512x512" },
+      { url: "/icons/fetcha-32.png", type: "image/png", sizes: "32x32" },
+      { url: "/icons/fetcha-16.png", type: "image/png", sizes: "16x16" },
+    ],
+    apple: [{ url: "/icons/fetcha-180.png", type: "image/png", sizes: "180x180" }],
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#fbfaf5",
+  themeColor: "#04BDB7",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

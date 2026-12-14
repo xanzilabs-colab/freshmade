@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { AdminPayoutLink } from "@/components/admin/admin-payout-link";
 import { AdminAdCampaignLink } from "@/components/admin/admin-ad-campaign-link";
 import "./admin.css";
 
-export const metadata: Metadata = { title: "Admin | FreshMade", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Admin | Fetcha", robots: { index: false, follow: false } };
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return <div className="admin-shell">
     <header className="admin-header">
       <div className="admin-header-inner">
         <Link className="admin-wordmark" href="/admin">
-          <span className="admin-wordmark-mark" aria-hidden="true">F</span>
-          <span>FreshMade<small>OPERATIONS CONSOLE</small></span>
+          <Image src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} priority />
+          <small>OPERATIONS CONSOLE</small>
         </Link>
         <nav className="admin-nav" aria-label="Admin navigation">
           <Link href="/admin">Overview</Link>

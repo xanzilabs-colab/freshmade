@@ -175,7 +175,7 @@ async function notifyAdmins(ticketId: string, number: number, role: SupportRole,
   const { data: contacts, error: contactError } = await admin.from("wa_contacts")
     .select("user_id,phone_e164").in("user_id", adminIds).eq("opted_in", true);
   if (contactError) throw contactError;
-  const text = `${urgent ? "URGENT · " : ""}FreshMade support: ${role} request T-${number} · ${category}.\nOpen: ${process.env.NEXT_PUBLIC_APP_URL ?? ""}/admin/support/${ticketId}`;
+  const text = `${urgent ? "URGENT · " : ""}Fetcha support: ${role} request T-${number} · ${category}.\nOpen: ${process.env.NEXT_PUBLIC_APP_URL ?? ""}/admin/support/${ticketId}`;
   for (const contact of contacts ?? []) {
     await enqueueWhatsApp(contact.phone_e164, event, text, number, `support:${ticketId}:${event}:${contact.user_id}:whatsapp`);
   }
@@ -203,7 +203,7 @@ export async function notifyReporter(ticketId: string, kind: "reply" | "resolved
     channel: "whatsapp",
     phone_e164: phone,
     event: `ticket_${kind}`,
-    payload: { text: `${title}. Open FreshMade to read it.`, template: "support_update", vars: ["there", `T-${ticket.number}`] },
+    payload: { text: `${title}. Open Fetcha to read it.`, template: "support_update", vars: ["there", `T-${ticket.number}`] },
   });
   if (waError) throw waError;
 }
@@ -463,7 +463,7 @@ export async function supportAdminRequestParty(sourceTicketId: string, party: "v
     reporter_id: recipientId,
     reporter_role: party,
     category_id: category.data.id,
-    subject: "Request from FreshMade",
+    subject: "Request from Fetcha",
     priority: "normal",
     order_id: source.order_id,
     order_snapshot: source.order_snapshot,
@@ -479,7 +479,7 @@ export async function supportAdminRequestParty(sourceTicketId: string, party: "v
   if (messageError) throw messageError;
   await writeEvent({ ticketId: sourceTicketId, actorId: adminId, actorRole: "admin", event: "party_request", data: { party, related_ticket_id: linked.id } });
   await writeEvent({ ticketId: linked.id, actorId: adminId, actorRole: "admin", event: "party_request", data: { source_ticket_id: sourceTicketId } });
-  await enqueuePush(recipientId, "ticket_party_request", "FreshMade needs a response", `Please reply to request T-${linked.number}.`, `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/${party}/help/${linked.id}`, `support:party:${linked.id}`);
+  await enqueuePush(recipientId, "ticket_party_request", "Fetcha needs a response", `Please reply to request T-${linked.number}.`, `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/${party}/help/${linked.id}`, `support:party:${linked.id}`);
   return { ticketId: linked.id, number: linked.number };
 }
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { MarketBrowse } from "@/components/customer/market-browse";
 
 export const metadata: Metadata = {
-  title: "Browse local shops | FreshMade",
+  title: "Browse local shops | Fetcha",
   description: "Browse local food, spaza shops, drinks and more around Lebowakgomo.",
 };
 
