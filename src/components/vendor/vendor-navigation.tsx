@@ -5,6 +5,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AppPermissionPrompt } from "@/components/permissions/app-permissions";
+import { RoleNotificationBell } from "@/components/notifications/role-notification-bell";
 
 const I = (d: string) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
@@ -105,6 +106,7 @@ export function VendorNavigation() {
         <div className="vendor-nav">
           <Link className="vendor-brand" href="/vendor" aria-label="Fetcha Vendor home">{brand}</Link>
           <span className="vendor-sp" />
+          {!pathname.startsWith("/vendor/login") && !pathname.startsWith("/vendor/google-signup") && !pathname.startsWith("/vendor/claim/") && <RoleNotificationBell role="vendor" />}
         </div>
       </header>
       <nav className="vendor-tabbar" aria-label="Primary">

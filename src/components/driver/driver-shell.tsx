@@ -5,6 +5,7 @@ import Image from "next/image";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { AppPermissionPrompt } from "@/components/permissions/app-permissions";
+import { RoleNotificationBell } from "@/components/notifications/role-notification-bell";
 
 type DriverProfile = {
   display_name: string;
@@ -111,6 +112,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
             <span className="driver-duty-label">{busy ? "Updating…" : profile?.is_on_duty ? "On duty" : "Off duty"}</span>
             <span className="driver-switch" aria-hidden="true" />
           </button>
+          <RoleNotificationBell role="driver" />
         </div>
       </header>}
       {!isLogin && <AppPermissionPrompt app="driver" />}

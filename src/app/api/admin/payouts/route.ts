@@ -2,6 +2,8 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { enqueueAppNotification } from "@/lib/notify";
+import { payoutNotificationContent } from "@/lib/role-notification-content";
 
 const Action = z.object({
   payoutId: z.string().uuid(),
@@ -57,7 +59,7 @@ export async function POST(request: Request) {
     const admin = supabaseAdmin();
     const now = new Date().toISOString();
     const { data: current, error: currentError } = await admin.from("payout_requests")
-      .select("id,status,approved_at,completed_at")
+      .select("id,user_id,user_role,amount,status,approved_at,completed_at")
       .eq("id", input.payoutId).maybeSingle();
     if (currentError) throw currentError;
     if (!current) throw new HttpError(404, "Payout request not found.");
@@ -77,6 +79,30 @@ export async function POST(request: Request) {
     const { data, error } = await admin.from("payout_requests")
       .update(update).eq("id", input.payoutId).select("id,status").single();
     if (error) throw error;
+    if (current.status !== input.status && (current.user_role === "vendor" || current.user_role === "driver")) {
+      let vendorId: string | undefined;
+      if (current.user_role === "vendor") {
+        const { data: vendor, error: vendorError } = await admin.from("vendors")
+          .select("id").eq("owner_id", current.user_id).maybeSingle();
+        if (vendorError) throw vendorError;
+        if (vendor) vendorId = vendor.id;
+      }
+      const content = payoutNotificationContent({
+        role: current.user_role,
+        status: input.status,
+        amount: Number(current.amount),
+      });
+      if (content && (current.user_role === "driver" || vendorId)) {
+        await enqueueAppNotification({
+          userId: current.user_id,
+          role: current.user_role,
+          event: `payout_${input.status}`,
+          ...content,
+          ...(vendorId ? { vendorId } : {}),
+          dedupeKey: `app:payout:${current.id}:${current.status}:${input.status}`,
+        });
+      }
+    }
     const { error: auditError } = await admin.from("admin_audit").insert({
       actor_id: user.id,
       action: "payout_status_updated",

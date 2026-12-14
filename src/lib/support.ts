@@ -5,6 +5,8 @@ import { HttpError } from "@/lib/errors";
 import { getSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { oneRelation } from "@/lib/supabase/relations";
+import { enqueueAppNotification } from "@/lib/notify";
+import { supportNotificationContent } from "@/lib/role-notification-content";
 
 export const SupportRoleSchema = z.enum(["customer", "vendor", "driver"]);
 export type SupportRole = z.infer<typeof SupportRoleSchema>;
@@ -181,15 +183,35 @@ async function notifyAdmins(ticketId: string, number: number, role: SupportRole,
   }
 }
 
-export async function notifyReporter(ticketId: string, kind: "reply" | "resolved") {
+export async function notifyReporter(ticketId: string, kind: "reply" | "resolved", eventId: string) {
   const { data: ticket, error } = await supabaseAdmin().from("tickets")
     .select("number,reporter_id,reporter_role,contact_phone_e164").eq("id", ticketId).single();
   if (error) throw error;
   const role = ticket.reporter_role as SupportRole;
   const path = role === "customer" ? `/account/help/${ticketId}` : `/${role}/help/${ticketId}`;
   const title = kind === "resolved" ? `Request T-${ticket.number} resolved` : `Reply on request T-${ticket.number}`;
-  const key = `support:${ticketId}:${kind}:${Date.now()}`;
+  const key = `support:${ticketId}:${eventId}`;
   await enqueuePush(ticket.reporter_id, `ticket_${kind}`, title, "Tap to read your support request.", `${process.env.NEXT_PUBLIC_APP_URL ?? ""}${path}`, `${key}:push`);
+
+  if (role === "vendor" || role === "driver") {
+    let vendorId: string | undefined;
+    if (role === "vendor") {
+      const { data: vendor, error: vendorError } = await supabaseAdmin().from("vendors")
+        .select("id").eq("owner_id", ticket.reporter_id).maybeSingle();
+      if (vendorError) throw vendorError;
+      if (vendor) vendorId = vendor.id;
+    }
+    const content = supportNotificationContent(kind, ticket.number, role, ticketId);
+    await enqueueAppNotification({
+      userId: ticket.reporter_id,
+      role,
+      event: `ticket_${kind}`,
+      ...content,
+      ...(vendorId ? { vendorId } : {}),
+      ticketId,
+      dedupeKey: `app:support:${ticketId}:${eventId}`,
+    });
+  }
 
   let phone = ticket.contact_phone_e164 as string | null;
   if (role === "vendor") {
@@ -393,7 +415,7 @@ export async function supportAdminMessage(ticketId: string, rawBody: unknown, in
     if (statusError) throw statusError;
   }
   await writeEvent({ ticketId, actorId: adminId, actorRole: "admin", event: input.internal ? "internal_note" : "reply" });
-  if (!input.internal) await notifyReporter(ticketId, "reply");
+  if (!input.internal) await notifyReporter(ticketId, "reply", message.id);
 }
 
 export async function supportAdminSetStatus(ticketId: string, rawStatus: unknown, adminId: string) {
@@ -416,12 +438,12 @@ export async function supportAdminResolve(ticketId: string, rawResolution: unkno
   const now = new Date().toISOString();
   const { error: updateError } = await supabaseAdmin().from("tickets").update({ status: "resolved", resolution, resolved_at: now }).eq("id", ticketId);
   if (updateError) throw updateError;
-  const { error: messageError } = await supabaseAdmin().from("ticket_messages").insert({
+  const { data: message, error: messageError } = await supabaseAdmin().from("ticket_messages").insert({
     ticket_id: ticketId, author_id: adminId, author_role: "admin", body: `Resolved: ${resolution}`,
-  });
-  if (messageError) throw messageError;
+  }).select("id").single();
+  if (messageError || !message) throw messageError ?? new Error("Could not save the resolution message.");
   await writeEvent({ ticketId, actorId: adminId, actorRole: "admin", event: "status_changed", data: { status: "resolved", resolution } });
-  await notifyReporter(ticketId, "resolved");
+  await notifyReporter(ticketId, "resolved", message.id);
 }
 
 export async function supportAdminSetPriority(ticketId: string, rawPriority: unknown, adminId: string) {

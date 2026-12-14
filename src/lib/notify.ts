@@ -8,6 +8,7 @@ import { getVapidConfig } from "./vapid";
 import { getZernioWhatsAppAccountId, zernioRequest } from "./wa/zernio-client";
 import { parcelNotificationContent, type ParcelNotificationEvent } from "./parcel-notifications";
 import { decryptParcelDropoffPin, decryptParcelPickupPin } from "./crypto";
+import { orderNotificationContent } from "./role-notification-content";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -32,6 +33,35 @@ async function enqueuePush(userId: string, event: string, payload: Record<string
   if (error) throw error;
 }
 
+export async function enqueueAppNotification(input: {
+  userId: string;
+  role: "vendor" | "driver";
+  event: string;
+  title: string;
+  body: string;
+  url: string;
+  dedupeKey: string;
+  vendorId?: string;
+  orderId?: string;
+  parcelId?: string;
+  ticketId?: string;
+}) {
+  const { error } = await supabaseAdmin().from("app_notifications").upsert({
+    recipient_user_id: input.userId,
+    recipient_role: input.role,
+    vendor_id: input.vendorId ?? null,
+    order_id: input.orderId ?? null,
+    parcel_id: input.parcelId ?? null,
+    ticket_id: input.ticketId ?? null,
+    event: input.event,
+    title: input.title,
+    body: input.body,
+    url: input.url,
+    dedupe_key: input.dedupeKey,
+  }, { onConflict: "dedupe_key", ignoreDuplicates: true });
+  if (error) throw error;
+}
+
 export async function notifyOrderEvent(orderId: string, event: string, options: { dispatch?: boolean } = {}) {
   const { data: order, error } = await supabaseAdmin().from("orders")
     .select("id,number,status,fulfilment,total_cents,customer_id,vendor_id,driver_id,is_demo,group_id,prep_minutes,vendors(business_name,whatsapp_e164,owner_id),checkout_groups(contact_name,contact_phone_e164,public_code),order_items(name_snapshot,quantity)")
@@ -49,6 +79,11 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
     await enqueue(group.contact_phone_e164, event, { orderId, text: `${vendor.business_name} received your order #${order.number}. We’ll keep you updated.`, template: "customer_order_confirmed", vars: [group.contact_name, `#${order.number}`] }, `wa:${orderId}:customer:${event}`);
     if (vendor.owner_id) {
       await enqueuePush(vendor.owner_id, event, { title: autoAccepted ? "Order auto-accepted" : "New order", body: `Order #${order.number} · ${items}`, url: "/vendor/orders" }, `push:${orderId}:vendor:${event}`);
+      const content = orderNotificationContent({ role: "vendor", event, orderNumber: order.number, autoAccepted });
+      if (content) await enqueueAppNotification({
+        userId: vendor.owner_id, role: "vendor", event, ...content, vendorId: order.vendor_id, orderId,
+        dedupeKey: `app:${orderId}:vendor:${event}`,
+      });
     }
     await enqueuePush(order.customer_id, event, { title: "Order received", body: `${vendor.business_name} received order #${order.number}.`, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
     if (order.fulfilment === "delivery") {
@@ -61,12 +96,22 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
           body: `Order #${order.number} from ${vendor.business_name} is ready for a driver.`,
           url: "/driver",
         }, `push:${orderId}:driver:${driver.user_id}:ready`);
+        const content = orderNotificationContent({ role: "driver", event: "delivery_available", orderNumber: order.number, vendorName: vendor.business_name });
+        if (content) await enqueueAppNotification({
+          userId: driver.user_id, role: "driver", event: "delivery_available", ...content, orderId,
+          dedupeKey: `app:${orderId}:driver:${driver.user_id}:delivery_available`,
+        });
       }
     }
   } else if (event === "vendor_reminder") {
     await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", orderId, number: order.number, items, itemCount, total: order.total_cents }, `wa:${orderId}:vendor_reminder`);
     if (vendor.owner_id) {
       await enqueuePush(vendor.owner_id, event, { title: "Order needs your response", body: `Order #${order.number} is waiting.`, url: "/vendor/orders" }, `push:${orderId}:vendor_reminder`);
+      const content = orderNotificationContent({ role: "vendor", event, orderNumber: order.number });
+      if (content) await enqueueAppNotification({
+        userId: vendor.owner_id, role: "vendor", event, ...content, vendorId: order.vendor_id, orderId,
+        dedupeKey: `app:${orderId}:vendor:${event}`,
+      });
     }
   } else if (event === "ready") {
     const { data: pin, error: pinError } = await supabaseAdmin().from("order_pins").select("pin").eq("order_id", orderId).eq("kind", "customer").single();
@@ -135,8 +180,22 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
         : [group.contact_name, `#${order.number}`, event],
     }, `wa:${orderId}:customer:${event}`);
     await enqueuePush(order.customer_id, event, { title: "Order update", body: text, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
-  } else if (event === "driver_claimed" && vendor.owner_id) {
-    await enqueuePush(vendor.owner_id, event, { title: "Driver claimed delivery", body: `A driver has claimed order #${order.number}.`, url: "/vendor/orders" }, `push:${orderId}:vendor:${event}`);
+  } else if (event === "driver_claimed") {
+    if (vendor.owner_id) {
+      await enqueuePush(vendor.owner_id, event, { title: "Driver claimed delivery", body: `A driver has claimed order #${order.number}.`, url: "/vendor/orders" }, `push:${orderId}:vendor:${event}`);
+      const content = orderNotificationContent({ role: "vendor", event, orderNumber: order.number });
+      if (content) await enqueueAppNotification({
+        userId: vendor.owner_id, role: "vendor", event, ...content, vendorId: order.vendor_id, orderId,
+        dedupeKey: `app:${orderId}:vendor:${event}`,
+      });
+    }
+    if (order.driver_id) {
+      const content = orderNotificationContent({ role: "driver", event, orderNumber: order.number });
+      if (content) await enqueueAppNotification({
+        userId: order.driver_id, role: "driver", event, ...content, orderId,
+        dedupeKey: `app:${orderId}:driver:${order.driver_id}:${event}`,
+      });
+    }
   }
   if (options.dispatch !== false) {
     await dispatchOutbox(10, { channel: "whatsapp", orderId });
@@ -151,7 +210,7 @@ export async function notifyParcelEvent(
   options: { dispatch?: boolean } = {},
 ) {
   const { data: parcel, error } = await supabaseAdmin().from("parcel_deliveries")
-    .select("id,customer_id,status,payer,sender_name,sender_phone_e164,recipient_name,recipient_phone_e164,whatsapp_updates_enabled,tracking_token,pickup_pin_encrypted,dropoff_pin_encrypted")
+    .select("id,customer_id,driver_id,status,payer,sender_name,sender_phone_e164,recipient_name,recipient_phone_e164,whatsapp_updates_enabled,tracking_token,pickup_pin_encrypted,dropoff_pin_encrypted")
     .eq("id", parcelId).single();
   if (error || !parcel) throw error ?? new Error("Parcel notification target was not found.");
 
@@ -159,6 +218,18 @@ export async function notifyParcelEvent(
   if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required to send parcel tracking links.");
   const trackingUrl = new URL(`/parcels/track/${parcel.tracking_token}`, appUrl).toString();
   const eventPins = { ...pins, dropoffPin: event === "requested" ? undefined : pins.dropoffPin };
+  if (event === "assigned" && parcel.driver_id) {
+    await enqueueAppNotification({
+      userId: parcel.driver_id,
+      role: "driver",
+      event,
+      title: "Parcel assigned",
+      body: "A new parcel delivery has been assigned to you.",
+      url: "/driver/active",
+      parcelId,
+      dedupeKey: `app:parcel:${parcelId}:driver:assigned`,
+    });
+  }
   if (!eventPins.pickupPin && event === "requested" && parcel.pickup_pin_encrypted) {
     eventPins.pickupPin = decryptParcelPickupPin(parcel.pickup_pin_encrypted);
   }
