@@ -17,7 +17,7 @@ const eventLabels: Record<ParcelNotificationEvent, string> = {
   card_collected: "card fare paid",
   picked_up: "picked up",
   out_for_delivery: "on the way",
-  driver_outside: "driver outside",
+  driver_outside: "outside",
   delivered: "delivered",
 };
 
@@ -78,8 +78,10 @@ export function parcelNotificationContent({
     detail = party === "recipient"
       ? `The driver is outside. Your delivery PIN is ${dropoffPin ?? "in the earlier message"}; share it only after you have the parcel.`
       : `The driver has arrived outside the delivery address. Delivery PIN: ${dropoffPin ?? "in the earlier message"}.`;
+  } else if (event === "delivered") {
+    detail = "The parcel has been delivered.";
   } else {
-    detail = "The parcel has been marked as delivered.";
+    detail = "The parcel has been updated.";
   }
 
   const status = eventLabels[event];

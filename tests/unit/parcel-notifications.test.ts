@@ -61,8 +61,16 @@ describe("parcelNotificationContent", () => {
     expect(onTheWay.vars[2]).toBe("on the way");
     expect(onTheWay.vars[3]).toContain("654321");
     expect(onTheWay.vars[3]).toContain("delivery PIN");
-    expect(outside.vars[2]).toBe("driver outside");
+    expect(outside.vars[2]).toBe("outside");
+    expect(outside.text).toContain("is outside.");
     expect(outside.vars[3]).toContain("outside");
+  });
+
+  it("says the parcel was delivered without saying it was marked delivered", () => {
+    const delivered = parcelNotificationContent({ ...shared, event: "delivered", party: "sender", name: "Sam" });
+
+    expect(delivered.text).toContain("The parcel has been delivered.");
+    expect(delivered.text).not.toContain("marked as delivered");
   });
 });
 

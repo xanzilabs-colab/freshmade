@@ -8,6 +8,7 @@ import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 import { googleMapsNavigationUrl, openGoogleMapsNavigation } from "@/lib/navigation";
+import { uploadParcelImage } from "@/lib/parcel-images";
 
 type Stop = { lat: number | null; lng: number | null; address?: string | null; landmark_note?: string | null; delivery_landmark?: string | null; delivery_note?: string | null; contact_name?: string | null; contact_phone_e164?: string | null };
 type Order = {
@@ -21,6 +22,7 @@ type Order = {
   paymentCollectedAt?: string | null;
   paymentReceivedMethod?: "cash" | "card" | null;
   imageUrls?: string[];
+  pickupImageUrls?: string[];
   is_livestock_order?: boolean;
   total_cents: number;
   amount_received?: number;
@@ -39,6 +41,7 @@ type Order = {
   dropoff?: Stop | null;
 };
 type BoardResponse = { board?: Order[]; active?: Order[]; isDemo?: boolean; error?: string };
+type PickupPhoto = { id: string; file: File; uploadStatus: "uploading" | "uploaded" | "failed" };
 
 const money = (cents: number) => new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(cents / 100);
 const paymentDue = (order: Order) => Math.max(0, order.total_cents - (order.amount_received ?? 0));
@@ -204,6 +207,9 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
             </div></div>}
             {order.isParcel && <p className="driver-sub">Pickup, destination and contact details appear after you claim this parcel.</p>}
             <div className="driver-items">{order.order_items.map((item, index) => { const options = optionSummary(item.options_snapshot ?? []); return <div key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}{options && <small>{options}</small>}</div>; })}</div>
+            {order.isParcel && order.imageUrls?.length ? <div className="driver-parcel-photos" aria-label="Parcel photos">
+              {order.imageUrls.map((url, index) => <Image key={url} src={url} alt={`Parcel photo ${index + 1}`} width={180} height={135} unoptimized />)}
+            </div> : null}
             <div className="driver-facts"><span className="driver-chip">{deliveryEarning(order)}</span></div>
             <button type="button" className="driver-button" aria-busy={claiming.has(order.id)} disabled={claiming.has(order.id)} onClick={() => void claim(order.id)}>{claiming.has(order.id) ? "Claiming…" : "Claim delivery"}</button>
           </article>) : <div className="driver-card driver-empty">
@@ -219,17 +225,65 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
 
 function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<void> }) {
   const [pinDigits, setPinDigits] = useState(["", "", "", "", "", ""]);
+  const [pickupPhotos, setPickupPhotos] = useState<PickupPhoto[]>([]);
+  const [pickupPhotoPreviews, setPickupPhotoPreviews] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [keypadOpen, setKeypadOpen] = useState(false);
+  const [pickupEvidenceOpen, setPickupEvidenceOpen] = useState(false);
   const pinInputs = useRef<Array<HTMLInputElement | null>>([]);
+  const pickupPhotoUploads = useRef(new Map<string, Promise<string>>());
+  const cameraInput = useRef<HTMLInputElement | null>(null);
+  const galleryInput = useRef<HTMLInputElement | null>(null);
   const pin = pinDigits.join("");
   const steps = ["preparing", "ready", "picked_up", "out_for_delivery"];
   const currentStep = order.status === "out_for_delivery" ? 3 : order.status === "picked_up" ? 2 : order.status === "ready" ? 1 : 0;
 
   useEffect(() => {
-    if (keypadOpen) pinInputs.current[0]?.focus();
-  }, [keypadOpen]);
+    if (keypadOpen && !pickupEvidenceOpen) pinInputs.current[0]?.focus();
+  }, [keypadOpen, pickupEvidenceOpen]);
+
+  useEffect(() => {
+    const previews = pickupPhotos.map(({ file }) => URL.createObjectURL(file));
+    setPickupPhotoPreviews(previews);
+    return () => previews.forEach((url) => URL.revokeObjectURL(url));
+  }, [pickupPhotos]);
+
+  function uploadPickupPhoto(photo: PickupPhoto) {
+    const pending = pickupPhotoUploads.current.get(photo.id);
+    if (pending) return pending;
+    setPickupPhotos((current) => current.map((item) => item.id === photo.id ? { ...item, uploadStatus: "uploading" } : item));
+    const upload = uploadParcelImage(photo.file, `/api/driver/parcels/${order.parcelId}/photos/upload-url`).then((path) => {
+      setPickupPhotos((current) => current.map((item) => item.id === photo.id ? { ...item, uploadStatus: "uploaded" } : item));
+      return path;
+    }).catch((reason: unknown) => {
+      pickupPhotoUploads.current.delete(photo.id);
+      setPickupPhotos((current) => current.map((item) => item.id === photo.id ? { ...item, uploadStatus: "failed" } : item));
+      throw reason;
+    });
+    pickupPhotoUploads.current.set(photo.id, upload);
+    return upload;
+  }
+
+  function addPickupPhotos(files: FileList | null) {
+    const selected = Array.from(files ?? []);
+    if (pickupPhotos.length + selected.length > 5) {
+      setError("Choose no more than five pickup photos.");
+      return;
+    }
+    if (selected.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
+      setError("Each photo must be JPEG, PNG or WebP and no larger than 5 MB.");
+      return;
+    }
+    setError("");
+    const photos = selected.map((file) => ({ id: crypto.randomUUID(), file, uploadStatus: "uploading" as const }));
+    setPickupPhotos((current) => [...current, ...photos]);
+    for (const photo of photos) {
+      void uploadPickupPhoto(photo).catch((reason: unknown) => {
+        setError(reason instanceof Error ? reason.message : "Could not upload a pickup photo.");
+      });
+    }
+  }
 
   function updatePinDigit(index: number, value: string) {
     const digits = value.replace(/\D/g, "").slice(0, 6 - index);
@@ -274,18 +328,32 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
     setBusy(true);
     setError("");
     try {
+      const pickupImagePaths = action === "picked_up"
+        ? await Promise.all(pickupPhotos.map(uploadPickupPhoto))
+        : [];
       const response = await fetch(order.isParcel ? `/api/driver/parcels/${order.parcelId}` : `/api/driver/orders/${order.id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, ...(handoverPin ? { pin: handoverPin } : {}) }),
+        body: JSON.stringify({
+          action,
+          ...(handoverPin ? { pin: handoverPin } : {}),
+          ...(action === "picked_up" ? { pickupImagePaths } : {}),
+        }),
       });
       const body = await response.json() as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not update delivery.");
       setKeypadOpen(false);
+      setPickupEvidenceOpen(false);
       setPinDigits(["", "", "", "", "", ""]);
+      if (action === "picked_up") {
+        setPickupPhotos([]);
+        pickupPhotoUploads.current.clear();
+      }
       await reload();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not update delivery.");
+      setError(reason instanceof TypeError && reason.message === "Failed to fetch"
+        ? "Could not reach the server. Check your connection and retry; the parcel status was not changed."
+        : reason instanceof Error ? reason.message : "Could not update delivery.");
     } finally {
       setBusy(false);
     }
@@ -377,9 +445,15 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
         return <div key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}{options && <small>{options}</small>}</div>;
       })}
     </div>
-    {order.isParcel && order.imageUrls?.length ? <div className="driver-parcel-photos" aria-label="Parcel photos">
-      {order.imageUrls.map((url, index) => <Image key={url} src={url} alt={`Parcel photo ${index + 1}`} width={180} height={135} unoptimized />)}
+    {order.isParcel && order.imageUrls?.length ? <div className="driver-parcel-photos" aria-label="Sender parcel photos">
+      {order.imageUrls.map((url, index) => <Image key={url} src={url} alt={`Sender parcel photo ${index + 1}`} width={180} height={135} unoptimized />)}
     </div> : null}
+    {order.isParcel && order.pickupImageUrls?.length ? <>
+      <strong>Pickup condition evidence</strong>
+      <div className="driver-parcel-photos" aria-label="Pickup condition evidence photos">
+        {order.pickupImageUrls.map((url, index) => <Image key={url} src={url} alt={`Pickup condition evidence photo ${index + 1}`} width={180} height={135} unoptimized />)}
+      </div>
+    </> : null}
     {order.pickup && <section className="driver-destination driver-card">
       <div><span className="driver-chip driver-chip-green">Pickup</span><h3>{order.pickup.landmark_note ?? order.vendors?.business_name}</h3></div>
       <div className="driver-actions"><a className="driver-circle-link" href={mapsUrl(order.pickup)} aria-label="Navigate to pickup"><NavIcon /></a>
@@ -421,27 +495,60 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
     {error && <p role="alert" className="driver-notice driver-notice-error">{error}</p>}
     {keypadOpen && <div className="driver-overlay" role="dialog" aria-modal="true" aria-labelledby={`delivery-code-title-${order.id}`}>
       <section className="driver-sheet">
-        <h2 id={`delivery-code-title-${order.id}`}>{order.isParcel && order.status === "ready" ? "Confirm parcel pickup" : "Confirm delivery"}</h2>
-        <p>{order.isParcel && order.status === "ready" ? "Ask the sender for the six-digit pickup PIN." : "Ask the customer or recipient for their six-digit delivery code."}</p>
-        <div className={`driver-code ${error ? "error" : ""}`}>
-          {pinDigits.map((digit, index) => <input
-            key={index}
-            ref={(element) => { pinInputs.current[index] = element; }}
-            aria-label={`Delivery code digit ${index + 1} of 6`}
-            aria-invalid={Boolean(error)}
-            inputMode="numeric"
-            autoComplete={index === 0 ? "one-time-code" : "off"}
-            maxLength={index === 0 ? 6 : 1}
-            pattern="[0-9]*"
-            value={digit}
-            onChange={(event) => updatePinDigit(index, event.target.value)}
-            onPaste={(event) => pastePin(event, index)}
-            onKeyDown={(event) => navigatePin(event, index)}
-          />)}
-        </div>
-        {error && <p role="alert" className="driver-code-error">{error}</p>}
-        <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy || pinDigits.some((digit) => !digit)} onClick={() => void act(order.isParcel && order.status === "ready" ? "picked_up" : "delivered", pin)}>{busy ? "Confirming…" : order.isParcel && order.status === "ready" ? "Confirm pickup" : "Confirm delivery"}</button>
-        <button type="button" className="driver-button driver-button-light driver-action-button" onClick={() => { setKeypadOpen(false); setPinDigits(["", "", "", "", "", ""]); setError(""); }}>Cancel</button>
+        {pickupEvidenceOpen ? <>
+          <h2 id={`delivery-code-title-${order.id}`}>Photograph parcel at pickup</h2>
+          <p>Take at least one clear photo for dispute protection before confirming collection.</p>
+          <div className="driver-actions">
+            <button type="button" className="driver-button driver-button-green" disabled={busy || pickupPhotos.length >= 5} onClick={() => cameraInput.current?.click()}>Take photo</button>
+            <button type="button" className="driver-button" disabled={busy || pickupPhotos.length >= 5} onClick={() => galleryInput.current?.click()}>Upload photos</button>
+          </div>
+          <input ref={cameraInput} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden onChange={(event) => { addPickupPhotos(event.currentTarget.files); event.currentTarget.value = ""; }} />
+          <input ref={galleryInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(event) => { addPickupPhotos(event.currentTarget.files); event.currentTarget.value = ""; }} />
+          {pickupPhotos.length > 0 && <div className="driver-parcel-photos" aria-label="Pickup evidence photos to upload">
+            {pickupPhotoPreviews.map((url, index) => <div key={pickupPhotos[index]?.id ?? index}>
+              <Image src={url} alt={`Pickup evidence photo ${index + 1}`} width={180} height={135} unoptimized />
+              <small>{pickupPhotos[index]?.uploadStatus === "uploaded" ? "Uploaded" : pickupPhotos[index]?.uploadStatus === "failed" ? "Upload failed" : "Uploading…"}</small>
+              <button type="button" className="driver-button driver-button-small" disabled={busy} onClick={() => {
+                const photo = pickupPhotos[index];
+                if (!photo) return;
+                pickupPhotoUploads.current.delete(photo.id);
+                setPickupPhotos((current) => current.filter((item) => item.id !== photo.id));
+              }}>Remove</button>
+            </div>)}
+          </div>}
+          {error && <p role="alert" className="driver-code-error">{error}</p>}
+          <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy || pickupPhotos.length === 0} onClick={() => void act("picked_up", pin)}>{busy ? "Uploading and confirming…" : "Confirm pickup"}</button>
+          <button type="button" className="driver-button driver-button-light driver-action-button" disabled={busy} onClick={() => { setPickupEvidenceOpen(false); setError(""); }}>Back to pickup code</button>
+        </> : <>
+          <h2 id={`delivery-code-title-${order.id}`}>{order.isParcel && order.status === "ready" ? "Confirm parcel pickup" : "Confirm delivery"}</h2>
+          <p>{order.isParcel && order.status === "ready" ? "Ask the sender for the six-digit pickup PIN." : "Ask the customer or recipient for their six-digit delivery code."}</p>
+          <div className={`driver-code ${error ? "error" : ""}`}>
+            {pinDigits.map((digit, index) => <input
+              key={index}
+              ref={(element) => { pinInputs.current[index] = element; }}
+              aria-label={`Delivery code digit ${index + 1} of 6`}
+              aria-invalid={Boolean(error)}
+              inputMode="numeric"
+              autoComplete={index === 0 ? "one-time-code" : "off"}
+              maxLength={index === 0 ? 6 : 1}
+              pattern="[0-9]*"
+              value={digit}
+              onChange={(event) => updatePinDigit(index, event.target.value)}
+              onPaste={(event) => pastePin(event, index)}
+              onKeyDown={(event) => navigatePin(event, index)}
+            />)}
+          </div>
+          {error && <p role="alert" className="driver-code-error">{error}</p>}
+          <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy || pinDigits.some((digit) => !digit)} onClick={() => {
+            if (order.isParcel && order.status === "ready") {
+              setError("");
+              setPickupEvidenceOpen(true);
+            } else {
+              void act("delivered", pin);
+            }
+          }}>{busy ? "Confirming…" : order.isParcel && order.status === "ready" ? "Continue to pickup photos" : "Confirm delivery"}</button>
+          <button type="button" className="driver-button driver-button-light driver-action-button" onClick={() => { setKeypadOpen(false); setPickupEvidenceOpen(false); setPinDigits(["", "", "", "", "", ""]); setError(""); }}>Cancel</button>
+        </>}
       </section>
     </div>}
   </article>;

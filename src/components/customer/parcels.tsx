@@ -8,6 +8,7 @@ import { CustomerHeader } from "./customer-header";
 import { requireSavedCustomerSession } from "@/lib/customer-session";
 import { PARCEL_SERVICE_FEE_CENTS, PARCEL_SIZES, type ParcelSize, parcelQuote } from "@/lib/parcel-pricing";
 import { parcelStatusLabel } from "@/lib/parcel-notifications";
+import { uploadParcelImage } from "@/lib/parcel-images";
 import { e164ToWaDigits, normalizePhone } from "@/lib/phone";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
@@ -43,12 +44,14 @@ type Parcel = {
   delivered_at?: string | null;
   tracking_url?: string;
   image_urls?: string[];
+  pickup_image_urls?: string[];
 };
 type PaymentOption = "apple_pay" | "google_pay" | "card" | "saved_card" | "pay_online" | "cash_delivery" | "card_delivery";
 type SavedCard = { id: string; brand: string | null; last4: string; exp_month: string | null; exp_year: string | null; nickname: string; is_default: boolean };
 type ParcelPoint = { lat: number; lng: number };
 type ParcelLocation = { formattedAddress: string; landmarkNote: string; lat: number; lng: number; accuracy: number | null };
 type ParcelPins = { pickupPin: string | null; dropoffPin: string | null };
+type ParcelPhoto = { id: string; file: File; uploadStatus: "uploading" | "uploaded" | "failed" };
 
 const money = (cents: number) => new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(cents / 100);
 const whatsappDigits = (phone?: string | null) => {
@@ -109,8 +112,9 @@ export function ParcelRequest() {
   const [saveCard, setSaveCard] = useState(false);
   const [cardNickname, setCardNickname] = useState("");
   const [email, setEmail] = useState("");
-  const [images, setImages] = useState<File[]>([]);
+  const [images, setImages] = useState<ParcelPhoto[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
+  const imageUploads = useRef(new Map<string, Promise<string>>());
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [mapTarget, setMapTarget] = useState<"pickup" | "dropoff" | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -122,6 +126,8 @@ export function ParcelRequest() {
     ? "apple_pay"
     : "google_pay";
   const onlinePayment = !["cash_delivery", "card_delivery"].includes(paymentOption);
+  const uploadingImages = images.filter((image) => image.uploadStatus === "uploading").length;
+  const failedImages = images.filter((image) => image.uploadStatus === "failed").length;
   const createdRecipientDigits = whatsappDigits(recipientPhone);
   const createdShareText = created
     ? `FreshMade parcel #${created.id.slice(0, 8).toUpperCase()} is finding a driver. The delivery PIN will be sent after pickup is confirmed. Track progress: ${created.trackingUrl}`
@@ -138,7 +144,7 @@ export function ParcelRequest() {
   }, []);
 
   useEffect(() => {
-    const previews = images.map((file) => URL.createObjectURL(file));
+    const previews = images.map(({ file }) => URL.createObjectURL(file));
     setImagePreviews(previews);
     return () => previews.forEach((url) => URL.revokeObjectURL(url));
   }, [images]);
@@ -164,6 +170,22 @@ export function ParcelRequest() {
     return () => { active = false; };
   }, []);
 
+  function uploadPhoto(photo: ParcelPhoto) {
+    const pending = imageUploads.current.get(photo.id);
+    if (pending) return pending;
+    setImages((current) => current.map((image) => image.id === photo.id ? { ...image, uploadStatus: "uploading" } : image));
+    const upload = uploadParcelImage(photo.file, "/api/parcels/images/upload-url").then((path) => {
+      setImages((current) => current.map((image) => image.id === photo.id ? { ...image, uploadStatus: "uploaded" } : image));
+      return path;
+    }).catch((reason: unknown) => {
+      imageUploads.current.delete(photo.id);
+      setImages((current) => current.map((image) => image.id === photo.id ? { ...image, uploadStatus: "failed" } : image));
+      throw reason;
+    });
+    imageUploads.current.set(photo.id, upload);
+    return upload;
+  }
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -174,23 +196,7 @@ export function ParcelRequest() {
         throw new Error("Pin both the pickup and drop-off locations on the map.");
       }
       await requireSavedCustomerSession();
-      const imagePaths: string[] = [];
-      for (const [index, file] of images.entries()) {
-        setError(`Uploading photo ${index + 1} of ${images.length}…`);
-        const uploadResponse = await fetch("/api/parcels/images/upload-url", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ fileName: file.name, sizeBytes: file.size }),
-        });
-        const uploadBody = await uploadResponse.json() as { path?: string; token?: string; mime?: string; error?: string };
-        if (!uploadResponse.ok || !uploadBody.path || !uploadBody.token || !uploadBody.mime) {
-          throw new Error(uploadBody.error ?? "Could not prepare a parcel photo upload.");
-        }
-        const { error: uploadError } = await supabaseBrowser().storage.from("parcel-images")
-          .uploadToSignedUrl(uploadBody.path, uploadBody.token, file, { contentType: uploadBody.mime });
-        if (uploadError) throw uploadError;
-        imagePaths.push(uploadBody.path);
-      }
+      const imagePaths = await Promise.all(images.map(uploadPhoto));
       setError("");
       const response = await fetch("/api/parcels", {
         method: "POST",
@@ -301,10 +307,16 @@ export function ParcelRequest() {
           <p className="cm-parcel-note">Parcel must fit the size and weight you choose.</p>
           <h2 className="cm-parcel-photo-heading">Parcel photos <span>Optional · up to 5</span></h2>
           <div className="cm-parcel-photos">
-            {imagePreviews.map((url, index) => <div className="cm-parcel-photo" key={`${images[index]?.name ?? "photo"}-${index}`}>
-              <Image src={url} alt={`Parcel photo ${index + 1}`} fill unoptimized />
-              <button type="button" aria-label={`Remove parcel photo ${index + 1}`} onClick={() => setImages((current) => current.filter((_, photoIndex) => photoIndex !== index))}>×</button>
-            </div>)}
+            {imagePreviews.map((url, index) => {
+              const photo = images[index];
+              return photo ? <div className="cm-parcel-photo" key={photo.id}>
+                <Image src={url} alt={`Parcel photo ${index + 1}`} fill unoptimized />
+                <button type="button" aria-label={`Remove parcel photo ${index + 1}`} onClick={() => {
+                  imageUploads.current.delete(photo.id);
+                  setImages((current) => current.filter((image) => image.id !== photo.id));
+                }}>×</button>
+              </div> : null;
+            })}
             {images.length < 5 && <button type="button" className="cm-parcel-photo-add" onClick={() => photoInputRef.current?.click()}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
               <strong>Add photo</strong><small>{images.length}/5</small>
@@ -322,9 +334,21 @@ export function ParcelRequest() {
               return;
             }
             setError("");
-            setImages((current) => [...current, ...selected]);
+            const photos = selected.map((file) => ({ id: crypto.randomUUID(), file, uploadStatus: "uploading" as const }));
+            setImages((current) => [...current, ...photos]);
+            for (const photo of photos) {
+              void uploadPhoto(photo).catch((reason: unknown) => {
+                setError(reason instanceof Error ? reason.message : "Could not upload a parcel photo.");
+              });
+            }
           }} />
-          <p className="cm-parcel-photo-help">Photos help the rider check the parcel at pick-up.</p>
+          <p className="cm-parcel-photo-help" role="status">{images.length === 0
+            ? "Photos upload automatically as soon as you add them."
+            : uploadingImages
+              ? `Uploading ${uploadingImages} of ${images.length} photos in the background…`
+              : failedImages
+                ? `${failedImages} photo upload${failedImages === 1 ? "" : "s"} failed. They will retry when you request the driver.`
+                : `${images.length} photo${images.length === 1 ? "" : "s"} uploaded and ready.`}</p>
         </section>
         <section className="cm-parcel-form-section cm-parcel-content-section cm-parcel-payment-section">
           <h2>Payment method</h2>
@@ -520,7 +544,11 @@ export function ParcelTracking({ id }: { id: string }) {
         </div>
         <h2>Parcel</h2>
         <p className="cm-parcel-tracking-item">{parcel.description} · {parcel.parcel_size}</p>
-        {parcel.image_urls?.length ? <div className="cm-parcel-photos" aria-label="Parcel photos">{parcel.image_urls.map((url, index) => <Image key={url} src={url} alt={`Parcel photo ${index + 1}`} width={240} height={180} unoptimized />)}</div> : null}
+        {parcel.image_urls?.length ? <div className="cm-parcel-photos" aria-label="Sender parcel photos">{parcel.image_urls.map((url, index) => <Image key={url} src={url} alt={`Sender parcel photo ${index + 1}`} width={240} height={180} unoptimized />)}</div> : null}
+        {parcel.pickup_image_urls?.length ? <>
+          <h2>Parcel at pickup</h2>
+          <div className="cm-parcel-photos" aria-label="Driver pickup evidence photos">{parcel.pickup_image_urls.map((url, index) => <Image key={url} src={url} alt={`Driver pickup evidence photo ${index + 1}`} width={240} height={180} unoptimized />)}</div>
+        </> : null}
         <h2>Fare</h2>
         <p className="cm-parcel-note">{parcel.payment_status === "pending"
           ? "Waiting for payment confirmation. A driver can claim the parcel after payment is confirmed."
