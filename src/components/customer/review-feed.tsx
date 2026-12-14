@@ -5,6 +5,8 @@ import styles from "./review-feed.module.css";
 type Review = {
   rating: number;
   body: string;
+  tags?: string[];
+  customerName?: string | null;
   createdAt: string;
   photos?: string[];
 };
@@ -63,17 +65,23 @@ export function ReviewFeed({
     {reviews.length ? <div className={styles.list}>
       {reviews.map((review, index) => {
         const rating = Math.max(0, Math.min(5, Math.round(review.rating)));
+        const body = review.body.trim();
         return <article className={styles.review} key={`${review.createdAt}-${index}`}>
           <div className={styles.reviewHeader}>
             <div className={styles.reviewMeta}>
               <span className={styles.reviewStars} role="img" aria-label={`${rating} out of 5 stars`}>
                 {Array.from({ length: 5 }, (_, starIndex) => <span className={starIndex < rating ? styles.activeStar : styles.mutedStar} key={starIndex}>★</span>)}
               </span>
+              {review.customerName && <span className={styles.author}>{review.customerName}</span>}
               <time dateTime={review.createdAt}>{reviewDateFormatter.format(new Date(review.createdAt))}</time>
             </div>
             <span className={styles.verified}><span aria-hidden="true">✓</span> Verified order</span>
           </div>
-          {review.body && <p className={styles.body}>{review.body}</p>}
+          {review.tags?.length ? <ul className={styles.tags} aria-label="What stood out">
+            {review.tags.map((tag) => <li key={tag}>{tag}</li>)}
+          </ul> : null}
+          {body ? <p className={styles.body}>{body}</p>
+            : !review.tags?.length && <p className={styles.noComment}>Rating only · No written comment</p>}
           {review.photos?.length ? <div className={styles.photos}>
             {review.photos.map((photo, photoIndex) => <Image className={styles.photo} key={`${photo}-${photoIndex}`} src={photo} alt="Photo attached to a verified review" width={112} height={112} unoptimized />)}
           </div> : null}

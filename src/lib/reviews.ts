@@ -23,3 +23,21 @@ export async function getReviewStats(
     reviewCount: Number(row?.review_count ?? 0),
   };
 }
+
+export async function getReviewAuthorNames(
+  admin: SupabaseClient,
+  customerIds: string[],
+): Promise<Map<string, string>> {
+  const ids = [...new Set(customerIds)];
+  if (!ids.length) return new Map();
+
+  const { data, error } = await admin.from("profiles").select("id,full_name").in("id", ids);
+  if (error) throw error;
+
+  const names = new Map<string, string>();
+  for (const profile of data ?? []) {
+    const firstName = profile.full_name?.trim().split(/\s+/)[0];
+    if (firstName) names.set(profile.id, firstName);
+  }
+  return names;
+}

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { CustomerHeader } from "@/components/customer/customer-header";
 import { ReviewFeed } from "@/components/customer/review-feed";
 import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
-import { getReviewStats } from "@/lib/reviews";
+import { getReviewAuthorNames, getReviewStats } from "@/lib/reviews";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -23,12 +23,18 @@ export default async function ProductReviewsPage({ params }: { params: Promise<{
   if (!product) notFound();
 
   const [{ data: rows, error }, stats] = await Promise.all([
-    admin.from("product_reviews").select("rating,body,created_at")
+    admin.from("product_reviews").select("customer_id,rating,body,created_at")
       .eq("product_id", product.id).order("created_at", { ascending: false }).limit(50),
     getReviewStats(admin, "product", product.id),
   ]);
   if (error) throw error;
-  const reviews = (rows ?? []).map((review) => ({ rating: review.rating, body: review.body, createdAt: review.created_at }));
+  const authorNames = await getReviewAuthorNames(admin, (rows ?? []).map((review) => review.customer_id));
+  const reviews = (rows ?? []).map((review) => ({
+    rating: review.rating,
+    body: review.body,
+    customerName: authorNames.get(review.customer_id) ?? null,
+    createdAt: review.created_at,
+  }));
   return <div className="customer-app"><CustomerHeader /><main className="cm-page">
     <ReviewFeed
       title={`Reviews for ${product.name}`}
