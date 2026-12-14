@@ -256,7 +256,8 @@ function PopularNearCarousel({
 
 function VendorCard({ vendor }: { vendor: Vendor }) {
   const initials = vendor.business_name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
-  const status = [vendor.is_open ? "Open now" : "Closed now", vendor.accepts_delivery ? "Delivery" : null, vendor.accepts_collection ? "Pickup" : null].filter(Boolean).join(" · ");
+  const status = !vendor.is_open ? "Closed" : vendor.high_volume || vendor.capacity_reached ? "Busy" : "Open";
+  const statusClass = status.toLowerCase();
   return <article className="cm-vendor-card cm-vendor-card--featured">
     <Link href={`/v/${vendor.slug}`} aria-label={`Open ${vendor.business_name}`}>
       <div className="cm-vendor-photo cm-featured-cover">
@@ -264,7 +265,7 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
         {vendor.promotionLabel && <PromotionTag label={vendor.promotionLabel} />}
         <span className="cm-featured-scrim" aria-hidden="true" />
         <span className="cm-featured-status">
-          <i className={vendor.is_open ? "is-open" : "is-closed"} />
+          <i className={`is-${statusClass}`} />
           {status}
         </span>
         <span className="cm-featured-identity">
@@ -275,14 +276,10 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
             <h3>{vendor.business_name}</h3>
             <p>{vendor.category?.name ?? "Local favourite"} · {vendor.public_area_label ?? "Lebowakgomo"}</p>
           </div>
-          <span className="cm-featured-new" aria-label="New store">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 21h4V9H2zm20-11a2 2 0 0 0-2-2h-6.3l1-4.6v-.3a1.5 1.5 0 0 0-.4-1L13.2 1 7.6 6.6A2 2 0 0 0 7 8v11a2 2 0 0 0 2 2h9a2 2 0 0 0 1.8-1.2l3-7A2 2 0 0 0 23 12z"/></svg>
-            New
-          </span>
         </span>
       </div>
-      {vendor.products.length > 0 && <div className="cm-featured-items">
-        {vendor.products.slice(0, 3).map((product) => <span key={product.id} className="cm-featured-item">
+      {vendor.products.length > 0 && <div className={`cm-featured-items ${vendor.products.length > 3 ? "has-second-row" : ""}`}>
+        {vendor.products.slice(0, 6).map((product) => <span key={product.id} className="cm-featured-item">
           <span className="cm-featured-item-image">
             {product.image
               ? <Image src={product.image} alt="" fill sizes="92px" unoptimized />
