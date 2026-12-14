@@ -410,12 +410,12 @@ button[aria-busy="true"]{cursor:progress}
 .cm-dish-image img,.cm-product-image img,.cm-cart-thumb img,.cm-item-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cm-dish-image>.cm-promotion-tag,.cm-vendor-photo>.cm-promotion-tag{position:absolute;top:9px;left:8px;z-index:1}
 .cm-dish-card>strong{display:block;margin-top:9px;font-size:15px;font-weight:700;line-height:1.25}
-.cm-market-popular-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:min(100%,480px);margin:0 auto;padding:0 16px}
+.cm-market-popular-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;margin:0;padding:0}
 .cm-market-popular-heading h2{margin:0;font:800 24px/1.1 var(--fm-head);letter-spacing:-.02em}
 .cm-market-popular-heading button{flex:none;padding:0;border:0;background:transparent;color:#47741f;font-size:14px;font-weight:700}
-.cm-market-popular-rail{--cm-market-card-width:min(42vw,160px);position:relative;display:flex;width:min(100%,480px);margin:0 auto;padding:22px calc((100% - var(--cm-market-card-width))/2) 34px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.cm-market-popular-rail{--cm-market-card-width:min(42vw,160px);position:relative;display:flex;width:calc(100% + clamp(16px,5vw,24px));margin:0 calc(-1 * clamp(16px,5vw,24px)) 0 0;padding:22px clamp(16px,5vw,24px) 34px 0;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
 .cm-market-popular-rail::-webkit-scrollbar{display:none}
-.cm-market-popular-slot{position:relative;flex:0 0 var(--cm-market-card-width);min-width:0;scroll-snap-align:center;scroll-snap-stop:always}
+.cm-market-popular-slot{position:relative;flex:0 0 var(--cm-market-card-width);min-width:0;scroll-snap-align:start;scroll-snap-stop:always}
 .cm-market-popular-card{--focus:0;position:relative;padding:9px 9px 13px;border-radius:24px;background:#fff;cursor:pointer;transform:translateX(calc(var(--side,0) * -8px)) scale(calc(.83 + var(--focus)*.17));opacity:calc(.68 + var(--focus)*.32);box-shadow:0 calc(2px + var(--focus)*2px) calc(6px + var(--focus)*4px) rgba(0,0,0,calc(.06 + var(--focus)*.04))}
 .cm-market-popular-media{position:relative}
 .cm-market-popular-photo{position:relative;isolation:isolate;display:grid;width:100%;aspect-ratio:11 / 10;place-items:center;padding:0;border:0;border-radius:17px;overflow:hidden;background:
@@ -2905,3 +2905,19 @@ body:has(.cm-checkout-app){background:#fff}
   .cm-parcel-total-card{grid-template-columns:1fr}
   .cm-parcel-total-card .cm-parcel-submit{width:100%}
 }
+
+/* Home search and service tabs stay together below the sticky header. */
+.cm-home-sticky{position:sticky;top:var(--cm-header-height,60px);z-index:39;margin:0;padding:10px 16px 0;background:#fff;transition:box-shadow .2s}
+.cm-home-sticky.is-stuck{box-shadow:0 8px 20px rgba(7,43,27,.09)}
+.cm-home-sticky-search{display:flex;width:100%;height:52px;align-items:center;gap:12px;padding:0 18px;border:0;border-radius:28px;background:#f2f4f3;color:#4b5651;font-size:16px;text-align:left}
+.cm-home-sticky-search svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.cm-home-service-nav{display:flex;gap:2px;overflow-x:auto;margin:6px -16px 0;padding:0 10px;border-bottom:1px solid #e4e8e6;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.cm-home-service-nav::-webkit-scrollbar{display:none}
+.cm-home-service-nav>a{display:flex;min-width:66px;flex:none;flex-direction:column;align-items:center;gap:4px;padding:10px 12px 0;color:#6a746f;font-size:14.5px;font-weight:500;white-space:nowrap}
+.cm-home-service-nav>a::after{width:100%;height:3px;margin-top:3px;border-radius:3px 3px 0 0;background:transparent;content:""}
+.cm-home-service-nav>a.is-active{color:#111;font-weight:700}
+.cm-home-service-nav>a.is-active::after{background:#111}
+.cm-home-service-nav>a>svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cm-home-page>.cm-greeting{margin-top:20px}
+@media(min-width:640px){.cm-home-sticky{padding-right:24px;padding-left:24px}}
+@media(min-width:1024px){.cm-home-sticky{padding-right:32px;padding-left:32px}}

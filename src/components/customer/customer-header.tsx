@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { reverseGeocode } from "@/lib/geocoding";
-import { useCart } from "./cart-store";
 
 type Props = {
   locationLabel?: string;
@@ -34,8 +33,6 @@ function PinIcon() {
 export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, scrolled = false }: Props) {
   const path = usePathname();
   const router = useRouter();
-  const { lines } = useCart();
-  const cartCount = lines.reduce((total, line) => total + line.qty, 0);
   const headerRef = useRef<HTMLElement | null>(null);
   const wasCompactRef = useRef(false);
   const metricsTransitioningRef = useRef(false);
@@ -178,10 +175,6 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
       <button className="cm-search-open" type="button" aria-label="Search menu" onClick={() => onOpenSearch ? onOpenSearch() : router.push("/order?search=1")}>
         <SearchIcon /><span className="cm-search-label">Search dishes or local stores</span>
       </button>
-      {cartCount > 0 && <Link className="cm-header-cart" href="/cart" aria-label={`Cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}`}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 1.9-1.4L21 9H6" /><circle cx="10" cy="20" r="1" /><circle cx="18" cy="20" r="1" /></svg>
-        <span className="cm-header-cart-count">{cartCount}</span>
-      </Link>}
       <nav className="cm-desktop-nav" aria-label="Customer navigation">
         <Link className={path === "/order" ? "is-active" : ""} href="/order">Home</Link>
         <Link className={path.startsWith("/browse") ? "is-active" : ""} href="/browse">Browse</Link>
