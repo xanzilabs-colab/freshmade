@@ -52,11 +52,10 @@ export default function DeliveryLocationPicker({
   const addressText = initialLabel;
   const [area, setArea] = useState("");
   const [areaLookupMessage, setAreaLookupMessage] = useState("");
-  const [landmarkNote, setLandmarkNote] = useState(initialLandmarkNote);
   const [accuracy, setAccuracy] = useState<number | null>(initialAccuracy);
+  const landmarkNote = initialLandmarkNote;
   const poorInitialFix = initialAccuracy !== null && initialAccuracy > 30;
   const [tileStyle, setTileStyle] = useState<TileStyle>(poorInitialFix ? "satellite" : "roadmap");
-  const [detailsExpanded, setDetailsExpanded] = useState(false);
   const [lookingUp, setLookingUp] = useState(false);
   const [error, setError] = useState("");
   const apiStatus = useApiLoadingStatus();
@@ -174,55 +173,51 @@ export default function DeliveryLocationPicker({
       <button type="button" className={styles.close} aria-label="Close location picker" onClick={onClose}>×</button>
     </header>
 
-    <section className={styles.details}>
-      <div className={styles.mapTools}>
-        <div className={styles.layers} aria-label="Map style">
-          <button type="button" aria-pressed={tileStyle === "roadmap"} onClick={() => setTileStyle("roadmap")}>Map</button>
-          <button type="button" aria-pressed={tileStyle === "satellite"} onClick={() => setTileStyle("satellite")}>Satellite</button>
-        </div>
-        <button type="button" className={styles.locate} aria-busy={locating} disabled={locating || !hasGoogleMapsKey} onClick={() => void handleUseCurrentLocation()}>
-          {locating ? "Finding you…" : "Use my location"}
-        </button>
-      </div>
-      <p className={styles.address} aria-live="polite">
-        <strong>{lookingUp ? "Finding area…" : area || areaLookupMessage || "Move the map to set your delivery point"}</strong>
-        <small>{!pinPositioned
-          ? "Move the map to set a delivery pin"
-          : accuracy === null
-            ? `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`
-            : `GPS accuracy ±${Math.round(accuracy)} m · ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`}</small>
-      </p>
-      {poorGpsNeedsPinAdjustment && <p className={styles.error} role="status">GPS accuracy is over 30 m. Satellite view is required; adjust the map pin to confirm your exact spot.</p>}
+    <div className={styles.mapTools} role="group" aria-label="Map controls">
       <button
         type="button"
-        className={styles.detailsToggle}
-        aria-expanded={detailsExpanded}
-        onClick={() => setDetailsExpanded((expanded) => !expanded)}
+        className={styles.mapTool}
+        aria-label="Map view"
+        aria-pressed={tileStyle === "roadmap"}
+        onClick={() => setTileStyle("roadmap")}
       >
-        {detailsExpanded ? "Hide address details" : "Add street and driver note"}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z" /><path d="M9 3v15m6-12v15" /></svg>
       </button>
-      {detailsExpanded && <div className={styles.expandedDetails}>
-        <div className={styles.streetDetails}>
-          <strong>House number and street</strong>
-          <p>{addressText || "Enter the street in the address form after confirming the pin."}</p>
-        </div>
-        <label>
-          House Number / Zone / Landmark Note
-          <input
-            value={landmarkNote}
-            maxLength={500}
-            onChange={(event) => setLandmarkNote(event.target.value)}
-            placeholder="e.g. Zone F, next to the blue spaza shop"
-          />
-        </label>
-      </div>}
-      {error && <p className={styles.error} role="status">{error}</p>}
-      {locationError && !error && <p className={styles.error} role="status">{locationError}</p>}
-      <div className={styles.actions}>
-        <button type="button" onClick={onClose}>Cancel</button>
-        <button type="button" className={styles.confirm} disabled={!hasGoogleMapsKey} onClick={confirm}>Confirm location</button>
-      </div>
-      <small className={styles.credit}>Map data © Google Maps</small>
-    </section>
+      <button
+        type="button"
+        className={styles.mapTool}
+        aria-label="Satellite view"
+        aria-pressed={tileStyle === "satellite"}
+        onClick={() => setTileStyle("satellite")}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="16" cy="8" r="1.5" /><path d="m4 17 5-5 4 4 3-3 4 4" /></svg>
+      </button>
+      <button
+        type="button"
+        className={styles.mapTool}
+        aria-label={locating ? "Getting your location" : "Use my location"}
+        aria-busy={locating}
+        disabled={locating || !hasGoogleMapsKey}
+        onClick={() => void handleUseCurrentLocation()}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3" /></svg>
+      </button>
+    </div>
+
+    <p className={styles.address} aria-live="polite">
+      <strong>{lookingUp ? "Finding area…" : area || areaLookupMessage || addressText || "Move the map to set your delivery point"}</strong>
+      <small>{!pinPositioned
+        ? "Move the map to set a delivery pin"
+        : accuracy === null
+          ? `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`
+          : `GPS accuracy ±${Math.round(accuracy)} m · ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`}</small>
+    </p>
+
+    <div className={styles.actions}>
+      {(error || locationError || poorGpsNeedsPinAdjustment) && <p className={styles.error} role="status">
+        {error || locationError || "GPS accuracy is over 30 m. Satellite view is required; adjust the map pin to confirm your exact spot."}
+      </p>}
+      <button type="button" className={styles.confirm} disabled={!hasGoogleMapsKey} onClick={confirm}>Confirm location</button>
+    </div>
   </div>;
 }

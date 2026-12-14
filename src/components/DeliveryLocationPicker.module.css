@@ -53,8 +53,7 @@
   background: #fff;
 }
 
-.header,
-.details {
+.header {
   position: absolute;
   z-index: 600;
   left: 50%;
@@ -103,170 +102,123 @@
 }
 
 .mapTools {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  position: absolute;
+  right: max(12px, calc((100vw - 620px) / 2));
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  z-index: 650;
+  display: grid;
   gap: 8px;
-  margin-bottom: 8px;
 }
 
-.layers,
-.locate {
-  display: flex;
-  gap: 3px;
-  align-items: center;
-  border: 1px solid #ffffffa8;
-  border-radius: 999px;
-  padding: 5px;
-  background: #ffffffed;
-  box-shadow: 0 8px 26px #10211626;
-  backdrop-filter: blur(14px);
-}
-
-.layers button,
-.locate {
-  border: 0;
-  border-radius: 999px;
-  padding: 10px 13px;
-  color: #425347;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 800;
+.mapTool {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid #ffffffb8;
+  border-radius: 14px;
+  background: #fff;
+  color: #20372a;
+  box-shadow: 0 5px 16px #10211630;
   cursor: pointer;
 }
 
-.layers button[aria-pressed="true"],
-.locate {
-  background: #1d5a3c;
+.mapTool[aria-pressed="true"] {
+  border-color: var(--fm-teal);
+  background: var(--fm-teal);
   color: #fff;
 }
 
-.locate:disabled {
+.mapTool svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mapTool:disabled {
   opacity: .7;
   cursor: wait;
 }
 
-.details {
-  bottom: max(8px, env(safe-area-inset-bottom));
-  max-height: 45dvh;
-  overflow-y: auto;
-  border: 1px solid #ffffffa8;
-  border-radius: 22px;
-  padding: 10px 12px;
-  background: #ffffffed;
-  box-shadow: 0 10px 35px #10211630;
-  backdrop-filter: blur(14px);
-  overscroll-behavior: contain;
-}
-
 .address {
+  position: absolute;
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  left: max(12px, calc((100vw - 620px) / 2));
+  z-index: 600;
   display: grid;
   gap: 4px;
-  margin: 0 0 5px;
+  width: min(420px, calc(100% - 84px));
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px solid #ffffffb8;
+  border-radius: 14px;
+  background: #ffffffed;
+  box-shadow: 0 5px 16px #10211626;
+  backdrop-filter: blur(14px);
 }
 
 .address strong {
   font-size: 14px;
   line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
-.address small,
-.credit {
+.address small {
   color: #6b776e;
   font-size: 10px;
 }
 
-.details label {
-  display: grid;
-  gap: 7px;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.details input {
-  width: 100%;
-  min-height: 44px;
-  border: 1px solid #d6ded1;
-  border-radius: 13px;
-  padding: 10px 12px;
-  background: #fff;
-  color: #20372a;
-  font: inherit;
-  font-size: 13px;
-}
-
 .error {
-  margin: 5px 0 0;
+  width: min(620px, 100%);
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #fff;
   color: #a63e26;
   font-size: 12px;
-}
-
-.detailsToggle {
-  border: 0;
-  padding: 4px 0;
-  background: transparent;
-  color: #1d5a3c;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 850;
-  cursor: pointer;
-}
-
-.expandedDetails {
-  display: grid;
-  gap: 9px;
-  margin-top: 5px;
-}
-
-.streetDetails {
-  display: grid;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.streetDetails p {
-  margin: 0;
-  color: #6b776e;
-  font-size: 13px;
-  font-weight: 500;
+  line-height: 1.4;
 }
 
 .actions {
-  display: flex;
-  gap: 9px;
-  margin-top: 7px;
-}
-
-.actions button {
-  flex: 1;
-  min-height: 40px;
-  border: 1px solid #d6ded1;
-  border-radius: 999px;
-  background: #fff;
-  color: #20372a;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
+  position: absolute;
+  right: 12px;
+  bottom: 0;
+  left: 12px;
+  z-index: 650;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 8px 0 calc(10px + env(safe-area-inset-bottom));
+  pointer-events: none;
 }
 
 .actions .confirm {
-  border-color: #1d5a3c;
-  background: #1d5a3c;
+  width: min(100%, 620px);
+  min-height: 50px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--fm-teal);
   color: #fff;
+  box-shadow: 0 5px 18px #10211638;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
-.credit {
-  display: block;
-  margin-top: 5px;
-  text-align: center;
+.actions .confirm:disabled {
+  opacity: .55;
+  cursor: not-allowed;
 }
 
 @media (min-width: 700px) {
-  .details {
-    bottom: 20px;
-    max-height: 42vh;
-    padding: 12px 14px;
+  .actions {
+    right: 0;
+    left: 0;
   }
 }
