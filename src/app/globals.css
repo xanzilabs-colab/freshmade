@@ -22,50 +22,68 @@
 @source ".";
 @source "../components";
 
-/* ---------- 1. TOKENS ---------- */
+
+/* =====================================================================
+   PART A: REPLACE THE :root TOKEN BLOCK
+   ===================================================================== */
 :root{
   /* surfaces */
-  --fm-bg:#fff;             /* page background */
-  --fm-surface:#fff;        /* cards, sheets */
-  --fm-soft:#f4f3ec;        /* chips, inputs, inactive tracks */
-  --fm-soft2:#f9f8f3;
-  --fm-line:#e9e6da;
+  --fm-bg:#fff;
+  --fm-surface:#fff;
+  --fm-soft:#f2f6f6;
+  --fm-soft2:#f8fbfb;
+  --fm-line:#e2eaea;
   /* text */
-  --fm-ink:#17210f;
-  --fm-mute:#5c6554;
-  --fm-faint:#8c9484;
-  /* brand */
-  --fm-green:#71a43f;
-  --fm-green-hover:#639636;
-  --fm-green-dark:#4a7324;
-  --fm-green-bg:#e4eecb;
-  --fm-green-2:#d2e4aa;
-  --fm-orange:#c8532b;
-  --fm-orange-hover:#b04620;
-  --fm-gold:#f0a91c;
+  --fm-ink:#0d2423;
+  --fm-mute:#536968;
+  --fm-faint:#8a9d9c;
+
+  /* FETCHA BRAND */
+  --fm-teal:#05bdb7;          /* logo teal: surfaces, splash, packaging, rider gear */
+  --fm-teal-hover:#04a8a3;    /* buttons and links on white (better contrast) */
+  --fm-teal-press:#038f8b;
+  --fm-teal-dark:#037f7b;     /* text/icons in teal on white */
+  --fm-teal-bg:#dcf6f4;       /* soft teal fill: chips, selected rows */
+  --fm-teal-2:#b2ece8;
+  --fm-cream:#fff8e6;         /* the F on the app icon */
+  --fm-yellow:#fdc14a;        /* accent only */
+  --fm-yellow-hover:#f0ae2a;
+  --fm-yellow-soft:#fff3d1;
+  --fm-yellow-ink:#4a3200;    /* text on yellow */
+
+  /* legacy names, remapped so every existing rule flips automatically */
+  --fm-green:var(--fm-teal);
+  --fm-green-hover:var(--fm-teal-hover);
+  --fm-green-dark:var(--fm-teal-dark);
+  --fm-green-bg:var(--fm-teal-bg);
+  --fm-green-2:var(--fm-teal-2);
+  --fm-orange:var(--fm-teal-hover);        /* was "action": actions are now teal */
+  --fm-orange-hover:var(--fm-teal-press);
+  --fm-gold:var(--fm-yellow);
   --fm-red:#c4302b;
   --fm-red-bg:#fbe0de;
-  --fm-warn-bg:#fdf3d8;
-  --fm-warn-ink:#7a5200;
+  --fm-warn-bg:var(--fm-yellow-soft);
+  --fm-warn-ink:#6b4a00;
   --fm-black:#111;
-  --fm-track-off:#cfcdbf;
-  /* shape + depth */
+  --fm-track-off:#cbd6d5;
+
+  /* shape + depth (shadows tinted teal, not green) */
   --fm-r-sm:10px; --fm-r-md:14px; --fm-r-lg:18px; --fm-r-xl:24px; --fm-r-pill:999px;
-  --fm-shadow-sm:0 1px 6px rgba(30,40,15,.10);
-  --fm-shadow-md:0 8px 24px rgba(30,40,15,.12);
-  --fm-shadow-nav:0 10px 28px rgba(30,40,15,.16);
+  --fm-shadow-sm:0 1px 6px rgba(5,60,58,.10);
+  --fm-shadow-md:0 8px 24px rgba(5,60,58,.12);
+  --fm-shadow-nav:0 10px 28px rgba(5,60,58,.16);
   --fm-ease:cubic-bezier(.22,1,.36,1);
   /* fonts */
   --fm-head:"Bricolage Grotesque","DM Sans",system-ui,sans-serif;
   --fm-body:"DM Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  /* per-app nav accent (overridden below) */
+  /* per-app nav accent */
   --nav-on:var(--fm-black);
   --nav-on-ink:#fff;
 
-  /* legacy marketing aliases so old rules keep working */
+  /* legacy marketing aliases */
   --paper:var(--fm-bg); --paper2:var(--fm-soft); --ink:var(--fm-ink); --muted:var(--fm-mute);
-  --green:var(--fm-green); --green2:var(--fm-green-bg); --green-light:var(--fm-green-2); --green-light2:var(--fm-green-bg);
-  --tomato:var(--fm-orange); --yellow:var(--fm-gold); --line:var(--fm-line); --footer-green:#17210f;
+  --green:var(--fm-teal); --green2:var(--fm-teal-bg); --green-light:var(--fm-teal-2); --green-light2:var(--fm-teal-bg);
+  --tomato:var(--fm-teal-hover); --yellow:var(--fm-yellow); --line:var(--fm-line); --footer-green:#06201f;
   --serif:var(--fm-head); --sans:var(--fm-body); --ease:var(--fm-ease);
 }
 
@@ -3391,3 +3409,189 @@ html body .fp .fp-submit .fp-sum b{font-size:22px;font-weight:800;letter-spacing
 html body .fp .fp-submit .fp-btn{display:flex;align-items:center;justify-content:center;flex:none;min-height:52px;padding:15px 26px;border:0;border-radius:14px;background:#ffc244;color:#111411;font-size:16px;font-weight:800;line-height:1.2;text-align:center;white-space:nowrap}
 html body .fp .fp-submit .fp-btn:disabled{background:#e4e5e0;color:#a2a79f;cursor:not-allowed}
 @media(max-width:380px){html body .fp .fp-submit .fp-btn{padding:14px 18px;font-size:15px}}
+
+
+
+/* =====================================================================
+   PART B: PASTE AT THE VERY END OF globals.css
+   ===================================================================== */
+
+/* ---------- Brand utility classes ---------- */
+/* Hero surface: white on teal (splash, packaging, rider gear, signage, banners) */
+.fm-surface-teal{background:var(--fm-teal);color:#fff}
+.fm-surface-teal :is(h1,h2,h3,h4,p,a,span,small,strong){color:#fff}
+/* App splash */
+.fm-splash{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;background:var(--fm-teal);color:#fff}
+.fm-splash img,.fm-splash svg{width:min(62vw,320px);height:auto}
+/* Yellow accent: promos and campaigns. Ink text, never white. */
+.fm-surface-yellow{background:var(--fm-yellow);color:var(--fm-yellow-ink)}
+.fm-surface-yellow :is(h1,h2,h3,h4,p,a,span,small,strong){color:var(--fm-yellow-ink)}
+.fm-btn--yellow,.vendor-shell .btn.yellow,.driver-shell .btn.yellow{background:var(--fm-yellow);color:var(--fm-yellow-ink)!important}
+.fm-btn--yellow:hover,.vendor-shell .btn.yellow:hover:not(:disabled),.driver-shell .btn.yellow:hover:not(:disabled){background:var(--fm-yellow-hover)}
+/* Runner / F marks */
+.fm-logo{display:block;height:34px;width:auto}
+.fm-logo--lg{height:56px}
+.fm-appicon{display:grid;place-items:center;aspect-ratio:1;background:var(--fm-teal);color:var(--fm-cream)}
+
+/* ---------- Text selection + focus ---------- */
+::selection{background:var(--fm-yellow);color:var(--fm-yellow-ink)}
+:focus-visible{outline-color:var(--fm-teal-dark)}
+
+/* ---------- Hard-coded greens/oranges in the old file ---------- */
+.fm-sw[aria-pressed="true"],.fm-sw[aria-checked="true"],.fm-sw.on,
+.vendor-shell input[type="checkbox"]:checked,.driver-shell input[type="checkbox"]:checked,
+.customer-app input[type="checkbox"].fm-switch:checked{background:var(--fm-teal)}
+.fm-seg>button.on,.fm-seg>button.is-active,.fm-seg>button[aria-selected="true"],
+.vendor-seg button.on,.vendor-range-switch button.is-active,.vendor-auth-modes button[aria-selected="true"],
+.cm-filter-rail button.is-active,.cm-item-option--segmented.is-selected,.cm-address-label-field button.is-selected,
+.m-tab[aria-selected=true]{box-shadow:0 2px 8px rgba(4,168,163,.32)}
+.cm-category-pill.is-active{background:var(--fm-teal)!important;color:#fff}
+
+/* hero banners: teal gradient, white text */
+.fm-hero,.vendor-hero,.driver-hero,.cm-order-hero,.cm-account-hero,.download{background:linear-gradient(120deg,var(--fm-teal-dark),var(--fm-teal))}
+.download p,.download .eyebrow{color:#fff}
+.download .eyebrow{color:var(--fm-yellow)}
+.manifesto{background:var(--fm-teal-dark)}
+.manifesto-copy p{color:#d9f5f3}
+.hero-stamp{background:var(--fm-teal-dark)}
+.hero-stamp span{color:var(--fm-teal-2)}
+.hero h1 em{color:var(--fm-teal-hover)}
+.photo-label{color:var(--fm-yellow-ink)}
+.download-art::after{color:var(--fm-yellow-ink)}
+
+/* ticker: teal band, yellow dots */
+.ticker,.m-tick{background:var(--fm-teal);color:#fff}
+
+/* promo banners */
+.cm-promo-banner{background:linear-gradient(120deg,var(--fm-teal-bg) 30%,var(--fm-teal-2))}
+.cm-promo-banner p{color:#2f5654}
+.cm-promo-banner--orange{background:linear-gradient(120deg,#fff3d1 30%,var(--fm-yellow))}
+.cm-promo-banner--orange .cm-promo-eyebrow{color:#7a5200}
+.cm-promo-banner--orange p{color:#5a3d00}
+.cm-promo-cta{background:var(--fm-teal-hover);color:#fff!important}
+.cm-promo-cta:hover{background:var(--fm-teal-press)}
+.cm-promo-vendor-template--payday-combo-split{background:var(--fm-yellow)}
+.cm-promo-vendor-template--weekend-feast-hero{background:var(--fm-teal-dark)}
+.cm-promo-vendor-template--flash-deal-strip{background:var(--fm-teal-dark)}
+.cm-promo-vendor-copy em,.cm-ad-hero em{color:var(--fm-yellow)}
+.cm-ad-hero,.cm-ad-split,.cm-ad-strip{background:var(--fm-teal-dark)}
+.cm-ad-hero{--scrim:2,40,38}.cm-ad-split,.cm-ad-strip{--scrim:2,40,38}
+.cm-ad-hero b,.cm-ad-split b,.cm-ad-strip span,.cm-promo-vendor-copy b{background:var(--fm-yellow);color:var(--fm-yellow-ink)}
+.cm-promotion-tag{background:var(--fm-yellow);box-shadow:0 2px 0 #c58a10;color:var(--fm-yellow-ink)}
+.cm-promotion-tag--popular{background:var(--fm-teal);box-shadow:0 2px 0 var(--fm-teal-dark);color:#fff}
+.cm-store-promo,.cm-store-promotions{background:var(--fm-yellow-soft);color:#6b4a00}
+.cm-store-promotions{border-color:#f3dfa6}
+.cm-store-promotions-heading{color:#6b4a00}
+.cm-store-promotions-heading strong,.cm-store-promotions-list article>span{background:#f8e3a0;color:#5a3d00}
+.cm-store-promotions-list article small{color:#7a5f1c}
+.cm-store-promotions-list article{border-top-color:#f3e6bf}
+.cm-store-volume{background:var(--fm-yellow-soft);color:#6b4a00}
+
+/* text that was hard-coded green */
+.cm-market-popular-heading button{color:var(--fm-teal-dark)}
+.cm-dropoff-pin small,.cm-pincard p,.cm-promo-banner p{color:#2f5654}
+.cm-pincard small{color:var(--fm-teal-dark)}
+.cm-pin i{border-color:var(--fm-teal-2)}
+
+/* stat blobs and cart icon circles: yellow accent */
+.cm-store-stat-blob,.cm-cart-stats i{background:var(--fm-yellow-soft);color:var(--fm-ink)}
+
+/* quick picks + sticky category rail: ink instead of dark green */
+.cm-quick-pick.is-selected{background:var(--fm-ink);color:#fff}
+.cm-home-category-search{background:var(--fm-ink);color:#fff}
+.cm-home-category-pill{color:#fff}
+
+/* chips */
+.fm-chip--orange{background:var(--fm-yellow-soft);color:#6b4a00}
+.fm-chip--gold{background:var(--fm-yellow-soft);color:#6b4a00}
+.cm-status-tag--warning{background:var(--fm-yellow-soft);color:#6b4a00}
+.cm-high-volume-notice{background:var(--fm-yellow-soft);color:#6b4a00}
+
+/* badges and counts are alerts: red, not brand */
+.cm-tab-count,.vendor-tab .dot,.driver-tab .dot,.cm-cart-count,.cm-header-cart-count{background:#d9372f;color:#fff}
+.cm-tab-live{background:var(--fm-teal)}
+.cm-tab-live::after{border-color:var(--fm-teal)}
+
+/* nav selected colour per app */
+.vendor-shell,.vendor-tabbar{--nav-on:var(--fm-teal-hover);--nav-on-ink:#fff}
+.customer-app,.cm-tabbar,.cm-topbar,.driver-shell{--nav-on:var(--fm-black);--nav-on-ink:#fff}
+
+/* floating cart + checkout CTAs: teal, white text */
+.cm-floating-cart,.cm-cart-page .cm-checkout-button{background:var(--fm-teal-hover);box-shadow:0 8px 18px rgba(4,168,163,.28)}
+.cm-floating-cart:hover,.cm-cart-page .cm-checkout-button:hover:not(:disabled){background:var(--fm-teal-press)}
+.cm-floating-cart-count{background:#fff;color:var(--fm-teal-dark)}
+.cm-floating-cart strong,.cm-cart-page .cm-checkout-button strong{background:rgba(255,255,255,.2);color:#fff}
+.cm-cart-page .cm-cart-offers .cm-cart-info-icon{background:var(--fm-soft)}
+.cm-checkout-form .cm-input:focus,.cm-checkout-app .cm-checkout-form .cm-input:focus{border-color:var(--fm-teal)}
+.cm-tgl.is-on{border-color:var(--fm-teal-hover);background:var(--fm-teal-hover)}
+.cm-menu-tabs a.is-active:after{background:var(--fm-teal)}
+.cm-menu-tabs a.is-active{border-bottom-color:var(--fm-teal)}
+.cm-browse-category-tile.is-selected{outline-color:var(--fm-teal);background:var(--fm-teal-bg)}
+.cm-order-timeline .is-current i,.cm-tl .n i{box-shadow:0 0 0 4px var(--fm-teal-bg)}
+
+/* ORDERS: "in progress" card and receipt become teal (white text) */
+.cm-oa,.cm-od-receipt{background:linear-gradient(135deg,var(--fm-teal),var(--fm-teal-dark));color:#fff}
+.cm-oa-h b,.cm-oa-h small,.cm-ostat,.cm-ostat small,.cm-oa-i,.cm-oa-i b,
+.cm-od-receipt h3,.cm-od-receipt .cm-summary-row,.cm-od-receipt .cm-summary-row strong{color:#fff}
+.cm-oa .cm-oth{background:rgba(255,255,255,.22);color:#fff}
+.cm-oa .cm-prog i{background:rgba(255,255,255,.3)}
+.cm-oa .cm-prog i.d{background:#fff}
+.cm-oa .cm-opill{background:#fff;color:var(--fm-teal-dark)}
+.cm-oa .cm-opill:hover{background:var(--fm-cream)}
+.cm-od-receipt .cm-summary-row--saving,.cm-od-receipt .cm-summary-row--saving strong{color:var(--fm-yellow)}
+.cm-od-receipt .cm-summary-total{border-top-color:rgba(255,255,255,.35)}
+.cm-active-order{background:var(--fm-teal-dark)}
+.cm-active-order-badge{background:var(--fm-yellow);color:var(--fm-yellow-ink)}
+
+/* ---------- Marketing site brand mark: use the real logo file instead ---------- */
+.brand,.cm-brand,.vendor-brand,.driver-brand{color:var(--fm-teal-dark)}
+.brand-mark{background-color:var(--fm-teal)}
+.footer-links h4,.mf-grid h4{color:var(--fm-teal-2)}
+footer,.mfoot{background:#06201f}
+.footer-links a:hover,.mf-grid a:active{color:var(--fm-yellow)}
+
+/* ---------- Parcel pages ---------- */
+/* parcel keeps yellow ONLY as accent (request button) with ink text: already compliant */
+.fp{--fp-green:var(--fm-teal)}
+.fp .fp-btn,.fp .fp-submit .fp-btn{background:var(--fm-yellow);color:var(--fm-yellow-ink)}
+.fp .fp-btn:hover{background:var(--fm-yellow-hover)}
+.fp .fp-btn:disabled,.fp .fp-submit .fp-btn:disabled{background:#e4e8e8;color:#a2aaaa}
+html body .cm-parcel-page .cm-brand-mark{background:var(--fm-teal)!important}
+html body .cm-parcel-page .cm-brand-mark svg{stroke:#fff!important}
+html body .cm-active-order{background:var(--fm-teal-dark)!important}
+@media(max-width:1023px){
+  html body:has(.cm-parcel-page) .cm-active-order{background:var(--fm-teal-dark)}
+}
+
+/* ---------- Vendor + driver extras ---------- */
+.vendor-brand em,.driver-brand em{background:var(--fm-ink);color:#fff}
+.vendor-create-button{background:var(--fm-teal-hover);box-shadow:0 7px 16px rgba(4,168,163,.22)}
+.vendor-sw[aria-checked="true"],.driver-duty.on .sw{background:var(--fm-teal)}
+.vendor-chart-area{fill:rgba(5,189,183,.14)}
+.vendor-chart-line{stroke:var(--fm-teal-dark)}
+.vendor-chart-point{fill:var(--fm-teal-dark)}
+.vendor-shell .vendor-chart-card .vendor-chart-bar{fill:var(--fm-teal)}
+.rcode{background:var(--fm-yellow-soft);border-color:var(--fm-yellow)}
+.rcode small{color:#6b4a00}.rcode b{color:var(--fm-yellow-ink)}
+.driver-cash{background:var(--fm-yellow-soft)}.driver-cash b{color:#6b4a00}
+.driver-pin.d,.mk.d{background:var(--fm-yellow);color:var(--fm-yellow-ink)}
+.driver-pin.p,.mk.p{background:var(--fm-teal)}
+.vendor-shell .vendor-share-poster::before{background:rgba(5,189,183,.14)}
+.vendor-shell .vendor-share-tags span{background:var(--fm-yellow-soft);color:#6b4a00}
+
+/* ---------- Loading + skeleton: tinted neutral ---------- */
+.fm-skeleton,.cm-loading-card,.cm-order-skeleton,.support-skeleton,.app-route-loading-line,.app-route-loading-card{background:linear-gradient(90deg,var(--fm-soft),#fbfefe,var(--fm-soft));background-size:200% 100%}
+.app-route-loading,.app-route-progress{background:rgba(248,251,251,.55)}
+.app-route-progress-card{color:var(--fm-teal-dark)}
+
+/* ---------- Feedback ---------- */
+.fm-snackbar::before{background:var(--fm-teal-dark)}
+.fm-snackbar--success{background:#e7f8f6;color:var(--fm-teal-dark)}
+.fm-snackbar--success::before{background:var(--fm-teal)}
+.cm-form-success,.cm-form-success[role="status"]{background:#e7f8f6;color:var(--fm-teal-dark)}
+.cm-session-alert{background:var(--fm-yellow-soft);border-color:#f3dfa6}
+
+/* ---------- Support ---------- */
+.support-status-chip.status-waiting_on_user{background:var(--fm-yellow-soft);color:#6b4a00}
+.support-compose>button{background:var(--fm-teal-hover)}
+.support-primary{background:var(--fm-teal-hover);color:#fff!important}
