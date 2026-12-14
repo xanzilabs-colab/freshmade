@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import webpush from "web-push";
 import { supabaseAdmin } from "./supabase/admin";
 import { sendWa } from "./wa/send";
@@ -40,6 +41,30 @@ export async function notifyWalletTransfer(input: {
     `wa:wallet-transfer:${input.transferId}`,
   );
   await dispatchOutbox(1, { channel: "whatsapp", walletTransferId: input.transferId });
+}
+
+export async function notifyWalletPinChanged(input: {
+  customerId: string;
+  phone: string;
+  name: string;
+  changedExistingPin: boolean;
+}) {
+  const changeId = randomUUID();
+  const dedupeKey = `wa:wallet-pin:${input.customerId}:${changeId}`;
+  await enqueue(
+    input.phone,
+    "wallet_pin_changed",
+    {
+      changeId,
+      text: `Hi ${input.name || "there"}, your Fetcha wallet PIN was ${input.changedExistingPin ? "changed" : "set"}. If you did not do this, contact Fetcha support. We will never ask for or send your PIN on WhatsApp.`,
+    },
+    dedupeKey,
+  );
+  await dispatchOutbox(1, { channel: "whatsapp", walletPinChangeId: changeId });
+  const { data, error } = await supabaseAdmin().from("notification_outbox")
+    .select("status").eq("dedupe_key", dedupeKey).maybeSingle();
+  if (error) throw error;
+  return data?.status ?? "pending";
 }
 
 async function enqueuePush(userId: string, event: string, payload: Record<string, unknown>, dedupeKey: string) {
@@ -391,7 +416,7 @@ export async function recoverVendorOrderNotifications() {
   return recovered?.length ?? 0;
 }
 
-export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "whatsapp"; vendorOrdersOnly?: boolean; orderId?: string; parcelId?: string; walletTransferId?: string } = {}) {
+export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "whatsapp"; vendorOrdersOnly?: boolean; orderId?: string; parcelId?: string; walletTransferId?: string; walletPinChangeId?: string } = {}) {
   const admin = supabaseAdmin();
   let query = admin.from("notification_outbox").select("*").eq("status", "pending")
     .lte("next_attempt_at", new Date().toISOString()).order("created_at");
@@ -400,6 +425,7 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
   if (options.orderId) query = query.contains("payload", { orderId: options.orderId });
   if (options.parcelId) query = query.contains("payload", { parcelId: options.parcelId });
   if (options.walletTransferId) query = query.contains("payload", { transferId: options.walletTransferId });
+  if (options.walletPinChangeId) query = query.contains("payload", { changeId: options.walletPinChangeId });
   const { data: messages, error } = await query.limit(limit);
   if (error) throw error;
   for (const message of messages ?? []) {

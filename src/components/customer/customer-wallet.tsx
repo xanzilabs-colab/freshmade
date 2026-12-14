@@ -56,6 +56,7 @@ export function CustomerWallet() {
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
   const [currentPin, setCurrentPin] = useState("");
+  const [pinFeedback, setPinFeedback] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -118,8 +119,10 @@ export function CustomerWallet() {
       setError("The new wallet PINs do not match.");
       return;
     }
+    const changingExistingPin = Boolean(wallet?.hasPin);
     setBusy(true);
     setError("");
+    setPinFeedback("");
     setMessage("");
     try {
       await ensureCustomerSession();
@@ -128,13 +131,18 @@ export function CustomerWallet() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pin: newPin, ...(wallet?.hasPin ? { currentPin } : {}) }),
       });
-      const body = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(body.error ?? "Could not save your wallet PIN.");
+      const body = await response.json() as { error?: string; saved?: boolean; message?: string };
+      if (!response.ok || !body.saved) throw new Error(body.error ?? "Could not save your wallet PIN.");
       setNewPin("");
       setConfirmPin("");
       setCurrentPin("");
-      await load();
-      setMessage(wallet?.hasPin ? "Your wallet PIN was changed." : "Your wallet PIN is set. Transfers now require it.");
+      setWallet((current) => current ? { ...current, hasPin: true } : current);
+      setPinFeedback(body.message ?? `Your wallet PIN is ${changingExistingPin ? "changed" : "set"} and is required for transfers.`);
+      try {
+        await load();
+      } catch {
+        setError("Your PIN was saved, but we couldn't refresh your wallet status. Please reload the page to confirm.");
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save your wallet PIN.");
     } finally {
@@ -222,7 +230,11 @@ export function CustomerWallet() {
         </section>
 
         <section className="cm-wallet-card">
-          <h2>{wallet?.hasPin ? "Change wallet PIN" : "Set wallet PIN"}</h2>
+          <div className="cm-wallet-pin-heading">
+            <h2>{wallet?.hasPin ? "Change wallet PIN" : "Set wallet PIN"}</h2>
+            {wallet && <span className={`cm-wallet-pin-badge ${wallet.hasPin ? "is-set" : ""}`}>{wallet.hasPin ? "PIN set" : "PIN not set"}</span>}
+          </div>
+          {pinFeedback && <p className="cm-wallet-pin-feedback" role="status">{pinFeedback}</p>}
           <p>Use a private six-digit PIN to confirm every wallet transfer. Fetcha staff will never ask you for it.</p>
           <form onSubmit={(event) => void savePin(event)}>
             {wallet?.hasPin && <label className="cm-form-field">Current PIN

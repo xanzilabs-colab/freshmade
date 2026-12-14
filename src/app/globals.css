@@ -846,6 +846,9 @@ textarea.cm-input{min-height:76px}
 .cm-wallet-actions{display:grid;gap:12px;margin-top:14px}
 .cm-wallet-card,.cm-wallet-history{padding:17px;border:1px solid var(--fm-line);border-radius:18px;background:#fff}
 .cm-wallet-card h2,.cm-wallet-history h2{margin:0 0 5px;font-size:19px;font-weight:800;letter-spacing:-.02em}
+.cm-wallet-pin-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.cm-wallet-pin-heading h2{margin:0}
+.cm-wallet-pin-badge{flex:none;padding:5px 8px;border-radius:999px;background:#fff3dd;color:#795800;font-size:11px;font-weight:800}.cm-wallet-pin-badge.is-set{background:#e7f8f6;color:var(--fm-teal-dark)}
+.cm-wallet-pin-feedback{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#e7f8f6;color:var(--fm-teal-dark);font-size:13px;line-height:1.45}
 .cm-wallet-card>p{margin:0 0 12px;color:var(--fm-mute);font-size:13px;line-height:1.45}
 .cm-wallet-card form{display:grid;gap:12px}.cm-wallet-card .cm-form-field{margin:0}
 .cm-wallet-card .cm-button{width:100%;min-height:48px;margin-top:2px}
