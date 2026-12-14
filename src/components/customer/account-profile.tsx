@@ -5,8 +5,9 @@ import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { GoogleIdentitySettings } from "@/components/auth/google-identity-settings";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
+import { CopyIdButton } from "./copy-id-button";
 
-type Profile = { full_name: string | null; phone_e164: string | null; phone_verified: boolean; is_guest: boolean; email: string | null };
+type Profile = { full_name: string | null; phone_e164: string | null; phone_verified: boolean; is_guest: boolean; email: string | null; fetcha_id: string };
 
 export function AccountProfile() {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -52,6 +53,7 @@ export function AccountProfile() {
         <label className="cm-form-field">Name<input className="cm-input" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
         <div><strong className="text-sm">WhatsApp</strong><p className="cm-settings-field-value">{profile?.phone_e164 ?? "Not linked"} {profile?.phone_verified ? "· Verified" : "· Not verified"}</p></div>
         {profile?.email && <div><strong className="text-sm">Email</strong><p className="cm-settings-field-value">{profile.email}</p></div>}
+        {profile?.fetcha_id && <div className="customer-account-fetcha-id"><span><small>Your Fetcha ID</small><strong>{profile.fetcha_id}</strong></span><CopyIdButton value={profile.fetcha_id} /></div>}
         {!profile?.phone_verified && <>
           <p className="cm-settings-warning">Verify your WhatsApp number to recover your order history on another phone.</p>
           <Link className="cm-settings-inline text-center" href="/account/sign-in?link=whatsapp">Link and verify WhatsApp</Link>

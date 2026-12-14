@@ -9,7 +9,7 @@ export async function GET() {
   try {
     const user = await requireCustomer();
     const { data, error } = await supabaseAdmin().from("profiles")
-      .select("full_name,phone_e164,phone_verified,is_guest").eq("id", user.id).single();
+      .select("full_name,phone_e164,phone_verified,is_guest,fetcha_id").eq("id", user.id).single();
     if (error) throw error;
     return Response.json({ profile: { ...data, email: user.email ?? null } });
   } catch (error) { return toResponse(error); }

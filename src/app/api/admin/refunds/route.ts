@@ -101,6 +101,29 @@ export async function POST(request: Request) {
     const alreadyRefunded = (prior ?? []).reduce((sum, refund) => sum + refund.amount_cents, 0);
     if (alreadyRefunded + input.amountCents > order.total_cents) throw new HttpError(409, "The refund would exceed the order total.");
 
+    const { data: group, error: groupError } = await admin.from("checkout_groups")
+      .select("provider").eq("id", order.group_id).single();
+    if (groupError) throw groupError;
+    if (group.provider === "wallet") {
+      const { data: result, error: walletRefundError } = await admin.rpc("refund_customer_wallet_order", {
+        p_order: order.id,
+        p_amount_cents: input.amountCents,
+        p_reason: input.reason,
+        p_admin: user.id,
+      });
+      if (walletRefundError) {
+        const messages: Record<string, string> = {
+          wallet_refund_order_not_payable: "Only paid wallet orders can be refunded.",
+          order_not_paid_from_wallet: "This order was not paid from a Fetcha wallet.",
+          invalid_wallet_refund_amount: "Enter a valid refund amount for this order.",
+          wallet_refund_exceeds_order_total: "The refund would exceed the order total.",
+          wallet_not_found: "The customer's Fetcha wallet could not be found.",
+        };
+        throw new HttpError(409, messages[walletRefundError.message] ?? "Could not refund this wallet payment.");
+      }
+      return Response.json({ refund: { id: (result as { refundId?: string } | null)?.refundId } });
+    }
+
     const manual = ["cash_delivery", "card_delivery", "cash_collection", "card_collection"].includes(order.payment_option);
     const { data: transaction } = await admin.from("payment_transactions")
       .select("id,provider_reference")

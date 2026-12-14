@@ -6,9 +6,10 @@ import { ensureCustomerSession } from "@/lib/customer-session";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { CustomerHeader } from "@/components/customer/customer-header";
 import { clearClientReadCache } from "@/lib/client-read-cache";
+import { CopyIdButton } from "@/components/customer/copy-id-button";
 
-type Profile = { full_name: string | null; phone_e164: string | null; phone_verified: boolean; is_guest: boolean };
-type IconName = "profile" | "address" | "favourites" | "notifications" | "payments" | "help" | "data" | "privacy" | "delete";
+type Profile = { full_name: string | null; phone_e164: string | null; phone_verified: boolean; is_guest: boolean; fetcha_id: string };
+type IconName = "profile" | "address" | "favourites" | "notifications" | "payments" | "wallet" | "help" | "data" | "privacy" | "delete";
 
 export default function Account() {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -83,12 +84,14 @@ export default function Account() {
         <span className="cm-account-avatar" aria-hidden>{name.charAt(0).toUpperCase()}</span>
         <span><strong>{name}</strong><small>{phone}</small></span>
       </section>
+      {profile?.fetcha_id && <div className="customer-account-fetcha-id"><span><small>Your Fetcha ID</small><strong>{profile.fetcha_id}</strong></span><CopyIdButton value={profile.fetcha_id} /></div>}
       {!profile?.full_name && <Link className="cm-button cm-account-save" href="/account/sign-in">Sign in or save my account</Link>}
       <section className="cm-account-menu" aria-label="Account settings">
         <Link className="cm-account-row" href="/account/profile"><AccountIcon name="profile" /><span>Profile</span><ChevronIcon /></Link>
         <Link className="cm-account-row" href="/account/addresses"><AccountIcon name="address" /><span>Saved addresses</span><ChevronIcon /></Link>
         <Link className="cm-account-row" href="/account/favourites"><AccountIcon name="favourites" /><span>Favourites</span><ChevronIcon /></Link>
         <Link className="cm-account-row" href="/account/payments"><AccountIcon name="payments" /><span>Payments</span><ChevronIcon /></Link>
+        <Link className="cm-account-row" href="/account/wallet"><AccountIcon name="wallet" /><span>Fetcha wallet</span><ChevronIcon /></Link>
         <Link className="cm-account-row" href="/account/notifications"><AccountIcon name="notifications" /><span>Notifications and location</span>{hasUnreadMessages && <i className="cm-account-unread" aria-label="Unread notification" />}<ChevronIcon /></Link>
         <Link className="cm-account-row" href="/account/help"><AccountIcon name="help" /><span>Help and complaints</span>{hasUnreadSupport && <i className="cm-account-unread" aria-label="Unread support reply" />}<ChevronIcon /></Link>
       </section>
@@ -111,6 +114,7 @@ function AccountIcon({ name }: { name: IconName }) {
     favourites: <path d="M20.8 8.7c0 5.2-8.8 11-8.8 11S3.2 13.9 3.2 8.7A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z" />,
     notifications: <><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4l2-2z" /><path d="M10 21h4" /></>,
     payments: <><rect x="2.5" y="5" width="19" height="14" rx="3" /><path d="M2.5 10h19M6.5 15h4" /></>,
+    wallet: <><rect x="3" y="6" width="18" height="15" rx="3" /><path d="M3 9V6a3 3 0 0 1 3-3h12M16 14h5" /><circle cx="16" cy="14" r=".7" /></>,
     help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.3a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01" /></>,
     data: <><ellipse cx="12" cy="6" rx="8" ry="3" /><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" /></>,
     privacy: <><path d="M12 3 20 6v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z" /><path d="m9 12 2 2 4-4" /></>,

@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     const event = await provider.parseWebhook(raw, request.headers);
     if (!event) return new Response("invalid payment webhook", { status: 400 });
     const admin = supabaseAdmin();
-    const [{ data: group, error: groupError }, { data: campaign, error: campaignError }, { data: adCampaign, error: adCampaignError }, { data: subscription, error: subscriptionError }, { data: merchantSubscription, error: merchantSubscriptionError }, { data: transaction, error: transactionError }, { data: refund, error: refundError }] = await Promise.all([
+    const [{ data: group, error: groupError }, { data: campaign, error: campaignError }, { data: adCampaign, error: adCampaignError }, { data: subscription, error: subscriptionError }, { data: merchantSubscription, error: merchantSubscriptionError }, { data: transaction, error: transactionError }, { data: walletDeposit, error: walletDepositError }, { data: refund, error: refundError }] = await Promise.all([
       admin.from("checkout_groups").select("id,total_cents,payment_status").eq("id", event.reference).maybeSingle(),
       admin.from("vendor_campaigns").select("id,amount_cents,status,duration_hours").eq("payment_reference", event.reference).maybeSingle(),
       admin.from("ad_campaigns").select("id,price,status,payment_status").eq("paystack_reference", event.reference).maybeSingle(),
@@ -24,6 +24,8 @@ export async function POST(request: Request) {
       admin.from("merchant_subscriptions").select("id,merchant_id,plan,amount,period_end").eq("reference", event.reference).maybeSingle(),
       admin.from("payment_transactions").select("id,customer_id,payment_type,status,amount_cents,save_card,card_nickname,payment_method_id")
         .eq("reference", event.reference).maybeSingle(),
+      admin.from("customer_wallet_transactions").select("customer_id,amount_cents,status,provider")
+        .eq("reference", event.reference).eq("type", "deposit").maybeSingle(),
       event.providerRef ? admin.from("refunds").select("id,status").eq("provider_ref", event.providerRef).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
     ]);
@@ -33,6 +35,7 @@ export async function POST(request: Request) {
     if (subscriptionError) throw subscriptionError;
     if (merchantSubscriptionError) throw merchantSubscriptionError;
     if (transactionError) throw transactionError;
+    if (walletDepositError) throw walletDepositError;
     if (refundError) throw refundError;
     const { data: parcel, error: parcelError } = transaction?.payment_type === "parcel"
       ? await admin.from("parcel_deliveries").select("id,fare_cents,payment_status").eq("id", event.reference).eq("customer_id", transaction.customer_id).maybeSingle()
@@ -53,7 +56,7 @@ export async function POST(request: Request) {
       if (priorEvent?.processed_at) return new Response("duplicate", { status: 200 });
     } else if (insertError) throw insertError;
 
-    if (!group && !campaign && !adCampaign && !subscription && !merchantSubscription && !transaction && !refund) return new Response("unknown payment reference", { status: 200 });
+    if (!group && !campaign && !adCampaign && !subscription && !merchantSubscription && !transaction && !walletDeposit && !refund) return new Response("unknown payment reference", { status: 200 });
     if (transaction?.payment_type === "parcel" && !parcel) return new Response("unknown parcel payment reference", { status: 200 });
     if (refund) {
       const { error: refundUpdateError } = await admin.from("refunds")
@@ -65,7 +68,7 @@ export async function POST(request: Request) {
       if (refundUpdateError) throw refundUpdateError;
     }
     const expectedAmount = group?.total_cents ?? campaign?.amount_cents ?? (adCampaign ? Math.round(adCampaign.price * 100) : undefined) ?? subscription?.amount_cents
-      ?? (merchantSubscription ? Math.round(merchantSubscription.amount * 100) : undefined) ?? parcel?.fare_cents;
+      ?? (merchantSubscription ? Math.round(merchantSubscription.amount * 100) : undefined) ?? parcel?.fare_cents ?? walletDeposit?.amount_cents;
     if (!refund && (event.amountCents !== expectedAmount || (event.currency && event.currency !== "ZAR"))) {
       console.error("Paystack payment amount mismatch; manual review required.", {
         eventId: event.eventId, reference: event.reference, expected: expectedAmount,
@@ -119,6 +122,14 @@ export async function POST(request: Request) {
             .eq("id", transaction.id).in("status", ["initialized", "pending"]);
           if (transactionPaidError) throw transactionPaidError;
         }
+      }
+      if (walletDeposit && (event.status === "paid" || event.status === "failed")) {
+        const { error: walletDepositError } = await admin.rpc("settle_customer_wallet_deposit", {
+          p_reference: event.reference,
+          p_provider_reference: event.providerRef ?? event.reference,
+          p_paid: event.status === "paid",
+        });
+        if (walletDepositError) throw walletDepositError;
       }
     }
     if (transaction?.payment_type === "parcel" && parcel && event.status === "paid") {

@@ -8,6 +8,7 @@ import { markParcelOnlinePaymentFailed, markParcelOnlinePaymentPaid } from "@/li
 const Input = z.union([
   z.object({ groupId: z.string().uuid(), outcome: z.enum(["paid", "failed"]).default("paid") }),
   z.object({ parcelId: z.string().uuid(), outcome: z.enum(["paid", "failed"]).default("paid") }),
+  z.object({ walletReference: z.string().uuid(), outcome: z.enum(["paid", "failed"]).default("paid") }),
 ]);
 
 export const runtime = "nodejs";
@@ -19,6 +20,23 @@ export async function POST(request: Request) {
     const user = await requireCustomer();
     const input = Input.parse(await request.json());
     const admin = supabaseAdmin();
+    if ("walletReference" in input) {
+      const { walletReference, outcome } = input;
+      const { data: transaction, error: transactionError } = await admin.from("customer_wallet_transactions")
+        .select("id,status,amount_cents").eq("reference", walletReference).eq("customer_id", user.id)
+        .eq("type", "deposit").maybeSingle();
+      if (transactionError) throw transactionError;
+      if (!transaction) throw new HttpError(404, "Wallet deposit was not found.");
+      if (transaction.status === "completed" && outcome === "paid") return Response.json({ status: "completed" });
+      if (transaction.status !== "pending") throw new HttpError(409, "This wallet deposit is no longer pending.");
+      const { data, error } = await admin.rpc("settle_customer_wallet_deposit", {
+        p_reference: walletReference,
+        p_provider_reference: `mock-${walletReference}`,
+        p_paid: outcome === "paid",
+      });
+      if (error) throw error;
+      return Response.json({ status: (data as { status?: string } | null)?.status ?? outcome });
+    }
     if ("parcelId" in input) {
       const { parcelId, outcome } = input;
       const { data: parcel, error: parcelError } = await admin.from("parcel_deliveries")

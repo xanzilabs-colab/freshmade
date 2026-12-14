@@ -22,6 +22,9 @@ export const mockProvider: PaymentProvider = {
     if (input.metadata?.kind === "ad_campaign") {
       return { redirectUrl: `${base}/dev/pay/ad/${input.reference}`, providerRef: `mock-${input.reference}` };
     }
+    if (input.metadata?.kind === "wallet_topup") {
+      return { redirectUrl: `${base}/dev/pay/wallet/${input.reference}`, providerRef: `mock-${input.reference}` };
+    }
     return { redirectUrl: `${base}/dev/pay/${input.groupId}`, providerRef: `mock-${input.groupId}` };
   },
   async parseWebhook(raw, headers): Promise<PaymentEvent | null> {

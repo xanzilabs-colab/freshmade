@@ -22,6 +22,26 @@ async function enqueue(phone: string, event: string, payload: Record<string, unk
   if (error) throw error;
 }
 
+export async function notifyWalletTransfer(input: {
+  transferId: string;
+  recipientPhone: string;
+  recipientName: string;
+  senderName: string;
+  amountCents: number;
+}) {
+  const amount = (input.amountCents / 100).toFixed(2);
+  await enqueue(
+    input.recipientPhone,
+    "wallet_transfer_received",
+    {
+      transferId: input.transferId,
+      text: `Hi ${input.recipientName}, R${amount} has been credited to your Fetcha wallet from ${input.senderName}.`,
+    },
+    `wa:wallet-transfer:${input.transferId}`,
+  );
+  await dispatchOutbox(1, { channel: "whatsapp", walletTransferId: input.transferId });
+}
+
 async function enqueuePush(userId: string, event: string, payload: Record<string, unknown>, dedupeKey: string) {
   const { error } = await supabaseAdmin().from("notification_outbox").upsert({
     channel: "push",
@@ -371,7 +391,7 @@ export async function recoverVendorOrderNotifications() {
   return recovered?.length ?? 0;
 }
 
-export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "whatsapp"; vendorOrdersOnly?: boolean; orderId?: string; parcelId?: string } = {}) {
+export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "whatsapp"; vendorOrdersOnly?: boolean; orderId?: string; parcelId?: string; walletTransferId?: string } = {}) {
   const admin = supabaseAdmin();
   let query = admin.from("notification_outbox").select("*").eq("status", "pending")
     .lte("next_attempt_at", new Date().toISOString()).order("created_at");
@@ -379,6 +399,7 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
   if (options.vendorOrdersOnly) query = query.contains("payload", { kind: "vendor_new_order" });
   if (options.orderId) query = query.contains("payload", { orderId: options.orderId });
   if (options.parcelId) query = query.contains("payload", { parcelId: options.parcelId });
+  if (options.walletTransferId) query = query.contains("payload", { transferId: options.walletTransferId });
   const { data: messages, error } = await query.limit(limit);
   if (error) throw error;
   for (const message of messages ?? []) {

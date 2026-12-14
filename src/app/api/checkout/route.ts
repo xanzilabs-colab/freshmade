@@ -22,7 +22,7 @@ import { paymentOptionMatchesFulfilment, paymentOptionRoute, type PaymentOption 
 
 const PaymentOptionSchema = z.enum([
   "apple_pay", "google_pay", "card", "saved_card", "pay_online",
-  "cash_delivery", "card_delivery", "cash_collection", "card_collection",
+  "wallet", "cash_delivery", "card_delivery", "cash_collection", "card_collection",
 ]);
 
 const Body = z.object({
@@ -75,6 +75,7 @@ export async function POST(request: Request) {
     const paymentRoute = paymentOptionRoute(body.paymentOption as PaymentOption);
     const manualPayment = paymentRoute.manual;
     const onlinePayment = paymentRoute.online;
+    const walletPayment = paymentRoute.wallet;
     const actualPaymentMethod = paymentRoute.paymentMethod;
     if (!paymentOptionMatchesFulfilment(body.paymentOption as PaymentOption, body.fulfilment)) {
       throw new HttpError(400, "Choose a payment option that matches your fulfilment method.");
@@ -232,6 +233,15 @@ export async function POST(request: Request) {
     const calculatedDeliveryFeeCents = Object.values(deliveryFeeByVendor).reduce((sum, fee) => sum + fee, 0);
     const totalCustomerPayable = itemsSubtotal + calculatedServiceFeeCents + calculatedDeliveryFeeCents;
 
+    if (walletPayment) {
+      const { data: wallet, error: walletError } = await admin.from("customer_wallets")
+        .select("balance_cents").eq("customer_id", user.id).maybeSingle();
+      if (walletError) throw walletError;
+      if (!wallet || wallet.balance_cents < totalCustomerPayable) {
+        throw new HttpError(409, "Your Fetcha wallet balance is not enough for this order. Add funds or choose another payment method.", "wallet_insufficient");
+      }
+    }
+
     if (actualPaymentMethod === "cash") {
       if (body.fulfilment !== "delivery") throw new HttpError(400, "Cash payment is available for delivery orders only.");
       const { data: profile, error: profileError } = await admin.from("profiles")
@@ -321,6 +331,35 @@ export async function POST(request: Request) {
       const updateResults = await Promise.all(updates);
       const distanceError = updateResults.find((result) => result.error)?.error;
       if (distanceError) throw distanceError;
+    }
+
+    if (walletPayment) {
+      const { data: payment, error: walletPaymentError } = await admin.rpc("pay_checkout_with_wallet", {
+        p_customer: user.id,
+        p_group: result.group_id,
+      });
+      if (walletPaymentError) {
+        console.error("Wallet checkout payment failed.", { code: walletPaymentError.code, message: walletPaymentError.message });
+        const { error: failError } = await admin.rpc("fail_group_payment", {
+          p_group: result.group_id,
+          p_provider: "wallet",
+          p_reference: `wallet-failed:${result.group_id}`,
+        });
+        if (failError) throw failError;
+        throw new HttpError(409, "We couldn't complete the wallet payment. Your wallet was not charged; choose another payment method or try again.", "wallet_payment_failed");
+      }
+      if (payment?.status !== "paid" && payment?.status !== "already_paid") {
+        const { error: failError } = await admin.rpc("fail_group_payment", {
+          p_group: result.group_id,
+          p_provider: "wallet",
+          p_reference: `wallet-failed:${result.group_id}`,
+        });
+        if (failError) throw failError;
+        throw new HttpError(409, "Your wallet balance changed before payment. No funds were taken; add funds or choose another payment method.", "wallet_insufficient");
+      }
+      for (const id of result.order_ids as string[]) await processNewVendorOrder(id);
+      await dispatchOutbox(5, { channel: "whatsapp", vendorOrdersOnly: true });
+      return Response.json({ groupId: result.group_id, orderIds: result.order_ids, publicCode: result.code });
     }
 
     if (manualPayment) {

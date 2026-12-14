@@ -11,12 +11,14 @@ import { optionSummary } from "@/lib/product-options";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
+import { canPayWithWallet } from "@/lib/customer-wallet";
 
 const DeliveryLocationPicker = dynamic(() => import("@/components/DeliveryLocationPicker"), { ssr: false });
 
 type MinimumOrderViolation = { vendorId: string; businessName: string; subtotalCents: number; minimumOrderCents: number; shortfallCents: number };
-type PaymentOption = "apple_pay" | "google_pay" | "card" | "saved_card" | "pay_online" | "cash_delivery" | "card_delivery" | "cash_collection" | "card_collection";
+type PaymentOption = "apple_pay" | "google_pay" | "card" | "saved_card" | "pay_online" | "wallet" | "cash_delivery" | "card_delivery" | "cash_collection" | "card_collection";
 type SavedCard = { id: string; brand: string | null; last4: string; exp_month: string | null; exp_year: string | null; bank: string | null; nickname: string; is_default: boolean };
+type CheckoutWallet = { walletId: string; balanceCents: number };
 
 const svgProps = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
 const Icon = {
@@ -105,6 +107,9 @@ export function CheckoutForm() {
   const [fulfilmentOptionsError, setFulfilmentOptionsError] = useState("");
   const [paymentOption, setPaymentOption] = useState<PaymentOption>("card");
   const [savedCards, setSavedCards] = useState<SavedCard[]>([]);
+  const [checkoutWallet, setCheckoutWallet] = useState<CheckoutWallet | null>(null);
+  const [walletLoading, setWalletLoading] = useState(true);
+  const [walletLoadError, setWalletLoadError] = useState("");
   const [savedPaymentMethodId, setSavedPaymentMethodId] = useState("");
   const [saveCard, setSaveCard] = useState(false);
   const [cardNickname, setCardNickname] = useState("");
@@ -130,6 +135,7 @@ export function CheckoutForm() {
     : "google_pay";
   const paymentOptions: PaymentOption[] = [
     walletOption,
+    "wallet",
     "card",
     "pay_online",
     fulfilment === "delivery" ? "cash_delivery" : "cash_collection",
@@ -213,6 +219,24 @@ export function CheckoutForm() {
         setSavedPaymentMethodId(cards.find((card) => card.is_default)?.id ?? cards[0]?.id ?? "");
       })
       .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void ensureCustomerSession()
+      .then(() => fetch("/api/account/wallet", { cache: "no-store" }))
+      .then(async (response) => {
+        const result = await response.json() as { wallet?: CheckoutWallet; error?: string };
+        if (!response.ok || !result.wallet) throw new Error(result.error ?? "Could not load your Fetcha wallet.");
+        if (!active) return;
+        setCheckoutWallet(result.wallet);
+        setWalletLoadError("");
+      })
+      .catch((reason: unknown) => {
+        if (active) setWalletLoadError(reason instanceof Error ? reason.message : "Could not load your Fetcha wallet.");
+      })
+      .finally(() => { if (active) setWalletLoading(false); });
     return () => { active = false; };
   }, []);
 
@@ -419,9 +443,10 @@ export function CheckoutForm() {
 
   const blocked = busy || !consent || !quote || quote.minimumOrderViolations.length > 0 || Boolean(quoteError)
     || (paymentOption === "saved_card" && !savedPaymentMethodId)
+    || (paymentOption === "wallet" && (walletLoading || !checkoutWallet || !quote || checkoutWallet.balanceCents < quote.totalCents))
     || (fulfilment === "delivery" && (!location || !pinConfirmed || !landmark.trim()));
   const total = quote ? zar(quote.totalCents) : null;
-  const online = !paymentOption.includes("cash") && !paymentOption.includes("card_delivery") && !paymentOption.includes("card_collection");
+  const online = paymentOption !== "wallet" && !paymentOption.includes("cash") && !paymentOption.includes("card_delivery") && !paymentOption.includes("card_collection");
   const walletLabel = paymentOption === "apple_pay" ? "Apple Pay" : paymentOption === "google_pay" ? "Google Pay" : null;
   const modeIndex = fulfilment === "collection" ? 1 : 0;
 
@@ -527,12 +552,15 @@ export function CheckoutForm() {
             <h2>Payment</h2>
             <div className="cm-pay-card" role="radiogroup" aria-label="Payment method">
               {paymentOptions.map((value) => {
+                const walletInsufficient = value === "wallet" && !canPayWithWallet(checkoutWallet?.balanceCents, quote?.totalCents);
                 const title = value === "apple_pay"
                   ? "Apple Pay"
                   : value === "google_pay"
                     ? "Google Pay"
                     : value === "pay_online"
                       ? "Pay online"
+                    : value === "wallet"
+                      ? "Fetcha wallet"
                       : value === "cash_delivery"
                         ? "Cash on delivery"
                         : value === "card_delivery"
@@ -546,6 +574,10 @@ export function CheckoutForm() {
                   ? "Fastest checkout with the wallet on this device."
                   : value === "pay_online"
                     ? "Opens Paystack to show all available payment options."
+                    : value === "wallet"
+                      ? walletLoading ? "Checking your balance…" : checkoutWallet
+                        ? `Available balance ${zar(checkoutWallet.balanceCents)}${walletInsufficient ? " · Add funds to use wallet" : ""}`
+                        : "Wallet balance is unavailable."
                     : value === "cash_delivery"
                       ? "Verified phone required. COD is limited to R250.00."
                       : value === "card_delivery"
@@ -558,13 +590,16 @@ export function CheckoutForm() {
                               ? "Choose a saved card or add a new one."
                               : "Enter card details securely through Paystack.";
                 const selected = value === "card" ? paymentOption === "card" || paymentOption === "saved_card" : paymentOption === value;
-                return <button type="button" key={value} role="radio" aria-checked={selected} onClick={() => setPaymentOption(value)} className={`cm-pay-row ${selected ? "is-selected" : ""}`}>
-                  <span className="cm-pay-icon">{value === "apple_pay" ? Icon.applePay : value === "google_pay" ? Icon.googlePay : value === "pay_online" ? Icon.bank : value.includes("cash") ? Icon.cash : Icon.card}</span>
+                return <button type="button" key={value} role="radio" aria-checked={selected} disabled={value === "wallet" && (walletLoading || !checkoutWallet || !quote || walletInsufficient)} onClick={() => setPaymentOption(value)} className={`cm-pay-row ${selected ? "is-selected" : ""}`}>
+                  <span className="cm-pay-icon">{value === "apple_pay" ? Icon.applePay : value === "google_pay" ? Icon.googlePay : value === "pay_online" || value === "wallet" ? Icon.bank : value.includes("cash") ? Icon.cash : Icon.card}</span>
                   <span className="cm-pay-copy"><strong>{title}</strong><small>{description}</small></span>
                   <i className="cm-pay-radio" aria-hidden />
                 </button>;
               })}
             </div>
+            {walletLoadError && <p className="cm-cart-warning" role="alert">{walletLoadError} Wallet payments are unavailable right now.</p>}
+            {paymentOption === "wallet" && checkoutWallet && quote && checkoutWallet.balanceCents < quote.totalCents
+              && <Link className="cm-settings-inline mt-3 inline-flex" href="/account/wallet">Add funds to your Fetcha wallet</Link>}
             {(paymentOption === "card" || paymentOption === "saved_card") && <div className="cm-pay-panel">
               {savedCards.length > 0 && <div className="cm-saved-cards">
                 {savedCards.map((card) => <button type="button" key={card.id} className={`cm-saved-card ${paymentOption === "saved_card" && savedPaymentMethodId === card.id ? "is-selected" : ""}`} onClick={() => { setSavedPaymentMethodId(card.id); setPaymentOption("saved_card"); }}>

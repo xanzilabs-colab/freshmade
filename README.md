@@ -51,6 +51,8 @@ For automatic delivery and retries, add `freshamade_app_url` and `freshamade_cro
 
 Vendor earnings, payout requests, and recurring payout schedules are available from the vendor app's Earnings tab. Scheduling is enabled after a shop has been approved and operating for more than 30 days, and requires saved bank details. A weekly or monthly schedule creates a normal payout request for the available balance; admins still approve and transfer it manually. Scheduled requests run at 09:00 South African time, and monthly dates that do not exist in a shorter month use that month's last day. Apply `20261214201000_vendor_scheduled_payouts.sql` and keep the `0035` cron sweep configured for due schedules to be processed.
 
+Customer Fetcha IDs and wallet IDs, deposits, wallet checkout, PIN-protected transfers, and wallet refunds are managed by `20261214232000_customer_wallets.sql`. Apply this migration before enabling the customer wallet UI. Local mock and Paystack test-mode deposits and spending are marked as demo; mock payments are disabled in production.
+
 ## WhatsApp
 
 WhatsApp is integrated through Zernio; this app does not call Meta APIs directly. Customer login uses a one-time code sent by the customer to Fetcha, so it does not depend on an approved Authentication template. The signed Zernio webhook is hosted as a Supabase Edge Function and forwards unrelated WhatsApp messages to the Next.js webhook.
