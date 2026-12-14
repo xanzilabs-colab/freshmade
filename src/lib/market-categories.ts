@@ -6,6 +6,18 @@ type CategoryRecord = {
 
 const browseCategoryDefinitions = [
   {
+    slug: "food",
+    name: "Food",
+    categorySlugs: [
+      "shisanyama-braai", "street-food-kotas", "traditional-plates",
+      "offal-walkaways", "bakeries-cafes", "desserts-ice-cream",
+      "restaurants-fast-food", "braai-plates", "kotas", "stews-pap",
+      "mogodu-tripe", "walkaways-chicken-feet-heads", "skopo-smiley",
+      "muffins-cupcakes", "whole-cakes-slices", "dessert-cups",
+      "burgers-fast-food-mains", "fries-chips",
+    ],
+  },
+  {
     slug: "desserts",
     name: "Desserts",
     categorySlugs: ["desserts-ice-cream", "dessert-cups"],
@@ -22,7 +34,7 @@ const browseCategoryDefinitions = [
   },
   {
     slug: "frozen-treats",
-    name: "Frozen",
+    name: "Frozen Treats",
     categorySlugs: ["frozen-treats", "ice-cream-treats"],
   },
   {
@@ -69,6 +81,16 @@ const browseCategoryDefinitions = [
     slug: "livestock",
     name: "Livestock",
     categorySlugs: ["livestock", "live-chicken", "cow", "lamb-sheep", "goat"],
+  },
+  {
+    slug: "spaza",
+    name: "Spaza & Groceries",
+    categorySlugs: ["spaza-shops", "spaza-pantry", "spaza-drinks-snacks", "spaza-household"],
+  },
+  {
+    slug: "hubbly",
+    name: "Hubbly",
+    categorySlugs: ["hubbly-products", "hubbly-devices", "hubbly-accessories"],
   },
 ] as const;
 

@@ -24,13 +24,21 @@ export async function GET() {
     const isDemo = driverProfile.is_demo;
     const availableQuery = admin.from("orders").select("id,number,status,fulfilment,is_livestock_order,total_cents,amount_received,delivery_fee_cents,driver_payout,distance_km,payment_option,payment_status,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
       .is("driver_id", null).eq("is_demo", isDemo).eq("is_livestock_order", false).eq("fulfilment", "delivery").in("status", ["preparing", "ready"]).order("ready_eta", { ascending: true }).limit(50);
-    const [{ data: board, error }, { data: active, error: activeError }] = await Promise.all([
+    const [{ data: board, error }, { data: active, error: activeError }, { data: parcelBoard, error: parcelBoardError }, { data: parcelActive, error: parcelActiveError }] = await Promise.all([
       availableQuery,
       admin.from("orders").select("id,number,status,fulfilment,is_livestock_order,total_cents,amount_received,delivery_fee_cents,driver_payout,distance_km,payment_option,payment_status,ready_eta,vendor_id,group_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
         .eq("driver_id", user.id).eq("is_demo", isDemo).in("status", ["preparing", "ready", "picked_up", "out_for_delivery"]).order("driver_claimed_at", { ascending: true }),
+      isDemo || !driverProfile.is_cod_enabled || driverProfile.unremitted_cash_debt >= 500 ? Promise.resolve({ data: [], error: null }) : admin.from("parcel_deliveries")
+        .select("id,status,parcel_size,description,pickup_address,pickup_landmark,dropoff_address,dropoff_landmark,sender_name,sender_phone_e164,recipient_name,recipient_phone_e164,payer,parcel_price_cents,fare_cents,cash_collected_at,requested_at")
+        .is("driver_id", null).eq("status", "requested").order("requested_at", { ascending: true }).limit(50),
+      isDemo ? Promise.resolve({ data: [], error: null }) : admin.from("parcel_deliveries")
+        .select("id,status,parcel_size,description,pickup_address,pickup_landmark,dropoff_address,dropoff_landmark,sender_name,sender_phone_e164,recipient_name,recipient_phone_e164,payer,parcel_price_cents,fare_cents,cash_collected_at,requested_at")
+        .eq("driver_id", user.id).in("status", ["assigned", "picked_up", "out_for_delivery"]).order("assigned_at", { ascending: true }),
     ]);
     if (error) throw error;
     if (activeError) throw activeError;
+    if (parcelBoardError) throw parcelBoardError;
+    if (parcelActiveError) throw parcelActiveError;
     let livestockBoard = [] as NonNullable<typeof board>;
     if (driverProfile.is_livestock_courier && driverProfile.vehicle_type === "van") {
       const { data, error: livestockError } = await admin.from("orders")
@@ -64,16 +72,52 @@ export async function GET() {
     const byGroup = new Map((dropoffs ?? []).map((dropoff) => [dropoff.group_id, dropoff]));
     const byPickupPin = new Map((pickupPins ?? []).map((pin) => [pin.order_id, pin.pin]));
     const byDeliveryPin = new Map((deliveryPins ?? []).map((pin) => [pin.order_id, pin.pin]));
+    const parcelOrder = (parcel: NonNullable<typeof parcelBoard>[number], assigned = false) => ({
+      id: parcel.id,
+      parcelId: parcel.id,
+      isParcel: true,
+      number: 0,
+      status: parcel.status === "requested" || parcel.status === "assigned" ? "ready" : parcel.status,
+      total_cents: parcel.fare_cents,
+      amount_received: 0,
+      delivery_fee_cents: parcel.fare_cents,
+      driver_payout: parcel.parcel_price_cents / 100,
+      payment_option: "parcel_cash",
+      payment_status: "unpaid",
+      ready_eta: null,
+      created_at: parcel.requested_at,
+      payer: parcel.payer,
+      cashCollectedAt: parcel.cash_collected_at,
+      vendors: { business_name: `Parcel · ${parcel.parcel_size}`, whatsapp_e164: null },
+      order_items: [{ name_snapshot: parcel.description, quantity: 1, options_snapshot: null }],
+      pickup: assigned ? {
+        address: parcel.pickup_address,
+        landmark_note: [parcel.pickup_address, parcel.pickup_landmark].filter(Boolean).join(" · "),
+        lat: null,
+        lng: null,
+        contact_name: parcel.sender_name,
+        contact_phone_e164: parcel.sender_phone_e164,
+      } : null,
+      dropoff: assigned ? {
+        address: parcel.dropoff_address,
+        delivery_landmark: parcel.dropoff_address,
+        delivery_note: parcel.dropoff_landmark,
+        lat: null,
+        lng: null,
+        contact_name: parcel.recipient_name,
+        contact_phone_e164: parcel.recipient_phone_e164,
+      } : null,
+    });
     return Response.json({
       isDemo,
-      board: availableOrders.map((order) => ({ ...order, pickup: byVendor.get(order.vendor_id) ?? null })),
-      active: (active ?? []).map((order) => ({
+      board: [...availableOrders.map((order) => ({ ...order, pickup: byVendor.get(order.vendor_id) ?? null })), ...(parcelBoard ?? []).map((parcel) => parcelOrder(parcel))],
+      active: [...(active ?? []).map((order) => ({
         ...order,
         pickup: byVendor.get(order.vendor_id) ?? null,
         dropoff: isDemo ? DEMO_DROPOFF : byGroup.get(order.group_id) ?? null,
         pickupPin: byPickupPin.get(order.id) ?? null,
         demoDeliveryPin: isDemo ? byDeliveryPin.get(order.id) ?? null : null,
-      })),
+      })), ...(parcelActive ?? []).map((parcel) => parcelOrder(parcel, true))],
     });
   } catch (error) { return toResponse(error); }
 }

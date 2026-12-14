@@ -1,0 +1,38 @@
+import { z } from "zod";
+import { requireRole } from "@/lib/auth";
+import { HttpError, toResponse } from "@/lib/errors";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+
+const Input = z.object({
+  action: z.enum(["collect_cash", "picked_up", "on_the_way", "delivered"]),
+  pin: z.string().regex(/^\d{6}$/).optional(),
+});
+
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await requireRole("driver");
+    const { id } = await params;
+    const parcelId = z.string().uuid().parse(id);
+    const input = Input.parse(await request.json());
+    const { data, error } = await supabaseAdmin().rpc("transition_parcel_delivery", {
+      p_parcel_id: parcelId,
+      p_driver_id: user.id,
+      p_action: input.action,
+      p_pin: input.pin ?? null,
+    });
+    if (error?.message.includes("parcel_driver_mismatch")) throw new HttpError(403, "This parcel is not assigned to you.");
+    if (error?.message.includes("parcel_pin_locked")) throw new HttpError(429, "PIN verification is locked. Contact support.");
+    if (error?.message.includes("parcel_transition_invalid")) throw new HttpError(409, "This parcel has moved to another step. Refresh your board.");
+    if (error?.message.includes("parcel_payment_required")) throw new HttpError(409, "Confirm that the cash fare has been collected before continuing.");
+    if (error?.message.includes("parcel_action_invalid")) throw new HttpError(400, "That parcel update is not supported.");
+    if (error) throw error;
+    if (input.action === "collect_cash") {
+      return Response.json({ parcel: { id: data.id, status: data.status, cash_collected_at: data.cash_collected_at } });
+    }
+    const expectedStatus = { picked_up: "picked_up", on_the_way: "out_for_delivery", delivered: "delivered" }[input.action];
+    if (data.status !== expectedStatus) throw new HttpError(400, "That handover code is incorrect. Check with the sender or recipient and try again.");
+    return Response.json({ parcel: { id: data.id, status: data.status } });
+  } catch (error) {
+    return toResponse(error);
+  }
+}

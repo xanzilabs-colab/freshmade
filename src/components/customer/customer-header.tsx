@@ -177,6 +177,8 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
       </button>
       <nav className="cm-desktop-nav" aria-label="Customer navigation">
         <Link className={path === "/order" ? "is-active" : ""} href="/order">Home</Link>
+        <Link className={path.startsWith("/browse") ? "is-active" : ""} href="/browse">Browse</Link>
+        <Link className={path.startsWith("/parcels") ? "is-active" : ""} href="/parcels">Parcels</Link>
         <Link className={path.startsWith("/orders") ? "is-active" : ""} href="/orders">Orders</Link>
         <Link className={path === "/cart" ? "is-active" : ""} href="/cart">Cart</Link>
         <Link className={path.startsWith("/account") ? "is-active" : ""} href="/account">Account</Link>

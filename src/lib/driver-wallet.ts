@@ -7,6 +7,7 @@ const WalletTotals = z.object({ available_cents: z.number(), pending_cents: z.nu
 type DriverWalletEntry = {
   id: string;
   order_id: string | null;
+  parcel_id: string | null;
   order_number: number | null;
   amount_cents: number;
   status: string;
@@ -20,7 +21,7 @@ export async function getDriverWallet(userId: string, isDemo: boolean): Promise<
   if (!isDemo) {
     const [{ data: entries, error }, { data: totals, error: totalsError }] = await Promise.all([
       supabaseAdmin().from("driver_ledger_entries")
-        .select("id,order_id,amount_cents,available_at,memo,created_at")
+        .select("id,order_id,parcel_id,amount_cents,available_at,memo,created_at")
         .eq("driver_id", userId).is("voided_at", null).order("created_at", { ascending: false }).limit(100),
       supabaseAdmin().rpc("driver_wallet_totals", { p_driver: userId }).single(),
     ]);
@@ -41,6 +42,8 @@ export async function getDriverWallet(userId: string, isDemo: boolean): Promise<
       entries: rows.map((entry) => ({
         ...entry,
         id: entry.id,
+        order_id: entry.order_id,
+        parcel_id: entry.parcel_id,
         order_number: entry.order_id ? orderNumbers.get(entry.order_id) ?? null : null,
         status: entry.amount_cents < 0 ? "payout" : entry.available_at && Date.parse(entry.available_at) <= now ? "available" : "pending",
       })),
@@ -60,7 +63,7 @@ export async function getDriverWallet(userId: string, isDemo: boolean): Promise<
     : { data: [], error: null };
   if (ordersError) throw ordersError;
   const orderNumbers = new Map((orders ?? []).map((order) => [order.id, order.number]));
-  const activity: DriverWalletEntry[] = entries.map((entry) => ({ ...entry, id: entry.order_id, order_number: orderNumbers.get(entry.order_id) ?? null }));
+  const activity: DriverWalletEntry[] = entries.map((entry) => ({ ...entry, id: entry.order_id, parcel_id: null, order_number: orderNumbers.get(entry.order_id) ?? null }));
   return {
     available_cents: entries.filter((entry) => entry.status === "available").reduce((total, entry) => total + entry.amount_cents, 0),
     pending_cents: entries.filter((entry) => entry.status === "pending").reduce((total, entry) => total + entry.amount_cents, 0),

@@ -6,10 +6,11 @@ describe("marketBrowseCategories", () => {
     const categories = marketBrowseCategories([]);
 
     expect(categories.map((category) => category.name)).toEqual([
+      "Food",
       "Desserts",
       "Kotas",
       "Drinks",
-      "Frozen",
+      "Frozen Treats",
       "Alcohol",
       "Chips",
       "Wings",
@@ -19,6 +20,8 @@ describe("marketBrowseCategories", () => {
       "Baked",
       "Garden",
       "Livestock",
+      "Spaza & Groceries",
+      "Hubbly",
     ]);
   });
 
@@ -35,5 +38,17 @@ describe("marketBrowseCategories", () => {
       "kotas",
       "kota-specials",
     ]);
+  });
+
+  it("includes the new spaza and hubbly vendor subcategories", () => {
+    const categories = marketBrowseCategories([
+      { id: "spaza", slug: "spaza-shops", parent_id: null },
+      { id: "pantry", slug: "spaza-pantry", parent_id: "spaza" },
+      { id: "hubbly", slug: "hubbly-products", parent_id: null },
+      { id: "accessories", slug: "hubbly-accessories", parent_id: "hubbly" },
+    ]);
+
+    expect(categories.find((category) => category.slug === "spaza")?.categoryIds).toEqual(["spaza", "pantry"]);
+    expect(categories.find((category) => category.slug === "hubbly")?.categoryIds).toEqual(["hubbly", "accessories"]);
   });
 });

@@ -28,7 +28,7 @@ export default async function DriverEarningsPage() {
     <section className="driver-section">
       <div className="driver-section-heading"><h2>Earning activity</h2><span>{wallet.entries.length} entries</span></div>
       {wallet.entries.length ? <div className="driver-card">{wallet.entries.map((entry) => <article className="driver-list-row" key={entry.id}>
-        <div><b>{entry.order_id ? `Order #${entry.order_number ?? entry.order_id.slice(0, 8)}` : "Payout"}</b><small>{entry.memo}</small><small>{entry.status} · {new Intl.DateTimeFormat("en-ZA", { dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.created_at))}</small></div>
+        <div><b>{entry.order_id ? `Order #${entry.order_number ?? entry.order_id.slice(0, 8)}` : entry.parcel_id ? `Parcel · ${entry.parcel_id.slice(0, 8)}` : "Payout"}</b><small>{entry.memo}</small><small>{entry.status} · {new Intl.DateTimeFormat("en-ZA", { dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.created_at))}</small></div>
         <span>{zar(entry.amount_cents)}</span>
       </article>)}</div> : <div className="driver-card driver-empty"><span className="driver-empty-icon">R</span><h3>No earnings activity yet</h3><p>Completed delivery wallet entries will appear here.</p></div>}
     </section>

@@ -672,6 +672,18 @@ export function MarketHome() {
         </div>
       </section>
 
+      <section className="cm-home-services" aria-label="Explore FreshMade">
+        <div className="cm-home-services-heading"><h2>What are you looking for?</h2><Link href="/browse">Browse all</Link></div>
+        <div className="cm-home-services-rail">
+          <Link href="/browse?category=food"><span>🍽️</span><strong>Food</strong><small>Meals, kotas & wings</small></Link>
+          <Link href="/browse?category=spaza"><span>🛒</span><strong>Spaza & groceries</strong><small>Everyday essentials</small></Link>
+          <Link href="/browse?category=alcohol"><span>🥤</span><strong>Alcohol</strong><small>Local liquor stores</small></Link>
+          <Link href="/browse?category=hubbly"><span>💨</span><strong>Hubbly</strong><small>Devices & accessories</small></Link>
+          <Link href="/browse?category=livestock"><span>🐔</span><strong>Live stock</strong><small>Local livestock vendors</small></Link>
+          <Link href="/parcels"><span>📦</span><strong>Send a parcel</strong><small>Book local delivery</small></Link>
+        </div>
+      </section>
+
       <div ref={categoryRowRef} className="cm-category-row">
         <CategoryRail items={categoryItems} selected={selectedCategories} onSelect={toggleMenuCategory} />
       </div>
