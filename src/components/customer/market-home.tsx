@@ -14,6 +14,7 @@ import { useCart } from "./cart-store";
 import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
 import { HighVolumeNotice } from "./high-volume-notice";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { MARKETPLACE_SERVICES } from "@/lib/marketplace-services";
 
 type Product = {
   id: string;
@@ -52,26 +53,6 @@ type Category = { id: string; slug: string; name: string; parent_id: string | nu
 type MarketFilter = "all" | "offers";
 const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 120_000 };
 const MARKET_REALTIME_TABLES = ["vendors", "products", "product_images"] as const;
-const CATEGORY_PUDDLES = [
-  "M23 9C34 1 45 11 57 8C72 5 74 20 90 25C101 31 93 43 96 54C101 71 85 69 75 79C65 91 53 78 40 85C25 94 21 78 10 73C-3 66 11 52 5 41C-1 27 14 24 23 9Z",
-  "M31 8C44 11 52 1 66 8C78 15 91 12 93 28C94 39 102 51 91 60C80 68 86 84 68 83C55 81 47 93 33 85C23 77 6 85 6 67C7 56-2 47 8 36C18 28 14 8 31 8Z",
-  "M19 15C31 4 41 13 53 8C69 0 76 17 86 21C101 27 90 41 95 51C103 66 90 78 76 77C63 76 60 91 45 87C33 83 15 90 11 75C8 63-1 55 8 45C15 36 8 24 19 15Z",
-] as const;
-const CATEGORY_PUDDLE_COLORS = ["#ffe3a3", "#ffd0bd", "#f7dcb4", "#cfe8b8", "#c4e4f5", "#f9d1a6", "#ffdcae", "#e9cfc0", "#ffe08a", "#efd9ad", "#fff0b3", "#c9e6e8", "#dcebb5", "#f8cfe0", "#ded5f6"];
-
-function categoryPuddle(index: number, selected: boolean) {
-  const color = CATEGORY_PUDDLE_COLORS[index % CATEGORY_PUDDLE_COLORS.length];
-  const shape = CATEGORY_PUDDLES[index % CATEGORY_PUDDLES.length];
-  const stroke = selected ? ' stroke="#d07a5c" stroke-width="2.2" stroke-linejoin="round"' : "";
-  const dotX = index % 2 ? 95 : 6;
-  const dotY = index % 2 ? 82 : 87;
-  const id = `puddle-${index}`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 108 102" preserveAspectRatio="none">
-    <path d="${shape}" fill="${color}"${stroke}/>
-    <circle cx="${dotX}" cy="${dotY}" r="4" fill="${color}" opacity=".82"/>
-  </svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-}
 
 function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) {
   const cart = useCart();
@@ -299,32 +280,6 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
   </article>;
 }
 
-function CategoryRail({
-  items,
-  selected,
-  compact = false,
-  onSelect,
-}: {
-  items: Category[];
-  selected: string[];
-  compact?: boolean;
-  onSelect: (name: string) => void;
-}) {
-  return <nav className={`cm-categories ${compact ? "is-compact" : ""}`} aria-label="Food categories">
-    {items.map((item, index) => {
-      const active = selected.includes(item.name);
-      return compact
-        ? <button key={item.slug} type="button" className={`cm-category-pill ${active ? "is-active" : ""}`} style={{ backgroundColor: CATEGORY_PUDDLE_COLORS[index % CATEGORY_PUDDLE_COLORS.length] }} aria-pressed={active} onClick={() => onSelect(item.name)}>
-          <MarketCategoryIllustration name={item.name} />{item.name}
-        </button>
-        : <button key={item.slug} type="button" className={`cm-category-card ${active ? "is-active" : ""}`} aria-pressed={active} onClick={() => onSelect(item.name)}>
-        <span className="cm-category-puddle" style={{ backgroundImage: categoryPuddle(index, active) }}><MarketCategoryIllustration name={item.name} className="cm-category-image" /></span>
-          <span>{item.name}</span>
-        </button>;
-    })}
-  </nav>;
-}
-
 type SearchItem = { product: Product; vendor: Vendor };
 
 function SearchSheet({
@@ -407,11 +362,7 @@ export function MarketHome() {
   const [reloadCount, setReloadCount] = useState(0);
   const [popularItemsAvailable, setPopularItemsAvailable] = useState(cachedMarket?.popularItemsAvailable ?? false);
   const [searchSheet, setSearchSheet] = useState<"closed" | "open" | "closing">("closed");
-  const [categoryDockVisible, setCategoryDockVisible] = useState(false);
   const [headerScrolled, setHeaderScrolled] = useState(false);
-  const categoryRowRef = useRef<HTMLDivElement | null>(null);
-  const categoryDockRef = useRef<HTMLDivElement | null>(null);
-  const categoryDockVisibleRef = useRef(false);
   const closeTimer = useRef<number | null>(null);
   const refreshMarket = useCallback(() => setReloadCount((count) => count + 1), []);
   useRealtimeRefresh({
@@ -426,15 +377,12 @@ export function MarketHome() {
       : [...current, name]);
   }, []);
   const toggleMenuCategory = useCallback((name: string) => {
-    const shouldScrollToResults = window.scrollY > 260;
     toggleCategory(name);
-    if (shouldScrollToResults) {
-      const results = document.getElementById("market-results");
-      if (results) window.scrollTo({
-        top: results.getBoundingClientRect().top + window.scrollY - 120,
-        behavior: "smooth",
-      });
-    }
+    const results = document.getElementById("market-results");
+    if (results) window.scrollTo({
+      top: results.getBoundingClientRect().top + window.scrollY - 120,
+      behavior: "smooth",
+    });
   }, [toggleCategory]);
 
   const openSearch = useCallback(() => {
@@ -462,6 +410,11 @@ export function MarketHome() {
   }, [openSearch]);
 
   useEffect(() => {
+    window.addEventListener("freshmade:open-search", openSearch);
+    return () => window.removeEventListener("freshmade:open-search", openSearch);
+  }, [openSearch]);
+
+  useEffect(() => {
     if (searchSheet === "closed") return;
     const oldOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -479,61 +432,13 @@ export function MarketHome() {
   }, [closeSearch, searchSheet]);
 
   useEffect(() => {
-    const header = document.querySelector<HTMLElement>(".cm-home .cm-topbar");
-    const row = categoryRowRef.current;
-    const dock = categoryDockRef.current;
-    const syncStickyOffset = () => {
-      const headerHeight = header?.getBoundingClientRect().height;
-      if (headerHeight !== undefined) {
-        dock?.style.setProperty("--cm-sticky-top", `${headerHeight}px`);
-      }
-    };
-    const updateDockState = () => {
+    const updateHeaderState = () => {
       setHeaderScrolled(window.scrollY > 10);
-      const bottom = row?.getBoundingClientRect().bottom;
-      const headerHeight = header?.getBoundingClientRect().height ?? 60;
-      const nextVisible = bottom !== undefined && bottom < headerHeight + 4;
-      if (categoryDockVisibleRef.current === nextVisible) return;
-      const wasVisible = categoryDockVisibleRef.current;
-      categoryDockVisibleRef.current = nextVisible;
-      setCategoryDockVisible(nextVisible);
-      if (wasVisible && !nextVisible && row && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        const categoryRail = row.querySelector<HTMLElement>(".cm-categories");
-        if (!categoryRail) return;
-        for (const animation of categoryRail.getAnimations()) animation.cancel();
-        categoryRail.animate([
-          { transform: "translate3d(0,-7px,0) scale(.985)", opacity: 0.9 },
-          { transform: "translate3d(0,3px,0) scale(1.01)", opacity: 1, offset: 0.58 },
-          { transform: "translate3d(0,-1px,0) scale(1.002)", offset: 0.82 },
-          { transform: "translate3d(0,0,0) scale(1)", opacity: 1 },
-        ], { duration: 620, easing: "cubic-bezier(.22,1,.36,1)" });
-      }
     };
-    let frame = 0;
-    const onScroll = () => {
-      if (frame) return;
-      frame = window.requestAnimationFrame(() => {
-        frame = 0;
-        updateDockState();
-      });
-    };
-    syncStickyOffset();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", syncStickyOffset);
-    window.addEventListener("resize", updateDockState);
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
-      syncStickyOffset();
-      updateDockState();
-    });
-    if (header) observer?.observe(header);
-    if (row) observer?.observe(row);
-    updateDockState();
+    window.addEventListener("scroll", updateHeaderState, { passive: true });
+    updateHeaderState();
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", syncStickyOffset);
-      window.removeEventListener("resize", updateDockState);
-      window.cancelAnimationFrame(frame);
-      observer?.disconnect();
+      window.removeEventListener("scroll", updateHeaderState);
     };
   }, []);
 
@@ -608,7 +513,6 @@ export function MarketHome() {
   }), [filter, matchesSelectedCategories, query, vendors]);
 
   const browseCategories = categories;
-  const categoryItems = browseCategories;
   const searchItems = useMemo(() => vendors.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
     .filter(({ product, vendor }) => {
       const searchText = `${product.name} ${product.description ?? ""} ${vendor.business_name} ${vendor.description ?? ""} ${vendor.category?.name ?? ""}`.toLowerCase();
@@ -657,36 +561,40 @@ export function MarketHome() {
     .map((product) => ({ product, vendor })))
     .sort((a, b) => b.product.order_count - a.product.order_count)
     .slice(0, 30), [visible]);
+  const quickPickCategories = ["kotas", "wings", "alcohol", "desserts", "drinks", "frozen-treats", "chips", "livestock"]
+    .map((slug) => categories.find((category) => category.slug === slug))
+    .filter((category): category is Category => Boolean(category));
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   return <div className="customer-app cm-home">
-    <CustomerHeader locationLabel={area} onOpenSearch={openSearch} compact={categoryDockVisible} scrolled={headerScrolled} />
-    <div ref={categoryDockRef} className={`cm-category-dock ${categoryDockVisible ? "is-visible" : ""}`} aria-hidden={!categoryDockVisible}>
-      <div className="cm-category-dock-inner">
-        <CategoryRail items={categoryItems} selected={selectedCategories} compact onSelect={toggleCategory} />
-      </div>
-    </div>
+    <CustomerHeader locationLabel={area} onOpenSearch={openSearch} scrolled={headerScrolled} />
     <main className="cm-page cm-home-page">
-      <section className="cm-hero">
-        <div>
-          <h1>Good food, made <span>close to home.</span></h1>
+      <button className="cm-multi-search" type="button" onClick={openSearch}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
+        <span>Search food, drinks, groceries…</span>
+      </button>
+      <h1 className="cm-greeting">{greeting}</h1>
+      <section className="cm-service-tiles" aria-label="Explore marketplace services">
+        {MARKETPLACE_SERVICES.map((service) => <Link
+          href={service.id === "parcel" ? "/parcels" : `/browse?category=${service.categorySlug}`}
+          key={service.id}
+          className={`cm-service-tile cm-service-tile--${service.id}`}
+          style={{ backgroundImage: `linear-gradient(120deg, ${service.colors[0]}, ${service.colors[1]})` }}
+        >
+          <strong>{service.label}</strong>
+          <MarketCategoryIllustration name={service.image} className="cm-service-art" />
+        </Link>)}
+      </section>
+      <section className="cm-quick-picks" aria-label="Quick picks">
+        <div className="cm-section-heading"><h2>Quick picks</h2></div>
+        <div className="cm-quick-picks-rail">
+          {quickPickCategories.map((category) => <button key={category.slug} type="button" className={`cm-quick-pick${selectedCategories.includes(category.name) ? " is-selected" : ""}`} aria-pressed={selectedCategories.includes(category.name)} onClick={() => toggleMenuCategory(category.name)}>
+            <MarketCategoryIllustration name={category.name} />
+            <span>{category.name}</span>
+          </button>)}
         </div>
       </section>
-
-      <section className="cm-home-services" aria-label="Explore FreshMade">
-        <div className="cm-home-services-heading"><h2>What are you looking for?</h2><Link href="/browse">Browse all</Link></div>
-        <div className="cm-home-services-rail">
-          <Link href="/browse?category=food"><span>🍽️</span><strong>Food</strong><small>Meals, kotas & wings</small></Link>
-          <Link href="/browse?category=spaza"><span>🛒</span><strong>Spaza & groceries</strong><small>Everyday essentials</small></Link>
-          <Link href="/browse?category=alcohol"><span>🥤</span><strong>Alcohol</strong><small>Local liquor stores</small></Link>
-          <Link href="/browse?category=hubbly"><span>💨</span><strong>Hubbly</strong><small>Devices & accessories</small></Link>
-          <Link href="/browse?category=livestock"><span>🐔</span><strong>Live stock</strong><small>Local livestock vendors</small></Link>
-          <Link href="/parcels"><span>📦</span><strong>Send a parcel</strong><small>Book local delivery</small></Link>
-        </div>
-      </section>
-
-      <div ref={categoryRowRef} className="cm-category-row">
-        <CategoryRail items={categoryItems} selected={selectedCategories} onSelect={toggleMenuCategory} />
-      </div>
       <AdCampaignSlots placement="thin_strip" />
 
       <PromotionBanners />

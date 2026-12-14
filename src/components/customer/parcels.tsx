@@ -106,10 +106,8 @@ export function ParcelRequest() {
   return <div className="customer-app cm-home cm-parcel-page">
     <CustomerHeader />
     <main className="cm-page">
-      <header className="cm-browse-heading">
-        <p className="cm-orders-eyebrow">LOCAL COURIER</p>
+      <header className="cm-parcel-heading">
         <h1>Send a parcel</h1>
-        <p>Book a driver for a local pickup and drop-off.</p>
         <Link className="cm-parcel-history-link" href="/parcels/history">My parcel deliveries</Link>
       </header>
       {created && <section className="cm-parcel-tracking-card" role="status">
@@ -120,7 +118,29 @@ export function ParcelRequest() {
       </section>}
       <form className="cm-parcel-form" onSubmit={(event) => void submit(event)}>
         <section className="cm-parcel-form-section">
-          <h2>1. Choose a parcel size</h2>
+          <h2>Pick up</h2>
+          <label className="cm-parcel-field">Pick-up address
+            <input required minLength={5} maxLength={240} autoComplete="street-address" value={pickupAddress} onChange={(event) => setPickupAddress(event.target.value)} placeholder="Street, section and landmark" />
+          </label>
+          <label className="cm-parcel-field">Pickup landmark <span>Optional</span><input maxLength={160} value={pickupLandmark} onChange={(event) => setPickupLandmark(event.target.value)} placeholder="Gate, shop or nearby landmark" /></label>
+          <div className="cm-parcel-fields-two">
+            <label className="cm-parcel-field">Your name<input required minLength={2} maxLength={100} autoComplete="name" value={senderName} onChange={(event) => setSenderName(event.target.value)} /></label>
+            <label className="cm-parcel-field">Your WhatsApp number<input required type="tel" autoComplete="tel" value={senderPhone} onChange={(event) => setSenderPhone(event.target.value)} placeholder="e.g. 082 123 4567" /></label>
+          </div>
+        </section>
+        <section className="cm-parcel-form-section">
+          <h2>Drop off</h2>
+          <label className="cm-parcel-field">Drop-off address
+            <input required minLength={5} maxLength={240} autoComplete="street-address" value={dropoffAddress} onChange={(event) => setDropoffAddress(event.target.value)} placeholder="Where must it go?" />
+          </label>
+          <label className="cm-parcel-field">Drop-off landmark <span>Optional</span><input maxLength={160} value={dropoffLandmark} onChange={(event) => setDropoffLandmark(event.target.value)} placeholder="Gate, shop or nearby landmark" /></label>
+          <div className="cm-parcel-fields-two">
+            <label className="cm-parcel-field">Receiver name<input required minLength={2} maxLength={100} autoComplete="name" value={recipientName} onChange={(event) => setRecipientName(event.target.value)} /></label>
+            <label className="cm-parcel-field">Receiver number<input required type="tel" autoComplete="tel" value={recipientPhone} onChange={(event) => setRecipientPhone(event.target.value)} placeholder="e.g. 071 234 5678" /></label>
+          </div>
+        </section>
+        <section className="cm-parcel-form-section">
+          <h2>Parcel</h2>
           <div className="cm-parcel-size-options">
             {(Object.keys(PARCEL_SIZES) as ParcelSize[]).map((option) => <label key={option} className={size === option ? "is-selected" : ""}>
               <input type="radio" name="parcel-size" value={option} checked={size === option} onChange={() => setSize(option)} />
@@ -129,43 +149,29 @@ export function ParcelRequest() {
               <b>{money(PARCEL_SIZES[option].priceCents)}</b>
             </label>)}
           </div>
-          <label className="cm-parcel-field">What are you sending?
+          <label className="cm-parcel-field">What is inside?
             <input required minLength={3} maxLength={240} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="e.g. Documents, clothing, small box" />
           </label>
-          <p className="cm-parcel-note">No cash, weapons, drugs, alcohol, tobacco, hazardous items or live animals. Parcel must fit the selected size and weight.</p>
+          <p className="cm-parcel-note">Parcel must fit the selected size and weight.</p>
         </section>
         <section className="cm-parcel-form-section">
-          <h2>2. Pickup details</h2>
-          <label className="cm-parcel-field">Pickup address<input required minLength={5} maxLength={240} autoComplete="street-address" value={pickupAddress} onChange={(event) => setPickupAddress(event.target.value)} placeholder="Street, area or place name" /></label>
-          <label className="cm-parcel-field">Pickup landmark <span>Optional</span><input maxLength={160} value={pickupLandmark} onChange={(event) => setPickupLandmark(event.target.value)} placeholder="Gate, shop or nearby landmark" /></label>
-          <div className="cm-parcel-fields-two">
-            <label className="cm-parcel-field">Sender name<input required minLength={2} maxLength={100} autoComplete="name" value={senderName} onChange={(event) => setSenderName(event.target.value)} /></label>
-            <label className="cm-parcel-field">Sender phone<input required type="tel" autoComplete="tel" value={senderPhone} onChange={(event) => setSenderPhone(event.target.value)} placeholder="e.g. 082 123 4567" /></label>
-          </div>
-        </section>
-        <section className="cm-parcel-form-section">
-          <h2>3. Drop-off details</h2>
-          <label className="cm-parcel-field">Drop-off address<input required minLength={5} maxLength={240} autoComplete="street-address" value={dropoffAddress} onChange={(event) => setDropoffAddress(event.target.value)} placeholder="Street, area or place name" /></label>
-          <label className="cm-parcel-field">Drop-off landmark <span>Optional</span><input maxLength={160} value={dropoffLandmark} onChange={(event) => setDropoffLandmark(event.target.value)} placeholder="Gate, shop or nearby landmark" /></label>
-          <div className="cm-parcel-fields-two">
-            <label className="cm-parcel-field">Recipient name<input required minLength={2} maxLength={100} autoComplete="name" value={recipientName} onChange={(event) => setRecipientName(event.target.value)} /></label>
-            <label className="cm-parcel-field">Recipient phone<input required type="tel" autoComplete="tel" value={recipientPhone} onChange={(event) => setRecipientPhone(event.target.value)} placeholder="e.g. 082 123 4567" /></label>
-          </div>
-        </section>
-        <section className="cm-parcel-form-section">
-          <h2>4. Who will pay the driver?</h2>
+          <h2>Who pays the rider?</h2>
           <div className="cm-parcel-payer-options">
-            <label><input type="radio" name="payer" checked={payer === "sender"} onChange={() => setPayer("sender")} /> Sender at pickup</label>
-            <label><input type="radio" name="payer" checked={payer === "recipient"} onChange={() => setPayer("recipient")} /> Recipient at drop-off</label>
+            <label className={payer === "sender" ? "is-selected" : ""}><input type="radio" name="payer" checked={payer === "sender"} onChange={() => setPayer("sender")} /><span><b>I pay</b><small>Cash at pick-up</small></span></label>
+            <label className={payer === "recipient" ? "is-selected" : ""}><input type="radio" name="payer" checked={payer === "recipient"} onChange={() => setPayer("recipient")} /><span><b>Receiver pays</b><small>Cash at drop-off</small></span></label>
           </div>
-          <p className="cm-parcel-total">Parcel fare <strong>{money(parcelQuote(size).parcelPriceCents)}</strong></p>
-          <p className="cm-parcel-total">Service fee <strong>{money(PARCEL_SERVICE_FEE_CENTS)}</strong></p>
-          <p className="cm-parcel-total">Total due to driver <strong>{money(parcelQuote(size).totalCents)}</strong></p>
           <p className="cm-parcel-note">The total is paid in cash to the driver. This quote is for local deliveries in the Lebowakgomo area.</p>
-          <label className="cm-parcel-consent"><input type="checkbox" required checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /> I confirm the parcel contents are permitted and the details are correct.</label>
         </section>
+        <label className="cm-parcel-consent"><input type="checkbox" required checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /> No cash, weapons, drugs, alcohol, tobacco, hazardous items or live animals are included. I confirm the parcel contents and details are correct.</label>
         {error && <p className="cm-parcel-error" role="alert">{error}</p>}
-        <button className="cm-parcel-submit" type="submit" disabled={busy || !confirmed || Boolean(created)}>{busy ? "Requesting driver…" : `Request driver · ${money(parcelQuote(size).totalCents)}`}</button>
+        <div className="cm-parcel-total-card">
+          <div className="cm-parcel-total-breakdown">
+            <p className="cm-parcel-total">Parcel fare <strong>{money(parcelQuote(size).parcelPriceCents)}</strong></p>
+            <p className="cm-parcel-total">Service fee <strong>{money(PARCEL_SERVICE_FEE_CENTS)}</strong></p>
+            <p className="cm-parcel-total cm-parcel-total-due"><span>Total incl. service fee</span><strong>{money(parcelQuote(size).totalCents)}</strong></p>
+          </div>
+          <button className="cm-parcel-submit" type="submit" disabled={busy || !confirmed || Boolean(created)}>{busy ? "Requesting driver…" : "Request rider"}</button>
+        </div>
       </form>
     </main>
   </div>;

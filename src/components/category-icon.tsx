@@ -26,6 +26,17 @@ function marketIconKind(name: string | null | undefined) {
 
 export function MarketCategoryIllustration({ name, className }: CategoryIconProps) {
   const category = name?.toLowerCase() ?? "";
+  if (category === "parcel") {
+    return <svg className={className} viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m8 18 24-11 24 11-24 12zM8 18v28l24 11 24-11V18M32 30v27M20 13l24 11" />
+    </svg>;
+  }
+  if (category.includes("hubbly") || category.includes("shisha")) {
+    return <svg className={className} viewBox="0 0 64 64" fill="none" stroke="#4a2f1d" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M22 51h20M25 51v-7h14v7M23 44h18l3-14H20zM29 30V18h6v12M32 18V9h12" />
+      <path d="M41 9h7M25 24h14M28 37h.01M36 37h.01" />
+    </svg>;
+  }
   const categoryImages: Record<string, string> = {
     desserts: "/assets/categories/Desserts-2.webp",
     kotas: "/assets/categories/Kotas-2.webp",
