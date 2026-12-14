@@ -2890,9 +2890,9 @@ body:has(.cm-checkout-app){background:#fff}
 .driver-parcel-photos{margin:12px 0}
 .driver-parcel-photos img{height:110px}
 .cm-tabbar{left:0;right:0;bottom:0;transform:none;width:100%;height:calc(68px + env(safe-area-inset-bottom));justify-content:space-around;gap:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom));border:0;border-top:1px solid #e4e8e6;border-radius:0;background:#fff;box-shadow:0 -6px 20px rgba(7,43,27,.07);-webkit-backdrop-filter:none;backdrop-filter:none}
-.cm-tab-indicator{display:none}
+.cm-tab-indicator{display:block;top:6px;bottom:calc(6px + env(safe-area-inset-bottom));border-radius:14px;background:#111}
 .cm-tab,.cm-tab.is-active,.cm-tab.is-active:hover{flex:1;flex-direction:column;gap:4px;padding:0 2px;border-radius:14px;background:transparent!important;color:#6b7280!important;font-size:10px;font-weight:700;box-shadow:none}
-.cm-tab.is-active,.cm-tab.is-active:hover{background:#072b1b!important;color:#fff!important}
+.cm-tab.is-active,.cm-tab.is-active:hover{background:transparent!important;color:#fff!important}
 .cm-tab-icon{width:24px;height:24px}
 .cm-tab-icon svg{width:22px;height:22px}
 .cm-tab-label,.cm-tab.is-active .cm-tab-label{width:auto;max-width:none;overflow:visible;opacity:1;transform:none;visibility:visible}
