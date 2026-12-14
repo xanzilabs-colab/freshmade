@@ -2086,7 +2086,6 @@
 
 .cm-opage .cm-oa:focus-visible,
 .cm-opage .cm-order-open:focus-visible,
-.cm-orders-tabbar a:focus-visible,
 dialog.cm-rsheet button:focus-visible {
   outline: 2px solid #6fa33a;
   outline-offset: 2px;
@@ -2534,11 +2533,11 @@ dialog.cm-rsheet button:focus-visible {
 
 .cm-orders-dock {
   position: fixed;
-  inset: auto 0 0;
+  inset: auto 0 calc(84px + env(safe-area-inset-bottom));
   z-index: 20;
   width: min(100%,480px);
   margin: 0 auto;
-  padding: 22px 12px calc(12px + env(safe-area-inset-bottom));
+  padding: 12px;
   background: linear-gradient(transparent,#fff 45%);
 }
 
@@ -2549,7 +2548,7 @@ dialog.cm-rsheet button:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin: 0 0 10px;
+  margin: 0;
   border: 0;
   border-radius: 99px;
   background: #14200f;
@@ -2559,46 +2558,11 @@ dialog.cm-rsheet button:focus-visible {
   box-shadow: 0 8px 20px rgba(0,0,0,.18);
 }
 
-.cm-orders-tabbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  padding: 6px;
-  border: 1px solid #ecebe3;
-  border-radius: 99px;
-  background: #fff;
-  box-shadow: 0 8px 28px rgba(0,0,0,.12);
-}
-
-.cm-orders-tabbar a {
-  display: flex;
-  min-width: 48px;
-  height: 48px;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: 99px;
-  color: #565e50;
-  font-size: 14px;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.cm-orders-tabbar a.is-current {
-  padding: 0 26px;
-  background: #14200f;
-  color: #fff;
-}
-
-.cm-orders-tabbar svg {
-  width: 22px;
-  height: 22px;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+@media (min-width: 1024px) {
+  .cm-orders-dock {
+    bottom: 0;
+    padding: 22px 12px calc(12px + env(safe-area-inset-bottom));
+  }
 }
 
 dialog.cm-rsheet {

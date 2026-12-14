@@ -37,7 +37,7 @@ export const MARKETPLACE_SERVICES = [
     categorySlug: "spaza",
     image: "Garden",
     colors: ["#1fa97a", "#0b6e52"],
-    categorySlugs: ["spaza", "garden", "frozen-treats", "drinks", "chips", "desserts", "baked"],
+    categorySlugs: ["spaza", "garden", "frozen-treats"],
   },
   {
     id: "chicks",

@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { after } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { notifyOrderEvent } from "@/lib/notify";
+import { dispatchOutbox, notifyOrderEvent } from "@/lib/notify";
 import { transitionOrder } from "@/lib/orders";
 
 const Action = z.object({ action: z.enum(["picked_up", "on_the_way", "driver_outside", "delivered"]), pin: z.string().optional() });
@@ -19,7 +20,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (error?.message.includes("order_driver_mismatch")) throw new HttpError(403, "This delivery is not assigned to you.");
       if (error?.message.includes("order_transition_invalid")) throw new HttpError(409, "Mark yourself outside after starting the delivery.");
       if (error) throw error;
-      if (!data.is_demo) await notifyOrderEvent(id, "driver_outside");
+      if (!data.is_demo) {
+        await notifyOrderEvent(id, "driver_outside", { dispatch: false });
+        after(async () => {
+          try {
+            await dispatchOutbox(10, { channel: "whatsapp", orderId: id });
+            await dispatchOutbox(50, { channel: "push", orderId: id });
+          } catch (dispatchError) {
+            console.error("Could not dispatch driver-outside order notifications.", dispatchError);
+          }
+        });
+      }
       return Response.json({ order: data });
     }
     const to = action === "picked_up" ? "picked_up" : action === "on_the_way" ? "out_for_delivery" : "delivered";

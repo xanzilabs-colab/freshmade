@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { after } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { notifyParcelEvent } from "@/lib/notify";
+import { dispatchOutbox, notifyParcelEvent } from "@/lib/notify";
 
 const Input = z.object({
   action: z.enum(["collect_cash", "collect_card", "picked_up", "on_the_way", "driver_outside", "delivered"]),
@@ -24,7 +25,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (error?.message.includes("parcel_driver_mismatch")) throw new HttpError(403, "This parcel is not assigned to you.");
       if (error?.message.includes("parcel_transition_invalid")) throw new HttpError(409, "Mark yourself outside after starting the delivery.");
       if (error) throw error;
-      await notifyParcelEvent(parcelId, "driver_outside");
+      await notifyParcelEvent(parcelId, "driver_outside", {}, { dispatch: false });
+      after(async () => {
+        try {
+          await dispatchOutbox(10, { channel: "whatsapp", parcelId });
+          await dispatchOutbox(10, { channel: "push", parcelId });
+        } catch (dispatchError) {
+          console.error("Could not dispatch driver-outside parcel notifications.", dispatchError);
+        }
+      });
       return Response.json({ parcel: { id: data.id, status: data.status, driver_arrived_at: data.driver_arrived_at } });
     }
 

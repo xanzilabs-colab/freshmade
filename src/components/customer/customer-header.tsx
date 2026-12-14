@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { reverseGeocode } from "@/lib/geocoding";
+import { useCart } from "./cart-store";
 
 type Props = {
   locationLabel?: string;
@@ -22,8 +23,8 @@ function isUnresolvedLocationLabel(label: string) {
   return /address not found|address unavailable|finding address|pin set on map|^-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?$/i.test(label.trim());
 }
 
-function SearchIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>;
+function CartIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.5 11h10L20 7H6" /><circle cx="9" cy="20" r="1.3" /><circle cx="17" cy="20" r="1.3" /></svg>;
 }
 
 function PinIcon() {
@@ -32,7 +33,8 @@ function PinIcon() {
 
 export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, scrolled = false }: Props) {
   const path = usePathname();
-  const router = useRouter();
+  const { lines, ready } = useCart();
+  const cartCount = lines.reduce((total, line) => total + line.qty, 0);
   const headerRef = useRef<HTMLElement | null>(null);
   const wasCompactRef = useRef(false);
   const metricsTransitioningRef = useRef(false);
@@ -172,9 +174,10 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
         <PinIcon /><span className="cm-location-text"><small>Deliver to</small><strong>{selectedLocation}</strong></span><span className="cm-chevron" aria-hidden>⌄</span>
       </button>
       <span className="cm-header-spacer" aria-hidden="true" />
-      <button className="cm-search-open" type="button" aria-label="Search menu" onClick={() => onOpenSearch ? onOpenSearch() : router.push("/order?search=1")}>
-        <SearchIcon /><span className="cm-search-label">Search dishes or local stores</span>
-      </button>
+      <Link className="cm-cart-open" href="/cart" aria-label={ready && cartCount > 0 ? `Cart, ${cartCount} items` : "Cart"}>
+        <CartIcon />
+        {ready && cartCount > 0 && <span className="cm-cart-count" aria-hidden="true">{cartCount > 99 ? "99+" : cartCount}</span>}
+      </Link>
       <nav className="cm-desktop-nav" aria-label="Customer navigation">
         <Link className={path === "/order" ? "is-active" : ""} href="/order">Home</Link>
         <Link className={path.startsWith("/browse") ? "is-active" : ""} href="/browse">Browse</Link>

@@ -32,7 +32,7 @@ async function enqueuePush(userId: string, event: string, payload: Record<string
   if (error) throw error;
 }
 
-export async function notifyOrderEvent(orderId: string, event: string) {
+export async function notifyOrderEvent(orderId: string, event: string, options: { dispatch?: boolean } = {}) {
   const { data: order, error } = await supabaseAdmin().from("orders")
     .select("id,number,status,fulfilment,total_cents,customer_id,vendor_id,driver_id,is_demo,group_id,prep_minutes,vendors(business_name,whatsapp_e164,owner_id),checkout_groups(contact_name,contact_phone_e164,public_code),order_items(name_snapshot,quantity)")
     .eq("id", orderId).single();
@@ -138,14 +138,17 @@ export async function notifyOrderEvent(orderId: string, event: string) {
   } else if (event === "driver_claimed" && vendor.owner_id) {
     await enqueuePush(vendor.owner_id, event, { title: "Driver claimed delivery", body: `A driver has claimed order #${order.number}.`, url: "/vendor/orders" }, `push:${orderId}:vendor:${event}`);
   }
-  await dispatchOutbox(10, { channel: "whatsapp", orderId });
-  await dispatchOutbox(50, { channel: "push" });
+  if (options.dispatch !== false) {
+    await dispatchOutbox(10, { channel: "whatsapp", orderId });
+    await dispatchOutbox(50, { channel: "push" });
+  }
 }
 
 export async function notifyParcelEvent(
   parcelId: string,
   event: ParcelNotificationEvent,
   pins: { pickupPin?: string; dropoffPin?: string } = {},
+  options: { dispatch?: boolean } = {},
 ) {
   const { data: parcel, error } = await supabaseAdmin().from("parcel_deliveries")
     .select("id,customer_id,status,payer,sender_name,sender_phone_e164,recipient_name,recipient_phone_e164,whatsapp_updates_enabled,tracking_token,pickup_pin_encrypted,dropoff_pin_encrypted")
@@ -215,8 +218,10 @@ export async function notifyParcelEvent(
     body: senderUpdate.text,
     url: `/parcels/${parcelId}`,
   }, `push:parcel:${parcelId}:${event}`);
-  await dispatchOutbox(10, { channel: "whatsapp", parcelId });
-  await dispatchOutbox(10, { channel: "push", parcelId });
+  if (options.dispatch !== false) {
+    await dispatchOutbox(10, { channel: "whatsapp", parcelId });
+    await dispatchOutbox(10, { channel: "push", parcelId });
+  }
 }
 
 export async function processNewVendorOrder(orderId: string, alreadyAccepted = false) {
