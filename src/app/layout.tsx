@@ -8,15 +8,15 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Fetcha – Order from local cooks, bakers and growers",
   description: "Discover local cooks, bakers, and growers around Lebowakgomo. Order for delivery or collection.",
-  manifest: "/manifest.webmanifest",
+  manifest: "/manifest.webmanifest?v=2",
   applicationName: "Fetcha",
   icons: {
     icon: [
-      { url: "/fetcha-assets/favicon.png", type: "image/png", sizes: "512x512" },
-      { url: "/icons/fetcha-32.png", type: "image/png", sizes: "32x32" },
-      { url: "/icons/fetcha-16.png", type: "image/png", sizes: "16x16" },
+      { url: "/fetcha-assets/favicon.png?v=2", type: "image/png", sizes: "512x512" },
+      { url: "/icons/fetcha-32.png?v=2", type: "image/png", sizes: "32x32" },
+      { url: "/icons/fetcha-16.png?v=2", type: "image/png", sizes: "16x16" },
     ],
-    apple: [{ url: "/icons/fetcha-180.png", type: "image/png", sizes: "180x180" }],
+    apple: [{ url: "/icons/fetcha-180.png?v=2", type: "image/png", sizes: "180x180" }],
   },
 };
 
