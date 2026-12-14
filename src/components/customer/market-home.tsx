@@ -14,7 +14,13 @@ import { useCart } from "./cart-store";
 import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
 import { HighVolumeNotice } from "./high-volume-notice";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
-import { MARKETPLACE_SERVICES } from "@/lib/marketplace-services";
+import {
+  MARKETPLACE_SERVICES,
+  marketplaceCategoryIdsForSelection,
+  marketplaceServiceById,
+  marketplaceServiceCategoryIds,
+  marketplaceServiceForCategory,
+} from "@/lib/marketplace-services";
 
 type Product = {
   id: string;
@@ -49,7 +55,7 @@ type Vendor = {
   products: Product[];
 };
 
-type Category = { id: string; slug: string; name: string; parent_id: string | null; categoryIds?: string[] };
+type Category = { id: string; slug: string; name: string; parent_id: string | null; categoryIds: string[] };
 type MarketFilter = "all" | "offers";
 const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 120_000 };
 const MARKET_REALTIME_TABLES = ["vendors", "products", "product_images"] as const;
@@ -366,7 +372,15 @@ function SearchSheet({
   </section>;
 }
 
-export function MarketHome() {
+export function MarketHome({
+  browseMode = false,
+  initialCategory,
+  initialService,
+}: {
+  browseMode?: boolean;
+  initialCategory?: string;
+  initialService?: string;
+} = {}) {
   const cachedMarket = peekCachedJson<{ vendors?: Vendor[]; categories?: Category[]; popularItemsAvailable?: boolean }>("/api/market", MARKET_CACHE_POLICY);
   const [vendors, setVendors] = useState<Vendor[]>(cachedMarket?.vendors ?? []);
   const [categories, setCategories] = useState<Category[]>(cachedMarket?.categories ?? []);
@@ -523,6 +537,28 @@ export function MarketHome() {
     };
   }, [reloadCount]);
 
+  const browseService = browseMode
+    ? marketplaceServiceById(initialService) ?? marketplaceServiceForCategory(initialCategory)
+    : undefined;
+  const isBrowseScoped = Boolean(initialCategory || browseService);
+  const browseCategoryIds = useMemo(() => {
+    if (!browseMode || (!initialCategory && !browseService)) return null;
+    return marketplaceCategoryIdsForSelection(initialCategory, categories, browseService?.id);
+  }, [browseMode, browseService, categories, initialCategory]);
+  const matchesBrowseScope = useCallback((vendor: Vendor) => {
+    if (!browseCategoryIds) return true;
+    return Boolean(vendor.category && (
+      browseCategoryIds.includes(vendor.category.id)
+      || (vendor.category.parent_id && browseCategoryIds.includes(vendor.category.parent_id))
+    ));
+  }, [browseCategoryIds]);
+  const browseTitle = categories.find((category) => category.slug === initialCategory)?.name
+    ?? browseService?.label
+    ?? "Browse";
+  const browseServiceCategorySlugs = new Set<string>(browseService?.categorySlugs ?? []);
+  const browseCategoryOptions = browseService
+    ? categories.filter((category) => browseServiceCategorySlugs.has(category.slug))
+    : browseMode ? categories : [];
   const matchesSelectedCategories = useCallback((vendor: Vendor) => selectedCategories.length === 0 || selectedCategories.some((name) => {
     const selectedCategory = categories.find((item) => item.name === name);
     return vendor.category?.name === name
@@ -530,22 +566,24 @@ export function MarketHome() {
       || Boolean(selectedCategory && vendor.category?.parent_id === selectedCategory.id);
   }), [categories, selectedCategories]);
   const visible = useMemo(() => vendors.filter((vendor) => {
+    const matchesScope = matchesBrowseScope(vendor);
     const matchesCategory = matchesSelectedCategories(vendor);
     const matchesOffer = filter === "all" || Boolean(vendor.promotionLabel);
     const text = `${vendor.business_name} ${vendor.description ?? ""} ${vendor.products.map((item) => `${item.name} ${item.description ?? ""}`).join(" ")} ${vendor.category?.name ?? ""} ${vendor.promotionLabel ?? ""}`.toLowerCase();
-    return matchesCategory && matchesOffer && text.includes(query.trim().toLowerCase());
-  }), [filter, matchesSelectedCategories, query, vendors]);
+    return matchesScope && matchesCategory && matchesOffer && text.includes(query.trim().toLowerCase());
+  }), [filter, matchesBrowseScope, matchesSelectedCategories, query, vendors]);
 
-  const browseCategories = categories;
+  const searchCategories = browseMode ? browseCategoryOptions : categories;
   const searchItems = useMemo(() => vendors.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
     .filter(({ product, vendor }) => {
       const searchText = `${product.name} ${product.description ?? ""} ${vendor.business_name} ${vendor.description ?? ""} ${vendor.category?.name ?? ""}`.toLowerCase();
-      return matchesSelectedCategories(vendor)
+      return matchesBrowseScope(vendor)
+        && matchesSelectedCategories(vendor)
         && (query.trim() !== "" || !popularItemsAvailable || product.order_count > 0)
         && searchText.includes(query.trim().toLowerCase());
     })
     .sort((a, b) => (b.product.order_count ?? 0) - (a.product.order_count ?? 0) || a.product.name.localeCompare(b.product.name))
-    .slice(0, 40), [matchesSelectedCategories, popularItemsAvailable, query, vendors]);
+    .slice(0, 40), [matchesBrowseScope, matchesSelectedCategories, popularItemsAvailable, query, vendors]);
   const dishes = useMemo(() => visible.flatMap((vendor) => vendor.products.slice(0, 3).map((product) => ({ product, vendor }))), [visible]);
   const categoryMatches = useCallback((vendor: Vendor, names: string[]) => {
     const categoryIds = categories.filter((category) => names.includes(category.name)).flatMap((category) => category.categoryIds ?? []);
@@ -585,68 +623,131 @@ export function MarketHome() {
     .map((product) => ({ product, vendor })))
     .sort((a, b) => b.product.order_count - a.product.order_count)
     .slice(0, 30), [visible]);
+  const serviceSections = useMemo(() => MARKETPLACE_SERVICES
+    .filter((service) => service.id !== "parcel" && (!browseMode || !browseService || service.id === browseService.id))
+    .map((service) => {
+      const categoryIds = marketplaceServiceCategoryIds(service, categories);
+      const sectionVendors = visible.filter((vendor) => Boolean(vendor.category && (
+        categoryIds.includes(vendor.category.id)
+        || (vendor.category.parent_id && categoryIds.includes(vendor.category.parent_id))
+      )));
+      const items = sectionVendors.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
+        .sort((a, b) => b.product.order_count - a.product.order_count || a.product.name.localeCompare(b.product.name))
+        .slice(0, 10);
+      return { service, vendors: sectionVendors, items };
+    })
+    .filter((section) => section.vendors.length > 0), [browseMode, browseService, categories, visible]);
   const quickPickCategories = ["kotas", "wings", "alcohol", "desserts", "drinks", "frozen-treats", "chips", "livestock"]
     .map((slug) => categories.find((category) => category.slug === slug))
     .filter((category): category is Category => Boolean(category));
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
-  return <div className="customer-app cm-home">
-    <CustomerHeader locationLabel={area} onOpenSearch={openSearch} scrolled={headerScrolled} />
-    <main className="cm-page cm-home-page">
-      <button className="cm-multi-search" type="button" onClick={openSearch}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
-        <span>Search food, drinks, groceries…</span>
-      </button>
-      <h1 className="cm-greeting">{greeting}</h1>
-      <section ref={serviceTilesRef} className="cm-service-tiles" aria-label="Explore marketplace services">
-        {MARKETPLACE_SERVICES.map((service) => <Link
-          href={service.id === "parcel" ? "/parcels" : `/browse?category=${service.categorySlug}`}
-          key={service.id}
-          className={`cm-service-tile cm-service-tile--${service.id}`}
-          style={{ backgroundImage: `linear-gradient(120deg, ${service.colors[0]}, ${service.colors[1]})` }}
-        >
-          <strong>{service.label}</strong>
-          <MarketCategoryIllustration name={service.image} className="cm-service-art" />
-        </Link>)}
-      </section>
-      <div className={`cm-home-category-sticky${homeStickyVisible ? " is-visible" : ""}`}>
-        <div className="cm-home-category-sticky-inner">
-          <nav className="cm-home-category-sticky-rail" aria-label="Marketplace categories">
-            <button className="cm-home-category-search" type="button" aria-label="Search" onClick={openSearch}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
-            </button>
-            {MARKETPLACE_SERVICES.map((service) => <Link
-              href={service.id === "parcel" ? "/parcels" : `/browse?category=${service.categorySlug}`}
-              key={service.id}
-              className={`cm-home-category-pill cm-home-category-pill--${service.id}`}
-              style={{ backgroundImage: `linear-gradient(120deg, ${service.colors[0]}, ${service.colors[1]})` }}
-            >
-              <MarketCategoryIllustration name={service.image} className={`cm-home-category-pill-image${service.id === "food" ? " is-round" : ""}`} />
-              <span>{service.label}</span>
-            </Link>)}
-          </nav>
-        </div>
-      </div>
-      <section className="cm-quick-picks" aria-label="Quick picks">
-        <div className="cm-section-heading"><h2>Quick picks</h2></div>
-        <div className="cm-quick-picks-rail">
-          {quickPickCategories.map((category) => <button key={category.slug} type="button" className={`cm-quick-pick${selectedCategories.includes(category.name) ? " is-selected" : ""}`} aria-pressed={selectedCategories.includes(category.name)} onClick={() => toggleMenuCategory(category.name)}>
-            <MarketCategoryIllustration name={category.name} />
-            <span>{category.name}</span>
-          </button>)}
-        </div>
-      </section>
-      <AdCampaignSlots placement="thin_strip" />
+  const browseCategoryHref = (category: Category) => {
+    const params = new URLSearchParams({ category: category.slug });
+    const service = browseService ?? marketplaceServiceForCategory(category.slug);
+    if (service) params.set("service", service.id);
+    return `/browse?${params.toString()}`;
+  };
 
-      <PromotionBanners />
+  return <div className={`customer-app cm-home${browseMode ? " cm-browse-page" : ""}`}>
+    <CustomerHeader locationLabel={area} onOpenSearch={openSearch} scrolled={headerScrolled} />
+    <main className={`cm-page ${browseMode ? "cm-browse-content" : "cm-home-page"}`}>
+      {browseMode ? <>
+        <div className="cm-browse-heading">
+          <h1>{isBrowseScoped ? browseTitle : "Browse local shops"}</h1>
+          <p>{isBrowseScoped ? `${browseTitle} shops and menus near ${area}` : "Explore shops and menus from every local group."}</p>
+          <button className="cm-multi-search" type="button" onClick={openSearch}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
+            <span>Search {browseService?.label ?? "everything"}…</span>
+          </button>
+        </div>
+        <nav className="cm-browse-service-nav" aria-label="Browse services">
+          <Link href="/browse" className={!isBrowseScoped ? "is-active" : ""}>
+            <MarketCategoryIllustration name="All" /><span>All</span>
+          </Link>
+          {MARKETPLACE_SERVICES.map((service) => service.id === "parcel"
+            ? <Link key={service.id} href="/parcels" className={browseService?.id === service.id ? "is-active" : ""}>
+              <MarketCategoryIllustration name={service.image} /><span>{service.label}</span>
+            </Link>
+            : <Link
+              key={service.id}
+              href={`/browse?category=${service.categorySlug}&service=${service.id}`}
+              className={browseService?.id === service.id ? "is-active" : ""}
+            >
+              <MarketCategoryIllustration name={service.image} /><span>{service.label}</span>
+            </Link>)}
+        </nav>
+        {browseCategoryOptions.length > 0 && <section className="cm-quick-picks" aria-label="Browse categories">
+          <div className="cm-section-heading"><h2>{browseService ? `${browseService.label} categories` : "Browse by category"}</h2></div>
+          <div className="cm-quick-picks-rail">
+            {browseCategoryOptions.map((category) => <Link
+              key={category.slug}
+              href={browseCategoryHref(category)}
+              className={`cm-quick-pick${initialCategory === category.slug ? " is-selected" : ""}`}
+              aria-current={initialCategory === category.slug ? "page" : undefined}
+            >
+              <MarketCategoryIllustration name={category.name} />
+              <span>{category.name}</span>
+            </Link>)}
+          </div>
+        </section>}
+      </> : <>
+        <button className="cm-multi-search" type="button" onClick={openSearch}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
+          <span>Search food, drinks, groceries…</span>
+        </button>
+        <h1 className="cm-greeting">{greeting}</h1>
+        <section ref={serviceTilesRef} className="cm-service-tiles" aria-label="Explore marketplace services">
+          {MARKETPLACE_SERVICES.map((service) => <Link
+            href={service.id === "parcel" ? "/parcels" : `/browse?category=${service.categorySlug}&service=${service.id}`}
+            key={service.id}
+            className={`cm-service-tile cm-service-tile--${service.id}`}
+            style={{ backgroundImage: `linear-gradient(120deg, ${service.colors[0]}, ${service.colors[1]})` }}
+          >
+            <strong>{service.label}</strong>
+            <MarketCategoryIllustration name={service.image} className="cm-service-art" />
+          </Link>)}
+        </section>
+        <div className={`cm-home-category-sticky${homeStickyVisible ? " is-visible" : ""}`}>
+          <div className="cm-home-category-sticky-inner">
+            <nav className="cm-home-category-sticky-rail" aria-label="Marketplace categories">
+              <button className="cm-home-category-search" type="button" aria-label="Search" onClick={openSearch}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
+              </button>
+              {MARKETPLACE_SERVICES.map((service) => <Link
+                href={service.id === "parcel" ? "/parcels" : `/browse?category=${service.categorySlug}&service=${service.id}`}
+                key={service.id}
+                className={`cm-home-category-pill cm-home-category-pill--${service.id}`}
+                style={{ backgroundImage: `linear-gradient(120deg, ${service.colors[0]}, ${service.colors[1]})` }}
+              >
+                <MarketCategoryIllustration name={service.image} className={`cm-home-category-pill-image${service.id === "food" ? " is-round" : ""}`} />
+                <span>{service.label}</span>
+              </Link>)}
+            </nav>
+          </div>
+        </div>
+        <section className="cm-quick-picks" aria-label="Quick picks">
+          <div className="cm-section-heading"><h2>Quick picks</h2></div>
+          <div className="cm-quick-picks-rail">
+            {quickPickCategories.map((category) => <button key={category.slug} type="button" className={`cm-quick-pick${selectedCategories.includes(category.name) ? " is-selected" : ""}`} aria-pressed={selectedCategories.includes(category.name)} onClick={() => toggleMenuCategory(category.name)}>
+              <MarketCategoryIllustration name={category.name} />
+              <span>{category.name}</span>
+            </button>)}
+          </div>
+        </section>
+        <AdCampaignSlots placement="thin_strip" />
+        <PromotionBanners />
+      </>}
 
       <div className="cm-filter-rail" role="group" aria-label="Filter shops">
         <button type="button" className={filter === "all" ? "is-active" : ""} aria-pressed={filter === "all"} onClick={() => { setFilter("all"); setSelectedCategories([]); }}>All local shops</button>
         <button type="button" className={filter === "offers" ? "is-active" : ""} aria-pressed={filter === "offers"} onClick={() => setFilter("offers")}>Current offers</button>
       </div>
-      <AdCampaignSlots placement="mid_banner" />
-      <AdCampaignSlots placement="sponsored_listing" />
+      {!browseMode && <>
+        <AdCampaignSlots placement="mid_banner" />
+        <AdCampaignSlots placement="sponsored_listing" />
+      </>}
 
       <div id="market-results">
         {loading ? <MarketLoadingSkeleton /> : loadError ? <section className="cm-empty-state" role="alert">
@@ -657,6 +758,14 @@ export function MarketHome() {
             <div className="cm-section-heading"><h2>Featured stores</h2><span>Near you</span></div>
             <div className="cm-vendor-rail">{featuredStores.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
           </section>}
+          {serviceSections.map(({ service, vendors: sectionVendors, items }) => <section key={service.id} className="cm-section">
+            <div className="cm-section-heading">
+              <h2>{service.label} near you</h2>
+              <span>{sectionVendors.length} {sectionVendors.length === 1 ? "shop" : "shops"}</span>
+            </div>
+            {items.length > 0 && <div className="cm-dish-rail">{items.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>}
+            <div className="cm-vendor-rail">{sectionVendors.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
+          </section>)}
           {kotaItems.length > 0 && <section className="cm-section">
             <div className="cm-section-heading"><h2>Kotas near you</h2><span>{kotaItems.length} local favourites</span></div>
             <div className="cm-dish-rail">{kotaItems.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
@@ -695,14 +804,16 @@ export function MarketHome() {
           </section>
         </> : <section className="cm-empty-state">
           <span className="cm-empty-icon"><CategoryIcon name="Hot Plates" className="h-8 w-8" /></span>
-          <h2>{query || filter === "offers" ? "No matches just yet" : "Your local food spots are on their way"}</h2>
-          <p>{query || filter === "offers" ? "Try another search or browse all local shops." : "Approved, open vendors will appear here when they are available in your area."}</p>
-          {(query || filter === "offers") && <button type="button" className="cm-button cm-button--small" onClick={() => { setQuery(""); setFilter("all"); setSelectedCategories([]); }}>Show all shops</button>}
+          <h2>{query || filter === "offers" ? "No matches just yet" : browseMode ? `No ${browseTitle.toLowerCase()} shops yet` : "Your local food spots are on their way"}</h2>
+          <p>{query || filter === "offers" ? "Try another search or browse all local shops." : browseMode ? `Approved shops and menus in ${browseTitle} will appear here as local businesses join.` : "Approved, open vendors will appear here when they are available in your area."}</p>
+          {browseMode
+            ? <Link className="cm-button cm-button--small" href="/browse">Browse all groups</Link>
+            : (query || filter === "offers") && <button type="button" className="cm-button cm-button--small" onClick={() => { setQuery(""); setFilter("all"); setSelectedCategories([]); }}>Show all shops</button>}
         </section>}
       </div>
     </main>
     {searchSheet !== "closed" && <SearchSheet
-      categories={browseCategories}
+      categories={searchCategories}
       popularItemsAvailable={popularItemsAvailable}
       selectedCategories={selectedCategories}
       onSelectCategory={toggleCategory}

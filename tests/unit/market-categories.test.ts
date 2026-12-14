@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { marketBrowseCategories } from "@/lib/market-categories";
+import {
+  marketplaceCategoryIdsForSelection,
+  marketplaceServiceForCategory,
+} from "@/lib/marketplace-services";
 
 describe("marketBrowseCategories", () => {
   it("returns only the approved home-screen category labels in order", () => {
@@ -50,5 +54,40 @@ describe("marketBrowseCategories", () => {
 
     expect(categories.find((category) => category.slug === "spaza")?.categoryIds).toEqual(["spaza", "pantry"]);
     expect(categories.find((category) => category.slug === "hubbly")?.categoryIds).toEqual(["hubbly", "accessories"]);
+  });
+});
+
+describe("marketplace browse scopes", () => {
+  const categories = marketBrowseCategories([
+    { id: "food-parent", slug: "street-food-kotas", parent_id: null },
+    { id: "kotas", slug: "kotas", parent_id: "food-parent" },
+    { id: "beer", slug: "beer-ciders", parent_id: null },
+    { id: "spaza", slug: "spaza-shops", parent_id: null },
+    { id: "drinks", slug: "drinks-snacks", parent_id: null },
+  ]);
+
+  it("maps food selections to food-only vendors and sections", () => {
+    const ids = marketplaceCategoryIdsForSelection("food", categories, "food");
+
+    expect(ids).toContain("food-parent");
+    expect(ids).toContain("kotas");
+    expect(ids).not.toContain("beer");
+    expect(ids).not.toContain("spaza");
+  });
+
+  it("uses the full service scope for a root selection", () => {
+    const ids = marketplaceCategoryIdsForSelection("spaza", categories, "spaza");
+
+    expect(ids).toContain("spaza");
+    expect(ids).toContain("drinks");
+    expect(ids).not.toContain("beer");
+  });
+
+  it("keeps overlapping categories inside the service selected in Browse", () => {
+    const ids = marketplaceCategoryIdsForSelection("drinks", categories, "spaza");
+
+    expect(ids).toEqual(["drinks"]);
+    expect(marketplaceServiceForCategory("food")?.id).toBe("food");
+    expect(marketplaceServiceForCategory("alcohol")?.id).toBe("liquor");
   });
 });

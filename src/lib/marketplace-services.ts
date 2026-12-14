@@ -60,3 +60,40 @@ export const MARKETPLACE_SERVICES = [
     categorySlugs: [],
   },
 ] as const;
+
+export type MarketplaceService = (typeof MARKETPLACE_SERVICES)[number];
+export type MarketplaceCategory = { slug: string; categoryIds: string[] };
+
+export function marketplaceServiceForCategory(categorySlug?: string) {
+  const slug = categorySlug ?? "";
+  return MARKETPLACE_SERVICES.find((service) => service.id !== "parcel"
+    && (service.categorySlug === categorySlug || new Set<string>(service.categorySlugs).has(slug)));
+}
+
+export function marketplaceServiceById(serviceId?: string) {
+  return MARKETPLACE_SERVICES.find((service) => service.id === serviceId && service.id !== "parcel");
+}
+
+export function marketplaceServiceCategoryIds(service: MarketplaceService, categories: MarketplaceCategory[]) {
+  const slugs = new Set<string>([service.categorySlug, ...service.categorySlugs]);
+  return [...new Set(categories
+    .filter((category) => slugs.has(category.slug))
+    .flatMap((category) => category.categoryIds))];
+}
+
+export function marketplaceCategoryIdsForSelection(
+  categorySlug: string | undefined,
+  categories: MarketplaceCategory[],
+  serviceId?: string,
+) {
+  const selectedCategory = categories.find((category) => category.slug === categorySlug);
+  const selectedService = marketplaceServiceById(serviceId)
+    ?? (categorySlug ? marketplaceServiceForCategory(categorySlug) : undefined);
+  const isServiceRoot = Boolean(selectedService && categorySlug === selectedService.categorySlug);
+  const categoryIds = selectedService && (!selectedCategory || isServiceRoot)
+    ? marketplaceServiceCategoryIds(selectedService, categories)
+    : selectedCategory?.categoryIds ?? [];
+  if (!serviceId || !selectedService || isServiceRoot) return categoryIds;
+  const serviceIds = new Set(marketplaceServiceCategoryIds(selectedService, categories));
+  return categoryIds.filter((id) => serviceIds.has(id));
+}
