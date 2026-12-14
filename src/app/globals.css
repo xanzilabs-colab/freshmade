@@ -821,12 +821,34 @@ textarea.cm-input{min-height:76px}
 .cm-account-row+.cm-account-row{border-top:1px solid var(--fm-line)}
 .cm-account-row-icon{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .cm-account-row>span{flex:1}
+.cm-account-row>span small{display:block;margin-top:2px;color:var(--fm-mute);font-size:12px;line-height:1.35}
 .cm-account-chevron{width:18px;height:18px;flex:none;fill:none;stroke:var(--fm-faint);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .cm-account-privacy-menu h2{padding:14px 4px 4px;color:var(--fm-mute);font-size:15px;font-weight:600}
 .cm-account-row.is-danger,.cm-account-row.is-danger .cm-account-row-icon{color:var(--fm-red)}
 .cm-account-message{margin:14px 0;padding:13px 15px;border:1px solid #d8e5ce;border-left:4px solid var(--fm-green-dark);border-radius:14px;background:#f7faf4;color:var(--fm-ink);box-shadow:0 8px 20px rgba(23,33,15,.07);font-size:14px;line-height:1.45}
 .cm-account-signout{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:14px;background:#fff;border:1.5px solid var(--fm-green);color:var(--fm-green-dark)!important}
 .cm-account-signout:hover{background:var(--fm-green-bg)}
+.cm-account-wallet{margin-top:14px;padding:18px;border-radius:20px;background:var(--fm-teal);color:#fff;box-shadow:0 12px 26px rgba(4,168,163,.18)}
+.cm-account-wallet-title{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;font-weight:700}
+.cm-account-wallet-title>span{display:flex;align-items:center;gap:7px}.cm-account-wallet-title .cm-account-row-icon{width:18px;height:18px;color:#fff}
+.cm-account-wallet-title>small{font-size:12px;opacity:.85}
+.cm-account-wallet-balance{display:block;margin:4px 0 15px;font-size:38px;font-weight:800;letter-spacing:-.04em;line-height:1.1}
+.cm-account-wallet-actions{display:flex;gap:8px}.cm-account-wallet-actions a{display:flex;min-height:44px;flex:1;align-items:center;justify-content:center;gap:7px;padding:8px 12px;border-radius:11px;background:#fff;color:var(--fm-teal-dark);font-size:14px;font-weight:800}
+.cm-account-wallet-actions a:last-child{background:rgba(255,255,255,.2);color:#fff}
+.cm-account-wallet-actions .cm-account-row-icon{width:17px;height:17px}.cm-account-wallet-actions .cm-account-chevron{stroke:#fff}
+.cm-account-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.cm-account-shortcuts>a{display:flex;min-height:94px;align-items:flex-start;gap:12px;padding:14px;border-radius:16px;background:var(--fm-soft)}
+.cm-account-shortcuts .cm-account-row-icon{width:24px;height:24px;color:var(--fm-teal-dark)}
+.cm-account-shortcuts>a>span{display:grid;gap:3px;min-width:0}.cm-account-shortcuts strong{font-size:15px}.cm-account-shortcuts small{color:var(--fm-mute);font-size:12px}
+.cm-account-section-title{margin:24px 4px 8px;color:var(--fm-mute);font-size:13px;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+.cm-account-summary-error{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#fff7f5;color:#84271f;font-size:12px;line-height:1.45}
+.cm-account-portal{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding:16px;border-radius:16px;background:var(--fm-teal-dark);color:#fff}
+.cm-account-portal>div{display:grid;gap:2px}.cm-account-portal strong{font-size:15px}.cm-account-portal small{font-size:12px;opacity:.86}
+.cm-account-portal>a{flex:none;padding:10px 13px;border-radius:10px;background:#fff;color:var(--fm-teal-dark);font-size:13px;font-weight:800}
+.cm-account-driver-link{display:flex;align-items:center;gap:12px;margin-top:10px;padding:13px;border:1px solid var(--fm-line);border-radius:15px;background:#fff}
+.cm-account-driver-link>.cm-account-row-icon{width:24px;height:24px;color:var(--fm-teal-dark)}
+.cm-account-driver-link>span{display:grid;flex:1;gap:2px}.cm-account-driver-link strong{font-size:14px}.cm-account-driver-link small{color:var(--fm-mute);font-size:12px}
+.cm-account-version{margin:12px 0 0;color:var(--fm-mute);font-size:11px;text-align:center}
 .customer-account-fetcha-id{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:12px 14px;border:1px solid var(--fm-line);border-radius:14px;background:#fff}
 .customer-account-fetcha-id>span{display:grid;min-width:0;gap:2px}.customer-account-fetcha-id small{color:var(--fm-mute);font-size:12px}.customer-account-fetcha-id strong{font-size:15px;letter-spacing:.04em}
 .customer-copy-id{display:inline-flex;align-items:center;gap:5px;color:var(--fm-teal);font-size:12px;font-weight:700}
@@ -861,6 +883,17 @@ textarea.cm-input{min-height:76px}
 .cm-wallet-transaction-amount{display:grid;justify-items:end;gap:3px;flex:none}.cm-wallet-transaction-amount>strong{font-size:14px;white-space:nowrap}
 .cm-wallet-demo-tag{padding:2px 5px;border-radius:5px;background:#fff1c8;color:#795800;font-size:9px;font-weight:900;letter-spacing:.04em}
 .cm-wallet-disclaimer{margin:12px 2px;color:var(--fm-mute);font-size:11px;line-height:1.5}
+.cm-wallet-quick-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.cm-wallet-quick-actions a{display:flex;min-height:46px;align-items:center;justify-content:center;gap:6px;padding:8px 5px;border:1px solid var(--fm-line);border-radius:12px;background:#fff;color:var(--fm-ink);font-size:13px;font-weight:800}
+.cm-wallet-quick-actions a:first-child{border-color:var(--fm-teal);background:var(--fm-teal);color:#fff}
+.cm-wallet-quick-actions a span{font-size:18px;line-height:1}
+.cm-wallet-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 4px}
+.cm-wallet-stats>div{padding:12px 14px;border:1px solid var(--fm-line);border-radius:14px;background:#fff}
+.cm-wallet-stats small{color:var(--fm-mute);font-size:12px;font-weight:600}.cm-wallet-stats strong{display:block;margin-top:2px;font-size:19px;font-weight:800}
+.cm-wallet-stats>div:first-child strong{color:var(--fm-teal-dark)}
+.cm-wallet-filters{display:flex;gap:8px;overflow-x:auto;margin:10px 0 8px;padding:2px 0 5px;scrollbar-width:none}
+.cm-wallet-filters button{flex:none;padding:8px 15px;border-radius:999px;background:var(--fm-soft);font-size:13px;font-weight:700}
+.cm-wallet-filters button[aria-pressed=true]{background:var(--fm-ink);color:#fff}
 @media(min-width:760px){.cm-wallet-main{max-width:850px}.cm-wallet-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.cm-wallet-card:last-child{grid-column:1/-1}.cm-wallet-balance{padding:26px 30px}.cm-wallet-ids{grid-template-columns:1fr 1fr}}
 .cm-payment-list{display:grid;gap:10px;margin-top:14px}
 .cm-payment-card{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px;border:1px solid var(--fm-line);border-radius:16px;background:#fff}

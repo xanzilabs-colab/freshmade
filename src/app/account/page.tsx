@@ -7,15 +7,21 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 import { CustomerHeader } from "@/components/customer/customer-header";
 import { clearClientReadCache } from "@/lib/client-read-cache";
 import { CopyIdButton } from "@/components/customer/copy-id-button";
+import { zar } from "@/lib/money";
 
 type Profile = { full_name: string | null; phone_e164: string | null; phone_verified: boolean; is_guest: boolean; fetcha_id: string };
-type IconName = "profile" | "address" | "favourites" | "notifications" | "payments" | "wallet" | "help" | "data" | "privacy" | "delete";
+type IconName = "profile" | "address" | "favourites" | "notifications" | "payments" | "wallet" | "help" | "data" | "privacy" | "driver";
 
 export default function Account() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [message, setMessage] = useState("");
   const [hasUnreadSupport, setHasUnreadSupport] = useState(false);
   const [hasUnreadMessages, setHasUnreadMessages] = useState(false);
+  const [walletBalanceCents, setWalletBalanceCents] = useState<number | null>(null);
+  const [favoriteCount, setFavoriteCount] = useState<number | null>(null);
+  const [addressCount, setAddressCount] = useState<number | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [summaryError, setSummaryError] = useState("");
 
   useEffect(() => {
     void ensureCustomerSession()
@@ -46,18 +52,50 @@ export default function Account() {
       }).catch(() => undefined);
   }, []);
 
-  async function requestDeletion() {
-    if (!window.confirm("Request deletion of your account data? Some order records may need to be retained for legal reasons.")) return;
-    try {
+  useEffect(() => {
+    let active = true;
+    async function readSummary() {
       await ensureCustomerSession();
-      const response = await fetch("/api/account/delete", { method: "POST" });
-      const result = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(result.error ?? "Could not submit your request.");
-      setMessage("Your data deletion request has been recorded.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not submit your request.");
+      const readWallet = async () => {
+        const response = await fetch("/api/account/wallet", { cache: "no-store" });
+        const body = await response.json() as { wallet?: { balanceCents: number }; error?: string };
+        if (!response.ok || !body.wallet) throw new Error(body.error ?? "Wallet balance is unavailable.");
+        return body.wallet.balanceCents;
+      };
+      const readFavorites = async () => {
+        const response = await fetch("/api/customer/favorites", { cache: "no-store" });
+        const body = await response.json() as { vendorIds?: string[]; error?: string };
+        if (!response.ok) throw new Error(body.error ?? "Could not load saved shops.");
+        return body.vendorIds?.length ?? 0;
+      };
+      const readAddresses = async () => {
+        const response = await fetch("/api/account/addresses", { cache: "no-store" });
+        const body = await response.json() as { addresses?: unknown[]; error?: string };
+        if (!response.ok) throw new Error(body.error ?? "Could not load saved addresses.");
+        return body.addresses?.length ?? 0;
+      };
+
+      const [wallet, favorites, addresses] = await Promise.allSettled([
+        readWallet(),
+        readFavorites(),
+        readAddresses(),
+      ]);
+      if (!active) return;
+      const errors: string[] = [];
+      if (wallet.status === "fulfilled") setWalletBalanceCents(wallet.value);
+      else errors.push("Wallet balance unavailable.");
+      if (favorites.status === "fulfilled") setFavoriteCount(favorites.value);
+      else errors.push("Saved shop count unavailable.");
+      if (addresses.status === "fulfilled") setAddressCount(addresses.value);
+      else errors.push("Saved address count unavailable.");
+      setSummaryError(errors.join(" "));
     }
-  }
+
+    void readSummary()
+      .catch(() => { if (active) setSummaryError("Account summary details could not be loaded."); })
+      .finally(() => { if (active) setSummaryLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   async function signOut() {
     if (!window.confirm("You will lose this order history unless you verified your WhatsApp number. Sign out?")) return;
@@ -79,30 +117,51 @@ export default function Account() {
   return <div className="customer-app cm-account-page">
     <CustomerHeader />
     <main className="cm-page">
-      <div className="cm-page-heading"><h1>Account</h1></div>
+      <div className="cm-page-heading"><p className="cm-eyebrow">YOUR FETCHA ACCOUNT</p><h1>Account</h1></div>
       <section className="cm-account-who">
         <span className="cm-account-avatar" aria-hidden>{name.charAt(0).toUpperCase()}</span>
         <span><strong>{name}</strong><small>{phone}</small></span>
       </section>
       {profile?.fetcha_id && <div className="customer-account-fetcha-id"><span><small>Your Fetcha ID</small><strong>{profile.fetcha_id}</strong></span><CopyIdButton value={profile.fetcha_id} /></div>}
-      {!profile?.full_name && <Link className="cm-button cm-account-save" href="/account/sign-in">Sign in or save my account</Link>}
+      {(!profile || profile.is_guest || !profile.full_name) && <Link className="cm-button cm-account-save" href="/account/sign-in?preserve=guest">Sign in or save your account</Link>}
+
+      <section className="cm-account-wallet" aria-label="Fetcha wallet">
+        <div className="cm-account-wallet-title"><span><AccountIcon name="wallet" />Fetcha wallet</span><small>Available balance</small></div>
+        <strong className="cm-account-wallet-balance">{summaryLoading ? "Loading…" : walletBalanceCents === null ? "Unavailable" : zar(walletBalanceCents)}</strong>
+        <div className="cm-account-wallet-actions">
+          <Link href="/account/wallet#wallet-deposit"><AccountIcon name="wallet" />Add money</Link>
+          <Link href="/account/wallet#history">Activity <ChevronIcon /></Link>
+        </div>
+      </section>
+      <section className="cm-account-shortcuts" aria-label="Saved places">
+        <Link href="/account/favourites"><AccountIcon name="favourites" /><span><strong>Favourites</strong><small>{favoriteCount === null ? "Saved shops" : `${favoriteCount} saved shop${favoriteCount === 1 ? "" : "s"}`}</small></span></Link>
+        <Link href="/account/addresses"><AccountIcon name="address" /><span><strong>Addresses</strong><small>{addressCount === null ? "Saved addresses" : `${addressCount} saved`}</small></span></Link>
+      </section>
+
+      {summaryError && <p className="cm-account-summary-error" role="alert">{summaryError}</p>}
+      <h2 className="cm-account-section-title">Account</h2>
       <section className="cm-account-menu" aria-label="Account settings">
-        <Link className="cm-account-row" href="/account/profile"><AccountIcon name="profile" /><span>Profile</span><ChevronIcon /></Link>
-        <Link className="cm-account-row" href="/account/addresses"><AccountIcon name="address" /><span>Saved addresses</span><ChevronIcon /></Link>
-        <Link className="cm-account-row" href="/account/favourites"><AccountIcon name="favourites" /><span>Favourites</span><ChevronIcon /></Link>
-        <Link className="cm-account-row" href="/account/payments"><AccountIcon name="payments" /><span>Payments</span><ChevronIcon /></Link>
-        <Link className="cm-account-row" href="/account/wallet"><AccountIcon name="wallet" /><span>Fetcha wallet</span><ChevronIcon /></Link>
-        <Link className="cm-account-row" href="/account/notifications"><AccountIcon name="notifications" /><span>Notifications and location</span>{hasUnreadMessages && <i className="cm-account-unread" aria-label="Unread notification" />}<ChevronIcon /></Link>
-        <Link className="cm-account-row" href="/account/help"><AccountIcon name="help" /><span>Help and complaints</span>{hasUnreadSupport && <i className="cm-account-unread" aria-label="Unread support reply" />}<ChevronIcon /></Link>
+        <Link className="cm-account-row" href="/account/profile"><AccountIcon name="profile" /><span>Profile<small>Name, WhatsApp and sign-in methods</small></span><ChevronIcon /></Link>
+        <Link className="cm-account-row" href="/account/payments"><AccountIcon name="payments" /><span>Payments<small>Saved cards and wallet</small></span><ChevronIcon /></Link>
+        <Link className="cm-account-row" href="/account/notifications"><AccountIcon name="notifications" /><span>Notifications and location<small>WhatsApp, push and location</small></span>{hasUnreadMessages && <i className="cm-account-unread" aria-label="Unread notification" />}<ChevronIcon /></Link>
       </section>
-      <section className="cm-account-menu cm-account-privacy-menu">
-        <h2>Privacy and data</h2>
-        <Link className="cm-account-row" href="/account/privacy"><AccountIcon name="data" /><span>Manage my data</span><ChevronIcon /></Link>
-        <Link className="cm-account-row" href="/privacy"><AccountIcon name="privacy" /><span>Read the privacy notice</span><ChevronIcon /></Link>
-        <button className="cm-account-row is-danger" type="button" onClick={() => void requestDeletion()}><AccountIcon name="delete" /><span>Request account deletion</span><ChevronIcon /></button>
+
+      <h2 className="cm-account-section-title">Support and privacy</h2>
+      <section className="cm-account-menu" aria-label="Support and privacy">
+        <Link className="cm-account-row" href="/account/help"><AccountIcon name="help" /><span>Help and complaints<small>Get help or follow a request</small></span>{hasUnreadSupport && <i className="cm-account-unread" aria-label="Unread support reply" />}<ChevronIcon /></Link>
+        <Link className="cm-account-row" href="/account/privacy"><AccountIcon name="data" /><span>Privacy and data<small>Download or manage your information</small></span><ChevronIcon /></Link>
+        <Link className="cm-account-row" href="/privacy"><AccountIcon name="privacy" /><span>Privacy notice<small>How Fetcha uses your information</small></span><ChevronIcon /></Link>
+        <Link className="cm-account-row" href="/#/terms"><AccountIcon name="data" /><span>Terms and policies</span><ChevronIcon /></Link>
       </section>
+
+      <section className="cm-account-portal">
+        <div><strong>Own a shop?</strong><small>Sell on Fetcha in your town</small></div>
+        <Link href="/vendor/login">Vendor portal</Link>
+      </section>
+      <Link className="cm-account-driver-link" href="/driver/apply"><AccountIcon name="driver" /><span><strong>Ride with Fetcha</strong><small>Deliver with us in your town</small></span><ChevronIcon /></Link>
       {message && <p className="cm-account-message" role="status">{message}</p>}
       <button className="cm-button cm-button--secondary cm-account-signout" type="button" onClick={() => void signOut()}><AccountIcon name="profile" /> Sign out</button>
+      <p className="cm-account-version">Fetcha · Lebowakgomo</p>
     </main>
   </div>;
 }
@@ -118,7 +177,7 @@ function AccountIcon({ name }: { name: IconName }) {
     help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.3a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01" /></>,
     data: <><ellipse cx="12" cy="6" rx="8" ry="3" /><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" /></>,
     privacy: <><path d="M12 3 20 6v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z" /><path d="m9 12 2 2 4-4" /></>,
-    delete: <><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /><path d="M10 10v6m4-6v6" /></>,
+    driver: <><circle cx="6" cy="17" r="3" /><circle cx="18" cy="17" r="3" /><path d="M9 17h6l-3-8H9M15 9h3l1 5" /></>,
   };
   return <svg className="cm-account-row-icon" viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>;
 }

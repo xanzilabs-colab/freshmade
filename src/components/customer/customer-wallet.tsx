@@ -32,6 +32,8 @@ type WalletResponse = {
   error?: string;
 };
 
+type TransactionFilter = "all" | "added" | "spent";
+
 const transactionLabels: Record<WalletTransaction["type"], string> = {
   deposit: "Deposit",
   spending: "Order payment",
@@ -45,6 +47,7 @@ export function CustomerWallet() {
   const [wallet, setWallet] = useState<WalletResponse["wallet"]>();
   const [fetchaId, setFetchaId] = useState("");
   const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
+  const [transactionFilter, setTransactionFilter] = useState<TransactionFilter>("all");
   const [savedAccount, setSavedAccount] = useState(false);
   const [paymentEmail, setPaymentEmail] = useState("");
   const [paymentMode, setPaymentMode] = useState("paystack");
@@ -62,6 +65,19 @@ export function CustomerWallet() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const pendingTransferKey = useRef<string | null>(null);
+  const incomingTypes: WalletTransaction["type"][] = ["deposit", "transfer_received", "refund", "credit"];
+  const completedTransactions = transactions.filter((transaction) => transaction.status === "completed");
+  const addedCents = completedTransactions
+    .filter((transaction) => incomingTypes.includes(transaction.type))
+    .reduce((total, transaction) => total + transaction.amount_cents, 0);
+  const spentCents = completedTransactions
+    .filter((transaction) => transaction.type === "spending" || transaction.type === "transfer_sent")
+    .reduce((total, transaction) => total + transaction.amount_cents, 0);
+  const visibleTransactions = transactions.filter((transaction) => {
+    if (transactionFilter === "all") return true;
+    const incoming = incomingTypes.includes(transaction.type);
+    return transactionFilter === "added" ? incoming : !incoming;
+  });
 
   const load = useCallback(async () => {
     const response = await fetch("/api/account/wallet", { cache: "no-store" });
@@ -213,8 +229,18 @@ export function CustomerWallet() {
       {paymentMode === "mock" && <p className="cm-wallet-demo-notice" role="note">Demo wallet mode: deposits and any spending funded by them are simulated and clearly marked. They are not real money.</p>}
       {paymentMode === "paystack_test" && <p className="cm-wallet-demo-notice" role="note">Paystack test mode is active. Test deposits and spending are marked as demo and are not real money.</p>}
 
+      <div className="cm-wallet-quick-actions" role="group" aria-label="Wallet actions">
+        <a href="#wallet-deposit"><span aria-hidden>＋</span>Add money</a>
+        <a href="#wallet-transfer"><span aria-hidden>↑</span>Send</a>
+        <a href="#wallet-pin"><span aria-hidden>⌑</span>PIN</a>
+      </div>
+      <section className="cm-wallet-stats" aria-label="Wallet totals">
+        <div><small>Added</small><strong>{zar(addedCents)}</strong></div>
+        <div><small>Spent</small><strong>{zar(spentCents)}</strong></div>
+      </section>
+
       <div className="cm-wallet-actions">
-        <section className="cm-wallet-card">
+        <section className="cm-wallet-card" id="wallet-deposit">
           <h2>Add money</h2>
           <p>Choose an amount and complete secure checkout. Wallet funds cannot be withdrawn to a bank account.</p>
           <form onSubmit={(event) => void deposit(event)}>
@@ -229,7 +255,7 @@ export function CustomerWallet() {
           </form>
         </section>
 
-        <section className="cm-wallet-card">
+        <section className="cm-wallet-card" id="wallet-pin">
           <div className="cm-wallet-pin-heading">
             <h2>{wallet?.hasPin ? "Change wallet PIN" : "Set wallet PIN"}</h2>
             {wallet && <span className={`cm-wallet-pin-badge ${wallet.hasPin ? "is-set" : ""}`}>{wallet.hasPin ? "PIN set" : "PIN not set"}</span>}
@@ -250,7 +276,7 @@ export function CustomerWallet() {
           </form>
         </section>
 
-        <section className="cm-wallet-card">
+        <section className="cm-wallet-card" id="wallet-transfer">
           <h2>Transfer to a Fetcha wallet</h2>
           <p>Transfers are final. Confirm the recipient’s Wallet ID carefully before sending.</p>
           {!wallet?.hasPin && <p className="cm-wallet-hint">Set your wallet PIN above before you send a transfer.</p>}
@@ -270,12 +296,20 @@ export function CustomerWallet() {
         </section>
       </div>
 
-      <section className="cm-wallet-history">
+      <section className="cm-wallet-history" id="history">
         <h2>Recent transactions</h2>
+        <div className="cm-wallet-filters" role="group" aria-label="Filter transactions">
+          {(["all", "added", "spent"] as const).map((filter) => <button
+            type="button"
+            key={filter}
+            aria-pressed={transactionFilter === filter}
+            onClick={() => setTransactionFilter(filter)}
+          >{filter === "all" ? "All" : filter === "added" ? "Added" : "Spent"}</button>)}
+        </div>
         {loading ? <p className="cm-wallet-hint">Loading transactions…</p>
-          : transactions.length === 0 ? <p className="cm-wallet-hint">Deposits, order payments, transfers, refunds, and wallet credits will appear here.</p>
-            : <div className="cm-wallet-transaction-list">{transactions.map((transaction) => {
-              const incoming = ["deposit", "transfer_received", "refund", "credit"].includes(transaction.type);
+          : visibleTransactions.length === 0 ? <p className="cm-wallet-hint">{transactions.length === 0 ? "Deposits, order payments, transfers, refunds, and wallet credits will appear here." : `No ${transactionFilter === "added" ? "incoming" : "outgoing"} transactions yet.`}</p>
+            : <div className="cm-wallet-transaction-list">{visibleTransactions.map((transaction) => {
+              const incoming = incomingTypes.includes(transaction.type);
               return <article className="cm-wallet-transaction" key={transaction.id}>
                 <span className={`cm-wallet-transaction-icon ${incoming ? "is-incoming" : ""}`} aria-hidden>{incoming ? "+" : "−"}</span>
                 <span className="cm-wallet-transaction-copy"><strong>{transactionLabels[transaction.type]}</strong><small>{transaction.description}{transaction.related_wallet_id ? ` · ${transaction.related_wallet_id}` : ""}</small><small>{new Intl.DateTimeFormat("en-ZA", { dateStyle: "medium", timeStyle: "short" }).format(new Date(transaction.created_at))} · {transaction.status}</small></span>
