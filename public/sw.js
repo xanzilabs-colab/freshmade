@@ -26,5 +26,20 @@ self.addEventListener("push", (event) => {
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  event.waitUntil(clients.openWindow(event.notification.data?.url || "/"));
+  event.waitUntil((async () => {
+    const target = new URL(event.notification.data?.url || "/", self.location.origin);
+    if (target.origin !== self.location.origin) target.href = self.location.origin;
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const windowClient of windows) {
+      if (new URL(windowClient.url).origin !== self.location.origin) continue;
+      try {
+        const navigatedClient = await windowClient.navigate(target.href);
+        await (navigatedClient ?? windowClient).focus();
+        return;
+      } catch (error) {
+        console.warn("Could not navigate the open FreshMade app to the notification target.", error);
+      }
+    }
+    await self.clients.openWindow(target.href);
+  })());
 });

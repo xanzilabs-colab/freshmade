@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { dispatchOutbox, processNewVendorOrder } from "@/lib/notify";
 import { encryptBankAccount } from "@/lib/crypto";
 import { saveReusableCard } from "@/lib/payments/saved-cards";
+import { markParcelOnlinePaymentFailed, markParcelOnlinePaymentPaid } from "@/lib/payments/parcel";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -33,6 +34,10 @@ export async function POST(request: Request) {
     if (merchantSubscriptionError) throw merchantSubscriptionError;
     if (transactionError) throw transactionError;
     if (refundError) throw refundError;
+    const { data: parcel, error: parcelError } = transaction?.payment_type === "parcel"
+      ? await admin.from("parcel_deliveries").select("id,fare_cents,payment_status").eq("id", event.reference).eq("customer_id", transaction.customer_id).maybeSingle()
+      : { data: null, error: null };
+    if (parcelError) throw parcelError;
     const { error: insertError } = await admin.from("payment_events").insert({
       provider: provider.name,
       provider_event_id: event.eventId,
@@ -49,6 +54,7 @@ export async function POST(request: Request) {
     } else if (insertError) throw insertError;
 
     if (!group && !campaign && !adCampaign && !subscription && !merchantSubscription && !transaction && !refund) return new Response("unknown payment reference", { status: 200 });
+    if (transaction?.payment_type === "parcel" && !parcel) return new Response("unknown parcel payment reference", { status: 200 });
     if (refund) {
       const { error: refundUpdateError } = await admin.from("refunds")
         .update({
@@ -59,7 +65,7 @@ export async function POST(request: Request) {
       if (refundUpdateError) throw refundUpdateError;
     }
     const expectedAmount = group?.total_cents ?? campaign?.amount_cents ?? (adCampaign ? Math.round(adCampaign.price * 100) : undefined) ?? subscription?.amount_cents
-      ?? (merchantSubscription ? Math.round(merchantSubscription.amount * 100) : undefined);
+      ?? (merchantSubscription ? Math.round(merchantSubscription.amount * 100) : undefined) ?? parcel?.fare_cents;
     if (!refund && (event.amountCents !== expectedAmount || (event.currency && event.currency !== "ZAR"))) {
       console.error("Paystack payment amount mismatch; manual review required.", {
         eventId: event.eventId, reference: event.reference, expected: expectedAmount,
@@ -110,10 +116,19 @@ export async function POST(request: Request) {
         } else {
           const { error: transactionPaidError } = await admin.from("payment_transactions")
             .update({ status: "paid", provider_reference: event.providerRef ?? event.reference })
-            .eq("id", transaction.id).eq("status", "pending");
+            .eq("id", transaction.id).in("status", ["initialized", "pending"]);
           if (transactionPaidError) throw transactionPaidError;
         }
       }
+    }
+    if (transaction?.payment_type === "parcel" && parcel && event.status === "paid") {
+      await markParcelOnlinePaymentPaid(parcel.id, paymentAccountingProvider(provider.name), event.providerRef ?? event.reference);
+    } else if (transaction?.payment_type === "parcel" && parcel && event.status === "failed") {
+      const { error: transactionFailedError } = await admin.from("payment_transactions")
+        .update({ status: "failed", provider_reference: event.providerRef ?? event.reference })
+        .eq("id", transaction.id).in("status", ["initialized", "pending"]);
+      if (transactionFailedError) throw transactionFailedError;
+      await markParcelOnlinePaymentFailed(parcel.id, paymentAccountingProvider(provider.name), event.providerRef ?? event.reference);
     }
 
     if (group && event.status === "paid") {

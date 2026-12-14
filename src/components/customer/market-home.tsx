@@ -95,31 +95,41 @@ function PopularNearCarousel({
     let frame = 0;
     let settleTimer = 0;
 
-    const leftFor = (index: number) => slots[index].offsetLeft - slots[0].offsetLeft;
+    const position = () => {
+      const railRect = rail.getBoundingClientRect();
+      const firstRect = slots[0].getBoundingClientRect();
+      const railCenter = railRect.left + rail.clientWidth / 2;
+      const firstCenter = firstRect.left + firstRect.width / 2;
+      return (railCenter - firstCenter) / firstRect.width;
+    };
+    const leftFor = (index: number) => {
+      const railRect = rail.getBoundingClientRect();
+      const slotRect = slots[index].getBoundingClientRect();
+      return rail.scrollLeft + slotRect.left - railRect.left - (rail.clientWidth - slotRect.width) / 2;
+    };
     const goTo = (index: number, smooth = true) => {
       rail.scrollTo({ left: leftFor(index), behavior: smooth && !reducedMotion ? "smooth" : "auto" });
     };
     const paint = () => {
-      const width = slots[0]?.offsetWidth;
+      const width = slots[0]?.getBoundingClientRect().width;
       if (!width) return;
-      const position = rail.scrollLeft / width;
+      const activePosition = position();
       slots.forEach((slot, index) => {
-        const offset = index - position;
+        const offset = index - activePosition;
         const focus = Math.max(0, 1 - Math.abs(offset));
         const card = slot.firstElementChild as HTMLElement | null;
         card?.style.setProperty("--focus", focus.toFixed(3));
         card?.style.setProperty("--side", Math.max(-1, Math.min(1, offset)).toFixed(3));
         slot.style.zIndex = String(Math.round(focus * 10));
       });
-      const next = Math.max(0, Math.min(slots.length - 1, Math.round(position)));
+      const next = Math.max(0, Math.min(slots.length - 1, Math.round(activePosition)));
       activeIndexRef.current = next;
       setActiveIndex(next);
     };
     const recentre = () => {
       if (draggingRef.current) return;
-      const width = slots[0]?.offsetWidth;
-      if (!width) return;
-      const current = Math.max(0, Math.min(slots.length - 1, Math.round(rail.scrollLeft / width)));
+      if (!slots[0]?.offsetWidth) return;
+      const current = Math.max(0, Math.min(slots.length - 1, Math.round(position())));
       const home = midpoint + (current % items.length);
       if (home !== current) {
         goTo(home, false);
@@ -128,7 +138,12 @@ function PopularNearCarousel({
     };
     const queueRecentre = () => {
       window.clearTimeout(settleTimer);
-      settleTimer = window.setTimeout(recentre, 160);
+      settleTimer = window.setTimeout(recentre, 260);
+    };
+    const supportsScrollEnd = "onscrollend" in rail;
+    const onScrollEnd = () => {
+      window.clearTimeout(settleTimer);
+      recentre();
     };
     const onScroll = () => {
       if (!frame) {
@@ -137,11 +152,11 @@ function PopularNearCarousel({
           paint();
         });
       }
-      queueRecentre();
+      if (!supportsScrollEnd) queueRecentre();
     };
     const onPointerUp = () => {
       draggingRef.current = false;
-      queueRecentre();
+      if (!supportsScrollEnd) queueRecentre();
     };
     const onPointerDown = () => {
       draggingRef.current = true;
@@ -153,6 +168,7 @@ function PopularNearCarousel({
 
     goToRef.current = goTo;
     rail.addEventListener("scroll", onScroll, { passive: true });
+    if (supportsScrollEnd) rail.addEventListener("scrollend", onScrollEnd);
     rail.addEventListener("pointerdown", onPointerDown, { passive: true });
     window.addEventListener("pointerup", onPointerUp, { passive: true });
     window.addEventListener("pointercancel", onPointerUp, { passive: true });
@@ -165,6 +181,7 @@ function PopularNearCarousel({
 
     return () => {
       rail.removeEventListener("scroll", onScroll);
+      if (supportsScrollEnd) rail.removeEventListener("scrollend", onScrollEnd);
       rail.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);

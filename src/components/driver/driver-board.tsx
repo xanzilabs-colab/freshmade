@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDriverPortal } from "./driver-shell";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
@@ -17,6 +18,9 @@ type Order = {
   parcelId?: string;
   payer?: "sender" | "recipient";
   cashCollectedAt?: string | null;
+  paymentCollectedAt?: string | null;
+  paymentReceivedMethod?: "cash" | "card" | null;
+  imageUrls?: string[];
   is_livestock_order?: boolean;
   total_cents: number;
   amount_received?: number;
@@ -38,13 +42,18 @@ type BoardResponse = { board?: Order[]; active?: Order[]; isDemo?: boolean; erro
 
 const money = (cents: number) => new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(cents / 100);
 const paymentDue = (order: Order) => Math.max(0, order.total_cents - (order.amount_received ?? 0));
-const mapsUrl = (stop: Stop) => stop.address
-  ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stop.address)}`
-  : stop.lat !== null && stop.lat !== undefined && stop.lng !== null && stop.lng !== undefined
-    ? googleMapsNavigationUrl(stop.lat, stop.lng)
+const mapsUrl = (stop: Stop) => stop.lat !== null && stop.lat !== undefined && stop.lng !== null && stop.lng !== undefined
+  ? googleMapsNavigationUrl(stop.lat, stop.lng)
+  : stop.address
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stop.address)}`
     : "#";
 const deliveryEarning = (order: Order) => {
-  if (order.isParcel) return `Cash fare due from ${order.payer ?? "customer"} · ${money(order.total_cents)}`;
+  if (order.isParcel) {
+    const payment = order.payment_status === "paid"
+      ? order.paymentReceivedMethod ? `${order.paymentReceivedMethod === "cash" ? "Cash" : "Card"} fare collected` : "Online fare paid"
+      : `Fare due from ${order.payer ?? "customer"}`;
+    return `${payment} · ${money(order.total_cents)}`;
+  }
   const cents = typeof order.driver_payout === "number" && Number.isFinite(order.driver_payout)
     ? Math.round(order.driver_payout * 100)
     : order.delivery_fee_cents;
@@ -344,7 +353,9 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
   return <article className="driver-card driver-job driver-job-active">
     <div className="driver-job-head"><div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>{order.isParcel ? "Parcel delivery" : `Order #${order.number}`}</small></div><span className="driver-chip driver-chip-green">{order.driver_arrived_at && order.status === "out_for_delivery" ? "Driver outside" : order.status.replaceAll("_", " ")}</span></div>
     <div className="driver-facts"><span className="driver-chip">{deliveryEarning(order)}</span></div>
-    {order.isParcel && <div className="driver-notice">{order.cashCollectedAt ? "Cash fare collected." : `Collect the fare in cash from the ${order.payer}.`}</div>}
+    {order.isParcel && <div className="driver-notice">{order.payment_status === "paid"
+      ? order.paymentReceivedMethod ? `${order.paymentReceivedMethod === "cash" ? "Cash" : "Card"} fare collected.` : "Online payment received."
+      : `Collect the ${order.payment_option === "card_delivery" ? "card" : "cash"} fare from the ${order.payer}.`}</div>}
     {order.driver_arrived_at && order.status === "out_for_delivery" && <div className="driver-notice">You marked yourself outside. The customer and sender have been notified.</div>}
     {["cash_delivery", "card_delivery"].includes(order.payment_option) && <div className="driver-notice">
       <strong>Payment at delivery:</strong> {order.payment_status === "paid" ? "Confirmed paid" : `${money(paymentDue(order))} still to collect`}
@@ -366,6 +377,9 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
         return <div key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}{options && <small>{options}</small>}</div>;
       })}
     </div>
+    {order.isParcel && order.imageUrls?.length ? <div className="driver-parcel-photos" aria-label="Parcel photos">
+      {order.imageUrls.map((url, index) => <Image key={url} src={url} alt={`Parcel photo ${index + 1}`} width={180} height={135} unoptimized />)}
+    </div> : null}
     {order.pickup && <section className="driver-destination driver-card">
       <div><span className="driver-chip driver-chip-green">Pickup</span><h3>{order.pickup.landmark_note ?? order.vendors?.business_name}</h3></div>
       <div className="driver-actions"><a className="driver-circle-link" href={mapsUrl(order.pickup)} aria-label="Navigate to pickup"><NavIcon /></a>
@@ -391,18 +405,18 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
         </button>
         : null)}
     {order.status === "preparing" && <p className="driver-sub driver-preparing">The vendor is preparing the order. The pickup code appears when it is ready.</p>}
-    {order.isParcel && order.status === "ready" && order.payer === "sender" && !order.cashCollectedAt && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("collect_cash")}>{busy ? "Recording…" : "Confirm cash fare collected"}</button>}
-    {order.status === "ready" && (!order.isParcel || order.payer !== "sender" || Boolean(order.cashCollectedAt)) && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => order.isParcel ? setKeypadOpen(true) : void act("picked_up")}>{busy ? "Updating…" : order.isParcel ? "Confirm pickup with PIN" : "Picked up"}</button>}
+    {order.isParcel && order.status === "ready" && order.payer === "sender" && order.payment_status !== "paid" && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act(order.payment_option === "card_delivery" ? "collect_card" : "collect_cash")}>{busy ? "Recording…" : order.payment_option === "card_delivery" ? "Confirm card payment collected" : "Confirm cash fare collected"}</button>}
+    {order.status === "ready" && (!order.isParcel || order.payer !== "sender" || order.payment_status === "paid") && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => order.isParcel ? setKeypadOpen(true) : void act("picked_up")}>{busy ? "Updating…" : order.isParcel ? "Confirm pickup with PIN" : "Picked up"}</button>}
     {order.status === "picked_up" && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("on_the_way")}>{busy ? "Updating…" : "On my way"}</button>}
     {order.status === "out_for_delivery" && !order.driver_arrived_at && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("driver_outside")}>{busy ? "Updating…" : "I'm outside"}</button>}
-    {order.isParcel && order.status === "out_for_delivery" && order.payer === "recipient" && !order.cashCollectedAt && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("collect_cash")}>{busy ? "Recording…" : "Confirm cash fare collected"}</button>}
+    {order.isParcel && order.status === "out_for_delivery" && order.payer === "recipient" && order.payment_status !== "paid" && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act(order.payment_option === "card_delivery" ? "collect_card" : "collect_cash")}>{busy ? "Recording…" : order.payment_option === "card_delivery" ? "Confirm card payment collected" : "Confirm cash fare collected"}</button>}
     {order.status === "out_for_delivery" && ["cash_delivery", "card_delivery"].includes(order.payment_option) && order.payment_status !== "paid" && <div className="driver-actions">
       {order.payment_option === "cash_delivery"
         ? <button type="button" className="driver-button driver-button-green" aria-busy={busy} disabled={busy} onClick={() => void collectCashPayment()}>{busy ? "Recording…" : "Payment collected"}</button>
         : <button type="button" className="driver-button driver-button-green" disabled={busy} onClick={() => void confirmPayment("paid")}>Confirm payment</button>}
       <button type="button" className="driver-button" disabled={busy} onClick={() => void confirmPayment("not_collected")}>Payment not collected</button>
     </div>}
-    {order.status === "out_for_delivery" && (order.payment_status === "paid" || !["cash_delivery", "card_delivery"].includes(order.payment_option)) && (!order.isParcel || Boolean(order.cashCollectedAt)) && <button type="button" className="driver-button driver-action-button" onClick={() => setKeypadOpen(true)}>Mark delivered</button>}
+    {order.status === "out_for_delivery" && (order.payment_status === "paid" || !["cash_delivery", "card_delivery"].includes(order.payment_option)) && (!order.isParcel || order.payment_status === "paid") && <button type="button" className="driver-button driver-action-button" onClick={() => setKeypadOpen(true)}>Mark delivered</button>}
     <Link className="driver-order-help" href={order.isParcel ? `/driver/help/new?parcelId=${order.parcelId}` : `/driver/help/new?orderId=${order.id}`}>Report a problem</Link>
     {error && <p role="alert" className="driver-notice driver-notice-error">{error}</p>}
     {keypadOpen && <div className="driver-overlay" role="dialog" aria-modal="true" aria-labelledby={`delivery-code-title-${order.id}`}>

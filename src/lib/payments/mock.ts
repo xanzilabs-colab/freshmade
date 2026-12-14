@@ -16,6 +16,9 @@ export const mockProvider: PaymentProvider = {
   async createCheckout(input) {
     if (process.env.NODE_ENV === "production") throw new Error("Mock payments are disabled in production.");
     const base = new URL(input.returnUrl).origin;
+    if (input.metadata?.transaction_type === "parcel") {
+      return { redirectUrl: `${base}/dev/pay/parcel/${input.reference}`, providerRef: `mock-${input.reference}` };
+    }
     if (input.metadata?.kind === "ad_campaign") {
       return { redirectUrl: `${base}/dev/pay/ad/${input.reference}`, providerRef: `mock-${input.reference}` };
     }

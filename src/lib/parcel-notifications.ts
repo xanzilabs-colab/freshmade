@@ -2,6 +2,7 @@ export type ParcelNotificationEvent =
   | "requested"
   | "assigned"
   | "cash_collected"
+  | "card_collected"
   | "picked_up"
   | "out_for_delivery"
   | "driver_outside"
@@ -13,6 +14,7 @@ const eventLabels: Record<ParcelNotificationEvent, string> = {
   requested: "finding a driver",
   assigned: "driver assigned",
   cash_collected: "cash fare paid",
+  card_collected: "card fare paid",
   picked_up: "picked up",
   out_for_delivery: "on the way",
   driver_outside: "driver outside",
@@ -56,14 +58,18 @@ export function parcelNotificationContent({
 
   if (event === "requested") {
     detail = party === "sender"
-      ? `Keep the pickup PIN ${pickupPin ?? "shown in your tracking page"} for handover. Delivery PIN: ${dropoffPin ?? "shown in your tracking page"}; share it with the recipient.`
-      : `Your delivery PIN is ${dropoffPin ?? "available from the sender"}. Share it with the driver only after the parcel arrives.`;
+      ? `Keep the pickup PIN ${pickupPin ?? "shown in your tracking page"} for handover. The delivery PIN will be sent after the driver picks up the parcel.`
+      : "The sender will share your delivery PIN after the driver picks up the parcel.";
   } else if (event === "assigned") {
     detail = "A driver has accepted this delivery.";
   } else if (event === "cash_collected") {
     detail = `The driver recorded the cash fare from the ${payer ?? "customer"}.`;
+  } else if (event === "card_collected") {
+    detail = `The driver recorded the card fare from the ${payer ?? "customer"}.`;
   } else if (event === "picked_up") {
-    detail = "The driver picked up the parcel.";
+    detail = party === "recipient"
+      ? `The driver picked up your parcel. Your delivery PIN is ${dropoffPin ?? "available in the tracking page"}; share it only when the parcel is in front of you.`
+      : `The driver picked up the parcel. Delivery PIN: ${dropoffPin ?? "available in the tracking page"}. Share it with the recipient.`;
   } else if (event === "out_for_delivery") {
     detail = party === "recipient"
       ? `The driver is on the way. Your delivery PIN is ${dropoffPin ?? "in the earlier message"}; share it only when the parcel is in front of you.`

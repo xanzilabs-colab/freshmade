@@ -7,7 +7,7 @@ import { oneRelation } from "./supabase/relations";
 import { getVapidConfig } from "./vapid";
 import { getZernioWhatsAppAccountId, zernioRequest } from "./wa/zernio-client";
 import { parcelNotificationContent, type ParcelNotificationEvent } from "./parcel-notifications";
-import { decryptParcelDropoffPin } from "./crypto";
+import { decryptParcelDropoffPin, decryptParcelPickupPin } from "./crypto";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -148,15 +148,18 @@ export async function notifyParcelEvent(
   pins: { pickupPin?: string; dropoffPin?: string } = {},
 ) {
   const { data: parcel, error } = await supabaseAdmin().from("parcel_deliveries")
-    .select("id,customer_id,status,payer,sender_name,sender_phone_e164,recipient_name,recipient_phone_e164,whatsapp_updates_enabled,tracking_token,dropoff_pin_encrypted")
+    .select("id,customer_id,status,payer,sender_name,sender_phone_e164,recipient_name,recipient_phone_e164,whatsapp_updates_enabled,tracking_token,pickup_pin_encrypted,dropoff_pin_encrypted")
     .eq("id", parcelId).single();
   if (error || !parcel) throw error ?? new Error("Parcel notification target was not found.");
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL;
   if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required to send parcel tracking links.");
   const trackingUrl = new URL(`/parcels/track/${parcel.tracking_token}`, appUrl).toString();
-  const eventPins = { ...pins };
-  if (!eventPins.dropoffPin && ["out_for_delivery", "driver_outside"].includes(event) && parcel.dropoff_pin_encrypted) {
+  const eventPins = { ...pins, dropoffPin: event === "requested" ? undefined : pins.dropoffPin };
+  if (!eventPins.pickupPin && event === "requested" && parcel.pickup_pin_encrypted) {
+    eventPins.pickupPin = decryptParcelPickupPin(parcel.pickup_pin_encrypted);
+  }
+  if (!eventPins.dropoffPin && ["picked_up", "out_for_delivery", "driver_outside"].includes(event) && parcel.dropoff_pin_encrypted) {
     eventPins.dropoffPin = decryptParcelDropoffPin(parcel.dropoff_pin_encrypted);
   }
   const recipients = [
@@ -191,13 +194,21 @@ export async function notifyParcelEvent(
     }
   }
 
-  const pushTitle = event === "driver_outside"
-    ? "The parcel driver is outside"
-    : event === "delivered"
-      ? "Parcel delivered"
-      : event === "out_for_delivery"
-        ? "Parcel on the way"
-        : "Parcel update";
+  const pushTitle = event === "requested"
+    ? "Parcel requested"
+    : event === "assigned"
+      ? "Parcel driver found"
+      : event === "cash_collected" || event === "card_collected"
+        ? "Parcel fare collected"
+        : event === "picked_up"
+          ? "Parcel picked up"
+          : event === "driver_outside"
+            ? "The parcel driver is outside"
+            : event === "delivered"
+              ? "Parcel delivered"
+              : event === "out_for_delivery"
+                ? "Parcel on the way"
+                : "Parcel update";
   await enqueuePush(parcel.customer_id, event, {
     parcelId,
     title: pushTitle,

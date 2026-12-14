@@ -5,6 +5,7 @@ import { getPayments, paymentAccountingProvider } from "@/lib/payments";
 import { dispatchOutbox, processNewVendorOrder } from "@/lib/notify";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { saveReusableCard } from "@/lib/payments/saved-cards";
+import { markParcelOnlinePaymentFailed, markParcelOnlinePaymentPaid } from "@/lib/payments/parcel";
 
 const Reference = z.string().uuid();
 
@@ -13,6 +14,10 @@ export const maxDuration = 60;
 
 function ordersRedirect(request: Request, query: string) {
   return Response.redirect(new URL(`/orders?${query}`, request.url));
+}
+
+function parcelRedirect(request: Request, parcelId: string, payment: "paid" | "failed" | "pending") {
+  return Response.redirect(new URL(`/parcels/${parcelId}?payment=${payment}`, request.url));
 }
 
 export async function GET(request: Request) {
@@ -86,6 +91,47 @@ export async function GET(request: Request) {
         .eq("id", transaction.id);
       if (transactionError) throw transactionError;
       return Response.redirect(new URL("/account/payments?payment=card-added", request.url));
+    }
+    if (transaction?.payment_type === "parcel") {
+      const { data: parcel, error: parcelError } = await admin.from("parcel_deliveries")
+        .select("id,fare_cents,payment_status,provider_reference").eq("id", reference).eq("customer_id", user.id).maybeSingle();
+      if (parcelError) throw parcelError;
+      if (!parcel) throw new HttpError(404, "This parcel payment could not be found.");
+      if (parcel.payment_status === "paid") {
+        await markParcelOnlinePaymentPaid(parcel.id, paymentAccountingProvider(getPayments().name), parcel.provider_reference ?? reference);
+        return parcelRedirect(request, parcel.id, "paid");
+      }
+      if (transaction.status === "failed" || parcel.payment_status === "failed") return parcelRedirect(request, parcel.id, "failed");
+      const provider = getPayments();
+      if (!provider.verifyTransaction) throw new HttpError(503, "This payment provider cannot verify parcel returns.");
+      const event = await provider.verifyTransaction(reference);
+      if (event.reference !== reference || event.amountCents !== parcel.fare_cents || (event.currency && event.currency !== "ZAR")) {
+        console.error("Parcel payment return verification mismatch.", { reference, expected: parcel.fare_cents, event });
+        throw new HttpError(409, "We could not verify this parcel payment. Its status will update when the provider confirms it.");
+      }
+      if (event.status === "paid") {
+        if (transaction.save_card) {
+          await saveReusableCard({
+            customerId: transaction.customer_id,
+            transactionId: transaction.id,
+            nickname: transaction.card_nickname ?? undefined,
+            event,
+            providerMode: process.env.PAYSTACK_MODE === "live" ? "live" : "test",
+          });
+        }
+        const { error: transactionPaidError } = await admin.from("payment_transactions")
+          .update({ status: "paid", provider_reference: event.providerRef ?? reference })
+          .eq("id", transaction.id).eq("status", "pending");
+        if (transactionPaidError) throw transactionPaidError;
+        await markParcelOnlinePaymentPaid(parcel.id, paymentAccountingProvider(provider.name), event.providerRef ?? reference);
+        return parcelRedirect(request, parcel.id, "paid");
+      }
+      const { error: transactionFailedError } = await admin.from("payment_transactions")
+        .update({ status: "failed", provider_reference: event.providerRef ?? reference })
+        .eq("id", transaction.id).eq("status", "pending");
+      if (transactionFailedError) throw transactionFailedError;
+      await markParcelOnlinePaymentFailed(parcel.id, paymentAccountingProvider(provider.name), event.providerRef ?? reference);
+      return parcelRedirect(request, parcel.id, "failed");
     }
     if (!group) throw new HttpError(404, "This checkout could not be found.");
     if (group.payment_status === "paid") return ordersRedirect(request, `paid=${group.id}`);

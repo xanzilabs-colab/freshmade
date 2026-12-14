@@ -7,7 +7,7 @@ const shared = {
 };
 
 describe("parcelNotificationContent", () => {
-  it("sends both handover codes to the sender but never the pickup code to the recipient", () => {
+  it("sends the pickup PIN only to the sender when the parcel is requested", () => {
     const sender = parcelNotificationContent({
       ...shared,
       event: "requested",
@@ -26,6 +26,28 @@ describe("parcelNotificationContent", () => {
     });
 
     expect(sender.vars[3]).toContain("123456");
+    expect(sender.vars[3]).not.toContain("654321");
+    expect(recipient.vars[3]).not.toContain("123456");
+    expect(recipient.vars[3]).not.toContain("654321");
+    expect(recipient.vars[3]).toContain("after the driver picks up");
+  });
+
+  it("sends the delivery PIN to sender and recipient after pickup is confirmed", () => {
+    const sender = parcelNotificationContent({
+      ...shared,
+      event: "picked_up",
+      party: "sender",
+      name: "Sam",
+      dropoffPin: "654321",
+    });
+    const recipient = parcelNotificationContent({
+      ...shared,
+      event: "picked_up",
+      party: "recipient",
+      name: "Alex",
+      dropoffPin: "654321",
+    });
+
     expect(sender.vars[3]).toContain("654321");
     expect(recipient.vars[3]).toContain("654321");
     expect(recipient.vars[3]).not.toContain("123456");

@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { notifyParcelEvent } from "@/lib/notify";
 
 const Input = z.object({
-  action: z.enum(["collect_cash", "picked_up", "on_the_way", "driver_outside", "delivered"]),
+  action: z.enum(["collect_cash", "collect_card", "picked_up", "on_the_way", "driver_outside", "delivered"]),
   pin: z.string().regex(/^\d{6}$/).optional(),
 });
 
@@ -40,9 +40,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (error?.message.includes("parcel_payment_required")) throw new HttpError(409, "Confirm that the cash fare has been collected before continuing.");
     if (error?.message.includes("parcel_action_invalid")) throw new HttpError(400, "That parcel update is not supported.");
     if (error) throw error;
-    if (input.action === "collect_cash") {
-      await notifyParcelEvent(parcelId, "cash_collected");
-      return Response.json({ parcel: { id: data.id, status: data.status, cash_collected_at: data.cash_collected_at } });
+    if (input.action === "collect_cash" || input.action === "collect_card") {
+      await notifyParcelEvent(parcelId, input.action === "collect_cash" ? "cash_collected" : "card_collected");
+      return Response.json({
+        parcel: {
+          id: data.id,
+          status: data.status,
+          payment_status: data.payment_status,
+          payment_collected_at: data.payment_collected_at,
+          payment_received_method: data.payment_received_method,
+          cash_collected_at: data.cash_collected_at,
+        },
+      });
     }
     const expectedStatus = { picked_up: "picked_up", on_the_way: "out_for_delivery", delivered: "delivered" }[input.action];
     if (data.status !== expectedStatus) throw new HttpError(400, "That handover code is incorrect. Check with the sender or recipient and try again.");
