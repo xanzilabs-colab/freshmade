@@ -71,15 +71,6 @@ function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) 
   </button>;
 };
 
-function HomeServiceIcon({ id }: { id: (typeof MARKETPLACE_SERVICES)[number]["id"] }) {
-  if (id === "food") return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1.5-3.5 4.5-3.5 8H17" /></svg>;
-  if (id === "liquor") return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4v4l2 3v12a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9l2-3zM8 13h8" /></svg>;
-  if (id === "hubbly") return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 21v-6M9 15h6l1-5H8zM10 6c0-1.5 2-1.5 2-3M14 6c0-1.5 2-1.5 2-3" /></svg>;
-  if (id === "spaza") return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 9 1.5-5h13L20 9v11H4zM4 9a3 3 0 0 0 5 0 3 3 0 0 0 6 0 3 3 0 0 0 5 0M10 20v-5h4v5" /></svg>;
-  if (id === "chicks") return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14c0-4 3-6 6-6 1 0 2-1.5 3.5-1.5S17 8 17 9.5c2 .5 3 2 3 3.5 0 3-3 6-7 6s-8-1.5-8-5zM17 9.5l2-1M10 19v2M14 19v2" /></svg>;
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10M7.5 5l9 4" /></svg>;
-}
-
 function PopularNearCarousel({
   items,
   onSeeAll,
@@ -372,6 +363,8 @@ export function MarketHome() {
   const [popularItemsAvailable, setPopularItemsAvailable] = useState(cachedMarket?.popularItemsAvailable ?? false);
   const [searchSheet, setSearchSheet] = useState<"closed" | "open" | "closing">("closed");
   const [headerScrolled, setHeaderScrolled] = useState(false);
+  const [homeStickyVisible, setHomeStickyVisible] = useState(false);
+  const serviceTilesRef = useRef<HTMLElement | null>(null);
   const closeTimer = useRef<number | null>(null);
   const refreshMarket = useCallback(() => setReloadCount((count) => count + 1), []);
   useRealtimeRefresh({
@@ -443,11 +436,16 @@ export function MarketHome() {
   useEffect(() => {
     const updateHeaderState = () => {
       setHeaderScrolled(window.scrollY > 10);
+      const serviceTiles = serviceTilesRef.current;
+      const headerBottom = document.querySelector(".cm-topbar")?.getBoundingClientRect().bottom ?? 60;
+      setHomeStickyVisible(Boolean(serviceTiles && serviceTiles.getBoundingClientRect().bottom <= headerBottom + 4));
     };
     window.addEventListener("scroll", updateHeaderState, { passive: true });
+    window.addEventListener("resize", updateHeaderState);
     updateHeaderState();
     return () => {
       window.removeEventListener("scroll", updateHeaderState);
+      window.removeEventListener("resize", updateHeaderState);
     };
   }, []);
 
@@ -578,28 +576,13 @@ export function MarketHome() {
 
   return <div className="customer-app cm-home">
     <CustomerHeader locationLabel={area} onOpenSearch={openSearch} scrolled={headerScrolled} />
-    <div className={`cm-home-sticky${headerScrolled ? " is-stuck" : ""}`}>
-      <button className="cm-home-sticky-search" type="button" onClick={openSearch}>
+    <main className="cm-page cm-home-page">
+      <button className="cm-multi-search" type="button" onClick={openSearch}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
         <span>Search food, drinks, groceries…</span>
       </button>
-      <nav className="cm-home-service-nav" aria-label="Marketplace categories">
-        <Link href="/order" className="is-active" aria-current="page">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8" /><path d="M5 10v10h14V10" /></svg>
-          <span>Home</span>
-        </Link>
-        {MARKETPLACE_SERVICES.map((service) => <Link
-          href={service.id === "parcel" ? "/parcels" : `/browse?category=${service.categorySlug}`}
-          key={service.id}
-        >
-          <HomeServiceIcon id={service.id} />
-          <span>{service.label}</span>
-        </Link>)}
-      </nav>
-    </div>
-    <main className="cm-page cm-home-page">
       <h1 className="cm-greeting">{greeting}</h1>
-      <section className="cm-service-tiles" aria-label="Explore marketplace services">
+      <section ref={serviceTilesRef} className="cm-service-tiles" aria-label="Explore marketplace services">
         {MARKETPLACE_SERVICES.map((service) => <Link
           href={service.id === "parcel" ? "/parcels" : `/browse?category=${service.categorySlug}`}
           key={service.id}
@@ -610,6 +593,24 @@ export function MarketHome() {
           <MarketCategoryIllustration name={service.image} className="cm-service-art" />
         </Link>)}
       </section>
+      <div className={`cm-home-category-sticky${homeStickyVisible ? " is-visible" : ""}`}>
+        <div className="cm-home-category-sticky-inner">
+          <nav className="cm-home-category-sticky-rail" aria-label="Marketplace categories">
+            <button className="cm-home-category-search" type="button" aria-label="Search" onClick={openSearch}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
+            </button>
+            {MARKETPLACE_SERVICES.map((service) => <Link
+              href={service.id === "parcel" ? "/parcels" : `/browse?category=${service.categorySlug}`}
+              key={service.id}
+              className={`cm-home-category-pill cm-home-category-pill--${service.id}`}
+              style={{ backgroundImage: `linear-gradient(120deg, ${service.colors[0]}, ${service.colors[1]})` }}
+            >
+              <MarketCategoryIllustration name={service.image} className={`cm-home-category-pill-image${service.id === "food" ? " is-round" : ""}`} />
+              <span>{service.label}</span>
+            </Link>)}
+          </nav>
+        </div>
+      </div>
       <section className="cm-quick-picks" aria-label="Quick picks">
         <div className="cm-section-heading"><h2>Quick picks</h2></div>
         <div className="cm-quick-picks-rail">
