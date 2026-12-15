@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { normalizeCatalogueImport } from "@/lib/shop-catalogue-import";
+import { getCatalogueProductIdsForBrandRemoval, getUniqueCatalogueBrands } from "@/lib/shop-catalogue-filter";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const Department = z.object({
@@ -35,17 +36,50 @@ const Product = z.object({
   isActive: z.boolean().default(true),
 });
 
+const BulkRemoveByBrand = z.object({
+  action: z.literal("bulkRemoveByBrand"),
+  categoryId: z.string().uuid(),
+  brands: z.array(z.string().trim().min(1).max(100)).min(1).max(10_000),
+  mode: z.enum(["selected", "unselected"]),
+});
+
 const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("department"), department: Department }),
   z.object({ action: z.literal("category"), category: Category }),
   z.object({ action: z.literal("product"), product: Product }),
   z.object({ action: z.literal("import"), data: z.unknown() }),
+  BulkRemoveByBrand,
 ]);
 
-export async function GET() {
+async function getActiveProductsInCategory(admin: ReturnType<typeof supabaseAdmin>, categoryId: string) {
+  const pageSize = 1_000;
+  const products: { id: string; brand: string | null }[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await admin.from("shop_catalogue_products")
+      .select("id,brand")
+      .eq("category_id", categoryId)
+      .eq("is_active", true)
+      .order("id")
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    products.push(...(data ?? []));
+    if (!data || data.length < pageSize) break;
+  }
+  return products;
+}
+
+export async function GET(request: Request) {
   try {
     await requireRole("admin");
     const admin = supabaseAdmin();
+    const categoryId = new URL(request.url).searchParams.get("categoryId");
+    if (categoryId !== null) {
+      if (!z.string().uuid().safeParse(categoryId).success) throw new HttpError(400, "A valid category is required.");
+      const products = await getActiveProductsInCategory(admin, categoryId);
+      return Response.json({ brands: getUniqueCatalogueBrands(products) }, {
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    }
     const [{ data: departments, error: departmentError }, { data: categories, error: categoryError },
       { data: products, error: productError }] = await Promise.all([
       admin.from("shop_catalogue_departments").select("id,name,sort_order,is_active").order("sort_order").order("name"),
@@ -173,6 +207,19 @@ export async function POST(request: Request) {
       if (error?.code === "23505") throw new HttpError(409, "That barcode or external ID is already assigned.");
       if (error) throw error;
       return Response.json({ saved: true });
+    }
+    if (input.action === "bulkRemoveByBrand") {
+      const products = await getActiveProductsInCategory(admin, input.categoryId);
+      const productIds = getCatalogueProductIdsForBrandRemoval(products, input.brands, input.mode);
+      for (let offset = 0; offset < productIds.length; offset += 500) {
+        const { error } = await admin.from("shop_catalogue_products")
+          .update({ is_active: false })
+          .eq("category_id", input.categoryId)
+          .eq("is_active", true)
+          .in("id", productIds.slice(offset, offset + 500));
+        if (error) throw error;
+      }
+      return Response.json({ removed: productIds.length });
     }
     const rows = normalizeCatalogueImport(input.data);
     for (const row of rows) await upsertImportedProduct(admin, row);

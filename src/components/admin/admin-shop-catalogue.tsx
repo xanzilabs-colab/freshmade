@@ -33,6 +33,9 @@ export function AdminShopCatalogue() {
   const [filter, setFilter] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [categoryBrands, setCategoryBrands] = useState<string[]>([]);
+  const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
+  const [loadingBrands, setLoadingBrands] = useState(false);
   const [fillingFields, setFillingFields] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -48,6 +51,33 @@ export function AdminShopCatalogue() {
   useEffect(() => {
     void load().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load the shop catalogue."));
   }, []);
+
+  useEffect(() => {
+    setSelectedBrands([]);
+    if (!categoryFilter) {
+      setCategoryBrands([]);
+      setLoadingBrands(false);
+      return;
+    }
+    setError("");
+    setCategoryBrands([]);
+    let cancelled = false;
+    setLoadingBrands(true);
+    async function loadBrands() {
+      try {
+        const response = await fetch(`/api/admin/shop-catalogue?categoryId=${encodeURIComponent(categoryFilter)}`, { cache: "no-store" });
+        const result = await response.json() as { brands?: string[]; error?: string };
+        if (!response.ok) throw new Error(result.error ?? "Could not load brands for this category.");
+        if (!cancelled) setCategoryBrands(result.brands ?? []);
+      } catch (reason) {
+        if (!cancelled) setError(reason instanceof Error ? reason.message : "Could not load brands for this category.");
+      } finally {
+        if (!cancelled) setLoadingBrands(false);
+      }
+    }
+    void loadBrands();
+    return () => { cancelled = true; };
+  }, [categoryFilter]);
 
   async function save(action: "department" | "category" | "product", body: unknown) {
     setBusy(true);
@@ -84,6 +114,31 @@ export function AdminShopCatalogue() {
       setMessage(`${result.imported ?? 0} unique products imported or updated.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not import this catalogue.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeByBrandSelection(mode: "selected" | "unselected") {
+    if (!categoryFilter || selectedBrands.length === 0 || busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/shop-catalogue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "bulkRemoveByBrand", categoryId: categoryFilter, brands: selectedBrands, mode }),
+      });
+      const result = await response.json() as { removed?: number; error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not remove catalogue products by brand.");
+      await load();
+      const selected = new Set(selectedBrands);
+      setCategoryBrands((brands) => brands.filter((brand) => mode === "selected" ? !selected.has(brand) : selected.has(brand)));
+      setSelectedBrands([]);
+      setMessage(`${result.removed ?? 0} product${result.removed === 1 ? "" : "s"} removed from the active catalogue.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not remove catalogue products by brand.");
     } finally {
       setBusy(false);
     }
@@ -383,6 +438,33 @@ export function AdminShopCatalogue() {
         setDepartmentFilter("");
         setCategoryFilter("");
       }}>Clear filters</button>}
+      {categoryFilter && <div className="flex flex-wrap items-center gap-2">
+        <details className="relative">
+          <summary className="btn btn-secondary w-fit cursor-pointer list-none">
+            Brands{selectedBrands.length > 0 ? ` (${selectedBrands.length} selected)` : ""}
+          </summary>
+          <div className="absolute left-0 z-10 mt-2 grid max-h-64 w-72 gap-1 overflow-y-auto rounded-xl border border-[var(--line)] bg-white p-3 shadow-lg">
+            {loadingBrands && <span className="text-sm text-[var(--text-2)]">Loading brands…</span>}
+            {!loadingBrands && categoryBrands.length === 0 && <span className="text-sm text-[var(--text-2)]">No active brands in this category.</span>}
+            {!loadingBrands && categoryBrands.map((brand) => <label key={brand} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg px-2 py-1 text-sm hover:bg-[var(--bg)]">
+              <span>{brand}</span>
+              <input
+                type="checkbox"
+                checked={selectedBrands.includes(brand)}
+                onChange={(event) => setSelectedBrands((current) => event.target.checked
+                  ? [...current, brand]
+                  : current.filter((value) => value !== brand))}
+              />
+            </label>)}
+          </div>
+        </details>
+        <button type="button" className="btn btn-secondary" disabled={busy || loadingBrands || selectedBrands.length === 0} onClick={() => void removeByBrandSelection("selected")}>
+          Remove selected
+        </button>
+        <button type="button" className="btn btn-secondary" disabled={busy || loadingBrands || selectedBrands.length === 0} onClick={() => void removeByBrandSelection("unselected")}>
+          Keep selected / remove unselected
+        </button>
+      </div>}
       <div className="admin-shopcatalogue-products">{visibleProducts.map((item) => <article key={item.id}>
         <div className="admin-shopcatalogue-product-image">
           {item.image_path

@@ -67,4 +67,30 @@ describe("catalogue enrichment failover", () => {
     await expect(suggestCatalogueFields([product], departments, categories))
       .rejects.toThrow("Gemini failed: Gemini quota exhausted. Fallback AI failed: OpenRouter and Groq quota exhausted.");
   });
+
+  it("splits large files into requests of at most 200 products and preserves indexes", async () => {
+    const products = Array.from({ length: 293 }, (_, index) => ({
+      ...product,
+      name: `Product ${index}`,
+    }));
+    mocks.invoke.mockImplementation(async (_functionName: string, options: { body: { products: Array<{ index: number }> } }) => ({
+      data: {
+        suggestions: options.body.products.map(({ index }) => ({
+          index,
+          brand: null,
+          sizeLabel: null,
+          department: null,
+          category: null,
+        })),
+      },
+      error: null,
+    }));
+
+    const result = await suggestCatalogueFields(products, departments, categories);
+
+    expect(mocks.invoke).toHaveBeenCalledTimes(2);
+    expect(mocks.invoke.mock.calls.map(([, options]) => options.body.products.length)).toEqual([200, 93]);
+    expect(result.suggestions).toHaveLength(293);
+    expect(result.suggestions.map((suggestion) => suggestion.index)).toEqual(Array.from({ length: 293 }, (_, index) => index));
+  });
 });

@@ -12,6 +12,25 @@ type SearchableProduct = {
   category_id: string | null;
 };
 
+export function getUniqueCatalogueBrands(products: readonly { brand: string | null }[]): string[] {
+  return [...new Set(products.map((product) => product.brand?.trim()).filter((brand): brand is string => Boolean(brand)))]
+    .sort((left, right) => left.localeCompare(right));
+}
+
+export function getCatalogueProductIdsForBrandRemoval<T extends { id: string; brand: string | null }>(
+  products: readonly T[],
+  selectedBrands: readonly string[],
+  mode: "selected" | "unselected",
+): string[] {
+  const selected = new Set(selectedBrands);
+  return products
+    .filter((product) => {
+      const isSelected = selected.has(product.brand?.trim() ?? "");
+      return mode === "selected" ? isSelected : !isSelected;
+    })
+    .map((product) => product.id);
+}
+
 export function filterShopCatalogueProducts<T extends SearchableProduct>(
   products: T[],
   search: string,
