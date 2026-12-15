@@ -1,0 +1,70 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock("@/lib/supabase/browser", () => ({
+  supabaseBrowser: () => ({ functions: { invoke: mocks.invoke } }),
+}));
+
+import { suggestCatalogueFields } from "@/lib/shop-catalogue-gemini";
+
+const product = {
+  name: "White Star Super Maize Meal 1kg",
+  brand: null,
+  sizeLabel: null,
+  department: null,
+  category: null,
+};
+const departments = ["Maize"];
+const categories = [{ department: "Maize", name: "White" }];
+const suggestions = [{
+  index: 0,
+  brand: "White Star Super",
+  sizeLabel: "1kg",
+  department: "Maize",
+  category: "White",
+}];
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  mocks.invoke.mockReset();
+});
+
+describe("catalogue enrichment failover", () => {
+  it("uses the protected server fallback after any Edge Function error", async () => {
+    mocks.invoke.mockResolvedValue({
+      data: null,
+      error: {
+        message: "Edge Function returned a non-2xx status code",
+        context: new Response(JSON.stringify({ error: "Temporary Edge Function failure." }), { status: 403 }),
+      },
+    });
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      suggestions,
+      provider: "Groq",
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(suggestCatalogueFields([product], departments, categories)).resolves.toEqual({
+      suggestions,
+      provider: "Groq",
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(String(fetchMock.mock.calls[0][0])).toBe("/api/admin/shop-catalogue-enrich");
+  });
+
+  it("reports both provider failures when the fallback also fails", async () => {
+    mocks.invoke.mockResolvedValue({
+      data: null,
+      error: {
+        message: "Edge Function returned a non-2xx status code",
+        context: new Response(JSON.stringify({ error: "Gemini quota exhausted." }), { status: 500 }),
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      error: "OpenRouter and Groq quota exhausted.",
+    }), { status: 503 })));
+
+    await expect(suggestCatalogueFields([product], departments, categories))
+      .rejects.toThrow("Gemini failed: Gemini quota exhausted. Fallback AI failed: OpenRouter and Groq quota exhausted.");
+  });
+});
