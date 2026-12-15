@@ -147,7 +147,7 @@ async function askCategories(reply: Reply) {
   if (error) throw error;
   return reply({
     type: "list",
-    body: `What do you sell? Choose your main category.${hint}`,
+    body: `What do you sell? Choose your main category. This determines whether you add menu items manually or from the shop catalogue.${hint}`,
     button: "Choose category",
     sections: [{ title: "Categories", rows: (data ?? []).map((item) => ({ id: `ob:cat:${item.id}`, title: `${item.emoji ?? ""} ${item.name}`.trim() })) }],
   });
@@ -229,11 +229,17 @@ async function handleOnboarding(input: WaIn, session: Session, reply: Reply) {
       if (!id.startsWith("ob:cat:")) return askCategories(reply);
       const categoryId = id.slice("ob:cat:".length);
       const { data: category, error: categoryError } = await admin.from("categories")
-        .select("slug").eq("id", categoryId).eq("is_active", true).maybeSingle();
+        .select("slug").eq("id", categoryId).is("parent_id", null).eq("is_active", true).maybeSingle();
       if (categoryError) throw categoryError;
       if (!category) return askCategories(reply);
       const { error } = await admin.from("vendors").update({ category_id: categoryId }).eq("id", session.vendor_id);
       if (error) throw error;
+      const { error: clearAssignmentsError } = await admin.from("vendor_category_assignments")
+        .delete().eq("vendor_id", session.vendor_id);
+      if (clearAssignmentsError) throw clearAssignmentsError;
+      const { error: assignmentError } = await admin.from("vendor_category_assignments")
+        .insert({ vendor_id: session.vendor_id, category_id: categoryId });
+      if (assignmentError) throw assignmentError;
       await setState(session, "ob_location", {
         ...session.ctx,
         menuCategory: category.slug === "livestock" || category.slug === "live-chicken" ? "Chickens" : "Other",
