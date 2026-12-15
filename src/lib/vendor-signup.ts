@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { HttpError } from "./errors";
 import { uniqueVendorSlug } from "./slug";
+import { requireRole } from "./auth";
 import { requireGoogleAccount } from "./google-auth";
 import { supabaseAdmin } from "./supabase/admin";
 import { supabaseServer } from "./supabase/server";
@@ -21,16 +22,22 @@ async function deleteCreatedUser(admin: ReturnType<typeof supabaseAdmin>, userId
   if (error) console.error("Could not remove incomplete vendor signup user.", error);
 }
 
-type VendorProvisionInput = Omit<VendorSignupInput, "code">;
+type VendorProvisionInput = Omit<VendorSignupInput, "code" | "phone"> & { phone: string | null };
 
 async function provisionVendor(userId: string, input: VendorProvisionInput) {
   const admin = supabaseAdmin();
-  const [{ data: existingVendor, error: vendorLookupError }, { data: existingProfile, error: profileLookupError }] = await Promise.all([
-    admin.from("vendors").select("id,owner_id,business_name,email").eq("whatsapp_e164", input.phone).maybeSingle(),
-    admin.from("profiles").select("id").eq("phone_e164", input.phone).maybeSingle(),
-  ]);
-  if (vendorLookupError) throw vendorLookupError;
-  if (profileLookupError) throw profileLookupError;
+  let existingVendor: { id: string; owner_id: string | null; business_name: string; email: string | null } | null = null;
+  let existingProfile: { id: string } | null = null;
+  if (input.phone) {
+    const [{ data: vendor, error: vendorLookupError }, { data: profile, error: profileLookupError }] = await Promise.all([
+      admin.from("vendors").select("id,owner_id,business_name,email").eq("whatsapp_e164", input.phone).maybeSingle(),
+      admin.from("profiles").select("id").eq("phone_e164", input.phone).maybeSingle(),
+    ]);
+    if (vendorLookupError) throw vendorLookupError;
+    if (profileLookupError) throw profileLookupError;
+    existingVendor = vendor;
+    existingProfile = profile;
+  }
   if (existingVendor?.owner_id) throw new HttpError(409, "This WhatsApp number already has a vendor account. Sign in instead.");
   if (existingProfile && existingProfile.id !== userId) throw new HttpError(409, "This WhatsApp number is already linked to another account. Contact support for help.");
 
@@ -46,13 +53,15 @@ async function provisionVendor(userId: string, input: VendorProvisionInput) {
         privacy_accepted_at: privacyAcceptedAt,
       }, { onConflict: "vendor_id" });
       if (privateError) throw privateError;
-      const { error: contactError } = await admin.from("wa_contacts").upsert({
-        phone_e164: input.phone,
-        user_id: userId,
-        vendor_id: vendorId,
-        opted_in: true,
-      }, { onConflict: "phone_e164" });
-      if (contactError) throw contactError;
+      if (input.phone) {
+        const { error: contactError } = await admin.from("wa_contacts").upsert({
+          phone_e164: input.phone,
+          user_id: userId,
+          vendor_id: vendorId,
+          opted_in: true,
+        }, { onConflict: "phone_e164" });
+        if (contactError) throw contactError;
+      }
 
       const { data: claimed, error: claimError } = await admin.from("vendors").update({
         owner_id: userId,
@@ -72,7 +81,11 @@ async function provisionVendor(userId: string, input: VendorProvisionInput) {
         email: input.email || null,
         status: "draft",
       }).select("id").single();
-      if (insertError?.code === "23505") throw new HttpError(409, "A vendor account already uses this WhatsApp number. Sign in instead.");
+      if (insertError?.code === "23505") {
+        throw new HttpError(409, input.phone
+          ? "A vendor account already uses this WhatsApp number. Sign in instead."
+          : "This account already has a vendor profile.");
+      }
       if (insertError) throw insertError;
       vendorId = vendor.id;
       createdVendor = true;
@@ -82,22 +95,24 @@ async function provisionVendor(userId: string, input: VendorProvisionInput) {
         privacy_accepted_at: privacyAcceptedAt,
       }, { onConflict: "vendor_id" });
       if (privateError) throw privateError;
-      const { error: contactError } = await admin.from("wa_contacts").upsert({
-        phone_e164: input.phone,
-        user_id: userId,
-        vendor_id: vendorId,
-        opted_in: true,
-      }, { onConflict: "phone_e164" });
-      if (contactError) throw contactError;
+      if (input.phone) {
+        const { error: contactError } = await admin.from("wa_contacts").upsert({
+          phone_e164: input.phone,
+          user_id: userId,
+          vendor_id: vendorId,
+          opted_in: true,
+        }, { onConflict: "phone_e164" });
+        if (contactError) throw contactError;
+      }
     }
 
-    const { error: profileError } = await admin.from("profiles").update({
+    const profileValues = {
       role: "vendor",
       full_name: input.fullName,
-      phone_e164: input.phone,
-      phone_verified: true,
       is_guest: false,
-    }).eq("id", userId);
+      ...(input.phone ? { phone_e164: input.phone, phone_verified: true } : {}),
+    };
+    const { error: profileError } = await admin.from("profiles").update(profileValues).eq("id", userId);
     if (profileError?.code === "23505") throw new HttpError(409, "This WhatsApp number is already linked to another account. Contact support for help.");
     if (profileError) throw profileError;
   } catch (error) {
@@ -165,4 +180,23 @@ export async function completeGoogleVendorSignup(input: VendorSignupInput) {
   const { phone } = await verifyVendorSignupCode(input.phone, input.code);
   const vendorId = await provisionVendor(user.id, { ...input, phone });
   return { vendorId, phone };
+}
+
+export async function completeVendorAccountSignup(input: Pick<VendorSignupInput, "fullName" | "businessName" | "privacyAccepted">) {
+  const user = await requireRole("customer");
+  if (!user.email || !user.email_confirmed_at) {
+    throw new HttpError(403, "Confirm your email address before creating a vendor account.");
+  }
+
+  const admin = supabaseAdmin();
+  const { data: existingVendor, error } = await admin.from("vendors").select("id").eq("owner_id", user.id).maybeSingle();
+  if (error) throw error;
+  if (existingVendor) throw new HttpError(409, "This account already has a vendor profile.");
+
+  const vendorId = await provisionVendor(user.id, {
+    ...input,
+    email: user.email,
+    phone: null,
+  });
+  return { vendorId };
 }

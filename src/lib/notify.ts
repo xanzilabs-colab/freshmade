@@ -120,7 +120,9 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
   const itemCount = orderItems.reduce((count, item) => count + item.quantity, 0);
   if (event === "awaiting_vendor") {
     const autoAccepted = order.status !== "awaiting_vendor";
-    await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", autoAccepted, orderId, number: order.number, items, itemCount, total: order.total_cents }, `wa:${orderId}:vendor:${event}`);
+    if (vendor.whatsapp_e164) {
+      await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", autoAccepted, orderId, number: order.number, items, itemCount, total: order.total_cents }, `wa:${orderId}:vendor:${event}`);
+    }
     await enqueue(group.contact_phone_e164, event, { orderId, text: `${vendor.business_name} received your order #${order.number}. We’ll keep you updated.`, template: "customer_order_confirmed", vars: [group.contact_name, `#${order.number}`] }, `wa:${orderId}:customer:${event}`);
     if (vendor.owner_id) {
       await enqueuePush(vendor.owner_id, event, { title: autoAccepted ? "Order auto-accepted" : "New order", body: `Order #${order.number} · ${items}`, url: "/vendor/orders" }, `push:${orderId}:vendor:${event}`);
@@ -149,7 +151,9 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
       }
     }
   } else if (event === "vendor_reminder") {
-    await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", orderId, number: order.number, items, itemCount, total: order.total_cents }, `wa:${orderId}:vendor_reminder`);
+    if (vendor.whatsapp_e164) {
+      await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", orderId, number: order.number, items, itemCount, total: order.total_cents }, `wa:${orderId}:vendor_reminder`);
+    }
     if (vendor.owner_id) {
       await enqueuePush(vendor.owner_id, event, { title: "Order needs your response", body: `Order #${order.number} is waiting.`, url: "/vendor/orders" }, `push:${orderId}:vendor_reminder`);
       const content = orderNotificationContent({ role: "vendor", event, orderNumber: order.number });
@@ -165,12 +169,14 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
       const { data: pickupPin, error: pickupPinError } = await supabaseAdmin().from("order_pins")
         .select("pin").eq("order_id", orderId).eq("kind", "pickup").single();
       if (pickupPinError) throw pickupPinError;
-      await enqueue(vendor.whatsapp_e164, event, {
-        orderId,
-        text: `Order #${order.number} is ready for driver pickup. Before handing over the order, ask the driver to show their Fetcha app and match this pickup code: ${pickupPin.pin}.`,
-        template: "vendor_driver_pickup",
-        vars: [`#${order.number}`, pickupPin.pin],
-      }, `wa:${orderId}:vendor:${event}:pickup-code`);
+      if (vendor.whatsapp_e164) {
+        await enqueue(vendor.whatsapp_e164, event, {
+          orderId,
+          text: `Order #${order.number} is ready for driver pickup. Before handing over the order, ask the driver to show their Fetcha app and match this pickup code: ${pickupPin.pin}.`,
+          template: "vendor_driver_pickup",
+          vars: [`#${order.number}`, pickupPin.pin],
+        }, `wa:${orderId}:vendor:${event}:pickup-code`);
+      }
     }
     await enqueue(group.contact_phone_e164, event, {
       orderId,

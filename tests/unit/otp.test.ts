@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sendDriverSignupCode, sendLoginCode } from "@/lib/otp";
+import { sendDriverSignupCode, sendLoginCode, sendVendorPhoneLinkCode } from "@/lib/otp";
 
 const mocks = vi.hoisted(() => ({
   supabaseAdmin: vi.fn(),
@@ -66,6 +66,43 @@ describe("WhatsApp authentication feature flag", () => {
 });
 
 describe("vendor WhatsApp code requests", () => {
+  it("uses the vendor login-code template when linking WhatsApp to an email-created shop", async () => {
+    mocks.maybeSingle
+      .mockResolvedValueOnce({ data: { id: "vendor-1", whatsapp_e164: null }, error: null })
+      .mockResolvedValueOnce({ data: null, error: null })
+      .mockResolvedValueOnce({ data: null, error: null });
+
+    await expect(sendVendorPhoneLinkCode("+27815918802", "user-1")).resolves.toEqual({
+      phone: "+27815918802",
+      alreadyLinked: false,
+    });
+
+    expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({
+      phone_e164: "+27815918802",
+      purpose: "vendor",
+    }));
+    expect(mocks.sendWa).toHaveBeenCalledWith(
+      "+27815918802",
+      expect.objectContaining({ type: "text", body: expect.stringContaining("sign-in code") }),
+      { name: "login_code", vars: [expect.stringMatching(/^\d{6}$/)] },
+    );
+  });
+
+  it("does not resend a code for a WhatsApp number already verified on the shop", async () => {
+    mocks.maybeSingle
+      .mockResolvedValueOnce({ data: { id: "vendor-1", whatsapp_e164: "+27815918802" }, error: null })
+      .mockResolvedValueOnce({ data: { id: "vendor-1" }, error: null })
+      .mockResolvedValueOnce({ data: { id: "user-1", phone_verified: true }, error: null });
+
+    await expect(sendVendorPhoneLinkCode("+27815918802", "user-1")).resolves.toEqual({
+      phone: "+27815918802",
+      alreadyLinked: true,
+    });
+
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.sendWa).not.toHaveBeenCalled();
+  });
+
   it("sends a sign-in code to an existing vendor", async () => {
     mocks.maybeSingle.mockResolvedValue({ data: { id: "vendor-1" }, error: null });
 

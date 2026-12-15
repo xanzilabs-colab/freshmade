@@ -7,7 +7,7 @@ export type CheckoutInput = {
   savedAuthorizationCode?: string;
   saveCard?: boolean;
   cardNickname?: string;
-  customer: { name: string; phone: string; email?: string };
+  customer: { name: string; phone?: string; email?: string };
   metadata?: Record<string, string | number | boolean>;
   returnUrl: string;
   cancelUrl: string;

@@ -63,7 +63,11 @@ export async function POST(request: Request) {
       reference,
       amountCents: Math.round(amount * 100),
       paymentMethod: "card",
-      customer: { name: user.user_metadata?.full_name ?? vendor.business_name, phone: vendor.whatsapp_e164, email: user.email },
+      customer: {
+        name: user.user_metadata?.full_name ?? vendor.business_name,
+        ...(vendor.whatsapp_e164 ? { phone: vendor.whatsapp_e164 } : {}),
+        email: user.email,
+      },
       metadata: { kind: "vendor_subscription", vendorId: vendor.id, plan },
       returnUrl: new URL("/vendor/subscriptions", url.origin).toString(),
       cancelUrl: new URL("/vendor/subscriptions?payment=cancelled", url.origin).toString(),

@@ -14,7 +14,7 @@ type Vendor = {
   agreed_to_vendor_terms: boolean;
   agreed_to_food_safety: boolean;
   legal_signature_timestamp: string | null;
-  whatsapp_e164: string;
+  whatsapp_e164: string | null;
   created_at: string;
   compliance_documents_due_at: string | null;
   fee_plan: string;
@@ -87,7 +87,7 @@ export function AdminVendors() {
     return vendors
       .filter((vendor) => statusFilter === "all" || vendor.status === statusFilter)
       .filter((vendor) => categoryFilter === "all" || vendor.categories?.name === categoryFilter)
-      .filter((vendor) => !needle || [vendor.business_name, vendor.whatsapp_e164, vendor.categories?.name ?? ""].some((value) => value.toLocaleLowerCase().includes(needle)))
+      .filter((vendor) => !needle || [vendor.business_name, vendor.whatsapp_e164 ?? "", vendor.categories?.name ?? ""].some((value) => value.toLocaleLowerCase().includes(needle)))
       .sort((a, b) => {
         if (sort === "name") return a.business_name.localeCompare(b.business_name);
         if (sort === "orders") return b.metrics.order_count - a.metrics.order_count;
@@ -182,7 +182,7 @@ export function AdminVendors() {
               <span className="rounded-full bg-[var(--bg)] px-3 py-1 text-xs font-bold capitalize">{vendor.status === "proxy_approved" ? "Proxy auto-approved" : vendor.status.replaceAll("_", " ")}</span>
               {vendor.is_demo && <span className="rounded-full bg-[var(--bg)] px-3 py-1 text-xs font-bold">Sample listing</span>}
             </div>
-            <p className="text-sm text-[var(--text-2)]">{vendor.categories?.name ?? "No category"} · {vendor.whatsapp_e164}</p>
+            <p className="text-sm text-[var(--text-2)]">{vendor.categories?.name ?? "No category"} · {vendor.whatsapp_e164 ?? "WhatsApp not linked"}</p>
             <p className="mt-1 text-xs text-[var(--muted)]">Location pin {privateDetails?.location_confirmed_at ? "confirmed" : "missing"} · ID {privateDetails?.hasIdDocument ? "on file" : "missing"} · selfie {privateDetails?.hasSelfie ? "on file" : "missing"} · bank proof {privateDetails?.hasBankProof ? "on file" : "missing"}</p>
             <p className="mt-1 text-xs text-[var(--muted)]">Vendor terms {vendor.agreed_to_vendor_terms ? "accepted" : "not accepted"} · Food safety {vendor.agreed_to_food_safety ? "accepted" : "not accepted"}{vendor.legal_signature_timestamp ? ` · recorded ${new Date(vendor.legal_signature_timestamp).toLocaleString()}` : ""}</p>
             {proxyDeadline && proxyStarted && <p className="mt-2 rounded-lg bg-[var(--bg)] p-2 text-sm"><strong>Temporary proxy approval:</strong> {vendor.status === "proxy_approved" ? `review by ${proxyDeadline.toLocaleString()}; shop auto-pauses after 7 days if not finalized.` : vendor.status === "pending_review" ? "expired; shop is paused awaiting Fetcha review." : `started ${proxyStarted.toLocaleString()}.`}</p>}

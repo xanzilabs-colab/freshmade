@@ -212,6 +212,7 @@ async function saveOnboardingDocument(session: Session, input: WaIn, kind: "id_d
 async function finishOnboarding(session: Session, reply: Reply) {
   const { data: vendor, error } = await supabaseAdmin().from("vendors").select("business_name,whatsapp_e164").eq("id", session.vendor_id).single();
   if (error) throw error;
+  if (!vendor.whatsapp_e164) throw new HttpError(409, "Link a WhatsApp number to this shop before claiming it.");
   const link = await createClaimLink(session.vendor_id!, vendor.whatsapp_e164);
   await setState(session, "idle", {});
   return reply({ type: "text", body: `Your business profile is saved. Claim it with this private link (valid for 24 hours):\n${link}\n\nThen use your vendor app to upload any documents you skipped, add bank details and proof of account, confirm your location, and submit for approval. Your shop cannot become active until your ID, front-facing selfie, and proof of account are on file. Type *menu* for vendor commands.` });

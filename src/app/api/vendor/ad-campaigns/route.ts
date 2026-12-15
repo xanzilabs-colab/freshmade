@@ -123,7 +123,11 @@ export async function POST(request: Request) {
         amountCents: Math.round(price * 100),
         paymentMethod: "card",
         paymentOption: "pay_online",
-        customer: { name: user.user_metadata?.full_name ?? vendor.business_name, phone: vendor.whatsapp_e164, email: user.email! },
+        customer: {
+          name: user.user_metadata?.full_name ?? vendor.business_name,
+          ...(vendor.whatsapp_e164 ? { phone: vendor.whatsapp_e164 } : {}),
+          email: user.email!,
+        },
         metadata: { kind: "ad_campaign", campaignId: campaign.id, merchantId: vendor.id },
         returnUrl: new URL("/vendor/promotions?adPayment=verify&reference=" + reference, url.origin).toString(),
         cancelUrl: new URL("/vendor/promotions?adPayment=cancelled", url.origin).toString(),

@@ -78,6 +78,38 @@ export async function sendCustomerPhoneLinkCode(inputPhone: string, userId: stri
   return { phone };
 }
 
+export async function sendVendorPhoneLinkCode(inputPhone: string, userId: string) {
+  requireWhatsAppAuth();
+  const phone = normalizePhone(inputPhone);
+  if (!phone) throw new HttpError(400, "Enter a valid South African number.");
+  const admin = supabaseAdmin();
+  const { data: vendor, error: vendorError } = await admin.from("vendors")
+    .select("id,whatsapp_e164").eq("owner_id", userId).maybeSingle();
+  if (vendorError) throw vendorError;
+  if (!vendor) throw new HttpError(403, "This account has no vendor profile.");
+  if (vendor.whatsapp_e164 && vendor.whatsapp_e164 !== phone) {
+    throw new HttpError(409, "A WhatsApp number is already linked to this shop. Contact support to change it.");
+  }
+
+  const [{ data: existingVendor, error: existingVendorError }, { data: existingProfile, error: profileError }] = await Promise.all([
+    admin.from("vendors").select("id").eq("whatsapp_e164", phone).maybeSingle(),
+    admin.from("profiles").select("id,phone_verified").eq("phone_e164", phone).maybeSingle(),
+  ]);
+  if (existingVendorError) throw existingVendorError;
+  if (profileError) throw profileError;
+  if (existingVendor && existingVendor.id !== vendor.id) {
+    throw new HttpError(409, "This WhatsApp number is already linked to another shop.");
+  }
+  if (existingProfile && existingProfile.id !== userId) {
+    throw new HttpError(409, "This WhatsApp number is already linked to another account.");
+  }
+  if (vendor.whatsapp_e164 === phone && existingProfile?.id === userId && existingProfile.phone_verified) {
+    return { phone, alreadyLinked: true };
+  }
+  await createCode(phone, "vendor");
+  return { phone, alreadyLinked: false };
+}
+
 export async function sendVendorSignupCode(inputPhone: string) {
   requireWhatsAppAuth();
   const phone = normalizePhone(inputPhone);
@@ -207,4 +239,80 @@ export async function verifyPhoneLinkCode(inputPhone: string, inputCode: string,
 
 export async function verifyCustomerPhoneLinkCode(inputPhone: string, inputCode: string, userId: string) {
   return verifyPhoneLinkCode(inputPhone, inputCode, userId, "customer");
+}
+
+export async function verifyVendorPhoneLinkCode(inputPhone: string, inputCode: string, userId: string) {
+  const { phone, admin, row } = await readValidCode(inputPhone, inputCode, "vendor");
+  const { data: vendor, error: vendorError } = await admin.from("vendors")
+    .select("id,whatsapp_e164").eq("owner_id", userId).maybeSingle();
+  if (vendorError) throw vendorError;
+  if (!vendor) throw new HttpError(403, "This account has no vendor profile.");
+  if (vendor.whatsapp_e164 && vendor.whatsapp_e164 !== phone) {
+    throw new HttpError(409, "A WhatsApp number is already linked to this shop. Contact support to change it.");
+  }
+
+  const [{ data: existingVendor, error: existingVendorError }, { data: existingProfile, error: profileError }] = await Promise.all([
+    admin.from("vendors").select("id").eq("whatsapp_e164", phone).maybeSingle(),
+    admin.from("profiles").select("id").eq("phone_e164", phone).maybeSingle(),
+  ]);
+  if (existingVendorError) throw existingVendorError;
+  if (profileError) throw profileError;
+  if (existingVendor && existingVendor.id !== vendor.id) {
+    throw new HttpError(409, "This WhatsApp number is already linked to another shop.");
+  }
+  if (existingProfile && existingProfile.id !== userId) {
+    throw new HttpError(409, "This WhatsApp number is already linked to another account.");
+  }
+
+  const { data: existingContact, error: contactLookupError } = await admin.from("wa_contacts")
+    .select("user_id,vendor_id").eq("phone_e164", phone).maybeSingle();
+  if (contactLookupError) throw contactLookupError;
+  if ((existingContact?.user_id && existingContact.user_id !== userId)
+    || (existingContact?.vendor_id && existingContact.vendor_id !== vendor.id)) {
+    throw new HttpError(409, "This WhatsApp number is already connected to another Fetcha account.");
+  }
+
+  const { data: currentProfile, error: currentProfileError } = await admin.from("profiles")
+    .select("phone_e164,phone_verified,is_guest").eq("id", userId).single();
+  if (currentProfileError) throw currentProfileError;
+  const previousPhone = vendor.whatsapp_e164;
+  const { error: vendorUpdateError } = await admin.from("vendors")
+    .update({ whatsapp_e164: phone }).eq("id", vendor.id).eq("owner_id", userId);
+  if (vendorUpdateError?.code === "23505") throw new HttpError(409, "This WhatsApp number is already linked to another shop.");
+  if (vendorUpdateError) throw vendorUpdateError;
+
+  const { error: profileUpdateError } = await admin.from("profiles").update({
+    phone_e164: phone,
+    phone_verified: true,
+    is_guest: false,
+  }).eq("id", userId);
+  if (profileUpdateError) {
+    const { error: rollbackError } = await admin.from("vendors")
+      .update({ whatsapp_e164: previousPhone }).eq("id", vendor.id).eq("owner_id", userId);
+    if (rollbackError) console.error("Could not roll back vendor WhatsApp linking after profile update failed.", rollbackError);
+    if (profileUpdateError.code === "23505") throw new HttpError(409, "This WhatsApp number is already linked to another account.");
+    throw profileUpdateError;
+  }
+
+  const { error: contactError } = await admin.from("wa_contacts").upsert({
+    phone_e164: phone,
+    user_id: userId,
+    vendor_id: vendor.id,
+    opted_in: true,
+  }, { onConflict: "phone_e164" });
+  if (contactError) {
+    const { error: profileRollbackError } = await admin.from("profiles").update({
+      phone_e164: currentProfile.phone_e164,
+      phone_verified: currentProfile.phone_verified,
+      is_guest: currentProfile.is_guest,
+    }).eq("id", userId).eq("phone_e164", phone);
+    if (profileRollbackError) console.error("Could not roll back profile WhatsApp linking after contact update failed.", profileRollbackError);
+    const { error: vendorRollbackError } = await admin.from("vendors")
+      .update({ whatsapp_e164: previousPhone }).eq("id", vendor.id).eq("owner_id", userId);
+    if (vendorRollbackError) console.error("Could not roll back vendor WhatsApp linking after contact update failed.", vendorRollbackError);
+    throw contactError;
+  }
+
+  await consumeCode(admin, row.id);
+  return { phone };
 }
