@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { zar } from "@/lib/money";
 import { foodSafetyPolicy, vendorTerms, type VendorLegalDocument } from "@/lib/vendor-legal-documents";
 import { VendorOrdersBoard, type VendorDemoOrder } from "./orders-board";
-import { LivestockControls } from "./livestock-controls";
+import { VendorInventoryControls } from "./inventory-controls";
 
 type Vendor = {
   business_name: string;
@@ -33,7 +33,7 @@ type Checklist = {
   legalSignatureTimestamp: string | null;
   legalAcceptanceSelfieCapturedAt: string | null;
 };
-type LivestockDailyStatus = { isLivestock: boolean; stockUpdatedToday: boolean };
+type DailyStockStatus = { requiresDailyStock: boolean; stockUpdatedToday: boolean };
 type OrderLoad = { activeOrders: number; highVolume: boolean; capacityReached: boolean };
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
@@ -83,7 +83,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
   const [selfieConsent, setSelfieConsent] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [message, setMessage] = useState("");
-  const [livestockDailyStatus, setLivestockDailyStatus] = useState<LivestockDailyStatus | null>(null);
+  const [dailyStockStatus, setDailyStockStatus] = useState<DailyStockStatus | null>(null);
   const [orderLoad, setOrderLoad] = useState<OrderLoad | null>(null);
   const cameraRef = useRef<HTMLVideoElement>(null);
 
@@ -323,8 +323,8 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
   );
   const shopIsOpen = vendor.is_checked_in && (
     readOnly || ((vendor.status === "active" || (vendor.status === "proxy_approved" && !proxyApprovalExpired))
-      && legalAgreementsComplete && livestockDailyStatus !== null
-      && (!livestockDailyStatus.isLivestock || livestockDailyStatus.stockUpdatedToday))
+      && legalAgreementsComplete && dailyStockStatus !== null
+      && (!dailyStockStatus.requiresDailyStock || dailyStockStatus.stockUpdatedToday))
   );
   const first = vendor.business_name.split(" ")[0].replace(/['’]s$/, "");
   const subscriptionExpired = !vendor.is_store_active || Boolean(vendor.subscription_ends_at && Date.parse(vendor.subscription_ends_at) <= Date.now());
@@ -349,7 +349,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
 
     <div className="card vendor-openc">
       <div className="t"><b>{shopIsOpen ? "You are taking orders" : "You are closed"}</b><small>{shopIsOpen ? "Customers can order from you now" : "Customers cannot order until you open"}</small></div>
-      {!readOnly && <button type="button" className="vendor-sw" role="switch" aria-busy={updatingShopStatus} aria-checked={shopIsOpen} aria-label={shopIsOpen ? "Close shop to new orders" : "Open shop to orders"} disabled={updatingShopStatus || savingAgreement || livestockDailyStatus === null || (!shopIsOpen && (!legalAgreementsComplete || !canOpenShop))} onClick={() => void toggle(!shopIsOpen)} />}
+      {!readOnly && <button type="button" className="vendor-sw" role="switch" aria-busy={updatingShopStatus} aria-checked={shopIsOpen} aria-label={shopIsOpen ? "Close shop to new orders" : "Open shop to orders"} disabled={updatingShopStatus || savingAgreement || dailyStockStatus === null || (!shopIsOpen && (!legalAgreementsComplete || !canOpenShop))} onClick={() => void toggle(!shopIsOpen)} />}
     </div>
     {!readOnly && canOpenShop && <div className="card vendor-openc">
       <div className="t"><b>{vendor.orders_paused ? "Orders are paused" : "Order pause"}</b><small>{vendor.orders_paused ? "Customers cannot place orders until you resume" : "Pause new customer orders without checking out of your shop"}</small></div>
@@ -358,7 +358,8 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     {orderLoad?.highVolume && !vendor.orders_paused && <p className="vendor-note" role="status">High order volume: {orderLoad.activeOrders} incoming or active orders. Automatic acceptance pauses at your configured threshold; queued orders remain first in, first out.</p>}
     {orderLoad?.capacityReached && <p className="vendor-note" role="status">Your active-order limit has been reached. Customers can order again when an order is marked ready.</p>}
     {!readOnly && ["active", "suspended", "revoked"].includes(vendor.status) && !legalAgreementsComplete && <p className="vendor-note" role="status">{vendor.status === "active" ? "Your shop is closed until you accept both required legal agreements below." : "Accept both required legal agreements below before your account can be reinstated."}</p>}
-    {!readOnly && <LivestockControls onDailyStatus={setLivestockDailyStatus} />}
+    {!readOnly && dailyStockStatus?.requiresDailyStock && !dailyStockStatus.stockUpdatedToday && <p className="vendor-note" role="status">Confirm all menu stock counts today before opening. <a href="#vendor-inventory-controls">Update stock</a></p>}
+    {!readOnly && <VendorInventoryControls onDailyStatus={setDailyStockStatus} />}
 
     <div className="vendor-hero">
       <small>AVAILABLE BALANCE</small>

@@ -4,6 +4,8 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { optionGroupsForRpc, VendorOptionGroupsSchema } from "@/lib/vendor-menu-options";
 import { catalogImageUrl } from "@/lib/catalog-images";
+import { canManageManualMenu } from "@/lib/vendor-menu-policy";
+import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
 
 const Id = z.string().uuid();
 const Update = z.object({
@@ -29,7 +31,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const { vendor } = await requireVendor();
     const id = Id.parse((await context.params).id);
     const { data, error } = await supabaseAdmin().from("products")
-      .select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,available_for_delivery,available_for_collection,product_images(id,path,sort_order),product_option_groups(id,name,selection_type,is_required,max_selections,sort_order,product_options(id,name,price_delta_cents,sort_order))")
+      .select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,available_for_delivery,available_for_collection,catalogue_product_id,product_images(id,path,sort_order),product_option_groups(id,name,selection_type,is_required,max_selections,sort_order,product_options(id,name,price_delta_cents,sort_order))")
       .eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).single();
     if (error || !data) throw new HttpError(404, "Menu item not found.");
     const images = (data.product_images ?? []).map((image) => ({
@@ -55,8 +57,16 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const { vendor } = await requireVendor();
     const id = Id.parse((await context.params).id);
     const input = Update.parse(await request.json());
-    if (input.trackStock && input.stockCount === null) throw new HttpError(400, "Enter a stock count when stock tracking is on.");
-    const { error } = await supabaseAdmin().rpc("save_vendor_menu_item", {
+    const admin = supabaseAdmin();
+    const [{ data: existingProduct, error: productError }, categorySlugs] = await Promise.all([
+      admin.from("products").select("track_stock,stock_count").eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).maybeSingle(),
+      vendorCategorySlugs(admin, vendor.id, vendor.category_id),
+    ]);
+    if (productError) throw productError;
+    if (!existingProduct) throw new HttpError(404, "Menu item not found.");
+    const catalogueVendor = !canManageManualMenu(categorySlugs);
+    if (!catalogueVendor && input.trackStock && input.stockCount === null) throw new HttpError(400, "Enter a stock count when stock tracking is on.");
+    const { error } = await admin.rpc("save_vendor_menu_item", {
       p_product_id: id,
       p_vendor_id: vendor.id,
       p_product: {
@@ -69,9 +79,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         prep_minutes: input.prepMinutes,
         available_for_delivery: input.availableForDelivery,
         available_for_collection: input.availableForCollection,
-        track_stock: input.trackStock,
-        stock_count: input.trackStock ? input.stockCount : null,
-        low_stock_threshold: input.trackStock ? input.lowStockThreshold : null,
+        track_stock: catalogueVendor || input.trackStock,
+        stock_count: catalogueVendor ? existingProduct.stock_count ?? 0 : input.trackStock ? input.stockCount : null,
+        low_stock_threshold: catalogueVendor ? 5 : input.trackStock ? input.lowStockThreshold : null,
       },
       p_groups: optionGroupsForRpc(input.optionGroups),
     });

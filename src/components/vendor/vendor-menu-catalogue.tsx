@@ -38,6 +38,8 @@ export function VendorMenuCatalogue() {
   const [search, setSearch] = useState("");
   const [addingId, setAddingId] = useState("");
   const [addedIds, setAddedIds] = useState<Set<string>>(() => new Set());
+  const [pendingProduct, setPendingProduct] = useState<CatalogueProduct | null>(null);
+  const [stockCount, setStockCount] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -81,7 +83,10 @@ export function VendorMenuCatalogue() {
     categories,
   );
 
-  async function addProduct(product: CatalogueProduct) {
+  async function addProduct(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const product = pendingProduct;
+    if (!product) return;
     if (addingId) return;
     setAddingId(product.id);
     setError("");
@@ -90,12 +95,14 @@ export function VendorMenuCatalogue() {
       const response = await fetch("/api/vendor/menu/catalogue", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ catalogueProductId: product.id }),
+        body: JSON.stringify({ catalogueProductId: product.id, stockCount: Number(stockCount) }),
       });
       const body = await response.json() as { productId?: string; error?: string };
       if (!response.ok || !body.productId) throw new Error(body.error ?? "Could not add this catalogue item.");
       setAddedIds((current) => new Set(current).add(product.id));
-      setMessage(`${product.name} added to your menu.`);
+      setMessage(`${product.name} added with ${stockCount} in stock.`);
+      setPendingProduct(null);
+      setStockCount("");
       clearClientReadCache();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not add this catalogue item.");
@@ -104,61 +111,114 @@ export function VendorMenuCatalogue() {
     }
   }
 
+  const selectedDepartment = departments.find((department) => department.id === departmentId);
+  const selectedCategory = categories.find((category) => category.id === categoryId);
+  const addedCount = addedIds.size;
+
   return <main className="vendor-page mx-auto min-h-screen max-w-5xl px-4 py-6 pb-32">
-    <Link href="/vendor/menu" className="font-bold text-[var(--primary-700)]">{"<"} Menu</Link>
-    <p className="vendor-page-kicker">Your storefront</p>
-    <h1 className="my-2 text-3xl font-black">Browse the shop catalogue</h1>
-    <p className="mb-5 text-sm text-[var(--text-2)]">Choose products from the master catalogue to add them to your menu. Prices and photos come from the catalogue.</p>
+    <Link href="/vendor/menu" className="vendor-catalogue-back">← Back to menu</Link>
+    <header className="vendor-catalogue-header">
+      <div>
+        <p className="vendor-page-kicker">Your storefront</p>
+        <h1>Shop catalogue</h1>
+        <p>Find products for your menu. Catalogue details, prices, and photos are supplied for you; enter your current stock when adding each item.</p>
+      </div>
+      <Link href="/vendor/menu" className="btn btn-light">Done</Link>
+    </header>
+    <div className="vendor-catalogue-summary" aria-label="Catalogue overview">
+      <div><strong>{departments.length}</strong><span>Departments</span></div>
+      <div><strong>{products.length}</strong><span>Products available</span></div>
+      <div><strong>{addedCount}</strong><span>Added to your menu</span></div>
+    </div>
     {error && <p className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}
     {message && <p className="mb-4 rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]" role="status">{message}</p>}
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <label className="min-w-56 flex-1 text-sm font-semibold">Search products
-        <input className="field mt-1" aria-label="Search catalogue products" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, brand, size, department, category or barcode" />
-      </label>
-      {search && <button type="button" className="btn btn-secondary" onClick={() => setSearch("")}>Clear search</button>}
-      <Link href="/vendor/menu" className="btn btn-primary">Done</Link>
-    </div>
-    {loading ? <p className="card p-5 text-sm text-[var(--text-2)]">Loading catalogue departments and products…</p> : <>
-      {departments.length === 0 && <p className="card p-5 text-sm text-[var(--text-2)]">No active catalogue departments are available yet.</p>}
-      <nav aria-label="Catalogue departments" className="mb-5 flex gap-2 overflow-x-auto pb-2">
-        {departments.map((department) => <button
-          type="button"
-          key={department.id}
-          aria-pressed={departmentId === department.id && !query}
-          className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${departmentId === department.id && !query ? "border-[var(--primary-700)] bg-[var(--primary-700)] text-white" : "border-[var(--line)] bg-white"}`}
-          onClick={() => { setDepartmentId(department.id); setCategoryId(""); setSearch(""); }}
-        >{department.name}<span className="ml-2 opacity-70">{counts.get(department.id) ?? 0}</span></button>)}
-      </nav>
-      {!query && visibleCategories.length > 0 && <div aria-label="Catalogue categories" className="mb-5 flex flex-wrap gap-2">
-        <button type="button" aria-pressed={!categoryId} className={`rounded-full px-3 py-1.5 text-sm ${!categoryId ? "bg-[var(--primary-50)] font-bold text-[var(--primary-700)]" : "bg-[var(--bg)]"}`} onClick={() => setCategoryId("")}>All categories</button>
-        {visibleCategories.map((category) => <button type="button" key={category.id} aria-pressed={categoryId === category.id} className={`rounded-full px-3 py-1.5 text-sm ${categoryId === category.id ? "bg-[var(--primary-50)] font-bold text-[var(--primary-700)]" : "bg-[var(--bg)]"}`} onClick={() => setCategoryId(category.id)}>{category.name}</button>)}
-      </div>}
-      <p className="mb-3 text-sm text-[var(--text-2)]" aria-live="polite">
-        {query ? `${visibleProducts.length} search result(s) across the catalogue` : `${visibleProducts.length} product(s) in ${departments.find((department) => department.id === departmentId)?.name ?? "this department"}`}
-      </p>
-      {visibleProducts.length ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {visibleProducts.map((product) => {
-          const added = addedIds.has(product.id);
-          const category = categories.find((entry) => entry.id === product.category_id);
-          return <article className="card flex min-w-0 flex-col overflow-hidden p-3" key={product.id}>
-            {product.image_url
-              ? <Image className="mb-3 h-40 w-full rounded-xl bg-[var(--bg)] object-contain" src={product.image_url} alt="" width={320} height={160} unoptimized loading="lazy" />
-              : <div className="mb-3 grid h-40 place-items-center rounded-xl bg-[var(--bg)] text-sm text-[var(--muted)]">No product image</div>}
-            <div className="min-w-0 flex-1">
-              <p className="mb-1 text-xs text-[var(--text-2)]">{category?.name ?? departments.find((entry) => entry.id === product.department_id)?.name ?? "Catalogue product"}</p>
-              <h2 className="font-bold leading-snug">{product.name}</h2>
-              {(product.brand || product.size_label) && <p className="mt-1 text-sm text-[var(--text-2)]">{[product.brand, product.size_label].filter(Boolean).join(" · ")}</p>}
-              {product.description && <p className="mt-1 line-clamp-2 text-sm text-[var(--text-2)]">{product.description}</p>}
-            </div>
-            <div className="mt-3 flex items-center justify-between gap-2">
-              <strong>{product.price_cents > 0 ? zar(product.price_cents) : "Price unavailable"}</strong>
-              <button type="button" className="btn btn-primary" disabled={added || addingId === product.id || Boolean(addingId) || product.price_cents < 1} onClick={() => void addProduct(product)}>
-                {added ? "Added" : addingId === product.id ? "Adding…" : "Add to menu"}
+    {loading ? <p className="card p-5 text-sm text-[var(--text-2)]">Loading catalogue…</p> : departments.length === 0
+      ? <p className="card p-5 text-sm text-[var(--text-2)]">No active catalogue departments are available yet.</p>
+      : <div className="vendor-catalogue-layout">
+        <aside className="vendor-catalogue-filters" aria-label="Catalogue filters">
+          <label className="vendor-catalogue-search">Search products
+            <input className="field" aria-label="Search catalogue products" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, brand, size, or barcode" />
+          </label>
+          {search && <button type="button" className="vendor-catalogue-clear" onClick={() => setSearch("")}>Clear search</button>}
+          <div className="vendor-catalogue-filter-section">
+            <h2>Departments</h2>
+            <nav aria-label="Catalogue departments">
+              <button type="button" className={!query && !departmentId ? "is-selected" : ""} aria-pressed={!query && !departmentId} onClick={() => { setDepartmentId(""); setCategoryId(""); }}>
+                <span>All departments</span><span>{products.length}</span>
               </button>
+              {departments.map((department) => <button
+                type="button"
+                key={department.id}
+                className={!query && departmentId === department.id ? "is-selected" : ""}
+                aria-pressed={!query && departmentId === department.id}
+                onClick={() => { setDepartmentId(department.id); setCategoryId(""); }}
+              ><span>{department.name}</span><span>{counts.get(department.id) ?? 0}</span></button>)}
+            </nav>
+          </div>
+          {!query && visibleCategories.length > 0 && <div className="vendor-catalogue-filter-section">
+            <h2>Categories</h2>
+            <nav aria-label="Catalogue categories">
+              <button type="button" className={!categoryId ? "is-selected" : ""} aria-pressed={!categoryId} onClick={() => setCategoryId("")}>All categories</button>
+              {visibleCategories.map((category) => <button type="button" key={category.id} className={categoryId === category.id ? "is-selected" : ""} aria-pressed={categoryId === category.id} onClick={() => setCategoryId(category.id)}>{category.name}</button>)}
+            </nav>
+          </div>}
+        </aside>
+
+        <section className="vendor-catalogue-results" aria-label="Catalogue products">
+          <header className="vendor-catalogue-results-heading">
+            <div>
+              <p className="vendor-page-kicker">{query ? "Search results" : selectedDepartment?.name ?? "All departments"}</p>
+              <h2>{selectedCategory?.name ?? (query ? "Matching products" : "Choose products")}</h2>
             </div>
-          </article>;
-        })}
-      </div> : <p className="card p-5 text-sm text-[var(--text-2)]">{query ? "No catalogue products match that search." : "No products are in this department yet."}</p>}
-    </>}
+            <span aria-live="polite">{visibleProducts.length} {visibleProducts.length === 1 ? "product" : "products"}</span>
+          </header>
+          {visibleProducts.length ? <div className="vendor-catalogue-products">
+            {visibleProducts.map((product) => {
+              const added = addedIds.has(product.id);
+              const category = categories.find((entry) => entry.id === product.category_id);
+              return <article className="vendor-catalogue-product" key={product.id}>
+                {product.image_url
+                  ? <div className="vendor-catalogue-product-image"><Image src={product.image_url} alt="" fill sizes="(max-width: 720px) 44vw, (max-width: 1100px) 30vw, 220px" unoptimized loading="lazy" /></div>
+                  : <div className="vendor-catalogue-product-image vendor-catalogue-product-image--empty" aria-label="No product image">No product image</div>}
+                <div className="vendor-catalogue-product-body">
+                  <p className="vendor-catalogue-product-category">{category?.name ?? selectedDepartment?.name ?? "Catalogue product"}</p>
+                  <h3>{product.name}</h3>
+                  {(product.brand || product.size_label) && <p className="vendor-catalogue-product-meta">{[product.brand, product.size_label].filter(Boolean).join(" · ")}</p>}
+                  {product.description && <p className="vendor-catalogue-product-description">{product.description}</p>}
+                  <div className="vendor-catalogue-product-footer">
+                    <strong>{product.price_cents > 0 ? zar(product.price_cents) : "Price unavailable"}</strong>
+                    <button type="button" className="btn btn-primary" disabled={added || Boolean(addingId) || product.price_cents < 1} onClick={() => { setPendingProduct(product); setStockCount(""); }}>
+                      {added ? "On your menu" : "Add item"}
+                    </button>
+                  </div>
+                </div>
+              </article>;
+            })}
+          </div> : <div className="vendor-catalogue-empty">
+            <strong>{query ? "No matching products" : "No products in this section"}</strong>
+            <p>{query ? "Try a different name, brand, size, or barcode." : "Choose another department or category to browse more products."}</p>
+          </div>}
+        </section>
+      </div>}
+
+    {pendingProduct && <div className="vendor-catalogue-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !addingId) setPendingProduct(null); }} onKeyDown={(event) => { if (event.key === "Escape" && !addingId) setPendingProduct(null); }}>
+      <section className="vendor-catalogue-stock-dialog" role="dialog" aria-modal="true" aria-labelledby="vendor-catalogue-stock-title">
+        <button className="vendor-catalogue-dialog-close" type="button" aria-label="Close" disabled={Boolean(addingId)} onClick={() => setPendingProduct(null)}>×</button>
+        <p className="vendor-page-kicker">Add to your menu</p>
+        <h2 id="vendor-catalogue-stock-title">{pendingProduct.name}</h2>
+        <p>Enter how many units you have on hand right now. Orders will automatically reduce this count, and you can update it whenever you restock or sell in-store.</p>
+        <form onSubmit={(event) => void addProduct(event)}>
+          <label htmlFor="vendor-catalogue-initial-stock">Current stock</label>
+          <div className="vendor-catalogue-stock-input">
+            <input id="vendor-catalogue-initial-stock" className="field" type="number" min="0" max="10000" step="1" required autoFocus value={stockCount} onChange={(event) => setStockCount(event.target.value)} />
+            <span>units</span>
+          </div>
+          <small>Enter 0 if you need to list the item now but have no stock yet.</small>
+          <button className="btn btn-primary w-full" type="submit" disabled={Boolean(addingId) || stockCount === ""} aria-busy={Boolean(addingId)}>
+            {addingId ? "Adding item…" : "Add item with stock"}
+          </button>
+        </form>
+      </section>
+    </div>}
   </main>;
 }

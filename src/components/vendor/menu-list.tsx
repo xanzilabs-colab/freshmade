@@ -54,7 +54,7 @@ export function MenuList() {
       const results = await Promise.all(products.map((product) => fetch("/api/vendor/menu", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId: product.id, is_available: false, track_stock: true, stock_count: 0 }),
+        body: JSON.stringify({ productId: product.id, is_available: false }),
       })));
       if (results.some((response) => !response.ok)) {
         setError("Some items could not be updated. Refresh and try again.");

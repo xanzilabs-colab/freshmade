@@ -3,11 +3,12 @@ import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { rankCatalogueDepartments } from "@/lib/vendor-menu-policy";
+import { canManageManualMenu, rankCatalogueDepartments } from "@/lib/vendor-menu-policy";
 import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
 
 const AddCatalogueProduct = z.object({
   catalogueProductId: z.string().uuid(),
+  stockCount: z.number().int().min(0).max(10000),
 });
 
 export async function GET() {
@@ -51,6 +52,10 @@ export async function POST(request: Request) {
     const { vendor } = await requireVendor();
     const input = AddCatalogueProduct.parse(await request.json());
     const admin = supabaseAdmin();
+    const categorySlugs = await vendorCategorySlugs(admin, vendor.id, vendor.category_id);
+    if (canManageManualMenu(categorySlugs)) {
+      throw new HttpError(403, "Your shop uses a manual menu. Catalogue products are not enabled for this category.");
+    }
     const { data: catalogueProduct, error: catalogueError } = await admin.from("shop_catalogue_products")
       .select("id,name,price_cents,is_active").eq("id", input.catalogueProductId).maybeSingle();
     if (catalogueError) throw catalogueError;
@@ -65,6 +70,7 @@ export async function POST(request: Request) {
     const { data: productId, error } = await admin.rpc("add_vendor_catalogue_menu_item", {
       p_vendor_id: vendor.id,
       p_catalogue_product_id: catalogueProduct.id,
+      p_stock_count: input.stockCount,
     });
     if (error?.message.includes("catalogue_item_already_added")) {
       throw new HttpError(409, "This catalogue item is already on your menu.");
@@ -77,6 +83,12 @@ export async function POST(request: Request) {
     }
     if (error?.message.includes("catalogue_product_name_out_of_range")) {
       throw new HttpError(400, "This catalogue item needs a shorter name before it can be added. Contact support.");
+    }
+    if (error?.message.includes("invalid_catalogue_stock_count")) {
+      throw new HttpError(400, "Enter a stock count between 0 and 10,000.");
+    }
+    if (error?.message.includes("catalogue_stock_vendor_required")) {
+      throw new HttpError(403, "Catalogue products are not enabled for this shop category.");
     }
     if (error) throw error;
     if (!productId) throw new HttpError(500, "The catalogue item could not be added.");

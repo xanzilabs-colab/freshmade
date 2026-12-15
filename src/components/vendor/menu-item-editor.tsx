@@ -24,6 +24,7 @@ type Product = {
   track_stock: boolean;
   stock_count: number | null;
   low_stock_threshold: number | null;
+  catalogue_product_id?: string | null;
   ready_now: boolean;
   prep_minutes: number | null;
   available_for_delivery: boolean;
@@ -412,7 +413,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
           </div>
         </fieldset>
       </section>
-      <section className="vendor-item-settings card">
+      {manualMenuAllowed && !product?.catalogue_product_id ? <section className="vendor-item-settings card">
         <div className="vendor-item-settings-heading">
           <h2>Stock management</h2>
           <p>Keep item availability in sync with what you have on hand.</p>
@@ -425,7 +426,12 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
           <label className="text-sm font-semibold">Stock count<input className="field mt-1" type="number" min={0} max={10000} required value={stockCount} onChange={(event) => setStockCount(Number(event.target.value))} /></label>
           <label className="text-sm font-semibold">Warn at<input className="field mt-1" type="number" min={0} max={10000} value={lowStock} onChange={(event) => setLowStock(Number(event.target.value))} /></label>
         </div>}
-      </section>
+      </section> : <section className="vendor-item-settings card">
+        <div className="vendor-item-settings-heading">
+        <h2>Stock management</h2>
+        <p>Update this item’s stock from the daily stock tracker on your vendor dashboard. Orders automatically reduce its available count.</p>
+        </div>
+      </section>}
       <button className="btn btn-primary w-full" aria-busy={busy} disabled={busy || Boolean(deletingImageId)}>{busy ? "Saving..." : "Save item"}</button>
       {!isNew && <button className="vendor-danger-action w-full" type="button" aria-busy={busy} disabled={busy || Boolean(deletingImageId)} onClick={() => void deleteItem()}>Delete item</button>}
     </form>

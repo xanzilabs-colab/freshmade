@@ -99,12 +99,18 @@ export async function PATCH(request: Request) {
   try {
     const { vendor } = await requireVendor();
     const input = Update.parse(await request.json());
+    const admin = supabaseAdmin();
+    const categorySlugs = await vendorCategorySlugs(admin, vendor.id, vendor.category_id);
+    if (!canManageManualMenu(categorySlugs)
+      && (input.track_stock !== undefined || input.stock_count !== undefined)) {
+      throw new HttpError(409, "Update catalogue stock in the daily stock tracker.");
+    }
     const patch: Record<string, unknown> = {};
     for (const key of ["menu_category", "is_available", "track_stock", "stock_count", "ready_now", "prep_minutes", "available_for_delivery", "available_for_collection"] as const) {
       if (input[key] !== undefined) patch[key] = input[key];
     }
     if (!Object.keys(patch).length) throw new HttpError(400, "No changes supplied.");
-    const { data, error } = await supabaseAdmin().from("products").update(patch).eq("id", input.productId).eq("vendor_id", vendor.id).select("id,is_available,track_stock,stock_count,ready_now,prep_minutes,available_for_delivery,available_for_collection").single();
+    const { data, error } = await admin.from("products").update(patch).eq("id", input.productId).eq("vendor_id", vendor.id).select("id,is_available,track_stock,stock_count,ready_now,prep_minutes,available_for_delivery,available_for_collection").single();
     if (error) throw error;
     return Response.json({ product: data });
   } catch (error) { return toResponse(error); }

@@ -203,6 +203,9 @@ export async function POST(request: Request) {
     let update = admin.from("vendors").update({ is_checked_in: input.open, checked_in_at: input.open ? new Date().toISOString() : null }).eq("id", vendor.id);
     if (input.open) update = update.in("status", ["active", "proxy_approved"]);
     const { data: updated, error } = await update.select("id").maybeSingle();
+    if (error?.message.includes("daily_stock_update_required")) {
+      throw new HttpError(409, "Update today's stock counts for every menu item before opening your shop.");
+    }
     if (error?.message.includes("livestock_stock_update_required")) {
       throw new HttpError(409, "Update today's live chicken stock counts before opening your shop.");
     }
