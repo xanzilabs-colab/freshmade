@@ -115,7 +115,7 @@ create table public.shop_lists (
   updated_at timestamptz not null default now(),
   constraint shop_lists_delivery_coordinates_check
     check ((delivery_lat is null) = (delivery_lng is null)),
-  constraint shop_lists_refunded_cents_check check (refunded_cents <= total_cents)
+  constraint shop_lists_refunded_lte_total_check check (refunded_cents <= total_cents)
 );
 create index shop_lists_owner_status_idx
   on public.shop_lists (owner_id, status, created_at desc);
