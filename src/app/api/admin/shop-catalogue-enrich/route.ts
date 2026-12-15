@@ -3,6 +3,8 @@ import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { suggestCatalogueFieldsWithFallback } from "@/lib/shop-catalogue-ai-fallback";
 
+export const maxDuration = 60;
+
 const Input = z.object({
   products: z.array(z.object({
     index: z.number().int(),

@@ -15,6 +15,15 @@ type Provider = {
 };
 
 const BATCH_SIZE = 25;
+const RETRIES_PER_PROVIDER = 1;
+const DEFAULT_RETRY_DELAY_MS = 1_000;
+const MAX_RETRY_DELAY_MS = 30_000;
+
+class ProviderRequestError extends Error {
+  constructor(message: string, readonly retryDelayMs: number | null) {
+    super(message);
+  }
+}
 
 function nullableText(value: unknown, field: string): string | null {
   if (value === null || typeof value === "string") return value;
@@ -71,6 +80,12 @@ function validateSuggestions(value: unknown, input: CatalogueFallbackInput, prod
 }
 
 function promptFor(input: CatalogueFallbackInput, products: CatalogueFallbackInput["products"]): string {
+  const categoriesByDepartment = new Map<string, string[]>();
+  for (const category of input.categories) {
+    const categories = categoriesByDepartment.get(category.department) ?? [];
+    categories.push(category.name);
+    categoriesByDepartment.set(category.department, categories);
+  }
   return [
     "Fill only missing product details for a grocery catalogue using each product name and any existing details.",
     "Return only a JSON object with one property named suggestions, containing one result per input product.",
@@ -82,9 +97,31 @@ function promptFor(input: CatalogueFallbackInput, products: CatalogueFallbackInp
     "For category choose an exact category name from the supplied categories and only from the selected department; otherwise use null.",
     "Do not invent departments, categories, brands, sizes, or product facts.",
     `Departments: ${JSON.stringify(input.departments)}`,
-    `Department/category pairs: ${JSON.stringify(input.categories)}`,
+    `Categories grouped by department: ${JSON.stringify(Object.fromEntries(categoriesByDepartment))}`,
     `Products: ${JSON.stringify(products)}`,
   ].join("\n");
+}
+
+function retryDelayMs(response: Response, message: string): number | null {
+  const retryAfter = response.headers.get("Retry-After");
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, MAX_RETRY_DELAY_MS);
+    const retryAt = Date.parse(retryAfter);
+    if (Number.isFinite(retryAt)) return Math.min(Math.max(retryAt - Date.now(), 0), MAX_RETRY_DELAY_MS);
+  }
+
+  const match = message.match(/(?:try again|retry) (?:in|after) ([\d.]+)\s*(ms|s|seconds?|m|minutes?)\b/i);
+  if (match) {
+    const amount = Number(match[1]);
+    const unit = match[2].toLowerCase();
+    const multiplier = unit === "ms" ? 1 : unit.startsWith("m") ? 60_000 : 1000;
+    const delay = amount * multiplier;
+    return delay <= MAX_RETRY_DELAY_MS ? delay : null;
+  }
+  if (response.status === 402 && /in-flight requests/i.test(message)) return 2_000;
+  if ([408, 429, 500, 502, 503, 504].includes(response.status)) return DEFAULT_RETRY_DELAY_MS;
+  return null;
 }
 
 async function requestProvider(
@@ -103,7 +140,7 @@ async function requestProvider(
       model: provider.model,
       messages: [{ role: "user", content: prompt }],
       temperature: 0,
-      max_tokens: 8_192,
+      max_tokens: 2_048,
       response_format: { type: "json_object" },
     }),
     signal: AbortSignal.timeout(30_000),
@@ -113,7 +150,8 @@ async function requestProvider(
     error?: { message?: string };
   };
   if (!response.ok) {
-    throw new Error(result.error?.message ?? `${provider.name} returned HTTP ${response.status}.`);
+    const message = result.error?.message ?? `${provider.name} returned HTTP ${response.status}.`;
+    throw new ProviderRequestError(message, retryDelayMs(response, message));
   }
   const content = result.choices?.[0]?.message?.content;
   if (typeof content !== "string") throw new Error(`${provider.name} returned no JSON content.`);
@@ -152,14 +190,23 @@ export async function suggestCatalogueFieldsWithFallback(
     const failures: string[] = [];
     let batchSuggestions: CatalogueFieldSuggestion[] | undefined;
     for (const provider of providers) {
-      try {
-        const result = await requestProvider(provider, promptFor(input, batch), fetcher);
-        batchSuggestions = validateSuggestions(result, input, batch);
-        usedProviders.add(provider.name);
-        break;
-      } catch (error) {
-        failures.push(`${provider.name}: ${error instanceof Error ? error.message : "request failed"}`);
+      for (let attempt = 0; attempt <= RETRIES_PER_PROVIDER; attempt += 1) {
+        try {
+          const result = await requestProvider(provider, promptFor(input, batch), fetcher);
+          batchSuggestions = validateSuggestions(result, input, batch);
+          usedProviders.add(provider.name);
+          break;
+        } catch (error) {
+          const retryDelay = error instanceof ProviderRequestError ? error.retryDelayMs : null;
+          if (retryDelay !== null && attempt < RETRIES_PER_PROVIDER) {
+            await new Promise((resolve) => setTimeout(resolve, retryDelay));
+            continue;
+          }
+          failures.push(`${provider.name}: ${error instanceof Error ? error.message : "request failed"}`);
+          break;
+        }
       }
+      if (batchSuggestions) break;
     }
     if (!batchSuggestions) {
       throw new Error(`All configured fallback providers failed. ${failures.join(" ")}`);
