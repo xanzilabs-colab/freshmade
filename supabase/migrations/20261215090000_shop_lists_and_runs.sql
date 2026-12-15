@@ -396,7 +396,7 @@ begin
         )
   ) then
     raise exception 'invalid_shop_list_item';
-  end;
+  end if;
   select id into v_list_id
     from public.shop_lists
     where id = p_list_id and owner_id = p_owner and status = 'draft'
@@ -619,7 +619,7 @@ begin
     and v_list.status in ('submitted', 'paid', 'claimed', 'shopping', 'packed', 'out_for_delivery', 'delivered', 'closed') then
     return v_list;
   end if;
-  if v_list.status <> 'draft' then raise exception 'shop_list_not_submittable'; end;
+  if v_list.status <> 'draft' then raise exception 'shop_list_not_submittable'; end if;
   if not exists (select 1 from public.shop_list_items where list_id = p_list_id) then
     raise exception 'shop_list_items_required';
   end if;
@@ -788,7 +788,7 @@ begin
       )
   ) then
     raise exception 'shop_list_not_paid';
-  end;
+  end if;
 
   update public.shop_lists
   set status = 'claimed'
