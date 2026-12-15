@@ -3,9 +3,15 @@ import { canManageManualMenu, rankCatalogueDepartments } from "@/lib/vendor-menu
 
 const departments = [
   { name: "Bakery", sort_order: 10 },
+  { name: "Beverages, Juices & Cordials", sort_order: 20 },
+  { name: "Coffee, Tea & Hot Drinks", sort_order: 25 },
+  { name: "Dairy & Eggs", sort_order: 50 },
   { name: "Fresh Produce", sort_order: 30 },
   { name: "Liquor, Beer & Wine", sort_order: 110 },
+  { name: "Maize", sort_order: 75 },
   { name: "Pantry & Dry Goods", sort_order: 70 },
+  { name: "Snacks & Sweets", sort_order: 100 },
+  { name: "Baby", sort_order: 140 },
   { name: "Live Poultry", sort_order: 130 },
 ];
 
@@ -19,7 +25,29 @@ describe("vendor menu policy", () => {
 
   it("prioritizes departments that match assigned vendor categories", () => {
     expect(rankCatalogueDepartments(departments, ["spaza-shops"]).map((department) => department.name))
-      .toEqual(["Pantry & Dry Goods", "Bakery", "Fresh Produce", "Liquor, Beer & Wine", "Live Poultry"]);
+      .toEqual([
+        "Pantry & Dry Goods",
+        "Beverages, Juices & Cordials",
+        "Coffee, Tea & Hot Drinks",
+        "Maize",
+        "Snacks & Sweets",
+        "Bakery",
+        "Fresh Produce",
+        "Dairy & Eggs",
+        "Baby",
+        "Liquor, Beer & Wine",
+        "Live Poultry",
+      ]);
+    expect(rankCatalogueDepartments(departments, ["groceries-fresh-produce"]).slice(0, 7).map((department) => department.name))
+      .toEqual([
+        "Fresh Produce",
+        "Bakery",
+        "Beverages, Juices & Cordials",
+        "Coffee, Tea & Hot Drinks",
+        "Dairy & Eggs",
+        "Pantry & Dry Goods",
+        "Maize",
+      ]);
     expect(rankCatalogueDepartments(departments, ["livestock"])[0].name).toBe("Live Poultry");
     expect(rankCatalogueDepartments(departments, ["liquor-stores"])[0].name).toBe("Liquor, Beer & Wine");
   });
