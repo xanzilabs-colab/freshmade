@@ -9,6 +9,7 @@ import { zar } from "@/lib/money";
 import { CUSTOM_MENU_CATEGORY, MENU_CATEGORY_OPTIONS, menuCategoryOptions } from "@/lib/menu-categories";
 import { cachedFetch, clearClientReadCache } from "@/lib/client-read-cache";
 import type { VendorOptionGroupInput } from "@/lib/vendor-menu-options";
+import { VendorMenuCatalogue } from "@/components/vendor/vendor-menu-catalogue";
 
 type EditorOption = VendorOptionGroupInput["options"][number] & { key: string };
 type EditorOptionGroup = Omit<VendorOptionGroupInput, "options"> & { key: string; options: EditorOption[] };
@@ -83,23 +84,34 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   const [busy, setBusy] = useState(false);
   const [deletingImageId, setDeletingImageId] = useState("");
   const [loading, setLoading] = useState(!isNew);
+  const [menuModeLoaded, setMenuModeLoaded] = useState(!isNew);
+  const [manualMenuAllowed, setManualMenuAllowed] = useState(false);
+  const [menuModeError, setMenuModeError] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
   useEffect(() => {
     let cancelled = false;
     void cachedFetch("/api/vendor/menu").then(async (response) => {
-      const body = await response.json() as { menuCategories?: string[]; defaultPrepMinutes?: number; error?: string };
+      const body = await response.json() as { menuCategories?: string[]; defaultPrepMinutes?: number; canManageManualMenu?: boolean; error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load menu categories.");
+      if (typeof body.canManageManualMenu !== "boolean") throw new Error("Could not determine your menu options.");
       if (!cancelled) {
         setMenuCategories(body.menuCategories ?? []);
         setDefaultPrepMinutes(body.defaultPrepMinutes ?? 20);
+        setManualMenuAllowed(body.canManageManualMenu);
       }
     }).catch((reason: unknown) => {
-      if (!cancelled) setError(reason instanceof Error ? reason.message : "Could not load menu categories.");
+      if (!cancelled) {
+        const message = reason instanceof Error ? reason.message : "Could not load menu categories.";
+        setError(message);
+        if (isNew) setMenuModeError(message);
+      }
+    }).finally(() => {
+      if (!cancelled) setMenuModeLoaded(true);
     });
     return () => { cancelled = true; };
-  }, []);
+  }, [isNew]);
 
   useEffect(() => {
     if (isNew) return;
@@ -250,6 +262,12 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
     }
   }
 
+  if (isNew && !menuModeLoaded) return <p className="card p-5 text-sm text-[var(--muted)]">Loading menu options...</p>;
+  if (isNew && menuModeError) return <main className="vendor-page mx-auto max-w-xl px-4 py-6">
+    <Link href="/vendor/menu" className="font-bold text-[var(--primary-700)]">{"<"} Menu</Link>
+    <p className="mt-5 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{menuModeError}</p>
+  </main>;
+  if (isNew && !manualMenuAllowed) return <VendorMenuCatalogue />;
   if (loading) return <p className="card p-5 text-sm text-[var(--muted)]">Loading menu item...</p>;
 
   const categoryOptions = menuCategoryOptions(menuCategories);

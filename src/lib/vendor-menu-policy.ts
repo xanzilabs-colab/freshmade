@@ -1,0 +1,57 @@
+export const MANUAL_MENU_CATEGORY_SLUGS = [
+  "shisanyama-braai",
+  "street-food-kotas",
+  "traditional-plates",
+  "offal-walkaways",
+  "bakeries-cafes",
+  "desserts-ice-cream",
+  "restaurants-fast-food",
+] as const;
+
+const departmentPriorities: { categorySlugs: string[]; departments: string[] }[] = [
+  { categorySlugs: ["livestock"], departments: ["Live Poultry", "Dairy & Eggs", "Meat & Seafood"] },
+  { categorySlugs: ["hubbly-products"], departments: ["Hubbly", "Liquor, Beer & Wine"] },
+  { categorySlugs: ["liquor-stores"], departments: ["Liquor, Beer & Wine", "Beverages, Juices & Cordials", "Snacks & Sweets"] },
+  { categorySlugs: ["home-garden-nurseries"], departments: ["Home & Garden", "Pets"] },
+  { categorySlugs: ["spaza-shops"], departments: ["Pantry & Dry Goods", "Beverages, Juices & Cordials", "Snacks & Sweets", "Bakery", "Fresh Produce"] },
+  {
+    categorySlugs: ["groceries-fresh-produce", "groceries-retail"],
+    departments: [
+      "Fresh Produce",
+      "Bakery",
+      "Beverages, Juices & Cordials",
+      "Dairy & Eggs",
+      "Pantry & Dry Goods",
+      "Meat & Seafood",
+      "Frozen Foods",
+      "Snacks & Sweets",
+      "Household & Cleaning",
+      "Personal Care",
+    ],
+  },
+];
+
+export function canManageManualMenu(categorySlugs: Iterable<string>): boolean {
+  const slugs = new Set(categorySlugs);
+  return MANUAL_MENU_CATEGORY_SLUGS.some((slug) => slugs.has(slug));
+}
+
+export function rankCatalogueDepartments<T extends { name: string; sort_order: number }>(
+  departments: T[],
+  categorySlugs: Iterable<string>,
+): T[] {
+  const slugs = new Set(categorySlugs);
+  const priorityNames = departmentPriorities
+    .filter((rule) => rule.categorySlugs.some((slug) => slugs.has(slug)))
+    .flatMap((rule) => rule.departments);
+  const priority = new Map<string, number>();
+  for (const name of priorityNames) {
+    const key = name.toLocaleLowerCase();
+    if (!priority.has(key)) priority.set(key, priority.size);
+  }
+  return [...departments].sort((a, b) => {
+    const rankA = priority.get(a.name.toLocaleLowerCase()) ?? Number.MAX_SAFE_INTEGER;
+    const rankB = priority.get(b.name.toLocaleLowerCase()) ?? Number.MAX_SAFE_INTEGER;
+    return rankA - rankB || a.sort_order - b.sort_order || a.name.localeCompare(b.name);
+  });
+}

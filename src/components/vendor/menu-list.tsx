@@ -9,17 +9,19 @@ import { cachedFetch, clearClientReadCache, peekCachedJson } from "@/lib/client-
 
 type Product = { id: string; name: string; description: string | null; menu_category: string; price_cents: number; is_available: boolean; track_stock: boolean; stock_count: number | null; ready_now: boolean; prep_minutes: number | null; available_for_delivery: boolean; available_for_collection: boolean; product_images: { url: string }[] };
 export function MenuList() {
-  const cachedMenu = peekCachedJson<{ products?: Product[] }>("/api/vendor/menu");
+  const cachedMenu = peekCachedJson<{ products?: Product[]; canManageManualMenu?: boolean }>("/api/vendor/menu");
   const [products, setProducts] = useState<Product[]>(cachedMenu?.products ?? []);
+  const [canManageManualMenu, setCanManageManualMenu] = useState(cachedMenu?.canManageManualMenu);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [updatingAll, setUpdatingAll] = useState(false);
   const [updatingProducts, setUpdatingProducts] = useState<Set<string>>(() => new Set());
   const [loading, setLoading] = useState(!cachedMenu);
   const reload = () => cachedFetch("/api/vendor/menu").then(async (response) => {
-    const body = await response.json() as { products?: Product[]; error?: string };
+    const body = await response.json() as { products?: Product[]; canManageManualMenu?: boolean; error?: string };
     if (!response.ok) throw new Error(body.error ?? "Could not load menu.");
     setProducts(body.products ?? []);
+    setCanManageManualMenu(body.canManageManualMenu);
   }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load menu.")).finally(() => setLoading(false));
   useEffect(() => { void reload(); }, []);
   async function toggle(product: Product, patch: Partial<Product>) {
@@ -72,7 +74,7 @@ export function MenuList() {
   return <section className="vendor-menu-list">
     <div className="vendor-menu-toolbar mb-4 flex flex-wrap items-center justify-between gap-3">
       <input className="field min-w-48 flex-1" aria-label="Search menu" placeholder="Search menu" value={query} onChange={(event) => setQuery(event.target.value)} />
-      <Link className="btn btn-primary" href="/vendor/menu/new">+ Add item</Link>
+      <Link className="btn btn-primary" href="/vendor/menu/new">{canManageManualMenu === false ? "Browse catalogue" : "+ Add item"}</Link>
     </div>
     {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
     {loading ? <div className="space-y-3" aria-label="Loading menu"><div className="skeleton h-24 rounded-2xl" /><div className="skeleton h-24 rounded-2xl" /></div> : products.length ? <>

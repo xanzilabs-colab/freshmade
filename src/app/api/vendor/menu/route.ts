@@ -5,6 +5,8 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { optionGroupsForRpc, VendorOptionGroupsSchema } from "@/lib/vendor-menu-options";
 import { groupByMenuCategory } from "@/lib/menu-categories";
+import { canManageManualMenu } from "@/lib/vendor-menu-policy";
+import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
 
 const Update = z.object({
   productId: z.string().uuid(),
@@ -37,9 +39,13 @@ const Create = z.object({
 export async function GET() {
   try {
     const { vendor } = await requireVendor();
-    const { data, error } = await supabaseAdmin().from("products").select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,available_for_delivery,available_for_collection,product_images(path,sort_order)").eq("vendor_id", vendor.id).is("deleted_at", null).order("sort_order");
-    if (error) throw error;
     const admin = supabaseAdmin();
+    const [menuResult, categorySlugs] = await Promise.all([
+      admin.from("products").select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,available_for_delivery,available_for_collection,product_images(path,sort_order)").eq("vendor_id", vendor.id).is("deleted_at", null).order("sort_order"),
+      vendorCategorySlugs(admin, vendor.id, vendor.category_id),
+    ]);
+    const { data, error } = menuResult;
+    if (error) throw error;
     const products = (data ?? []).map((product) => ({
       ...product,
       product_images: product.product_images.map((image) => ({
@@ -51,15 +57,21 @@ export async function GET() {
       products,
       menuCategories: groupByMenuCategory(products).map((group) => group.category),
       defaultPrepMinutes: vendor.default_prep_minutes,
+      canManageManualMenu: canManageManualMenu(categorySlugs),
     });
   } catch (error) { return toResponse(error); }
 }
 export async function POST(request: Request) {
   try {
     const { vendor } = await requireVendor();
+    const admin = supabaseAdmin();
+    const categorySlugs = await vendorCategorySlugs(admin, vendor.id, vendor.category_id);
+    if (!canManageManualMenu(categorySlugs)) {
+      throw new HttpError(403, "Choose items from the shop catalogue to add products to your menu.");
+    }
     const input = Create.parse(await request.json());
     if (input.trackStock && input.stockCount === null) throw new HttpError(400, "Enter a stock count when stock tracking is on.");
-    const { data: productId, error } = await supabaseAdmin().rpc("save_vendor_menu_item", {
+    const { data: productId, error } = await admin.rpc("save_vendor_menu_item", {
       p_product_id: null,
       p_vendor_id: vendor.id,
       p_product: {
