@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { normalizeCatalogueImport, parseCatalogueJson, type CatalogueImportRow } from "@/lib/shop-catalogue-import";
 import { filterShopCatalogueProducts } from "@/lib/shop-catalogue-filter";
+import { applyCatalogueFieldSuggestions } from "@/lib/shop-catalogue-enrichment";
+import { suggestCatalogueFields } from "@/lib/shop-catalogue-gemini";
 
 type Department = { id: string; name: string; sort_order: number; is_active: boolean };
 type Category = { id: string; department_id: string; name: string; sort_order: number; is_active: boolean };
@@ -31,6 +33,7 @@ export function AdminShopCatalogue() {
   const [filter, setFilter] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [fillingFields, setFillingFields] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -95,7 +98,23 @@ export function AdminShopCatalogue() {
       const rows = normalizeCatalogueImport(parsed);
       setImportRows(rows);
       setImportName(file.name);
-      setMessage(`${rows.length} unique products ready to review.`);
+      setFillingFields(true);
+      setMessage(`Asking Gemini to fill missing brand, size, department and category fields for ${rows.length} products…`);
+      try {
+        const suggestions = await suggestCatalogueFields(rows, ...activeTaxonomy());
+        const enrichedRows = applyCatalogueFieldSuggestions(rows, suggestions);
+        const filledFields = rows.reduce((count, row, index) => count + (["brand", "sizeLabel", "department", "category"] as const)
+          .filter((field) => !row[field]?.trim() && Boolean(enrichedRows[index][field]?.trim())).length, 0);
+        setImportRows((current) => applyCatalogueFieldSuggestions(current, suggestions));
+        setMessage(filledFields
+          ? `Gemini filled or suggested ${filledFields} missing fields across ${rows.length} products. Review before importing.`
+          : `${rows.length} products ready to review; Gemini found no additional fields to fill.`);
+      } catch (reason) {
+        setError(`The JSON was read, but Gemini could not fill the missing fields. Review and enter them manually. ${reason instanceof Error ? reason.message : ""}`.trim());
+        setMessage(`${rows.length} products were parsed and remain available to review and import.`);
+      } finally {
+        setFillingFields(false);
+      }
     } catch (reason) {
       setImportRows([]);
       setImportName("");
@@ -106,6 +125,63 @@ export function AdminShopCatalogue() {
 
   const cents = (value: string) => Math.round(Number(value.replace(",", ".")) * 100);
   const categoriesForDepartment = (departmentId: string) => (data?.categories ?? []).filter((item) => item.department_id === departmentId);
+  function activeTaxonomy() {
+    const departments = (data?.departments ?? []).filter((item) => item.is_active);
+    const departmentNameById = new Map(departments.map((item) => [item.id, item.name]));
+    const categories = (data?.categories ?? []).filter((item) => item.is_active).flatMap((item) => {
+      const departmentName = departmentNameById.get(item.department_id);
+      return departmentName ? [{ department: departmentName, name: item.name }] : [];
+    });
+    return [departments.map((item) => item.name), categories] as const;
+  }
+
+  async function fillProductFields() {
+    if (fillingFields || busy) return;
+    if (!product.name.trim()) {
+      setError("Enter the product name first so Gemini can fill the missing fields.");
+      return;
+    }
+    setError("");
+    setMessage("");
+    setFillingFields(true);
+    try {
+      const selectedDepartment = data?.departments.find((item) => item.id === product.departmentId);
+      const selectedCategory = data?.categories.find((item) => item.id === product.categoryId);
+      const suggestions = await suggestCatalogueFields([{
+        name: product.name.trim(),
+        brand: product.brand.trim() || null,
+        sizeLabel: product.sizeLabel.trim() || null,
+        department: selectedDepartment?.name ?? null,
+        category: selectedCategory?.name ?? null,
+      }], ...activeTaxonomy());
+      const suggestion = suggestions.find((item) => item.index === 0);
+      if (!suggestion) {
+        setMessage("Those product fields are already filled in.");
+        return;
+      }
+      const departments = data?.departments ?? [];
+      const categories = data?.categories ?? [];
+      setProduct((current) => {
+        const departmentId = current.departmentId || departments.find((item) => item.name === suggestion.department)?.id || "";
+        const categoryId = current.categoryId || categories.find((item) => (
+          item.name === suggestion.category && item.department_id === departmentId
+        ))?.id || "";
+        return {
+          ...current,
+          brand: current.brand.trim() ? current.brand : suggestion.brand || "",
+          sizeLabel: current.sizeLabel.trim() ? current.sizeLabel : suggestion.sizeLabel || "",
+          departmentId,
+          categoryId,
+        };
+      });
+      setMessage("Gemini filled missing fields where it could. Review them before saving.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Gemini could not fill the product fields.");
+    } finally {
+      setFillingFields(false);
+    }
+  }
+
   function updateImportRow(index: number, changes: Partial<CatalogueImportRow>) {
     setImportRows((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, ...changes } : row));
   }
@@ -144,8 +220,8 @@ export function AdminShopCatalogue() {
       <h2 className="text-xl font-bold">Import a JSON catalogue</h2>
       <p className="text-sm text-[var(--text-2)]">Accepts arrays and common objects such as products, items, results, catalogue or data. Product fields may use name, title, description, brand, size, price, image, barcode, id, department/aisle and category.</p>
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-secondary" type="button" onClick={() => fileInput.current?.click()}>Choose JSON file</button>
-        <input ref={fileInput} hidden type="file" accept="application/json,.json" onChange={(event) => {
+        <button className="btn btn-secondary" type="button" disabled={busy || fillingFields} onClick={() => fileInput.current?.click()}>Choose JSON file</button>
+        <input ref={fileInput} hidden disabled={busy || fillingFields} type="file" accept="application/json,.json" onChange={(event) => {
           const file = event.target.files?.[0];
           if (file) void readFile(file);
           event.currentTarget.value = "";
@@ -156,7 +232,7 @@ export function AdminShopCatalogue() {
         <p className="text-sm text-[var(--text-2)]">Review and edit every imported field before saving. Changes are applied only when you click Import.</p>
         <div className="admin-shopcatalogue-import-target">
           <label>Assign every product to department
-            <select value={importDepartmentId} onChange={(event) => {
+            <select disabled={fillingFields} value={importDepartmentId} onChange={(event) => {
               setImportDepartmentId(event.target.value);
               setImportCategoryId("");
             }}>
@@ -165,12 +241,12 @@ export function AdminShopCatalogue() {
             </select>
           </label>
           <label>Assign every product to category
-            <select value={importCategoryId} disabled={!importDepartmentId} onChange={(event) => setImportCategoryId(event.target.value)}>
+            <select value={importCategoryId} disabled={fillingFields || !importDepartmentId} onChange={(event) => setImportCategoryId(event.target.value)}>
               <option value="">No specific category</option>
               {categoriesForDepartment(importDepartmentId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
             </select>
           </label>
-          <button type="button" className="btn btn-secondary" disabled={!importDepartmentId} onClick={applyImportTarget}>Apply to all</button>
+          <button type="button" className="btn btn-secondary" disabled={fillingFields || !importDepartmentId} onClick={applyImportTarget}>Apply to all</button>
         </div>
         <div className="admin-shopcatalogue-preview">{importRows.map((row, index) => <article key={`${row.externalId ?? row.name}-${index}`}>
           <div className="admin-shopcatalogue-preview-image">
@@ -179,30 +255,32 @@ export function AdminShopCatalogue() {
               : <span aria-hidden="true">No image</span>}
           </div>
           <div className="admin-shopcatalogue-preview-fields">
-            <label>Name<input value={row.name} maxLength={160} onChange={(event) => updateImportRow(index, { name: event.target.value })} /></label>
-            <label>Brand<input value={row.brand ?? ""} maxLength={100} onChange={(event) => updateImportRow(index, { brand: event.target.value || null })} /></label>
-            <label>Size<input value={row.sizeLabel ?? ""} maxLength={80} onChange={(event) => updateImportRow(index, { sizeLabel: event.target.value || null })} /></label>
-            <label>Price (rand)<input inputMode="decimal" value={(row.priceCents / 100).toFixed(2)} onChange={(event) => updateImportRow(index, { priceCents: cents(event.target.value) })} /></label>
-            <label>Department<select value={data?.departments.find((item) => item.name === row.department)?.id ?? ""} onChange={(event) => {
+            <label>Name<input disabled={fillingFields} value={row.name} maxLength={160} onChange={(event) => updateImportRow(index, { name: event.target.value })} /></label>
+            <label>Brand<input disabled={fillingFields} value={row.brand ?? ""} maxLength={100} onChange={(event) => updateImportRow(index, { brand: event.target.value || null })} /></label>
+            <label>Size<input disabled={fillingFields} value={row.sizeLabel ?? ""} maxLength={80} onChange={(event) => updateImportRow(index, { sizeLabel: event.target.value || null })} /></label>
+            <label>Price (rand)<input disabled={fillingFields} inputMode="decimal" value={(row.priceCents / 100).toFixed(2)} onChange={(event) => updateImportRow(index, { priceCents: cents(event.target.value) })} /></label>
+            <label>Department<select disabled={fillingFields} value={data?.departments.find((item) => item.name === row.department)?.id ?? ""} onChange={(event) => {
               const department = data?.departments.find((item) => item.id === event.target.value);
               updateImportRow(index, { department: department?.name ?? null, category: null });
             }}>
               <option value="">Keep JSON value{row.department ? ` (${row.department})` : ""}</option>
               {(data?.departments ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
             </select></label>
-            <label>Category<select value={data?.categories.find((item) => item.name === row.category)?.id ?? ""} disabled={!row.department} onChange={(event) => {
+            <label>Category<select value={data?.categories.find((item) => (
+              item.name === row.category && item.department_id === data?.departments.find((entry) => entry.name === row.department)?.id
+            ))?.id ?? ""} disabled={fillingFields || !row.department} onChange={(event) => {
               const category = data?.categories.find((item) => item.id === event.target.value);
               updateImportRow(index, { category: category?.name ?? null });
             }}>
               <option value="">Keep JSON value{row.category ? ` (${row.category})` : ""}</option>
               {categoriesForDepartment(data?.departments.find((item) => item.name === row.department)?.id ?? "").map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
             </select></label>
-            <label className="admin-shopcatalogue-preview-wide">Description<textarea rows={2} value={row.description ?? ""} maxLength={1_000} onChange={(event) => updateImportRow(index, { description: event.target.value || null })} /></label>
-            <label className="admin-shopcatalogue-preview-wide">Image URL or path<input value={row.imagePath ?? ""} maxLength={1_000} onChange={(event) => updateImportRow(index, { imagePath: event.target.value || null })} /></label>
+            <label className="admin-shopcatalogue-preview-wide">Description<textarea disabled={fillingFields} rows={2} value={row.description ?? ""} maxLength={1_000} onChange={(event) => updateImportRow(index, { description: event.target.value || null })} /></label>
+            <label className="admin-shopcatalogue-preview-wide">Image URL or path<input disabled={fillingFields} value={row.imagePath ?? ""} maxLength={1_000} onChange={(event) => updateImportRow(index, { imagePath: event.target.value || null })} /></label>
           </div>
-          <button type="button" className="btn btn-secondary" onClick={() => setImportRows((rows) => rows.filter((_, rowIndex) => rowIndex !== index))}>Remove</button>
+          <button type="button" className="btn btn-secondary" disabled={fillingFields} onClick={() => setImportRows((rows) => rows.filter((_, rowIndex) => rowIndex !== index))}>Remove</button>
         </article>)}</div>
-        <button className="btn btn-primary w-fit" disabled={busy} onClick={() => void importJson(importRows)}>Import and update {importRows.length} products</button>
+        <button className="btn btn-primary w-fit" disabled={busy || fillingFields} onClick={() => void importJson(importRows)}>Import and update {importRows.length} products</button>
       </>}
     </section>
 
@@ -240,7 +318,12 @@ export function AdminShopCatalogue() {
     <section className="card mt-4 grid gap-4 p-5">
       <h2 className="text-xl font-bold">{product.id ? "Edit catalogue product" : "Add catalogue product"}</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <input placeholder="Product name" value={product.name} onChange={(event) => setProduct({ ...product, name: event.target.value })} />
+        <label className="grid gap-1 text-sm font-semibold lg:col-span-2">Product name
+          <input placeholder="Product name" value={product.name} onChange={(event) => setProduct({ ...product, name: event.target.value })} />
+        </label>
+        <button type="button" className="btn btn-secondary self-end" disabled={busy || fillingFields || !product.name.trim()} onClick={() => void fillProductFields()}>
+          {fillingFields ? "Gemini is filling…" : "Fill missing fields with Gemini"}
+        </button>
         <input placeholder="Brand" value={product.brand} onChange={(event) => setProduct({ ...product, brand: event.target.value })} />
         <input placeholder="Size" value={product.sizeLabel} onChange={(event) => setProduct({ ...product, sizeLabel: event.target.value })} />
         <input placeholder="Price (rand)" inputMode="decimal" value={product.price} onChange={(event) => setProduct({ ...product, price: event.target.value })} />
@@ -257,13 +340,13 @@ export function AdminShopCatalogue() {
         <textarea className="sm:col-span-3" placeholder="Description" value={product.description} onChange={(event) => setProduct({ ...product, description: event.target.value })} />
       </div>
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary" disabled={busy || !product.name || !product.price} onClick={() => void save("product", {
+        <button className="btn btn-primary" disabled={busy || fillingFields || !product.name || !product.price} onClick={() => void save("product", {
           id: product.id || undefined, name: product.name, description: product.description || null, brand: product.brand || null,
           sizeLabel: product.sizeLabel || null, barcode: product.barcode || null, externalId: product.externalId || null,
           sourceUrl: product.sourceUrl || null, priceCents: cents(product.price), imagePath: product.imagePath || null,
           departmentId: product.departmentId || null, categoryId: product.categoryId || null, isActive: product.isActive,
         })}>{product.id ? "Save product" : "Add product"}</button>
-        {product.id && <button className="btn btn-secondary" type="button" onClick={() => setProduct(emptyProduct)}>Cancel edit</button>}
+        {product.id && <button className="btn btn-secondary" type="button" disabled={fillingFields} onClick={() => setProduct(emptyProduct)}>Cancel edit</button>}
       </div>
     </section>
 

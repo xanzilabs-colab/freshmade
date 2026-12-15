@@ -12,3 +12,6 @@ verify_jwt = true
 
 [functions.shop-list-match]
 verify_jwt = true
+
+[functions.shop-catalogue-enrich]
+verify_jwt = true

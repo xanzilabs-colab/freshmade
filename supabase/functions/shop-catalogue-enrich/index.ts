@@ -1,0 +1,160 @@
+import { generateJson } from "../_shared/gemini.ts";
+import { preflight, respond, serviceClient } from "../_shared/http.ts";
+
+type ProductInput = {
+  index: number;
+  name: string;
+  brand: string | null;
+  sizeLabel: string | null;
+  department: string | null;
+  category: string | null;
+};
+type CategoryInput = { department: string; name: string };
+type Suggestion = Omit<ProductInput, "name">;
+
+class HttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+function nullableText(value: unknown, field: string, status = 400): string | null {
+  if (value === null || typeof value === "string") return value;
+  throw new HttpError(status, `The product ${field} value is invalid.`);
+}
+
+function validateInput(value: unknown): {
+  products: ProductInput[];
+  departments: string[];
+  categories: CategoryInput[];
+} {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new HttpError(400, "The catalogue request is invalid.");
+  const input = value as Record<string, unknown>;
+  if (!Array.isArray(input.products) || input.products.length < 1 || input.products.length > 200
+    || !Array.isArray(input.departments) || input.departments.length > 200
+    || !Array.isArray(input.categories) || input.categories.length > 500) {
+    throw new HttpError(400, "Choose between one and 200 products and provide the active catalogue departments and categories.");
+  }
+  if (input.departments.some((entry) => typeof entry !== "string")) {
+    throw new HttpError(400, "The catalogue department list is invalid.");
+  }
+  const departments = input.departments as string[];
+  const categories = input.categories.flatMap((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new HttpError(400, "The catalogue category list is invalid.");
+    const row = entry as Record<string, unknown>;
+    if (typeof row.department !== "string" || typeof row.name !== "string") {
+      throw new HttpError(400, "The catalogue category list is invalid.");
+    }
+    return [{ department: row.department, name: row.name }];
+  });
+  const products = input.products.map((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new HttpError(400, "Each product must be an object.");
+    const row = entry as Record<string, unknown>;
+    if (typeof row.index !== "number" || !Number.isInteger(row.index)
+      || typeof row.name !== "string" || row.name.trim().length < 1 || row.name.length > 160) {
+      throw new HttpError(400, "Each product needs a valid index and name.");
+    }
+    return {
+      index: row.index,
+      name: row.name.trim(),
+      brand: nullableText(row.brand, "brand"),
+      sizeLabel: nullableText(row.sizeLabel, "size"),
+      department: nullableText(row.department, "department"),
+      category: nullableText(row.category, "category"),
+    };
+  });
+  if (new Set(products.map((product) => product.index)).size !== products.length) {
+    throw new HttpError(400, "Product indexes must be unique.");
+  }
+  return { products, departments, categories };
+}
+
+function validateSuggestions(
+  value: unknown,
+  products: ProductInput[],
+  departments: string[],
+  categories: CategoryInput[],
+): Suggestion[] {
+  if (!Array.isArray(value) || value.length !== products.length) throw new Error("Gemini did not return one result for every product.");
+  const productsByIndex = new Map(products.map((product) => [product.index, product]));
+  const seen = new Set<number>();
+  return value.map((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("Gemini returned an invalid product suggestion.");
+    const row = entry as Record<string, unknown>;
+    const product = typeof row.index === "number" ? productsByIndex.get(row.index) : undefined;
+    if (!product || seen.has(product.index)) throw new Error("Gemini returned a missing or duplicate product index.");
+    seen.add(product.index);
+    const brandSuggestion = nullableText(row.brand, "brand", 500);
+    const sizeSuggestion = nullableText(row.sizeLabel, "size", 500);
+    const departmentSuggestion = nullableText(row.department, "department", 500);
+    const categorySuggestion = nullableText(row.category, "category", 500);
+    const department = product.department ?? departmentSuggestion;
+    const category = product.category ?? categorySuggestion;
+    if (!product.department && department !== null && !departments.includes(department)) {
+      throw new Error("Gemini chose a department outside the active catalogue.");
+    }
+    if (!product.category && category !== null && !categories.some((candidate) => (
+      candidate.name === category && candidate.department === department
+    ))) {
+      throw new Error("Gemini chose a category outside the selected department.");
+    }
+
+    const brand = product.brand ?? brandSuggestion;
+    const sizeLabel = product.sizeLabel ?? sizeSuggestion;
+    if ((!product.brand && brand && brand.length > 100) || (!product.sizeLabel && sizeLabel && sizeLabel.length > 80)) {
+      throw new Error("Gemini returned a brand or size that is too long.");
+    }
+    return {
+      index: product.index,
+      brand: product.brand ?? brand,
+      sizeLabel: product.sizeLabel ?? sizeLabel,
+      department,
+      category,
+    };
+  });
+}
+
+Deno.serve(async (request) => {
+  const preflightResponse = preflight(request);
+  if (preflightResponse) return preflightResponse;
+  if (request.method !== "POST") return respond({ error: "Method not allowed." }, 405);
+
+  try {
+    const authorization = request.headers.get("Authorization");
+    if (!authorization?.startsWith("Bearer ")) return respond({ error: "Sign in as an administrator to use Gemini." }, 401);
+    const admin = serviceClient();
+    const { data: { user }, error: authError } = await admin.auth.getUser(authorization.slice(7));
+    if (authError || !user) return respond({ error: "Your session has expired. Sign in again." }, 401);
+    const { data: profile, error: profileError } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
+    if (profileError) throw profileError;
+    if (profile?.role !== "admin") return respond({ error: "Administrator access is required." }, 403);
+
+    const input = validateInput(await request.json());
+    const suggestions: Suggestion[] = [];
+    for (let offset = 0; offset < input.products.length; offset += 25) {
+      const batch = input.products.slice(offset, offset + 25);
+      const prompt = [
+        "Fill only missing product details for a grocery catalogue using the product name and any existing details.",
+        "Return a JSON array, one object per input, with exactly these keys: index, brand, sizeLabel, department, category.",
+        "Copy all non-null existing fields exactly. Never overwrite or guess a value that is already present.",
+        "Infer brand only when it is clearly part of the name; otherwise return null. Extract the package quantity or size from the name (examples: 700g, 2L, 6 x 330ml); otherwise return null.",
+        "For department choose an exact name from the supplied department list, or null if none fits.",
+        "For category choose an exact category name from the supplied categories and only from the selected department; otherwise return null.",
+        "Do not invent departments, categories, brands, sizes, or product facts.",
+        `Departments: ${JSON.stringify(input.departments)}`,
+        `Department/category pairs: ${JSON.stringify(input.categories)}`,
+        `Products: ${JSON.stringify(batch)}`,
+      ].join("\n");
+      const batchSuggestions = await generateJson(
+        [{ text: prompt }],
+        (value) => validateSuggestions(value, batch, input.departments, input.categories),
+      );
+      suggestions.push(...batchSuggestions);
+    }
+    return respond({ suggestions });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Gemini could not fill catalogue fields.";
+    const status = error instanceof HttpError ? error.status : 500;
+    return respond({ error: message }, status);
+  }
+});
