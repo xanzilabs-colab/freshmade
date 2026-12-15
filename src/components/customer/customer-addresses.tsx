@@ -32,6 +32,7 @@ export function CustomerAddresses() {
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [recoverableLocation, setRecoverableLocation] = useState<CachedDeliveryLocation | null>(null);
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
+  const [menuAddress, setMenuAddress] = useState<Address | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [label, setLabel] = useState("");
   const [landmark, setLandmark] = useState("");
@@ -89,6 +90,7 @@ export function CustomerAddresses() {
 
   function resetForm() {
     locationLookupId.current += 1;
+    setMenuAddress(null);
     setEditingAddress(null);
     setLabel("");
     setLandmark("");
@@ -121,6 +123,7 @@ export function CustomerAddresses() {
 
   function startEditing(address: Address) {
     locationLookupId.current += 1;
+    setMenuAddress(null);
     setEditingAddress(address);
     setLabel(address.label);
     setLandmark(address.landmark ?? "");
@@ -310,43 +313,17 @@ export function CustomerAddresses() {
   }
 
   return <><div className="customer-app cm-account-page cm-saved-addresses">
-    <style>{`
-      .cm-saved-addresses .cm-page{max-width:760px;margin:0 auto;padding:28px 20px 64px}
-      .cm-saved-addresses .cm-page-heading{margin:18px 0 24px}
-      .cm-saved-addresses .cm-page-heading h1{font-size:clamp(30px,5vw,40px);letter-spacing:-.045em;margin:4px 0 8px}
-      .cm-saved-addresses .cm-page-heading p:last-child{color:#777;max-width:520px}
-      .cm-saved-addresses .cm-address-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:26px 0 12px}
-      .cm-saved-addresses .cm-address-toolbar h2{font-size:18px;margin:0;font-weight:750}
-      .cm-saved-addresses .cm-address-add{border:0;border-radius:12px;padding:12px 17px;background:var(--fm-teal-hover);color:#fff;font-weight:700;cursor:pointer}
-      .cm-saved-addresses .cm-address-card{border:1px solid #e9e9e5;border-radius:16px;padding:18px;margin:0 0 12px;background:#fff;box-shadow:0 3px 14px rgba(20,20,20,.035)}
-      .cm-saved-addresses .cm-address-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
-      .cm-saved-addresses .cm-address-card-heading h3{font-size:16px;font-weight:750;margin:0 0 5px}
-      .cm-saved-addresses .cm-address-text{color:#5e5e5e;line-height:1.5;margin:10px 0 0}
-      .cm-saved-addresses .cm-address-note{color:#888;font-size:13px;margin:7px 0 0}
-      .cm-saved-addresses .cm-address-card-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}
-      .cm-saved-addresses .cm-address-card-actions .cm-button{min-height:40px}
-      .cm-saved-addresses .cm-status-tag{display:inline-flex;background:var(--fm-teal-bg);color:var(--fm-teal-dark);border-radius:6px;padding:4px 7px;font-size:11px;font-weight:750}
-      .cm-saved-addresses .cm-address-modal{position:fixed;inset:0;z-index:1000;background:rgba(18,20,16,.42);display:flex;align-items:flex-end;justify-content:center;padding-top:24px}
-      .cm-saved-addresses .cm-address-modal-panel{background:#fff;width:min(100%,620px);max-height:92dvh;overflow:auto;border-radius:22px 22px 0 0;padding:22px 22px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.12)}
-      .cm-saved-addresses .cm-modal-grab{height:4px;width:38px;border-radius:9px;background:#d8d8d4;margin:-8px auto 18px}
-      .cm-saved-addresses .cm-modal-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
-      .cm-saved-addresses .cm-modal-heading h2{font-size:21px;margin:0;font-weight:800}
-      .cm-saved-addresses .cm-modal-close{width:38px;height:38px;border:0;border-radius:50%;background:#f3f3f0;font-size:22px;cursor:pointer}
-      .cm-saved-addresses .cm-address-form{border:0;box-shadow:none;padding:0;margin:0}
-      .cm-saved-addresses .cm-address-form>h2{display:none}
-      @media(min-width:700px){.cm-saved-addresses .cm-address-modal{align-items:center;padding:24px}.cm-saved-addresses .cm-address-modal-panel{border-radius:22px;max-height:88vh}}
-    `}</style>
     <CustomerHeader />
-    <main className="cm-page">
+    <main className="cm-page cm-addresses-page">
       <CustomerPageBack />
       <div className="cm-page-heading">
         <p className="cm-eyebrow">DELIVERY DETAILS</p>
         <h1>Saved addresses</h1>
-        <p>Manage the places you order to. Choose a default address or add another delivery point.</p>
+        <p>Choose where your orders go. Your default is used first at checkout.</p>
       </div>
       <div className="cm-address-toolbar">
-        <h2>Your addresses{!loading ? ` (${addresses.length})` : ""}</h2>
-        <button className="cm-address-add" type="button" onClick={() => { resetForm(); setFormOpen(true); }}>+ Add address</button>
+        <h2>{!loading ? `${addresses.length} saved` : "Saved addresses"}</h2>
+        <button className="cm-address-add" type="button" onClick={() => { resetForm(); setFormOpen(true); }}>+ Add a new address</button>
       </div>
       {loading ? <p className="cm-settings-note">Loading saved addresses...</p> : addresses.length === 0
         ? recoverableLocation
@@ -356,10 +333,11 @@ export function CustomerAddresses() {
             <button className="cm-link-button" type="button" onClick={() => { resetForm(); setFormOpen(true); }}>Add a different address</button>
           </div>
           : <div className="cm-empty-state"><span className="cm-empty-icon" aria-hidden>⌖</span><h2>No saved addresses yet</h2><p>Add your home or work delivery point to make checkout quicker.</p><button className="cm-button" type="button" onClick={() => { resetForm(); setFormOpen(true); }}>Add your first address</button></div>
-        : addresses.map((address) => <article className="cm-settings-card cm-address-card" key={address.id}>
+        : <div className="cm-address-list">{addresses.map((address) => <article className="cm-settings-card cm-address-card" key={address.id}>
           <div className="cm-address-card-heading">
-            <div><h3>{address.label}</h3>{address.is_default && <span className="cm-status-tag">Default address</span>}</div>
-            <button className="cm-link-button" type="button" disabled={busy} onClick={() => startEditing(address)}>Edit</button>
+            <span className="cm-address-row-icon">{address.label.toLowerCase() === "home" ? <AddressHomeIcon /> : <AddressLocationIcon />}</span>
+            <div className="cm-address-card-title"><h3>{address.label}</h3>{address.is_default && <span className="cm-status-tag">Default</span>}</div>
+            <button className="cm-address-options" type="button" aria-label={`Options for ${address.label}`} disabled={busy} onClick={() => setMenuAddress(address)}><AddressMoreIcon /></button>
           </div>
           {(address.typed_address_line || address.landmark || address.formatted_address) && <p className="cm-address-text">
             {[address.typed_address_line || address.landmark, address.formatted_address]
@@ -368,11 +346,7 @@ export function CustomerAddresses() {
               .join(", ")}
           </p>}
           {address.note && <p className="cm-address-note">Driver note: {address.note}</p>}
-          <div className="cm-address-card-actions">
-            {!address.is_default && <button className="cm-button cm-button--secondary" type="button" aria-busy={busy} disabled={busy} onClick={() => void setDefault(address)}>Set as default</button>}
-            <button className="cm-button cm-button--secondary" type="button" aria-busy={busy} disabled={busy} onClick={() => void remove(address.id)}>Remove</button>
-          </div>
-        </article>)}
+        </article>)}</div>}
       {error && !formOpen && <p className="cm-form-error" role="alert">{error}</p>}
       {message && !formOpen && <p className="cm-form-success" role="status">{message}</p>}
     </main>
@@ -421,6 +395,18 @@ export function CustomerAddresses() {
         </form>
       </section>
     </div>}
+    {menuAddress && <div className="cm-address-modal cm-address-options-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMenuAddress(null); }}>
+      <section className="cm-address-options-sheet" role="dialog" aria-modal="true" aria-labelledby="cm-address-options-title">
+        <div className="cm-modal-grab" />
+        <div className="cm-modal-heading"><h2 id="cm-address-options-title">{menuAddress.label}</h2><button className="cm-modal-close" type="button" aria-label="Close address options" onClick={() => setMenuAddress(null)}>×</button></div>
+        <p className="cm-address-text">{[menuAddress.typed_address_line || menuAddress.landmark, menuAddress.formatted_address].filter(Boolean).join(", ")}</p>
+        <div className="cm-address-option-list">
+          {!menuAddress.is_default && <button type="button" onClick={() => { const selected = menuAddress; setMenuAddress(null); void setDefault(selected); }}><AddressCheckIcon />Set as default</button>}
+          <button type="button" onClick={() => startEditing(menuAddress)}><AddressEditIcon />Edit address</button>
+          <button className="is-danger" type="button" disabled={busy} onClick={() => { const selected = menuAddress; setMenuAddress(null); void remove(selected.id); }}><AddressTrashIcon />Remove address</button>
+        </div>
+      </section>
+    </div>}
   </div>{mapOpen && <DeliveryLocationPicker
     initialPoint={point}
     initialLabel={landmark}
@@ -433,4 +419,24 @@ export function CustomerAddresses() {
 
 function AddressLocationIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
+}
+
+function AddressHomeIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-7 9 7v9H3z" /><path d="M9 20v-6h6v6" /></svg>;
+}
+
+function AddressMoreIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></svg>;
+}
+
+function AddressCheckIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>;
+}
+
+function AddressEditIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></svg>;
+}
+
+function AddressTrashIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>;
 }

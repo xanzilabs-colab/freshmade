@@ -46,24 +46,41 @@ export function AccountProfile() {
 
   return <div className="customer-app">
     <CustomerHeader />
-    <main className="cm-page cm-settings-page">
+    <main className="cm-page cm-settings-page cm-account-profile-page">
       <CustomerPageBack />
-      <div className="cm-page-heading"><p className="cm-eyebrow">YOUR DETAILS</p><h1>Profile</h1></div>
-      <form className="cm-settings-card cm-settings-form" onSubmit={(event) => void save(event)}>
-        <label className="cm-form-field">Name<input className="cm-input" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
-        <div><strong className="text-sm">WhatsApp</strong><p className="cm-settings-field-value">{profile?.phone_e164 ?? "Not linked"} {profile?.phone_verified ? "· Verified" : "· Not verified"}</p></div>
-        {profile?.email && <div><strong className="text-sm">Email</strong><p className="cm-settings-field-value">{profile.email}</p></div>}
-        {profile?.fetcha_id && <div className="customer-account-fetcha-id"><span><small>Your Fetcha ID</small><strong>{profile.fetcha_id}</strong></span><CopyIdButton value={profile.fetcha_id} /></div>}
-        {!profile?.phone_verified && <>
-          <p className="cm-settings-warning">Verify your WhatsApp number to recover your order history on another phone.</p>
-          <Link className="cm-settings-inline text-center" href="/account/sign-in?link=whatsapp">Link and verify WhatsApp</Link>
-        </>}
-        {profile && <GoogleIdentitySettings app="customer" />}
+      <header className="cm-profile-heading">
+        <span className="cm-profile-avatar" aria-hidden="true">{(profile?.full_name?.trim() || "G").charAt(0).toUpperCase()}</span>
+        <h1>Profile</h1>
+      </header>
+      <h2 className="cm-account-section-title">Personal info</h2>
+      <form className="cm-profile-form" onSubmit={(event) => void save(event)}>
+        <section className="cm-settings-card cm-profile-fields">
+          <label className="cm-form-field">Name
+            <input className="cm-input" required minLength={2} maxLength={80} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} />
+          </label>
+          <div className="cm-profile-detail">
+            <strong>WhatsApp</strong>
+            <p>{profile?.phone_e164 ?? "Not linked"}{profile?.phone_verified && <span className="cm-profile-verified">Verified</span>}</p>
+            {!profile?.phone_verified && <Link className="cm-settings-inline" href="/account/sign-in?link=whatsapp">Link and verify WhatsApp</Link>}
+          </div>
+          <div className="cm-profile-detail">
+            <strong>Email</strong>
+            <p>{profile?.email ?? "Not linked"}</p>
+          </div>
+          {profile?.fetcha_id && <div className="cm-profile-detail cm-profile-id">
+            <span><strong>Fetcha ID</strong><b>{profile.fetcha_id}</b></span>
+            <CopyIdButton value={profile.fetcha_id} />
+          </div>}
+        </section>
         {error && <p className="cm-form-error" role="alert">{error}</p>}
         {message && <p className="cm-form-success" role="status">{message}</p>}
-        <button className="cm-button" aria-busy={busy} disabled={busy}>{busy ? "Saving..." : "Save profile"}</button>
-        <Link className="cm-settings-inline text-center" href="/account/sign-in">Sign in or recover your account</Link>
+        {!profile?.phone_verified && <p className="cm-settings-warning">Verify your WhatsApp number to recover your order history on another phone.</p>}
+        <div className="cm-profile-sticky">
+          <button className="cm-button w-full" aria-busy={busy} disabled={busy || !profile}>{busy ? "Saving…" : "Save profile"}</button>
+          <Link className="cm-settings-inline" href="/account/sign-in">Sign in or recover your account</Link>
+        </div>
       </form>
+      {profile && <GoogleIdentitySettings app="customer" />}
     </main>
   </div>;
 }

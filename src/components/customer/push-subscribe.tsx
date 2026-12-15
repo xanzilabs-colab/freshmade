@@ -13,7 +13,7 @@ function applicationKey(value: string) {
   return Uint8Array.from(raw, (character) => character.charCodeAt(0));
 }
 
-export function PushSubscribe({ embedded = false, onEnabled, app = "customer", appearance = "default" }: { embedded?: boolean; onEnabled?: () => void; app?: AppRole; appearance?: "default" | "order-switch" }) {
+export function PushSubscribe({ embedded = false, onEnabled, app = "customer", appearance = "default" }: { embedded?: boolean; onEnabled?: () => void; app?: AppRole; appearance?: "default" | "order-switch" | "account-switch" }) {
   const [message, setMessage] = useState("");
   const [messageKind, setMessageKind] = useState<"error" | "info" | "success">("info");
   const [busy, setBusy] = useState(false);
@@ -198,6 +198,27 @@ export function PushSubscribe({ embedded = false, onEnabled, app = "customer", a
     </section>;
   }
 
+  if (appearance === "account-switch") {
+    return <section className="cm-account-notification-control">
+      <span className="cm-account-notification-icon" aria-hidden="true"><BellIcon /></span>
+      <span className="cm-account-notification-copy"><strong>Push notifications</strong><small>{configured === null ? "Checking this device…" : enabled ? "On · This device" : configured ? "Off · This device" : "Unavailable on this device"}</small></span>
+      <button
+        className="cm-account-switch"
+        type="button"
+        role="switch"
+        aria-checked={enabled}
+        aria-label="Push notifications"
+        aria-busy={busy}
+        disabled={busy || (!enabled && configured !== true && !configurationCheckFailed)}
+        onClick={toggleNotifications}
+      />
+      {enabled && <button className="cm-account-notification-test" type="button" aria-busy={testing} disabled={testing} onClick={() => void sendTest()}>
+        {testing ? "Sending test…" : "Send a test notification"}
+      </button>}
+      {message && <p className={`fm-snackbar fm-snackbar--${messageKind}`} role={messageKind === "error" ? "alert" : "status"}>{message}</p>}
+    </section>;
+  }
+
   return <section className={embedded ? "cm-push-settings" : "cm-settings-card cm-settings-section"}>
     <h2 className="font-bold">{app === "admin" ? "Browser notifications" : "Get order updates"}</h2>
     <p className="mt-1 text-sm text-[var(--text-2)]">{app === "admin" ? "Allow alerts for new support requests, vendor replies and important operations updates." : "Allow notifications so you know when your food is ready."}</p>
@@ -215,4 +236,8 @@ export function PushSubscribe({ embedded = false, onEnabled, app = "customer", a
     </button>}
     {message && <p className={`fm-snackbar fm-snackbar--${messageKind}`} role={messageKind === "error" ? "alert" : "status"}>{message}</p>}
   </section>;
+}
+
+function BellIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17v-6a6 6 0 0 1 12 0v6l2 2H4zM10 21h4" /></svg>;
 }

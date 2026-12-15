@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
@@ -84,20 +85,26 @@ export function AccountPayments() {
 
   return <div className="customer-app">
     <CustomerHeader />
-    <main className="cm-page cm-settings-page">
+    <main className="cm-page cm-settings-page cm-payment-methods-page">
       <CustomerPageBack href="/account" label="Account" />
-      <div className="cm-page-heading"><p className="cm-eyebrow">PAYMENTS</p><h1>Saved cards</h1></div>
-      <p className="cm-settings-note">Fetcha never stores your card number or CVV. Paystack stores the reusable authorization used for future payments.</p>
+      <div className="cm-page-heading"><p className="cm-eyebrow">PAYMENTS</p><h1>Payment methods</h1><p>Choose how you pay at checkout.</p></div>
+      <h2 className="cm-account-section-title">Wallet</h2>
+      <Link className="cm-payment-wallet-link" href="/account/wallet">
+        <span className="cm-payment-wallet-icon"><PaymentWalletIcon /></span>
+        <span><strong>Fetcha wallet</strong><small>Check your balance and wallet activity</small></span>
+        <span className="cm-payment-chevron" aria-hidden="true">›</span>
+      </Link>
+      <h2 className="cm-account-section-title">Cards</h2>
       {loading ? <p className="cm-settings-card">Loading saved cards…</p> : methods.length === 0
-        ? <section className="cm-settings-card"><h2>No saved cards</h2><p>Save a card after a successful online payment, or verify a card below.</p></section>
+        ? <section className="cm-settings-card cm-payment-empty"><span className="cm-payment-empty-icon"><PaymentCardIcon /></span><strong>No saved cards</strong><p>Save a card after a successful online payment, or add one now.</p></section>
         : <section className="cm-payment-list">{methods.map((card) => <article className="cm-payment-card" key={card.id}>
-          <div><strong>{card.nickname} ·••• {card.last4}</strong><small>{card.brand ?? "Card"} · {card.bank ?? "Paystack"}{card.exp_month && card.exp_year ? ` · Exp ${card.exp_month}/${card.exp_year}` : ""}</small></div>
+          <span className="cm-payment-card-icon"><PaymentCardIcon /></span>
+          <div className="cm-payment-card-copy"><strong>{card.nickname} ·••• {card.last4}</strong><small>{card.brand ?? "Card"} · {card.bank ?? "Paystack"}{card.exp_month && card.exp_year ? ` · Exp ${card.exp_month}/${card.exp_year}` : ""}</small></div>
           <div className="cm-payment-actions">
-            {!card.is_default && <button type="button" disabled={Boolean(busy)} onClick={() => void action("default", card.id)}>Make default</button>}
-            {card.is_default && <span>Default card</span>}
-            <button type="button" className="is-danger" disabled={Boolean(busy)} onClick={() => {
+            {card.is_default ? <span className="cm-payment-default">Default</span> : <button type="button" disabled={Boolean(busy)} onClick={() => void action("default", card.id)}>Make default</button>}
+            <button type="button" className="is-danger" aria-label={`Remove ${card.nickname}`} disabled={Boolean(busy)} onClick={() => {
               if (window.confirm(`Remove ${card.nickname}?`)) void action("delete", card.id);
-            }}>Remove</button>
+            }}><PaymentTrashIcon /></button>
           </div>
         </article>)}</section>}
       <section className="cm-settings-card cm-payment-add">
@@ -107,8 +114,25 @@ export function AccountPayments() {
         <label className="cm-form-field">Nickname (optional)<input className="cm-input" maxLength={40} value={nickname} onChange={(event) => setNickname(event.target.value)} placeholder="e.g. My FNB card" /></label>
         <button type="button" className="cm-button w-full" disabled={Boolean(busy)} aria-busy={busy === "add"} onClick={() => void addCard()}>{busy === "add" ? "Opening Paystack…" : "Add card"}</button>
       </section>
+      <p className="cm-payment-security-note"><PaymentLockIcon />Fetcha never stores your card number or CVV. Paystack keeps the reusable authorization for future payments.</p>
       {error && <p className="cm-form-error" role="alert">{error}</p>}
       {message && <p className="cm-form-success" role="status">{message}</p>}
     </main>
   </div>;
+}
+
+function PaymentWalletIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="3" /><path d="M3 9V6a3 3 0 0 1 3-3h12M16 14h5" /><circle cx="16" cy="14" r=".7" /></svg>;
+}
+
+function PaymentCardIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3" /><path d="M2.5 10h19M6.5 15h4" /></svg>;
+}
+
+function PaymentTrashIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>;
+}
+
+function PaymentLockIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>;
 }

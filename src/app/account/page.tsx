@@ -16,6 +16,7 @@ export default function Account() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [message, setMessage] = useState("");
   const [hasUnreadSupport, setHasUnreadSupport] = useState(false);
+  const [openSupportCount, setOpenSupportCount] = useState(0);
   const [hasUnreadMessages, setHasUnreadMessages] = useState(false);
   const [walletBalanceCents, setWalletBalanceCents] = useState<number | null>(null);
   const [favoriteCount, setFavoriteCount] = useState<number | null>(null);
@@ -47,8 +48,10 @@ export default function Account() {
     void ensureCustomerSession().then(() => fetch("/api/support/tickets", { cache: "no-store" }))
       .then(async (response) => {
         if (!response.ok) return;
-        const body = await response.json() as { tickets?: { unread?: boolean }[] };
-        setHasUnreadSupport((body.tickets ?? []).some((ticket) => ticket.unread));
+        const body = await response.json() as { tickets?: { unread?: boolean; status?: string }[] };
+        const tickets = body.tickets ?? [];
+        setHasUnreadSupport(tickets.some((ticket) => ticket.unread));
+        setOpenSupportCount(tickets.filter((ticket) => ticket.status !== "resolved" && ticket.status !== "closed").length);
       }).catch(() => undefined);
   }, []);
 
@@ -116,8 +119,7 @@ export default function Account() {
 
   return <div className="customer-app cm-account-page">
     <CustomerHeader />
-    <main className="cm-page">
-      <div className="cm-page-heading"><p className="cm-eyebrow">YOUR FETCHA ACCOUNT</p><h1>Account</h1></div>
+    <main className="cm-page cm-account-hub">
       <section className="cm-account-who">
         <span className="cm-account-avatar" aria-hidden>{name.charAt(0).toUpperCase()}</span>
         <span><strong>{name}</strong><small>{phone}</small></span>
@@ -129,7 +131,7 @@ export default function Account() {
         <div className="cm-account-wallet-title"><span><AccountIcon name="wallet" />Fetcha wallet</span><small>Available balance</small></div>
         <strong className="cm-account-wallet-balance">{summaryLoading ? "Loading…" : walletBalanceCents === null ? "Unavailable" : zar(walletBalanceCents)}</strong>
         <div className="cm-account-wallet-actions">
-          <Link href="/account/wallet#wallet-deposit"><AccountIcon name="wallet" />Add money</Link>
+          <Link href="/account/wallet?sheet=deposit"><AccountIcon name="wallet" />Add money</Link>
           <Link href="/account/wallet#history">Activity <ChevronIcon /></Link>
         </div>
       </section>
@@ -148,7 +150,7 @@ export default function Account() {
 
       <h2 className="cm-account-section-title">Support and privacy</h2>
       <section className="cm-account-menu" aria-label="Support and privacy">
-        <Link className="cm-account-row" href="/account/help"><AccountIcon name="help" /><span>Help and complaints<small>Get help or follow a request</small></span>{hasUnreadSupport && <i className="cm-account-unread" aria-label="Unread support reply" />}<ChevronIcon /></Link>
+        <Link className="cm-account-row" href="/account/help"><AccountIcon name="help" /><span>Help and complaints<small>{openSupportCount} open request{openSupportCount === 1 ? "" : "s"}</small></span>{openSupportCount > 0 && <span className="cm-account-open-count">{openSupportCount} open</span>}{hasUnreadSupport && <i className="cm-account-unread" aria-label="Unread support reply" />}<ChevronIcon /></Link>
         <Link className="cm-account-row" href="/account/privacy"><AccountIcon name="data" /><span>Privacy and data<small>Download or manage your information</small></span><ChevronIcon /></Link>
         <Link className="cm-account-row" href="/privacy"><AccountIcon name="privacy" /><span>Privacy notice<small>How Fetcha uses your information</small></span><ChevronIcon /></Link>
         <Link className="cm-account-row" href="/#/terms"><AccountIcon name="data" /><span>Terms and policies</span><ChevronIcon /></Link>

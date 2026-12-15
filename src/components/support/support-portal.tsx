@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { zar } from "@/lib/money";
+import { CustomerHeader, CustomerPageBack } from "@/components/customer/customer-header";
 
 type SupportRole = "customer" | "vendor" | "driver";
 type Category = { id: string; slug: string; name: string; kind: "general" | "order"; priority: string };
@@ -219,8 +220,12 @@ export function SupportCenter({ role, basePath }: { role: SupportRole; basePath:
       ? [["When will my payout arrive?", "Payout timing and status are shown in your vendor wallet. Send a request if something looks wrong."], ["A driver has not arrived", "Open the order and report the pickup delay so our team can follow up."], ["How do I update my shop?", "Your profile, hours and location are available from the vendor settings menu."]]
       : [["I cannot claim an order", "Check that you are on duty and that the order is still available on the delivery board."], ["My earnings look wrong", "Choose the affected delivery and report the amount or earnings issue."], ["I have a location problem", "Check location permission for this device, then contact us if the problem continues."]];
 
-  return <main className="support-page">
-    <Link className="support-back" href={role === "customer" ? "/account" : role === "vendor" ? "/vendor" : "/driver/account"}>{"<"} Back</Link>
+  return <>
+    {role === "customer" && <CustomerHeader />}
+    <main className={`support-page ${role === "customer" ? "cm-account-support-page" : ""}`}>
+    {role === "customer"
+      ? <CustomerPageBack href="/account" label="Account" />
+      : <Link className="support-back" href={role === "vendor" ? "/vendor" : "/driver/account"}>{"<"} Back</Link>}
     <p className="support-kicker">{role === "customer" ? "Customer support" : role === "vendor" ? "Vendor support" : "Driver support"}</p>
     <h1>Help {role === "vendor" ? "and reports" : role === "customer" ? "and complaints" : ""}</h1>
     <div className="support-choice-grid">
@@ -280,11 +285,13 @@ export function SupportCenter({ role, basePath }: { role: SupportRole; basePath:
         </Link>)}
       </section>
     </div>}
-  </main>;
+    </main>
+  </>;
 }
 
 export function SupportRequestForm({ basePath, orderId }: { basePath: string; orderId?: string }) {
   const router = useRouter();
+  const isCustomer = basePath === "/account/help";
   const kind = orderId ? "order" : "general";
   const [categories, setCategories] = useState<Category[]>([]);
   const [order, setOrder] = useState<OrderChoice | null>(null);
@@ -361,8 +368,10 @@ export function SupportRequestForm({ basePath, orderId }: { basePath: string; or
   const selectedCategory = categories.find((category) => category.id === categoryId);
   const canSend = Boolean(categoryId) && message.trim().length >= 10 && !sending && !uploadingFiles && !loading;
 
-  return <main className="support-page support-form-page">
-    <Link className="support-back" href={basePath}>{"<"} Help</Link>
+  return <>
+    {isCustomer && <CustomerHeader />}
+    <main className={`support-page support-form-page ${isCustomer ? "cm-account-support-page" : ""}`}>
+    {isCustomer ? <CustomerPageBack href={basePath} label="Help" /> : <Link className="support-back" href={basePath}>{"<"} Help</Link>}
     <p className="support-kicker">{orderId ? "Order report" : "General support"}</p>
     <h1>{orderId ? "Help with this order" : "How can we help?"}</h1>
     {orderId && <OrderSummary order={order} />}
@@ -396,7 +405,8 @@ export function SupportRequestForm({ basePath, orderId }: { basePath: string; or
       {error && <p className="support-error" role="alert">{error}</p>}
       <button className="support-primary" type="submit" aria-busy={sending} disabled={!canSend}>{sending ? "Sending…" : "Send request"}</button>
     </form>
-  </main>;
+    </main>
+  </>;
 }
 
 export function SupportThread({ role, basePath, ticketId }: { role: SupportRole; basePath: string; ticketId: string }) {
@@ -521,8 +531,10 @@ export function SupportThread({ role, basePath, ticketId }: { role: SupportRole;
   const statusText = detail ? STATUS[detail.ticket.status] ?? detail.ticket.status : "";
   const whatsNew = useMemo(() => detail?.messages ?? [], [detail?.messages]);
 
-  return <main className="support-page support-thread-page">
-    <Link className="support-back" href={basePath}>{"<"} Help and requests</Link>
+  return <>
+    {role === "customer" && <CustomerHeader />}
+    <main className={`support-page support-thread-page ${role === "customer" ? "cm-account-support-page" : ""}`}>
+    {role === "customer" ? <CustomerPageBack href={basePath} label="Help and requests" /> : <Link className="support-back" href={basePath}>{"<"} Help and requests</Link>}
     {!detail && !error && <div className="support-skeleton" />}
     {error && !detail && <p className="support-error" role="alert">{error}</p>}
     {detail && <>
@@ -561,7 +573,8 @@ export function SupportThread({ role, basePath, ticketId }: { role: SupportRole;
       </form>}
       {error && <p className="support-error" role="alert">{error}</p>}
     </>}
-  </main>;
+    </main>
+  </>;
 }
 
 function OrderSummary({ order }: { order: OrderChoice | null }) {

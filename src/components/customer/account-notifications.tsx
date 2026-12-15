@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PushSubscribe } from "./push-subscribe";
 import { ensureCustomerSession } from "@/lib/customer-session";
@@ -90,19 +91,38 @@ export function AccountNotifications() {
 
   return <div className="customer-app">
     <CustomerHeader />
-    <main className="cm-page cm-settings-page">
+    <main className="cm-page cm-settings-page cm-account-notifications-page">
       <CustomerPageBack />
       <div className="cm-page-heading"><p className="cm-eyebrow">STAY IN THE LOOP</p><h1>Notifications and location</h1></div>
-      <LocationPermissionSettings app="customer" />
-      <PushSubscribe app="customer" />
-      <section className="cm-settings-card cm-settings-section">
-        <h2>WhatsApp order updates</h2>
-        <p>{preferences?.whatsappLinked ? "Your verified number can receive order updates." : "Link your WhatsApp from an order tracking page before managing updates."}</p>
-        <button className="cm-button cm-button--secondary w-full" aria-busy={busy} disabled={!preferences?.whatsappLinked || busy} onClick={() => void toggleWhatsapp()}>{busy ? "Updating…" : preferences?.whatsappUpdates ? "Turn off WhatsApp updates" : "Turn on WhatsApp updates"}</button>
+      <p className="cm-account-page-intro">Control what Fetcha messages you about, and where.</p>
+      <h2 className="cm-account-section-title">Notifications</h2>
+      <section className="cm-settings-card cm-settings-section cm-account-channel-card">
+        <div className="cm-account-notification-control">
+          <span className="cm-account-notification-icon" aria-hidden="true"><WhatsAppIcon /></span>
+          <span className="cm-account-notification-copy"><strong>WhatsApp updates</strong><small>{preferences?.whatsappLinked ? `${preferences.whatsappUpdates ? "On" : "Off"} · ${preferences.whatsappLinked ? "Verified WhatsApp" : ""}` : "Link and verify WhatsApp to enable updates"}</small></span>
+          <button
+            className="cm-account-switch"
+            type="button"
+            role="switch"
+            aria-label="WhatsApp order updates"
+            aria-checked={Boolean(preferences?.whatsappUpdates)}
+            aria-busy={busy}
+            disabled={!preferences?.whatsappLinked || busy}
+            onClick={() => void toggleWhatsapp()}
+          />
+        </div>
+        {!preferences?.whatsappLinked && <Link className="cm-settings-inline" href="/account/sign-in?link=whatsapp">Link and verify WhatsApp</Link>}
       </section>
-      <section className="cm-settings-card cm-settings-section">
-        <h2>Messages from Fetcha</h2>
-        {!notifications.length ? <p>No new messages.</p> : <div className="cm-message-list">{notifications.map((notification) => <article className="cm-message-thread" key={notification.id}>
+      <section className="cm-settings-card cm-account-channel-card">
+        <PushSubscribe app="customer" appearance="account-switch" />
+      </section>
+      <h2 className="cm-account-section-title">Location</h2>
+      <section className="cm-settings-card cm-settings-section cm-account-channel-card">
+        <LocationPermissionSettings app="customer" embedded />
+      </section>
+      <h2 className="cm-account-section-title">Messages from Fetcha</h2>
+      <section className="cm-message-center">
+        {!notifications.length ? <div className="cm-account-empty"><span className="cm-account-empty-icon"><MessagesIcon /></span><strong>No messages yet</strong><p>Important updates and replies from Fetcha will appear here.</p></div> : <div className="cm-message-list">{notifications.map((notification) => <article className="cm-message-thread" key={notification.id}>
           <div><strong>{notification.subject}</strong><small>{new Date(notification.created_at).toLocaleString("en-ZA")}</small></div>
           <p>{notification.body}</p>
           {notification.messages.map((message) => <div className={`cm-message ${message.author_role}`} key={message.id}>
@@ -122,4 +142,12 @@ export function AccountNotifications() {
       {error && <p className="cm-form-error" role="alert">{error}</p>}
     </main>
   </div>;
+}
+
+function WhatsAppIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.7a8.5 8.5 0 0 1-12.6 7.4L3 20l1-4.6a8.5 8.5 0 1 1 16.5-3.7Z" /><path d="M8.5 8.5c.6 2.8 2.2 4.4 5 5l1-1 2 1c-.2 1.2-.8 2-2 2-3.8-.5-6.5-3.2-7-7 0-1.2.8-1.8 2-2l1 2-1 1Z" /></svg>;
+}
+
+function MessagesIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12H9l-5 4z" /><path d="M8 9h8M8 13h5" /></svg>;
 }
