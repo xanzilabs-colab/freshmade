@@ -7,7 +7,7 @@ const Input = z.object({
   businessName: z.string().trim().min(2).max(60),
   description: z.string().trim().max(500),
   mainCategoryId: z.string().uuid(),
-  categoryId: z.union([z.string().uuid(), z.literal("")]),
+  categoryIds: z.array(z.string().uuid()).max(20).default([]),
   email: z.string().trim().email().max(254).or(z.literal("")),
 });
 
@@ -15,12 +15,15 @@ export async function GET() {
   try {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
-    const [{ data: categories, error: categoryError }, { data: privateDetails, error: privateError }] = await Promise.all([
+    const [{ data: categories, error: categoryError }, { data: privateDetails, error: privateError },
+      { data: assignments, error: assignmentError }] = await Promise.all([
       admin.from("categories").select("id,slug,name,parent_id,is_active").order("sort_order"),
       admin.from("vendor_private").select("id_doc_path").eq("vendor_id", vendor.id).maybeSingle(),
+      admin.from("vendor_category_assignments").select("category_id").eq("vendor_id", vendor.id),
     ]);
     if (categoryError) throw categoryError;
     if (privateError) throw privateError;
+    if (assignmentError) throw assignmentError;
     const category = (categories ?? []).find((item) => item.id === vendor.category_id);
     const livestockCategoryId = (categories ?? []).find((item) => item.slug === "livestock")?.id;
     const selectableCategories = (categories ?? []).filter((item) => (
@@ -30,7 +33,8 @@ export async function GET() {
       profile: {
         businessName: vendor.business_name,
         description: vendor.description ?? "",
-        categoryId: category?.parent_id ? category.id : "",
+        categoryIds: (assignments ?? []).map((item) => item.category_id)
+          .filter((id) => (categories ?? []).find((entry) => entry.id === id)?.parent_id === (category?.parent_id ?? category?.id)),
         mainCategoryId: category?.parent_id ?? category?.id ?? "",
         email: vendor.email ?? "",
         idDocumentOnFile: Boolean(privateDetails?.id_doc_path),
@@ -45,25 +49,37 @@ export async function POST(request: Request) {
     const { vendor } = await requireVendor();
     const input = Input.parse(await request.json());
     const admin = supabaseAdmin();
-    const [{ data: mainCategory, error: mainCategoryError }, { data: category, error: categoryError }] = await Promise.all([
+    const [{ data: mainCategory, error: mainCategoryError }, { data: selectedCategories, error: categoryError }] = await Promise.all([
       admin.from("categories").select("id").eq("id", input.mainCategoryId).is("parent_id", null).eq("is_active", true).maybeSingle(),
-      input.categoryId
-        ? admin.from("categories").select("id,parent_id").eq("id", input.categoryId).eq("is_active", true).maybeSingle()
-        : Promise.resolve({ data: null, error: null }),
+      input.categoryIds.length
+        ? admin.from("categories").select("id,parent_id").in("id", input.categoryIds).eq("is_active", true)
+        : Promise.resolve({ data: [], error: null }),
     ]);
     if (mainCategoryError) throw mainCategoryError;
     if (categoryError) throw categoryError;
     if (!mainCategory) throw new HttpError(400, "Choose an active main category.");
-    if (input.categoryId && (!category || category.parent_id !== input.mainCategoryId)) {
-      throw new HttpError(400, "Choose a subcategory within the selected main category.");
+    if (new Set(input.categoryIds).size !== input.categoryIds.length) {
+      throw new HttpError(400, "Remove duplicate subcategories.");
     }
+    if (selectedCategories?.length !== input.categoryIds.length || selectedCategories.some((category) => category.parent_id !== input.mainCategoryId)) {
+      throw new HttpError(400, "Choose only active subcategories within the selected main category.");
+    }
+    const primaryCategoryId = input.categoryIds[0] ?? input.mainCategoryId;
     const { error } = await admin.from("vendors").update({
       business_name: input.businessName,
       description: input.description || null,
-      category_id: input.categoryId || input.mainCategoryId,
+      category_id: primaryCategoryId,
       email: input.email || null,
     }).eq("id", vendor.id);
     if (error) throw error;
+    const { error: deleteError } = await admin.from("vendor_category_assignments").delete().eq("vendor_id", vendor.id);
+    if (deleteError) throw deleteError;
+    const assignments = [input.mainCategoryId, ...input.categoryIds].map((categoryId) => ({
+      vendor_id: vendor.id,
+      category_id: categoryId,
+    }));
+    const { error: assignmentError } = await admin.from("vendor_category_assignments").insert(assignments);
+    if (assignmentError) throw assignmentError;
     return Response.json({ saved: true });
   } catch (error) { return toResponse(error); }
 }

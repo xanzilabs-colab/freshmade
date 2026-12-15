@@ -102,4 +102,27 @@ describe("Shop catalogue JSON import", () => {
     ]`);
     expect(normalizeCatalogueImport(parsed)).toHaveLength(2);
   });
+
+  it("uses image-like URL fields as product images without replacing product-page URLs", () => {
+    const [pageProduct, imageProduct] = normalizeCatalogueImport([
+      {
+        name: "White bread",
+        url: "https://www.checkers.co.za/product/white-bread",
+        price: "R18.99",
+      },
+      {
+        name: "Brown bread",
+        url: "https://cdn.example.test/brown-bread.webp?width=600",
+        price: "R18.99",
+      },
+    ]);
+    expect(pageProduct).toMatchObject({
+      sourceUrl: "https://www.checkers.co.za/product/white-bread",
+      imagePath: null,
+    });
+    expect(imageProduct).toMatchObject({
+      sourceUrl: "https://cdn.example.test/brown-bread.webp?width=600",
+      imagePath: "https://cdn.example.test/brown-bread.webp?width=600",
+    });
+  });
 });

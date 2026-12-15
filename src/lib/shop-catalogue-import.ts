@@ -104,6 +104,20 @@ function normalizedKey(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+function imagePathFromRecord(record: UnknownRecord): string | null {
+  const explicit = firstText(record, [
+    "image", "image_url", "imageUrl", "image_path", "imagePath",
+    "photo", "photo_url", "photoUrl", "thumbnail", "thumbnail_url",
+    "product_image", "productImage", "picture", "picture_url",
+  ]);
+  if (explicit) return explicit.slice(0, 1_000);
+  const possibleUrl = firstText(record, ["url", "product_url", "productUrl", "source_url", "sourceUrl"]);
+  if (possibleUrl && /\.(?:avif|gif|jpe?g|png|svg|webp)(?:[?#].*)?$/i.test(possibleUrl)) {
+    return possibleUrl.slice(0, 1_000);
+  }
+  return null;
+}
+
 export function parseCatalogueJson(text: string): unknown {
   try {
     return JSON.parse(text) as unknown;
@@ -149,7 +163,7 @@ export function normalizeCatalogueImport(value: unknown): CatalogueImportRow[] {
       barcode: barcode?.slice(0, 80) ?? null,
       externalId: externalId?.slice(0, 120) ?? null,
       sourceUrl: firstText(record, ["source_url", "sourceUrl", "url", "product_url", "productUrl"])?.slice(0, 1_000) ?? null,
-      imagePath: firstText(record, ["image", "image_url", "imageUrl", "image_path", "imagePath", "photo", "photo_url", "thumbnail", "product_image"])?.slice(0, 1_000) ?? null,
+      imagePath: imagePathFromRecord(record),
       priceCents: priceToCents(priceRaw),
       department,
       category,

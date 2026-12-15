@@ -53,6 +53,7 @@ type Vendor = {
   accepts_collection: boolean;
   promotionLabel: string | null;
   category: { id: string; name: string; parent_id: string | null } | null;
+  categories: { id: string; name: string; parent_id: string | null }[];
   products: Product[];
 };
 
@@ -569,10 +570,7 @@ export function MarketHome({
   }, [browseMode, browseService, categories, initialCategory]);
   const matchesBrowseScope = useCallback((vendor: Vendor) => {
     if (!browseCategoryIds) return true;
-    return Boolean(vendor.category && (
-      browseCategoryIds.includes(vendor.category.id)
-      || (vendor.category.parent_id && browseCategoryIds.includes(vendor.category.parent_id))
-    ));
+    return vendor.categories.some((category) => browseCategoryIds.includes(category.id) || (category.parent_id && browseCategoryIds.includes(category.parent_id)));
   }, [browseCategoryIds]);
   const browseTitle = categories.find((category) => category.slug === initialCategory)?.name
     ?? browseService?.label
@@ -609,9 +607,9 @@ export function MarketHome({
   const dishes = useMemo(() => visible.flatMap((vendor) => vendor.products.slice(0, 3).map((product) => ({ product, vendor }))), [visible]);
   const categoryMatches = useCallback((vendor: Vendor, names: string[]) => {
     const categoryIds = categories.filter((category) => names.includes(category.name)).flatMap((category) => category.categoryIds ?? []);
-    return names.includes(vendor.category?.name ?? "")
-      || categoryIds.includes(vendor.category?.id ?? "")
-      || Boolean(vendor.category?.parent_id && categoryIds.includes(vendor.category.parent_id));
+    return vendor.categories.some((category) => names.includes(category.name)
+      || categoryIds.includes(category.id)
+      || Boolean(category.parent_id && categoryIds.includes(category.parent_id)));
   }, [categories]);
   const categoryProducts = useCallback((names: string[], limit: number) => visible.flatMap((vendor) => {
     if (!categoryMatches(vendor, names)) return [];
@@ -649,10 +647,8 @@ export function MarketHome({
     .filter((service) => service.id !== "parcel" && (!browseMode || !browseService || service.id === browseService.id))
     .map((service) => {
       const categoryIds = marketplaceServiceCategoryIds(service, categories);
-      const sectionVendors = visible.filter((vendor) => Boolean(vendor.category && (
-        categoryIds.includes(vendor.category.id)
-        || (vendor.category.parent_id && categoryIds.includes(vendor.category.parent_id))
-      )));
+      const sectionVendors = visible.filter((vendor) => vendor.categories.some((category) =>
+        categoryIds.includes(category.id) || (category.parent_id && categoryIds.includes(category.parent_id))));
       const items = sectionVendors.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
         .sort((a, b) => b.product.order_count - a.product.order_count || a.product.name.localeCompare(b.product.name))
         .slice(0, 10);
