@@ -30,11 +30,34 @@ export async function GET(request: Request) {
       admin.from("checkout_groups")
         .select("id,total_cents,payment_status").eq("id", reference).eq("customer_id", user.id).maybeSingle(),
       admin.from("payment_transactions")
-        .select("id,customer_id,payment_type,status,amount_cents,save_card,card_nickname")
+        .select("id,customer_id,payment_type,shop_list_id,status,amount_cents,save_card,card_nickname")
         .eq("reference", reference).eq("customer_id", user.id).maybeSingle(),
     ]);
     if (groupError) throw groupError;
     if (transactionError) throw transactionError;
+    if (transaction?.payment_type === "shop_list" && transaction.shop_list_id) {
+      const { data: list, error: listError } = await admin.from("shop_lists")
+        .select("id,total_cents,status").eq("id", transaction.shop_list_id).eq("owner_id", user.id).maybeSingle();
+      if (listError) throw listError;
+      if (!list) throw new HttpError(404, "This Shop List payment could not be found.");
+      if (list.status === "paid" || list.status === "claimed" || list.status === "shopping"
+        || list.status === "packed" || list.status === "out_for_delivery" || list.status === "delivered" || list.status === "closed") {
+        return Response.redirect(new URL(`/shop-lists/${list.id}?payment=paid`, request.url));
+      }
+      const provider = getPayments();
+      if (!provider.verifyTransaction) throw new HttpError(503, "This payment provider cannot verify Shop List payments.");
+      const event = await provider.verifyTransaction(reference);
+      if (event.reference !== reference || event.amountCents !== list.total_cents || (event.currency && event.currency !== "ZAR")) {
+        console.error("Shop List payment return verification mismatch.", { reference, expected: list.total_cents });
+        throw new HttpError(409, "We could not verify this Shop List payment. Its status will update when the provider confirms it.");
+      }
+      const status = event.status === "paid" ? "paid" : "failed";
+      const { error: transactionStatusError } = await admin.from("payment_transactions")
+        .update({ status, provider_reference: event.providerRef ?? reference })
+        .eq("id", transaction.id).in("status", ["initialized", "pending"]);
+      if (transactionStatusError) throw transactionStatusError;
+      return Response.redirect(new URL(`/shop-lists/${list.id}?payment=${status}`, request.url));
+    }
     if (transaction?.payment_type === "verification") {
       if (transaction.status === "refunded") return Response.redirect(new URL("/account/payments?payment=card-added", request.url));
       const provider = getPayments();

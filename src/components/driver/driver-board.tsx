@@ -9,6 +9,7 @@ import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 import { googleMapsNavigationUrl, openGoogleMapsNavigation } from "@/lib/navigation";
 import { uploadParcelImage } from "@/lib/parcel-images";
+import { DriverShopRuns, type DriverShopRun } from "./driver-shop-runs";
 
 type Stop = { lat: number | null; lng: number | null; address?: string | null; landmark_note?: string | null; delivery_landmark?: string | null; delivery_note?: string | null; contact_name?: string | null; contact_phone_e164?: string | null };
 type Order = {
@@ -41,6 +42,7 @@ type Order = {
   dropoff?: Stop | null;
 };
 type BoardResponse = { board?: Order[]; active?: Order[]; isDemo?: boolean; error?: string };
+type ShopRunResponse = { board?: DriverShopRun[]; active?: DriverShopRun[]; error?: string };
 type PickupPhoto = { id: string; file: File; uploadStatus: "uploading" | "uploaded" | "failed" };
 
 const money = (cents: number) => new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(cents / 100);
@@ -70,31 +72,44 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   const { setActiveCount, profile } = useDriverPortal();
   const [board, setBoard] = useState<Order[]>([]);
   const [active, setActive] = useState<Order[]>([]);
+  const [shopRunBoard, setShopRunBoard] = useState<DriverShopRun[]>([]);
+  const [shopRunActive, setShopRunActive] = useState<DriverShopRun[]>([]);
   const [error, setError] = useState("");
   const [claiming, setClaiming] = useState<Set<string>>(() => new Set());
   const [isDemo, setIsDemo] = useState(false);
   const [locationError, setLocationError] = useState("");
-  const [deliveryType, setDeliveryType] = useState<"orders" | "parcels">("orders");
+  const [deliveryType, setDeliveryType] = useState<"orders" | "parcels" | "shop-runs">("orders");
   const { locate, cancel: cancelLocation } = useAccurateLocation();
   const locationRequestInFlight = useRef(false);
 
   const reload = useCallback(async () => {
     try {
-      const response = await fetch("/api/driver/board", { cache: "no-store" });
-      const body = await response.json() as BoardResponse;
+      const [response, runResponse] = await Promise.all([
+        fetch("/api/driver/board", { cache: "no-store" }),
+        fetch("/api/driver/shop-runs", { cache: "no-store" }),
+      ]);
+      const [body, runBody] = await Promise.all([
+        response.json() as Promise<BoardResponse>,
+        runResponse.json() as Promise<ShopRunResponse>,
+      ]);
       if (!response.ok) throw new Error(body.error ?? "Could not load delivery orders.");
+      if (!runResponse.ok) throw new Error(runBody.error ?? "Could not load Shop Runs.");
       const nextBoard = body.board ?? [];
       const nextActive = body.active ?? [];
+      const nextRunBoard = runBody.board ?? [];
+      const nextRunActive = runBody.active ?? [];
       setBoard(nextBoard);
       setActive(nextActive);
+      setShopRunBoard(nextRunBoard);
+      setShopRunActive(nextRunActive);
       setIsDemo(Boolean(body.isDemo));
-      setActiveCount(nextActive.length);
+      setActiveCount(nextActive.length + nextRunActive.length);
       setError("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load the board.");
     }
   }, [setActiveCount]);
-  useRealtimeRefresh({ channelName: "driver-deliveries", table: ["orders", "parcel_deliveries"], onChange: reload, pollIntervalMs: 5000 });
+  useRealtimeRefresh({ channelName: "driver-deliveries", table: ["orders", "parcel_deliveries", "shop_runs", "shop_list_items"], onChange: reload, pollIntervalMs: 5000 });
 
   useEffect(() => {
     void reload();
@@ -166,15 +181,16 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   const parcelActive = active.filter((order) => order.isParcel);
   const orderBoard = board.filter((order) => !order.isParcel);
   const parcelBoard = board.filter((order) => order.isParcel);
-  const selectedActive = deliveryType === "orders" ? orderActive : parcelActive;
-  const selectedBoard = deliveryType === "orders" ? orderBoard : parcelBoard;
+  const selectedActive = deliveryType === "orders" ? orderActive : deliveryType === "parcels" ? parcelActive : [];
+  const selectedBoard = deliveryType === "orders" ? orderBoard : deliveryType === "parcels" ? parcelBoard : [];
   return <main className="driver-main">
     <div className="driver-page">
       <h1 className="driver-h1">{activeView ? "Active deliveries" : "Delivery board"}</h1>
-      <p className="driver-sub">{activeView ? `Your active ${deliveryType} and their next steps.` : `Browse and claim available ${deliveryType}.`}</p>
+      <p className="driver-sub">{activeView ? `Your active ${deliveryType.replace("-", " ")} and their next steps.` : `Browse and claim available ${deliveryType.replace("-", " ")}.`}</p>
       <div className="driver-delivery-tabs" role="group" aria-label="Delivery type">
         <button type="button" aria-pressed={deliveryType === "orders"} onClick={() => setDeliveryType("orders")}>Orders <span>{activeView ? orderActive.length : orderBoard.length}</span></button>
         <button type="button" aria-pressed={deliveryType === "parcels"} onClick={() => setDeliveryType("parcels")}>Parcels <span>{activeView ? parcelActive.length : parcelBoard.length}</span></button>
+        <button type="button" aria-pressed={deliveryType === "shop-runs"} onClick={() => setDeliveryType("shop-runs")}>Shop Runs <span>{activeView ? shopRunActive.length : shopRunBoard.length}</span></button>
       </div>
       {isDemo && <p className="driver-notice">Demo driver: all deliveries, history, and earnings are fictional. Demo jobs are isolated from real driver offers. GPS sharing, customer notifications, and real payouts are disabled.</p>}
       {!activeView && profile && !profile.is_on_duty && !profile.is_demo && <p className="driver-notice">Available orders stay visible while you are off duty. Turn on duty to share your live location.</p>}
@@ -182,7 +198,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
       {locationError && <p className="driver-notice">{locationError}</p>}
       {error && <p role="alert" className="driver-notice driver-notice-error">{error}</p>}
 
-      {activeView ? <section className="driver-section">
+      {deliveryType === "shop-runs" ? <DriverShopRuns board={shopRunBoard} active={shopRunActive} onReload={reload} /> : activeView ? <section className="driver-section">
         <div className="driver-section-heading"><h2>Active {deliveryType}</h2><span>{selectedActive.length} active</span></div>
         {selectedActive.length ? selectedActive.map((order) => <DriverOrder key={order.id} order={order} reload={reload} />) : <div className="driver-card driver-empty">
           <span className="driver-empty-icon" aria-hidden="true"><BikeIcon /></span>

@@ -1,0 +1,117 @@
+import { z } from "zod";
+import { requireRole } from "@/lib/auth";
+import { HttpError, toResponse } from "@/lib/errors";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+
+const Claim = z.object({ runId: z.string().uuid() });
+
+const selectRun = "id,list_id,driver_id,mode,status,partner_id,bag_count,claimed_at,started_at,completed_at,shop_run_carts(id,status,shop_run_cart_lines(id,list_item_id,catalogue_product_id,qty,unit_price_cents,barcode)),shop_lists!inner(id,name,kind,budget_cents,status,delivery_address_text,delivery_lat,delivery_lng,subtotal_cents,holding_cents,total_cents,shop_list_groups(id,name,sort_order,is_priority),shop_list_items(id,group_id,name,quantity,note,is_priority,sort_order,status,found_qty,found_price_cents,alternative_status,alternative_text,alternative_price_cents,skipped_at,catalogue_product_id,image_path,shop_catalogue_products(name,brand,size_label,price_cents,image_path)))";
+type RunList = {
+  id: string;
+  name: string;
+  kind: string;
+  budget_cents: number | null;
+  status: string;
+  delivery_address_text: string | null;
+  shop_list_groups: { id: string; name: string; sort_order: number; is_priority: boolean }[];
+  shop_list_items: {
+    id: string;
+    quantity: number;
+    catalogue_product_id: string | null;
+    shop_catalogue_products: { price_cents: number }[] | { price_cents: number } | null;
+    [key: string]: unknown;
+  }[];
+};
+type RunRow = {
+  id: string;
+  shop_lists: RunList | RunList[] | null;
+  [key: string]: unknown;
+};
+
+export async function GET() {
+  try {
+    const user = await requireRole("driver");
+    const admin = supabaseAdmin();
+    const [{ data: board, error: boardError }, { data: active, error: activeError }, { data: partners, error: partnersError }] = await Promise.all([
+      admin.from("shop_runs").select(selectRun).eq("status", "open").order("created_at").limit(50),
+      admin.from("shop_runs").select(selectRun).eq("driver_id", user.id)
+        .in("status", ["claimed", "shopping", "packed", "out_for_delivery", "delivered"])
+        .order("claimed_at", { ascending: false }),
+      admin.from("shop_run_partners").select("id,display_name").eq("is_enabled", true).not("agreement_signed_at", "is", null),
+    ]);
+    if (boardError) throw boardError;
+    if (activeError) throw activeError;
+    if (partnersError) throw partnersError;
+    const boardRows = (board ?? []) as unknown as RunRow[];
+    const activeRows = (active ?? []) as unknown as RunRow[];
+    const runs = [...boardRows, ...activeRows];
+    const itemIds = [...new Set(runs.flatMap((run) => (Array.isArray(run.shop_lists) ? run.shop_lists[0]?.shop_list_items : run.shop_lists?.shop_list_items) ?? [])
+      .map((item) => item.catalogue_product_id).filter((id): id is string => Boolean(id)))];
+    const { data: partnerProducts, error: partnerProductsError } = itemIds.length
+      ? await admin.from("shop_catalogue_partner_products")
+        .select("partner_id,catalogue_product_id,price_cents").in("catalogue_product_id", itemIds).eq("is_available", true)
+      : { data: [], error: null };
+    if (partnerProductsError) throw partnerProductsError;
+    const getList = (run: RunRow) => Array.isArray(run.shop_lists) ? run.shop_lists[0] : run.shop_lists;
+    const addRoutes = (run: RunRow) => {
+      const list = getList(run);
+      const items = list?.shop_list_items ?? [];
+      const suggestions = (partners ?? []).map((partner) => {
+        const stocked = items.flatMap((item) => {
+          if (!item.catalogue_product_id) return [];
+          const partnerProduct = (partnerProducts ?? []).find((row) =>
+            row.partner_id === partner.id && row.catalogue_product_id === item.catalogue_product_id);
+          return partnerProduct ? [{ quantity: item.quantity, price: partnerProduct.price_cents }] : [];
+        });
+        return {
+          id: partner.id,
+          name: partner.display_name,
+          coveredCount: stocked.length,
+          estimatedTotal: stocked.reduce((sum, item) => sum + item.quantity * item.price, 0),
+        };
+      }).filter((partner) => partner.coveredCount > 0)
+        .sort((a, b) => b.coveredCount - a.coveredCount || a.estimatedTotal - b.estimatedTotal);
+      return {
+        ...run,
+        shop_list: list ? {
+          ...list,
+          shop_list_items: list.shop_list_items.map((item) => ({
+            ...item,
+            shop_catalogue_products: Array.isArray(item.shop_catalogue_products)
+              ? item.shop_catalogue_products[0] ?? null
+              : item.shop_catalogue_products,
+          })),
+        } : null,
+        suggestedPartners: suggestions,
+      };
+    };
+    return Response.json({
+      board: boardRows.map(addRoutes),
+      active: activeRows.map(addRoutes),
+    }, {
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  } catch (error) {
+    return toResponse(error);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const user = await requireRole("driver");
+    const { runId } = Claim.parse(await request.json());
+    const { data, error } = await supabaseAdmin().rpc("claim_shop_run", {
+      p_run_id: runId,
+      p_driver_id: user.id,
+    });
+    if (error) {
+      if (error.message === "shop_run_unavailable") throw new HttpError(409, "Already claimed. Refresh the Shop Runs tab.");
+      if (error.message === "shop_list_not_paid") throw new HttpError(409, "This Shop Run is not ready to be claimed.");
+      if (error.message === "shop_run_driver_required") throw new HttpError(403, "An approved shopper account is required.");
+      throw error;
+    }
+    return Response.json({ run: data });
+  } catch (error) {
+    return toResponse(error);
+  }
+}

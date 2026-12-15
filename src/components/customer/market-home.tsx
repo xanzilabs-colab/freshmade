@@ -14,6 +14,7 @@ import { useCart } from "./cart-store";
 import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
 import { HighVolumeNotice } from "./high-volume-notice";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { ensureCustomerSession } from "@/lib/customer-session";
 import {
   MARKETPLACE_SERVICES,
   marketplaceCategoryIdsForSelection,
@@ -390,6 +391,9 @@ export function MarketHome({
   const [reloadCount, setReloadCount] = useState(0);
   const [popularItemsAvailable, setPopularItemsAvailable] = useState(cachedMarket?.popularItemsAvailable ?? false);
   const [searchSheet, setSearchSheet] = useState<"closed" | "open" | "closing">("closed");
+  const [shopListCount, setShopListCount] = useState<number | null>(null);
+  const [shopListSummaryError, setShopListSummaryError] = useState("");
+  const [moreOpen, setMoreOpen] = useState(false);
   const [headerScrolled, setHeaderScrolled] = useState(false);
   const [homeStickyVisible, setHomeStickyVisible] = useState(false);
   const serviceTilesRef = useRef<HTMLElement | null>(null);
@@ -534,6 +538,27 @@ export function MarketHome({
     };
   }, [reloadCount]);
 
+  useEffect(() => {
+    if (!browseMode) return;
+    let active = true;
+    const loadShopListCount = async () => {
+      try {
+        await ensureCustomerSession();
+        const response = await fetch("/api/shop-lists/summary", { cache: "no-store" });
+        const result = await response.json() as { activeCount?: number; error?: string };
+        if (!response.ok) throw new Error(result.error ?? "Could not load your active Shop Lists.");
+        if (active) {
+          setShopListCount(result.activeCount ?? 0);
+          setShopListSummaryError("");
+        }
+      } catch (reason) {
+        if (active) setShopListSummaryError(reason instanceof Error ? reason.message : "Could not load your active Shop Lists.");
+      }
+    };
+    void loadShopListCount();
+    return () => { active = false; };
+  }, [browseMode]);
+
   const browseService = browseMode
     ? marketplaceServiceById(initialService) ?? marketplaceServiceForCategory(initialCategory)
     : undefined;
@@ -654,10 +679,17 @@ export function MarketHome({
         <div className="cm-browse-heading">
           <h1>{isBrowseScoped ? browseTitle : "Browse local shops"}</h1>
           <p>{isBrowseScoped ? `${browseTitle} shops and menus near ${area}` : "Explore shops and menus from every local group."}</p>
-          <button className="cm-multi-search" type="button" onClick={openSearch}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
-            <span>Search {browseService?.label ?? "everything"}…</span>
-          </button>
+          <div className="cm-shoplist-search-row">
+            <button className="cm-multi-search" type="button" onClick={openSearch}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
+              <span>Search {browseService?.label ?? "everything"}…</span>
+            </button>
+            <Link className="cm-shoplist-search-button" href="/shop-lists" aria-label={shopListCount && shopListCount > 0 ? `Shop Lists, ${shopListCount} active` : "Shop Lists"}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" /><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17" /></svg>
+              {shopListCount !== null && shopListCount > 0 && <span className="cm-shoplist-badge">{shopListCount > 99 ? "99+" : shopListCount}</span>}
+            </Link>
+          </div>
+          {shopListSummaryError && <p className="cm-shoplist-summary-error" role="status">{shopListSummaryError}</p>}
         </div>
         <nav className="cm-browse-service-nav" aria-label="Browse services">
           <Link href="/browse" className={!isBrowseScoped ? "is-active" : ""}>
@@ -689,6 +721,17 @@ export function MarketHome({
             </Link>)}
           </div>
         </section>}
+        <section className="cm-shoplist-cards" aria-label="Shop Lists">
+          <Link href="/shop-lists/new?kind=shopping" className="cm-shoplist-card">
+            <span aria-hidden="true">☷</span><strong>Shopping list</strong><small>Build a list and shop it</small>
+          </Link>
+          <Link href="/shop-lists/new?kind=stokvel" className="cm-shoplist-card">
+            <span aria-hidden="true">◉</span><strong>Stokvel</strong><small>One organiser shops the list</small>
+          </Link>
+          <Link href="/shop-lists/new?kind=errands" className="cm-shoplist-card">
+            <span aria-hidden="true">↗</span><strong>Errands</strong><small>Items outside the catalogue</small>
+          </Link>
+        </section>
       </> : <>
         <button className="cm-multi-search" type="button" onClick={openSearch}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
@@ -722,6 +765,12 @@ export function MarketHome({
                 <span>{service.label}</span>
               </Link>)}
             </nav>
+            <button className="cm-home-more-button" type="button" aria-label="More customer services" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>+</button>
+            {moreOpen && <div className="cm-home-more-sheet" role="menu" aria-label="More customer services">
+              <Link href="/shop-lists" role="menuitem" onClick={() => setMoreOpen(false)}>Shop Lists</Link>
+              <Link href="/shop-lists/new?kind=stokvel" role="menuitem" onClick={() => setMoreOpen(false)}>Stokvel list</Link>
+              <Link href="/shop-lists/new?kind=errands" role="menuitem" onClick={() => setMoreOpen(false)}>Errands</Link>
+            </div>}
           </div>
         </div>
         <section className="cm-quick-picks" aria-label="Quick picks">

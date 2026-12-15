@@ -3,3 +3,12 @@ verify_jwt = true
 
 [functions.zernio-whatsapp-webhook]
 verify_jwt = false
+
+[functions.shop-list-parse]
+verify_jwt = true
+
+[functions.shop-list-group]
+verify_jwt = true
+
+[functions.shop-list-match]
+verify_jwt = true

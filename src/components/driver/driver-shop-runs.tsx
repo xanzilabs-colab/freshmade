@@ -1,0 +1,255 @@
+"use client";
+
+import { useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase/browser";
+
+type RunItem = {
+  id: string;
+  group_id: string | null;
+  name: string;
+  quantity: number;
+  is_priority: boolean;
+  status: string;
+  found_qty: number | null;
+  found_price_cents: number | null;
+  skipped_at: string | null;
+  alternative_status: string;
+  catalogue_product_id: string | null;
+  shop_catalogue_products: { price_cents: number } | null;
+};
+type Group = { id: string; name: string; sort_order: number };
+type Partner = { id: string; name: string; coveredCount: number; estimatedTotal: number };
+type ShopList = {
+  id: string;
+  name: string;
+  budget_cents: number | null;
+  delivery_address_text: string | null;
+  shop_list_groups: Group[];
+  shop_list_items: RunItem[];
+};
+export type DriverShopRun = {
+  id: string;
+  mode: string | null;
+  status: string;
+  bag_count: number | null;
+  shop_list: ShopList;
+  suggestedPartners: Partner[];
+  shop_run_carts?: {
+    id: string;
+    status: string;
+    shop_run_cart_lines: { id: string; list_item_id: string | null; qty: number; unit_price_cents: number; barcode: string | null }[];
+  }[];
+};
+
+const money = (cents: number) => new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(cents / 100);
+
+export function DriverShopRuns({ board, active, onReload }: {
+  board: DriverShopRun[];
+  active: DriverShopRun[];
+  onReload: () => Promise<void>;
+}) {
+  const [mode, setMode] = useState<"partner_pickup" | "in_store">("in_store");
+  const [partnerId, setPartnerId] = useState("");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [fullscreen, setFullscreen] = useState<string | null>(null);
+  const [bagCounts, setBagCounts] = useState<Record<string, number>>({});
+  const [alternative, setAlternative] = useState<Record<string, { text: string; price: string }>>({});
+  const [receipt, setReceipt] = useState<Record<string, { shop: string; total: string }>>({});
+  const [foundPrices, setFoundPrices] = useState<Record<string, string>>({});
+  const [foundQuantities, setFoundQuantities] = useState<Record<string, number>>({});
+  const [barcodes, setBarcodes] = useState<Record<string, string>>({});
+
+  async function send(runId: string, body: Record<string, unknown>, endpoint = `/api/driver/shop-runs/${runId}`) {
+    setBusy(`${runId}:${String(body.action ?? "claim")}`);
+    setError("");
+    try {
+      const response = await fetch(endpoint, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not update this Shop Run.");
+      await onReload();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not update this Shop Run.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function claim(runId: string) {
+    setBusy(`${runId}:claim`);
+    setError("");
+    try {
+      const response = await fetch("/api/driver/shop-runs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ runId }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not claim this Shop Run.");
+      await onReload();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not claim this Shop Run.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function uploadReceipt(runId: string, file: File) {
+    const values = receipt[runId] ?? { shop: "", total: "" };
+    setBusy(`${runId}:receipt`);
+    setError("");
+    try {
+      const response = await fetch(`/api/driver/shop-runs/${runId}/receipts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mimeType: file.type, sizeBytes: file.size }),
+      });
+      const upload = await response.json() as { path?: string; token?: string; mimeType?: string; error?: string };
+      if (!response.ok || !upload.path || !upload.token || !upload.mimeType) throw new Error(upload.error ?? "Could not prepare receipt upload.");
+      const { error: uploadError } = await supabaseBrowser().storage.from("shop-run-photos")
+        .uploadToSignedUrl(upload.path, upload.token, file, { contentType: upload.mimeType, upsert: false });
+      if (uploadError) throw uploadError;
+      const saveResponse = await fetch(`/api/driver/shop-runs/${runId}/receipts`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: upload.path, shopName: values.shop, totalCents: Math.round(Number(values.total) * 100) }),
+      });
+      const saved = await saveResponse.json() as { error?: string };
+      if (!saveResponse.ok) throw new Error(saved.error ?? "Could not save this receipt.");
+      await onReload();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not upload this receipt.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  function runCard(run: DriverShopRun, isActive: boolean) {
+    const list = run.shop_list;
+    const items = list.shop_list_items.slice().sort((a, b) => Number(b.is_priority) - Number(a.is_priority));
+    const done = items.filter((item) => ["found", "not_found", "substituted", "skipped"].includes(item.status)).length;
+    const groupById = new Map(list.shop_list_groups.map((group) => [group.id, group.name]));
+    return <article className={`driver-card driver-shop-run${fullscreen === run.id ? " driver-shop-run-fullscreen" : ""}`} key={run.id}>
+      <header className="driver-shop-run-head">
+        <div><h3>{list.name}</h3><span>{items.length} items · {list.budget_cents === null ? "No budget" : `Budget ${money(list.budget_cents)}`}</span></div>
+        <button type="button" className="driver-button driver-button-small driver-button-green" onClick={() => setFullscreen(fullscreen === run.id ? null : run.id)}>{fullscreen === run.id ? "Close full screen" : "Expand list"}</button>
+      </header>
+      {list.delivery_address_text && <p className="driver-sub">Deliver to {list.delivery_address_text}</p>}
+      <div className="driver-shop-run-progress" aria-label={`${done} of ${items.length} items updated`}>
+        <span style={{ width: `${items.length ? done / items.length * 100 : 0}%` }} />
+      </div>
+      <p className="driver-sub">{done} of {items.length} items updated · {items.filter((item) => item.status === "found").length} found · {items.filter((item) => item.status === "not_found").length} not found · {items.filter((item) => item.status === "skipped").length} skipped</p>
+      {!isActive && <div className="driver-shop-run-controls">
+        <label>Shopping mode
+          <select value={mode} onChange={(event) => setMode(event.target.value as typeof mode)}>
+            <option value="in_store">In-store</option>
+            <option value="partner_pickup" disabled={!run.suggestedPartners.length}>Partner pickup</option>
+          </select>
+        </label>
+        {mode === "partner_pickup" && <label>Partner
+          <select value={partnerId} onChange={(event) => setPartnerId(event.target.value)}>
+            <option value="">Choose a partner</option>
+            {run.suggestedPartners.map((partner) => <option value={partner.id} key={partner.id}>{partner.name} · {partner.coveredCount} items · est. {money(partner.estimatedTotal)}</option>)}
+          </select>
+        </label>}
+        {run.suggestedPartners.length > 1 && <small>Split across 2 shops if one partner does not cover enough items.</small>}
+        <button className="driver-button" type="button" disabled={busy !== "" || (mode === "partner_pickup" && !partnerId)} onClick={() => void send(run.id, { action: "start", mode, partnerId: mode === "partner_pickup" ? partnerId : null })}>Start shopping</button>
+      </div>}
+      {isActive && <div className="driver-shop-run-items">
+        {run.mode === "partner_pickup" && <div className="driver-shop-run-cart">
+          <strong>Partner cart · {run.shop_run_carts?.[0]?.shop_run_cart_lines.length ?? 0} items</strong>
+          {(run.shop_run_carts?.[0]?.shop_run_cart_lines ?? []).map((line) => {
+            const requested = list.shop_list_items.find((item) => item.id === line.list_item_id);
+            return <small key={line.id}>
+              {line.qty} × {requested?.name ?? line.barcode ?? "Catalogue item"} · {money(line.unit_price_cents * line.qty)}
+            </small>;
+          })}
+          <button type="button" disabled={busy !== "" || run.shop_run_carts?.[0]?.status === "confirmed"} onClick={() => void send(run.id, { action: "confirm_cart" })}>
+            {run.shop_run_carts?.[0]?.status === "confirmed" ? "Cart confirmed" : "Confirm partner cart"}
+          </button>
+        </div>}
+        {list.shop_list_groups.slice().sort((a, b) => a.sort_order - b.sort_order).map((group) => {
+          const groupItems = items.filter((item) => item.group_id === group.id);
+          if (!groupItems.length) return null;
+          return <section key={group.id}>
+            <h4>{group.name}</h4>
+            {groupItems.map((item) => {
+              const quantity = item.found_qty ?? 0;
+              const quantityState = ["found", "substituted"].includes(item.status) && quantity >= item.quantity ? "met"
+                : ["found", "substituted"].includes(item.status) ? "partial"
+                  : ["not_found", "skipped"].includes(item.status) ? "missing" : "pending";
+              const alt = alternative[item.id] ?? { text: "", price: "" };
+              return <div className={`driver-shop-run-item is-${quantityState}`} key={item.id}>
+                <span><b>{item.name}{item.is_priority ? " · Priority" : ""}</b><small>Requested {item.quantity} · {groupById.get(item.group_id ?? "")}</small>
+                  {item.status !== "pending" && <small>Status: {item.status.replaceAll("_", " ")}{item.found_qty !== null ? ` · ${item.found_qty} found` : ""}</small>}
+                  {item.alternative_status === "requested" && <small>Waiting for customer approval</small>}
+                </span>
+                <div className="driver-shop-run-item-actions">
+                  {item.status === "pending" && <>
+                    {run.mode === "partner_pickup" && <span className="driver-shop-run-cart-scan">
+                      <input aria-label={`Barcode for ${item.name}`} placeholder={item.catalogue_product_id ? "Optional barcode" : "Required barcode"} value={barcodes[item.id] ?? ""} onChange={(event) => setBarcodes((current) => ({ ...current, [item.id]: event.target.value }))} />
+                      <button type="button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "cart", itemId: item.id, barcode: barcodes[item.id] || undefined, quantity: foundQuantities[item.id] ?? item.quantity })}>Add to cart</button>
+                    </span>}
+                    <label className="driver-shop-run-price">Unit price (rand)
+                      <input inputMode="decimal" value={foundPrices[item.id] ?? (item.shop_catalogue_products?.price_cents ? (item.shop_catalogue_products.price_cents / 100).toFixed(2) : "")} onChange={(event) => setFoundPrices((current) => ({ ...current, [item.id]: event.target.value }))} />
+                    </label>
+                    <label className="driver-shop-run-price">Qty found
+                      <input type="number" min="1" max={item.quantity} value={foundQuantities[item.id] ?? item.quantity} onChange={(event) => setFoundQuantities((current) => ({ ...current, [item.id]: Math.max(1, Math.min(item.quantity, Number(event.target.value) || 1)) }))} />
+                    </label>
+                    <button type="button" disabled={busy !== ""} onClick={() => void send(run.id, {
+                      action: "item", itemId: item.id, operation: "found", quantity: foundQuantities[item.id] ?? item.quantity,
+                      priceCents: Math.round(Number(foundPrices[item.id] ?? (item.shop_catalogue_products?.price_cents ?? 0) / 100) * 100),
+                    })}>Found</button>
+                    <button type="button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "item", itemId: item.id, operation: "not_found" })}>Not found</button>
+                    <button type="button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "item", itemId: item.id, operation: "skip" })}>Skip</button>
+                    <details><summary>Alternative</summary>
+                      <input aria-label={`Alternative for ${item.name}`} placeholder="What was found instead?" value={alt.text} onChange={(event) => setAlternative((current) => ({ ...current, [item.id]: { ...alt, text: event.target.value } }))} />
+                      <input aria-label={`Alternative price for ${item.name}`} type="number" min="0.01" step="0.01" placeholder="Price (rand)" value={alt.price} onChange={(event) => setAlternative((current) => ({ ...current, [item.id]: { ...alt, price: event.target.value } }))} />
+                      <button type="button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "item", itemId: item.id, operation: "alternative", text: alt.text, priceCents: Math.round(Number(alt.price) * 100) })}>Request approval</button>
+                    </details>
+                  </>}
+                  {item.status === "skipped" && item.skipped_at && Date.now() - Date.parse(item.skipped_at) <= 60_000
+                    && <button type="button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "item", itemId: item.id, operation: "undo" })}>Undo</button>}
+                </div>
+              </div>;
+            })}
+          </section>;
+        })}
+      </div>}
+      {isActive && run.status === "shopping" && <div className="driver-shop-run-complete">
+        {run.mode === "in_store" && <div className="driver-shop-run-controls">
+          <label>Shop name<input value={receipt[run.id]?.shop ?? ""} onChange={(event) => setReceipt((current) => ({ ...current, [run.id]: { ...(current[run.id] ?? { shop: "", total: "" }), shop: event.target.value } }))} /></label>
+          <label>Till total (rand)<input inputMode="decimal" value={receipt[run.id]?.total ?? ""} onChange={(event) => setReceipt((current) => ({ ...current, [run.id]: { ...(current[run.id] ?? { shop: "", total: "" }), total: event.target.value } }))} /></label>
+          <label>Upload till slip<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" disabled={busy !== ""} onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void uploadReceipt(run.id, file);
+            event.currentTarget.value = "";
+          }} /></label>
+        </div>}
+        <label>Brown bags
+          <input type="number" min="0" max="100" value={bagCounts[run.id] ?? 0} onChange={(event) => setBagCounts((current) => ({ ...current, [run.id]: Number(event.target.value) }))} />
+        </label>
+        <button type="button" className="driver-button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "complete", bagCount: bagCounts[run.id] ?? 0 })}>Pack and complete shopping</button>
+      </div>}
+      {isActive && run.status === "packed" && <button className="driver-button" type="button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "transition", status: "out_for_delivery" })}>Start delivery</button>}
+      {isActive && run.status === "out_for_delivery" && <button className="driver-button" type="button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "transition", status: "delivered" })}>Mark delivered</button>}
+      {isActive && run.status === "delivered" && <button className="driver-button" type="button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "transition", status: "closed" })}>Close Shop Run</button>}
+      {busy.startsWith(`${run.id}:`) && <p role="status">Saving Shop Run…</p>}
+    </article>;
+  }
+
+  return <section className="driver-section">
+    <div className="driver-section-heading"><h2>{active.length ? "Your Shop Runs" : "Available Shop Runs"}</h2><span>{active.length} active</span></div>
+    {error && <p role="alert" className="driver-notice driver-notice-error">{error}</p>}
+    {active.length > 0 && active.map((run) => runCard(run, true))}
+    {!active.length && board.map((run) => <div key={run.id}>
+      {runCard(run, false)}
+      <button type="button" className="driver-button" disabled={busy !== ""} onClick={() => void claim(run.id)}>Claim Shop Run</button>
+    </div>)}
+    {!active.length && !board.length && <div className="driver-card driver-empty"><h3>No Shop Runs available</h3><p>New paid Shop Runs appear here.</p></div>}
+  </section>;
+}

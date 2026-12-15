@@ -22,7 +22,7 @@ export async function POST(request: Request) {
       admin.from("ad_campaigns").select("id,price,status,payment_status").eq("paystack_reference", event.reference).maybeSingle(),
       admin.from("vendor_subscriptions").select("id,vendor_id,interval,amount_cents,status,provider_mode").eq("payment_reference", event.reference).maybeSingle(),
       admin.from("merchant_subscriptions").select("id,merchant_id,plan,amount,period_end").eq("reference", event.reference).maybeSingle(),
-      admin.from("payment_transactions").select("id,customer_id,payment_type,status,amount_cents,save_card,card_nickname,payment_method_id")
+      admin.from("payment_transactions").select("id,customer_id,payment_type,shop_list_id,status,amount_cents,save_card,card_nickname,payment_method_id")
         .eq("reference", event.reference).maybeSingle(),
       admin.from("customer_wallet_transactions").select("customer_id,amount_cents,status,provider")
         .eq("reference", event.reference).eq("type", "deposit").maybeSingle(),
@@ -41,6 +41,10 @@ export async function POST(request: Request) {
       ? await admin.from("parcel_deliveries").select("id,fare_cents,payment_status").eq("id", event.reference).eq("customer_id", transaction.customer_id).maybeSingle()
       : { data: null, error: null };
     if (parcelError) throw parcelError;
+    const { data: shopList, error: shopListError } = transaction?.payment_type === "shop_list" && transaction.shop_list_id
+      ? await admin.from("shop_lists").select("id,total_cents").eq("id", transaction.shop_list_id).eq("owner_id", transaction.customer_id).maybeSingle()
+      : { data: null, error: null };
+    if (shopListError) throw shopListError;
     const { error: insertError } = await admin.from("payment_events").insert({
       provider: provider.name,
       provider_event_id: event.eventId,
@@ -58,6 +62,7 @@ export async function POST(request: Request) {
 
     if (!group && !campaign && !adCampaign && !subscription && !merchantSubscription && !transaction && !walletDeposit && !refund) return new Response("unknown payment reference", { status: 200 });
     if (transaction?.payment_type === "parcel" && !parcel) return new Response("unknown parcel payment reference", { status: 200 });
+    if (transaction?.payment_type === "shop_list" && !shopList) return new Response("unknown Shop List payment reference", { status: 200 });
     if (refund) {
       const { error: refundUpdateError } = await admin.from("refunds")
         .update({
@@ -68,7 +73,7 @@ export async function POST(request: Request) {
       if (refundUpdateError) throw refundUpdateError;
     }
     const expectedAmount = group?.total_cents ?? campaign?.amount_cents ?? (adCampaign ? Math.round(adCampaign.price * 100) : undefined) ?? subscription?.amount_cents
-      ?? (merchantSubscription ? Math.round(merchantSubscription.amount * 100) : undefined) ?? parcel?.fare_cents ?? walletDeposit?.amount_cents;
+      ?? (merchantSubscription ? Math.round(merchantSubscription.amount * 100) : undefined) ?? parcel?.fare_cents ?? shopList?.total_cents ?? walletDeposit?.amount_cents;
     if (!refund && (event.amountCents !== expectedAmount || (event.currency && event.currency !== "ZAR"))) {
       console.error("Paystack payment amount mismatch; manual review required.", {
         eventId: event.eventId, reference: event.reference, expected: expectedAmount,
@@ -140,6 +145,11 @@ export async function POST(request: Request) {
         .eq("id", transaction.id).in("status", ["initialized", "pending"]);
       if (transactionFailedError) throw transactionFailedError;
       await markParcelOnlinePaymentFailed(parcel.id, paymentAccountingProvider(provider.name), event.providerRef ?? event.reference);
+    } else if (transaction?.payment_type === "shop_list" && event.status === "failed" && !["failed", "paid"].includes(transaction.status)) {
+      const { error: transactionFailedError } = await admin.from("payment_transactions")
+        .update({ status: "failed", provider_reference: event.providerRef ?? event.reference })
+        .eq("id", transaction.id).in("status", ["initialized", "pending"]);
+      if (transactionFailedError) throw transactionFailedError;
     }
 
     if (group && event.status === "paid") {

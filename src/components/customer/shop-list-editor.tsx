@@ -1,0 +1,321 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { CustomerHeader } from "./customer-header";
+import { ensureCustomerSession } from "@/lib/customer-session";
+import { supabaseBrowser } from "@/lib/supabase/browser";
+import { parseShopListBudget, type ShopListKind } from "@/lib/shop-lists";
+
+type DraftItem = {
+  key: string;
+  name: string;
+  quantity: number;
+  brandFirst: string;
+  brandSecond: string;
+  note: string;
+  isPriority: boolean;
+  parseConfidence: number | null;
+};
+
+type ParsedItem = { name: string; quantity: number; brand_hint: string | null; note: string | null; confidence: number };
+type ListRecord = { id: string; name: string; kind: ShopListKind; budget_cents: number | null };
+type UploadResult = { path: string; token: string; mimeType: string; error?: string };
+
+const typeCopy: Record<ShopListKind, { label: string; defaultName: string; intro: string }> = {
+  shopping: { label: "Shopping list", defaultName: "My list", intro: "Build a personal list and set your budget." },
+  stokvel: { label: "Stokvel", defaultName: "Stokvel - ", intro: "The appointed organiser creates and follows one Shop Run for the group." },
+  errands: { label: "Errands", defaultName: "My errands", intro: "Add typed requests that are not in the catalogue." },
+};
+
+function draftItems(items: ParsedItem[]): DraftItem[] {
+  return items.map((item) => ({
+    key: crypto.randomUUID(),
+    name: item.name,
+    quantity: item.quantity,
+    brandFirst: item.brand_hint ?? "",
+    brandSecond: "",
+    note: item.note ?? "",
+    isPriority: false,
+    parseConfidence: item.confidence,
+  }));
+}
+
+export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
+  const router = useRouter();
+  const fileInput = useRef<HTMLInputElement | null>(null);
+  const [name, setName] = useState(typeCopy[kind].defaultName);
+  const [budget, setBudget] = useState("");
+  const [address, setAddress] = useState("");
+  const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [pastedText, setPastedText] = useState("");
+  const [items, setItems] = useState<DraftItem[]>([]);
+  const [listId, setListId] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    function onLocationUpdated(event: Event) {
+      const detail = (event as CustomEvent<{ lat?: number; lng?: number; label?: string }>).detail;
+      if (!detail || !Number.isFinite(detail.lat) || !Number.isFinite(detail.lng)) return;
+      setLocation({ lat: detail.lat as number, lng: detail.lng as number });
+      setAddress(detail.label ?? "Selected delivery address");
+    }
+    readLocation();
+    window.addEventListener("freshmade:location-updated", onLocationUpdated);
+    return () => window.removeEventListener("freshmade:location-updated", onLocationUpdated);
+  }, []);
+
+  function readLocation() {
+    try {
+      const saved = JSON.parse(localStorage.getItem("freshamade-location") ?? "null") as { lat?: number; lng?: number; label?: string } | null;
+      if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lng)) {
+        setLocation({ lat: saved.lat as number, lng: saved.lng as number });
+        setAddress(saved.label ?? "Selected delivery address");
+      }
+    } catch {
+      setError("Could not read the selected delivery address.");
+    }
+  }
+
+  async function createDraft(source: "manual" | "upload" | "paste") {
+    if (listId) return listId;
+    const budgetCents = parseShopListBudget(budget);
+    const response = await fetch("/api/shop-lists", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name.trim() || typeCopy[kind].defaultName, kind, budgetCents, source }),
+    });
+    const body = await response.json() as { list?: ListRecord; error?: string };
+    if (!response.ok || !body.list) throw new Error(body.error ?? "Could not start your Shop List.");
+    setListId(body.list.id);
+    return body.list.id;
+  }
+
+  async function parseText() {
+    if (!pastedText.trim()) throw new Error("Paste your list text first.");
+    setBusy(true);
+    setError("");
+    setNotice("Reading your list…");
+    try {
+      await ensureCustomerSession();
+      const id = await createDraft("paste");
+      const { data, error: invokeError } = await supabaseBrowser().functions.invoke("shop-list-parse", {
+        body: { listId: id, text: pastedText },
+      });
+      if (invokeError) throw invokeError;
+      const parsed = data as { items?: ParsedItem[]; error?: string };
+      if (!parsed.items) throw new Error(parsed.error ?? "Could not read this list. You can enter the items manually.");
+      setItems(draftItems(parsed.items));
+      setNotice(`Found ${parsed.items.length} items. Review them before continuing.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not read this list. You can enter the items manually.");
+      setNotice("");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uploadFile(file: File) {
+    setBusy(true);
+    setError("");
+    setNotice("Uploading your list…");
+    try {
+      await ensureCustomerSession();
+      const id = await createDraft("upload");
+      const uploadResponse = await fetch(`/api/shop-lists/${id}/upload`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fileName: file.name, sizeBytes: file.size, mimeType: file.type }),
+      });
+      const upload = await uploadResponse.json() as UploadResult;
+      if (!uploadResponse.ok) throw new Error(upload.error ?? "Could not prepare your upload.");
+      const { error: storageError } = await supabaseBrowser().storage.from("shop-list-uploads")
+        .uploadToSignedUrl(upload.path, upload.token, file, { contentType: upload.mimeType, upsert: false });
+      if (storageError) throw storageError;
+      setNotice("Reading your list…");
+      const { data, error: invokeError } = await supabaseBrowser().functions.invoke("shop-list-parse", {
+        body: { listId: id, uploadPath: upload.path, mimeType: file.type },
+      });
+      if (invokeError) throw invokeError;
+      const parsed = data as { items?: ParsedItem[]; error?: string };
+      if (!parsed.items) throw new Error(parsed.error ?? "Could not read this list. You can enter the items manually.");
+      setItems(draftItems(parsed.items));
+      setNotice(`Found ${parsed.items.length} items. Review them before continuing.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not upload this list. You can still type it manually.");
+      setNotice("");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function addItem() {
+    setItems((current) => [...current, {
+      key: crypto.randomUUID(), name: "", quantity: 1, brandFirst: "", brandSecond: "", note: "", isPriority: false, parseConfidence: null,
+    }]);
+  }
+
+  function updateItem(key: string, changes: Partial<DraftItem>) {
+    setItems((current) => current.map((item) => item.key === key ? { ...item, ...changes } : item));
+  }
+
+  async function finishEditing() {
+    if (!items.length || items.some((item) => !item.name.trim())) {
+      setError("Add a name for each item before finishing your list.");
+      return;
+    }
+    if (items.length > 100) {
+      setError("A Shop List can contain up to 100 items.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setNotice("Saving your list…");
+    try {
+      await ensureCustomerSession();
+      const id = await createDraft("manual");
+      const budgetCents = parseShopListBudget(budget);
+      const metadataResponse = await fetch(`/api/shop-lists/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim() || typeCopy[kind].defaultName,
+          kind,
+          budgetCents,
+          deliveryLat: location?.lat ?? null,
+          deliveryLng: location?.lng ?? null,
+          deliveryAddressText: address || null,
+        }),
+      });
+      const metadata = await metadataResponse.json() as { error?: string };
+      if (!metadataResponse.ok) throw new Error(metadata.error ?? "Could not save your Shop List details.");
+      const itemsResponse = await fetch(`/api/shop-lists/${id}/items`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: items.map((item, index) => ({
+          name: item.name.trim(),
+          quantity: item.quantity,
+          brandFirst: item.brandFirst.trim() || null,
+          brandSecond: item.brandSecond.trim() || null,
+          note: item.note.trim() || null,
+          isPriority: item.isPriority,
+          sortOrder: index,
+          parseConfidence: item.parseConfidence,
+        })) }),
+      });
+      const saved = await itemsResponse.json() as { items?: { id: string; name: string }[]; error?: string };
+      if (!itemsResponse.ok || !saved.items) throw new Error(saved.error ?? "Could not save your Shop List items.");
+      let groupingError = "";
+      try {
+        const { error: invokeError } = await supabaseBrowser().functions.invoke("shop-list-group", {
+          body: { listId: id, items: saved.items.map((item) => ({ id: item.id, name: item.name })) },
+        });
+        if (invokeError) throw invokeError;
+      } catch (reason) {
+        groupingError = reason instanceof Error ? reason.message : "Automatic grouping is unavailable.";
+        const fallbackResponse = await fetch(`/api/shop-lists/${id}/groups`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ groups: [{ name: "Other", itemIds: saved.items.map((item) => item.id) }] }),
+        });
+        const fallback = await fallbackResponse.json() as { error?: string };
+        if (!fallbackResponse.ok) throw new Error(fallback.error ?? groupingError);
+      }
+      if (kind !== "errands") {
+        for (const item of saved.items) {
+          const { error: matchError } = await supabaseBrowser().functions.invoke("shop-list-match", {
+            body: { listId: id, itemId: item.id },
+          });
+          if (matchError) {
+            groupingError = groupingError || `Some catalogue matches could not load: ${matchError.message}`;
+            break;
+          }
+        }
+      }
+      router.push(`/shop-lists/${id}${groupingError ? `?warning=${encodeURIComponent(groupingError)}` : ""}`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save your Shop List.");
+      setNotice("");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div className="customer-app cm-shoplist-app">
+    <CustomerHeader />
+    <main className="cm-page">
+      <div className="cm-shoplist-page">
+        <Link className="cm-page-back" href="/shop-lists"><span aria-hidden>{"<"}</span> Shop Lists</Link>
+        <p className="cm-profile-eyebrow">{typeCopy[kind].label}</p>
+        <h1>Create a Shop List</h1>
+        <p className="cm-account-subtitle">{typeCopy[kind].intro}</p>
+        <section className="cm-shoplist-editor">
+          <label className="cm-shoplist-field">List name
+            <input maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />
+          </label>
+          <label className="cm-shoplist-field">Budget (optional, rand)
+            <input inputMode="decimal" placeholder="e.g. 500.00" value={budget} onChange={(event) => setBudget(event.target.value)} />
+          </label>
+          <div className="cm-shoplist-field">Delivery address
+            <button type="button" className="cm-button cm-button--secondary" onClick={() => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"))}>{address || "Choose saved address or current location"}</button>
+          </div>
+          <div className="cm-shoplist-note">You will confirm item prices at checkout. Prices are not captured while building the list.</div>
+          {kind !== "errands" && <section className="cm-shoplist-editor">
+            <h2>Start your list</h2>
+            <label className="cm-shoplist-field">Paste a text list
+              <textarea value={pastedText} onChange={(event) => setPastedText(event.target.value)} placeholder={"Milk\nBread x 2\nCooking oil"} />
+            </label>
+            <div className="cm-shoplist-action-row">
+              <button type="button" className="cm-button cm-button--small" disabled={busy || !pastedText.trim()} onClick={() => void parseText()}>{busy ? "Reading…" : "Read pasted list"}</button>
+              <button type="button" className="cm-button cm-button--secondary cm-button--small" disabled={busy} onClick={() => fileInput.current?.click()}>{busy ? "Uploading…" : "Upload photo or PDF"}</button>
+              <input ref={fileInput} hidden type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void uploadFile(file);
+                event.currentTarget.value = "";
+              }} />
+            </div>
+            <p className="text-sm text-[var(--fm-mute)]">Photos, screenshots, PDFs and pasted text are parsed privately. You can edit every suggestion.</p>
+          </section>}
+          <section className="cm-shoplist-editor">
+            <div className="cm-shoplist-group-heading"><h2>Items</h2><button className="cm-button cm-button--secondary cm-button--small" type="button" onClick={addItem}>Add item</button></div>
+            {items.map((item, index) => <article className={`cm-shoplist-item-editor${item.parseConfidence !== null && item.parseConfidence < 0.5 ? " cm-shoplist-low-confidence" : ""}`} key={item.key}>
+              <div className="cm-shoplist-item-editor-main">
+                <label className="cm-shoplist-field">Item name
+                  <input value={item.name} maxLength={120} onChange={(event) => updateItem(item.key, { name: event.target.value })} />
+                </label>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <label className="cm-shoplist-field">Quantity
+                    <input type="number" min={1} max={999} value={item.quantity} onChange={(event) => updateItem(item.key, { quantity: Math.max(1, Number(event.target.value) || 1) })} />
+                  </label>
+                  {kind !== "errands" && <>
+                    <label className="cm-shoplist-field">First brand choice (optional)
+                      <input maxLength={80} value={item.brandFirst} onChange={(event) => updateItem(item.key, { brandFirst: event.target.value })} />
+                    </label>
+                    <label className="cm-shoplist-field">Second brand choice (optional)
+                      <input maxLength={80} value={item.brandSecond} onChange={(event) => updateItem(item.key, { brandSecond: event.target.value })} />
+                    </label>
+                  </>}
+                  <label className="cm-shoplist-field">Note (optional)
+                    <input maxLength={300} value={item.note} onChange={(event) => updateItem(item.key, { note: event.target.value })} />
+                  </label>
+                </div>
+                {item.parseConfidence !== null && item.parseConfidence < 0.5 && <small role="status">Low confidence — please check this item.</small>}
+                <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={item.isPriority} onChange={(event) => updateItem(item.key, { isPriority: event.target.checked })} /> Priority</label>
+              </div>
+              <div className="cm-shoplist-item-editor-actions">
+                <span className="text-xs text-[var(--fm-mute)]">{index + 1}</span>
+                <button type="button" className="cm-link-button" aria-label={`Remove ${item.name || "item"}`} onClick={() => setItems((current) => current.filter((entry) => entry.key !== item.key))}>Remove</button>
+              </div>
+            </article>)}
+          </section>
+          {notice && <p className="fm-snackbar fm-snackbar--info" role="status">{notice}</p>}
+          {error && <p className="fm-snackbar fm-snackbar--error" role="alert">{error}</p>}
+          <button type="button" className="cm-button cm-button--block" disabled={busy || items.length === 0} onClick={() => void finishEditing()}>{busy ? "Saving…" : "Done — group and match items"}</button>
+        </section>
+      </div>
+    </main>
+  </div>;
+}
