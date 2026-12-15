@@ -121,7 +121,7 @@ export function VendorMenuCatalogue() {
       <div>
         <p className="vendor-page-kicker">Your storefront</p>
         <h1>Shop catalogue</h1>
-        <p>Find products for your menu. Catalogue details, prices, and photos are supplied for you; enter your current stock when adding each item.</p>
+        <p>Find products by department, then add them with your current stock.</p>
       </div>
       <Link href="/vendor/menu" className="btn btn-light">Done</Link>
     </header>
@@ -140,7 +140,7 @@ export function VendorMenuCatalogue() {
             <input className="field" aria-label="Search catalogue products" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, brand, size, or barcode" />
           </label>
           {search && <button type="button" className="vendor-catalogue-clear" onClick={() => setSearch("")}>Clear search</button>}
-          <div className="vendor-catalogue-filter-section">
+          <div className="vendor-catalogue-filter-section vendor-catalogue-departments">
             <h2>Departments</h2>
             <nav aria-label="Catalogue departments">
               <button type="button" className={!query && !departmentId ? "is-selected" : ""} aria-pressed={!query && !departmentId} onClick={() => { setDepartmentId(""); setCategoryId(""); }}>
@@ -155,7 +155,7 @@ export function VendorMenuCatalogue() {
               ><span>{department.name}</span><span>{counts.get(department.id) ?? 0}</span></button>)}
             </nav>
           </div>
-          {!query && visibleCategories.length > 0 && <div className="vendor-catalogue-filter-section">
+          {!query && visibleCategories.length > 0 && <div className="vendor-catalogue-filter-section vendor-catalogue-categories">
             <h2>Categories</h2>
             <nav aria-label="Catalogue categories">
               <button type="button" className={!categoryId ? "is-selected" : ""} aria-pressed={!categoryId} onClick={() => setCategoryId("")}>All categories</button>
