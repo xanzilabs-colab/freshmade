@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catalogImageUrl } from "@/lib/catalog-images";
+import { catalogImageUrl, isExternalImageUrl } from "@/lib/catalog-images";
 
 describe("catalog image URLs", () => {
   it("passes through hosted HTTPS image URLs", () => {
@@ -22,5 +22,12 @@ describe("catalog image URLs", () => {
     const storageUrl = (path: string) => `https://storage.example.test/${path}`;
     expect(catalogImageUrl("product-1/photo.webp", storageUrl)).toBe("https://storage.example.test/product-1/photo.webp");
     expect(catalogImageUrl("http://images.example.test/menu.jpg", storageUrl)).toBeNull();
+  });
+
+  it("distinguishes external image URLs from storage object paths", () => {
+    expect(isExternalImageUrl("https://images.example.test/menu.jpg")).toBe(true);
+    expect(isExternalImageUrl("http://images.example.test/menu.jpg")).toBe(true);
+    expect(isExternalImageUrl("product-1/photo.webp")).toBe(false);
+    expect(isExternalImageUrl(null)).toBe(false);
   });
 });

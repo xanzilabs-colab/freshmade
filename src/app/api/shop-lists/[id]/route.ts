@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { catalogImageUrl, isExternalImageUrl } from "@/lib/catalog-images";
 
 const UpdateList = z.object({
   name: z.string().trim().min(1).max(60).optional(),
@@ -29,7 +30,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const photoPaths = [
       ...itemRows.flatMap((item) => [item.image_path, item.alternative_image_path].filter((path): path is string => Boolean(path))),
       ...(data.shop_runs ?? []).flatMap((run) => (run.shop_run_receipts ?? []).map((receipt) => receipt.photo_path)),
-    ];
+    ].filter((path): path is string => Boolean(path) && !isExternalImageUrl(path));
     const signedUrls = new Map<string, string>();
     for (const path of [...new Set(photoPaths)]) {
       const bucket = path.includes("/alternative/") || path.includes("/receipts/")
@@ -48,7 +49,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
           shop_catalogue_products: Array.isArray(item.shop_catalogue_products)
             ? item.shop_catalogue_products[0] ?? null
             : item.shop_catalogue_products,
-          image_url: item.image_path ? signedUrls.get(item.image_path) ?? null : null,
+          image_url: item.image_path
+            ? catalogImageUrl(item.image_path, (path) => signedUrls.get(path) ?? admin.storage.from("shop-list-uploads").getPublicUrl(path).data.publicUrl)
+            : null,
           alternative_image_url: item.alternative_image_path ? signedUrls.get(item.alternative_image_path) ?? null : null,
         })),
         shop_runs: (data.shop_runs ?? []).map((run) => ({

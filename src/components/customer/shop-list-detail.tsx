@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CustomerHeader } from "./customer-header";
 import { ensureCustomerSession } from "@/lib/customer-session";
@@ -198,7 +197,7 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
               </div>}
             </div>
             {list.shop_list_items.filter((item) => item.group_id === group.id).map((item) => <article className="cm-shoplist-card-row" key={item.id}>
-              {item.image_url ? <Image src={item.image_url} alt="" width={56} height={56} className="cm-shoplist-product-image" /> : <span className="cm-cart-circle-icon" aria-hidden="true">□</span>}
+              {item.image_url ? <img src={item.image_url} alt="" width={56} height={56} className="cm-shoplist-product-image" referrerPolicy="no-referrer" /> : <span className="cm-cart-circle-icon" aria-hidden="true">□</span>}
               <span className="cm-shoplist-card-row-copy">
                 <strong>{item.name}{item.is_priority ? " · Priority" : ""}</strong>
                 <small>Requested × {item.quantity}{item.note ? ` · ${item.note}` : ""}</small>

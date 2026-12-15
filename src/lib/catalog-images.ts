@@ -1,3 +1,7 @@
+export function isExternalImageUrl(path: string | null): boolean {
+  return Boolean(path && /^https?:\/\//i.test(path));
+}
+
 export function catalogImageUrl(path: string | null, storageUrl: (path: string) => string): string | null {
   if (!path) return null;
   if (/^\/demo\/(logos|covers|menus)\/[a-z0-9-]+\.svg$/.test(path)) return path;

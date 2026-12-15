@@ -261,6 +261,11 @@ export function AdminShopCatalogue() {
     <section className="card mt-4 grid gap-3 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-bold">Catalogue products</h2><input className="w-full sm:w-80" placeholder="Search catalogue" value={filter} onChange={(event) => setFilter(event.target.value)} /></div>
       <div className="admin-shopcatalogue-products">{visibleProducts.map((item) => <article key={item.id}>
+        <div className="admin-shopcatalogue-product-image">
+          {item.image_path
+            ? <img src={item.image_path} alt="" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+            : <span aria-hidden="true">No image</span>}
+        </div>
         <div><strong>{item.name}</strong><small>{item.brand ?? "No brand"} · {item.size_label ?? "No size"} · R{(item.price_cents / 100).toFixed(2)} · {item.is_active ? "Active" : "Inactive"}</small>
           <small>{data?.departments.find((entry) => entry.id === item.department_id)?.name ?? "No department"} · {data?.categories.find((entry) => entry.id === item.category_id)?.name ?? "No category"}</small>
         </div>

@@ -33,7 +33,7 @@ export async function GET(request: Request) {
   }
   if (categoryError) return Response.json({ error: "Could not load food categories." }, { status: 500 });
   let query = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,accepts_delivery,accepts_collection,default_prep_minutes,compliance_documents_due_at,category_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories(id,name,emoji),vendor_category_assignments(category_id,categories(id,name,emoji,parent_id)),products(id,name,description,menu_category,price_cents,is_available,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,accepts_delivery,accepts_collection,default_prep_minutes,compliance_documents_due_at,category_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
     .in("status", ["active", "proxy_approved"])
     .eq("is_store_active", true)
     .is("products.deleted_at", null)
@@ -42,6 +42,22 @@ export async function GET(request: Request) {
   if (!demoEnabled) query = query.eq("is_demo", false);
   const { data, error } = await query;
   if (error) return Response.json({ error: "Could not load vendors." }, { status: 500 });
+  const visibleVendorIds = (data ?? []).map((vendor) => vendor.id);
+  const { data: assignments, error: assignmentError } = visibleVendorIds.length
+    ? await admin.from("vendor_category_assignments")
+      .select("vendor_id,category_id,categories!vendor_category_assignments_category_id_fkey(id,name,emoji,parent_id)")
+      .in("vendor_id", visibleVendorIds)
+    : { data: [], error: null };
+  if (assignmentError) return Response.json({ error: "Could not load vendor categories." }, { status: 500 });
+  const categoriesByVendor = new Map<string, { id: string; name: string; parent_id: string | null }[]>();
+  for (const assignment of assignments ?? []) {
+    const category = oneRelation(assignment.categories);
+    if (!category) continue;
+    categoriesByVendor.set(assignment.vendor_id, [
+      ...(categoriesByVendor.get(assignment.vendor_id) ?? []),
+      { id: category.id, name: category.name, parent_id: category.parent_id },
+    ]);
+  }
   const now = Date.now();
   let visibleRows = (data ?? []).filter((vendor) => !vendor.compliance_documents_due_at || Date.parse(vendor.compliance_documents_due_at) > now);
   const [statuses, { data: activeOrders, error: activeOrdersError }] = await Promise.all([
@@ -122,9 +138,7 @@ export async function GET(request: Request) {
       ...vendor,
       logo: catalogImageUrl(logoPath, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
       cover: catalogImageUrl(coverPath, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
-      categories: (vendor.vendor_category_assignments as { category_id: string; categories: { id: string; name: string; emoji: string | null; parent_id: string | null } | { id: string; name: string; emoji: string | null; parent_id: string | null }[] }[] ?? [])
-        .flatMap((assignment) => Array.isArray(assignment.categories) ? assignment.categories : [assignment.categories])
-        .filter(Boolean),
+      categories: categoriesByVendor.get(vendor.id) ?? [],
       category: (() => {
         const category = oneRelation(vendor.categories);
         return category ? { ...category, parent_id: categories?.find((row) => row.id === vendor.category_id)?.parent_id ?? null } : null;
