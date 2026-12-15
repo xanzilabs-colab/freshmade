@@ -148,7 +148,7 @@ export function CartPage() {
       {!ready ? <CartLoadingSkeleton /> : !lines.length ? <section className="cm-empty-state">
         <span className="cm-empty-icon" aria-hidden>🛍️</span><h2>Your cart is waiting</h2>
         <p>Add something delicious from a local shop.</p>
-        <Link className="cm-button" href="/order">Browse local food</Link>
+        <Link className="cm-button" href="/order">Shop local food</Link>
       </section> : <section className="cm-cart-panel" aria-label="Your cart">
         <header className="cm-cart-heading">
           <div className="cm-cart-store">

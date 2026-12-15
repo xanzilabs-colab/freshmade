@@ -15,7 +15,7 @@ import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/l
 import { supportsProductFulfilment } from "@/lib/product-fulfilment";
 import { vendorOrderLoad } from "@/lib/vendor-order-load";
 import { dispatchOutbox, processNewVendorOrder } from "@/lib/notify";
-import { getMinimumOrderViolations } from "@/lib/minimum-order";
+import { effectiveMinimumOrderCents, getMinimumOrderViolations } from "@/lib/minimum-order";
 import { zar } from "@/lib/money";
 import { decryptBankAccount } from "@/lib/crypto";
 import { paymentOptionMatchesFulfilment, paymentOptionRoute, type PaymentOption } from "@/lib/payments/options";
@@ -135,11 +135,19 @@ export async function POST(request: Request) {
         throw new HttpError(400, reason instanceof Error ? reason.message : "Choose valid options for each item.", "invalid_options");
       }
     });
-    const { data: vendors, error: vendorError } = await admin.from("vendors")
-      .select("id,business_name,minimum_order_cents,status,is_checked_in,is_demo,accepts_delivery,accepts_collection,category_id,compliance_documents_due_at,orders_paused,is_store_active,auto_accept_volume_limit,max_active_orders,products!inner(id)")
-      .in("id", vendorIds);
+    const [{ data: vendors, error: vendorError }, { data: categories, error: categoryError }] = await Promise.all([
+      admin.from("vendors")
+        .select("id,business_name,minimum_order_cents,status,is_checked_in,is_demo,accepts_delivery,accepts_collection,category_id,compliance_documents_due_at,orders_paused,is_store_active,auto_accept_volume_limit,max_active_orders,products!inner(id)")
+        .in("id", vendorIds),
+      admin.from("categories").select("id,slug,parent_id"),
+    ]);
     if (vendorError) throw vendorError;
+    if (categoryError) throw categoryError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A shop is no longer accepting orders.", "vendor_closed");
+    const vendorsWithMinimums = vendors.map((vendor) => ({
+      ...vendor,
+      minimum_order_cents: effectiveMinimumOrderCents(vendor.minimum_order_cents, vendor.category_id, categories ?? []),
+    }));
     const vendorById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
     const { data: activeOrderRows, error: activeOrdersError } = await admin.from("orders")
       .select("vendor_id").in("vendor_id", vendorIds).in("status", ["pending_payment", "awaiting_vendor", "preparing"]);
@@ -224,7 +232,7 @@ export async function POST(request: Request) {
         quantity: line.qty,
         unitPriceCents: line.unitPrice,
       })),
-      vendors,
+      vendorsWithMinimums,
     );
     if (minimumOrderViolations.length) {
       const message = minimumOrderViolations.map((violation) =>

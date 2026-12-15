@@ -7,6 +7,7 @@ import { getActiveDiscountCodePromotions } from "@/lib/discount-codes";
 import { oneRelation } from "@/lib/supabase/relations";
 import { vendorOrderLoad } from "@/lib/vendor-order-load";
 import { haversineM } from "@/lib/geo";
+import { effectiveMinimumOrderCents } from "@/lib/minimum-order";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
   }
   if (categoryError) return Response.json({ error: "Could not load food categories." }, { status: 500 });
   let query = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,accepts_delivery,accepts_collection,default_prep_minutes,compliance_documents_due_at,category_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
     .in("status", ["active", "proxy_approved"])
     .eq("is_store_active", true)
     .is("products.deleted_at", null)
@@ -136,6 +137,7 @@ export async function GET(request: Request) {
     const promotion = promotionByVendor.get(vendor.id);
     return {
       ...vendor,
+      minimum_order_cents: effectiveMinimumOrderCents(vendor.minimum_order_cents, vendor.category_id, categories ?? []),
       logo: catalogImageUrl(logoPath, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
       cover: catalogImageUrl(coverPath, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
       categories: categoriesByVendor.get(vendor.id) ?? [],

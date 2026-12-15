@@ -61,7 +61,7 @@ export function ShopListsHome() {
     <CustomerHeader />
     <main className="cm-page">
       <div className="cm-shoplist-page">
-        <Link className="cm-page-back" href="/browse"><span aria-hidden>{"<"}</span> Browse</Link>
+        <Link className="cm-page-back" href="/browse"><span aria-hidden>{"<"}</span> Shop</Link>
         <p className="cm-profile-eyebrow">Plan, shop and track</p>
         <h1>Shop Lists</h1>
         <p className="cm-account-subtitle">Create a list, set your budget and follow your Shop Run from start to finish.</p>

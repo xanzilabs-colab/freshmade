@@ -140,7 +140,7 @@ export function OrderDetail({ id }: { id: string }) {
   function reorder() {
     const order = data?.order;
     if (!order?.vendors?.slug || !order.order_items.length) {
-      setError("This order can’t be added again. Browse the shop to check its current menu.");
+      setError("This order can’t be added again. Visit the shop to check its current menu.");
       return;
     }
     cart.clear();

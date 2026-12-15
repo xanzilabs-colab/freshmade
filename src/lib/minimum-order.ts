@@ -1,8 +1,59 @@
+import { MANUAL_MENU_CATEGORY_SLUGS } from "@/lib/vendor-menu-policy";
+
 export type MinimumOrderRule = {
   id: string;
   business_name: string;
   minimum_order_cents: number;
 };
+
+export type MinimumOrderCategory = {
+  id: string;
+  slug: string;
+  parent_id: string | null;
+};
+
+const FOOD_CATEGORY_SLUGS = new Set(["food", ...MANUAL_MENU_CATEGORY_SLUGS]);
+const LIQUOR_CATEGORY_SLUGS = new Set(["alcohol", "liquor-stores", "beer-ciders", "wine-spirits"]);
+export const SHOP_MINIMUM_ORDER_CENTS = 10_000;
+export const LIQUOR_MINIMUM_ORDER_CENTS = 15_000;
+
+export function minimumOrderFloorForCategorySlugs(categorySlugs: Iterable<string>): number {
+  const slugs = new Set(categorySlugs);
+  if ([...slugs].some((slug) => LIQUOR_CATEGORY_SLUGS.has(slug))) return LIQUOR_MINIMUM_ORDER_CENTS;
+  if ([...slugs].some((slug) => FOOD_CATEGORY_SLUGS.has(slug))) return 0;
+  return SHOP_MINIMUM_ORDER_CENTS;
+}
+
+export function categorySlugsForId(
+  categoryId: string | null,
+  categories: MinimumOrderCategory[],
+): Set<string> {
+  const categoriesById = new Map(categories.map((category) => [category.id, category]));
+  const slugs = new Set<string>();
+  const seen = new Set<string>();
+  let current = categoryId ? categoriesById.get(categoryId) : undefined;
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id);
+    slugs.add(current.slug);
+    current = current.parent_id ? categoriesById.get(current.parent_id) : undefined;
+  }
+  return slugs;
+}
+
+export function minimumOrderFloorForCategoryId(
+  categoryId: string | null,
+  categories: MinimumOrderCategory[],
+): number {
+  return minimumOrderFloorForCategorySlugs(categorySlugsForId(categoryId, categories));
+}
+
+export function effectiveMinimumOrderCents(
+  configuredMinimumCents: number,
+  categoryId: string | null,
+  categories: MinimumOrderCategory[],
+): number {
+  return Math.max(configuredMinimumCents, minimumOrderFloorForCategoryId(categoryId, categories));
+}
 
 export type MinimumOrderLine = {
   vendorId: string;

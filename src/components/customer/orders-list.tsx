@@ -139,7 +139,7 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
   function reorder(order: Order) {
     const slug = order.vendors?.slug;
     if (!slug || !order.order_items.length) {
-      setMessage("This order can’t be added again. Browse the shop to check its current menu.");
+      setMessage("This order can’t be added again. Visit the shop to check its current menu.");
       return;
     }
     cart.clear();
@@ -246,7 +246,7 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
       </> : <section className="cm-empty-state">
         <span className="cm-empty-icon" aria-hidden>🧾</span><h2>No orders yet</h2>
         <p>When you order from a local shop, it will show up here.</p>
-        <Link className="cm-button" href="/order">Browse local food</Link>
+        <Link className="cm-button" href="/order">Shop local food</Link>
       </section>}
     </main>
     <OrdersBottomDock />

@@ -51,6 +51,7 @@ type Vendor = {
   capacity_reached: boolean;
   accepts_delivery: boolean;
   accepts_collection: boolean;
+  minimum_order_cents: number;
   promotionLabel: string | null;
   category: { id: string; name: string; parent_id: string | null } | null;
   categories: { id: string; name: string; parent_id: string | null }[];
@@ -276,7 +277,7 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
             : <span className="cm-featured-logo cm-featured-initials">{initials}</span>}
           <div className="cm-featured-title">
             <h3>{vendor.business_name}</h3>
-            <p>{vendor.category?.name ?? "Local favourite"} · {vendor.public_area_label ?? "Lebowakgomo"}</p>
+            <p>{vendor.category?.name ?? "Local favourite"} · {vendor.public_area_label ?? "Lebowakgomo"} · {zar(vendor.minimum_order_cents)} min.</p>
           </div>
         </span>
       </div>
@@ -336,8 +337,8 @@ function SearchSheet({
     </div>
     <div className="cm-search-content">
       <section className="cm-search-browse">
-        <h2>Browse</h2>
-        <div className="cm-search-category-list" aria-label="Browse food categories">
+        <h2>Shop</h2>
+        <div className="cm-search-category-list" aria-label="Shop food categories">
           {categories.map((item) => (
             <button key={item.slug} type="button" className={`cm-search-category ${selectedCategories.includes(item.name) ? "is-active" : ""}`} aria-pressed={selectedCategories.includes(item.name)} onClick={() => onSelectCategory(item.name)}>
               <CategoryIcon name={item.name} className="h-4 w-4" />{item.name}
@@ -574,7 +575,7 @@ export function MarketHome({
   }, [browseCategoryIds]);
   const browseTitle = categories.find((category) => category.slug === initialCategory)?.name
     ?? browseService?.label
-    ?? "Browse";
+    ?? "Shop";
   const browseServiceCategorySlugs = new Set<string>(browseService?.categorySlugs ?? []);
   const browseCategoryOptions = browseService
     ? categories.filter((category) => browseServiceCategorySlugs.has(category.slug))
@@ -673,7 +674,7 @@ export function MarketHome({
     <main className={`cm-page ${browseMode ? "cm-browse-content" : "cm-home-page"}`}>
       {browseMode ? <>
         <div className="cm-browse-heading">
-          <h1>{isBrowseScoped ? browseTitle : "Browse local shops"}</h1>
+          <h1>{isBrowseScoped ? browseTitle : "Shop local stores"}</h1>
           <p>{isBrowseScoped ? `${browseTitle} shops and menus near ${area}` : "Explore shops and menus from every local group."}</p>
           <div className="cm-shoplist-search-row">
             <button className="cm-multi-search" type="button" onClick={openSearch}>
@@ -687,7 +688,7 @@ export function MarketHome({
           </div>
           {shopListSummaryError && <p className="cm-shoplist-summary-error" role="status">{shopListSummaryError}</p>}
         </div>
-        <nav className="cm-browse-service-nav" aria-label="Browse services">
+        <nav className="cm-browse-service-nav" aria-label="Shop services">
           <Link href="/browse" className={!isBrowseScoped ? "is-active" : ""}>
             <MarketCategoryIllustration name="All" /><span>All</span>
           </Link>
@@ -703,8 +704,8 @@ export function MarketHome({
               <MarketCategoryIllustration name={service.image} /><span>{service.label}</span>
             </Link>)}
         </nav>
-        {browseCategoryOptions.length > 0 && <section className="cm-quick-picks" aria-label="Browse categories">
-          <div className="cm-section-heading"><h2>{browseService ? `${browseService.label} categories` : "Browse by category"}</h2></div>
+        {browseCategoryOptions.length > 0 && <section className="cm-quick-picks" aria-label="Shop categories">
+          <div className="cm-section-heading"><h2>{browseService ? `${browseService.label} categories` : "Shop by category"}</h2></div>
           <div className="cm-quick-picks-rail">
             {browseCategoryOptions.map((category) => <Link
               key={category.slug}
@@ -847,9 +848,9 @@ export function MarketHome({
         </> : <section className="cm-empty-state">
           <span className="cm-empty-icon"><CategoryIcon name="Hot Plates" className="h-8 w-8" /></span>
           <h2>{query || filter === "offers" ? "No matches just yet" : browseMode ? `No ${browseTitle.toLowerCase()} shops yet` : "Your local food spots are on their way"}</h2>
-          <p>{query || filter === "offers" ? "Try another search or browse all local shops." : browseMode ? `Approved shops and menus in ${browseTitle} will appear here as local businesses join.` : "Approved, open vendors will appear here when they are available in your area."}</p>
+          <p>{query || filter === "offers" ? "Try another search or shop all local stores." : browseMode ? `Approved shops and menus in ${browseTitle} will appear here as local businesses join.` : "Approved, open vendors will appear here when they are available in your area."}</p>
           {browseMode
-            ? <Link className="cm-button cm-button--small" href="/browse">Browse all groups</Link>
+            ? <Link className="cm-button cm-button--small" href="/browse">Shop all groups</Link>
             : (query || filter === "offers") && <button type="button" className="cm-button cm-button--small" onClick={() => { setQuery(""); setFilter("all"); setSelectedCategories([]); }}>Show all shops</button>}
         </section>}
       </div>

@@ -6,12 +6,13 @@ import { useEffect, useState } from "react";
 import { uploadVendorDocument } from "@/lib/vendor-document-upload";
 import { CategoryIcon } from "@/components/category-icon";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { zar } from "@/lib/money";
 
 type Category = { id: string; name: string; parent_id: string | null; is_active: boolean };
 type Profile = { businessName: string; description: string; mainCategoryId: string; categoryIds: string[]; email: string };
 type VendorMedia = { logoUrl: string | null; coverUrl: string | null };
 type VendorDocuments = { idDocumentOnFile: boolean; selfieOnFile: boolean; idDocumentUrl: string | null; selfieUrl: string | null };
-type Fulfilment = { acceptsDelivery: boolean; acceptsCollection: boolean; defaultPrepMinutes: number; minimumOrderCents: number; autoAccept: boolean; autoAcceptVolumeLimit: number; maxActiveOrders: number | null; ordersPaused?: boolean; livestock?: boolean };
+type Fulfilment = { acceptsDelivery: boolean; acceptsCollection: boolean; defaultPrepMinutes: number; minimumOrderCents: number; minimumOrderFloorCents: number; autoAccept: boolean; autoAcceptVolumeLimit: number; maxActiveOrders: number | null; ordersPaused?: boolean; livestock?: boolean };
 
 export function VendorProfileSettings() {
   const [profile, setProfile] = useState<Profile>({ businessName: "", description: "", mainCategoryId: "", categoryIds: [], email: "" });
@@ -163,7 +164,7 @@ export function VendorProfileSettings() {
 }
 
 export function VendorFulfilmentSettings() {
-  const [settings, setSettings] = useState<Fulfilment>({ acceptsDelivery: true, acceptsCollection: true, defaultPrepMinutes: 20, minimumOrderCents: 4_000, autoAccept: false, autoAcceptVolumeLimit: 5, maxActiveOrders: null });
+  const [settings, setSettings] = useState<Fulfilment>({ acceptsDelivery: true, acceptsCollection: true, defaultPrepMinutes: 20, minimumOrderCents: 4_000, minimumOrderFloorCents: 0, autoAccept: false, autoAcceptVolumeLimit: 5, maxActiveOrders: null });
   const [minimumOrderAmount, setMinimumOrderAmount] = useState("40.00");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -191,8 +192,13 @@ export function VendorFulfilmentSettings() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...settings, minimumOrderCents: Math.round(Number(minimumOrderAmount) * 100) }),
       });
-      const body = await response.json() as { error?: string };
+      const body = await response.json() as { error?: string; minimumOrderCents?: number };
       if (!response.ok) throw new Error(body.error ?? "Could not save fulfilment settings.");
+      const savedMinimumOrderCents = body.minimumOrderCents;
+      if (typeof savedMinimumOrderCents === "number") {
+        setSettings((current) => ({ ...current, minimumOrderCents: savedMinimumOrderCents }));
+        setMinimumOrderAmount((savedMinimumOrderCents / 100).toFixed(2));
+      }
       setMessage("Fulfilment settings saved.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not save fulfilment settings."); }
     finally { setBusy(false); }
@@ -234,8 +240,10 @@ export function VendorFulfilmentSettings() {
       </fieldset>
       <label className="block text-sm font-semibold">Default preparation time<select className="field mt-1" value={settings.defaultPrepMinutes} onChange={(event) => setSettings((current) => ({ ...current, defaultPrepMinutes: Number(event.target.value) }))}>{[0, 10, 15, 20, 25, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes === 0 ? "Ready now" : `${minutes} minutes`}</option>)}</select></label>
       <label className="block text-sm font-semibold">Minimum order amount (R)
-        <input className="field mt-1" type="number" min="0" max="21474836.47" step="0.01" required value={minimumOrderAmount} onChange={(event) => setMinimumOrderAmount(event.target.value)} />
-        <span className="mt-1 block text-xs font-normal text-[var(--muted)]">New shops start at R40.00. Set R0.00 for no minimum. The order minimum is based on your item subtotal.</span>
+        <input className="field mt-1" type="number" min={settings.minimumOrderFloorCents / 100} max="21474836.47" step="0.01" required value={minimumOrderAmount} onChange={(event) => setMinimumOrderAmount(event.target.value)} />
+        <span className="mt-1 block text-xs font-normal text-[var(--muted)]">{settings.minimumOrderFloorCents > 0
+          ? `Your group has a ${zar(settings.minimumOrderFloorCents)} minimum. You can set a higher shop minimum; the subtotal is based on item prices.`
+          : "Set R0.00 for no minimum. The order minimum is based on your item subtotal."}</span>
       </label>
       <label className="flex items-center justify-between gap-4 font-semibold">Automatic order acceptance<input type="checkbox" checked={settings.autoAccept} onChange={(event) => setSettings((current) => ({ ...current, autoAccept: event.target.checked }))} /></label>
       <p className="text-sm text-[var(--muted)]">Eligible orders are accepted automatically only while your shop is open and below the volume threshold.</p>

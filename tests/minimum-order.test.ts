@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { getMinimumOrderViolations } from "../src/lib/minimum-order";
+import {
+  effectiveMinimumOrderCents,
+  getMinimumOrderViolations,
+  LIQUOR_MINIMUM_ORDER_CENTS,
+  SHOP_MINIMUM_ORDER_CENTS,
+} from "../src/lib/minimum-order";
 
 describe("getMinimumOrderViolations", () => {
   it("checks each shop against its own minimum using the item subtotal", () => {
@@ -28,5 +33,20 @@ describe("getMinimumOrderViolations", () => {
       { id: "shop-a", business_name: "Shop A", minimum_order_cents: 4_000 },
       { id: "shop-b", business_name: "Shop B", minimum_order_cents: 0 },
     ])).toEqual([]);
+  });
+
+  it("applies group floors to non-food shops and liquor while preserving food minimums", () => {
+    const categories = [
+      { id: "food", slug: "restaurants-fast-food", parent_id: null },
+      { id: "burger", slug: "burgers-fast-food-mains", parent_id: "food" },
+      { id: "liquor", slug: "liquor-stores", parent_id: null },
+      { id: "wine", slug: "wine-spirits", parent_id: "liquor" },
+      { id: "spaza", slug: "spaza-shops", parent_id: null },
+    ];
+
+    expect(effectiveMinimumOrderCents(4_000, "burger", categories)).toBe(4_000);
+    expect(effectiveMinimumOrderCents(4_000, "spaza", categories)).toBe(SHOP_MINIMUM_ORDER_CENTS);
+    expect(effectiveMinimumOrderCents(4_000, "wine", categories)).toBe(LIQUOR_MINIMUM_ORDER_CENTS);
+    expect(effectiveMinimumOrderCents(20_000, "liquor", categories)).toBe(20_000);
   });
 });
