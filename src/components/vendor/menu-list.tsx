@@ -74,7 +74,7 @@ export function MenuList() {
   return <section className="vendor-menu-list">
     <div className="vendor-menu-toolbar mb-4 flex flex-wrap items-center justify-between gap-3">
       <input className="field min-w-48 flex-1" aria-label="Search menu" placeholder="Search menu" value={query} onChange={(event) => setQuery(event.target.value)} />
-      <Link className="btn btn-primary" href="/vendor/menu/new">{canManageManualMenu === false ? "Browse catalogue" : "+ Add item"}</Link>
+      <Link className="btn btn-primary" href="/vendor/menu/new">{canManageManualMenu === false ? "Add from catalogue" : "+ Add item"}</Link>
     </div>
     {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
     {loading ? <div className="space-y-3" aria-label="Loading menu"><div className="skeleton h-24 rounded-2xl" /><div className="skeleton h-24 rounded-2xl" /></div> : products.length ? <>
@@ -112,6 +112,8 @@ export function MenuList() {
           {updatingAll ? "Updating menu…" : "Mark all items sold out"}
         </button>
       </div>
-    </> : <p className="card p-5 text-[var(--text-2)]">No menu items yet. Add your first item and its photo.</p>}
+    </> : <p className="card p-5 text-[var(--text-2)]">{canManageManualMenu === false
+      ? "Your menu is empty. Add products from the catalogue using the button above; catalogue products include their details and photos."
+      : "No menu items yet. Add your first item and its photo."}</p>}
   </section>;
 }

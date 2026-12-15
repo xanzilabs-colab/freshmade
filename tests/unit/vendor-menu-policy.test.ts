@@ -16,11 +16,27 @@ const departments = [
 ];
 
 describe("vendor menu policy", () => {
-  it("allows manual menus only for the selected food vendor categories", () => {
-    expect(canManageManualMenu(["street-food-kotas"])).toBe(true);
-    expect(canManageManualMenu(["burgers-fast-food-mains", "restaurants-fast-food"])).toBe(true);
-    expect(canManageManualMenu(["groceries-fresh-produce", "spaza-shops"])).toBe(false);
-    expect(canManageManualMenu(["hubbly-products"])).toBe(false);
+  it("allows manual menus for the selected food vendor categories only", () => {
+    const manualCategories = [
+      "shisanyama-braai",
+      "street-food-kotas",
+      "traditional-plates",
+      "offal-walkaways",
+      "bakeries-cafes",
+      "desserts-ice-cream",
+      "restaurants-fast-food",
+    ];
+    const catalogueCategories = [
+      "livestock",
+      "spaza-shops",
+      "hubbly-products",
+      "groceries-fresh-produce",
+      "home-garden-nurseries",
+      "liquor-stores",
+    ];
+
+    expect(manualCategories.every((slug) => canManageManualMenu([slug]))).toBe(true);
+    expect(catalogueCategories.every((slug) => canManageManualMenu([slug]))).toBe(false);
   });
 
   it("prioritizes departments that match assigned vendor categories", () => {

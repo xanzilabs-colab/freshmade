@@ -298,7 +298,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
   );
   const retakingSelfie = Boolean(checklist?.legalSignatureTimestamp && checklist.legalAcceptanceSelfieCapturedAt);
   const steps: [string, boolean, string][] = checklist ? [
-    ["Items with a photo", checklist.items, "/vendor/menu"],
+    ["Items with a photo", checklist.items, checklist.items ? "/vendor/menu" : "/vendor/menu/new"],
     ["Opening hours", checklist.hours, "/vendor/settings/hours"],
     ["Confirmed location pin", checklist.location, "/vendor/settings/location"],
     ["Bank details", checklist.bank, "/vendor/settings/bank"],

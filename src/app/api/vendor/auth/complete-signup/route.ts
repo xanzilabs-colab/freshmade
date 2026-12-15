@@ -5,6 +5,7 @@ import { completeVendorAccountSignup } from "@/lib/vendor-signup";
 const Input = z.object({
   fullName: z.string().trim().min(2).max(80),
   businessName: z.string().trim().min(2).max(60),
+  mainCategoryId: z.string().uuid(),
   privacyAccepted: z.literal(true),
 });
 

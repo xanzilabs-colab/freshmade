@@ -8,6 +8,7 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 import { startGoogleAuth } from "@/lib/supabase/google";
 import { whatsappAuthEnabled } from "@/lib/whatsapp-auth";
 import { PasswordInput } from "./password-input";
+import { VendorSignupCategoryFields } from "./vendor-signup-category-fields";
 
 export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin"; title: string }) {
   const isAdmin = role === "admin";
@@ -17,6 +18,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
   const [code, setCode] = useState("");
   const [fullName, setFullName] = useState("");
   const [businessName, setBusinessName] = useState("");
+  const [mainCategoryId, setMainCategoryId] = useState("");
   const [businessEmail, setBusinessEmail] = useState("");
   const [vendorMode, setVendorMode] = useState<"sign_in" | "sign_up">("sign_in");
   const [vendorMethod, setVendorMethod] = useState<"whatsapp" | "email_password" | "email_code">("whatsapp");
@@ -80,7 +82,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             : `/api/vendor/auth/${sent ? "verify-code" : "request-code"}`;
           const payload = sent
             ? signingUp
-              ? { phone, code, fullName, businessName, email: businessEmail, privacyAccepted }
+              ? { phone, code, fullName, businessName, mainCategoryId, email: businessEmail, privacyAccepted }
               : { phone, code }
             : { phone };
           const response = await fetch(endpoint, {
@@ -94,6 +96,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             setSent(true);
             if (!signingUp && result.needsSignup) {
               setVendorMode("sign_up");
+              setPrivacyAccepted(false);
               setSignupNotice("This number is not linked to an existing vendor. Enter your details below to start onboarding; the verification code has been sent.");
             }
           } else if (result.verified || result.created) {
@@ -179,6 +182,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
     setVendorMode(mode);
     setVendorMethod("whatsapp");
     setSkipWhatsapp(false);
+    setPrivacyAccepted(false);
     setSent(false);
     setCode("");
     setError("");
@@ -188,6 +192,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
   function changeVendorMethod(method: "whatsapp" | "email_password" | "email_code") {
     setVendorMethod(method);
     setSkipWhatsapp(false);
+    setPrivacyAccepted(false);
     setSent(false);
     setCode("");
     setError("");
@@ -251,6 +256,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
               <label className="block text-sm font-semibold">Your name<input className="field mt-1" required autoComplete="name" minLength={2} maxLength={80} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
               <label className="block text-sm font-semibold">Business name<input className="field mt-1" required autoComplete="organization" minLength={2} maxLength={60} value={businessName} onChange={(event) => setBusinessName(event.target.value)} /></label>
             </>}
+            {vendorMode === "sign_up" && vendorMethod === "whatsapp" && !skipWhatsapp && <VendorSignupCategoryFields value={mainCategoryId} onChange={setMainCategoryId} />}
             {vendorMode === "sign_up" && vendorMethod === "whatsapp" && <label className="vendor-consent">
               <input type="checkbox" checked={skipWhatsapp} disabled={busy} onChange={(event) => {
                 setSkipWhatsapp(event.target.checked);
@@ -281,7 +287,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             <label className={isDriver ? undefined : "block text-sm font-semibold"}>Password<PasswordInput className={isDriver ? "driver-field" : "field"} wrapperClassName="mt-1" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
           </>}
           {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
-          <button aria-busy={busy} disabled={busy || (role === "vendor" && vendorMethod === "whatsapp" && !skipWhatsapp && !whatsappAuthEnabled)} className={isDriver ? "driver-button" : "btn btn-primary w-full"}>{busy ? "Please wait…" : role === "vendor" ? vendorMethod === "whatsapp" ? skipWhatsapp && vendorMode === "sign_up" ? emailSignupPending ? "Resend confirmation email" : "Continue without WhatsApp" : sent ? vendorMode === "sign_up" ? "Finish vendor signup" : "Verify and sign in" : vendorMode === "sign_up" ? "Send verification code" : "Send WhatsApp code" : vendorMethod === "email_password" ? emailSignupPending ? "Resend confirmation email" : vendorMode === "sign_up" ? "Create account with email" : "Sign in with email" : sent ? "Verify email code" : vendorMode === "sign_up" ? "Send signup code" : "Send sign-in code" : "Sign in"}</button>
+          <button aria-busy={busy} disabled={busy || (role === "vendor" && vendorMode === "sign_up" && !privacyAccepted) || (role === "vendor" && vendorMode === "sign_up" && vendorMethod === "whatsapp" && !skipWhatsapp && !mainCategoryId) || (role === "vendor" && vendorMethod === "whatsapp" && !skipWhatsapp && !whatsappAuthEnabled)} className={isDriver ? "driver-button" : "btn btn-primary w-full"}>{busy ? "Please wait…" : role === "vendor" ? vendorMethod === "whatsapp" ? skipWhatsapp && vendorMode === "sign_up" ? emailSignupPending ? "Resend confirmation email" : "Continue without WhatsApp" : sent ? vendorMode === "sign_up" ? "Finish vendor signup" : "Verify and sign in" : vendorMode === "sign_up" ? "Send verification code" : "Send WhatsApp code" : vendorMethod === "email_password" ? emailSignupPending ? "Resend confirmation email" : vendorMode === "sign_up" ? "Create account with email" : "Sign in with email" : sent ? "Verify email code" : vendorMode === "sign_up" ? "Send signup code" : "Send sign-in code" : "Sign in"}</button>
         </form>
         {isAdmin
           ? <p className="admin-login-help">Private staff portal. If you have the right credentials but still cannot sign in, ensure this account was seeded in the same Supabase project used by this deployment.</p>

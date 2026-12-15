@@ -13,6 +13,7 @@ type VendorSignupInput = {
   code: string;
   fullName: string;
   businessName: string;
+  mainCategoryId: string;
   email?: string;
   privacyAccepted: true;
 };
@@ -26,17 +27,29 @@ type VendorProvisionInput = Omit<VendorSignupInput, "code" | "phone"> & { phone:
 
 async function provisionVendor(userId: string, input: VendorProvisionInput) {
   const admin = supabaseAdmin();
-  let existingVendor: { id: string; owner_id: string | null; business_name: string; email: string | null } | null = null;
+  const { data: mainCategory, error: categoryError } = await admin.from("categories").select("id")
+    .eq("id", input.mainCategoryId).is("parent_id", null).eq("is_active", true).maybeSingle();
+  if (categoryError) throw categoryError;
+  if (!mainCategory) throw new HttpError(400, "Choose an active main shop category.");
+
+  let existingVendor: { id: string; owner_id: string | null; business_name: string; email: string | null; category_id: string | null } | null = null;
   let existingProfile: { id: string } | null = null;
+  let existingCategoryIds: string[] = [];
   if (input.phone) {
     const [{ data: vendor, error: vendorLookupError }, { data: profile, error: profileLookupError }] = await Promise.all([
-      admin.from("vendors").select("id,owner_id,business_name,email").eq("whatsapp_e164", input.phone).maybeSingle(),
+      admin.from("vendors").select("id,owner_id,business_name,email,category_id").eq("whatsapp_e164", input.phone).maybeSingle(),
       admin.from("profiles").select("id").eq("phone_e164", input.phone).maybeSingle(),
     ]);
     if (vendorLookupError) throw vendorLookupError;
     if (profileLookupError) throw profileLookupError;
     existingVendor = vendor;
     existingProfile = profile;
+    if (existingVendor) {
+      const { data: assignments, error: assignmentsError } = await admin.from("vendor_category_assignments")
+        .select("category_id").eq("vendor_id", existingVendor.id);
+      if (assignmentsError) throw assignmentsError;
+      existingCategoryIds = (assignments ?? []).map((assignment) => assignment.category_id);
+    }
   }
   if (existingVendor?.owner_id) throw new HttpError(409, "This WhatsApp number already has a vendor account. Sign in instead.");
   if (existingProfile && existingProfile.id !== userId) throw new HttpError(409, "This WhatsApp number is already linked to another account. Contact support for help.");
@@ -67,6 +80,7 @@ async function provisionVendor(userId: string, input: VendorProvisionInput) {
         owner_id: userId,
         business_name: input.businessName,
         email: input.email || existingVendor.email,
+        category_id: mainCategory.id,
       }).eq("id", vendorId).is("owner_id", null).select("id").maybeSingle();
       if (claimError) throw claimError;
       if (!claimed) throw new HttpError(409, "This business was linked to another account. Sign in or contact support.");
@@ -77,6 +91,7 @@ async function provisionVendor(userId: string, input: VendorProvisionInput) {
         owner_id: userId,
         slug,
         business_name: input.businessName,
+        category_id: mainCategory.id,
         whatsapp_e164: input.phone,
         email: input.email || null,
         status: "draft",
@@ -106,6 +121,15 @@ async function provisionVendor(userId: string, input: VendorProvisionInput) {
       }
     }
 
+    if (!vendorId) throw new HttpError(500, "Could not create your vendor profile.");
+    const { error: assignmentDeleteError } = await admin.from("vendor_category_assignments").delete().eq("vendor_id", vendorId);
+    if (assignmentDeleteError) throw assignmentDeleteError;
+    const { error: assignmentInsertError } = await admin.from("vendor_category_assignments").insert({
+      vendor_id: vendorId,
+      category_id: mainCategory.id,
+    });
+    if (assignmentInsertError) throw assignmentInsertError;
+
     const profileValues = {
       role: "vendor",
       full_name: input.fullName,
@@ -121,8 +145,21 @@ async function provisionVendor(userId: string, input: VendorProvisionInput) {
       if (rollbackError) console.error("Could not remove incomplete vendor profile.", rollbackError);
     }
     if (claimedExistingVendor && vendorId) {
-      const { error: rollbackError } = await admin.from("vendors").update({ owner_id: null }).eq("id", vendorId).eq("owner_id", userId);
-      if (rollbackError) console.error("Could not restore the unclaimed vendor profile.", rollbackError);
+      const { error: vendorRollbackError } = await admin.from("vendors").update({
+        owner_id: null,
+        business_name: existingVendor?.business_name,
+        email: existingVendor?.email,
+        category_id: existingVendor?.category_id,
+      }).eq("id", vendorId).eq("owner_id", userId);
+      if (vendorRollbackError) console.error("Could not restore the unclaimed vendor profile.", vendorRollbackError);
+      const { error: assignmentDeleteError } = await admin.from("vendor_category_assignments").delete().eq("vendor_id", vendorId);
+      if (assignmentDeleteError) console.error("Could not remove incomplete vendor category assignments.", assignmentDeleteError);
+      if (existingCategoryIds.length) {
+        const { error: assignmentRestoreError } = await admin.from("vendor_category_assignments").insert(
+          existingCategoryIds.map((categoryId) => ({ vendor_id: vendorId, category_id: categoryId })),
+        );
+        if (assignmentRestoreError) console.error("Could not restore vendor category assignments.", assignmentRestoreError);
+      }
     }
     throw error;
   }
@@ -182,7 +219,7 @@ export async function completeGoogleVendorSignup(input: VendorSignupInput) {
   return { vendorId, phone };
 }
 
-export async function completeVendorAccountSignup(input: Pick<VendorSignupInput, "fullName" | "businessName" | "privacyAccepted">) {
+export async function completeVendorAccountSignup(input: Pick<VendorSignupInput, "fullName" | "businessName" | "mainCategoryId" | "privacyAccepted">) {
   const user = await requireRole("customer");
   if (!user.email || !user.email_confirmed_at) {
     throw new HttpError(403, "Confirm your email address before creating a vendor account.");
