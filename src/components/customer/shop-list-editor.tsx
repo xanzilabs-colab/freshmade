@@ -22,6 +22,7 @@ type DraftItem = {
 type ParsedItem = { name: string; quantity: number; brand_hint: string | null; note: string | null; confidence: number };
 type ListRecord = { id: string; name: string; kind: ShopListKind; budget_cents: number | null };
 type UploadResult = { path: string; token: string; mimeType: string; error?: string };
+type EdgeFunctionError = { message?: string; context?: Response };
 
 const typeCopy: Record<ShopListKind, { label: string; defaultName: string; intro: string }> = {
   shopping: { label: "Shopping list", defaultName: "My list", intro: "Build a personal list and set your budget." },
@@ -40,6 +41,22 @@ function draftItems(items: ParsedItem[]): DraftItem[] {
     isPriority: false,
     parseConfidence: item.confidence,
   }));
+}
+
+async function parseWithGemini(body: { listId: string; text?: string; uploadPath?: string; mimeType?: string }) {
+  const { data, error } = await supabaseBrowser().functions.invoke("shop-list-parse", { body });
+  if (!error) return data as { items?: ParsedItem[]; error?: string };
+  const edgeError = error as EdgeFunctionError;
+  let detail = "";
+  if (edgeError.context instanceof Response) {
+    try {
+      const responseBody = await edgeError.context.clone().json() as { error?: string };
+      detail = responseBody.error ?? "";
+    } catch {
+      detail = "";
+    }
+  }
+  throw new Error(detail || edgeError.message || "Could not read this list. You can enter items manually.");
 }
 
 export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
@@ -102,11 +119,7 @@ export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
     try {
       await ensureCustomerSession();
       const id = await createDraft("paste");
-      const { data, error: invokeError } = await supabaseBrowser().functions.invoke("shop-list-parse", {
-        body: { listId: id, text: pastedText },
-      });
-      if (invokeError) throw invokeError;
-      const parsed = data as { items?: ParsedItem[]; error?: string };
+      const parsed = await parseWithGemini({ listId: id, text: pastedText });
       if (!parsed.items) throw new Error(parsed.error ?? "Could not read this list. You can enter the items manually.");
       setItems(draftItems(parsed.items));
       setNotice(`Found ${parsed.items.length} items. Review them before continuing.`);
@@ -136,11 +149,7 @@ export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
         .uploadToSignedUrl(upload.path, upload.token, file, { contentType: upload.mimeType, upsert: false });
       if (storageError) throw storageError;
       setNotice("Reading your list…");
-      const { data, error: invokeError } = await supabaseBrowser().functions.invoke("shop-list-parse", {
-        body: { listId: id, uploadPath: upload.path, mimeType: file.type },
-      });
-      if (invokeError) throw invokeError;
-      const parsed = data as { items?: ParsedItem[]; error?: string };
+      const parsed = await parseWithGemini({ listId: id, uploadPath: upload.path, mimeType: file.type });
       if (!parsed.items) throw new Error(parsed.error ?? "Could not read this list. You can enter the items manually.");
       setItems(draftItems(parsed.items));
       setNotice(`Found ${parsed.items.length} items. Review them before continuing.`);
@@ -266,7 +275,7 @@ export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
           {kind !== "errands" && <section className="cm-shoplist-editor">
             <h2>Start your list</h2>
             <label className="cm-shoplist-field">Paste a text list
-              <textarea value={pastedText} onChange={(event) => setPastedText(event.target.value)} placeholder={"Milk\nBread x 2\nCooking oil"} />
+              <textarea value={pastedText} onChange={(event) => setPastedText(event.target.value)} placeholder={"Milk 2L x2\nSasko brown bread x2\n2 kg rice\nOr paste a WhatsApp message or handwritten list"} />
             </label>
             <div className="cm-shoplist-action-row">
               <button type="button" className="cm-button cm-button--small" disabled={busy || !pastedText.trim()} onClick={() => void parseText()}>{busy ? "Reading…" : "Read pasted list"}</button>
