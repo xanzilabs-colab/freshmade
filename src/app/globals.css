@@ -1583,7 +1583,7 @@ body:has(.vendor-centered-page) .vendor-shell{padding-bottom:0}
 .wrap{width:min(1240px,calc(100% - 64px));margin:auto}
 .eyebrow{display:flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:800;color:var(--fm-orange)}
 .eyebrow::before{content:"";width:24px;height:1px;background:currentColor}
-header#header,header{height:78px;display:flex;align-items:center;position:sticky;top:0;z-index:30;background:rgba(253,253,251,.92);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-bottom:1px solid transparent;transition:border-color .3s,height .3s}
+header#header{height:78px;display:flex;align-items:center;position:sticky;top:0;z-index:30;background:rgba(253,253,251,.92);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-bottom:1px solid transparent;transition:border-color .3s,height .3s}
 header.scrolled{height:66px;border-color:var(--fm-line)}
 .nav{display:flex;align-items:center;justify-content:space-between;width:100%}
 .brand{display:flex;align-items:center;gap:9px;font:800 20px var(--fm-head);letter-spacing:-.03em;color:var(--fm-green-dark)}
