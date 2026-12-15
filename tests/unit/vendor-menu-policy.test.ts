@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canManageManualMenu, rankCatalogueDepartments } from "@/lib/vendor-menu-policy";
+import { canManageManualMenu, rankCatalogueDepartments, vendorMenuSetupStep } from "@/lib/vendor-menu-policy";
 
 const departments = [
   { name: "Bakery", sort_order: 10 },
@@ -37,6 +37,21 @@ describe("vendor menu policy", () => {
 
     expect(manualCategories.every((slug) => canManageManualMenu([slug]))).toBe(true);
     expect(catalogueCategories.every((slug) => canManageManualMenu([slug]))).toBe(false);
+  });
+
+  it("sends catalogue vendors straight to catalogue setup from the checklist", () => {
+    expect(vendorMenuSetupStep(false, false)).toEqual({
+      label: "Add a product from the catalogue",
+      href: "/vendor/menu/catalogue",
+    });
+    expect(vendorMenuSetupStep(true, false)).toEqual({
+      label: "Catalogue products with a photo",
+      href: "/vendor/menu",
+    });
+    expect(vendorMenuSetupStep(false, true)).toEqual({
+      label: "Add a menu item with a photo",
+      href: "/vendor/menu/new",
+    });
   });
 
   it("prioritizes departments that match assigned vendor categories", () => {

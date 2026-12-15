@@ -54,6 +54,19 @@ export function canManageManualMenu(categorySlugs: Iterable<string>): boolean {
   return MANUAL_MENU_CATEGORY_SLUGS.some((slug) => slugs.has(slug));
 }
 
+export function vendorMenuSetupStep(hasProducts: boolean, manualMenuAllowed: boolean): { label: string; href: string } {
+  if (manualMenuAllowed) {
+    return {
+      label: hasProducts ? "Menu items with a photo" : "Add a menu item with a photo",
+      href: hasProducts ? "/vendor/menu" : "/vendor/menu/new",
+    };
+  }
+  return {
+    label: hasProducts ? "Catalogue products with a photo" : "Add a product from the catalogue",
+    href: hasProducts ? "/vendor/menu" : "/vendor/menu/catalogue",
+  };
+}
+
 export function rankCatalogueDepartments<T extends { name: string; sort_order: number }>(
   departments: T[],
   categorySlugs: Iterable<string>,

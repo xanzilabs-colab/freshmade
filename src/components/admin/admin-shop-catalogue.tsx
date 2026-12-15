@@ -24,6 +24,8 @@ export function AdminShopCatalogue() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<Catalogue | null>(null);
   const [product, setProduct] = useState(emptyProduct);
+  const [taxonomyDepartmentId, setTaxonomyDepartmentId] = useState("");
+  const [adminHeaderHeight, setAdminHeaderHeight] = useState(128);
   const [department, setDepartment] = useState({ id: "", name: "", sortOrder: "0", isActive: true });
   const [category, setCategory] = useState({ id: "", departmentId: "", name: "", sortOrder: "0", isActive: true });
   const [importRows, setImportRows] = useState<CatalogueImportRow[]>([]);
@@ -50,6 +52,16 @@ export function AdminShopCatalogue() {
 
   useEffect(() => {
     void load().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load the shop catalogue."));
+  }, []);
+
+  useEffect(() => {
+    const header = document.querySelector<HTMLElement>(".admin-header");
+    if (!header) return;
+    const updateHeaderHeight = () => setAdminHeaderHeight(Math.ceil(header.getBoundingClientRect().height) + 8);
+    updateHeaderHeight();
+    const observer = new ResizeObserver(updateHeaderHeight);
+    observer.observe(header);
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
@@ -253,6 +265,9 @@ export function AdminShopCatalogue() {
   const filterCategories = departmentFilter
     ? categoriesForDepartment(departmentFilter)
     : data?.categories ?? [];
+  const taxonomyDepartments = data?.departments ?? [];
+  const taxonomyDepartment = taxonomyDepartments.find((item) => item.id === taxonomyDepartmentId) ?? taxonomyDepartments[0] ?? null;
+  const taxonomyCategories = taxonomyDepartment ? categoriesForDepartment(taxonomyDepartment.id) : [];
   const visibleProducts = filterShopCatalogueProducts(
     data?.products ?? [],
     filter,
@@ -341,9 +356,9 @@ export function AdminShopCatalogue() {
 
     <section className="card mt-4 grid gap-4 p-5">
       <h2 className="text-xl font-bold">Departments and categories</h2>
-      <div className="grid gap-3 md:grid-cols-2">
-        <div className="grid gap-2">
-          <h3 className="font-bold">Department</h3>
+      <div className="admin-shopcatalogue-form-grid">
+        <div className="admin-shopcatalogue-form-panel">
+          <h3>Add or edit a department</h3>
           <input placeholder="Department name" value={department.name} onChange={(event) => setDepartment({ ...department, name: event.target.value })} />
           <input type="number" min="0" placeholder="Sort order" value={department.sortOrder} onChange={(event) => setDepartment({ ...department, sortOrder: event.target.value })} />
           <label className="flex items-center gap-2"><input type="checkbox" checked={department.isActive} onChange={(event) => setDepartment({ ...department, isActive: event.target.checked })} /> Active</label>
@@ -351,8 +366,8 @@ export function AdminShopCatalogue() {
             id: department.id || undefined, name: department.name, sortOrder: Number(department.sortOrder), isActive: department.isActive,
           })}>{department.id ? "Save department" : "Add department"}</button>
         </div>
-        <div className="grid gap-2">
-          <h3 className="font-bold">Category</h3>
+        <div className="admin-shopcatalogue-form-panel">
+          <h3>Add or edit a category</h3>
           <select value={category.departmentId} onChange={(event) => setCategory({ ...category, departmentId: event.target.value })}>
             <option value="">Choose department</option>{(data?.departments ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
           </select>
@@ -364,10 +379,50 @@ export function AdminShopCatalogue() {
           })}>{category.id ? "Save category" : "Add category"}</button>
         </div>
       </div>
-      <div className="admin-shopcatalogue-tree">{(data?.departments ?? []).map((item) => <div key={item.id}>
-        <button type="button" onClick={() => setDepartment({ id: item.id, name: item.name, sortOrder: String(item.sort_order), isActive: item.is_active })}><strong>{item.name}</strong> · {categoriesForDepartment(item.id).length} categories</button>
-        <div>{categoriesForDepartment(item.id).map((entry) => <button type="button" key={entry.id} onClick={() => setCategory({ id: entry.id, departmentId: entry.department_id, name: entry.name, sortOrder: String(entry.sort_order), isActive: entry.is_active })}>{entry.name}</button>)}</div>
-      </div>)}</div>
+      <div className="admin-shopcatalogue-taxonomy">
+        <nav className="admin-shopcatalogue-department-rail" aria-label="Catalogue departments" style={{ top: `${adminHeaderHeight}px` }}>
+          {taxonomyDepartments.map((item) => <button
+            type="button"
+            key={item.id}
+            className={taxonomyDepartment?.id === item.id ? "is-selected" : ""}
+            aria-pressed={taxonomyDepartment?.id === item.id}
+            onClick={() => setTaxonomyDepartmentId(item.id)}
+          >
+            <span>{item.name}</span>
+            <small>{categoriesForDepartment(item.id).length} categories</small>
+          </button>)}
+        </nav>
+        <section className="admin-shopcatalogue-category-panel" aria-live="polite">
+          <header className="admin-shopcatalogue-category-heading">
+            <div>
+              <p className="admin-eyebrow">Categories</p>
+              <h3>{taxonomyDepartment?.name ?? "Choose a department"}</h3>
+              <p>{taxonomyCategories.length} categories in this department</p>
+            </div>
+            {taxonomyDepartment && <button type="button" className="btn btn-secondary" onClick={() => setDepartment({
+              id: taxonomyDepartment.id,
+              name: taxonomyDepartment.name,
+              sortOrder: String(taxonomyDepartment.sort_order),
+              isActive: taxonomyDepartment.is_active,
+            })}>Edit department</button>}
+          </header>
+          {taxonomyCategories.length > 0
+            ? <div className="admin-shopcatalogue-category-grid">{taxonomyCategories.map((entry) => <article key={entry.id}>
+              <div>
+                <strong>{entry.name}</strong>
+                <small className={entry.is_active ? "is-active" : "is-inactive"}>{entry.is_active ? "Active" : "Inactive"}</small>
+              </div>
+              <button type="button" className="btn btn-secondary" onClick={() => setCategory({
+                id: entry.id,
+                departmentId: entry.department_id,
+                name: entry.name,
+                sortOrder: String(entry.sort_order),
+                isActive: entry.is_active,
+              })}>Edit category</button>
+            </article>)}</div>
+            : <p className="admin-shopcatalogue-empty">No categories in this department yet.</p>}
+        </section>
+      </div>
     </section>
 
     <section className="card mt-4 grid gap-4 p-5">
@@ -471,10 +526,10 @@ export function AdminShopCatalogue() {
             ? <img src={item.image_path} alt="" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = "none"; }} />
             : <span aria-hidden="true">No image</span>}
         </div>
-        <div><strong>{item.name}</strong><small>{item.brand ?? "No brand"} · {item.size_label ?? "No size"} · R{(item.price_cents / 100).toFixed(2)} · {item.is_active ? "Active" : "Inactive"}</small>
+        <div className="admin-shopcatalogue-product-copy"><strong>{item.name}</strong><small>{item.brand ?? "No brand"} · {item.size_label ?? "No size"} · R{(item.price_cents / 100).toFixed(2)} · {item.is_active ? "Active" : "Inactive"}</small>
           <small>{data?.departments.find((entry) => entry.id === item.department_id)?.name ?? "No department"} · {data?.categories.find((entry) => entry.id === item.category_id)?.name ?? "No category"}</small>
         </div>
-        <div className="flex gap-2">
+        <div className="admin-shopcatalogue-product-actions">
           <button className="btn btn-secondary" type="button" onClick={() => setProduct({
             id: item.id, name: item.name, description: item.description ?? "", brand: item.brand ?? "", sizeLabel: item.size_label ?? "",
             barcode: item.barcode ?? "", externalId: item.external_id ?? "", sourceUrl: item.source_url ?? "",

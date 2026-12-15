@@ -7,6 +7,8 @@ import { advanceVendorOrderQueue } from "@/lib/notify";
 import { randomUUID } from "node:crypto";
 import { vendorLegalDocumentHashes } from "@/lib/vendor-legal-acceptance";
 import { validateVendorPrivateDocument } from "@/lib/vendor-private-documents";
+import { canManageManualMenu } from "@/lib/vendor-menu-policy";
+import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
 
 const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("checkin"), open: z.boolean() }),
@@ -48,10 +50,12 @@ export async function GET() {
       }
     }
     const bank = Boolean(pin?.bank_name && pin.account_type && pin.account_holder && pin.account_number_enc && pin.branch_code);
+    const categorySlugs = await vendorCategorySlugs(admin, vendor.id, vendor.category_id);
     return Response.json({
       vendor,
       completeness: {
         items: (items ?? 0) > 0,
+        canManageManualMenu: canManageManualMenu(categorySlugs),
         hours: (hours ?? 0) > 0,
         location: Boolean(pin?.location_confirmed_at),
         bank,

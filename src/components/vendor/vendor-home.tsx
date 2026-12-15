@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { zar } from "@/lib/money";
 import { foodSafetyPolicy, vendorTerms, type VendorLegalDocument } from "@/lib/vendor-legal-documents";
+import { vendorMenuSetupStep } from "@/lib/vendor-menu-policy";
 import { VendorOrdersBoard, type VendorDemoOrder } from "./orders-board";
 import { VendorInventoryControls } from "./inventory-controls";
 
@@ -21,6 +22,7 @@ type Vendor = {
 };
 type Checklist = {
   items: boolean;
+  canManageManualMenu: boolean;
   hours: boolean;
   location: boolean;
   bank: boolean;
@@ -297,8 +299,9 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     && (!legalEvidenceRequired || checklist.legalAcceptanceSelfieCapturedAt),
   );
   const retakingSelfie = Boolean(checklist?.legalSignatureTimestamp && checklist.legalAcceptanceSelfieCapturedAt);
+  const menuSetupStep = vendorMenuSetupStep(checklist?.items ?? false, checklist?.canManageManualMenu ?? true);
   const steps: [string, boolean, string][] = checklist ? [
-    ["Items with a photo", checklist.items, checklist.items ? "/vendor/menu" : "/vendor/menu/new"],
+    [menuSetupStep.label, checklist.items, menuSetupStep.href],
     ["Opening hours", checklist.hours, "/vendor/settings/hours"],
     ["Confirmed location pin", checklist.location, "/vendor/settings/location"],
     ["Bank details", checklist.bank, "/vendor/settings/bank"],
@@ -440,7 +443,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     </div>}
 
     {!readOnly && <div className="vendor-qa">
-      <Link href="/vendor/menu/new"><span className="qi">+</span>Add item</Link>
+      <Link href={checklist?.canManageManualMenu === false ? "/vendor/menu/catalogue" : "/vendor/menu/new"}><span className="qi">+</span>{checklist?.canManageManualMenu === false ? "Add catalogue product" : "Add item"}</Link>
       <Link href="/vendor/promotions"><span className="qi">%</span>New promo</Link>
       <Link href="/vendor/share"><span className="qi">↗</span>Share shop</Link>
     </div>}
