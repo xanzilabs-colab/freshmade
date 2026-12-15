@@ -4,6 +4,7 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getReviewStats } from "@/lib/reviews";
+import { addAutomaticDrinks } from "@/lib/automatic-drinks";
 
 const Id = z.string().uuid();
 
@@ -45,6 +46,10 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const capacityReached = vendor.max_active_orders !== null && activeOrderCount >= vendor.max_active_orders;
     if (optionError) throw optionError;
     if (reviewsError) throw reviewsError;
+    const optionGroups = await addAutomaticDrinks(admin, vendor.id, product.id, (optionRows ?? []).map((group) => ({
+      ...group,
+      product_options: (group.product_options ?? []).slice().sort((a, b) => a.sort_order - b.sort_order),
+    })));
     const images = (product.product_images ?? []).slice().sort((a, b) => a.sort_order - b.sort_order)
       .flatMap(({ path }) => {
         const url = catalogImageUrl(path, (imagePath) => admin.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl);
@@ -83,10 +88,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       isOpen: Boolean(isOpen),
       reviewSummary,
       recentReviews: recentReviews ?? [],
-      optionGroups: (optionRows ?? []).map((group) => ({
-        ...group,
-        product_options: (group.product_options ?? []).slice().sort((a, b) => a.sort_order - b.sort_order),
-      })),
+      optionGroups,
     }, { headers: { "Cache-Control": "public, max-age=30, stale-while-revalidate=60" } });
   } catch (error) {
     return toResponse(error);

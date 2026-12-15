@@ -25,6 +25,8 @@ export function AdminShopCatalogue() {
   const [category, setCategory] = useState({ id: "", departmentId: "", name: "", sortOrder: "0", isActive: true });
   const [importRows, setImportRows] = useState<CatalogueImportRow[]>([]);
   const [importName, setImportName] = useState("");
+  const [importDepartmentId, setImportDepartmentId] = useState("");
+  const [importCategoryId, setImportCategoryId] = useState("");
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -96,10 +98,24 @@ export function AdminShopCatalogue() {
       setImportName("");
       setError(reason instanceof Error ? reason.message : "Could not read this JSON file.");
     }
+
   }
 
   const cents = (value: string) => Math.round(Number(value.replace(",", ".")) * 100);
   const categoriesForDepartment = (departmentId: string) => (data?.categories ?? []).filter((item) => item.department_id === departmentId);
+  function updateImportRow(index: number, changes: Partial<CatalogueImportRow>) {
+    setImportRows((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, ...changes } : row));
+  }
+  function applyImportTarget() {
+    const department = data?.departments.find((item) => item.id === importDepartmentId);
+    const category = data?.categories.find((item) => item.id === importCategoryId);
+    if (!department) return;
+    setImportRows((rows) => rows.map((row) => ({
+      ...row,
+      department: department.name,
+      category: category?.department_id === department.id ? category.name : null,
+    })));
+  }
   const visibleProducts = (data?.products ?? []).filter((item) => {
     const query = filter.toLowerCase();
     return !query || [item.name, item.brand, item.description, item.external_id, item.barcode]
@@ -128,12 +144,55 @@ export function AdminShopCatalogue() {
         {importName && <strong className="self-center text-sm">{importName} · {importRows.length} unique rows</strong>}
       </div>
       {importRows.length > 0 && <>
-        <div className="admin-shopcatalogue-preview">{importRows.slice(0, 8).map((row, index) => <div key={`${row.externalId ?? row.name}-${index}`}>
-          <strong>{row.name}</strong>
-          <span>{row.department ?? "No department"} · {row.category ?? "No category"} · R{(row.priceCents / 100).toFixed(2)}</span>
-          {row.description && <small>{row.description}</small>}
-        </div>)}</div>
-        {importRows.length > 8 && <small>And {importRows.length - 8} more products.</small>}
+        <p className="text-sm text-[var(--text-2)]">Review and edit every imported field before saving. Changes are applied only when you click Import.</p>
+        <div className="admin-shopcatalogue-import-target">
+          <label>Assign every product to department
+            <select value={importDepartmentId} onChange={(event) => {
+              setImportDepartmentId(event.target.value);
+              setImportCategoryId("");
+            }}>
+              <option value="">Keep JSON values</option>
+              {(data?.departments ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+          <label>Assign every product to category
+            <select value={importCategoryId} disabled={!importDepartmentId} onChange={(event) => setImportCategoryId(event.target.value)}>
+              <option value="">No specific category</option>
+              {categoriesForDepartment(importDepartmentId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+          <button type="button" className="btn btn-secondary" disabled={!importDepartmentId} onClick={applyImportTarget}>Apply to all</button>
+        </div>
+        <div className="admin-shopcatalogue-preview">{importRows.map((row, index) => <article key={`${row.externalId ?? row.name}-${index}`}>
+          <div className="admin-shopcatalogue-preview-image">
+            {row.imagePath
+              ? <img src={row.imagePath} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+              : <span aria-hidden="true">No image</span>}
+          </div>
+          <div className="admin-shopcatalogue-preview-fields">
+            <label>Name<input value={row.name} maxLength={160} onChange={(event) => updateImportRow(index, { name: event.target.value })} /></label>
+            <label>Brand<input value={row.brand ?? ""} maxLength={100} onChange={(event) => updateImportRow(index, { brand: event.target.value || null })} /></label>
+            <label>Size<input value={row.sizeLabel ?? ""} maxLength={80} onChange={(event) => updateImportRow(index, { sizeLabel: event.target.value || null })} /></label>
+            <label>Price (rand)<input inputMode="decimal" value={(row.priceCents / 100).toFixed(2)} onChange={(event) => updateImportRow(index, { priceCents: cents(event.target.value) })} /></label>
+            <label>Department<select value={data?.departments.find((item) => item.name === row.department)?.id ?? ""} onChange={(event) => {
+              const department = data?.departments.find((item) => item.id === event.target.value);
+              updateImportRow(index, { department: department?.name ?? null, category: null });
+            }}>
+              <option value="">Keep JSON value{row.department ? ` (${row.department})` : ""}</option>
+              {(data?.departments ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            </select></label>
+            <label>Category<select value={data?.categories.find((item) => item.name === row.category)?.id ?? ""} disabled={!row.department} onChange={(event) => {
+              const category = data?.categories.find((item) => item.id === event.target.value);
+              updateImportRow(index, { category: category?.name ?? null });
+            }}>
+              <option value="">Keep JSON value{row.category ? ` (${row.category})` : ""}</option>
+              {categoriesForDepartment(data?.departments.find((item) => item.name === row.department)?.id ?? "").map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            </select></label>
+            <label className="admin-shopcatalogue-preview-wide">Description<textarea rows={2} value={row.description ?? ""} maxLength={1_000} onChange={(event) => updateImportRow(index, { description: event.target.value || null })} /></label>
+            <label className="admin-shopcatalogue-preview-wide">Image URL or path<input value={row.imagePath ?? ""} maxLength={1_000} onChange={(event) => updateImportRow(index, { imagePath: event.target.value || null })} /></label>
+          </div>
+          <button type="button" className="btn btn-secondary" onClick={() => setImportRows((rows) => rows.filter((_, rowIndex) => rowIndex !== index))}>Remove</button>
+        </article>)}</div>
         <button className="btn btn-primary w-fit" disabled={busy} onClick={() => void importJson(importRows)}>Import and update {importRows.length} products</button>
       </>}
     </section>

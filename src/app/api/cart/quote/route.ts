@@ -13,12 +13,13 @@ import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/l
 import { supportsProductFulfilment } from "@/lib/product-fulfilment";
 import { vendorOrderLoad } from "@/lib/vendor-order-load";
 import { getMinimumOrderViolations } from "@/lib/minimum-order";
+import { addAutomaticDrinks } from "@/lib/automatic-drinks";
 
 const Input = z.object({
   lines: z.array(z.object({
     productId: z.string().uuid(),
     qty: z.number().int().min(1).max(50),
-    optionIds: z.array(z.string().uuid()).max(160).default([]),
+    optionIds: z.array(z.string().trim().min(1).max(160)).max(160).default([]),
   })).min(1).max(40),
   fulfilment: z.enum(["delivery", "collection"]).default("delivery"),
   lat: z.number().min(-90).max(90).optional(),
@@ -61,6 +62,9 @@ export async function POST(request: Request) {
         product_options: (row.product_options ?? []).slice().sort((a, b) => a.sort_order - b.sort_order),
       });
       groupsByProduct.set(row.product_id, groups);
+    }
+    for (const product of products) {
+      groupsByProduct.set(product.id, await addAutomaticDrinks(admin, product.vendor_id, product.id, groupsByProduct.get(product.id) ?? []));
     }
     const productById = new Map(products.map((product) => [product.id, product]));
     const selectedLines = input.lines.map((line) => {

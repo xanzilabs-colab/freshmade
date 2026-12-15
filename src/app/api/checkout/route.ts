@@ -19,6 +19,7 @@ import { getMinimumOrderViolations } from "@/lib/minimum-order";
 import { zar } from "@/lib/money";
 import { decryptBankAccount } from "@/lib/crypto";
 import { paymentOptionMatchesFulfilment, paymentOptionRoute, type PaymentOption } from "@/lib/payments/options";
+import { addAutomaticDrinks } from "@/lib/automatic-drinks";
 
 const PaymentOptionSchema = z.enum([
   "apple_pay", "google_pay", "card", "saved_card", "pay_online",
@@ -29,7 +30,7 @@ const Body = z.object({
   lines: z.array(z.object({
     productId: z.string().uuid(),
     qty: z.number().int().min(1).max(50),
-    optionIds: z.array(z.string().uuid()).max(160).default([]),
+    optionIds: z.array(z.string().trim().min(1).max(160)).max(160).default([]),
   })).min(1).max(40),
   fulfilment: z.enum(["delivery", "collection"]),
   paymentMethod: z.enum(["card", "eft", "cash"]),
@@ -116,6 +117,9 @@ export async function POST(request: Request) {
         product_options: (row.product_options ?? []).slice().sort((a, b) => a.sort_order - b.sort_order),
       });
       groupsByProduct.set(row.product_id, groups);
+    }
+    for (const product of products) {
+      groupsByProduct.set(product.id, await addAutomaticDrinks(admin, product.vendor_id, product.id, groupsByProduct.get(product.id) ?? []));
     }
     const productById = new Map(products.map((product) => [product.id, product]));
     const selectedLines = body.lines.map((line) => {
