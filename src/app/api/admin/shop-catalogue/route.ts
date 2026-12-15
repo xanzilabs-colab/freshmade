@@ -1,0 +1,183 @@
+import { z } from "zod";
+import { requireRole } from "@/lib/auth";
+import { HttpError, toResponse } from "@/lib/errors";
+import { normalizeCatalogueImport } from "@/lib/shop-catalogue-import";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+
+const Department = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().trim().min(1).max(120),
+  sortOrder: z.number().int().min(0).max(9999).default(0),
+  isActive: z.boolean().default(true),
+});
+
+const Category = z.object({
+  id: z.string().uuid().optional(),
+  departmentId: z.string().uuid(),
+  name: z.string().trim().min(1).max(120),
+  sortOrder: z.number().int().min(0).max(9999).default(0),
+  isActive: z.boolean().default(true),
+});
+
+const Product = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().trim().min(1).max(160),
+  description: z.string().trim().max(1_000).nullable().default(null),
+  brand: z.string().trim().max(100).nullable().default(null),
+  sizeLabel: z.string().trim().max(80).nullable().default(null),
+  barcode: z.string().trim().max(80).nullable().default(null),
+  externalId: z.string().trim().max(120).nullable().default(null),
+  sourceUrl: z.string().trim().max(1_000).nullable().default(null),
+  priceCents: z.number().int().positive().max(2_147_483_647),
+  imagePath: z.string().trim().max(1_000).nullable().default(null),
+  departmentId: z.string().uuid().nullable().default(null),
+  categoryId: z.string().uuid().nullable().default(null),
+  isActive: z.boolean().default(true),
+});
+
+const Action = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("department"), department: Department }),
+  z.object({ action: z.literal("category"), category: Category }),
+  z.object({ action: z.literal("product"), product: Product }),
+  z.object({ action: z.literal("import"), data: z.unknown() }),
+]);
+
+export async function GET() {
+  try {
+    await requireRole("admin");
+    const admin = supabaseAdmin();
+    const [{ data: departments, error: departmentError }, { data: categories, error: categoryError },
+      { data: products, error: productError }] = await Promise.all([
+      admin.from("shop_catalogue_departments").select("id,name,sort_order,is_active").order("sort_order").order("name"),
+      admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order,is_active").order("sort_order").order("name"),
+      admin.from("shop_catalogue_products").select("id,name,description,brand,size_label,barcode,external_id,source_url,price_cents,image_path,department_id,category_id,is_active").order("name").limit(5_000),
+    ]);
+    if (departmentError) throw departmentError;
+    if (categoryError) throw categoryError;
+    if (productError) throw productError;
+    return Response.json({ departments: departments ?? [], categories: categories ?? [], products: products ?? [] }, {
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  } catch (error) {
+    return toResponse(error);
+  }
+}
+
+async function resolveHierarchy(admin: ReturnType<typeof supabaseAdmin>, departmentName: string | null, categoryName: string | null) {
+  let departmentId: string | null = null;
+  let categoryId: string | null = null;
+  if (departmentName) {
+    const { data, error } = await admin.from("shop_catalogue_departments")
+      .upsert({ name: departmentName.slice(0, 120), is_active: true }, { onConflict: "name" })
+      .select("id").single();
+    if (error) throw error;
+    departmentId = data.id;
+  }
+  if (categoryName && departmentId) {
+    const { data, error } = await admin.from("shop_catalogue_categories")
+      .upsert({ department_id: departmentId, name: categoryName.slice(0, 120), is_active: true }, { onConflict: "department_id,name" })
+      .select("id").single();
+    if (error) throw error;
+    categoryId = data.id;
+  }
+  return { departmentId, categoryId };
+}
+
+async function upsertImportedProduct(admin: ReturnType<typeof supabaseAdmin>, row: ReturnType<typeof normalizeCatalogueImport>[number]) {
+  const hierarchy = await resolveHierarchy(admin, row.department, row.category);
+  const values = {
+    name: row.name,
+    description: row.description,
+    brand: row.brand,
+    size_label: row.sizeLabel,
+    barcode: row.barcode,
+    external_id: row.externalId,
+    source_url: row.sourceUrl,
+    price_cents: row.priceCents,
+    image_path: row.imagePath,
+    department_id: hierarchy.departmentId,
+    category_id: hierarchy.categoryId,
+    is_active: true,
+  };
+  let existing: { id: string } | null = null;
+  if (row.externalId) {
+    const { data, error } = await admin.from("shop_catalogue_products").select("id").eq("external_id", row.externalId).maybeSingle();
+    if (error) throw error;
+    existing = data;
+  }
+  if (!existing && row.barcode) {
+    const { data, error } = await admin.from("shop_catalogue_products").select("id").eq("barcode", row.barcode).maybeSingle();
+    if (error) throw error;
+    existing = data;
+  }
+  if (!existing) {
+    let exactQuery = admin.from("shop_catalogue_products").select("id")
+      .eq("name", row.name).eq("size_label", row.sizeLabel ?? "");
+    exactQuery = row.brand ? exactQuery.eq("brand", row.brand) : exactQuery.is("brand", null);
+    const { data, error } = await exactQuery.maybeSingle();
+    if (error) throw error;
+    existing = data;
+  }
+  const query = existing
+    ? admin.from("shop_catalogue_products").update(values).eq("id", existing.id)
+    : admin.from("shop_catalogue_products").insert(values);
+  const { error } = await query;
+  if (error?.code === "23505") throw new HttpError(409, `A duplicate barcode or external ID was found for ${row.name}.`);
+  if (error) throw error;
+}
+
+export async function POST(request: Request) {
+  try {
+    await requireRole("admin");
+    const input = Action.parse(await request.json());
+    const admin = supabaseAdmin();
+    if (input.action === "department") {
+      const values = { name: input.department.name, sort_order: input.department.sortOrder, is_active: input.department.isActive };
+      const query = input.department.id
+        ? admin.from("shop_catalogue_departments").update(values).eq("id", input.department.id)
+        : admin.from("shop_catalogue_departments").insert(values);
+      const { error } = await query;
+      if (error?.code === "23505") throw new HttpError(409, "That department already exists.");
+      if (error) throw error;
+      return Response.json({ saved: true });
+    }
+    if (input.action === "category") {
+      const values = { department_id: input.category.departmentId, name: input.category.name, sort_order: input.category.sortOrder, is_active: input.category.isActive };
+      const query = input.category.id
+        ? admin.from("shop_catalogue_categories").update(values).eq("id", input.category.id)
+        : admin.from("shop_catalogue_categories").insert(values);
+      const { error } = await query;
+      if (error?.code === "23505") throw new HttpError(409, "That category already exists in this department.");
+      if (error) throw error;
+      return Response.json({ saved: true });
+    }
+    if (input.action === "product") {
+      const values = {
+        name: input.product.name,
+        description: input.product.description,
+        brand: input.product.brand,
+        size_label: input.product.sizeLabel,
+        barcode: input.product.barcode,
+        external_id: input.product.externalId,
+        source_url: input.product.sourceUrl,
+        price_cents: input.product.priceCents,
+        image_path: input.product.imagePath,
+        department_id: input.product.departmentId,
+        category_id: input.product.categoryId,
+        is_active: input.product.isActive,
+      };
+      const query = input.product.id
+        ? admin.from("shop_catalogue_products").update(values).eq("id", input.product.id)
+        : admin.from("shop_catalogue_products").insert(values);
+      const { error } = await query;
+      if (error?.code === "23505") throw new HttpError(409, "That barcode or external ID is already assigned.");
+      if (error) throw error;
+      return Response.json({ saved: true });
+    }
+    const rows = normalizeCatalogueImport(input.data);
+    for (const row of rows) await upsertImportedProduct(admin, row);
+    return Response.json({ imported: rows.length, unique: rows.length });
+  } catch (error) {
+    return toResponse(error);
+  }
+}

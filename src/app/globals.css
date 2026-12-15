@@ -3786,7 +3786,19 @@ html body .cm-active-order{background:var(--fm-teal-dark)!important}
 .cm-shoplist-card>span{display:grid;width:30px;height:30px;place-items:center;border-radius:10px;background:var(--fm-teal-bg);color:var(--fm-teal-dark);font-size:21px;font-weight:800}
 .cm-shoplist-card strong{font-size:14px;line-height:1.15}
 .cm-shoplist-card small{color:var(--fm-mute);font-size:11px;line-height:1.25}
-.cm-home-category-sticky-inner{position:relative}
+.cm-home-category-sticky-inner{position:relative;display:flex;align-items:center;gap:8px}
+.cm-home-category-sticky-rail{min-width:0;flex:1 1 auto}
+.admin-shopcatalogue-preview{display:grid;gap:8px}
+.admin-shopcatalogue-preview>div{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fafafa}
+.admin-shopcatalogue-preview span,.admin-shopcatalogue-preview small{color:var(--text-2);font-size:12px}
+.admin-shopcatalogue-tree{display:grid;gap:10px}
+.admin-shopcatalogue-tree>div{padding:10px;border:1px solid var(--line);border-radius:10px}
+.admin-shopcatalogue-tree>div>button,.admin-shopcatalogue-tree>div>div{display:flex;flex-wrap:wrap;gap:6px}
+.admin-shopcatalogue-tree button{padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:12px}
+.admin-shopcatalogue-products{display:grid;gap:8px}
+.admin-shopcatalogue-products article{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px}
+.admin-shopcatalogue-products article>div:first-child{display:grid;gap:2px;min-width:0}
+.admin-shopcatalogue-products small{color:var(--text-2)}
 .cm-home-more-button{display:grid;width:42px;height:42px;flex:0 0 42px;place-items:center;border:0;border-radius:50%;background:var(--fm-ink);color:#fff;font-size:27px;font-weight:500;line-height:1}
 .cm-home-more-sheet{position:absolute;z-index:90;top:calc(100% + 8px);right:12px;display:grid;min-width:190px;gap:3px;padding:8px;border:1px solid var(--fm-line);border-radius:14px;background:#fff;box-shadow:var(--fm-shadow-md)}
 .cm-home-more-sheet a{padding:10px 12px;border-radius:9px;font-size:14px;font-weight:700}

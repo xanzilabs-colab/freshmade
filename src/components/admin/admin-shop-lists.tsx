@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Product = { id: string; name: string; brand: string | null; size_label: string | null; barcode: string | null; price_cents: number; image_path: string | null; category: string | null; is_active: boolean };
+type Product = { id: string; name: string };
 type Partner = { id: string; vendor_id: string; display_name: string; is_enabled: boolean; agreement_signed_at: string | null; shop_catalogue_partner_products: { id: string; catalogue_product_id: string; price_cents: number; is_available: boolean }[] };
 type Vendor = { id: string; business_name: string };
 type State = { products: Product[]; partners: Partner[]; vendors: Vendor[]; settings: { cashEnabled: boolean; fixedHoldCents: number; deliveryFeeCents: number } };
@@ -12,7 +12,6 @@ export function AdminShopLists() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [product, setProduct] = useState({ id: "", name: "", brand: "", sizeLabel: "", barcode: "", price: "", imagePath: "", category: "" });
   const [partner, setPartner] = useState({ vendorId: "", displayName: "", agreementSigned: false, enabled: false });
   const [mapping, setMapping] = useState({ partnerId: "", catalogueProductId: "", price: "", barcode: "" });
   const [settings, setSettings] = useState({ cashEnabled: false, fixedHold: "0", deliveryFee: "12.00" });
@@ -63,35 +62,6 @@ export function AdminShopLists() {
       <button className="btn btn-primary w-fit" disabled={busy} onClick={() => void submit("/api/admin/shop-lists", "PATCH", {
         cashEnabled: settings.cashEnabled, fixedHoldCents: cents(settings.fixedHold), deliveryFeeCents: cents(settings.deliveryFee),
       })}>Save settings</button>
-    </section>
-    <section className="card mt-4 grid gap-3 p-5">
-      <h2 className="text-xl font-bold">Add catalogue product</h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <input placeholder="Product name" value={product.name} onChange={(event) => setProduct({ ...product, name: event.target.value })} />
-        <input placeholder="Brand" value={product.brand} onChange={(event) => setProduct({ ...product, brand: event.target.value })} />
-        <input placeholder="Size (e.g. 2 L)" value={product.sizeLabel} onChange={(event) => setProduct({ ...product, sizeLabel: event.target.value })} />
-        <input placeholder="Barcode" value={product.barcode} onChange={(event) => setProduct({ ...product, barcode: event.target.value })} />
-        <input placeholder="Price (rand)" inputMode="decimal" value={product.price} onChange={(event) => setProduct({ ...product, price: event.target.value })} />
-        <input placeholder="Category" value={product.category} onChange={(event) => setProduct({ ...product, category: event.target.value })} />
-        <input className="sm:col-span-2" placeholder="Catalogue image path (optional)" value={product.imagePath} onChange={(event) => setProduct({ ...product, imagePath: event.target.value })} />
-      </div>
-      <button className="btn btn-primary w-fit" disabled={busy || !product.name || !product.price} onClick={() => void submit("/api/admin/shop-lists", "POST", {
-        id: product.id || undefined, name: product.name, brand: product.brand || null, sizeLabel: product.sizeLabel || null, barcode: product.barcode || null,
-        priceCents: cents(product.price), imagePath: product.imagePath || null, category: product.category || null,
-      })}>{product.id ? "Save product" : "Add product"}</button>
-      <div className="grid gap-2">{(data?.products ?? []).map((item) => <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2 text-sm" key={item.id}>
-        <span>{item.name} {item.brand ?? ""} · {(item.price_cents / 100).toFixed(2)} {item.is_active ? "" : "· inactive"}</span>
-        <span className="flex gap-2">
-          <button type="button" className="btn btn-secondary" onClick={() => setProduct({
-            id: item.id, name: item.name, brand: item.brand ?? "", sizeLabel: item.size_label ?? "", barcode: item.barcode ?? "",
-            price: (item.price_cents / 100).toFixed(2), imagePath: item.image_path ?? "", category: item.category ?? "",
-          })}>Edit</button>
-          {item.is_active && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void submit("/api/admin/shop-lists", "POST", {
-            id: item.id, name: item.name, brand: item.brand, sizeLabel: item.size_label, barcode: item.barcode,
-            priceCents: item.price_cents, imagePath: item.image_path, category: item.category, isActive: false,
-          })}>Deactivate</button>}
-        </span>
-      </div>)}</div>
     </section>
     <section className="card mt-4 grid gap-3 p-5">
       <h2 className="text-xl font-bold">Partner pickup</h2>

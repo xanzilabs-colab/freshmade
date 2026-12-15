@@ -1,0 +1,224 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { normalizeCatalogueImport, type CatalogueImportRow } from "@/lib/shop-catalogue-import";
+
+type Department = { id: string; name: string; sort_order: number; is_active: boolean };
+type Category = { id: string; department_id: string; name: string; sort_order: number; is_active: boolean };
+type Product = {
+  id: string; name: string; description: string | null; brand: string | null; size_label: string | null;
+  barcode: string | null; external_id: string | null; source_url: string | null; price_cents: number;
+  image_path: string | null; department_id: string | null; category_id: string | null; is_active: boolean;
+};
+type Catalogue = { departments: Department[]; categories: Category[]; products: Product[] };
+
+const emptyProduct = {
+  id: "", name: "", description: "", brand: "", sizeLabel: "", barcode: "", externalId: "",
+  sourceUrl: "", price: "", imagePath: "", departmentId: "", categoryId: "", isActive: true,
+};
+
+export function AdminShopCatalogue() {
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [data, setData] = useState<Catalogue | null>(null);
+  const [product, setProduct] = useState(emptyProduct);
+  const [department, setDepartment] = useState({ id: "", name: "", sortOrder: "0", isActive: true });
+  const [category, setCategory] = useState({ id: "", departmentId: "", name: "", sortOrder: "0", isActive: true });
+  const [importRows, setImportRows] = useState<CatalogueImportRow[]>([]);
+  const [importName, setImportName] = useState("");
+  const [filter, setFilter] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  async function load() {
+    const response = await fetch("/api/admin/shop-catalogue", { cache: "no-store" });
+    const result = await response.json() as Catalogue & { error?: string };
+    if (!response.ok) throw new Error(result.error ?? "Could not load the shop catalogue.");
+    setData(result);
+  }
+
+  useEffect(() => {
+    void load().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load the shop catalogue."));
+  }, []);
+
+  async function save(action: "department" | "category" | "product", body: unknown) {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/shop-catalogue", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, [action]: body }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not save the catalogue.");
+      await load();
+      setMessage("Catalogue updated.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save the catalogue.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function importJson(data: unknown) {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/shop-catalogue", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "import", data }),
+      });
+      const result = await response.json() as { imported?: number; error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not import this catalogue.");
+      await load();
+      setImportRows([]);
+      setImportName("");
+      setMessage(`${result.imported ?? 0} unique products imported or updated.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not import this catalogue.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function readFile(file: File) {
+    setError("");
+    setMessage("");
+    try {
+      if (file.size > 10 * 1024 * 1024) throw new Error("JSON files must be 10 MB or smaller.");
+      const parsed = JSON.parse(await file.text()) as unknown;
+      const rows = normalizeCatalogueImport(parsed);
+      setImportRows(rows);
+      setImportName(file.name);
+      setMessage(`${rows.length} unique products ready to review.`);
+    } catch (reason) {
+      setImportRows([]);
+      setImportName("");
+      setError(reason instanceof Error ? reason.message : "Could not read this JSON file.");
+    }
+  }
+
+  const cents = (value: string) => Math.round(Number(value.replace(",", ".")) * 100);
+  const categoriesForDepartment = (departmentId: string) => (data?.categories ?? []).filter((item) => item.department_id === departmentId);
+  const visibleProducts = (data?.products ?? []).filter((item) => {
+    const query = filter.toLowerCase();
+    return !query || [item.name, item.brand, item.description, item.external_id, item.barcode]
+      .some((value) => value?.toLowerCase().includes(query));
+  });
+
+  return <main className="admin-main">
+    <div className="admin-page-heading">
+      <p className="admin-eyebrow">Shop catalogue</p>
+      <h1 className="text-3xl font-black">Departments, categories and products</h1>
+      <p className="mt-1 text-[var(--text-2)]">Manage the master catalogue used by Browse and Shop Lists.</p>
+    </div>
+    {error && <p className="card mt-4 p-4 text-red-700" role="alert">{error}</p>}
+    {message && <p className="card mt-4 p-4 text-green-700" role="status">{message}</p>}
+
+    <section className="card mt-6 grid gap-4 p-5">
+      <h2 className="text-xl font-bold">Import a JSON catalogue</h2>
+      <p className="text-sm text-[var(--text-2)]">Accepts arrays and common objects such as products, items, results, catalogue or data. Product fields may use name, title, description, brand, size, price, image, barcode, id, department/aisle and category.</p>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn btn-secondary" type="button" onClick={() => fileInput.current?.click()}>Choose JSON file</button>
+        <input ref={fileInput} hidden type="file" accept="application/json,.json" onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void readFile(file);
+          event.currentTarget.value = "";
+        }} />
+        {importName && <strong className="self-center text-sm">{importName} · {importRows.length} unique rows</strong>}
+      </div>
+      {importRows.length > 0 && <>
+        <div className="admin-shopcatalogue-preview">{importRows.slice(0, 8).map((row, index) => <div key={`${row.externalId ?? row.name}-${index}`}>
+          <strong>{row.name}</strong>
+          <span>{row.department ?? "No department"} · {row.category ?? "No category"} · R{(row.priceCents / 100).toFixed(2)}</span>
+          {row.description && <small>{row.description}</small>}
+        </div>)}</div>
+        {importRows.length > 8 && <small>And {importRows.length - 8} more products.</small>}
+        <button className="btn btn-primary w-fit" disabled={busy} onClick={() => void importJson(importRows)}>Import and update {importRows.length} products</button>
+      </>}
+    </section>
+
+    <section className="card mt-4 grid gap-4 p-5">
+      <h2 className="text-xl font-bold">Departments and categories</h2>
+      <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-2">
+          <h3 className="font-bold">Department</h3>
+          <input placeholder="Department name" value={department.name} onChange={(event) => setDepartment({ ...department, name: event.target.value })} />
+          <input type="number" min="0" placeholder="Sort order" value={department.sortOrder} onChange={(event) => setDepartment({ ...department, sortOrder: event.target.value })} />
+          <label className="flex items-center gap-2"><input type="checkbox" checked={department.isActive} onChange={(event) => setDepartment({ ...department, isActive: event.target.checked })} /> Active</label>
+          <button className="btn btn-primary w-fit" disabled={busy || !department.name} onClick={() => void save("department", {
+            id: department.id || undefined, name: department.name, sortOrder: Number(department.sortOrder), isActive: department.isActive,
+          })}>{department.id ? "Save department" : "Add department"}</button>
+        </div>
+        <div className="grid gap-2">
+          <h3 className="font-bold">Category</h3>
+          <select value={category.departmentId} onChange={(event) => setCategory({ ...category, departmentId: event.target.value })}>
+            <option value="">Choose department</option>{(data?.departments ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+          </select>
+          <input placeholder="Category name" value={category.name} onChange={(event) => setCategory({ ...category, name: event.target.value })} />
+          <input type="number" min="0" placeholder="Sort order" value={category.sortOrder} onChange={(event) => setCategory({ ...category, sortOrder: event.target.value })} />
+          <label className="flex items-center gap-2"><input type="checkbox" checked={category.isActive} onChange={(event) => setCategory({ ...category, isActive: event.target.checked })} /> Active</label>
+          <button className="btn btn-primary w-fit" disabled={busy || !category.departmentId || !category.name} onClick={() => void save("category", {
+            id: category.id || undefined, departmentId: category.departmentId, name: category.name, sortOrder: Number(category.sortOrder), isActive: category.isActive,
+          })}>{category.id ? "Save category" : "Add category"}</button>
+        </div>
+      </div>
+      <div className="admin-shopcatalogue-tree">{(data?.departments ?? []).map((item) => <div key={item.id}>
+        <button type="button" onClick={() => setDepartment({ id: item.id, name: item.name, sortOrder: String(item.sort_order), isActive: item.is_active })}><strong>{item.name}</strong> · {categoriesForDepartment(item.id).length} categories</button>
+        <div>{categoriesForDepartment(item.id).map((entry) => <button type="button" key={entry.id} onClick={() => setCategory({ id: entry.id, departmentId: entry.department_id, name: entry.name, sortOrder: String(entry.sort_order), isActive: entry.is_active })}>{entry.name}</button>)}</div>
+      </div>)}</div>
+    </section>
+
+    <section className="card mt-4 grid gap-4 p-5">
+      <h2 className="text-xl font-bold">{product.id ? "Edit catalogue product" : "Add catalogue product"}</h2>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <input placeholder="Product name" value={product.name} onChange={(event) => setProduct({ ...product, name: event.target.value })} />
+        <input placeholder="Brand" value={product.brand} onChange={(event) => setProduct({ ...product, brand: event.target.value })} />
+        <input placeholder="Size" value={product.sizeLabel} onChange={(event) => setProduct({ ...product, sizeLabel: event.target.value })} />
+        <input placeholder="Price (rand)" inputMode="decimal" value={product.price} onChange={(event) => setProduct({ ...product, price: event.target.value })} />
+        <input placeholder="Barcode" value={product.barcode} onChange={(event) => setProduct({ ...product, barcode: event.target.value })} />
+        <input placeholder="External ID / SKU" value={product.externalId} onChange={(event) => setProduct({ ...product, externalId: event.target.value })} />
+        <select value={product.departmentId} onChange={(event) => setProduct({ ...product, departmentId: event.target.value, categoryId: "" })}>
+          <option value="">Department</option>{(data?.departments ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+        </select>
+        <select value={product.categoryId} onChange={(event) => setProduct({ ...product, categoryId: event.target.value })}>
+          <option value="">Category</option>{categoriesForDepartment(product.departmentId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+        </select>
+        <input placeholder="Image URL or path" value={product.imagePath} onChange={(event) => setProduct({ ...product, imagePath: event.target.value })} />
+        <input className="sm:col-span-2" placeholder="Source URL" value={product.sourceUrl} onChange={(event) => setProduct({ ...product, sourceUrl: event.target.value })} />
+        <textarea className="sm:col-span-3" placeholder="Description" value={product.description} onChange={(event) => setProduct({ ...product, description: event.target.value })} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn btn-primary" disabled={busy || !product.name || !product.price} onClick={() => void save("product", {
+          id: product.id || undefined, name: product.name, description: product.description || null, brand: product.brand || null,
+          sizeLabel: product.sizeLabel || null, barcode: product.barcode || null, externalId: product.externalId || null,
+          sourceUrl: product.sourceUrl || null, priceCents: cents(product.price), imagePath: product.imagePath || null,
+          departmentId: product.departmentId || null, categoryId: product.categoryId || null, isActive: product.isActive,
+        })}>{product.id ? "Save product" : "Add product"}</button>
+        {product.id && <button className="btn btn-secondary" type="button" onClick={() => setProduct(emptyProduct)}>Cancel edit</button>}
+      </div>
+    </section>
+
+    <section className="card mt-4 grid gap-3 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-bold">Catalogue products</h2><input className="w-full sm:w-80" placeholder="Search catalogue" value={filter} onChange={(event) => setFilter(event.target.value)} /></div>
+      <div className="admin-shopcatalogue-products">{visibleProducts.map((item) => <article key={item.id}>
+        <div><strong>{item.name}</strong><small>{item.brand ?? "No brand"} · {item.size_label ?? "No size"} · R{(item.price_cents / 100).toFixed(2)} · {item.is_active ? "Active" : "Inactive"}</small>
+          <small>{data?.departments.find((entry) => entry.id === item.department_id)?.name ?? "No department"} · {data?.categories.find((entry) => entry.id === item.category_id)?.name ?? "No category"}</small>
+        </div>
+        <div className="flex gap-2">
+          <button className="btn btn-secondary" type="button" onClick={() => setProduct({
+            id: item.id, name: item.name, description: item.description ?? "", brand: item.brand ?? "", sizeLabel: item.size_label ?? "",
+            barcode: item.barcode ?? "", externalId: item.external_id ?? "", sourceUrl: item.source_url ?? "",
+            price: (item.price_cents / 100).toFixed(2), imagePath: item.image_path ?? "", departmentId: item.department_id ?? "",
+            categoryId: item.category_id ?? "", isActive: item.is_active,
+          })}>Edit</button>
+          {item.is_active && <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => void save("product", {
+            id: item.id, name: item.name, description: item.description, brand: item.brand, sizeLabel: item.size_label,
+            barcode: item.barcode, externalId: item.external_id, sourceUrl: item.source_url, priceCents: item.price_cents,
+            imagePath: item.image_path, departmentId: item.department_id, categoryId: item.category_id, isActive: false,
+          })}>Remove</button>}
+        </div>
+      </article>)}</div>
+    </section>
+  </main>;
+}
