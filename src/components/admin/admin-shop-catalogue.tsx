@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { normalizeCatalogueImport, type CatalogueImportRow } from "@/lib/shop-catalogue-import";
+import { normalizeCatalogueImport, parseCatalogueJson, type CatalogueImportRow } from "@/lib/shop-catalogue-import";
 
 type Department = { id: string; name: string; sort_order: number; is_active: boolean };
 type Category = { id: string; department_id: string; name: string; sort_order: number; is_active: boolean };
@@ -86,7 +86,7 @@ export function AdminShopCatalogue() {
     setMessage("");
     try {
       if (file.size > 10 * 1024 * 1024) throw new Error("JSON files must be 10 MB or smaller.");
-      const parsed = JSON.parse(await file.text()) as unknown;
+      const parsed = parseCatalogueJson(await file.text());
       const rows = normalizeCatalogueImport(parsed);
       setImportRows(rows);
       setImportName(file.name);

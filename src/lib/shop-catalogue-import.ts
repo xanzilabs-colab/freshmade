@@ -104,6 +104,21 @@ function normalizedKey(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+export function parseCatalogueJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (initialError) {
+    const repaired = text
+      .replace(/}\s*,?\s*\band\b\s*(?=\{)/gi, "},")
+      .replace(/]\s*,?\s*\band\b\s*(?=\[)/gi, "],");
+    try {
+      return JSON.parse(repaired) as unknown;
+    } catch {
+      throw initialError;
+    }
+  }
+}
+
 export function normalizeCatalogueImport(value: unknown): CatalogueImportRow[] {
   const entries = unwrap(value);
   if (entries.length > 5_000) throw new Error("Import at most 5,000 products at once.");

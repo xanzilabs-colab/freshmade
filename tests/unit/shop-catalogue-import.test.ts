@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeCatalogueImport } from "@/lib/shop-catalogue-import";
+import { normalizeCatalogueImport, parseCatalogueJson } from "@/lib/shop-catalogue-import";
 
 describe("Shop catalogue JSON import", () => {
   it("normalizes the reference Checkers product structure", () => {
@@ -92,5 +92,14 @@ describe("Shop catalogue JSON import", () => {
       department: "Bakery",
       category: "Bread, Rolls, Wraps & Bagels",
     });
+
+  });
+
+  it("repairs an accidental and separator between JSON objects", () => {
+    const parsed = parseCatalogueJson(`[
+      {"name":"White bread","price":"R18.99","id":"bread-1"},and
+      {"name":"Brown bread","price":"R18.99","id":"bread-2"}
+    ]`);
+    expect(normalizeCatalogueImport(parsed)).toHaveLength(2);
   });
 });
