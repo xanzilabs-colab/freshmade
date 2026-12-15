@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { generateContent } from "../../supabase/functions/_shared/gemini";
+import { generateContentWithKey } from "../../supabase/functions/_shared/gemini-client";
 
 describe("Gemini request resilience", () => {
   afterEach(() => {
@@ -9,16 +9,14 @@ describe("Gemini request resilience", () => {
 
   it("retries a high-demand response, then falls back to the stable Flash model", async () => {
     vi.useFakeTimers();
-    vi.stubGlobal("Deno", { env: { get: () => "test-api-key" } });
     const fetchMock = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: "Model currently experiencing high demand." } }), { status: 503 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: "Model currently experiencing high demand." } }), { status: 503 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({
         candidates: [{ content: { parts: [{ text: '{"index":0}' }] } }],
       }), { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
 
-    const result = generateContent([{ text: "product details" }]);
+    const result = generateContentWithKey([{ text: "product details" }], "test-api-key", undefined, fetchMock);
     await vi.runAllTimersAsync();
 
     await expect(result).resolves.toBe('{"index":0}');

@@ -137,7 +137,7 @@ Deno.serve(async (request) => {
         "Fill only missing product details for a grocery catalogue using the product name and any existing details.",
         "Return a JSON array, one object per input, with exactly these keys: index, brand, sizeLabel, department, category.",
         "Copy all non-null existing fields exactly. Never overwrite or guess a value that is already present.",
-        "Infer brand only when it is clearly part of the name; otherwise return null. Extract the package quantity or size from the name (examples: 700g, 2L, 6 x 330ml); otherwise return null.",
+        "Infer brand from the leading brand phrase when clear. Example: White Star Super Maize Meal 1kg has brand White Star Super and sizeLabel 1kg. Extract package quantity or size from the name (examples: 700g, 2L, 6 x 330ml); otherwise return null.",
         "For department choose an exact name from the supplied department list, or null if none fits.",
         "For category choose an exact category name from the supplied categories and only from the selected department; otherwise return null.",
         "Do not invent departments, categories, brands, sizes, or product facts.",

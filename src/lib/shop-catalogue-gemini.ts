@@ -3,6 +3,12 @@ import type { CatalogueFieldSuggestion, CatalogueFieldValues } from "@/lib/shop-
 
 type CatalogueCategoryOption = { department: string; name: string };
 type EdgeFunctionError = { message?: string; context?: unknown };
+export type CatalogueSuggestionResult = { suggestions: CatalogueFieldSuggestion[]; provider: string };
+
+function shouldUseFallback(error: EdgeFunctionError): boolean {
+  if (!(error.context instanceof Response)) return true;
+  return [408, 429, 500, 502, 503, 504].includes(error.context.status);
+}
 
 function isNullableText(value: unknown): value is string | null {
   return value === null || typeof value === "string";
@@ -39,18 +45,17 @@ export async function suggestCatalogueFields(
   products: CatalogueFieldValues[],
   departments: string[],
   categories: CatalogueCategoryOption[],
-): Promise<CatalogueFieldSuggestion[]> {
+): Promise<CatalogueSuggestionResult> {
   const requests = products.flatMap((product, index) => (
     !product.brand?.trim() || !product.sizeLabel?.trim() || !product.department?.trim() || !product.category?.trim()
       ? [{ index, ...product }]
       : []
   ));
-  if (!requests.length) return [];
+  if (!requests.length) return { suggestions: [], provider: "Gemini" };
   if (requests.length > 200) throw new Error("Ask Gemini to fill at most 200 products at a time. Split this file into smaller imports.");
 
-  const { data, error } = await supabaseBrowser().functions.invoke("shop-catalogue-enrich", {
-    body: { products: requests, departments, categories },
-  });
+  const body = { products: requests, departments, categories };
+  const { data, error } = await supabaseBrowser().functions.invoke("shop-catalogue-enrich", { body });
   if (error) {
     const edgeError = error as EdgeFunctionError;
     let detail = "";
@@ -60,11 +65,32 @@ export async function suggestCatalogueFields(
         detail = body.error ?? "";
       } catch { /* Use the SDK error when the response body is not JSON. */ }
     }
-    throw new Error(detail || edgeError.message || "Gemini could not fill catalogue fields.");
+    if (!shouldUseFallback(edgeError)) {
+      throw new Error(detail || edgeError.message || "Gemini could not fill catalogue fields.");
+    }
+    const fallbackResponse = await fetch("/api/admin/shop-catalogue-enrich", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const fallbackData = await fallbackResponse.json() as { suggestions?: unknown; provider?: unknown; error?: string };
+    if (!fallbackResponse.ok) {
+      throw new Error(fallbackData.error ?? "OpenRouter and Groq could not fill catalogue fields.");
+    }
+    if (typeof fallbackData.provider !== "string" || !fallbackData.provider) {
+      throw new Error("The fallback AI response did not identify its provider.");
+    }
+    return {
+      suggestions: parseSuggestions(fallbackData.suggestions, new Set(requests.map((product) => product.index))),
+      provider: fallbackData.provider,
+    };
   }
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     throw new Error("Gemini returned an invalid catalogue response.");
   }
   const result = data as Record<string, unknown>;
-  return parseSuggestions(result.suggestions, new Set(requests.map((product) => product.index)));
+  return {
+    suggestions: parseSuggestions(result.suggestions, new Set(requests.map((product) => product.index))),
+    provider: "Gemini",
+  };
 }

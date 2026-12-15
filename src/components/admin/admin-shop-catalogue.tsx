@@ -99,18 +99,18 @@ export function AdminShopCatalogue() {
       setImportRows(rows);
       setImportName(file.name);
       setFillingFields(true);
-      setMessage(`Asking Gemini to fill missing brand, size, department and category fields for ${rows.length} products…`);
+      setMessage(`Asking AI to fill missing brand, size, department and category fields for ${rows.length} products…`);
       try {
-        const suggestions = await suggestCatalogueFields(rows, ...activeTaxonomy());
+        const { suggestions, provider } = await suggestCatalogueFields(rows, ...activeTaxonomy());
         const enrichedRows = applyCatalogueFieldSuggestions(rows, suggestions);
         const filledFields = rows.reduce((count, row, index) => count + (["brand", "sizeLabel", "department", "category"] as const)
           .filter((field) => !row[field]?.trim() && Boolean(enrichedRows[index][field]?.trim())).length, 0);
         setImportRows((current) => applyCatalogueFieldSuggestions(current, suggestions));
         setMessage(filledFields
-          ? `Gemini filled or suggested ${filledFields} missing fields across ${rows.length} products. Review before importing.`
-          : `${rows.length} products ready to review; Gemini found no additional fields to fill.`);
+          ? `${provider} filled or suggested ${filledFields} missing fields across ${rows.length} products. Review before importing.`
+          : `${rows.length} products ready to review; ${provider} found no additional fields to fill.`);
       } catch (reason) {
-        setError(`The JSON was read, but Gemini could not fill the missing fields. Review and enter them manually. ${reason instanceof Error ? reason.message : ""}`.trim());
+        setError(`The JSON was read, but AI could not fill the missing fields. Review and enter them manually. ${reason instanceof Error ? reason.message : ""}`.trim());
         setMessage(`${rows.length} products were parsed and remain available to review and import.`);
       } finally {
         setFillingFields(false);
@@ -138,7 +138,7 @@ export function AdminShopCatalogue() {
   async function fillProductFields() {
     if (fillingFields || busy) return;
     if (!product.name.trim()) {
-      setError("Enter the product name first so Gemini can fill the missing fields.");
+      setError("Enter the product name first so AI can fill the missing fields.");
       return;
     }
     setError("");
@@ -147,7 +147,7 @@ export function AdminShopCatalogue() {
     try {
       const selectedDepartment = data?.departments.find((item) => item.id === product.departmentId);
       const selectedCategory = data?.categories.find((item) => item.id === product.categoryId);
-      const suggestions = await suggestCatalogueFields([{
+      const { suggestions, provider } = await suggestCatalogueFields([{
         name: product.name.trim(),
         brand: product.brand.trim() || null,
         sizeLabel: product.sizeLabel.trim() || null,
@@ -174,7 +174,7 @@ export function AdminShopCatalogue() {
           categoryId,
         };
       });
-      setMessage("Gemini filled missing fields where it could. Review them before saving.");
+      setMessage(`${provider} filled missing fields where it could. Review them before saving.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Gemini could not fill the product fields.");
     } finally {
@@ -322,7 +322,7 @@ export function AdminShopCatalogue() {
           <input placeholder="Product name" value={product.name} onChange={(event) => setProduct({ ...product, name: event.target.value })} />
         </label>
         <button type="button" className="btn btn-secondary self-end" disabled={busy || fillingFields || !product.name.trim()} onClick={() => void fillProductFields()}>
-          {fillingFields ? "Gemini is filling…" : "Fill missing fields with Gemini"}
+          {fillingFields ? "AI is filling…" : "Fill missing fields with AI"}
         </button>
         <input placeholder="Brand" value={product.brand} onChange={(event) => setProduct({ ...product, brand: event.target.value })} />
         <input placeholder="Size" value={product.sizeLabel} onChange={(event) => setProduct({ ...product, sizeLabel: event.target.value })} />
