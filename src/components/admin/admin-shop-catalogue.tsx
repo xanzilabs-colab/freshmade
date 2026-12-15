@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { normalizeCatalogueImport, parseCatalogueJson, type CatalogueImportRow } from "@/lib/shop-catalogue-import";
+import { filterShopCatalogueProducts } from "@/lib/shop-catalogue-filter";
 
 type Department = { id: string; name: string; sort_order: number; is_active: boolean };
 type Category = { id: string; department_id: string; name: string; sort_order: number; is_active: boolean };
@@ -28,6 +29,8 @@ export function AdminShopCatalogue() {
   const [importDepartmentId, setImportDepartmentId] = useState("");
   const [importCategoryId, setImportCategoryId] = useState("");
   const [filter, setFilter] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -116,11 +119,17 @@ export function AdminShopCatalogue() {
       category: category?.department_id === department.id ? category.name : null,
     })));
   }
-  const visibleProducts = (data?.products ?? []).filter((item) => {
-    const query = filter.toLowerCase();
-    return !query || [item.name, item.brand, item.description, item.external_id, item.barcode]
-      .some((value) => value?.toLowerCase().includes(query));
-  });
+  const filterCategories = departmentFilter
+    ? categoriesForDepartment(departmentFilter)
+    : data?.categories ?? [];
+  const visibleProducts = filterShopCatalogueProducts(
+    data?.products ?? [],
+    filter,
+    departmentFilter,
+    categoryFilter,
+    data?.departments ?? [],
+    data?.categories ?? [],
+  );
 
   return <main className="admin-main">
     <div className="admin-page-heading">
@@ -259,7 +268,38 @@ export function AdminShopCatalogue() {
     </section>
 
     <section className="card mt-4 grid gap-3 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-bold">Catalogue products</h2><input className="w-full sm:w-80" placeholder="Search catalogue" value={filter} onChange={(event) => setFilter(event.target.value)} /></div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-bold">Catalogue products</h2>
+        <span className="text-sm text-[var(--text-2)]">Showing {visibleProducts.length} of {data?.products.length ?? 0}</span>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <label className="grid gap-1 text-sm font-semibold">Department
+          <select value={departmentFilter} onChange={(event) => {
+            const nextDepartmentId = event.target.value;
+            setDepartmentFilter(nextDepartmentId);
+            if (categoryFilter && nextDepartmentId && !categoriesForDepartment(nextDepartmentId).some((item) => item.id === categoryFilter)) {
+              setCategoryFilter("");
+            }
+          }}>
+            <option value="">All departments</option>
+            {(data?.departments ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm font-semibold">Category / subcategory
+          <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+            <option value="">All categories</option>
+            {filterCategories.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm font-semibold">Search catalogue
+          <input placeholder="Name, brand, department, category…" value={filter} onChange={(event) => setFilter(event.target.value)} />
+        </label>
+      </div>
+      {(filter || departmentFilter || categoryFilter) && <button type="button" className="btn btn-secondary w-fit" onClick={() => {
+        setFilter("");
+        setDepartmentFilter("");
+        setCategoryFilter("");
+      }}>Clear filters</button>}
       <div className="admin-shopcatalogue-products">{visibleProducts.map((item) => <article key={item.id}>
         <div className="admin-shopcatalogue-product-image">
           {item.image_path
