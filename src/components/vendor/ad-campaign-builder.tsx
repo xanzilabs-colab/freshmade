@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AD_CAMPAIGN_ACCENT_COLORS,
@@ -67,17 +68,18 @@ const durations = [
 ] as const;
 
 const steps = ["Placement", "Design", "Creative", "Destination", "Duration", "Review and pay"];
+const defaultCampaignTemplate = AD_TEMPLATES[0];
 
 function blankDraft(): Draft {
   return {
-    placement: "hero_carousel",
-    templateType: "full_hero",
-    templateId: "",
-    headline: "",
-    subtext: "",
-    ctaLabel: "Order now",
+    placement: defaultCampaignTemplate.placement,
+    templateType: defaultCampaignTemplate.templateType,
+    templateId: defaultCampaignTemplate.id,
+    headline: defaultCampaignTemplate.headline,
+    subtext: defaultCampaignTemplate.subtext,
+    ctaLabel: defaultCampaignTemplate.ctaLabel,
     accentColor: DEFAULT_AD_CAMPAIGN_ACCENT_COLOR,
-    imageUrl: "",
+    imageUrl: defaultCampaignTemplate.imageUrl,
     targetType: "store",
     targetItemId: "",
     categorySlug: "",
@@ -106,6 +108,7 @@ function statusClass(status: string) {
 function AdPreview({ draft }: { draft: Draft }) {
   const placement = draft.placement;
   const template = draft.templateType;
+  const placementLabel = placements.find((item) => item.value === placement)?.label ?? "Sponsored store pin";
   const headline = draft.headline || "Your headline";
   const subtext = draft.subtext || "Your offer details";
 
@@ -118,23 +121,23 @@ function AdPreview({ draft }: { draft: Draft }) {
     </div>;
   } else if (template === "single_hook") {
     ad = <div className="cm-ad-strip" style={{ background: draft.accentColor }}>
-      {draft.imageUrl && <img src={draft.imageUrl} alt="" />}
+      {draft.imageUrl && <Image src={draft.imageUrl} alt="" width={52} height={52} unoptimized />}
       <strong>{headline}</strong><span>{draft.ctaLabel} →</span>
     </div>;
   } else if (template === "two_liner") {
     ad = <div className="cm-ad-split" style={{ background: draft.accentColor }}>
       <span><strong>{headline}</strong><small>{subtext}</small><b>{draft.ctaLabel}</b></span>
-      {draft.imageUrl && <img src={draft.imageUrl} alt="" />}
+      {draft.imageUrl && <Image src={draft.imageUrl} alt="" width={240} height={180} unoptimized />}
     </div>;
   } else {
     ad = <div className="cm-ad-hero" style={{ background: draft.accentColor }}>
-      {draft.imageUrl && <img src={draft.imageUrl} alt="" />}
+      {draft.imageUrl && <Image src={draft.imageUrl} alt="" fill sizes="360px" unoptimized />}
       <span><em>Sponsored</em><strong>{headline}</strong><small>{subtext}</small><b>{draft.ctaLabel}</b></span>
     </div>;
   }
 
   return <div className="ad-wizard-preview" style={{ "--ad-accent": draft.accentColor } as React.CSSProperties}>
-    <div className="ad-wizard-preview-heading"><small>How customers will see it</small><span><i />{draft.accentColor.toUpperCase()}</span></div>
+    <div className="ad-wizard-preview-heading"><small>Customer preview</small><span><i />{placementLabel}</span></div>
     <div className="ad-wizard-phone">
       <div className="ad-wizard-phone-head"><b>Fetcha</b><span>Lebowakgomo</span></div>
       <div className="ad-wizard-search">Search local food</div>
@@ -256,7 +259,18 @@ export function AdCampaignBuilder() {
         : placement === "thin_strip"
           ? "single_hook"
           : "store_card";
-    setDraft((current) => ({ ...current, placement, templateType, templateId: "" }));
+    const template = AD_TEMPLATES.find((item) => item.placement === placement);
+    setDraft((current) => ({
+      ...current,
+      placement,
+      templateType,
+      templateId: template?.id ?? "",
+      headline: template?.headline ?? "",
+      subtext: template?.subtext ?? "",
+      ctaLabel: template?.ctaLabel ?? current.ctaLabel,
+      accentColor: template?.accentColor ?? current.accentColor,
+      imageUrl: template?.imageUrl ?? "",
+    }));
   }
 
   function selectTemplate(templateId: string) {
@@ -378,7 +392,7 @@ export function AdCampaignBuilder() {
     if (step === 1) return <>
       {stepHeading("Choose a starting point", "Pick a template. You can change every word next.")}
       <div className="ad-wizard-template-grid">{templates.map((template) => <button key={template.id} type="button" role="radio" aria-checked={draft.templateId === template.id} onClick={() => selectTemplate(template.id)}>
-        <span className="ad-wizard-template-preview" style={{ background: template.accentColor }}>{template.name}</span>
+        <span className="ad-wizard-template-preview" style={{ backgroundColor: template.accentColor, backgroundImage: `linear-gradient(90deg, rgba(18,20,16,.78), rgba(18,20,16,.18)), url("${template.imageUrl}")` }}>{template.name}</span>
         <b>{template.headline}</b>
       </button>)}</div>
       <button type="button" className="ad-wizard-secondary" onClick={() => {
@@ -391,7 +405,7 @@ export function AdCampaignBuilder() {
       <label className="ad-wizard-field"><span>Headline <small>{draft.headline.length}/{draft.templateType === "full_hero" ? 30 : draft.templateType === "two_liner" ? 28 : 45}</small></span><input className="ad-wizard-input" maxLength={draft.templateType === "full_hero" ? 30 : draft.templateType === "two_liner" ? 28 : 45} value={draft.headline} placeholder="Weekend Kota Feast" onChange={(event) => updateDraft("headline", event.target.value)} /></label>
       {draft.templateType !== "single_hook" && <label className="ad-wizard-field"><span>Subtext <small>{draft.subtext.length}/{draft.templateType === "full_hero" ? 50 : 65}</small></span><input className="ad-wizard-input" maxLength={draft.templateType === "full_hero" ? 50 : 65} value={draft.subtext} placeholder="Feed the whole family for less" onChange={(event) => updateDraft("subtext", event.target.value)} /></label>}
       <label className="ad-wizard-field"><span>Button text</span><select className="ad-wizard-input" value={draft.ctaLabel} onChange={(event) => updateDraft("ctaLabel", event.target.value)}><option>Order now</option><option>View menu</option><option>Get the deal</option></select></label>
-      <fieldset className="ad-wizard-field"><legend>Colour</legend><div className="ad-wizard-colors">{AD_CAMPAIGN_ACCENT_COLORS.map((color) => <button key={color} type="button" aria-label={color} aria-checked={draft.accentColor === color} style={{ background: color }} onClick={() => updateDraft("accentColor", color)} />)}</div></fieldset>
+      <fieldset className="ad-wizard-field"><legend>Colour</legend><div className="ad-wizard-colors">{AD_CAMPAIGN_ACCENT_COLORS.map((color) => <button key={color} type="button" aria-label={color} aria-pressed={draft.accentColor === color} style={{ background: color }} onClick={() => updateDraft("accentColor", color)} />)}</div></fieldset>
       <label className="ad-wizard-upload"><span className="ad-wizard-upload-image" style={{ backgroundImage: draft.imageUrl ? `url("${draft.imageUrl}")` : undefined }} /><span><b>{draft.imageUrl ? "Change photo" : "Add a photo"}</b><small>JPEG, PNG or WebP, up to 5 MB</small></span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadImage(event.target.files?.[0])} /></label>
       {imageError && <p className="ad-wizard-error" role="alert">{imageError}</p>}
     </>;
@@ -467,7 +481,10 @@ export function AdCampaignBuilder() {
     {tab === "campaigns" ? <>
       <div className="ad-campaign-heading"><h2>{campaigns.length} campaigns</h2><button type="button" onClick={startCampaign}>Create campaign</button></div>
       {campaigns.length ? <div className="ad-campaign-list-clean">{campaigns.map((campaign) => <article key={campaign.id}>
-        <div className="ad-campaign-thumb" style={{ background: normalizeAdCampaignAccentColor(campaign.accent_color) }}>{campaign.placement.split("_")[0]}</div>
+        <div className="ad-campaign-thumb" style={{ backgroundColor: normalizeAdCampaignAccentColor(campaign.accent_color) }}>
+          {campaign.image_url && <Image src={campaign.image_url} alt="" width={160} height={100} unoptimized />}
+          <span>{campaign.placement.replaceAll("_", " ")}</span>
+        </div>
         <div className="ad-campaign-copy"><b>{campaign.headline || campaign.placement.replaceAll("_", " ")}</b><span>{campaign.placement.replaceAll("_", " ")} · {campaign.duration_hours} hours</span><small className={statusClass(campaign.status)}>{statusLabel(campaign.status)}</small>{campaign.moderation_note && <small className="ad-campaign-moderation-note">Admin note: {campaign.moderation_note}</small>}</div>
         <div className="ad-campaign-stats"><strong>R{Number(campaign.price).toFixed(2)}</strong><span>{campaign.impressions_count} views · {campaign.clicks_count} clicks</span></div>
       </article>)}</div> : <div className="ad-campaign-empty"><h3>No campaigns yet</h3><p>Create your first campaign to reach more local customers.</p><button type="button" onClick={startCampaign}>Create campaign</button></div>}
