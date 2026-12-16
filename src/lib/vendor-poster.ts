@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export async function renderVendorPoster(slug: string, format: "portrait" | "landscape") {
   const { data: vendor, error } = await supabaseAdmin().from("vendors")
-    .select("business_name,slug,status,is_demo,categories(name,emoji)")
+    .select("business_name,slug,status,is_demo,categories!vendors_category_id_fkey(name,emoji)")
     .eq("slug", slug).maybeSingle();
   if (error) throw error;
   if (!vendor || !["active", "proxy_approved", "pending_review", "draft"].includes(vendor.status)) return null;

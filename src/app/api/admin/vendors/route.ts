@@ -39,7 +39,7 @@ export async function GET() {
     await requireRole("admin");
     const admin = supabaseAdmin();
     const [vendorsResult, metricsResult] = await Promise.all([
-      admin.from("vendors").select("id,business_name,slug,status,status_reason,status_changed_at,proxy_approved_at,whatsapp_e164,created_at,compliance_documents_due_at,fee_plan,is_demo,platform_managed,agreed_to_vendor_terms,agreed_to_food_safety,legal_signature_timestamp,categories(name),vendor_private(location_confirmed_at,bank_name,id_doc_path,selfie_path,bank_proof_path)").order("created_at", { ascending: false }),
+      admin.from("vendors").select("id,business_name,slug,status,status_reason,status_changed_at,proxy_approved_at,whatsapp_e164,created_at,compliance_documents_due_at,fee_plan,is_demo,platform_managed,agreed_to_vendor_terms,agreed_to_food_safety,legal_signature_timestamp,categories!vendors_category_id_fkey(name),vendor_private(location_confirmed_at,bank_name,id_doc_path,selfie_path,bank_proof_path)").order("created_at", { ascending: false }),
       admin.rpc("admin_vendor_metrics"),
     ]);
     if (vendorsResult.error) throw vendorsResult.error;
