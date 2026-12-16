@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { supabaseBrowser } from "@/lib/supabase/browser";
-import { CustomerHeader } from "@/components/customer/customer-header";
 import { clearClientReadCache } from "@/lib/client-read-cache";
 import { CopyIdButton } from "@/components/customer/copy-id-button";
 import { Loader } from "@/components/ui/loader";
@@ -119,7 +118,6 @@ export default function Account() {
     : "Your WhatsApp number is saved with your orders";
 
   return <div className="customer-app cm-account-page">
-    <CustomerHeader />
     <main className="cm-page cm-account-hub">
       <section className="cm-account-who">
         <span className="cm-account-avatar" aria-hidden>{name.charAt(0).toUpperCase()}</span>
