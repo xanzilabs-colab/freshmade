@@ -8,6 +8,7 @@ import { oneRelation } from "@/lib/supabase/relations";
 import { vendorOrderLoad } from "@/lib/vendor-order-load";
 import { haversineM } from "@/lib/geo";
 import { effectiveMinimumOrderCents } from "@/lib/minimum-order";
+import { aggregateNearbyCatalogueStock } from "@/lib/nearby-stock";
 
 export const dynamic = "force-dynamic";
 
@@ -20,8 +21,10 @@ export async function GET(request: Request) {
   if (!hasSupabaseEnv()) return Response.json({ vendors: [] }, { headers: { "Cache-Control": "no-store" } });
   const admin = supabaseAdmin();
   const url = new URL(request.url);
-  const lat = Number(url.searchParams.get("lat"));
-  const lng = Number(url.searchParams.get("lng"));
+  const latValue = url.searchParams.get("lat");
+  const lngValue = url.searchParams.get("lng");
+  const lat = latValue === null || latValue.trim() === "" ? Number.NaN : Number(latValue);
+  const lng = lngValue === null || lngValue.trim() === "" ? Number.NaN : Number(lngValue);
   const hasLocation = Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
   const demoEnabled = demoVendorsEnabled();
   let { data: categories, error: categoryError } = await admin.from("categories")
@@ -34,7 +37,7 @@ export async function GET(request: Request) {
   }
   if (categoryError) return Response.json({ error: "Could not load food categories." }, { status: 500 });
   let query = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,catalogue_product_id,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
     .in("status", ["active", "proxy_approved"])
     .eq("is_store_active", true)
     .is("products.deleted_at", null)
@@ -80,15 +83,37 @@ export async function GET(request: Request) {
     ));
     return { ...vendor, is_open: statuses[index].data === true };
   });
+  const nearbyStockByCatalogue = new Map<string, number>();
   if (hasLocation && visibleRows.length) {
-    const { data: pins, error: pinError } = await admin.from("vendor_pin_v")
-      .select("vendor_id,lat,lng").in("vendor_id", visibleRows.map((vendor) => vendor.id));
+    const [{ data: pins, error: pinError }, { data: radiusSetting, error: radiusError }] = await Promise.all([
+      admin.from("vendor_pin_v")
+        .select("vendor_id,lat,lng").in("vendor_id", visibleRows.map((vendor) => vendor.id)),
+      admin.from("platform_settings").select("value").eq("key", "discovery_radius_m").maybeSingle(),
+    ]);
     if (pinError) return Response.json({ error: "Could not load nearby shops." }, { status: 500 });
+    if (radiusError) return Response.json({ error: "Could not load the nearby shop radius." }, { status: 500 });
     const distanceByVendor = new Map((pins ?? []).map((pin) => [
       pin.vendor_id,
       haversineM({ lat, lng }, { lat: pin.lat, lng: pin.lng }),
     ]));
     visibleRows.sort((a, b) => (distanceByVendor.get(a.id) ?? Number.POSITIVE_INFINITY) - (distanceByVendor.get(b.id) ?? Number.POSITIVE_INFINITY));
+    const configuredRadius = Number(radiusSetting?.value);
+    const radiusMeters = Number.isFinite(configuredRadius) && configuredRadius > 0 ? configuredRadius : 6_000;
+    const stockProducts = visibleRows.flatMap((vendor) => (
+      (vendor.products as {
+        catalogue_product_id: string | null;
+        track_stock: boolean;
+        stock_count: number | null;
+        is_available: boolean;
+        deleted_at: string | null;
+      }[] | null) ?? []
+    ).filter((product) => !product.deleted_at).map((product) => ({
+      ...product,
+      distance_m: distanceByVendor.get(vendor.id) ?? null,
+    })));
+    for (const [catalogueProductId, count] of aggregateNearbyCatalogueStock(stockProducts, radiusMeters)) {
+      nearbyStockByCatalogue.set(catalogueProductId, count);
+    }
   }
   const productIds = visibleRows.flatMap((vendor) => (
     (vendor.products as { id: string; deleted_at: string | null }[] | null) ?? []
@@ -148,12 +173,17 @@ export async function GET(request: Request) {
       promotionLabel: discountByVendor.get(vendor.id) ?? promotion?.name ?? null,
       high_volume: orderLoadByVendor.get(vendor.id)?.highVolume ?? false,
       capacity_reached: orderLoadByVendor.get(vendor.id)?.capacityReached ?? false,
-      products: ((vendor.products as { id: string; name: string; description: string | null; menu_category: string | null; price_cents: number; is_available: boolean; ready_now: boolean; prep_minutes: number | null; deleted_at: string | null; product_images?: { path: string; sort_order: number }[] }[] | null) ?? []).filter((product) => !product.deleted_at).map((product) => ({
+      products: ((vendor.products as { id: string; name: string; description: string | null; menu_category: string | null; price_cents: number; is_available: boolean; track_stock: boolean; stock_count: number | null; catalogue_product_id: string | null; ready_now: boolean; prep_minutes: number | null; deleted_at: string | null; product_images?: { path: string; sort_order: number }[] }[] | null) ?? []).filter((product) => !product.deleted_at).map((product) => ({
         id: product.id,
         name: product.name,
         description: product.description,
         menu_category: product.menu_category ?? "Other",
         price_cents: product.price_cents,
+        track_stock: product.track_stock,
+        stock_count: product.track_stock ? product.stock_count : null,
+        nearby_stock_count: hasLocation && product.catalogue_product_id
+          ? nearbyStockByCatalogue.get(product.catalogue_product_id) ?? 0
+          : null,
         prep_minutes: product.prep_minutes ?? vendor.default_prep_minutes,
         ready_now: product.ready_now,
         is_available: product.is_available,

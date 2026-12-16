@@ -13,6 +13,7 @@ import { useCart } from "./cart-store";
 import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
 import { Loader } from "@/components/ui/loader";
 import { HighVolumeNotice } from "./high-volume-notice";
+import { StockCount } from "./stock-count";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import {
@@ -33,6 +34,9 @@ type Product = {
   prep_minutes: number;
   ready_now: boolean;
   is_available: boolean;
+  track_stock: boolean;
+  stock_count: number | null;
+  nearby_stock_count: number | null;
   image: string | null;
   promotionLabel: string | null;
   order_count: number;
@@ -81,6 +85,9 @@ function MarketplaceServiceIcon({ serviceId }: { serviceId: MarketplaceService["
 
 function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) {
   const cart = useCart();
+  const stockCount = product.track_stock
+    ? product.nearby_stock_count ?? product.stock_count
+    : null;
   return     <button type="button" className="cm-dish-card" onClick={() => cart.openOptions(product.id)} disabled={!vendor.is_open || !product.is_available}>
     <div className="cm-dish-image">
       {product.image
@@ -92,6 +99,7 @@ function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) 
     <strong>{product.name}</strong>
     <span className="cm-dish-meta"><b>{zar(product.price_cents)}</b> · {vendor.business_name}</span>
     <span className="cm-dish-location">{!product.is_available ? "Currently unavailable" : vendor.public_area_label ?? "Lebowakgomo"}</span>
+    {stockCount !== null && <StockCount count={stockCount} nearby={product.nearby_stock_count !== null} />}
     {vendor.high_volume && <HighVolumeNotice />}
   </button>;
 };
@@ -256,6 +264,10 @@ function PopularNearCarousel({
             <button type="button" className="cm-market-popular-info" onClick={() => openProduct(index, product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1}>
               <strong>{product.name}</strong>
               <span>{product.description || vendor.business_name}</span>
+              {product.track_stock && <StockCount
+                count={product.nearby_stock_count ?? product.stock_count ?? 0}
+                nearby={product.nearby_stock_count !== null}
+              />}
             </button>
           </article>
         </div>;
@@ -301,6 +313,10 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
           </span>
           <b>{product.name}</b>
           <strong>{zar(product.price_cents)}</strong>
+          {product.track_stock && <StockCount
+            count={product.nearby_stock_count ?? product.stock_count ?? 0}
+            nearby={product.nearby_stock_count !== null}
+          />}
         </span>)}
       </div>}
     </Link>
@@ -373,6 +389,10 @@ function SearchSheet({
                 <span className="cm-search-product-description">{product.description || vendor.business_name}</span>
                 <small>{vendor.business_name} · {vendor.category?.name ?? "Local favourite"}</small>
                 {product.order_count > 0 && <small className="cm-search-product-popularity">{product.order_count} sold</small>}
+                {product.track_stock && <StockCount
+                  count={product.nearby_stock_count ?? product.stock_count ?? 0}
+                  nearby={product.nearby_stock_count !== null}
+                />}
               </span>
               <span className="cm-search-product-price">{zar(product.price_cents)}</span>
             </Link>

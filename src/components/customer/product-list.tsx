@@ -8,6 +8,7 @@ import { groupByMenuCategory } from "@/lib/menu-categories";
 import { useCart } from "./cart-store";
 import { PromotionTag } from "./promotion-tag";
 import { HighVolumeNotice } from "./high-volume-notice";
+import { StockCount } from "./stock-count";
 
 export type MenuProduct = {
   id: string;
@@ -134,6 +135,7 @@ export function ProductList({ products, isOpen, highVolume }: { products: MenuPr
             <button type="button" className="cm-popular-add" disabled={!isOpen || !product.is_available || (product.track_stock && (product.stock_count ?? 0) <= 0) || (!product.available_for_delivery && !product.available_for_collection)} aria-label={`Choose options for ${product.name}`} onClick={() => cart.openOptions(product.id)}>+</button>
             <button type="button" className="cm-popular-details" onClick={() => cart.openOptions(product.id)}>
               <strong>{product.name}</strong><span>{zar(product.price_cents)}</span>
+              {product.track_stock && product.stock_count !== null && <StockCount count={product.stock_count} />}
             </button>
           </article>)}</div>
         </section>}
@@ -156,11 +158,13 @@ export function ProductList({ products, isOpen, highVolume }: { products: MenuPr
                 {product.promotionLabel && <PromotionTag label={product.promotionLabel} />}
                 {highVolume && <HighVolumeNotice />}
                 <span className="cm-status-tag">{product.ready_now || product.prep_minutes === 0 ? "Ready now" : `${product.prep_minutes} min`}</span>
-                {soldOut
-                  ? <span className="cm-status-tag cm-status-tag--danger">Sold out</span>
+                {product.track_stock && product.stock_count !== null
+                  ? <StockCount count={product.stock_count} />
+                  : soldOut
+                    ? <span className="cm-status-tag cm-status-tag--danger">Sold out</span>
                   : noFulfilment
                     ? <span className="cm-status-tag cm-status-tag--danger">Unavailable</span>
-                  : product.track_stock && product.stock_count !== null && product.stock_count <= 5 && <span className="cm-status-tag cm-status-tag--warning">Only {product.stock_count} left</span>}
+                    : null}
               </span>
             </button>
             <button type="button" className="cm-add-button" disabled={addDisabled} aria-label={`Choose options for ${product.name}`} onClick={() => cart.openOptions(product.id)}>+</button>
