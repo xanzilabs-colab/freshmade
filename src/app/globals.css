@@ -2075,6 +2075,19 @@ textarea.cm-input{min-height:80px}
 .cm-item-sheet-meta{min-width:0;gap:7px;padding:14px 0}
 .cm-item-sheet-chip{min-height:32px;height:32px;padding:0 11px;font-size:12px}
 .cm-item-option-group{width:100%;min-width:0;min-inline-size:0;margin:12px 0 0;padding:16px;border:1px solid var(--fm-line);border-radius:22px;background:#fff}
+.cm-item-recommendations{width:100%;min-width:0;margin:18px 0 0;padding:16px 0 0;border-top:8px solid var(--fm-soft)}
+.cm-item-recommendations-heading h3{margin:0;font-size:17px;font-weight:800;letter-spacing:-.02em}
+.cm-item-recommendations-heading p{margin:3px 0 0;color:var(--fm-mute);font-size:12px}
+.cm-item-recommendations-rail{display:flex;gap:10px;width:calc(100% + 16px);margin-top:12px;padding:0 16px 6px 0;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.cm-item-recommendations-rail::-webkit-scrollbar{display:none}
+.cm-item-recommendation{position:relative;display:grid;min-width:0;flex:0 0 116px;gap:4px;padding:7px;border:1px solid var(--fm-line);border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(20,25,10,.05);scroll-snap-align:start}
+.cm-item-recommendation-image{position:relative;width:100%;aspect-ratio:1;overflow:hidden;border-radius:11px;background:var(--fm-soft)}
+.cm-item-recommendation-image img{object-fit:cover}
+.cm-item-recommendation>strong{display:-webkit-box;overflow:hidden;padding-right:24px;font-size:11px;font-weight:750;line-height:1.25;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.cm-item-recommendation>span{color:var(--fm-mute);font-size:11px;font-weight:700}
+.cm-item-recommendation>button{position:absolute;top:68px;right:11px;display:grid;width:30px;height:30px;place-items:center;border:2px solid #fff;border-radius:50%;background:#64748b;color:#fff;font-size:21px;font-weight:700;line-height:1;box-shadow:0 2px 7px rgba(15,23,42,.22)}
+.cm-item-recommendation.is-selected{border-color:var(--fm-green);background:var(--fm-green-bg)}
+.cm-item-recommendation.is-selected>button{background:var(--fm-green-dark)}
 .cm-item-option-heading{display:flex;width:100%;min-width:0;align-items:center;justify-content:space-between;gap:12px}
 .cm-item-option-heading strong{min-width:0;font-size:17px;font-weight:800;letter-spacing:-.025em;overflow-wrap:anywhere}
 .cm-item-option-heading span{padding:0;border-radius:0;background:transparent;color:var(--fm-mute);font-size:12.5px;font-weight:600}

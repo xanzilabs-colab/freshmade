@@ -45,6 +45,14 @@ type ItemDetails = {
   reviewSummary: { averageRating: number; reviewCount: number };
   recentReviews: { rating: number; body: string; created_at: string }[];
   optionGroups: ProductOptionGroup[];
+  recommendedProducts?: {
+    id: string;
+    name: string;
+    priceCents: number;
+    image: string;
+    availableForDelivery: boolean;
+    availableForCollection: boolean;
+  }[];
   warnings?: string[];
 };
 
@@ -65,6 +73,7 @@ export function CustomerItemOptionsSheet({
 }) {
   const [details, setDetails] = useState<ItemDetails | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedRecommendationIds, setSelectedRecommendationIds] = useState<string[]>([]);
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -82,6 +91,7 @@ export function CustomerItemOptionsSheet({
     let active = true;
     setDetails(null);
     setSelectedIds([]);
+    setSelectedRecommendationIds([]);
     setQuantity(editingLine?.qty ?? 1);
     setGalleryIndex(0);
     setShowReviews(false);
@@ -168,12 +178,17 @@ export function CustomerItemOptionsSheet({
   const canDeliver = Boolean(details?.vendor.acceptsDelivery && details.product.availableForDelivery);
   const canCollect = Boolean(details?.vendor.acceptsCollection && details.product.availableForCollection);
   const fulfilmentUnavailable = !canDeliver && !canCollect;
+  const recommendedProducts = details?.recommendedProducts?.filter((item) =>
+    (canDeliver && item.availableForDelivery) || (canCollect && item.availableForCollection),
+  ) ?? [];
   const cartQty = lines.filter((line) => line.productId === productId).reduce((sum, line) => sum + line.qty, 0);
   const otherCartQty = cartQty - (editingLine?.qty ?? 0);
   const maxQuantity = details
     ? Math.max(0, details.product.trackStock ? (details.product.stockCount ?? 0) - otherCartQty : 50 - otherCartQty)
     : 1;
   const unitPriceCents = details ? details.product.priceCents + (selection?.priceDeltaCents ?? 0) : 0;
+  const selectedRecommendations = recommendedProducts.filter((item) => selectedRecommendationIds.includes(item.id));
+  const recommendationsTotalCents = selectedRecommendations.reduce((sum, item) => sum + item.priceCents, 0);
 
   useEffect(() => {
     if (!details || details.product.id !== productId) return;
@@ -240,6 +255,12 @@ export function CustomerItemOptionsSheet({
     });
   }
 
+  function toggleRecommendation(productId: string) {
+    setSelectedRecommendationIds((current) => current.includes(productId)
+      ? current.filter((id) => id !== productId)
+      : [...current, productId]);
+  }
+
   function addToCart() {
     if (!details || !selection || !details.isOpen || soldOut || fulfilmentUnavailable) return;
     const line: AddCartLine = {
@@ -255,7 +276,23 @@ export function CustomerItemOptionsSheet({
       optionSnapshot: selection.snapshot,
     };
     if (editingLine) replace(editingLine.lineKey, line);
-    else add(line);
+    else {
+      add(line);
+      for (const recommendation of selectedRecommendations) {
+        add({
+          productId: recommendation.id,
+          vendorId: details.vendor.id,
+          vendorSlug: details.vendor.slug,
+          vendorName: details.vendor.businessName,
+          name: recommendation.name,
+          priceCents: recommendation.priceCents,
+          image: recommendation.image,
+          qty: 1,
+          optionIds: [],
+          optionSnapshot: [],
+        });
+      }
+    }
     onClose();
   }
 
@@ -419,6 +456,32 @@ export function CustomerItemOptionsSheet({
                   {group.is_required && selectedInGroup.length === 0 && <p className="cm-item-option-error">Choose one to continue.</p>}
                 </div>;
               })}
+              {!editingLine && recommendedProducts.length > 0 && <section className="cm-item-recommendations" aria-labelledby="cm-item-recommendations-title">
+                <div className="cm-item-recommendations-heading">
+                  <div>
+                    <h3 id="cm-item-recommendations-title">People also added</h3>
+                    <p>Popular sides from this shop</p>
+                  </div>
+                </div>
+                <div className="cm-item-recommendations-rail" aria-label="Recommended sides">
+                  {recommendedProducts.map((recommendation) => {
+                    const selected = selectedRecommendationIds.includes(recommendation.id);
+                    return <article className={`cm-item-recommendation${selected ? " is-selected" : ""}`} key={recommendation.id}>
+                      <div className="cm-item-recommendation-image">
+                        <Image src={recommendation.image} alt={recommendation.name} fill sizes="112px" unoptimized loading="lazy" />
+                      </div>
+                      <strong>{recommendation.name}</strong>
+                      <span>{zar(recommendation.priceCents)}</span>
+                      <button
+                        type="button"
+                        aria-label={`${selected ? "Remove" : "Add"} ${recommendation.name} ${selected ? "from" : "to"} your order`}
+                        aria-pressed={selected}
+                        onClick={() => toggleRecommendation(recommendation.id)}
+                      >{selected ? "✓" : "+"}</button>
+                    </article>;
+                  })}
+                </div>
+              </section>}
             </> : null}
       </div>
       {details && !loading && !error && <div className="cm-item-sheet-footer">
@@ -429,7 +492,7 @@ export function CustomerItemOptionsSheet({
         </div>
         <button className="cm-button" type="button" disabled={!details.isOpen || soldOut || fulfilmentUnavailable || requiredChoiceMissing || !selection || quantity > maxQuantity} onClick={addToCart}>
           <span>{!details.isOpen ? "Shop closed" : soldOut ? "Sold out" : fulfilmentUnavailable ? "Unavailable" : editingLine ? "Save changes" : "Add to order"}</span>
-          <strong>{zar(unitPriceCents * quantity)}</strong>
+          <strong>{zar(unitPriceCents * quantity + recommendationsTotalCents)}</strong>
         </button>
       </div>}
     </section>

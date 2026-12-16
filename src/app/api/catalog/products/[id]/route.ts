@@ -51,12 +51,35 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       ...group,
       product_options: (group.product_options ?? []).slice().sort((a, b) => a.sort_order - b.sort_order),
     }));
+    let recommendedProducts: {
+      id: string;
+      name: string;
+      priceCents: number;
+      image: string;
+      availableForDelivery: boolean;
+      availableForCollection: boolean;
+    }[] = [];
     const warnings: string[] = [];
     try {
-      optionGroups = await createAutomaticMenuOptionLoader(admin)(vendor.id, product.id, optionGroups);
+      const menuOptions = await createAutomaticMenuOptionLoader(admin)(vendor.id, product.id, optionGroups);
+      optionGroups = menuOptions.optionGroups;
+      recommendedProducts = menuOptions.recommendedProducts.flatMap((recommendation) => {
+        const image = catalogImageUrl(
+          recommendation.image_path,
+          (imagePath) => admin.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl,
+        );
+        return image ? [{
+          id: recommendation.id,
+          name: recommendation.name,
+          priceCents: recommendation.price_cents,
+          image,
+          availableForDelivery: recommendation.available_for_delivery,
+          availableForCollection: recommendation.available_for_collection,
+        }] : [];
+      });
     } catch (error) {
       console.error("Could not load optional menu choices for this item.", error);
-      warnings.push("Optional drink and side choices are temporarily unavailable.");
+      warnings.push("Optional drinks and recommendations are temporarily unavailable.");
     }
     const images = (product.product_images ?? []).slice().sort((a, b) => a.sort_order - b.sort_order)
       .flatMap(({ path }) => {
@@ -97,6 +120,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       reviewSummary,
       recentReviews: recentReviews ?? [],
       optionGroups,
+      recommendedProducts,
       warnings,
     }, { headers: { "Cache-Control": "public, max-age=30, stale-while-revalidate=60" } });
   } catch (error) {
