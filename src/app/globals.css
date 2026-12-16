@@ -393,6 +393,7 @@ button[aria-busy="true"]{cursor:progress}
 .cm-promo-vendor-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cm-promo-vendor-copy{position:relative;z-index:2;display:flex;max-width:76%;min-height:156px;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:18px 20px}
 .cm-promo-vendor-template--weekend-feast-hero .cm-promo-vendor-copy{width:100%;max-width:100%;padding-right:20px}
+.cm-promo-vendor-template--weekend-feast-hero .cm-promo-vendor-copy>:is(em,strong,small){width:100%}
 .cm-promo-vendor-copy em{margin-bottom:4px;color:#ffd978;font-size:10px;font-style:normal;font-weight:800;letter-spacing:.08em;text-shadow:0 1px 8px rgba(0,0,0,.4);text-transform:uppercase}
 .cm-promo-vendor-copy strong{font:800 clamp(23px,7vw,34px)/1.02 var(--fm-head);letter-spacing:-.045em;text-shadow:0 1px 14px rgba(0,0,0,.35)}
 .cm-promo-vendor-copy small{margin-top:6px;font-size:12px;line-height:1.35;text-shadow:0 1px 10px rgba(0,0,0,.35)}
@@ -448,14 +449,16 @@ button[aria-busy="true"]{cursor:progress}
 .admin-promo-template-art>img{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover}
 .admin-promo-template-art-copy{position:relative;z-index:3;display:flex;max-width:76%;min-height:116px;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:4px;padding:12px;color:#fff!important}
 .admin-promo-template-art--full_hero .admin-promo-template-art-copy{width:100%;max-width:100%}
+.admin-promo-template-art--full_hero .admin-promo-template-art-copy>:is(em,b,small){width:100%}
 .admin-promo-template-art-copy em{font-size:9px;font-style:normal;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 .admin-promo-template-art-copy>b{display:-webkit-box;overflow:hidden;font-size:16px;line-height:1.05;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-.admin-promo-template-art-copy small{display:-webkit-box;overflow:hidden;font-size:10px;line-height:1.2;-webkit-box-orient:vertical;-webkit-line-clamp:1}
+.admin-promo-template-art-copy small{display:-webkit-box;width:100%;overflow:hidden;font-size:10px;line-height:1.2;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .admin-promo-template-art-copy i{margin-top:3px;padding:5px 9px;border-radius:999px;background:#fff;color:#141414;font-size:9px;font-style:normal;font-weight:800}
 .admin-promo-template-art--two_liner{align-items:center;background:#f77f00}
 .admin-promo-template-art--two_liner::before{right:42%;background-image:radial-gradient(95% 75% at 20% -10%,rgba(255,255,255,.2),transparent 62%),radial-gradient(64% 80% at 74% 50%,color-mix(in srgb,var(--ad-art-color,#F77F00) 42%,transparent),transparent 80%),linear-gradient(90deg,rgba(18,20,16,.58),rgba(18,20,16,.12) 82%),linear-gradient(168deg,color-mix(in srgb,var(--ad-art-color,#F77F00) 78%,#18201d),color-mix(in srgb,var(--ad-art-color,#F77F00) 54%,#121a18))}
 .admin-promo-template-art--two_liner>img{right:0;left:auto;width:42%}
 .admin-promo-template-art--two_liner .admin-promo-template-art-copy{width:58%;max-width:none;min-height:0;justify-content:center;padding-right:5px;padding-left:12px}
+.admin-promo-template-art--two_liner .admin-promo-template-art-copy>:is(em,b,small){width:100%}
 .admin-promo-template-art--single_hook{min-height:74px;align-items:center;gap:9px;padding:9px;background:#1d3557}
 .admin-promo-template-art--single_hook::before,.admin-promo-template-art--single_hook::after{display:none}
 .admin-promo-template-art--single_hook>img{position:relative;inset:auto;width:52px;height:52px;flex:none;border-radius:10px}
