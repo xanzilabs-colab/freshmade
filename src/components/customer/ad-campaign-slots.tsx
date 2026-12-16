@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation";
 import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
-import { adCampaignForegroundColor, MAX_AD_CAMPAIGNS_PER_PLACEMENT, normalizeAdCampaignAccentColor, type AdPlacement } from "@/lib/ad-templates";
+import { MAX_AD_CAMPAIGNS_PER_PLACEMENT, normalizeAdCampaignAccentColor, type AdPlacement } from "@/lib/ad-templates";
 
 type Campaign = {
   id: string;
@@ -46,14 +46,14 @@ function renderCampaign(campaign: Campaign, tabIndex: number) {
     <span className="cm-ad-sponsored-label">Sponsored</span><strong>{vendor?.business_name ?? "Local shop"}</strong><small>View menu · Fast local delivery</small>
   </Link>;
   if (campaign.template_type === "single_hook") return <Link
-    className="cm-ad-strip"
-    style={{ "--ad-accent": accentColor, "--ad-foreground": adCampaignForegroundColor(accentColor) } as React.CSSProperties}
+    className="cm-ad-split cm-ad-thin-strip"
+    style={{ "--ad-accent": accentColor } as React.CSSProperties}
     href={href}
     tabIndex={tabIndex}
     onClick={onClick}
   >
-    {campaign.image_url && <Image src={campaign.image_url} alt="" width={44} height={44} unoptimized />}
-    <strong>{campaign.headline}</strong><span>{campaign.cta_label} →</span>
+    <span><strong>{campaign.headline}</strong><b>{campaign.cta_label}</b></span>
+    <CampaignSplitImage src={campaign.image_url} />
   </Link>;
   if (campaign.template_type === "two_liner") return <Link className="cm-ad-split" style={{ backgroundColor: accentColor, "--ad-accent": accentColor } as React.CSSProperties} href={href} tabIndex={tabIndex} onClick={onClick}>
     <span><strong>{campaign.headline}</strong><small>{campaign.subtext}</small><b>{campaign.cta_label}</b></span>

@@ -487,7 +487,9 @@ export function MarketHome({
     const updateHeaderState = () => {
       setHeaderScrolled(window.scrollY > 10);
       const serviceTiles = serviceTilesRef.current;
-      const headerBottom = document.querySelector(".cm-topbar")?.getBoundingClientRect().bottom ?? 60;
+      const headerBottom = window.scrollY > 10
+        ? 0
+        : document.querySelector(".cm-topbar")?.getBoundingClientRect().bottom ?? 60;
       setHomeStickyVisible(Boolean(serviceTiles && serviceTiles.getBoundingClientRect().bottom <= headerBottom + 4));
     };
     window.addEventListener("scroll", updateHeaderState, { passive: true });
@@ -685,7 +687,7 @@ export function MarketHome({
     return `/browse?${params.toString()}`;
   };
 
-  return <div className={`customer-app cm-home${browseMode ? " cm-browse-page" : ""}`}>
+  return <div className={`customer-app cm-home${browseMode ? " cm-browse-page" : ""}${headerScrolled ? " is-header-hidden" : ""}`}>
     <CustomerHeader locationLabel={area} onOpenSearch={openSearch} scrolled={headerScrolled} />
     <main className={`cm-page ${browseMode ? "cm-browse-content" : "cm-home-page"}`}>
       {browseMode ? <>
