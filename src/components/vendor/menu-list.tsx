@@ -6,9 +6,10 @@ import Image from "next/image";
 import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
 import { groupByMenuCategory } from "@/lib/menu-categories";
+import { parseVendorMenuJson } from "@/lib/vendor-menu-import";
 import { cachedFetch, clearClientReadCache, peekCachedJson } from "@/lib/client-read-cache";
 
-type Product = { id: string; name: string; description: string | null; menu_category: string; price_cents: number; is_available: boolean; track_stock: boolean; stock_count: number | null; ready_now: boolean; prep_minutes: number | null; available_for_delivery: boolean; available_for_collection: boolean; product_images: { url: string }[] };
+type Product = { id: string; name: string; description: string | null; menu_category: string; price_cents: number; is_available: boolean; track_stock: boolean; stock_count: number | null; ready_now: boolean; prep_minutes: number | null; catalogue_product_id: string | null; available_for_delivery: boolean; available_for_collection: boolean; product_images: { url: string }[] };
 export function MenuList() {
   const cachedMenu = peekCachedJson<{ products?: Product[]; canManageManualMenu?: boolean }>("/api/vendor/menu");
   const [products, setProducts] = useState<Product[]>(cachedMenu?.products ?? []);
@@ -17,6 +18,10 @@ export function MenuList() {
   const [error, setError] = useState("");
   const [updatingAll, setUpdatingAll] = useState(false);
   const [updatingProducts, setUpdatingProducts] = useState<Set<string>>(() => new Set());
+  const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState("");
+  const [importMessage, setImportMessage] = useState("");
+  const [importError, setImportError] = useState("");
   const [loading, setLoading] = useState(!cachedMenu);
   const reload = () => cachedFetch("/api/vendor/menu").then(async (response) => {
     const body = await response.json() as { products?: Product[]; canManageManualMenu?: boolean; error?: string };
@@ -25,8 +30,66 @@ export function MenuList() {
     setCanManageManualMenu(body.canManageManualMenu);
   }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load menu.")).finally(() => setLoading(false));
   useEffect(() => { void reload(); }, []);
+  async function importMenuJson(file?: File) {
+    if (!file || importing || updatingAll) return;
+    setImportError("");
+    setImportMessage("");
+    setImportProgress("");
+    try {
+      if (!file.name.toLowerCase().endsWith(".json")) throw new Error("Choose a .json file.");
+      if (file.size > 1_000_000) throw new Error("JSON files must be smaller than 1 MB.");
+      const items = parseVendorMenuJson(await file.text());
+      if (!window.confirm(`Add ${items.length} items to your menu? Existing items will be kept.`)) return;
+
+      setImporting(true);
+      let imported = 0;
+      const failures: string[] = [];
+      for (const [index, item] of items.entries()) {
+        setImportProgress(`Importing item ${index + 1} of ${items.length}: ${item.name}`);
+        let response: Response;
+        try {
+          response = await fetch("/api/vendor/menu", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(item),
+          });
+        } catch {
+          failures.push(`Item ${index + 1} (${item.name}): connection failed; remaining items were not attempted.`);
+          break;
+        }
+        let result: { productId?: string; error?: string };
+        try {
+          result = await response.json() as { productId?: string; error?: string };
+        } catch {
+          failures.push(`Item ${index + 1} (${item.name}): the server returned an unreadable response.`);
+          continue;
+        }
+        if (!response.ok || !result.productId) {
+          failures.push(`Item ${index + 1} (${item.name}): ${result.error ?? "could not be imported."}`);
+          continue;
+        }
+        imported += 1;
+      }
+
+      if (imported > 0) {
+        clearClientReadCache();
+        await reload();
+      }
+      if (failures.length) {
+        const remaining = failures.length > 5 ? `\nAnd ${failures.length - 5} more failure(s).` : "";
+        setImportError(`${imported} of ${items.length} items imported. Successful items were kept; failed items:\n${failures.slice(0, 5).join("\n")}${remaining}`);
+      } else {
+        setImportMessage(`Added ${imported} item${imported === 1 ? "" : "s"} to your menu.`);
+      }
+    } catch (reason) {
+      setImportError(reason instanceof Error ? reason.message : "Could not import this JSON file.");
+    } finally {
+      setImporting(false);
+      setImportProgress("");
+    }
+  }
   async function toggle(product: Product, patch: Partial<Product>) {
-    if (updatingProducts.has(product.id) || updatingAll) return;
+    if (updatingProducts.has(product.id) || updatingAll || importing) return;
     const before = products.find((item) => item.id === product.id);
     if (!before) return;
     setUpdatingProducts((current) => new Set(current).add(product.id));
@@ -49,6 +112,7 @@ export function MenuList() {
     }
   }
   async function sellOutAll() {
+    if (importing) return;
     setError("");
     setUpdatingAll(true);
     try {
@@ -76,8 +140,39 @@ export function MenuList() {
     <div className="vendor-menu-toolbar mb-4 flex flex-wrap items-center justify-between gap-3">
       <input className="field min-w-48 flex-1" aria-label="Search menu" placeholder="Search menu" value={query} onChange={(event) => setQuery(event.target.value)} />
       <Link className="btn btn-primary" href="/vendor/menu/new">{canManageManualMenu === false ? "Add from catalogue" : "+ Add item"}</Link>
+      {canManageManualMenu === true && <label className="btn btn-primary cursor-pointer">
+        {importing ? "Importing…" : "Upload JSON"}
+        <input
+          className="sr-only"
+          type="file"
+          accept=".json,application/json"
+          aria-label="Upload menu JSON"
+          disabled={importing || updatingAll}
+          onChange={(event) => {
+            const input = event.currentTarget;
+            void importMenuJson(input.files?.[0]).finally(() => { input.value = ""; });
+          }}
+        />
+      </label>}
     </div>
     {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
+    {canManageManualMenu === true && <details className="mb-4 rounded-xl border border-[var(--line)] p-3 text-sm">
+      <summary className="cursor-pointer font-bold">JSON format and import behavior</summary>
+      <p className="mt-2 text-[var(--text-2)]">Upload a JSON array or an object with an <code>items</code> array. Price is in Rand. This adds items without replacing your existing menu. Add photos after import.</p>
+      <pre className="mt-2 overflow-auto rounded-lg bg-[var(--surface-2)] p-3 text-xs">{`{
+  "items": [
+    {
+      "name": "Chicken Kotas",
+      "description": "Chicken, chips and sauce",
+      "category": "Kotas",
+      "price": "R77.00"
+    }
+  ]
+}`}</pre>
+    </details>}
+    {importProgress && <p className="mb-3 text-sm text-[var(--text-2)]" role="status">{importProgress}</p>}
+    {importMessage && <p className="mb-3 rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]" role="status">{importMessage}</p>}
+    {importError && <p className="mb-3 whitespace-pre-line rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{importError}</p>}
     {loading ? <Loader size={72} label="Loading menu…" className="fm-loader--block" /> : products.length ? <>
       {visible.length ? <div className="vendor-menu-categories space-y-6">{groups.map((group) => <section className="vendor-menu-category" key={group.category}>
         <h2 className="mb-3 text-lg font-extrabold">{group.category}</h2>
@@ -98,17 +193,19 @@ export function MenuList() {
               <span className="vendor-menu-control-copy"><strong>Ordering</strong><small>{updatingProducts.has(product.id) ? "Updating…" : product.is_available ? "Customers can order this item" : "Hidden from the menu"}</small></span>
               <input type="checkbox" aria-busy={updatingProducts.has(product.id)} aria-label={`Allow customers to order ${product.name}`} disabled={updatingAll || updatingProducts.has(product.id)} checked={product.is_available} onChange={(event) => void toggle(product, { is_available: event.target.checked })} />
             </label>
-            <label className="vendor-menu-control">
-              <span className="vendor-menu-control-copy"><strong>Ready now</strong><small>{updatingProducts.has(product.id) ? "Updating…" : product.ready_now ? "Available immediately" : "Preparation time applies"}</small></span>
-              <input type="checkbox" aria-busy={updatingProducts.has(product.id)} aria-label={`Mark ${product.name} ready now`} disabled={updatingAll || updatingProducts.has(product.id)} checked={product.ready_now} onChange={(event) => void toggle(product, { ready_now: event.target.checked })} />
-            </label>
+            {canManageManualMenu === false || product.catalogue_product_id
+              ? <div className="vendor-menu-control"><span className="vendor-menu-control-copy"><strong>Ready now</strong><small>Catalogue items are ready immediately</small></span></div>
+              : <label className="vendor-menu-control">
+                <span className="vendor-menu-control-copy"><strong>Ready now</strong><small>{updatingProducts.has(product.id) ? "Updating…" : product.ready_now ? "Available immediately" : "Preparation time applies"}</small></span>
+                <input type="checkbox" aria-busy={updatingProducts.has(product.id)} aria-label={`Mark ${product.name} ready now`} disabled={updatingAll || updatingProducts.has(product.id)} checked={product.ready_now} onChange={(event) => void toggle(product, { ready_now: event.target.checked })} />
+              </label>}
           </div>
         </article>;
         })}</div>
       </section>)}</div> : <p className="card p-5 text-[var(--text-2)]">No menu items match “{query}”.</p>}
       <div className="vendor-menu-bulk-action">
         <p>Temporarily stop ordering for every menu item.</p>
-        <button className="vendor-menu-sellout" type="button" aria-busy={updatingAll} disabled={updatingAll || updatingProducts.size > 0} onClick={() => void sellOutAll()}>
+        <button className="vendor-menu-sellout" type="button" aria-busy={updatingAll} disabled={updatingAll || importing || updatingProducts.size > 0} onClick={() => void sellOutAll()}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3m3 0-.8 13H7.8L7 7m3 4v5m4-5v5" /></svg>
           {updatingAll ? "Updating menu…" : "Mark all items sold out"}
         </button>

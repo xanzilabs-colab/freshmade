@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
+import { isDailyStockConfirmationCurrent } from "@/lib/daily-stock";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const Input = z.discriminatedUnion("action", [
@@ -16,17 +17,6 @@ const Input = z.discriminatedUnion("action", [
     maxLivestockPerOrder: z.number().int().min(1).max(10000).nullable(),
   }),
 ]);
-
-function isTodayInSouthAfrica(value: string | null) {
-  if (!value) return false;
-  const date = (timestamp: string) => new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Johannesburg",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(timestamp));
-  return date(value) === date(new Date().toISOString());
-}
 
 async function livestockStatus(vendor: { id: string; category_id: string | null }) {
   const admin = supabaseAdmin();
@@ -46,7 +36,7 @@ async function livestockStatus(vendor: { id: string; category_id: string | null 
     isLivestock: true as const,
     maxLivestockPerOrder: details.max_livestock_per_order as number | null,
     lastStockUpdateTimestamp: details.last_stock_update_timestamp as string | null,
-    stockUpdatedToday: isTodayInSouthAfrica(details.last_stock_update_timestamp),
+    stockConfirmedForCurrentCycle: isDailyStockConfirmationCurrent(details.last_stock_update_timestamp),
     products: products ?? [],
   };
 }

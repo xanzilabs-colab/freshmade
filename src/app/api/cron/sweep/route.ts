@@ -11,6 +11,10 @@ export async function POST(request: Request) {
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) return new Response("forbidden", { status: 403 });
   const admin = supabaseAdmin();
   const summary: Record<string, number> = {};
+  const { data: closedDailyStockShops, error: dailyStockError } = await admin.rpc("close_stale_daily_stock_vendors");
+  if (dailyStockError) throw dailyStockError;
+  summary.dailyStockShopsClosed = Number(closedDailyStockShops ?? 0);
+
   const { data: expired, error: expireError } = await admin.rpc("expire_unpaid_orders");
   if (expireError) throw expireError;
   summary.expiredUnpaid = Number(expired ?? 0);

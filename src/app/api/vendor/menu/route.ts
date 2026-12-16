@@ -41,7 +41,7 @@ export async function GET() {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
     const [menuResult, categorySlugs] = await Promise.all([
-      admin.from("products").select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,available_for_delivery,available_for_collection,product_images(path,sort_order)").eq("vendor_id", vendor.id).is("deleted_at", null).order("sort_order"),
+      admin.from("products").select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,catalogue_product_id,available_for_delivery,available_for_collection,product_images(path,sort_order)").eq("vendor_id", vendor.id).is("deleted_at", null).order("sort_order"),
       vendorCategorySlugs(admin, vendor.id, vendor.category_id),
     ]);
     const { data, error } = menuResult;
@@ -105,9 +105,17 @@ export async function PATCH(request: Request) {
       && (input.track_stock !== undefined || input.stock_count !== undefined)) {
       throw new HttpError(409, "Update catalogue stock in the daily stock tracker.");
     }
+    if (!canManageManualMenu(categorySlugs)
+      && (input.ready_now === false || (input.prep_minutes !== undefined && input.prep_minutes !== null))) {
+      throw new HttpError(409, "Catalogue products are always ready now and do not have preparation time.");
+    }
     const patch: Record<string, unknown> = {};
     for (const key of ["menu_category", "is_available", "track_stock", "stock_count", "ready_now", "prep_minutes", "available_for_delivery", "available_for_collection"] as const) {
       if (input[key] !== undefined) patch[key] = input[key];
+    }
+    if (!canManageManualMenu(categorySlugs)) {
+      patch.ready_now = true;
+      patch.prep_minutes = null;
     }
     if (!Object.keys(patch).length) throw new HttpError(400, "No changes supplied.");
     const { data, error } = await admin.from("products").update(patch).eq("id", input.productId).eq("vendor_id", vendor.id).select("id,is_available,track_stock,stock_count,ready_now,prep_minutes,available_for_delivery,available_for_collection").single();

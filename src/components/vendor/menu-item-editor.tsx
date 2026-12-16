@@ -273,6 +273,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   if (loading) return <div className="card p-5"><Loader size={48} label="Loading menu item…" className="fm-loader--block" /></div>;
 
   const categoryOptions = menuCategoryOptions(menuCategories);
+  const cataloguePreparationFixed = !manualMenuAllowed || Boolean(product?.catalogue_product_id);
 
   return <main className="vendor-page mx-auto min-h-screen max-w-xl px-4 py-6 pb-32">
     <Link href="/vendor/menu" className="font-bold text-[var(--primary-700)]">{"<"} Menu</Link>
@@ -371,24 +372,28 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       <section className="vendor-item-settings card">
         <div className="vendor-item-settings-heading">
           <h2>Ordering &amp; preparation</h2>
-          <p>Control whether customers can order this item and how quickly it is prepared.</p>
+          <p>{cataloguePreparationFixed ? "Catalogue products are ready to dispatch and do not require preparation." : "Control whether customers can order this item and how quickly it is prepared."}</p>
         </div>
         <div className="vendor-item-setting-list">
           <label className="vendor-item-setting">
             <span className="vendor-item-setting-copy"><strong>Available to order</strong><small>{available ? "Visible on your customer menu and open for orders." : "Hidden from the customer menu."}</small></span>
             <span className="vendor-item-setting-control"><span className={`vendor-item-setting-status ${available ? "is-on" : ""}`}>{available ? "On menu" : "Hidden"}</span><input type="checkbox" aria-label="Available to order" checked={available} onChange={(event) => setAvailable(event.target.checked)} /></span>
           </label>
-          <label className="vendor-item-setting">
-            <span className="vendor-item-setting-copy"><strong>Ready now</strong><small>{readyNow ? "Skip the usual preparation wait for this item." : "Use the shop's normal preparation time."}</small></span>
-            <span className="vendor-item-setting-control"><span className={`vendor-item-setting-status ${readyNow ? "is-on" : ""}`}>{readyNow ? "Ready now" : "Prep time"}</span><input type="checkbox" aria-label="Ready now" checked={readyNow} onChange={(event) => setReadyNow(event.target.checked)} /></span>
-          </label>
+          {cataloguePreparationFixed
+            ? <div className="vendor-item-setting"><span className="vendor-item-setting-copy"><strong>Ready now</strong><small>Catalogue products are available immediately.</small></span><span className="vendor-item-setting-control"><span className="vendor-item-setting-status is-on">Ready now</span></span></div>
+            : <label className="vendor-item-setting">
+              <span className="vendor-item-setting-copy"><strong>Ready now</strong><small>{readyNow ? "Skip the usual preparation wait for this item." : "Use the shop's normal preparation time."}</small></span>
+              <span className="vendor-item-setting-control"><span className={`vendor-item-setting-status ${readyNow ? "is-on" : ""}`}>{readyNow ? "Ready now" : "Prep time"}</span><input type="checkbox" aria-label="Ready now" checked={readyNow} onChange={(event) => setReadyNow(event.target.checked)} /></span>
+            </label>}
         </div>
-        <label className="block text-sm font-semibold">Item preparation time
-          <select className="field mt-1" value={prepMinutes ?? ""} onChange={(event) => setPrepMinutes(event.target.value ? Number(event.target.value) : null)}>
-            <option value="">Use shop default ({defaultPrepMinutes === 0 ? "Ready now" : `${defaultPrepMinutes} min`})</option>
-            {[5, 10, 15, 20, 25, 30, 45, 60, 90, 120, 180, 240].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
-          </select>
-        </label>
+        {cataloguePreparationFixed
+          ? <p className="text-sm text-[var(--text-2)]">No preparation time applies to catalogue items.</p>
+          : <label className="block text-sm font-semibold">Item preparation time
+            <select className="field mt-1" value={prepMinutes ?? ""} onChange={(event) => setPrepMinutes(event.target.value ? Number(event.target.value) : null)}>
+              <option value="">Use shop default ({defaultPrepMinutes === 0 ? "Ready now" : `${defaultPrepMinutes} min`})</option>
+              {[5, 10, 15, 20, 25, 30, 45, 60, 90, 120, 180, 240].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
+            </select>
+          </label>}
         <fieldset className="vendor-fulfilment-control">
           <legend>Available order methods</legend>
           <p>These item settings are limited by the delivery and collection options enabled for your shop.</p>

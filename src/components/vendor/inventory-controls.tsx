@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { DAILY_STOCK_RESET_TIME, isDailyStockConfirmationCurrent } from "@/lib/daily-stock";
 
 type InventoryProduct = {
   id: string;
@@ -11,7 +12,7 @@ type InventoryProduct = {
 type InventoryResponse = {
   requiresDailyStock: boolean;
   isLivestock?: boolean;
-  stockUpdatedToday?: boolean;
+  stockConfirmedForCurrentCycle?: boolean;
   lastStockUpdateTimestamp?: string | null;
   products?: InventoryProduct[];
   error?: string;
@@ -29,11 +30,7 @@ function updatedLabel(value: string) {
   }).format(new Date(value));
 }
 
-export function VendorInventoryControls({
-  onDailyStatus,
-}: {
-  onDailyStatus: (status: { requiresDailyStock: boolean; stockUpdatedToday: boolean }) => void;
-}) {
+export function VendorInventoryControls() {
   const [data, setData] = useState<InventoryResponse | null>(null);
   const [stockCounts, setStockCounts] = useState<Record<string, string>>({});
   const [capEnabled, setCapEnabled] = useState(false);
@@ -41,16 +38,17 @@ export function VendorInventoryControls({
   const [busy, setBusy] = useState<"stock" | "item" | "cap" | "">("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [clock, setClock] = useState(() => Date.now());
+  const stockConfirmedForCurrentCycle = Boolean(
+    data?.requiresDailyStock
+      && isDailyStockConfirmationCurrent(data.lastStockUpdateTimestamp ?? null, new Date(clock)),
+  );
 
   const load = useCallback(async () => {
     const response = await fetch("/api/vendor/inventory", { cache: "no-store" });
     const result = await response.json() as InventoryResponse;
     if (!response.ok) throw new Error(result.error ?? "Could not load stock settings.");
     setData(result);
-    onDailyStatus({
-      requiresDailyStock: result.requiresDailyStock,
-      stockUpdatedToday: result.stockUpdatedToday ?? false,
-    });
     if (result.requiresDailyStock) {
       setStockCounts(Object.fromEntries((result.products ?? []).map((product) => [
         product.id,
@@ -68,11 +66,16 @@ export function VendorInventoryControls({
       setCapEnabled(false);
       setCap("");
     }
-  }, [onDailyStatus]);
+  }, []);
 
   useEffect(() => {
     void load().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load stock settings."));
   }, [load]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   async function submit(action: "update_stock" | "update_item_stock" | "set_order_cap", product?: InventoryProduct) {
     setBusy(action === "set_order_cap" ? "cap" : action === "update_item_stock" ? "item" : "stock");
@@ -124,10 +127,6 @@ export function VendorInventoryControls({
       if (!response.ok) throw new Error(result.error ?? "Could not save stock settings.");
       if (action !== "set_order_cap") {
         setData(result);
-        onDailyStatus({
-          requiresDailyStock: result.requiresDailyStock,
-          stockUpdatedToday: result.stockUpdatedToday ?? false,
-        });
         if (action === "update_stock") {
           setStockCounts(Object.fromEntries((result.products ?? []).map((product) => [
             product.id,
@@ -142,7 +141,7 @@ export function VendorInventoryControls({
         setCap(max === null ? "" : String(max));
       }
       setMessage(action === "update_stock"
-        ? "Today's stock counts are confirmed. Orders automatically reduce these counts."
+        ? "Stock counts are confirmed for this daily cycle. You can reopen your shop from Home if it is closed."
         : action === "update_item_stock"
           ? `${product?.name ?? "Item"} stock updated. Your daily stock confirmation is unchanged.`
         : "Maximum order setting saved.");
@@ -153,26 +152,28 @@ export function VendorInventoryControls({
     }
   }
 
-  if (data && !data.requiresDailyStock) return null;
+  if (data && !data.requiresDailyStock) {
+    return <section className="card mt-4 p-5"><p className="text-sm text-[var(--text-2)]">Daily stock confirmation is not required for this shop.</p></section>;
+  }
 
-  return <section id="vendor-inventory-controls" className="card space-y-5 p-5" aria-labelledby="vendor-inventory-heading">
+  return <section id="vendor-inventory-controls" className="card mt-4 space-y-5 p-5" aria-labelledby="vendor-inventory-heading">
     {!data && <p className="text-sm text-[var(--text-2)]">{error || "Checking stock settings…"}</p>}
     {data?.requiresDailyStock && <>
     <div>
       <h2 id="vendor-inventory-heading" className="font-bold">{data.isLivestock ? "Live chicken stock tracker" : "Daily stock tracker"}</h2>
-      <p className="mt-1 text-sm text-[var(--text-2)]">Update every menu item each day before opening. Orders automatically reduce stock. You can also update counts any time you restock or sell in-store.</p>
-      {data.stockUpdatedToday
-        ? <p className="mt-2 text-sm font-semibold text-[var(--success)]">Stock confirmed today{data.lastStockUpdateTimestamp ? ` at ${updatedLabel(data.lastStockUpdateTimestamp)}` : ""}.</p>
-        : <p className="mt-2 text-sm font-semibold text-[var(--danger)]">Shop opening is locked until today’s counts are saved.</p>}
+      <p className="mt-1 text-sm text-[var(--text-2)]">Confirm every menu item from {DAILY_STOCK_RESET_TIME} SAST each day. Orders automatically reduce stock. You can also update counts any time you restock or sell in-store.</p>
+      {stockConfirmedForCurrentCycle
+        ? <p className="mt-2 text-sm font-semibold text-[var(--success)]">Stock confirmed for this cycle{data.lastStockUpdateTimestamp ? ` at ${updatedLabel(data.lastStockUpdateTimestamp)}` : ""}.</p>
+        : <p className="mt-2 text-sm font-semibold text-[var(--danger)]">Your shop stays closed until you save this cycle’s stock counts.</p>}
     </div>
     {(data.products ?? []).length ? <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void submit("update_stock"); }}>
       <div className="sticky top-2 z-10 rounded-xl bg-white/95 p-1 shadow-sm backdrop-blur">
         <button className="btn btn-primary w-full" type="submit" disabled={busy !== ""} aria-busy={busy === "stock"}>
           {busy === "stock"
             ? "Saving stock…"
-            : data.stockUpdatedToday
+            : stockConfirmedForCurrentCycle
               ? "Save all stock counts"
-              : `Confirm all ${data.products?.length ?? 0} stock counts for today`}
+              : `Confirm all ${data.products?.length ?? 0} stock counts for this cycle`}
         </button>
       </div>
       {(data.products ?? []).map((product) => <div key={product.id} className="flex items-center justify-between gap-3 text-sm font-semibold">
@@ -193,7 +194,7 @@ export function VendorInventoryControls({
             <span className="text-[var(--text-2)]">{data.isLivestock ? "birds" : "units"}</span>
           </span>
         </label>
-        {data.stockUpdatedToday && <button className="btn btn-light" type="button" disabled={busy !== ""} onClick={() => void submit("update_item_stock", product)} aria-busy={busy === "item"}>
+        {stockConfirmedForCurrentCycle && <button className="btn btn-light" type="button" disabled={busy !== ""} onClick={() => void submit("update_item_stock", product)} aria-busy={busy === "item"}>
           Save
         </button>}
       </div>)}

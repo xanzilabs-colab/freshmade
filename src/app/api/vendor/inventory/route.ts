@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
+import { isDailyStockConfirmationCurrent } from "@/lib/daily-stock";
 import { canManageManualMenu } from "@/lib/vendor-menu-policy";
 import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -20,17 +21,6 @@ const Input = z.discriminatedUnion("action", [
   }),
 ]);
 
-function isTodayInSouthAfrica(value: string | null) {
-  if (!value) return false;
-  const date = (timestamp: string) => new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Johannesburg",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(timestamp));
-  return date(value) === date(new Date().toISOString());
-}
-
 async function inventoryStatus(vendor: { id: string; category_id: string | null }) {
   const admin = supabaseAdmin();
   const categorySlugs = await vendorCategorySlugs(admin, vendor.id, vendor.category_id);
@@ -49,7 +39,7 @@ async function inventoryStatus(vendor: { id: string; category_id: string | null 
     requiresDailyStock,
     isLivestock: Boolean(isLivestock),
     lastStockUpdateTimestamp: details.last_stock_update_timestamp as string | null,
-    stockUpdatedToday: isTodayInSouthAfrica(details.last_stock_update_timestamp),
+    stockConfirmedForCurrentCycle: isDailyStockConfirmationCurrent(details.last_stock_update_timestamp),
     products: products ?? [],
   };
 }

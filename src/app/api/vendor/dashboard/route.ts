@@ -9,6 +9,7 @@ import { vendorLegalDocumentHashes } from "@/lib/vendor-legal-acceptance";
 import { validateVendorPrivateDocument } from "@/lib/vendor-private-documents";
 import { canManageManualMenu } from "@/lib/vendor-menu-policy";
 import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
+import { isDailyStockConfirmationCurrent } from "@/lib/daily-stock";
 
 const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("checkin"), open: z.boolean() }),
@@ -55,6 +56,12 @@ export async function GET() {
     const bank = Boolean(pin?.bank_name && pin.account_type && pin.account_holder && pin.account_number_enc && pin.branch_code);
     return Response.json({
       vendor,
+      dailyStockStatus: {
+        requiresDailyStock: !manualMenuAllowed,
+        stockConfirmedForCurrentCycle: !manualMenuAllowed
+          ? isDailyStockConfirmationCurrent(vendor.last_stock_update_timestamp)
+          : false,
+      },
       completeness: {
         items: manualMenuAllowed ? (items ?? 0) > 0 : (catalogueItems ?? 0) > 0,
         canManageManualMenu: manualMenuAllowed,

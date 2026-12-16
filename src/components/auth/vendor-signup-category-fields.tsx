@@ -40,10 +40,8 @@ export function VendorSignupCategoryFields({
       </select>
     </label>
     {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
-    {manualMenuAllowed !== null && <p role="status" className="text-sm text-[var(--text-2)]">
-      {manualMenuAllowed
-        ? "You can create menu items manually."
-        : "You will add products from the shop catalogue."}
+    {manualMenuAllowed === false && <p role="status" className="text-sm text-[var(--text-2)]">
+      You will add products from the shop catalogue.
     </p>}
   </>;
 }
