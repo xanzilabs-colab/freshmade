@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { zar } from "@/lib/money";
 import { groupByMenuCategory } from "@/lib/menu-categories";
@@ -28,8 +29,9 @@ export type MenuProduct = {
   order_count: number;
 };
 
-export function ProductList({ products, isOpen, highVolume }: { products: MenuProduct[]; isOpen: boolean; highVolume: boolean }) {
+export function ProductList({ products, isOpen, highVolume, vendorSlug }: { products: MenuProduct[]; isOpen: boolean; highVolume: boolean; vendorSlug: string }) {
   const cart = useCart();
+  const router = useRouter();
   const groups = groupByMenuCategory(products);
   const popularProducts = products.filter((product) => product.order_count > 0).sort((a, b) => b.order_count - a.order_count).slice(0, 8);
   const hasPopular = popularProducts.length > 0;
@@ -128,12 +130,12 @@ export function ProductList({ products, isOpen, highVolume }: { products: MenuPr
         {hasPopular && <section id="menu-section-0" className="cm-menu-section cm-popular-section">
           <div className="cm-section-heading"><h2>Popular</h2><span>Most ordered</span></div>
           <div className="cm-popular-row">{popularProducts.map((product) => <article className="cm-popular-card" key={product.id}>
-            <button type="button" className={`cm-popular-image ${product.image ? "" : "is-empty"}`} onClick={() => cart.openOptions(product.id)} aria-label={`View ${product.name}`}>
+            <button type="button" className={`cm-popular-image ${product.image ? "" : "is-empty"}`} onClick={() => router.push(`/v/${vendorSlug}/i/${product.id}`)} aria-label={`View ${product.name}`}>
               {product.image && <Image src={product.image} alt="" fill sizes="156px" unoptimized loading="lazy" decoding="async" />}
               <span>Popular</span>
             </button>
-            <button type="button" className="cm-popular-add" disabled={!isOpen || !product.is_available || (product.track_stock && (product.stock_count ?? 0) <= 0) || (!product.available_for_delivery && !product.available_for_collection)} aria-label={`Choose options for ${product.name}`} onClick={() => cart.openOptions(product.id)}>+</button>
-            <button type="button" className="cm-popular-details" onClick={() => cart.openOptions(product.id)}>
+            <button type="button" className="cm-popular-add" disabled={!isOpen || !product.is_available || (product.track_stock && (product.stock_count ?? 0) <= 0) || (!product.available_for_delivery && !product.available_for_collection)} aria-label={`Choose options for ${product.name}`} onClick={() => router.push(`/v/${vendorSlug}/i/${product.id}`)}>+</button>
+            <button type="button" className="cm-popular-details" onClick={() => router.push(`/v/${vendorSlug}/i/${product.id}`)}>
               <strong>{product.name}</strong><span>{zar(product.price_cents)}</span>
               {product.track_stock && product.stock_count !== null && <StockCount count={product.stock_count} />}
             </button>
@@ -148,10 +150,10 @@ export function ProductList({ products, isOpen, highVolume }: { products: MenuPr
           const noFulfilment = !product.available_for_delivery && !product.available_for_collection;
           const addDisabled = !isOpen || soldOut || noFulfilment;
           return <article className="cm-product-row" key={product.id}>
-            <button type="button" className={`cm-product-image ${product.image ? "" : "is-empty"}`} onClick={() => cart.openOptions(product.id)} aria-label={`View ${product.name}`}>
+            <button type="button" className={`cm-product-image ${product.image ? "" : "is-empty"}`} onClick={() => router.push(`/v/${vendorSlug}/i/${product.id}`)} aria-label={`View ${product.name}`}>
               {product.image && <Image src={product.image} alt="" fill sizes="118px" unoptimized loading="lazy" decoding="async" />}
             </button>
-            <button type="button" className="cm-product-copy" onClick={() => cart.openOptions(product.id)}>
+            <button type="button" className="cm-product-copy" onClick={() => router.push(`/v/${vendorSlug}/i/${product.id}`)}>
               <span className="cm-product-heading"><span className="cm-product-name">{product.name}</span><span className="cm-product-price">{zar(product.price_cents)}</span></span>
               {product.description && <span className="cm-product-description">{product.description}</span>}
               <span className="cm-product-tags">
@@ -167,7 +169,7 @@ export function ProductList({ products, isOpen, highVolume }: { products: MenuPr
                     : null}
               </span>
             </button>
-            <button type="button" className="cm-add-button" disabled={addDisabled} aria-label={`Choose options for ${product.name}`} onClick={() => cart.openOptions(product.id)}>+</button>
+            <button type="button" className="cm-add-button" disabled={addDisabled} aria-label={`Choose options for ${product.name}`} onClick={() => router.push(`/v/${vendorSlug}/i/${product.id}`)}>+</button>
           </article>;
         })}</div>
       </section>;

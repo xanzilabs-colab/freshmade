@@ -7,6 +7,7 @@ import { CategoryIcon } from "@/components/category-icon";
 import { Loader } from "@/components/ui/loader";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { zar } from "@/lib/money";
 
 type FavoriteVendor = {
   id: string;
@@ -23,6 +24,16 @@ type FavoriteVendor = {
 
 type FavoriteLoadResult = { vendorIds?: string[]; error?: string };
 type MarketResult = { vendors?: FavoriteVendor[]; error?: string };
+type FavoriteProduct = {
+  id: string;
+  name: string;
+  menuCategory: string;
+  priceCents: number;
+  image: string | null;
+  vendorSlug: string;
+  vendorName: string;
+};
+type FavoriteProductsResult = { products?: FavoriteProduct[]; error?: string };
 
 function HeartIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 5.2-8.8 11-8.8 11S3.2 13.9 3.2 8.7A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z" /></svg>;
@@ -30,6 +41,7 @@ function HeartIcon() {
 
 export function CustomerFavourites() {
   const [vendors, setVendors] = useState<FavoriteVendor[] | null>(null);
+  const [products, setProducts] = useState<FavoriteProduct[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -44,9 +56,17 @@ export function CustomerFavourites() {
       setError("");
       try {
         await ensureCustomerSession();
-        const favouritesResponse = await fetch("/api/customer/favorites", { cache: "no-store" });
-        const favourites = await favouritesResponse.json() as FavoriteLoadResult;
+        const [favouritesResponse, productsResponse] = await Promise.all([
+          fetch("/api/customer/favorites", { cache: "no-store" }),
+          fetch("/api/customer/product-favorites", { cache: "no-store" }),
+        ]);
+        const [favourites, favoriteProducts] = await Promise.all([
+          favouritesResponse.json() as Promise<FavoriteLoadResult>,
+          productsResponse.json() as Promise<FavoriteProductsResult>,
+        ]);
         if (!favouritesResponse.ok) throw new Error(favourites.error ?? "Could not load your favourites.");
+        if (!productsResponse.ok) throw new Error(favoriteProducts.error ?? "Could not load saved items.");
+        if (active) setProducts(favoriteProducts.products ?? []);
         const vendorIds = favourites.vendorIds ?? [];
         if (!vendorIds.length) {
           if (active) setVendors([]);
@@ -86,7 +106,25 @@ export function CustomerFavourites() {
     }
   }
 
-  const count = vendors?.length ?? 0;
+  async function removeFavoriteProduct(productId: string) {
+    if (removingId) return;
+    setRemovingId(productId);
+    setActionError("");
+    setMessage("");
+    try {
+      const response = await fetch(`/api/customer/product-favorites/${productId}`, { method: "DELETE" });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not remove this item.");
+      setProducts((current) => (current ?? []).filter((product) => product.id !== productId));
+      setMessage("Item removed from your favourites.");
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : "Could not remove this item.");
+    } finally {
+      setRemovingId(null);
+    }
+  }
+
+  const count = (vendors?.length ?? 0) + (products?.length ?? 0);
 
   return <div className="customer-app cm-account-page">
     <CustomerHeader />
@@ -108,11 +146,28 @@ export function CustomerFavourites() {
 
       {loading && !vendors && <Loader size={88} label="Loading favourites…" className="fm-loader--block" />}
 
-      {!loading && !error && vendors?.length === 0 && <section className="cm-empty-state">
+      {!loading && !error && vendors?.length === 0 && products?.length === 0 && <section className="cm-empty-state">
         <span className="cm-favourites-empty-icon"><HeartIcon /></span>
         <h2>Your next favourite is out there</h2>
-        <p>Tap the heart on a shop to save it here for later.</p>
+        <p>Tap the heart on a shop or item to save it here for later.</p>
         <Link className="cm-button" href="/order">Explore local shops</Link>
+      </section>}
+
+      {!error && Boolean(products?.length) && <section className="cm-favourite-products" aria-labelledby="cm-favourite-products-title">
+        <h2 id="cm-favourite-products-title">Saved items</h2>
+        <div className="cm-favourite-products-grid">
+          {products?.map((product) => <article className="cm-favourite-product" key={product.id}>
+            <Link href={`/v/${product.vendorSlug}/i/${product.id}`} className="cm-favourite-product-link">
+              <div className="cm-favourite-product-image">
+                {product.image && <Image src={product.image} alt="" fill sizes="160px" unoptimized />}
+              </div>
+              <strong>{product.name}</strong>
+              <span>{product.menuCategory} · {product.vendorName}</span>
+              <b>{zar(product.priceCents)}</b>
+            </Link>
+            <button type="button" className="cm-favourite-product-remove" aria-label={`Remove ${product.name} from favourites`} disabled={removingId === product.id} onClick={() => void removeFavoriteProduct(product.id)}>×</button>
+          </article>)}
+        </div>
       </section>}
 
       {!error && Boolean(vendors?.length) && <div className="cm-favourites-grid">

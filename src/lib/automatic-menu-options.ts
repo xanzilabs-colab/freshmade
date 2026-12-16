@@ -13,6 +13,7 @@ type MenuAddon = {
   available_for_collection?: boolean;
   product_images?: { path: string; sort_order: number }[];
   product_option_groups?: { is_required: boolean }[];
+  shop_catalogue_products?: { size_label: string | null }[] | null;
 };
 
 const MAX_OPTIONS_PER_GROUP = 6;
@@ -27,8 +28,23 @@ export type AutomaticMenuRecommendation = {
   available_for_collection: boolean;
 };
 
+export type SimilarMenuProduct = {
+  id: string;
+  name: string;
+  size_label: string | null;
+  price_cents: number;
+  image_path: string;
+  available_for_delivery: boolean;
+  available_for_collection: boolean;
+};
+
 function normalized(value: string | null): string {
   return value?.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() ?? "";
+}
+
+export function isAlcoholicProduct(category: string | null, name: string): boolean {
+  const value = `${normalized(category)} ${normalized(name)}`;
+  return /\b(alcohol|alcoholic|liquor|beer|lager|ale|cider|wine|champagne|spirits?|vodka|whisky|whiskey|gin|rum|brandy|tequila|cocktails?)\b/.test(value);
 }
 
 function isBeverage(category: string | null, name: string): boolean {
@@ -39,11 +55,6 @@ function isBeverage(category: string | null, name: string): boolean {
 function isDessertOrFrozenTreat(category: string | null, name: string): boolean {
   const value = `${normalized(category)} ${normalized(name)}`;
   return /\b(desserts?|ice creams?|icecream|gelato|sorbet|frozen treats?|frozen desserts?|milkshakes?|sundaes?)\b/.test(value);
-}
-
-function isAlcoholic(category: string | null, name: string): boolean {
-  const value = `${normalized(category)} ${normalized(name)}`;
-  return /\b(alcohol|alcoholic|liquor|beer|lager|ale|cider|wine|champagne|spirits?|vodka|whisky|whiskey|gin|rum|brandy|tequila|cocktails?)\b/.test(value);
 }
 
 function getAddonGroup(category: string | null): "Drinks" | "Sides" | null {
@@ -71,7 +82,7 @@ export function buildAutomaticMenuOptionGroups(
       && (!item.track_stock || (item.stock_count ?? 0) > 0)
       && Number.isSafeInteger(item.price_cents)
       && item.price_cents >= 0
-      && !isAlcoholic(item.menu_category, item.name)
+      && !isAlcoholicProduct(item.menu_category, item.name)
       && !isDessertOrFrozenTreat(item.menu_category, item.name)
       && getAddonGroup(item.menu_category) === "Drinks")
     .slice(0, MAX_OPTIONS_PER_GROUP)
@@ -107,7 +118,7 @@ export function buildAutomaticMenuRecommendations(
   if (
     isBeverage(targetCategory, targetName)
     || isDessertOrFrozenTreat(targetCategory, targetName)
-    || isAlcoholic(targetCategory, targetName)
+    || isAlcoholicProduct(targetCategory, targetName)
   ) return [];
 
   return menu.flatMap((item) => {
@@ -118,7 +129,7 @@ export function buildAutomaticMenuRecommendations(
       || (item.track_stock && (item.stock_count ?? 0) <= 0)
       || !Number.isSafeInteger(item.price_cents)
       || item.price_cents < 0
-      || isAlcoholic(item.menu_category, item.name)
+      || isAlcoholicProduct(item.menu_category, item.name)
       || isDessertOrFrozenTreat(item.menu_category, item.name)
       || getAddonGroup(item.menu_category) !== "Sides"
       || item.product_option_groups?.some((group) => group.is_required)
@@ -134,6 +145,39 @@ export function buildAutomaticMenuRecommendations(
       available_for_collection: item.available_for_collection ?? false,
     }];
   }).slice(0, MAX_RECOMMENDED_SIDES);
+}
+
+export function buildSimilarMenuProducts(
+  productId: string,
+  menu: MenuAddon[],
+  productCategory?: string | null,
+): SimilarMenuProduct[] {
+  const currentProduct = menu.find((item) => item.id === productId);
+  const targetCategory = normalized(productCategory ?? currentProduct?.menu_category ?? null);
+  if (!targetCategory) return [];
+
+  return menu.flatMap((item) => {
+    const imagePath = item.product_images?.slice().sort((a, b) => a.sort_order - b.sort_order)[0]?.path;
+    if (
+      item.id === productId
+      || normalized(item.menu_category) !== targetCategory
+      || !item.is_available
+      || (item.track_stock && (item.stock_count ?? 0) <= 0)
+      || !Number.isSafeInteger(item.price_cents)
+      || item.price_cents < 0
+      || !imagePath
+      || (!item.available_for_delivery && !item.available_for_collection)
+    ) return [];
+    return [{
+      id: item.id,
+      name: item.name,
+      size_label: item.shop_catalogue_products?.[0]?.size_label ?? null,
+      price_cents: item.price_cents,
+      image_path: imagePath,
+      available_for_delivery: item.available_for_delivery ?? false,
+      available_for_collection: item.available_for_collection ?? false,
+    }];
+  }).slice(0, 20);
 }
 
 export function appendAutomaticMenuOptionGroups(
@@ -155,7 +199,7 @@ export function createAutomaticMenuOptionLoader(admin: ReturnType<typeof supabas
     if (!menu) {
       menu = (async () => {
         const { data, error } = await admin.from("products")
-          .select("id,name,menu_category,price_cents,is_available,track_stock,stock_count,available_for_delivery,available_for_collection,product_images(path,sort_order),product_option_groups(is_required)")
+          .select("id,name,menu_category,price_cents,is_available,track_stock,stock_count,available_for_delivery,available_for_collection,product_images(path,sort_order),product_option_groups(is_required),shop_catalogue_products(size_label)")
           .eq("vendor_id", vendorId)
           .eq("is_available", true)
           .is("deleted_at", null)
@@ -170,6 +214,7 @@ export function createAutomaticMenuOptionLoader(admin: ReturnType<typeof supabas
     return {
       optionGroups: appendAutomaticMenuOptionGroups(groups, buildAutomaticMenuOptionGroups(productId, menuItems)),
       recommendedProducts: buildAutomaticMenuRecommendations(productId, menuItems),
+      similarProducts: buildSimilarMenuProducts(productId, menuItems),
     };
   };
 }

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { zar } from "@/lib/money";
 import { CustomerHeader } from "./customer-header";
@@ -9,7 +10,6 @@ import { PromotionBanners } from "./promotion-banners";
 import { AdCampaignSlots } from "./ad-campaign-slots";
 import { PromotionTag } from "./promotion-tag";
 import { CategoryIcon, MarketCategoryIllustration } from "@/components/category-icon";
-import { useCart } from "./cart-store";
 import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
 import { Loader } from "@/components/ui/loader";
 import { HighVolumeNotice } from "./high-volume-notice";
@@ -84,11 +84,10 @@ function MarketplaceServiceIcon({ serviceId }: { serviceId: MarketplaceService["
 }
 
 function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) {
-  const cart = useCart();
   const stockCount = product.track_stock
     ? product.nearby_stock_count ?? product.stock_count
     : null;
-  return     <button type="button" className="cm-dish-card" onClick={() => cart.openOptions(product.id)} disabled={!vendor.is_open || !product.is_available}>
+  return     <Link className="cm-dish-card" href={`/v/${vendor.slug}/i/${product.id}`}>
     <div className="cm-dish-image">
       {product.image
         ? <Image src={product.image} alt="" fill sizes="(max-width: 639px) 42vw, (max-width: 1023px) 25vw, 220px" unoptimized />
@@ -101,7 +100,7 @@ function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) 
     <span className="cm-dish-location">{!product.is_available ? "Currently unavailable" : vendor.public_area_label ?? "Lebowakgomo"}</span>
     {stockCount !== null && <StockCount count={stockCount} nearby={product.nearby_stock_count !== null} />}
     {vendor.high_volume && <HighVolumeNotice />}
-  </button>;
+  </Link>;
 };
 
 function PopularNearCarousel({
@@ -111,7 +110,7 @@ function PopularNearCarousel({
   items: { product: Product; vendor: Vendor }[];
   onSeeAll: () => void;
 }) {
-  const cart = useCart();
+  const router = useRouter();
   const railRef = useRef<HTMLDivElement | null>(null);
   const goToRef = useRef<(index: number, smooth?: boolean) => void>(() => {});
   const activeIndexRef = useRef(0);
@@ -230,7 +229,8 @@ function PopularNearCarousel({
       goToRef.current(index);
       return;
     }
-    cart.openOptions(productId);
+    const item = items[index % items.length];
+    router.push(`/v/${item.vendor.slug}/i/${productId}`);
   };
   return <section className="cm-section cm-market-popular" aria-labelledby="cm-market-popular-title">
     <div className="cm-market-popular-heading">

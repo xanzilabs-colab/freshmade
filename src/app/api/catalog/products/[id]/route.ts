@@ -4,7 +4,7 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getReviewStats } from "@/lib/reviews";
-import { createAutomaticMenuOptionLoader } from "@/lib/automatic-menu-options";
+import { createAutomaticMenuOptionLoader, isAlcoholicProduct } from "@/lib/automatic-menu-options";
 import type { ProductOptionGroup } from "@/lib/product-options";
 
 const Id = z.string().uuid();
@@ -15,7 +15,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const id = Id.parse((await context.params).id);
     const admin = supabaseAdmin();
     const { data: product, error: productError } = await admin.from("products")
-      .select("id,vendor_id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,prep_minutes,available_for_delivery,available_for_collection,deleted_at,product_images(path,sort_order)")
+      .select("id,vendor_id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,prep_minutes,available_for_delivery,available_for_collection,deleted_at,product_images(path,sort_order),shop_catalogue_products(size_label)")
       .eq("id", id).is("deleted_at", null).single();
     if (productError && productError.code !== "PGRST116") throw productError;
     if (!product) throw new HttpError(404, "This menu item is no longer available.");
@@ -59,6 +59,15 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       availableForDelivery: boolean;
       availableForCollection: boolean;
     }[] = [];
+    let similarProducts: {
+      id: string;
+      name: string;
+      sizeLabel: string | null;
+      priceCents: number;
+      image: string;
+      availableForDelivery: boolean;
+      availableForCollection: boolean;
+    }[] = [];
     const warnings: string[] = [];
     try {
       const menuOptions = await createAutomaticMenuOptionLoader(admin)(vendor.id, product.id, optionGroups);
@@ -77,6 +86,21 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
           availableForCollection: recommendation.available_for_collection,
         }] : [];
       });
+      similarProducts = menuOptions.similarProducts.flatMap((similar) => {
+        const image = catalogImageUrl(
+          similar.image_path,
+          (imagePath) => admin.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl,
+        );
+        return image ? [{
+          id: similar.id,
+          name: similar.name,
+          sizeLabel: similar.size_label,
+          priceCents: similar.price_cents,
+          image,
+          availableForDelivery: similar.available_for_delivery,
+          availableForCollection: similar.available_for_collection,
+        }] : [];
+      });
     } catch (error) {
       console.error("Could not load optional menu choices for this item.", error);
       warnings.push("Optional drinks and recommendations are temporarily unavailable.");
@@ -93,6 +117,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         name: product.name,
         description: product.description,
         menuCategory: product.menu_category,
+        sizeLabel: product.shop_catalogue_products?.[0]?.size_label ?? null,
+        isAlcohol: isAlcoholicProduct(product.menu_category, product.name),
         priceCents: product.price_cents,
         isAvailable: product.is_available,
         trackStock: product.track_stock,
@@ -121,6 +147,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       recentReviews: recentReviews ?? [],
       optionGroups,
       recommendedProducts,
+      similarProducts,
       warnings,
     }, { headers: { "Cache-Control": "public, max-age=30, stale-while-revalidate=60" } });
   } catch (error) {

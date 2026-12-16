@@ -2,13 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CustomerHeader } from "@/components/customer/customer-header";
 import { HighVolumeNotice } from "@/components/customer/high-volume-notice";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { zar } from "@/lib/money";
 import { ProductList, type MenuProduct } from "./product-list";
-import { useCart } from "./cart-store";
 
 type StorefrontPromotion = {
   id: string;
@@ -62,7 +62,7 @@ function BackIcon() {
 }
 
 export function StorefrontExperience({ vendor, products, reviewStats, promotions }: Props) {
-  const cart = useCart();
+  const router = useRouter();
   const [compact, setCompact] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -220,7 +220,7 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
 
   function openSearchResult(productId: string) {
     setSearchOpen(false);
-    cart.openOptions(productId);
+    router.push(`/v/${vendor.slug}/i/${productId}`);
   }
 
   const prepLabel = vendor.prepMinutes ? `${vendor.prepMinutes} min prep` : "Ready now";
@@ -351,7 +351,7 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
         </section>}
       </section>
 
-      <ProductList products={products} isOpen={vendor.isOpen} highVolume={vendor.highVolume} />
+      <ProductList products={products} isOpen={vendor.isOpen} highVolume={vendor.highVolume} vendorSlug={vendor.slug} />
     </main>
 
     {notice && <div className="cm-store-notice" role="status" aria-live="polite">{notice}</div>}

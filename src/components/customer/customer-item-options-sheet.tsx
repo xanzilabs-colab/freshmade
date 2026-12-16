@@ -9,6 +9,7 @@ import { zar } from "@/lib/money";
 import { Loader } from "@/components/ui/loader";
 import { resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
 import { cachedFetch } from "@/lib/client-read-cache";
+import { ensureCustomerSession } from "@/lib/customer-session";
 import type { AddCartLine, CartLine } from "./cart-store";
 import { HighVolumeNotice } from "./high-volume-notice";
 
@@ -18,6 +19,8 @@ type ItemDetails = {
     name: string;
     description: string | null;
     menuCategory: string | null;
+    sizeLabel: string | null;
+    isAlcohol: boolean;
     priceCents: number;
     isAvailable: boolean;
     trackStock: boolean;
@@ -53,6 +56,15 @@ type ItemDetails = {
     availableForDelivery: boolean;
     availableForCollection: boolean;
   }[];
+  similarProducts?: {
+    id: string;
+    name: string;
+    sizeLabel: string | null;
+    priceCents: number;
+    image: string;
+    availableForDelivery: boolean;
+    availableForCollection: boolean;
+  }[];
   warnings?: string[];
 };
 
@@ -63,6 +75,7 @@ export function CustomerItemOptionsSheet({
   editingLine,
   replace,
   onClose,
+  fullPage = false,
 }: {
   productId: string;
   lines: CartLine[];
@@ -70,6 +83,7 @@ export function CustomerItemOptionsSheet({
   editingLine?: CartLine;
   replace: (lineKey: string, line: AddCartLine) => void;
   onClose: () => void;
+  fullPage?: boolean;
 }) {
   const [details, setDetails] = useState<ItemDetails | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -81,6 +95,10 @@ export function CustomerItemOptionsSheet({
   const [showReviews, setShowReviews] = useState(false);
   const [failedVendorLogo, setFailedVendorLogo] = useState<string | null>(null);
   const [deliveryFeeLabel, setDeliveryFeeLabel] = useState("Add address");
+  const [favorite, setFavorite] = useState(false);
+  const [favoriteLoading, setFavoriteLoading] = useState(true);
+  const [favoriteSaving, setFavoriteSaving] = useState(false);
+  const [itemNotice, setItemNotice] = useState("");
   const galleryRef = useRef<HTMLDivElement>(null);
   const deliveryFeeRequestKey = useRef("");
   const isMounted = useRef(false);
@@ -97,6 +115,7 @@ export function CustomerItemOptionsSheet({
     setShowReviews(false);
     setFailedVendorLogo(null);
     setDeliveryFeeLabel("Add address");
+    setItemNotice("");
     deliveryFeeRequestKey.current = "";
     setLoading(true);
     setError("");
@@ -123,11 +142,37 @@ export function CustomerItemOptionsSheet({
     return () => { isMounted.current = false; };
   }, []);
 
+  const favoriteProductId = details?.product.id;
   useEffect(() => {
+    let active = true;
+    setFavorite(false);
+    setFavoriteLoading(true);
+    if (!favoriteProductId) return () => { active = false; };
+    void ensureCustomerSession()
+      .then(() => fetch(`/api/customer/product-favorites/${favoriteProductId}`, { cache: "no-store" }))
+      .then(async (response) => {
+        const result = await response.json() as { isFavorite?: boolean; error?: string };
+        if (!response.ok) throw new Error(result.error ?? "Could not load this item's saved status.");
+        if (active) setFavorite(Boolean(result.isFavorite));
+      })
+      .catch((reason: unknown) => {
+        if (active) {
+          console.error("Could not load the saved product status.", reason);
+          setItemNotice("Could not load saved status.");
+        }
+      })
+      .finally(() => {
+        if (active) setFavoriteLoading(false);
+      });
+    return () => { active = false; };
+  }, [favoriteProductId]);
+
+  useEffect(() => {
+    if (fullPage) return;
     if (sheetPathname.current === pathname) return;
     sheetPathname.current = pathname;
     onClose();
-  }, [onClose, pathname]);
+  }, [fullPage, onClose, pathname]);
 
   useEffect(() => {
     const body = document.body;
@@ -179,6 +224,9 @@ export function CustomerItemOptionsSheet({
   const canCollect = Boolean(details?.vendor.acceptsCollection && details.product.availableForCollection);
   const fulfilmentUnavailable = !canDeliver && !canCollect;
   const recommendedProducts = details?.recommendedProducts?.filter((item) =>
+    (canDeliver && item.availableForDelivery) || (canCollect && item.availableForCollection),
+  ) ?? [];
+  const similarProducts = details?.similarProducts?.filter((item) =>
     (canDeliver && item.availableForDelivery) || (canCollect && item.availableForCollection),
   ) ?? [];
   const cartQty = lines.filter((line) => line.productId === productId).reduce((sum, line) => sum + line.qty, 0);
@@ -261,6 +309,45 @@ export function CustomerItemOptionsSheet({
       : [...current, productId]);
   }
 
+  async function toggleFavorite() {
+    if (!details || favoriteLoading || favoriteSaving) return;
+    setFavoriteSaving(true);
+    setItemNotice("");
+    try {
+      await ensureCustomerSession();
+      const response = await fetch(`/api/customer/product-favorites/${details.product.id}`, {
+        method: favorite ? "DELETE" : "POST",
+      });
+      const result = await response.json() as { isFavorite?: boolean; error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not update your favourites.");
+      setFavorite(Boolean(result.isFavorite));
+      setItemNotice(result.isFavorite ? "Item saved to your favourites." : "Item removed from your favourites.");
+    } catch (reason) {
+      console.error("Could not update the saved product status.", reason);
+      setItemNotice(reason instanceof Error ? reason.message : "Could not update your favourites.");
+    } finally {
+      setFavoriteSaving(false);
+    }
+  }
+
+  async function shareProduct() {
+    if (!details) return;
+    const url = new URL(`/v/${details.vendor.slug}/i/${details.product.id}`, window.location.origin).toString();
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: details.product.name, url });
+        return;
+      }
+      if (!navigator.clipboard) throw new Error("Sharing is not available in this browser.");
+      await navigator.clipboard.writeText(url);
+      setItemNotice("Product link copied.");
+    } catch (reason) {
+      if (reason instanceof DOMException && reason.name === "AbortError") return;
+      console.error("Could not share the product link.", reason);
+      setItemNotice("Could not share this item. Please try again.");
+    }
+  }
+
   function addToCart() {
     if (!details || !selection || !details.isOpen || soldOut || fulfilmentUnavailable) return;
     const line: AddCartLine = {
@@ -307,15 +394,19 @@ export function CustomerItemOptionsSheet({
     gallery.scrollBy({ left: gallery.clientWidth * direction, behavior: "smooth" });
   }
 
+  function displaySize(name: string, sizeLabel: string | null) {
+    return sizeLabel && !name.toLowerCase().includes(sizeLabel.toLowerCase()) ? sizeLabel : null;
+  }
+
   return <div
-    className="cm-item-sheet-backdrop"
-    role="presentation"
-    onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    className={`cm-item-sheet-backdrop${fullPage ? " is-product-page" : ""}`}
+    role={fullPage ? undefined : "presentation"}
+    onMouseDown={!fullPage ? (event) => { if (event.target === event.currentTarget) onClose(); } : undefined}
   >
-    <section className="cm-item-sheet" role="dialog" aria-modal="true" aria-labelledby="cm-item-sheet-title">
+    <section className="cm-item-sheet" role={fullPage ? "main" : "dialog"} aria-modal={fullPage ? undefined : true} aria-labelledby="cm-item-sheet-title">
       <span className="cm-item-sheet-grab" aria-hidden="true" />
-      <button className="cm-item-sheet-close" type="button" onClick={onClose} aria-label="Close item options">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+      <button className="cm-item-sheet-close" type="button" onClick={onClose} aria-label={fullPage ? "Back to shop" : "Close item options"}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={fullPage ? "m15 18-6-6 6-6" : "m6 6 12 12M18 6 6 18"} /></svg>
       </button>
       <div className="cm-item-sheet-scroll">
         {loading ? <Loader size={88} label="Loading item options…" className="cm-item-sheet-loading" />
@@ -363,23 +454,54 @@ export function CustomerItemOptionsSheet({
                     </>}
                   </div>
                   : <div className="cm-item-sheet-placeholder" aria-hidden="true">🍲</div>}
+                <div className="cm-item-page-actions">
+                  <button
+                    className={`cm-item-page-icon${favorite ? " is-active" : ""}`}
+                    type="button"
+                    aria-label={favorite ? "Remove item from favourites" : "Add item to favourites"}
+                    aria-pressed={favorite}
+                    disabled={favoriteLoading || favoriteSaving}
+                    onClick={() => void toggleFavorite()}
+                  ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 5.2-8.8 11-8.8 11S3.2 13.9 3.2 8.7A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z" /></svg></button>
+                  <button className="cm-item-page-icon" type="button" aria-label="Share item" onClick={() => void shareProduct()}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5" /></svg>
+                  </button>
+                </div>
+                {details.product.isAlcohol && <span className="cm-item-age-badge" aria-label="Alcohol product: 18 and over only"><strong>18+</strong><span>ONLY</span></span>}
                 <span className="cm-item-sheet-prep">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
                   {details.product.readyNow || details.product.prepMinutes === 0 ? "Ready now" : `${details.product.prepMinutes} min prep`}
                 </span>
               </div>
               <div className={`cm-item-sheet-content ${galleryImages.length ? "has-image" : ""}`}>
-                <div className="cm-item-sheet-heading-row">
-                  <h2 id="cm-item-sheet-title">{details.product.name}</h2>
-                  <span className="cm-item-sheet-price">{zar(details.product.priceCents)}</span>
-                </div>
+                <h1 id="cm-item-sheet-title" className="cm-item-page-title">{details.product.name}</h1>
+                {displaySize(details.product.name, details.product.sizeLabel) && <p className="cm-item-page-size">{details.product.sizeLabel}</p>}
+                <p className="cm-item-page-price">{zar(details.product.priceCents)}</p>
+                {itemNotice && <p className="cm-item-page-notice" role="status">{itemNotice}</p>}
+                {similarProducts.length > 0 && <section className="cm-item-similar" aria-labelledby="cm-item-similar-title">
+                  <h2 id="cm-item-similar-title">Similar items</h2>
+                  <div className="cm-item-similar-grid">
+                    {similarProducts.slice(0, 20).map((similar) => <Link className="cm-item-similar-card" href={`/v/${details.vendor.slug}/i/${similar.id}`} key={similar.id}>
+                      <div className="cm-item-similar-image">
+                        <Image src={similar.image} alt="" fill sizes="148px" unoptimized loading="lazy" />
+                      </div>
+                      <strong>{similar.name}</strong>
+                      {displaySize(similar.name, similar.sizeLabel) && <span className="cm-item-similar-size">{similar.sizeLabel}</span>}
+                      <span className="cm-item-similar-price">{zar(similar.priceCents)}</span>
+                      <span className="cm-item-similar-add" aria-hidden="true">›</span>
+                    </Link>)}
+                  </div>
+                </section>}
+                {details.product.description && <section className="cm-item-description-section">
+                  <h2>About this item</h2>
+                  <p className="cm-item-sheet-description">{details.product.description}</p>
+                </section>}
                 <div className="cm-item-sheet-vendor">
                   {details.vendor.logo && details.vendor.logo !== failedVendorLogo
                     ? <Image src={details.vendor.logo} alt="" width={22} height={22} unoptimized onError={() => setFailedVendorLogo(details.vendor.logo)} />
                     : <span aria-hidden="true">{details.vendor.businessName.trim().charAt(0).toUpperCase() || "F"}</span>}
                   <span>From <b>{details.vendor.businessName}</b></span>
                 </div>
-                {details.product.description && <p className="cm-item-sheet-description">{details.product.description}</p>}
                 {details.warnings?.map((warning) => <p className="cm-item-sheet-notice is-unavailable" key={warning} role="status">{warning}</p>)}
                 {details.vendor.highVolume && <HighVolumeNotice detail />}
                 {(!details.isOpen || soldOut || fulfilmentUnavailable || (!soldOut && maxQuantity === 0) || cartQty > 0) && <p className={`cm-item-sheet-notice ${!details.isOpen || soldOut || fulfilmentUnavailable ? "is-unavailable" : ""}`}>
