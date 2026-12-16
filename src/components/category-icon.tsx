@@ -46,6 +46,11 @@ export function MarketCategoryIllustration({ name, className }: CategoryIconProp
     plates: "/assets/categories/Plates.webp",
     baked: "/assets/categories/Baked.webp",
     burgers: "/assets/categories/Burgers.webp",
+    grocery: "/assets/categories/Grocery.webp",
+    groceries: "/assets/categories/Grocery.webp",
+    spaza: "/assets/categories/Grocery.webp",
+    "spaza shops": "/assets/categories/Grocery.webp",
+    "groceries & fresh produce": "/assets/categories/Grocery.webp",
     garden: "/assets/categories/Garden.webp",
   };
   const image = categoryImages[category] ?? null;

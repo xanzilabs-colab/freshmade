@@ -32,7 +32,7 @@ export const MARKETPLACE_SERVICES = [
     title: "Spaza groceries",
     detail: "Everyday basics from local spazas",
     categorySlug: "spaza",
-    image: "Garden",
+    image: "Grocery",
     categorySlugs: ["spaza", "garden", "frozen-treats"],
   },
   {
