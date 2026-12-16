@@ -26,24 +26,22 @@ function marketIconKind(name: string | null | undefined) {
 
 export function MarketCategoryIllustration({ name, className }: CategoryIconProps) {
   const category = name?.toLowerCase() ?? "";
-  if (category === "parcel") {
-    return <svg className={className} viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="m8 18 24-11 24 11-24 12zM8 18v28l24 11 24-11V18M32 30v27M20 13l24 11" />
-    </svg>;
-  }
   const categoryImages: Record<string, string> = {
     desserts: "/assets/categories/Desserts-2.webp",
     kotas: "/assets/categories/Kotas-2.webp",
     drinks: "/assets/categories/Drinks.webp",
     frozen: "/assets/categories/Frozen-Treats.webp",
     "frozen treats": "/assets/categories/Frozen-Treats.webp",
-    alcohol: "/assets/categories/Alcohol.webp",
+    alcohol: "/assets/categories/Liquor.webp",
+    liquor: "/assets/categories/Liquor.webp",
+    "liquor stores": "/assets/categories/Liquor.webp",
     chips: "/assets/categories/Chips.webp",
     wings: "/assets/categories/Wings.webp",
     livestock: "/assets/categories/Livestock.webp",
     "live chickens": "/assets/categories/Live-Chickens.webp",
-    hubbly: "/assets/categories/Hubbly.svg",
-    shisha: "/assets/categories/Hubbly.svg",
+    hubbly: "/assets/categories/Hubbly.webp",
+    shisha: "/assets/categories/Hubbly.webp",
+    parcel: "/assets/categories/parcel.webp",
     shisanyama: "/assets/categories/Shisanyama.webp",
     plates: "/assets/categories/Plates.webp",
     baked: "/assets/categories/Baked.webp",
