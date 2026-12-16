@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   AD_CAMPAIGN_ACCENT_COLORS,
   DEFAULT_AD_CAMPAIGN_ACCENT_COLOR,
+  adCampaignForegroundColor,
   adCampaignHeadlineMaxLength,
   normalizeAdCampaignAccentColor,
 } from "@/lib/ad-templates";
@@ -16,6 +17,11 @@ describe("ad campaign accent colors", () => {
     expect(normalizeAdCampaignAccentColor("#04bdb7")).toBe("#04BDB7");
     expect(normalizeAdCampaignAccentColor("#ffc149")).toBe("#FFC149");
     expect(normalizeAdCampaignAccentColor("#7A3E8E")).toBe(DEFAULT_AD_CAMPAIGN_ACCENT_COLOR);
+  });
+
+  it("chooses readable foreground colors for yellow and dark accents", () => {
+    expect(adCampaignForegroundColor("#FFC149")).toBe("#000000");
+    expect(adCampaignForegroundColor("#1D3557")).toBe("#ffffff");
   });
 });
 

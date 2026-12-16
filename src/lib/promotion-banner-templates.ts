@@ -1,4 +1,6 @@
-export type PromotionBannerTemplateKey = "green" | "orange";
+import { AD_TEMPLATES, type AdPlacement, type AdTemplateId } from "@/lib/ad-templates";
+
+export type PromotionBannerTemplateKey = "green" | "orange" | AdTemplateId;
 export type PromotionBannerGroupKey = "full_banner" | "two_liner" | "single_hook";
 
 export const PROMOTION_BANNER_GROUPS: { key: PromotionBannerGroupKey; label: string }[] = [
@@ -17,6 +19,12 @@ export type PromotionBannerTemplate = {
   href: string;
   ctaLabel: string;
 };
+
+const VENDOR_AD_GROUPS = {
+  hero_carousel: "full_banner",
+  mid_banner: "two_liner",
+  thin_strip: "single_hook",
+} satisfies Record<Exclude<AdPlacement, "sponsored_listing">, PromotionBannerGroupKey>;
 
 export type PromotionBannerCampaign = {
   id: string;
@@ -56,7 +64,21 @@ export const PROMOTION_BANNER_TEMPLATES: PromotionBannerTemplate[] = [
     href: "#market-results",
     ctaLabel: "Explore local food",
   },
+  ...AD_TEMPLATES.map((template) => ({
+    key: template.id,
+    groupKey: VENDOR_AD_GROUPS[template.placement],
+    eyebrow: template.name.toUpperCase(),
+    title: template.headline,
+    description: template.subtext || "A limited-time offer from a local vendor.",
+    imageUrl: template.imageUrl,
+    href: "#market-results",
+    ctaLabel: template.ctaLabel,
+  })),
 ];
+
+export function isPromotionBannerTemplateKey(value: unknown): value is PromotionBannerTemplateKey {
+  return typeof value === "string" && PROMOTION_BANNER_TEMPLATES.some((template) => template.key === value);
+}
 
 export function isSafePromotionBannerHref(value: string) {
   try {

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation";
 import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
-import { MAX_AD_CAMPAIGNS_PER_PLACEMENT, normalizeAdCampaignAccentColor, type AdPlacement } from "@/lib/ad-templates";
+import { adCampaignForegroundColor, MAX_AD_CAMPAIGNS_PER_PLACEMENT, normalizeAdCampaignAccentColor, type AdPlacement } from "@/lib/ad-templates";
 
 type Campaign = {
   id: string;
@@ -45,7 +45,13 @@ function renderCampaign(campaign: Campaign, tabIndex: number) {
   if (campaign.template_type === "store_card") return <Link className="cm-ad-sponsored-card" href={href} tabIndex={tabIndex} onClick={onClick}>
     <span className="cm-ad-sponsored-label">Sponsored</span><strong>{vendor?.business_name ?? "Local shop"}</strong><small>View menu · Fast local delivery</small>
   </Link>;
-  if (campaign.template_type === "single_hook") return <Link className="cm-ad-strip" style={{ background: accentColor }} href={href} tabIndex={tabIndex} onClick={onClick}>
+  if (campaign.template_type === "single_hook") return <Link
+    className="cm-ad-strip"
+    style={{ "--ad-accent": accentColor, "--ad-foreground": adCampaignForegroundColor(accentColor) } as React.CSSProperties}
+    href={href}
+    tabIndex={tabIndex}
+    onClick={onClick}
+  >
     {campaign.image_url && <Image src={campaign.image_url} alt="" width={44} height={44} unoptimized />}
     <strong>{campaign.headline}</strong><span>{campaign.cta_label} →</span>
   </Link>;

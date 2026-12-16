@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Loader } from "./loader";
 
 export function RouteLoadingIndicator() {
   const pathname = usePathname();
@@ -44,5 +43,7 @@ export function RouteLoadingIndicator() {
     };
   }, []);
 
-  return navigationLoading ? <Loader fullScreen delay={0} label="Loading page…" /> : null;
+  return navigationLoading
+    ? <div className="cm-route-progress" role="progressbar" aria-label="Loading page" />
+    : null;
 }

@@ -6,7 +6,7 @@ import { catalogImageUrl } from "@/lib/catalog-images";
 import { CustomerHeader, CustomerPageBack } from "@/components/customer/customer-header";
 import { getActiveVendorPromotions } from "@/lib/vendor-promotions";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 30;
 
 export default async function ItemPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
   if (!hasSupabaseEnv()) return <div className="customer-app"><CustomerHeader /><main className="cm-page"><CustomerPageBack href="/order" label="Fetcha" /><section className="cm-empty-state"><p>Set up Supabase to load this item.</p></section></main></div>;
@@ -14,12 +14,14 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
   const admin = supabaseAdmin();
   let vendorQuery = admin.from("vendors").select("id,slug,business_name,status,is_demo,compliance_documents_due_at").eq("slug", slug).in("status", ["active", "proxy_approved"]).eq("is_store_active", true);
   if (!demoVendorsEnabled()) vendorQuery = vendorQuery.eq("is_demo", false);
-  const { data: vendor, error: vendorError } = await vendorQuery.single();
-  if (vendorError || !vendor || (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now())) notFound();
+  const { data: vendor, error: vendorError } = await vendorQuery.maybeSingle();
+  if (vendorError) throw vendorError;
+  if (!vendor || (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now())) notFound();
   const { data: product, error: productError } = await admin.from("products")
     .select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,deleted_at,product_images(path,sort_order)")
-    .eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).single();
-  if (productError || !product) notFound();
+    .eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).maybeSingle();
+  if (productError) throw productError;
+  if (!product) notFound();
   const { data: isOpen, error: openError } = await admin.rpc("vendor_is_open_now", { p_vendor: vendor.id });
   if (openError) throw openError;
   const images = (product.product_images ?? [])

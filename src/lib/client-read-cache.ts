@@ -1,5 +1,7 @@
 "use client";
 
+import { clearCustomerOrderSnapshots } from "@/lib/customer-order-cache";
+
 type CachedResponse = {
   body: string;
   headers: [string, string][];
@@ -43,6 +45,7 @@ export function clearClientReadCache() {
   cacheEpoch += 1;
   responses.clear();
   inFlight.clear();
+  clearCustomerOrderSnapshots();
 }
 
 export async function cachedFetch(

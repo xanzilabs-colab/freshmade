@@ -45,6 +45,7 @@ type ItemDetails = {
   reviewSummary: { averageRating: number; reviewCount: number };
   recentReviews: { rating: number; body: string; created_at: string }[];
   optionGroups: ProductOptionGroup[];
+  warnings?: string[];
 };
 
 export function CustomerItemOptionsSheet({
@@ -342,6 +343,7 @@ export function CustomerItemOptionsSheet({
                   <span>From <b>{details.vendor.businessName}</b></span>
                 </div>
                 {details.product.description && <p className="cm-item-sheet-description">{details.product.description}</p>}
+                {details.warnings?.map((warning) => <p className="cm-item-sheet-notice is-unavailable" key={warning} role="status">{warning}</p>)}
                 {details.vendor.highVolume && <HighVolumeNotice detail />}
                 {(!details.isOpen || soldOut || fulfilmentUnavailable || (!soldOut && maxQuantity === 0) || cartQty > 0) && <p className={`cm-item-sheet-notice ${!details.isOpen || soldOut || fulfilmentUnavailable ? "is-unavailable" : ""}`}>
                   {!details.isOpen ? details.vendor.ordersPaused ? "This shop has paused new orders." : details.vendor.capacityReached ? "This shop has reached its current order limit. Please try again later." : "This shop is closed right now."

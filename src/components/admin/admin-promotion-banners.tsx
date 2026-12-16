@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Loader } from "@/components/ui/loader";
+import { AD_TEMPLATES } from "@/lib/ad-templates";
 import {
   PROMOTION_BANNER_GROUPS,
   PROMOTION_BANNER_TEMPLATES,
@@ -229,6 +230,9 @@ export function AdminPromotionBanners() {
   const previewTemplate = draft
     ? PROMOTION_BANNER_TEMPLATES.find((item) => item.key === draft.templateKey)
     : null;
+  const adTemplate = draft
+    ? AD_TEMPLATES.find((item) => item.id === draft.templateKey)
+    : null;
   const previewImage = selectedImageUrl
     ? selectedImageUrl
     : editingId
@@ -248,25 +252,47 @@ export function AdminPromotionBanners() {
         <button className="btn btn-secondary" type="button" onClick={closeEditor}>Close</button>
       </div>
 
-      <div className={`admin-promo-preview admin-promo-preview--${draft.templateKey}`}>
-        <div className="admin-promo-preview-copy">
-          <input aria-label="Banner eyebrow text" className="admin-promo-inline admin-promo-inline-eyebrow" value={draft.eyebrow} maxLength={100} onChange={(event) => updateDraft("eyebrow", event.target.value)} />
-          <textarea aria-label="Banner headline" className="admin-promo-inline admin-promo-inline-title" rows={2} value={draft.title} maxLength={120} onChange={(event) => updateDraft("title", event.target.value)} />
-          <textarea aria-label="Banner description" className="admin-promo-inline admin-promo-inline-description" rows={2} value={draft.description} maxLength={240} onChange={(event) => updateDraft("description", event.target.value)} />
-          <span className="admin-promo-preview-cta">
-            <input aria-label="Button text" className="admin-promo-inline admin-promo-inline-cta" value={draft.ctaLabel} maxLength={40} onChange={(event) => updateDraft("ctaLabel", event.target.value)} />
-            <span aria-hidden>→</span>
-          </span>
+      {adTemplate
+        ? <div className={`admin-promo-ad-preview admin-promo-ad-preview--${adTemplate.templateType} admin-promo-ad-preview--${adTemplate.id}`}>
+          <button
+            className="admin-promo-ad-image-picker"
+            type="button"
+            aria-label="Choose a replacement banner image"
+            onClick={() => imageInput.current?.click()}
+          >
+            {previewImage && <Image src={previewImage} alt="" width={1200} height={600} unoptimized />}
+            <span>Replace image</span>
+          </button>
+          <div className="admin-promo-ad-copy">
+            {adTemplate.templateType !== "single_hook" && <input aria-label="Banner eyebrow text" className="admin-promo-inline admin-promo-inline-eyebrow" value={draft.eyebrow} maxLength={100} onChange={(event) => updateDraft("eyebrow", event.target.value)} />}
+            <textarea aria-label="Banner headline" className="admin-promo-inline admin-promo-inline-title" rows={2} value={draft.title} maxLength={120} onChange={(event) => updateDraft("title", event.target.value)} />
+            {adTemplate.templateType !== "single_hook" && <textarea aria-label="Banner description" className="admin-promo-inline admin-promo-inline-description" rows={2} value={draft.description} maxLength={240} onChange={(event) => updateDraft("description", event.target.value)} />}
+            <span className="admin-promo-ad-cta">
+              <input aria-label="Button text" className="admin-promo-inline admin-promo-inline-cta" value={draft.ctaLabel} maxLength={40} onChange={(event) => updateDraft("ctaLabel", event.target.value)} />
+              <span aria-hidden>→</span>
+            </span>
+          </div>
         </div>
-        <button
-          className="admin-promo-image-picker"
-          type="button"
-          aria-label="Choose a replacement banner image"
-          onClick={() => imageInput.current?.click()}
-        >
-          {previewImage && <Image src={previewImage} alt="" width={148} height={148} unoptimized />}
-          <span>Replace image</span>
-        </button>
+        : <div className={`admin-promo-preview admin-promo-preview--${draft.templateKey}`}>
+          <div className="admin-promo-preview-copy">
+            <input aria-label="Banner eyebrow text" className="admin-promo-inline admin-promo-inline-eyebrow" value={draft.eyebrow} maxLength={100} onChange={(event) => updateDraft("eyebrow", event.target.value)} />
+            <textarea aria-label="Banner headline" className="admin-promo-inline admin-promo-inline-title" rows={2} value={draft.title} maxLength={120} onChange={(event) => updateDraft("title", event.target.value)} />
+            <textarea aria-label="Banner description" className="admin-promo-inline admin-promo-inline-description" rows={2} value={draft.description} maxLength={240} onChange={(event) => updateDraft("description", event.target.value)} />
+            <span className="admin-promo-preview-cta">
+              <input aria-label="Button text" className="admin-promo-inline admin-promo-inline-cta" value={draft.ctaLabel} maxLength={40} onChange={(event) => updateDraft("ctaLabel", event.target.value)} />
+              <span aria-hidden>→</span>
+            </span>
+          </div>
+          <button
+            className="admin-promo-image-picker"
+            type="button"
+            aria-label="Choose a replacement banner image"
+            onClick={() => imageInput.current?.click()}
+          >
+            {previewImage && <Image src={previewImage} alt="" width={148} height={148} unoptimized />}
+            <span>Replace image</span>
+          </button>
+        </div>}
         <input
           ref={imageInput}
           className="admin-promo-file-input"
@@ -274,7 +300,6 @@ export function AdminPromotionBanners() {
           accept="image/jpeg,image/png,image/webp"
           onChange={(event) => setSelectedImage(event.target.files?.[0] ?? null)}
         />
-      </div>
 
       <div className="admin-promo-editor-fields">
         <label>Button destination
@@ -320,17 +345,32 @@ export function AdminPromotionBanners() {
           <span>{groupBanners.length} campaigns</span>
         </div>
         {templates.length > 0
-          ? <div className="admin-promo-templates">{templates.map((template) => <button
-            key={template.key}
-            type="button"
-            className={`admin-promo-template admin-promo-template--${template.key}`}
-            onClick={() => openTemplate(template.key)}
-          >
-            <span className="admin-promo-template-label">REUSABLE TEMPLATE</span>
-            <strong>{template.title}</strong>
-            <span>{template.description}</span>
-            <span className="admin-promo-template-action">Preview and create <b aria-hidden>→</b></span>
-          </button>)}</div>
+          ? <div className="admin-promo-templates">{templates.map((template) => {
+            const adTemplate = AD_TEMPLATES.find((item) => item.id === template.key);
+            return <button
+              key={template.key}
+              type="button"
+              className={`admin-promo-template admin-promo-template--${template.key}`}
+              onClick={() => openTemplate(template.key)}
+            >
+              {adTemplate
+                ? <span className={`admin-promo-template-art admin-promo-template-art--${adTemplate.templateType} admin-promo-template-art--${adTemplate.id}`}>
+                  <Image src={adTemplate.imageUrl} alt="" width={600} height={300} unoptimized />
+                  <span className="admin-promo-template-art-copy">
+                    <em>{adTemplate.name}</em>
+                    <b>{adTemplate.headline}</b>
+                    {adTemplate.subtext && <small>{adTemplate.subtext}</small>}
+                    <i>{adTemplate.ctaLabel}</i>
+                  </span>
+                </span>
+                : <>
+                  <span className="admin-promo-template-label">REUSABLE TEMPLATE</span>
+                  <strong>{template.title}</strong>
+                  <span>{template.description}</span>
+                </>}
+              <span className="admin-promo-template-action">Preview and create <b aria-hidden>→</b></span>
+            </button>;
+          })}</div>
           : <p className="card admin-promo-empty">No templates yet. This group is ready for future campaign designs.</p>}
         {loading ? <div className="card p-5"><Loader size={48} label="Loading campaigns…" className="fm-loader--block" /></div> : groupBanners.length > 0
           ? <div className="admin-promo-list">{groupBanners.map((campaign, index) => <article className="admin-promo-campaign card" key={campaign.id}>

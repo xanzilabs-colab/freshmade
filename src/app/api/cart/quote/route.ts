@@ -13,7 +13,7 @@ import { cartLineKey, resolveProductOptions, type ProductOptionGroup } from "@/l
 import { supportsProductFulfilment } from "@/lib/product-fulfilment";
 import { vendorOrderLoad } from "@/lib/vendor-order-load";
 import { effectiveMinimumOrderCents, getMinimumOrderViolations } from "@/lib/minimum-order";
-import { addAutomaticDrinks } from "@/lib/automatic-drinks";
+import { createAutomaticMenuOptionLoader } from "@/lib/automatic-menu-options";
 
 const Input = z.object({
   lines: z.array(z.object({
@@ -63,8 +63,9 @@ export async function POST(request: Request) {
       });
       groupsByProduct.set(row.product_id, groups);
     }
+    const addAutomaticMenuOptions = createAutomaticMenuOptionLoader(admin);
     for (const product of products) {
-      groupsByProduct.set(product.id, await addAutomaticDrinks(admin, product.vendor_id, product.id, groupsByProduct.get(product.id) ?? []));
+      groupsByProduct.set(product.id, await addAutomaticMenuOptions(product.vendor_id, product.id, groupsByProduct.get(product.id) ?? []));
     }
     const productById = new Map(products.map((product) => [product.id, product]));
     const selectedLines = input.lines.map((line) => {

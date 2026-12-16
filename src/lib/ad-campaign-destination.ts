@@ -4,9 +4,22 @@ type AdCampaignDestination = {
   vendors?: { slug?: string } | { slug?: string }[] | null;
 };
 
+type CampaignTarget = Pick<AdCampaignDestination, "target_type" | "target_item_id"> & { merchant_id: string };
+
 function campaignVendorSlug(campaign: AdCampaignDestination) {
   const vendor = Array.isArray(campaign.vendors) ? campaign.vendors[0] : campaign.vendors;
   return vendor?.slug;
+}
+
+export function resolveAdCampaignTarget(
+  campaign: CampaignTarget,
+  productVendorById: ReadonlyMap<string, string>,
+) {
+  if (campaign.target_type === "menu_item" && campaign.target_item_id
+    && productVendorById.get(campaign.target_item_id) === campaign.merchant_id) {
+    return { target_type: campaign.target_type, target_item_id: campaign.target_item_id };
+  }
+  return { target_type: "store", target_item_id: null };
 }
 
 export function adCampaignHref(campaign: AdCampaignDestination) {

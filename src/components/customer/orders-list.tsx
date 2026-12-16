@@ -7,30 +7,13 @@ import { zar } from "@/lib/money";
 import { useCart } from "./cart-store";
 import { Loader } from "@/components/ui/loader";
 import { OrderPinCard, OrderThumb } from "./order-ui";
-import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
+import { optionSummary } from "@/lib/product-options";
 import { requireSavedCustomerSession } from "@/lib/customer-session";
+import { getCustomerOrderSnapshot, setCustomerOrderSnapshot, type CustomerOrder } from "@/lib/customer-order-cache";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { customerOrderStep, customerOrderStatusLabel, customerOrderSteps } from "@/lib/customer-order-status";
 import { OrdersBottomDock } from "./orders-bottom-dock";
 import { ReviewOrderForm } from "./review-order-form";
-
-type Order = {
-  id: string;
-  number: number;
-  status: string;
-  fulfilment: string;
-  total_cents: number;
-  created_at: string;
-  completed_at: string | null;
-  ready_eta: string | null;
-  vendor_id: string;
-  is_demo: boolean;
-  has_review: boolean;
-  vendor_logo_url?: string | null;
-  vendors?: { business_name: string; slug: string; logo_path?: string | null } | null;
-  order_items: { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; options_snapshot: OptionSnapshot[]; image_url?: string | null }[];
-  review_rating: number | null;
-};
 
 const ACTIVE = ["pending_payment", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
 const PIN_STATUSES = ["ready", "picked_up", "out_for_delivery"];
@@ -38,7 +21,7 @@ function orderDate(value: string) {
   return new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 }
 
-function activeHeading(order: Order) {
+function activeHeading(order: CustomerOrder) {
   if (order.status === "pending_payment") return "Complete your payment";
   if (order.status === "awaiting_vendor") return "Your order was sent";
   if (order.status === "preparing") return "Your food is being prepared";
@@ -47,25 +30,27 @@ function activeHeading(order: Order) {
   return "Your driver is heading to you";
 }
 
-function summary(order: Order) {
+function summary(order: CustomerOrder) {
   return order.order_items.map((item) => {
     const opts = optionSummary(item.options_snapshot ?? []);
     return `${item.quantity} × ${item.name_snapshot}${opts ? ` (${opts})` : ""}`;
   }).join(", ");
 }
 
-function itemCount(order: Order) {
+function itemCount(order: CustomerOrder) {
   return order.order_items.reduce((count, item) => count + item.quantity, 0);
 }
 
 export function OrdersList({ paymentComplete = false }: { paymentComplete?: boolean }) {
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [pins, setPins] = useState<Record<string, string>>({});
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [sessionReady, setSessionReady] = useState(false);
   const [accountRequired, setAccountRequired] = useState(false);
+  const [customerId, setCustomerId] = useState<string | null>(null);
+  const [hasSnapshot, setHasSnapshot] = useState(false);
   const [filter, setFilter] = useState<"all" | "live" | "past">("all");
   const [reviewOrderId, setReviewOrderId] = useState<string | null>(null);
   const cart = useCart();
@@ -76,24 +61,38 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
   }, [cart, paymentComplete]);
 
   const reload = useCallback(async () => {
+    if (!customerId) return;
     try {
       const response = await fetch("/api/orders", { cache: "no-store" });
-      const body = await response.json() as { orders?: Order[]; error?: string; accountRequired?: boolean };
+      const body = await response.json() as { orders?: CustomerOrder[]; error?: string; accountRequired?: boolean };
       if (!response.ok) throw new Error(body.error ?? "Could not load orders.");
-      setOrders(body.orders ?? []);
-      setAccountRequired(Boolean(body.accountRequired));
+      const snapshot = { orders: body.orders ?? [], accountRequired: Boolean(body.accountRequired) };
+      setCustomerOrderSnapshot(customerId, snapshot);
+      setOrders(snapshot.orders);
+      setAccountRequired(snapshot.accountRequired);
+      setHasSnapshot(true);
       setError("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load orders.");
     } finally {
       setLoaded(true);
     }
-  }, []);
+  }, [customerId]);
 
   useEffect(() => {
     let active = true;
-    void requireSavedCustomerSession().then(() => {
-      if (active) setSessionReady(true);
+    void requireSavedCustomerSession().then((userId) => {
+      if (active) {
+        setCustomerId(userId);
+        const snapshot = getCustomerOrderSnapshot(userId);
+        if (snapshot) {
+          setOrders(snapshot.orders);
+          setAccountRequired(snapshot.accountRequired);
+          setHasSnapshot(true);
+          setLoaded(true);
+        }
+        setSessionReady(true);
+      }
     }).catch((reason: unknown) => {
       if (active) {
         const sessionMessage = reason instanceof Error ? reason.message : "Could not load orders.";
@@ -136,7 +135,7 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
     past: orders.filter((o) => !ACTIVE.includes(o.status)),
   }), [orders]);
 
-  function reorder(order: Order) {
+  function reorder(order: CustomerOrder) {
     const slug = order.vendors?.slug;
     if (!slug || !order.order_items.length) {
       setMessage("This order can’t be added again. Visit the shop to check its current menu.");
@@ -182,10 +181,11 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
         >{label}</button>)}
       </div>
       {message && <p className="fm-snackbar fm-snackbar--info" role="status">{message}</p>}
+      {error && hasSnapshot && <p className="fm-snackbar fm-snackbar--info" role="status">Showing saved orders. Could not refresh: {error}</p>}
       {accountRequired ? <section className="cm-empty-state"><span className="cm-empty-icon" aria-hidden>🔐</span><h2>Sign in to see your orders</h2>
         <p>Orders are private to the account that placed them. Sign in with Google or link your WhatsApp number to this guest account to keep its order history.</p>
         <Link className="cm-button" href="/account/sign-in?preserve=guest">Sign in or save account</Link>
-      </section> : error ? <section className="cm-empty-state" role="alert"><h2>We couldn’t load your orders</h2><p>{error}</p><button className="cm-button" type="button" onClick={() => window.location.reload()}>Try again</button></section>
+      </section> : error && !hasSnapshot ? <section className="cm-empty-state" role="alert"><h2>We couldn’t load your orders</h2><p>{error}</p><button className="cm-button" type="button" onClick={() => window.location.reload()}>Try again</button></section>
         : !loaded ? <Loader size={88} label="Loading your orders…" className="fm-loader--block" /> : orders.length ? <>
         {filter !== "past" && active.length > 0 && <>
           <div className="cm-ord-wrap">

@@ -4,7 +4,8 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getReviewStats } from "@/lib/reviews";
-import { addAutomaticDrinks } from "@/lib/automatic-drinks";
+import { createAutomaticMenuOptionLoader } from "@/lib/automatic-menu-options";
+import type { ProductOptionGroup } from "@/lib/product-options";
 
 const Id = z.string().uuid();
 
@@ -21,7 +22,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 
     let vendorQuery = admin.from("vendors")
       .select("id,slug,business_name,logo_path,status,is_demo,compliance_documents_due_at,default_prep_minutes,accepts_delivery,accepts_collection,orders_paused,auto_accept_volume_limit,max_active_orders")
-      .eq("id", product.vendor_id).in("status", ["active", "proxy_approved"]);
+      .eq("id", product.vendor_id).in("status", ["active", "proxy_approved"]).eq("is_store_active", true);
     if (!demoVendorsEnabled()) vendorQuery = vendorQuery.eq("is_demo", false);
     const { data: vendor, error: vendorError } = await vendorQuery.single();
     if (vendorError && vendorError.code !== "PGRST116") throw vendorError;
@@ -46,10 +47,17 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const capacityReached = vendor.max_active_orders !== null && activeOrderCount >= vendor.max_active_orders;
     if (optionError) throw optionError;
     if (reviewsError) throw reviewsError;
-    const optionGroups = await addAutomaticDrinks(admin, vendor.id, product.id, (optionRows ?? []).map((group) => ({
+    let optionGroups: ProductOptionGroup[] = (optionRows ?? []).map((group) => ({
       ...group,
       product_options: (group.product_options ?? []).slice().sort((a, b) => a.sort_order - b.sort_order),
-    })));
+    }));
+    const warnings: string[] = [];
+    try {
+      optionGroups = await createAutomaticMenuOptionLoader(admin)(vendor.id, product.id, optionGroups);
+    } catch (error) {
+      console.error("Could not load optional menu choices for this item.", error);
+      warnings.push("Optional drink and side choices are temporarily unavailable.");
+    }
     const images = (product.product_images ?? []).slice().sort((a, b) => a.sort_order - b.sort_order)
       .flatMap(({ path }) => {
         const url = catalogImageUrl(path, (imagePath) => admin.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl);
@@ -89,6 +97,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       reviewSummary,
       recentReviews: recentReviews ?? [],
       optionGroups,
+      warnings,
     }, { headers: { "Cache-Control": "public, max-age=30, stale-while-revalidate=60" } });
   } catch (error) {
     return toResponse(error);

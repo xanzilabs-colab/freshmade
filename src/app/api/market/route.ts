@@ -165,6 +165,6 @@ export async function GET(request: Request) {
   });
   const categoriesForBrowsing = marketBrowseCategories(categories ?? []);
   return Response.json({ vendors, categories: categoriesForBrowsing, popularItemsAvailable }, {
-    headers: { "Cache-Control": "no-store" },
+    headers: { "Cache-Control": "private, max-age=60, stale-while-revalidate=120" },
   });
 }

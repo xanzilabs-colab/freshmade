@@ -17,6 +17,7 @@ export async function requireSavedCustomerSession() {
   if (result.role !== "customer" || result.userId !== user.id || result.isAnonymous) {
     throw new Error("Your customer session changed. Sign in again to view your orders.");
   }
+  return user.id;
 }
 
 export function ensureCustomerSession() {

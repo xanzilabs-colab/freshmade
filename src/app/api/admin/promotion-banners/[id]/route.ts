@@ -8,13 +8,13 @@ import {
   type PromotionBannerRow,
   uploadPromotionBannerImage,
 } from "@/lib/marketplace-promotion-banners";
-import { isSafePromotionBannerHref, PROMOTION_BANNER_TEMPLATES } from "@/lib/promotion-banner-templates";
+import { isPromotionBannerTemplateKey, isSafePromotionBannerHref, PROMOTION_BANNER_TEMPLATES, type PromotionBannerTemplateKey } from "@/lib/promotion-banner-templates";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 type RouteContext = { params: Promise<{ id: string }> };
 const BannerId = z.string().uuid();
 const FormFields = z.object({
-  templateKey: z.enum(["green", "orange"]),
+  templateKey: z.custom<PromotionBannerTemplateKey>(isPromotionBannerTemplateKey),
   eyebrow: z.string().trim().min(1).max(100),
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().min(1).max(240),
