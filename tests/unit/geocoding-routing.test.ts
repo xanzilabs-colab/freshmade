@@ -77,6 +77,26 @@ describe("Google reverse geocoding", () => {
     expect(JSON.stringify(body)).not.toContain("test-server-key");
   });
 
+  it("logs Google's reverse-geocoding failure reason without exposing the API key", async () => {
+    vi.stubEnv("GOOGLE_MAPS_SERVER_API_KEY", "test-server-key");
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      status: "REQUEST_DENIED",
+      error_message: "Geocoding API is not enabled.",
+      results: [],
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const logError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const response = await reverseRoute(reverseRequest({ lat: "-24.3", lng: "29.5" }));
+
+    expect(response.status).toBe(502);
+    expect(logError).toHaveBeenCalledWith(
+      "Google reverse geocoding failed.",
+      "Google Geocoding failed with status REQUEST_DENIED: Geocoding API is not enabled.",
+    );
+    expect(logError.mock.calls.flat().join(" ")).not.toContain("test-server-key");
+  });
+
   it("passes GPS accuracy to the reverse-geocoding endpoint", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       formattedAddress: "Lebowakgomo, South Africa",

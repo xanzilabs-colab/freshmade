@@ -1,7 +1,7 @@
 {
   "name": "Fetcha Vendor",
   "short_name": "Vendor",
-  "start_url": "/vendor",
+  "start_url": "/vendor/",
   "scope": "/vendor/",
   "display": "standalone",
   "background_color": "#04BDB7",

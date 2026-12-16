@@ -4,6 +4,7 @@ import { z } from "zod";
 
 const GoogleGeocodeSchema = z.object({
   status: z.string(),
+  error_message: z.string().optional(),
   results: z.array(z.object({
     formatted_address: z.string(),
     place_id: z.string().optional(),
@@ -37,7 +38,8 @@ function normalizeGoogleResults(payload: unknown, areaOnly: boolean): GoogleGeoc
   const parsed = GoogleGeocodeSchema.safeParse(payload);
   if (!parsed.success) throw new Error("Google Geocoding returned an invalid response.");
   if (parsed.data.status !== "OK" && parsed.data.status !== "ZERO_RESULTS") {
-    throw new Error(`Google Geocoding failed with status ${parsed.data.status}.`);
+    const detail = parsed.data.error_message?.replace(/[.!?]+$/, "");
+    throw new Error(`Google Geocoding failed with status ${parsed.data.status}${detail ? `: ${detail}` : ""}.`);
   }
   const candidates = areaOnly
     ? parsed.data.results.filter((result) => result.types.some((type) => areaTypes.includes(type)))

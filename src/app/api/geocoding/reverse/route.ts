@@ -71,7 +71,7 @@ export async function GET(request: Request) {
     if (reason instanceof Error && reason.name === "TimeoutError") {
       return NextResponse.json({ error: "Google address lookup timed out." }, { status: 504 });
     }
-    console.error("Google reverse geocoding failed.");
+    console.error("Google reverse geocoding failed.", reason instanceof Error ? reason.message : reason);
     return NextResponse.json({ error: "Google address lookup is temporarily unavailable." }, { status: 502 });
   }
 }
