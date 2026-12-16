@@ -4,6 +4,10 @@ import {
   marketplaceCategoryIdsForSelection,
   marketplaceServiceForCategory,
 } from "@/lib/marketplace-services";
+import {
+  productMatchesMarketplaceCategory,
+  vendorMatchesMarketplaceCategory,
+} from "@/lib/marketplace-product-categories";
 
 describe("marketBrowseCategories", () => {
   it("returns only the approved home-screen category labels in order", () => {
@@ -98,5 +102,29 @@ describe("marketplace browse scopes", () => {
     expect(ids).toEqual(["drinks"]);
     expect(marketplaceServiceForCategory("food")?.id).toBe("food");
     expect(marketplaceServiceForCategory("alcohol")?.id).toBe("liquor");
+  });
+});
+
+describe("marketplace product category matching", () => {
+  const groceryShopWithBeer = {
+    category: { id: "spaza", name: "Spaza Shop", parent_id: null },
+    categories: [{ id: "spaza", name: "Spaza Shop", parent_id: null }],
+    products: [{ name: "Castle Light Beer", menu_category: "Drinks" }],
+  };
+
+  it("includes a shop in Liquor when its product is alcohol despite its grocery category", () => {
+    expect(vendorMatchesMarketplaceCategory(groceryShopWithBeer, ["Alcohol", "Liquor"], ["liquor"])).toBe(true);
+    expect(productMatchesMarketplaceCategory(groceryShopWithBeer.products[0], ["Alcohol"])).toBe(true);
+  });
+
+  it("does not mistake an ordinary soft drink for alcohol", () => {
+    expect(productMatchesMarketplaceCategory(
+      { name: "Orange Soda", menu_category: "Drinks" },
+      ["Alcohol", "Liquor"],
+    )).toBe(false);
+    expect(productMatchesMarketplaceCategory(
+      { name: "Orange Soda", menu_category: "Drinks" },
+      ["Drinks"],
+    )).toBe(true);
   });
 });

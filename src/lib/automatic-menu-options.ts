@@ -1,5 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { ProductOptionGroup } from "@/lib/product-options";
+import { isAlcoholicProduct } from "@/lib/marketplace-product-categories";
+export { isAlcoholicProduct } from "@/lib/marketplace-product-categories";
 
 type MenuAddon = {
   id: string;
@@ -40,11 +42,6 @@ export type SimilarMenuProduct = {
 
 function normalized(value: string | null): string {
   return value?.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() ?? "";
-}
-
-export function isAlcoholicProduct(category: string | null, name: string): boolean {
-  const value = `${normalized(category)} ${normalized(name)}`;
-  return /\b(alcohol|alcoholic|liquor|beer|lager|ale|cider|wine|champagne|spirits?|vodka|whisky|whiskey|gin|rum|brandy|tequila|cocktails?)\b/.test(value);
 }
 
 function isBeverage(category: string | null, name: string): boolean {

@@ -24,6 +24,10 @@ import {
   marketplaceServiceCategoryIds,
   marketplaceServiceForCategory,
 } from "@/lib/marketplace-services";
+import {
+  productMatchesMarketplaceCategory,
+  vendorMatchesMarketplaceCategory,
+} from "@/lib/marketplace-product-categories";
 
 type Product = {
   id: string;
@@ -602,11 +606,18 @@ export function MarketHome({
     if (!browseMode || (!initialCategory && !browseService)) return null;
     return marketplaceCategoryIdsForSelection(initialCategory, categories, browseService?.id);
   }, [browseMode, browseService, categories, initialCategory]);
+  const browseCategory = categories.find((category) => category.slug === initialCategory)
+    ?? categories.find((category) => category.slug === browseService?.categorySlug);
+  const browseCategoryLabels = useMemo(() => [
+    browseCategory?.name,
+    browseService && initialCategory === browseService.categorySlug ? browseService.label : initialCategory,
+    !initialCategory ? browseService?.label : undefined,
+  ].filter((label): label is string => Boolean(label)), [browseCategory?.name, browseService, initialCategory]);
   const matchesBrowseScope = useCallback((vendor: Vendor) => {
     if (!browseCategoryIds) return true;
-    return vendor.categories.some((category) => browseCategoryIds.includes(category.id) || (category.parent_id && browseCategoryIds.includes(category.parent_id)));
-  }, [browseCategoryIds]);
-  const browseTitle = categories.find((category) => category.slug === initialCategory)?.name
+    return vendorMatchesMarketplaceCategory(vendor, browseCategoryLabels, browseCategoryIds);
+  }, [browseCategoryIds, browseCategoryLabels]);
+  const browseTitle = browseCategory?.name
     ?? browseService?.label
     ?? "Shop";
   const browseServiceCategorySlugs = new Set<string>(browseService?.categorySlugs ?? []);
@@ -615,9 +626,7 @@ export function MarketHome({
     : browseMode ? categories : [];
   const matchesSelectedCategories = useCallback((vendor: Vendor) => selectedCategories.length === 0 || selectedCategories.some((name) => {
     const selectedCategory = categories.find((item) => item.name === name);
-    return vendor.category?.name === name
-      || Boolean(selectedCategory?.categoryIds?.includes(vendor.category?.id ?? ""))
-      || Boolean(selectedCategory && vendor.category?.parent_id === selectedCategory.id);
+    return vendorMatchesMarketplaceCategory(vendor, [name], selectedCategory?.categoryIds ?? []);
   }), [categories, selectedCategories]);
   const visible = useMemo(() => vendors.filter((vendor) => {
     const matchesScope = matchesBrowseScope(vendor);
@@ -641,14 +650,13 @@ export function MarketHome({
   const dishes = useMemo(() => visible.flatMap((vendor) => vendor.products.slice(0, 3).map((product) => ({ product, vendor }))), [visible]);
   const categoryMatches = useCallback((vendor: Vendor, names: string[]) => {
     const categoryIds = categories.filter((category) => names.includes(category.name)).flatMap((category) => category.categoryIds ?? []);
-    return vendor.categories.some((category) => names.includes(category.name)
-      || categoryIds.includes(category.id)
-      || Boolean(category.parent_id && categoryIds.includes(category.parent_id)));
+    return vendorMatchesMarketplaceCategory(vendor, names, categoryIds);
   }, [categories]);
   const categoryProducts = useCallback((names: string[], limit: number) => visible.flatMap((vendor) => {
-    if (!categoryMatches(vendor, names)) return [];
-    return vendor.products.map((product) => ({ product, vendor }));
-  }).sort((a, b) => b.product.order_count - a.product.order_count).slice(0, limit), [categoryMatches, visible]);
+    return vendor.products
+      .filter((product) => productMatchesMarketplaceCategory(product, names))
+      .map((product) => ({ product, vendor }));
+  }).sort((a, b) => b.product.order_count - a.product.order_count).slice(0, limit), [visible]);
   const popularItems = useMemo(() => visible.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
     .sort((a, b) => b.product.order_count - a.product.order_count || a.product.name.localeCompare(b.product.name))
     .slice(0, 10), [visible]);
@@ -660,7 +668,9 @@ export function MarketHome({
     .slice(0, 7), [visible]);
   const kotaItems = useMemo(() => visible.flatMap((vendor) => {
     if (!categoryMatches(vendor, ["Kotas"])) return [];
-    const product = [...vendor.products].sort((a, b) => b.order_count - a.order_count)[0];
+    const product = vendor.products
+      .filter((item) => productMatchesMarketplaceCategory(item, ["Kotas"]))
+      .sort((a, b) => b.order_count - a.order_count)[0];
     return product ? [{ product, vendor }] : [];
   }).sort((a, b) => b.product.order_count - a.product.order_count).slice(0, 20), [categoryMatches, visible]);
   const wingsItems = useMemo(() => categoryProducts(["Wings"], 10), [categoryProducts]);
@@ -681,9 +691,22 @@ export function MarketHome({
     .filter((service) => service.id !== "parcel" && (!browseMode || !browseService || service.id === browseService.id))
     .map((service) => {
       const categoryIds = marketplaceServiceCategoryIds(service, categories);
-      const sectionVendors = visible.filter((vendor) => vendor.categories.some((category) =>
-        categoryIds.includes(category.id) || (category.parent_id && categoryIds.includes(category.parent_id))));
-      const items = sectionVendors.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
+      const serviceCategorySlugs = new Set<string>(service.categorySlugs);
+      const categoryLabels = [
+        service.label,
+        ...categories.filter((category) => serviceCategorySlugs.has(category.slug)).map((category) => category.name),
+      ];
+      const sectionVendors = visible.filter((vendor) =>
+        vendorMatchesMarketplaceCategory(vendor, categoryLabels, categoryIds));
+      const items = sectionVendors.flatMap((vendor) => {
+        const matchingProducts = vendor.products.filter((product) =>
+          productMatchesMarketplaceCategory(product, categoryLabels));
+        const assignedToService = vendorMatchesMarketplaceCategory(vendor, [], categoryIds);
+        const products = matchingProducts.length > 0
+          ? matchingProducts
+          : assignedToService ? vendor.products : [];
+        return products.map((product) => ({ product, vendor }));
+      })
         .sort((a, b) => b.product.order_count - a.product.order_count || a.product.name.localeCompare(b.product.name))
         .slice(0, 10);
       return { service, vendors: sectionVendors, items };
