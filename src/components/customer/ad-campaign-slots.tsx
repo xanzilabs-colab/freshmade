@@ -21,15 +21,19 @@ type Campaign = {
 };
 
 function CampaignSplitImage({ src }: { src: string | null }) {
-  const [failed, setFailed] = useState(false);
-  return <Image
-    src={!failed && src ? src : "/assets/categories/Plates.webp"}
-    alt=""
-    width={100}
-    height={100}
-    unoptimized
-    onError={() => setFailed(true)}
-  />;
+  const [loaded, setLoaded] = useState(false);
+  return <div className="cm-ad-split-image">
+    <Image src="/assets/categories/Plates.webp" alt="" fill sizes="(max-width: 640px) 42vw, 260px" unoptimized />
+    {src && <Image
+      className={`cm-ad-split-image-remote${loaded ? " is-loaded" : ""}`}
+      src={src}
+      alt=""
+      fill
+      sizes="(max-width: 640px) 42vw, 260px"
+      unoptimized
+      onLoad={() => setLoaded(true)}
+    />}
+  </div>;
 }
 
 export function AdCampaignSlots({ placement }: { placement: AdPlacement }) {
