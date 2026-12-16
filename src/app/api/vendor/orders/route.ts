@@ -15,6 +15,7 @@ const Action = z.object({
 export async function GET() {
   try {
     const { vendor } = await requireVendor();
+    if (vendor.platform_managed) throw new HttpError(403, "Orders for this shop are managed in the admin app.");
     const admin = supabaseAdmin();
     const selection = "id,number,status,fulfilment,total_cents,group_id,payment_method,payment_option,payment_status,amount_received,created_at,delivered_at,ready_eta,ready_at,prep_minutes,is_immediate,checkout_groups(contact_name,payment_method,payment_status),order_items(name_snapshot,quantity,line_total_cents,options_snapshot)";
     const { start, end } = southAfricanDayBounds();
@@ -55,6 +56,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const { vendor } = await requireVendor();
+    if (vendor.platform_managed) throw new HttpError(403, "Orders for this shop are managed in the admin app.");
     const input = Action.parse(await request.json());
     const { data: current, error } = await supabaseAdmin().from("orders").select("id,status,fulfilment").eq("id", input.orderId).eq("vendor_id", vendor.id).single();
     if (error || !current) throw new HttpError(404, "Order not found.");

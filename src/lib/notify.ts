@@ -109,7 +109,7 @@ export async function enqueueAppNotification(input: {
 
 export async function notifyOrderEvent(orderId: string, event: string, options: { dispatch?: boolean } = {}) {
   const { data: order, error } = await supabaseAdmin().from("orders")
-    .select("id,number,status,fulfilment,total_cents,customer_id,vendor_id,driver_id,is_demo,group_id,prep_minutes,vendors(business_name,whatsapp_e164,owner_id),checkout_groups(contact_name,contact_phone_e164,public_code),order_items(name_snapshot,quantity)")
+    .select("id,number,status,fulfilment,total_cents,customer_id,vendor_id,driver_id,is_demo,group_id,prep_minutes,vendors(business_name,whatsapp_e164,owner_id,platform_managed),checkout_groups(contact_name,contact_phone_e164,public_code),order_items(name_snapshot,quantity)")
     .eq("id", orderId).single();
   if (error || !order) throw error ?? new Error("Order notification target was not found.");
   const vendor = oneRelation(order.vendors);
@@ -118,13 +118,25 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
   const orderItems = order.order_items as { name_snapshot: string; quantity: number }[];
   const items = orderItems.map((item) => `${item.quantity}× ${item.name_snapshot}`).join(", ");
   const itemCount = orderItems.reduce((count, item) => count + item.quantity, 0);
+  if (vendor.platform_managed) {
+    const { data: admins, error: adminsError } = await supabaseAdmin().from("profiles").select("id").eq("role", "admin");
+    if (adminsError) throw adminsError;
+    const title = event === "awaiting_vendor" ? "New managed-shop order" : `Managed order ${event.replaceAll("_", " ")}`;
+    for (const admin of admins ?? []) {
+      await enqueuePush(admin.id, event, {
+        title,
+        body: `#${order.number} · ${vendor.business_name} · ${items}`,
+        url: "/admin/managed-orders",
+      }, `push:${orderId}:admin:${admin.id}:${event}`);
+    }
+  }
   if (event === "awaiting_vendor") {
     const autoAccepted = order.status !== "awaiting_vendor";
-    if (vendor.whatsapp_e164) {
+    if (!vendor.platform_managed && vendor.whatsapp_e164) {
       await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", autoAccepted, orderId, number: order.number, items, itemCount, total: order.total_cents }, `wa:${orderId}:vendor:${event}`);
     }
     await enqueue(group.contact_phone_e164, event, { orderId, text: `${vendor.business_name} received your order #${order.number}. We’ll keep you updated.`, template: "customer_order_confirmed", vars: [group.contact_name, `#${order.number}`] }, `wa:${orderId}:customer:${event}`);
-    if (vendor.owner_id) {
+    if (!vendor.platform_managed && vendor.owner_id) {
       await enqueuePush(vendor.owner_id, event, { title: autoAccepted ? "Order auto-accepted" : "New order", body: `Order #${order.number} · ${items}`, url: "/vendor/orders" }, `push:${orderId}:vendor:${event}`);
       const content = orderNotificationContent({ role: "vendor", event, orderNumber: order.number, autoAccepted });
       if (content) await enqueueAppNotification({
@@ -151,10 +163,10 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
       }
     }
   } else if (event === "vendor_reminder") {
-    if (vendor.whatsapp_e164) {
+    if (!vendor.platform_managed && vendor.whatsapp_e164) {
       await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", orderId, number: order.number, items, itemCount, total: order.total_cents }, `wa:${orderId}:vendor_reminder`);
     }
-    if (vendor.owner_id) {
+    if (!vendor.platform_managed && vendor.owner_id) {
       await enqueuePush(vendor.owner_id, event, { title: "Order needs your response", body: `Order #${order.number} is waiting.`, url: "/vendor/orders" }, `push:${orderId}:vendor_reminder`);
       const content = orderNotificationContent({ role: "vendor", event, orderNumber: order.number });
       if (content) await enqueueAppNotification({
@@ -169,7 +181,7 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
       const { data: pickupPin, error: pickupPinError } = await supabaseAdmin().from("order_pins")
         .select("pin").eq("order_id", orderId).eq("kind", "pickup").single();
       if (pickupPinError) throw pickupPinError;
-      if (vendor.whatsapp_e164) {
+      if (!vendor.platform_managed && vendor.whatsapp_e164) {
         await enqueue(vendor.whatsapp_e164, event, {
           orderId,
           text: `Order #${order.number} is ready for driver pickup. Before handing over the order, ask the driver to show their Fetcha app and match this pickup code: ${pickupPin.pin}.`,
@@ -232,7 +244,7 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
     }, `wa:${orderId}:customer:${event}`);
     await enqueuePush(order.customer_id, event, { title: "Order update", body: text, url: `/orders/${orderId}` }, `push:${orderId}:customer:${event}`);
   } else if (event === "driver_claimed") {
-    if (vendor.owner_id) {
+    if (!vendor.platform_managed && vendor.owner_id) {
       await enqueuePush(vendor.owner_id, event, { title: "Driver claimed delivery", body: `A driver has claimed order #${order.number}.`, url: "/vendor/orders" }, `push:${orderId}:vendor:${event}`);
       const content = orderNotificationContent({ role: "vendor", event, orderNumber: order.number });
       if (content) await enqueueAppNotification({
@@ -347,8 +359,12 @@ export async function notifyParcelEvent(
 }
 
 export async function processNewVendorOrder(orderId: string, alreadyAccepted = false) {
+  const { data: order, error: orderError } = await supabaseAdmin().from("orders")
+    .select("id,vendor_id,vendors(platform_managed)").eq("id", orderId).single();
+  if (orderError) throw orderError;
+  const vendor = oneRelation(order.vendors);
   let result: { accepted?: boolean; status?: string } | null = null;
-  if (!alreadyAccepted) {
+  if (!alreadyAccepted && !vendor?.platform_managed) {
     const { data, error } = await supabaseAdmin().rpc("auto_accept_vendor_order", { p_order: orderId });
     if (error) throw error;
     result = data as { accepted?: boolean; status?: string } | null;
@@ -362,6 +378,10 @@ export async function processNewVendorOrder(orderId: string, alreadyAccepted = f
 }
 
 export async function advanceVendorOrderQueue(vendorId: string) {
+  const { data: vendor, error: vendorError } = await supabaseAdmin().from("vendors")
+    .select("platform_managed").eq("id", vendorId).single();
+  if (vendorError) throw vendorError;
+  if (vendor.platform_managed) return 0;
   const { data: waiting, error } = await supabaseAdmin().from("orders")
     .select("id").eq("vendor_id", vendorId).eq("status", "awaiting_vendor")
     .order("awaiting_since", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true });

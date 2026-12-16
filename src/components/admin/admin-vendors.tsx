@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { zar } from "@/lib/money";
 import { Loader } from "@/components/ui/loader";
 
@@ -10,6 +11,7 @@ type Vendor = {
   business_name: string;
   status: string;
   status_reason: string | null;
+  platform_managed: boolean;
   proxy_approved_at: string | null;
   is_demo: boolean;
   agreed_to_vendor_terms: boolean;
@@ -119,6 +121,25 @@ export function AdminVendors() {
     }
   }
 
+  async function setPlatformManaged(vendorId: string, platformManaged: boolean) {
+    setError("");
+    setActing(vendorId);
+    try {
+      const response = await fetch("/api/admin/vendors", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ vendorId, action: "set_platform_managed", platformManaged }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not update managed-shop settings.");
+      await reload();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not update managed-shop settings.");
+    } finally {
+      setActing(null);
+    }
+  }
+
   async function loadDocuments(vendorId: string) {
     setError("");
     setLoadingDocuments(vendorId);
@@ -182,6 +203,7 @@ export function AdminVendors() {
               <h2 className="font-bold">{vendor.business_name}</h2>
               <span className="rounded-full bg-[var(--bg)] px-3 py-1 text-xs font-bold capitalize">{vendor.status === "proxy_approved" ? "Proxy auto-approved" : vendor.status.replaceAll("_", " ")}</span>
               {vendor.is_demo && <span className="rounded-full bg-[var(--bg)] px-3 py-1 text-xs font-bold">Sample listing</span>}
+              {vendor.platform_managed && <span className="rounded-full bg-[var(--primary-50)] px-3 py-1 text-xs font-bold text-[var(--primary-700)]">Platform managed</span>}
             </div>
             <p className="text-sm text-[var(--text-2)]">{vendor.categories?.name ?? "No category"} · {vendor.whatsapp_e164 ?? "WhatsApp not linked"}</p>
             <p className="mt-1 text-xs text-[var(--muted)]">Location pin {privateDetails?.location_confirmed_at ? "confirmed" : "missing"} · ID {privateDetails?.hasIdDocument ? "on file" : "missing"} · selfie {privateDetails?.hasSelfie ? "on file" : "missing"} · bank proof {privateDetails?.hasBankProof ? "on file" : "missing"}</p>
@@ -222,6 +244,10 @@ export function AdminVendors() {
             </form>}
           </div>
           <div className="flex flex-wrap gap-2 lg:justify-end">
+            <button className="btn btn-secondary" disabled={acting === vendor.id} onClick={() => void setPlatformManaged(vendor.id, !vendor.platform_managed)}>
+              {acting === vendor.id ? "Saving…" : vendor.platform_managed ? "Turn off managed handling" : "Manage orders in admin"}
+            </button>
+            {vendor.platform_managed && <Link className="btn btn-primary" href={`/admin/vendors/${vendor.id}/menu`}>Manage menu</Link>}
             {["proxy_approved", "pending_review"].includes(vendor.status) && <button className="btn btn-primary" disabled={!hasAllDocuments || !hasLegalAcceptance || acting === vendor.id} onClick={() => void act(vendor.id, "approve")}>{vendor.status === "proxy_approved" ? "Final approve" : "Approve"}</button>}
             {["proxy_approved", "pending_review"].includes(vendor.status) && <button className="btn btn-secondary" disabled={acting === vendor.id} onClick={() => requestReason(vendor.id, "reject")}>Reject</button>}
             {["active", "proxy_approved", "pending_review"].includes(vendor.status) && <>

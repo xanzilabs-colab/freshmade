@@ -13,6 +13,7 @@ const Action = z.discriminatedUnion("action", [
   z.object({ vendorId: VendorId, action: z.literal("reject"), reason: z.string().trim().min(1).max(500) }),
   z.object({ vendorId: VendorId, action: z.literal("reinstate"), note: z.string().trim().max(500).optional() }),
   z.object({ vendorId: VendorId, action: z.literal("return_to_draft"), note: z.string().trim().max(500).optional() }),
+  z.object({ vendorId: VendorId, action: z.literal("set_platform_managed"), platformManaged: z.boolean() }),
 ]);
 type VendorMetric = {
   vendor_id: string;
@@ -38,7 +39,7 @@ export async function GET() {
     await requireRole("admin");
     const admin = supabaseAdmin();
     const [vendorsResult, metricsResult] = await Promise.all([
-      admin.from("vendors").select("id,business_name,slug,status,status_reason,status_changed_at,proxy_approved_at,whatsapp_e164,created_at,compliance_documents_due_at,fee_plan,is_demo,agreed_to_vendor_terms,agreed_to_food_safety,legal_signature_timestamp,categories(name),vendor_private(location_confirmed_at,bank_name,id_doc_path,selfie_path,bank_proof_path)").order("created_at", { ascending: false }),
+      admin.from("vendors").select("id,business_name,slug,status,status_reason,status_changed_at,proxy_approved_at,whatsapp_e164,created_at,compliance_documents_due_at,fee_plan,is_demo,platform_managed,agreed_to_vendor_terms,agreed_to_food_safety,legal_signature_timestamp,categories(name),vendor_private(location_confirmed_at,bank_name,id_doc_path,selfie_path,bank_proof_path)").order("created_at", { ascending: false }),
       admin.rpc("admin_vendor_metrics"),
     ]);
     if (vendorsResult.error) throw vendorsResult.error;
@@ -71,9 +72,29 @@ export async function POST(request: Request) {
     const input = Action.parse(await request.json());
     const admin = supabaseAdmin();
     const { data: current, error: currentError } = await admin.from("vendors")
-      .select("id,status,is_demo,agreed_to_vendor_terms,agreed_to_food_safety,legal_signature_timestamp").eq("id", input.vendorId).maybeSingle();
+      .select("id,status,is_demo,platform_managed,agreed_to_vendor_terms,agreed_to_food_safety,legal_signature_timestamp").eq("id", input.vendorId).maybeSingle();
     if (currentError) throw currentError;
     if (!current) throw new HttpError(404, "Vendor not found.");
+    if (input.action === "set_platform_managed") {
+      if (current.platform_managed && !input.platformManaged) {
+        const { count, error: activeOrdersError } = await admin.from("orders").select("id", { count: "exact", head: true })
+          .eq("vendor_id", input.vendorId)
+          .in("status", ["awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"]);
+        if (activeOrdersError) throw activeOrdersError;
+        if ((count ?? 0) > 0) throw new HttpError(409, "Complete all active orders before turning off platform-managed handling.");
+      }
+      const { data: vendor, error } = await admin.from("vendors").update({ platform_managed: input.platformManaged })
+        .eq("id", input.vendorId).select("id,platform_managed").single();
+      if (error) throw error;
+      const { error: auditError } = await admin.from("admin_audit").insert({
+        actor_id: user.id,
+        action: input.action,
+        target: input.vendorId,
+        details: { previousPlatformManaged: current.platform_managed, platformManaged: input.platformManaged },
+      });
+      if (auditError) throw auditError;
+      return Response.json({ vendor });
+    }
     if (input.action === "approve" && !["pending_review", "proxy_approved"].includes(current.status)) throw new HttpError(409, "Only vendors awaiting final review can be approved.");
     if (["approve", "reinstate"].includes(input.action) && !current.is_demo && !(
       current.agreed_to_vendor_terms

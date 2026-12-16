@@ -53,7 +53,7 @@ function unwrap(value: unknown): Array<{ record: UnknownRecord; department?: str
   for (const key of ["products", "items", "results", "catalogue", "data", "records"]) {
     const candidate = record[key];
     const inheritedDepartment = firstText(record, ["department", "department_name", "departmentName", "aisle"]);
-    const inheritedCategory = firstText(record, ["category", "category_name", "categoryName", "subcategory"]);
+    const inheritedCategory = firstText(record, ["menu_category", "menuCategory", "category", "category_name", "categoryName", "subcategory"]);
     if (Array.isArray(candidate)) return candidate.map((entry) => ({
       record: entry as UnknownRecord,
       department: inheritedDepartment ?? undefined,
@@ -151,7 +151,7 @@ export function normalizeCatalogueImport(value: unknown): CatalogueImportRow[] {
     ?? firstText(departmentRecord, ["name", "title"])
     ?? inheritedDepartment
     ?? null;
-    const category = firstText(record, ["category", "category_name", "categoryName", "subcategory", "classification"])
+    const category = firstText(record, ["menu_category", "menuCategory", "category", "category_name", "categoryName", "subcategory", "classification"])
     ?? firstText(categoryRecord, ["name", "title"])
     ?? inheritedCategory
     ?? null;

@@ -61,7 +61,9 @@ export async function transitionOrder(input: { orderId: string; to: OrderStatus;
     if (!input.pin) throw new HttpError(400, "Enter the customer's delivery code.");
     await verifyCustomerPin(current.id, input.pin);
   }
-  if (input.to === "collected" && input.actor.role === "vendor" && input.pin) await verifyCustomerPin(current.id, input.pin);
+  if (input.to === "collected" && (input.actor.role === "vendor" || input.actor.role === "admin") && input.pin) {
+    await verifyCustomerPin(current.id, input.pin);
+  }
   if (input.to === "no_show") {
     if (current.fulfilment !== "collection") throw new HttpError(409, "No-shows apply to collection orders only.");
     if (!current.ready_at || Date.now() - new Date(current.ready_at).getTime() < 45 * 60_000) throw new HttpError(409, "Wait 45 minutes after the order is ready before marking a no-show.");
