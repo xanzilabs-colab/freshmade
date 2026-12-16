@@ -2340,6 +2340,7 @@ html,body{background:#fff}
 .cm-product-tags .cm-status-tag--warning{background:#fff1d9;color:#80540a}
 .cm-product-tags .cm-promotion-tag{font-size:10px}
 .cm-stock-count{display:inline-flex;width:fit-content;max-width:100%;align-items:center;padding:3px 7px;border-radius:999px;font-size:10px;font-weight:700;line-height:1.2;white-space:nowrap}
+.cm-menu .cm-stock-count{padding:2px 6px;font-size:9px;line-height:1.1}
 .cm-stock-count--good{background:#e8f5e9;color:#24723b}
 .cm-stock-count--limited{background:#fff1d9;color:#80540a}
 .cm-stock-count--low{background:#fbe9e5;color:#a33c2c}
