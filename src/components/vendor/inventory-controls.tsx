@@ -166,6 +166,15 @@ export function VendorInventoryControls({
         : <p className="mt-2 text-sm font-semibold text-[var(--danger)]">Shop opening is locked until today’s counts are saved.</p>}
     </div>
     {(data.products ?? []).length ? <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void submit("update_stock"); }}>
+      <div className="sticky top-2 z-10 rounded-xl bg-white/95 p-1 shadow-sm backdrop-blur">
+        <button className="btn btn-primary w-full" type="submit" disabled={busy !== ""} aria-busy={busy === "stock"}>
+          {busy === "stock"
+            ? "Saving stock…"
+            : data.stockUpdatedToday
+              ? "Save all stock counts"
+              : `Confirm all ${data.products?.length ?? 0} stock counts for today`}
+        </button>
+      </div>
       {(data.products ?? []).map((product) => <div key={product.id} className="flex items-center justify-between gap-3 text-sm font-semibold">
         <label className="flex min-w-0 flex-1 items-center justify-between gap-3">
           <span className="min-w-0">{product.name}</span>
@@ -184,13 +193,10 @@ export function VendorInventoryControls({
             <span className="text-[var(--text-2)]">{data.isLivestock ? "birds" : "units"}</span>
           </span>
         </label>
-        <button className="btn btn-light" type="button" disabled={busy !== ""} onClick={() => void submit("update_item_stock", product)} aria-busy={busy === "item"}>
+        {data.stockUpdatedToday && <button className="btn btn-light" type="button" disabled={busy !== ""} onClick={() => void submit("update_item_stock", product)} aria-busy={busy === "item"}>
           Save
-        </button>
+        </button>}
       </div>)}
-      <button className="btn btn-primary w-full" type="submit" disabled={busy !== ""} aria-busy={busy === "stock"}>
-        {busy === "stock" ? "Saving stock…" : "Confirm all stock for today"}
-      </button>
     </form> : <p className="rounded-lg bg-[var(--bg)] p-3 text-sm text-[var(--text-2)]">Add at least one catalogue menu item before recording stock.</p>}
 
     {data.isLivestock && <form className="space-y-3 border-t border-[var(--line)] pt-4" onSubmit={(event) => { event.preventDefault(); void submit("set_order_cap"); }}>
