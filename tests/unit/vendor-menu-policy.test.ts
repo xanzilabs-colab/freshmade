@@ -21,6 +21,7 @@ describe("vendor menu policy", () => {
       "shisanyama-braai",
       "street-food-kotas",
       "traditional-plates",
+      "wings",
       "offal-walkaways",
       "bakeries-cafes",
       "desserts-ice-cream",
@@ -45,7 +46,7 @@ describe("vendor menu policy", () => {
       href: "/vendor/menu/catalogue",
     });
     expect(vendorMenuSetupStep(true, false)).toEqual({
-      label: "Catalogue products with a photo",
+      label: "Catalogue products added",
       href: "/vendor/menu",
     });
     expect(vendorMenuSetupStep(false, true)).toEqual({

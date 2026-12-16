@@ -25,15 +25,18 @@ export async function GET() {
   try {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
-    const [{ count: items, error: itemsError }, { count: hours, error: hoursError }, { data: pin, error: pinError }, { data: wallet, error: walletError }, { data: orders, error: ordersError }, { data: activeOrders, error: activeOrdersError }] = await Promise.all([
+    const categorySlugs = await vendorCategorySlugs(admin, vendor.id, vendor.category_id);
+    const manualMenuAllowed = canManageManualMenu(categorySlugs);
+    const [{ count: items, error: itemsError }, { count: catalogueItems, error: catalogueItemsError }, { count: hours, error: hoursError }, { data: pin, error: pinError }, { data: wallet, error: walletError }, { data: orders, error: ordersError }, { data: activeOrders, error: activeOrdersError }] = await Promise.all([
       admin.from("products").select("id,product_images!inner(id)", { count: "exact", head: true }).eq("vendor_id", vendor.id).is("deleted_at", null).eq("is_available", true),
+      admin.from("products").select("id", { count: "exact", head: true }).eq("vendor_id", vendor.id).is("deleted_at", null).eq("is_available", true).not("catalogue_product_id", "is", null),
       admin.from("vendor_hours").select("id", { count: "exact", head: true }).eq("vendor_id", vendor.id),
       admin.from("vendor_private").select("location_confirmed_at,bank_name,account_type,account_holder,account_number_enc,branch_code,id_doc_path,selfie_path,bank_proof_path").eq("vendor_id", vendor.id).maybeSingle(),
       admin.rpc("vendor_wallet", { p_vendor: vendor.id }).single(),
       admin.from("orders").select("id,status,total_cents").eq("vendor_id", vendor.id).gte("created_at", new Date(new Date().setHours(0, 0, 0, 0)).toISOString()),
       admin.from("orders").select("id").eq("vendor_id", vendor.id).in("status", ["pending_payment", "awaiting_vendor", "preparing"]),
     ]);
-    const queryError = itemsError ?? hoursError ?? pinError ?? walletError ?? ordersError ?? activeOrdersError;
+    const queryError = itemsError ?? catalogueItemsError ?? hoursError ?? pinError ?? walletError ?? ordersError ?? activeOrdersError;
     if (queryError) throw queryError;
     let legalAcceptanceSelfieCapturedAt: string | null = null;
     if (vendor.legal_signature_timestamp) {
@@ -50,12 +53,11 @@ export async function GET() {
       }
     }
     const bank = Boolean(pin?.bank_name && pin.account_type && pin.account_holder && pin.account_number_enc && pin.branch_code);
-    const categorySlugs = await vendorCategorySlugs(admin, vendor.id, vendor.category_id);
     return Response.json({
       vendor,
       completeness: {
-        items: (items ?? 0) > 0,
-        canManageManualMenu: canManageManualMenu(categorySlugs),
+        items: manualMenuAllowed ? (items ?? 0) > 0 : (catalogueItems ?? 0) > 0,
+        canManageManualMenu: manualMenuAllowed,
         hours: (hours ?? 0) > 0,
         location: Boolean(pin?.location_confirmed_at),
         bank,

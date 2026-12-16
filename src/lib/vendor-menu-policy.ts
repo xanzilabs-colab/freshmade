@@ -2,6 +2,7 @@ export const MANUAL_MENU_CATEGORY_SLUGS = [
   "shisanyama-braai",
   "street-food-kotas",
   "traditional-plates",
+  "wings",
   "offal-walkaways",
   "bakeries-cafes",
   "desserts-ice-cream",
@@ -62,7 +63,7 @@ export function vendorMenuSetupStep(hasProducts: boolean, manualMenuAllowed: boo
     };
   }
   return {
-    label: hasProducts ? "Catalogue products with a photo" : "Add a product from the catalogue",
+    label: hasProducts ? "Catalogue products added" : "Add a product from the catalogue",
     href: hasProducts ? "/vendor/menu" : "/vendor/menu/catalogue",
   };
 }
