@@ -1,5 +1,6 @@
 export type AdPlacement = "hero_carousel" | "mid_banner" | "thin_strip" | "sponsored_listing";
 export type AdTemplateType = "full_hero" | "two_liner" | "single_hook" | "store_card";
+export const MAX_AD_CAMPAIGNS_PER_PLACEMENT = 10;
 
 export type AdTemplate = {
   id: string;

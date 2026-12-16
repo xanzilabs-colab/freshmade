@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
-import { AD_TEMPLATES } from "@/lib/ad-templates";
+import { AD_TEMPLATES, MAX_AD_CAMPAIGNS_PER_PLACEMENT } from "@/lib/ad-templates";
+import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation";
 import {
   PROMOTION_BANNER_TEMPLATES,
   type PromotionBannerCampaign,
@@ -81,6 +82,9 @@ function toAdBanner(campaign: AdCampaign): BannerContent {
 }
 
 export function PromotionBanners() {
+  const selectedLocation = useSelectedDeliveryLocation();
+  const selectedLat = selectedLocation?.lat;
+  const selectedLng = selectedLocation?.lng;
   const [campaigns, setCampaigns] = useState<BannerContent[] | null>(null);
   const [position, setPosition] = useState(0);
   const [repositioning, setRepositioning] = useState(false);
@@ -108,9 +112,14 @@ export function PromotionBanners() {
     const requestId = ++requestIdRef.current;
     const timeout = window.setTimeout(() => controller.abort(), 10_000);
     try {
+      const adParams = new URLSearchParams({ placement: "hero_carousel" });
+      if (selectedLat !== undefined && selectedLng !== undefined) {
+        adParams.set("lat", String(selectedLat));
+        adParams.set("lng", String(selectedLng));
+      }
       const [bannerResponse, adResponse] = await Promise.all([
         fetch("/api/promotion-banners", { cache: "no-store", signal: controller.signal }),
-        fetch("/api/ad-campaigns?placement=hero_carousel", { cache: "no-store", signal: controller.signal }),
+        fetch(`/api/ad-campaigns?${adParams}`, { cache: "no-store", signal: controller.signal }),
       ]);
       if (!bannerResponse.ok) throw new Error("Could not load promotional banners.");
       if (!adResponse.ok) throw new Error("Could not load sponsored banners.");
@@ -119,15 +128,15 @@ export function PromotionBanners() {
       if (!Array.isArray(body.banners)) throw new Error("Promotional banners response was invalid.");
       if (!Array.isArray(adBody.campaigns)) throw new Error("Sponsored banners response was invalid.");
       const nextCampaigns = [
-        ...body.banners.map(toBanner),
         ...adBody.campaigns.map(toAdBanner),
-      ];
+        ...body.banners.map(toBanner),
+      ].slice(0, MAX_AD_CAMPAIGNS_PER_PLACEMENT);
       if (requestId === requestIdRef.current) setCampaigns(nextCampaigns.length ? nextCampaigns : null);
     } finally {
       window.clearTimeout(timeout);
       if (requestRef.current === controller) requestRef.current = null;
     }
-  }, []);
+  }, [selectedLat, selectedLng]);
 
   useEffect(() => {
     void load().catch((error: unknown) => {
