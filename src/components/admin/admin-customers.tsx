@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { zar } from "@/lib/money";
+import { Loader } from "@/components/ui/loader";
 
 type Customer = {
   id: string;
@@ -75,7 +76,7 @@ export function AdminCustomers() {
     </div>
     <p className="mb-3 text-sm text-[var(--text-2)]">{total.toLocaleString()} customer{total === 1 ? "" : "s"}</p>
     {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
-    {loading ? <p className="card p-5">Loading customers…</p> : customers.length === 0 ? <p className="card p-5 text-[var(--text-2)]">No customers match these filters.</p> :
+    {loading ? <div className="card p-5"><Loader size={48} label="Loading customers…" className="fm-loader--block" /></div> : customers.length === 0 ? <p className="card p-5 text-[var(--text-2)]">No customers match these filters.</p> :
       <div className="space-y-3">{customers.map((customer) => <article key={customer.id} className="card grid gap-3 p-4 sm:grid-cols-[1fr_auto] sm:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2">

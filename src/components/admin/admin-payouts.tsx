@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { zar } from "@/lib/money";
+import { Loader } from "@/components/ui/loader";
 
 type Payout = {
   id: string;
@@ -94,7 +95,7 @@ export function AdminPayouts() {
       <button type="button" className="btn btn-secondary self-end" disabled={loading} onClick={() => void load()}>{loading ? "Refreshing…" : "Refresh"}</button>
     </div>
     {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
-    {loading ? <p className="card p-5">Loading payouts…</p> : visible.length ? <div className="grid gap-3">
+    {loading ? <div className="card p-5"><Loader size={48} label="Loading payouts…" className="fm-loader--block" /></div> : visible.length ? <div className="grid gap-3">
       {visible.map((payout) => <article key={payout.id} className="card p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><div className="flex items-center gap-2"><h2 className="text-lg font-extrabold">{payout.recipientName}</h2><span className="rounded-full bg-[#edf2ff] px-3 py-1 text-xs font-bold capitalize text-[#24449f]">{payout.user_role}</span></div><p className="mt-1 text-2xl font-black">{zar(Math.round(Number(payout.amount) * 100))}</p></div>

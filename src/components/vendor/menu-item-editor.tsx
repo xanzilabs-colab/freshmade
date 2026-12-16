@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
 import { CUSTOM_MENU_CATEGORY, MENU_CATEGORY_OPTIONS, menuCategoryOptions } from "@/lib/menu-categories";
 import { cachedFetch, clearClientReadCache } from "@/lib/client-read-cache";
@@ -263,13 +264,13 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
     }
   }
 
-  if (isNew && !menuModeLoaded) return <p className="card p-5 text-sm text-[var(--muted)]">Loading menu options...</p>;
+  if (isNew && !menuModeLoaded) return <div className="card p-5"><Loader size={48} label="Loading menu options…" className="fm-loader--block" /></div>;
   if (isNew && menuModeError) return <main className="vendor-page mx-auto max-w-xl px-4 py-6">
     <Link href="/vendor/menu" className="font-bold text-[var(--primary-700)]">{"<"} Menu</Link>
     <p className="mt-5 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{menuModeError}</p>
   </main>;
   if (isNew && !manualMenuAllowed) return <VendorMenuCatalogue />;
-  if (loading) return <p className="card p-5 text-sm text-[var(--muted)]">Loading menu item...</p>;
+  if (loading) return <div className="card p-5"><Loader size={48} label="Loading menu item…" className="fm-loader--block" /></div>;
 
   const categoryOptions = menuCategoryOptions(menuCategories);
 

@@ -7,6 +7,7 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 import { CustomerHeader } from "@/components/customer/customer-header";
 import { clearClientReadCache } from "@/lib/client-read-cache";
 import { CopyIdButton } from "@/components/customer/copy-id-button";
+import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
 
 type Profile = { full_name: string | null; phone_e164: string | null; phone_verified: boolean; is_guest: boolean; fetcha_id: string };
@@ -129,7 +130,7 @@ export default function Account() {
 
       <section className="cm-account-wallet" aria-label="Fetcha wallet">
         <div className="cm-account-wallet-title"><span><AccountIcon name="wallet" />Fetcha wallet</span><small>Available balance</small></div>
-        <strong className="cm-account-wallet-balance">{summaryLoading ? "Loading…" : walletBalanceCents === null ? "Unavailable" : zar(walletBalanceCents)}</strong>
+        <strong className="cm-account-wallet-balance">{summaryLoading ? <Loader size={32} label="Loading wallet balance…" /> : walletBalanceCents === null ? "Unavailable" : zar(walletBalanceCents)}</strong>
         <div className="cm-account-wallet-actions">
           <Link href="/account/wallet?sheet=deposit"><AccountIcon name="wallet" />Add money</Link>
           <Link href="/account/wallet#history">Activity <ChevronIcon /></Link>

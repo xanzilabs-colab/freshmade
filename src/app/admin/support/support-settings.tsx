@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Loader } from "@/components/ui/loader";
 
 type Role = "customer" | "vendor" | "driver";
 type Category = {
@@ -134,7 +135,7 @@ export function AdminSupportSettings() {
     <Link href="/admin/support" className="mb-4 inline-block text-sm font-bold text-[var(--primary-700)]">{"<"} Support inbox</Link>
     {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
     {success && <p role="status" className="mb-4 rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]">{success}</p>}
-    {loading ? <p className="card p-5">Loading support settings…</p> : <>
+    {loading ? <div className="card p-5"><Loader size={48} label="Loading support settings…" className="fm-loader--block" /></div> : <>
       <form className="card mb-5 p-4" onSubmit={(event) => void saveConfig(event)}>
         <h2 className="mb-4 text-lg font-extrabold">Limits and response targets</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

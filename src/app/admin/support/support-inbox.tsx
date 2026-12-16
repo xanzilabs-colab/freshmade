@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { Loader } from "@/components/ui/loader";
 
 type Role = "customer" | "driver" | "vendor";
 type Ticket = {
@@ -189,7 +190,7 @@ export function AdminSupportInbox() {
     </div>
 
     {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
-    {loading ? <p className="card p-5">Loading support tickets…</p> : tickets.length === 0 ?
+    {loading ? <div className="card p-5"><Loader size={48} label="Loading support tickets…" className="fm-loader--block" /></div> : tickets.length === 0 ?
       <p className="card p-5 text-[var(--text-2)]">No support tickets match these filters.</p> :
       <div className="space-y-3">{tickets.map((ticket) => {
         const createdAt = ticket.created_at ?? ticket.updated_at;

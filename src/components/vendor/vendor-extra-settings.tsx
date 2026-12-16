@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { uploadVendorDocument } from "@/lib/vendor-document-upload";
 import { CategoryIcon } from "@/components/category-icon";
-import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
 
 type Category = { id: string; name: string; parent_id: string | null; is_active: boolean };
@@ -142,7 +142,7 @@ export function VendorProfileSettings() {
             <input className="field mt-2" type="file" accept="image/jpeg,image/png,image/webp" disabled={Boolean(uploadingMedia)} onChange={(event) => { void uploadMedia("logo", event.target.files?.[0]); event.currentTarget.value = ""; }} />
           </label>
         </div>
-        {uploadingMedia && <p className="text-sm text-[var(--text-2)]"><LoadingIndicator label={`Uploading ${uploadingMedia}…`} /></p>}
+        {uploadingMedia && <Loader size={28} label={`Uploading ${uploadingMedia}…`} />}
       </section>
       <section className="space-y-4 rounded-xl border border-[var(--line)] p-4">
         <div><h2 className="font-bold">Identity verification (required before approval)</h2><p className="mt-1 text-sm text-[var(--text-2)]">Upload a clear government ID as a PDF or image, and a clear front-facing selfie. These private files are visible only to you and authorized Fetcha reviewers, and are kept until replaced or your vendor account is deleted.</p></div>
@@ -154,7 +154,7 @@ export function VendorProfileSettings() {
           <input className="field mt-1" type="file" accept="image/jpeg,image/png,image/webp" capture="user" disabled={Boolean(uploading)} onChange={(event) => { void uploadDocument("selfie", event.target.files?.[0]); event.currentTarget.value = ""; }} />
         </label>
         <p className="text-xs text-[var(--muted)]">{documents.selfieOnFile ? "Selfie on file." : "A front-facing selfie is required."} {documents.selfieUrl && <a className="font-bold underline" href={documents.selfieUrl} target="_blank" rel="noreferrer">View current file</a>}</p>
-        {uploading && <p className="text-sm text-[var(--text-2)]">Uploading {uploading === "id_document" ? "ID document" : "selfie"}…</p>}
+        {uploading && <Loader size={28} label={`Uploading ${uploading === "id_document" ? "ID document" : "selfie"}…`} />}
       </section>
       {error && <p className="text-sm text-[var(--danger)]" role="alert">{error}</p>}
       {message && <p className="text-sm text-[var(--success)]" role="status">{message}</p>}

@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { Loader } from "@/components/ui/loader";
 
 type Stop = { lat: number; lng: number; landmark_note?: string | null; delivery_landmark?: string | null; contact_name?: string | null };
 type Order = {
@@ -17,7 +18,7 @@ type Board = { board?: Order[]; active?: Order[]; error?: string };
 
 const DeliveryMapCanvas = dynamic(() => import("./driver-map-canvas"), {
   ssr: false,
-  loading: () => <div className="skeleton h-[65vh] min-h-96 w-full" aria-label="Loading map" />,
+  loading: () => <Loader size={72} label="Loading map…" className="fm-loader-map" />,
 });
 
 export function DriverMap() {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDriverPortal } from "./driver-shell";
+import { Loader } from "@/components/ui/loader";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
@@ -523,7 +524,7 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
           {pickupPhotos.length > 0 && <div className="driver-parcel-photos" aria-label="Pickup evidence photos to upload">
             {pickupPhotoPreviews.map((url, index) => <div key={pickupPhotos[index]?.id ?? index}>
               <Image src={url} alt={`Pickup evidence photo ${index + 1}`} width={180} height={135} unoptimized />
-              <small>{pickupPhotos[index]?.uploadStatus === "uploaded" ? "Uploaded" : pickupPhotos[index]?.uploadStatus === "failed" ? "Upload failed" : "Uploading…"}</small>
+              <small>{pickupPhotos[index]?.uploadStatus === "uploaded" ? "Uploaded" : pickupPhotos[index]?.uploadStatus === "failed" ? "Upload failed" : <Loader size={20} label="Uploading…" />}</small>
               <button type="button" className="driver-button driver-button-small" disabled={busy} onClick={() => {
                 const photo = pickupPhotos[index];
                 if (!photo) return;

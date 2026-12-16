@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { Loader } from "./loader";
 
 export function RouteLoadingIndicator() {
   const pathname = usePathname();
@@ -19,7 +19,7 @@ export function RouteLoadingIndicator() {
   useEffect(() => {
     const showSoon = () => {
       if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => setNavigationLoading(true), 120);
+      timerRef.current = setTimeout(() => setNavigationLoading(true), 200);
       if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
       fallbackTimerRef.current = setTimeout(() => setNavigationLoading(false), 12000);
     };
@@ -44,10 +44,5 @@ export function RouteLoadingIndicator() {
     };
   }, []);
 
-  return navigationLoading ? <div className="app-route-progress" role="status" aria-live="polite">
-    <div className="app-route-progress-card">
-      <Image src="/fetcha-assets/runner-teal.png" alt="" width={1134} height={968} />
-      <span>Loading page…</span>
-    </div>
-  </div> : null;
+  return navigationLoading ? <Loader fullScreen delay={0} label="Loading page…" /> : null;
 }

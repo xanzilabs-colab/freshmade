@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { zar } from "@/lib/money";
 import { CustomerHeader } from "./customer-header";
-import { MarketLoadingSkeleton } from "./customer-loading-skeletons";
 import { PromotionBanners } from "./promotion-banners";
 import { AdCampaignSlots } from "./ad-campaign-slots";
 import { PromotionTag } from "./promotion-tag";
 import { CategoryIcon, MarketCategoryIllustration } from "@/components/category-icon";
 import { useCart } from "./cart-store";
 import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
+import { Loader } from "@/components/ui/loader";
 import { HighVolumeNotice } from "./high-volume-notice";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { ensureCustomerSession } from "@/lib/customer-session";
@@ -793,7 +793,7 @@ export function MarketHome({
       </>}
 
       <div id="market-results">
-        {loading ? <MarketLoadingSkeleton /> : loadError ? <section className="cm-empty-state" role="alert">
+        {loading ? <Loader size={88} label="Loading local shops…" className="fm-loader--block" /> : loadError ? <section className="cm-empty-state" role="alert">
           <h2>Shops couldn’t load</h2><p>{loadError}</p><button type="button" className="cm-button cm-button--small" onClick={() => { setLoading(true); setReloadCount((count) => count + 1); }}>Try again</button>
         </section> : visible.length ? <>
           {popularItems.length > 0 && <PopularNearCarousel items={popularItems} onSeeAll={openSearch} />}

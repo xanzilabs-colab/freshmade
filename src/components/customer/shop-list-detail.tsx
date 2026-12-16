@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CustomerHeader } from "./customer-header";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { zar } from "@/lib/money";
+import { Loader } from "@/components/ui/loader";
 
 type Item = {
   id: string;
@@ -167,7 +168,7 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
     <main className="cm-page">
       <div className="cm-shoplist-page">
         <Link className="cm-page-back" href="/shop-lists"><span aria-hidden>{"<"}</span> Shop Lists</Link>
-        {loading && <p role="status">Loading your Shop List…</p>}
+        {loading && <Loader size={48} label="Loading your Shop List…" className="fm-loader--block" />}
         {error && <p className="fm-snackbar fm-snackbar--error" role="alert">{error}</p>}
         {notice && <p className="fm-snackbar fm-snackbar--info" role="status">{notice}</p>}
         {list && <>

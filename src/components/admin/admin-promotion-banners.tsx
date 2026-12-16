@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Loader } from "@/components/ui/loader";
 import {
   PROMOTION_BANNER_GROUPS,
   PROMOTION_BANNER_TEMPLATES,
@@ -331,7 +332,7 @@ export function AdminPromotionBanners() {
             <span className="admin-promo-template-action">Preview and create <b aria-hidden>→</b></span>
           </button>)}</div>
           : <p className="card admin-promo-empty">No templates yet. This group is ready for future campaign designs.</p>}
-        {loading ? <p className="card p-5">Loading campaigns…</p> : groupBanners.length > 0
+        {loading ? <div className="card p-5"><Loader size={48} label="Loading campaigns…" className="fm-loader--block" /></div> : groupBanners.length > 0
           ? <div className="admin-promo-list">{groupBanners.map((campaign, index) => <article className="admin-promo-campaign card" key={campaign.id}>
             <div className={`admin-promo-campaign-image admin-promo-campaign-image--${campaign.templateKey}`}>
               <Image src={campaign.imageUrl} alt="" width={116} height={116} unoptimized />

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { zar } from "@/lib/money";
 import { foodSafetyPolicy, vendorTerms, type VendorLegalDocument } from "@/lib/vendor-legal-documents";
 import { vendorMenuSetupStep } from "@/lib/vendor-menu-policy";
+import { Loader } from "@/components/ui/loader";
 import { VendorOrdersBoard, type VendorDemoOrder } from "./orders-board";
 import { VendorInventoryControls } from "./inventory-controls";
 
@@ -393,7 +394,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
         <AgreementCheckbox id="food-safety-consent" checked={agreementDraft.agreedToFoodSafety} disabled={savingAgreement || showSelfieCamera} onChange={(checked) => void updateAgreement("agreedToFoodSafety", checked)}>
           I certify that I adhere to the Food Safety, Hygiene, and Consumer Accountability Standards. <a href="/food-safety" target="_blank" rel="noreferrer">Open the Food Safety Policy page</a>.
         </AgreementCheckbox>
-        {savingAgreement && <p className="vendor-legal-saving" role="status">Saving your agreement…</p>}
+        {savingAgreement && <Loader size={24} label="Saving your agreement…" className="vendor-legal-saving" />}
       </div>}
       {vendor.status === "draft" && <button className="btn btn-primary" aria-busy={submitting} style={{ width: "100%", marginTop: 14 }} onClick={() => void submitForReview()} disabled={!complete || submitting || savingAgreement}>{submitting ? "Submitting…" : "Complete setup and get temporary approval"}</button>}
       {vendor.status === "pending_review" && complete && !savingAgreement && <p className="vendor-note">Your checklist is complete. Fetcha can finish reviewing your shop.</p>}
@@ -410,7 +411,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
       <AgreementCheckbox id="food-safety-consent-active" checked={agreementDraft.agreedToFoodSafety} disabled={savingAgreement || showSelfieCamera} onChange={(checked) => void updateAgreement("agreedToFoodSafety", checked)}>
         I certify that I adhere to the Food Safety, Hygiene, and Consumer Accountability Standards. <a href="/food-safety" target="_blank" rel="noreferrer">Open the Food Safety Policy page</a>.
       </AgreementCheckbox>
-      {savingAgreement && <p className="vendor-legal-saving" role="status">Saving your agreement…</p>}
+      {savingAgreement && <Loader size={24} label="Saving your agreement…" className="vendor-legal-saving" />}
     </div>}
     {!readOnly && agreementDraft.agreedToVendorTerms && agreementDraft.agreedToFoodSafety && !legalAgreementsComplete && !showSelfieCamera && <div className="vendor-note" role="status">
       {checklist?.legalSignatureTimestamp
@@ -430,7 +431,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
           <input type="checkbox" required checked={selfieConsent} disabled={savingAgreement} onChange={(event) => { setError(""); setSelfieConsent(event.target.checked); }} />
           <span>I consent to Fetcha capturing and storing this selfie with my agreement record for vendor verification. See the <Link href="/privacy" target="_blank" rel="noreferrer">privacy notice</Link>.</span>
         </label>
-        {selfieConsent && !cameraReady && <p className="vendor-legal-saving" role="status"><span className="fm-loading-spinner" aria-hidden="true" /> Waiting for camera permission and preview…</p>}
+        {selfieConsent && !cameraReady && <Loader size={28} label="Waiting for camera permission and preview…" className="vendor-legal-saving" />}
         {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
         <video ref={cameraRef} className="vendor-selfie-preview" autoPlay playsInline muted aria-label="Live selfie camera preview" onCanPlay={() => setCameraReady(true)} />
         <div className="vendor-selfie-actions">

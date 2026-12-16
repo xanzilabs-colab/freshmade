@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CustomerHeader } from "./customer-header";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { zar } from "@/lib/money";
+import { Loader } from "@/components/ui/loader";
 
 type ShopList = {
   id: string;
@@ -77,7 +78,7 @@ export function ShopListsHome() {
           <Link className="cm-button cm-button--small" href="/shop-lists/new">New list</Link>
         </div>
         {error && <p className="fm-snackbar fm-snackbar--error" role="alert">{error}</p>}
-        {loading ? <p role="status">Loading your lists…</p> : visibleLists.length ? <div className="cm-shoplist-list">
+        {loading ? <Loader size={48} label="Loading your lists…" className="fm-loader--block" /> : visibleLists.length ? <div className="cm-shoplist-list">
           {visibleLists.map((list) => <Link className="cm-shoplist-card-row" href={`/shop-lists/${list.id}`} key={list.id}>
             <span className="cm-cart-circle-icon" aria-hidden="true">☷</span>
             <span className="cm-shoplist-card-row-copy">

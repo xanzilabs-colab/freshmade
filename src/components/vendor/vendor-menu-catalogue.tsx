@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { zar } from "@/lib/money";
+import { Loader } from "@/components/ui/loader";
 import { clearClientReadCache } from "@/lib/client-read-cache";
 import { filterVendorMenuCatalogueProducts } from "@/lib/vendor-menu-catalogue-filter";
 
@@ -132,7 +133,7 @@ export function VendorMenuCatalogue() {
     </div>
     {error && <p className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}
     {message && <p className="mb-4 rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]" role="status">{message}</p>}
-    {loading ? <p className="card p-5 text-sm text-[var(--text-2)]">Loading catalogue…</p> : departments.length === 0
+    {loading ? <div className="card p-5"><Loader size={48} label="Loading catalogue…" className="fm-loader--block" /></div> : departments.length === 0
       ? <p className="card p-5 text-sm text-[var(--text-2)]">No active catalogue departments are available yet.</p>
       : <div className="vendor-catalogue-layout">
         <aside className="vendor-catalogue-filters" aria-label="Catalogue filters">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Loader } from "@/components/ui/loader";
 import { normalizeCatalogueImport, parseCatalogueJson, type CatalogueImportRow } from "@/lib/shop-catalogue-import";
 import { filterShopCatalogueProducts } from "@/lib/shop-catalogue-filter";
 import { applyCatalogueFieldSuggestions } from "@/lib/shop-catalogue-enrichment";
@@ -499,7 +500,7 @@ export function AdminShopCatalogue() {
             Brands{selectedBrands.length > 0 ? ` (${selectedBrands.length} selected)` : ""}
           </summary>
           <div className="absolute left-0 z-10 mt-2 grid max-h-64 w-72 gap-1 overflow-y-auto rounded-xl border border-[var(--line)] bg-white p-3 shadow-lg">
-            {loadingBrands && <span className="text-sm text-[var(--text-2)]">Loading brands…</span>}
+            {loadingBrands && <Loader size={28} label="Loading brands…" />}
             {!loadingBrands && categoryBrands.length === 0 && <span className="text-sm text-[var(--text-2)]">No active brands in this category.</span>}
             {!loadingBrands && categoryBrands.map((brand) => <label key={brand} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg px-2 py-1 text-sm hover:bg-[var(--bg)]">
               <span>{brand}</span>

@@ -11,6 +11,7 @@ import { useGooglePlacesAutocomplete, type GooglePlaceSuggestion } from "@/hooks
 import { GooglePlacesAttribution } from "@/components/maps/google-places-attribution";
 import { reverseGeocode } from "@/lib/geocoding";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
+import { Loader } from "@/components/ui/loader";
 
 const DeliveryLocationPicker = dynamic(() => import("../DeliveryLocationPicker"), { ssr: false });
 
@@ -325,7 +326,7 @@ export function CustomerAddresses() {
         <h2>{!loading ? `${addresses.length} saved` : "Saved addresses"}</h2>
         <button className="cm-address-add" type="button" onClick={() => { resetForm(); setFormOpen(true); }}>+ Add a new address</button>
       </div>
-      {loading ? <p className="cm-settings-note">Loading saved addresses...</p> : addresses.length === 0
+      {loading ? <Loader size={48} label="Loading saved addresses…" className="fm-loader--block" /> : addresses.length === 0
         ? recoverableLocation
           ? <div className="cm-settings-card cm-address-recovery">
             <p><strong>Last delivery location</strong><small>{recoverableLocation.label} is saved on this browser, not to this account.</small></p>

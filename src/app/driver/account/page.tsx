@@ -9,12 +9,13 @@ import { GoogleIdentitySettings } from "@/components/auth/google-identity-settin
 import { clearClientReadCache } from "@/lib/client-read-cache";
 import { LocationPermissionSettings } from "@/components/permissions/app-permissions";
 import { PushSubscribe } from "@/components/customer/push-subscribe";
+import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
 
 const vehicleLabels: Record<string, string> = { bike: "Bicycle", car: "Car" };
 
 export default function DriverAccountPage() {
-  const { profile, wallet } = useDriverPortal();
+  const { profile, wallet, loading } = useDriverPortal();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   const [message, setMessage] = useState("");
@@ -46,7 +47,7 @@ export default function DriverAccountPage() {
       <section className="driver-account-profile" aria-labelledby="driver-account-profile-heading">
         <span className="driver-account-avatar" aria-hidden="true">{initials || "D"}</span>
         <div className="driver-account-identity">
-          <h2 id="driver-account-profile-heading">{profile ? displayName : "Loading driver profile…"}</h2>
+          <h2 id="driver-account-profile-heading">{loading ? <Loader size={28} label="Loading driver profile…" /> : profile ? displayName : "Driver profile unavailable"}</h2>
           <p>{vehicle || "Driver profile"}</p>
         </div>
         {profile && <span className={`driver-account-duty ${profile.is_on_duty ? "is-on-duty" : ""}`}>
@@ -57,7 +58,7 @@ export default function DriverAccountPage() {
       <Link className="driver-account-wallet" href="/driver/earnings">
         <div>
           <small>Available delivery earnings</small>
-          <strong>{wallet ? zar(wallet.available_cents) : "Loading…"}</strong>
+          <strong>{loading ? <Loader size={24} label="Loading earnings…" /> : wallet ? zar(wallet.available_cents) : "Unavailable"}</strong>
         </div>
         <div>
           <small>Pending</small>

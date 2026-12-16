@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { zar } from "@/lib/money";
+import { Loader } from "@/components/ui/loader";
 
 type VendorAction = "approve" | "suspend" | "revoke" | "reject" | "reinstate" | "return_to_draft";
 type Vendor = {
@@ -165,7 +166,7 @@ export function AdminVendors() {
       </label>
     </div>
     {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
-    {loading ? <p className="card p-5">Loading vendors…</p> : visibleVendors.length === 0 ? <p className="card p-5 text-[var(--text-2)]">No vendors match these filters.</p> :
+    {loading ? <div className="card p-5"><Loader size={48} label="Loading vendors…" className="fm-loader--block" /></div> : visibleVendors.length === 0 ? <p className="card p-5 text-[var(--text-2)]">No vendors match these filters.</p> :
       <div className="space-y-3">{visibleVendors.map((vendor) => {
         const privateDetails = vendor.vendor_private;
         const hasAllDocuments = Boolean(privateDetails?.hasIdDocument && privateDetails.hasSelfie && privateDetails.hasBankProof);
@@ -197,8 +198,8 @@ export function AdminVendors() {
             </div>
             <p className="mt-2 text-xs text-[var(--muted)]">Fee plan: {feePlanLabels[vendor.fee_plan] ?? vendor.fee_plan}. *Sales are completed order item totals after discounts; delivery and service fees are excluded. Fee entries show ledger records only. Sample listing history is excluded from performance totals.</p>
             {(hasAnyDocuments || hasLegalAcceptance) && <div className="mt-3">
-              <button type="button" className="text-sm font-bold text-[var(--primary-700)] underline" disabled={loadingDocuments === vendor.id} onClick={() => void loadDocuments(vendor.id)}>
-                {loadingDocuments === vendor.id ? "Loading documents…" : "Review available documents"}
+              <button type="button" className="text-sm font-bold text-[var(--primary-700)] underline" aria-busy={loadingDocuments === vendor.id} data-loader={loadingDocuments === vendor.id ? "true" : undefined} disabled={loadingDocuments === vendor.id} onClick={() => void loadDocuments(vendor.id)}>
+                {loadingDocuments === vendor.id ? <Loader size={22} label="Loading documents…" className="fm-loader--button" /> : "Review available documents"}
               </button>
               {links && <div className="mt-2 flex flex-wrap gap-3 text-sm">
                 {links.idDocumentUrl && <a className="font-bold underline" href={links.idDocumentUrl} target="_blank" rel="noreferrer">ID document</a>}

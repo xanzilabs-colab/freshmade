@@ -5,6 +5,7 @@ import Image from "next/image";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CustomerHeader } from "./customer-header";
+import { Loader } from "@/components/ui/loader";
 import { requireSavedCustomerSession } from "@/lib/customer-session";
 import { PARCEL_SERVICE_FEE_CENTS, PARCEL_SIZES, type ParcelSize, parcelQuote } from "@/lib/parcel-pricing";
 import { parcelStatusLabel } from "@/lib/parcel-notifications";
@@ -508,7 +509,7 @@ export function ParcelHistory() {
           <button type="button" aria-pressed={tab === "live"} onClick={() => setTab("live")}>In progress{liveParcels.length ? ` · ${liveParcels.length}` : ""}</button>
           <button type="button" aria-pressed={tab === "past"} onClick={() => setTab("past")}>Past</button>
         </div>
-        {loading ? <p className="fp-empty" aria-live="polite">Loading deliveries…</p> : error ? <p role="alert">{error}</p> : visibleParcels.length ? <div>
+        {loading ? <Loader size={48} label="Loading deliveries…" className="fm-loader--block" /> : error ? <p role="alert">{error}</p> : visibleParcels.length ? <div>
           {visibleParcels.map((parcel) => {
             const finished = parcel.status === "delivered" || parcel.status === "cancelled";
             const code = parcel.status === "assigned" && parcel.pins?.pickupPin

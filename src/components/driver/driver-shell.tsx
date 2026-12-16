@@ -19,6 +19,7 @@ type DriverWallet = { available_cents: number; pending_cents: number; entries: W
 type DriverPortalContextValue = {
   profile: DriverProfile | null;
   wallet: DriverWallet | null;
+  loading: boolean;
   activeCount: number;
   setActiveCount: (count: number) => void;
 };
@@ -44,13 +45,18 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
   const isLogin = pathname === "/driver/login";
   const [profile, setProfile] = useState<DriverProfile | null>(null);
   const [wallet, setWallet] = useState<DriverWallet | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
   const [activeCount, setActiveCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    if (isLogin) return;
+    if (isLogin) {
+      setProfileLoading(false);
+      return;
+    }
     let current = true;
+    setProfileLoading(true);
     fetch("/api/driver/profile", { cache: "no-store" }).then(async (response) => {
       const body = await response.json() as { profile?: DriverProfile; wallet?: DriverWallet };
       if (!response.ok) throw new Error("Could not load driver settings.");
@@ -63,6 +69,8 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
         setProfile(null);
         setNotice("Could not load driver settings. Refresh the page to try again.");
       }
+    }).finally(() => {
+      if (current) setProfileLoading(false);
     });
     return () => { current = false; };
   }, [isLogin]);
@@ -88,7 +96,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
     }
   }, [profile, busy]);
 
-  const contextValue = useMemo(() => ({ profile, wallet, activeCount, setActiveCount }), [profile, wallet, activeCount]);
+  const contextValue = useMemo(() => ({ profile, wallet, loading: profileLoading, activeCount, setActiveCount }), [profile, wallet, profileLoading, activeCount]);
 
   return <DriverPortalContext.Provider value={contextValue}>
     <div className={`driver-shell ${isLogin ? "driver-login-shell" : ""}`}>

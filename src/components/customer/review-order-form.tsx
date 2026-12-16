@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Loader } from "@/components/ui/loader";
 import { ORDER_REVIEW_MAX_TAGS, type OrderReviewTag } from "@/lib/order-review-tags";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
@@ -261,7 +262,7 @@ export function ReviewOrderForm({
       <span />
     </header>
     {loading
-      ? <p className="cm-rloading" role="status">Loading your order…</p>
+      ? <Loader size={64} label="Loading your order…" className="cm-rloading" />
       : error && !data
         ? <section className="cm-rload-error" role="alert"><h2>Could not load this order</h2><p>{error}</p></section>
         : data && <>
@@ -336,11 +337,12 @@ export function ReviewOrderForm({
                 {photoPaths.length < 3 && <button
                   className="cm-rphoto-add"
                   type="button"
+                  aria-busy={uploadingPhotos}
+                  data-loader={uploadingPhotos ? "true" : undefined}
                   disabled={uploadingPhotos}
                   onClick={() => fileRef.current?.click()}
                 >
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.2" /></svg>
-                  {uploadingPhotos ? "Uploading…" : "Add"}
+                  {uploadingPhotos ? <Loader size={24} label="Uploading…" className="fm-loader--button" /> : <><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.2" /></svg>Add</>}
                 </button>}
               </div>
               {photoError && <p className="cm-rerror" role="alert">{photoError}</p>}

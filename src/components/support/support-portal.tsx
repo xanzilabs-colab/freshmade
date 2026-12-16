@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { zar } from "@/lib/money";
+import { Loader } from "@/components/ui/loader";
 import { CustomerHeader, CustomerPageBack } from "@/components/customer/customer-header";
 
 type SupportRole = "customer" | "vendor" | "driver";
@@ -243,7 +244,7 @@ export function SupportCenter({ role, basePath }: { role: SupportRole; basePath:
         <button type="button" onClick={() => void loadTickets()}>Refresh</button>
       </div>
       {error && <p className="support-error" role="alert">{error}</p>}
-      {loading ? <div className="support-skeleton" /> : tickets.length ? <div className="support-ticket-list">
+      {loading ? <Loader size={64} label="Loading support requests…" className="fm-loader--block" /> : tickets.length ? <div className="support-ticket-list">
         {tickets.map((ticket) => <Link className="support-ticket-row" href={`${basePath}/${ticket.id}`} key={ticket.id}>
           <span className="support-ticket-row-main"><strong>{ticket.category_name}</strong><small>T-{ticket.number}{ticket.order_number ? ` · Order #${ticket.order_number}` : ""} · {relativeTime(ticket.last_activity_at)}</small></span>
           <span className="support-ticket-status">{STATUS[ticket.status] ?? ticket.status}</span>
@@ -255,7 +256,7 @@ export function SupportCenter({ role, basePath }: { role: SupportRole; basePath:
       <div className="support-section-title"><h2>Driver reports about your orders</h2><button type="button" onClick={() => void loadDriverReports()}>Refresh</button></div>
       <p className="support-muted">These are order issues reported by drivers. Customer reports are private to Fetcha Support unless an administrator shares them with you.</p>
       {driverReportsError && <p className="support-error" role="alert">{driverReportsError}</p>}
-      {driverReportsLoading ? <div className="support-skeleton" /> : driverReports.length ? <>
+      {driverReportsLoading ? <Loader size={64} label="Loading driver reports…" className="fm-loader--block" /> : driverReports.length ? <>
         <p className="support-report-count">{driverReportCounts.total} reports · {driverReportCounts.open} open{driverReportCounts.total > driverReports.length ? " · showing the latest 100" : ""}</p>
         <div className="support-driver-report-list">{driverReports.map((report) => <article className="support-driver-report" key={report.id}>
           <div className="support-driver-report-heading">
@@ -375,7 +376,7 @@ export function SupportRequestForm({ basePath, orderId }: { basePath: string; or
     <p className="support-kicker">{orderId ? "Order report" : "General support"}</p>
     <h1>{orderId ? "Help with this order" : "How can we help?"}</h1>
     {orderId && <OrderSummary order={order} />}
-    {loading && <div className="support-skeleton" />}
+    {loading && <Loader size={64} label="Loading support options…" className="fm-loader--block" />}
     <form className="support-form" onSubmit={(event) => void submit(event)}>
       <label>What went wrong? *
         <select required value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
@@ -398,7 +399,7 @@ export function SupportRequestForm({ basePath, orderId }: { basePath: string; or
           </div>)}
           {files.length < MAX_FILES && <label className="support-file-add" aria-label={uploadingFiles ? "Uploading attachment" : "Add attachment"} aria-busy={uploadingFiles}>+<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple disabled={uploadingFiles || sending} onChange={(event) => { void addFiles(event.target.files); event.currentTarget.value = ""; }} /></label>}
         </div>
-        {uploadingFiles && <p className="support-muted" role="status">Uploading attachment…</p>}
+        {uploadingFiles && <Loader size={28} label="Uploading attachment…" />}
       </section>
       {selectedCategory?.priority === "urgent" && <p className="support-safety-note" role="note">Safety concern selected. If you are in immediate danger, call 10111.</p>}
       <p className="support-muted">We’ll reply to your request in the app. You may also receive a WhatsApp update.</p>
@@ -535,7 +536,7 @@ export function SupportThread({ role, basePath, ticketId }: { role: SupportRole;
     {role === "customer" && <CustomerHeader />}
     <main className={`support-page support-thread-page ${role === "customer" ? "cm-account-support-page" : ""}`}>
     {role === "customer" ? <CustomerPageBack href={basePath} label="Help and requests" /> : <Link className="support-back" href={basePath}>{"<"} Help and requests</Link>}
-    {!detail && !error && <div className="support-skeleton" />}
+    {!detail && !error && <Loader size={64} label="Loading support request…" className="fm-loader--block" />}
     {error && !detail && <p className="support-error" role="alert">{error}</p>}
     {detail && <>
       <div className="support-thread-heading"><div><p className="support-kicker">T-{detail.ticket.number}</p><h1>{detail.ticket.category_name}</h1></div><span className={`support-status-chip status-${detail.ticket.status}`}>{statusText}</span></div>
@@ -568,7 +569,7 @@ export function SupportThread({ role, basePath, ticketId }: { role: SupportRole;
         <label className="support-attach-button" aria-label={uploadingFiles ? "Uploading attachment" : "Attach a file"} aria-busy={uploadingFiles}>＋<input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy || uploadingFiles} onChange={(event) => { void addFiles(event.target.files); event.currentTarget.value = ""; }} /></label>
         <textarea value={message} maxLength={2000} onChange={(event) => setMessage(event.target.value)} placeholder="Type a message…" aria-label="Type a message" />
         <button type="submit" aria-busy={busy} disabled={busy || uploadingFiles || !message.trim()} aria-label="Send reply">{busy ? "…" : "➤"}</button>
-        {uploadingFiles && <span className="support-compose-files" role="status">Uploading attachment…</span>}
+        {uploadingFiles && <Loader size={24} label="Uploading attachment…" />}
         {files.length > 0 && <div className="support-compose-files">{files.map((file) => <span key={file.path}>{file.fileName}</span>)}</div>}
       </form>}
       {error && <p className="support-error" role="alert">{error}</p>}
@@ -578,7 +579,7 @@ export function SupportThread({ role, basePath, ticketId }: { role: SupportRole;
 }
 
 function OrderSummary({ order }: { order: OrderChoice | null }) {
-  if (!order) return <p className="support-order-summary">Loading order details…</p>;
+  if (!order) return <Loader size={32} label="Loading order details…" className="fm-loader--block" />;
   return <section className="support-order-summary">
     <strong>Order #{order.number} · {order.vendorName} · {zar(order.totalCents)}</strong>
     <small>{order.items.slice(0, 3).map((item) => `${item.quantity}× ${item.name}`).join(" · ")}</small>

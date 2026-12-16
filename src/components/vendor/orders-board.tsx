@@ -8,6 +8,7 @@ import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { isSameSouthAfricanDay } from "@/lib/south-africa-date";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { googleMapsNavigationUrl } from "@/lib/navigation";
+import { Loader } from "@/components/ui/loader";
 
 type CheckoutGroup = { contact_name: string; payment_method: string; payment_status: string };
 type Dropoff = { lat: number; lng: number; delivery_landmark: string | null; delivery_note: string | null };
@@ -121,7 +122,7 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { re
   return <div className="vendor-orders-board">
     <div className="vendor-seg" role="tablist">{tabs.map(([key, label]) => { const n = key === "history" ? 0 : inTab(key).length; return <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? "on" : ""} onClick={() => setTab(key)}>{label}{n > 0 && <i className={key === "new" ? "hot" : ""}>{n}</i>}</button>; })}</div>
     {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
-    {loading && <div className="skeleton" style={{ height: 128, borderRadius: 12, background: "var(--soft)" }} />}
+    {loading && <Loader size={72} label="Loading orders…" className="fm-loader--block" />}
     {!loading && !list.length && <div className="vendor-empty"><h3>{EMPTY[tab][0]}</h3><p>{EMPTY[tab][1]}</p></div>}
     {list.map((order) => {
       const g = Array.isArray(order.checkout_groups) ? order.checkout_groups[0] : order.checkout_groups;

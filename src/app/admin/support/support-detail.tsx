@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { Loader } from "@/components/ui/loader";
 
 type Person = { id?: string; name?: string | null; full_name?: string | null; display_name?: string | null; role?: string | null; phone_e164?: string | null; whatsapp_e164?: string | null };
 type SupportTicket = {
@@ -187,7 +188,7 @@ export function AdminSupportDetail({ ticketId }: { ticketId: string }) {
       : `Fetcha Support is following up regarding "${subject}". Please reply here with your findings.`);
   }
 
-  if (loading && !ticket) return <p className="card p-5">Loading support ticket…</p>;
+  if (loading && !ticket) return <div className="card p-5"><Loader size={48} label="Loading support ticket…" className="fm-loader--block" /></div>;
   if (!ticket) return <div><Link className="mb-4 inline-block text-sm font-bold text-[var(--primary-700)]" href="/admin/support">{"<"} Support inbox</Link>{error && <p role="alert" className="card p-5 text-[var(--danger)]">{error}</p>}</div>;
 
   const reporterRole = ticket.reporter_role ?? (typeof ticket.reporter === "object" ? ticket.reporter?.role : null) ?? "reporter";

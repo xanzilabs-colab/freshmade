@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ROLE_NOTIFICATION_CHANGE_EVENT } from "./role-notification-bell";
 import styles from "./role-notifications.module.css";
+import { Loader } from "@/components/ui/loader";
 
 type Notification = {
   id: string;
@@ -73,7 +74,7 @@ export function RoleNotificationCenter({ role }: Props) {
         {unreadCount > 0 && <button type="button" disabled={busy} onClick={() => void markRead()}>Mark all read</button>}
       </div>
       {error && <p className={styles.error} role="alert">{error}</p>}
-      {loading ? <p className={styles.empty}>Loading notifications…</p>
+      {loading ? <Loader size={48} label="Loading notifications…" className="fm-loader--block" />
         : notifications.length === 0 ? <p className={styles.empty}>You’re all caught up. New order and delivery updates will appear here.</p>
           : <div className={styles.list}>{notifications.map((notification) => <article className={`${styles.card} ${notification.read_at ? "" : styles.unread}`} key={notification.id}>
             <span className={styles.dot} aria-hidden="true" />

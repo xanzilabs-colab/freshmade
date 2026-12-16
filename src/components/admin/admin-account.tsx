@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PushSubscribe } from "@/components/customer/push-subscribe";
 import { LocationPermissionSettings } from "@/components/permissions/app-permissions";
+import { Loader } from "@/components/ui/loader";
 import { clearClientReadCache } from "@/lib/client-read-cache";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
@@ -140,7 +141,7 @@ export function AdminAccount() {
     <article className="card admin-account-panel">
       <h2>WhatsApp alerts</h2>
       <p>Verify your admin WhatsApp number to receive support and operations alerts.</p>
-      {loading ? <p className="mt-4 text-sm text-[var(--text-2)]">Loading WhatsApp settings…</p> : <>
+      {loading ? <Loader size={48} label="Loading WhatsApp settings…" className="fm-loader--block" /> : <>
         <p className="mt-4 text-sm font-bold">{preferences?.whatsappLinked ? `Linked: ${preferences.phone_e164}` : "No verified WhatsApp number is linked."}</p>
         {showLinkForm && <div className="mt-4 grid gap-3">
           <label className="text-sm font-bold">WhatsApp number

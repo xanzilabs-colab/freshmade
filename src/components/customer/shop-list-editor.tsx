@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Loader } from "@/components/ui/loader";
 import { CustomerHeader } from "./customer-header";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { supabaseBrowser } from "@/lib/supabase/browser";
@@ -278,8 +279,8 @@ export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
               <textarea value={pastedText} onChange={(event) => setPastedText(event.target.value)} placeholder={"Milk 2L x2\nSasko brown bread x2\n2 kg rice\nOr paste a WhatsApp message or handwritten list"} />
             </label>
             <div className="cm-shoplist-action-row">
-              <button type="button" className="cm-button cm-button--small" disabled={busy || !pastedText.trim()} onClick={() => void parseText()}>{busy ? "Reading…" : "Read pasted list"}</button>
-              <button type="button" className="cm-button cm-button--secondary cm-button--small" disabled={busy} onClick={() => fileInput.current?.click()}>{busy ? "Uploading…" : "Upload photo or PDF"}</button>
+              <button type="button" className="cm-button cm-button--small" aria-busy={busy} data-loader={busy ? "true" : undefined} disabled={busy || !pastedText.trim()} onClick={() => void parseText()}>{busy ? <Loader size={22} label="Reading…" className="fm-loader--button" /> : "Read pasted list"}</button>
+              <button type="button" className="cm-button cm-button--secondary cm-button--small" aria-busy={busy} data-loader={busy ? "true" : undefined} disabled={busy} onClick={() => fileInput.current?.click()}>{busy ? <Loader size={22} label="Working…" className="fm-loader--button" /> : "Upload photo or PDF"}</button>
               <input ref={fileInput} hidden type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(event) => {
                 const file = event.target.files?.[0];
                 if (file) void uploadFile(file);

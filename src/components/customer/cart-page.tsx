@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { zar } from "@/lib/money";
 import { useCart } from "./cart-store";
 import { CustomerHeader } from "./customer-header";
-import { CartLoadingSkeleton } from "./customer-loading-skeletons";
+import { Loader } from "@/components/ui/loader";
 import { optionSummary } from "@/lib/product-options";
 
 type MinimumOrderViolation = { vendorId: string; businessName: string; subtotalCents: number; minimumOrderCents: number; shortfallCents: number };
@@ -145,7 +145,7 @@ export function CartPage() {
     <main className="cm-page">
       <Link className="cm-page-back" href="/order"><span aria-hidden>{"<"}</span> Back</Link>
       <div className="cm-page-heading"><h1>Cart</h1></div>
-      {!ready ? <CartLoadingSkeleton /> : !lines.length ? <section className="cm-empty-state">
+      {!ready ? <Loader size={88} label="Loading your cart…" className="fm-loader--block" /> : !lines.length ? <section className="cm-empty-state">
         <span className="cm-empty-icon" aria-hidden>🛍️</span><h2>Your cart is waiting</h2>
         <p>Add something delicious from a local shop.</p>
         <Link className="cm-button" href="/order">Shop local food</Link>

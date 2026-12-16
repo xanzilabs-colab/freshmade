@@ -131,12 +131,12 @@ function AdPreview({ draft }: { draft: Draft }) {
       <div className="ad-wizard-phone-head"><b>Fetcha</b><span>Lebowakgomo</span></div>
       <div className="ad-wizard-search">Search local food</div>
       {placement === "hero_carousel" && <div className="ad-wizard-label">Sponsored</div>}
-      {placement === "mid_banner" && <><div className="ad-wizard-skeleton" /><div className="ad-wizard-skeleton" /></>}
+      {placement === "mid_banner" && <><div className="ad-wizard-preview-block" /><div className="ad-wizard-preview-block" /></>}
       {placement === "thin_strip" && ad}
       {placement === "hero_carousel" && ad}
       {placement === "mid_banner" && <div className="ad-wizard-mid">{ad}</div>}
       {placement === "sponsored_listing" && <><div className="ad-wizard-label">Sponsored</div>{ad}</>}
-      {placement !== "thin_strip" && <><div className="ad-wizard-skeleton" /><div className="ad-wizard-skeleton" /></>}
+      {placement !== "thin_strip" && <><div className="ad-wizard-preview-block" /><div className="ad-wizard-preview-block" /></>}
     </div>
   </div>;
 }

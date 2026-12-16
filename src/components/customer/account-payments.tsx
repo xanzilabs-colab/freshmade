@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { Loader } from "@/components/ui/loader";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
 
 type PaymentMethod = {
@@ -95,7 +96,7 @@ export function AccountPayments() {
         <span className="cm-payment-chevron" aria-hidden="true">›</span>
       </Link>
       <h2 className="cm-account-section-title">Cards</h2>
-      {loading ? <p className="cm-settings-card">Loading saved cards…</p> : methods.length === 0
+      {loading ? <div className="cm-settings-card"><Loader size={48} label="Loading saved cards…" className="fm-loader--block" /></div> : methods.length === 0
         ? <section className="cm-settings-card cm-payment-empty"><span className="cm-payment-empty-icon"><PaymentCardIcon /></span><strong>No saved cards</strong><p>Save a card after a successful online payment, or add one now.</p></section>
         : <section className="cm-payment-list">{methods.map((card) => <article className="cm-payment-card" key={card.id}>
           <span className="cm-payment-card-icon"><PaymentCardIcon /></span>

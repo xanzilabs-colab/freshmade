@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
 import { groupByMenuCategory } from "@/lib/menu-categories";
 import { cachedFetch, clearClientReadCache, peekCachedJson } from "@/lib/client-read-cache";
@@ -77,7 +78,7 @@ export function MenuList() {
       <Link className="btn btn-primary" href="/vendor/menu/new">{canManageManualMenu === false ? "Add from catalogue" : "+ Add item"}</Link>
     </div>
     {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
-    {loading ? <div className="space-y-3" aria-label="Loading menu"><div className="skeleton h-24 rounded-2xl" /><div className="skeleton h-24 rounded-2xl" /></div> : products.length ? <>
+    {loading ? <Loader size={72} label="Loading menu…" className="fm-loader--block" /> : products.length ? <>
       {visible.length ? <div className="vendor-menu-categories space-y-6">{groups.map((group) => <section className="vendor-menu-category" key={group.category}>
         <h2 className="mb-3 text-lg font-extrabold">{group.category}</h2>
         <div className="space-y-3">{group.products.map((product) => {

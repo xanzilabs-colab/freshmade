@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { zar } from "@/lib/money";
-import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { Loader } from "@/components/ui/loader";
 import { resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
 import { cachedFetch } from "@/lib/client-read-cache";
 import type { AddCartLine, CartLine } from "./cart-store";
@@ -280,7 +280,7 @@ export function CustomerItemOptionsSheet({
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
       </button>
       <div className="cm-item-sheet-scroll">
-        {loading ? <div className="cm-item-sheet-loading"><LoadingIndicator label="Loading item options…" /></div>
+        {loading ? <Loader size={88} label="Loading item options…" className="cm-item-sheet-loading" />
           : error ? <div className="cm-item-sheet-message">
             <h2>Could not load this item</h2>
             <p role="alert">{error}</p>

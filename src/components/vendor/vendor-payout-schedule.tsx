@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Loader } from "@/components/ui/loader";
 
 type Frequency = "weekly" | "monthly";
 type Schedule = {
@@ -133,7 +134,7 @@ export function VendorPayoutSchedule() {
     <p className="mt-1 text-sm text-[var(--text-2)]">Choose when Fetcha should create a request for your available earnings. Every request still needs admin approval; this does not transfer money automatically.</p>
     {error && <p className="mt-3 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}
     {message && <p className="mt-3 rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]" role="status">{message}</p>}
-    {loading ? <p className="mt-4 text-sm text-[var(--text-2)]" role="status">Loading payout schedule…</p> : <>
+    {loading ? <Loader size={36} label="Loading payout schedule…" className="fm-loader--block" /> : <>
       {!eligible && <p className="mt-4 rounded-xl bg-[var(--bg)] p-3 text-sm text-[var(--text-2)]">
         {reason} {eligibleAt && Date.parse(eligibleAt) > Date.now() && <>Available from <b>{dateLabel(eligibleAt)}</b>.</>}
       </p>}

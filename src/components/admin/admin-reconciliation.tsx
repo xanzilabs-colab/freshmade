@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { zar } from "@/lib/money";
+import { Loader } from "@/components/ui/loader";
 
 type Merchant = {
   id: string;
@@ -68,7 +69,7 @@ export function AdminReconciliation() {
     }
   }
 
-  if (loading) return <p className="card p-5">Loading finance reconciliation…</p>;
+  if (loading) return <div className="card p-5"><Loader size={48} label="Loading finance reconciliation…" className="fm-loader--block" /></div>;
 
   return <section>
     {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}

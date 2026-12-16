@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
 import { CopyIdButton } from "./copy-id-button";
+import { Loader } from "@/components/ui/loader";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { zar } from "@/lib/money";
 import { walletAmountToCents } from "@/lib/customer-wallet";
@@ -256,7 +257,7 @@ export function CustomerWallet() {
       </section>}
       <section className="cm-wallet-balance">
         <span>Available balance</span>
-        <strong>{loading ? "Loading…" : wallet ? zar(wallet.balanceCents) : "Unavailable"}</strong>
+        <strong>{loading ? <Loader size={32} label="Loading wallet balance…" /> : wallet ? zar(wallet.balanceCents) : "Unavailable"}</strong>
         {wallet && <div className="cm-wallet-ids">
           <span><small>Wallet ID</small><b>{wallet.walletId}</b><CopyIdButton value={wallet.walletId} label="Copy wallet ID" /></span>
           <span><small>Fetcha ID</small><b>{fetchaId}</b><CopyIdButton value={fetchaId} /></span>
@@ -286,7 +287,7 @@ export function CustomerWallet() {
             onClick={() => setTransactionFilter(filter)}
           >{filter === "all" ? "All" : filter === "added" ? "Added" : "Spent"}</button>)}
         </div>
-        {loading ? <p className="cm-wallet-hint">Loading transactions…</p>
+        {loading ? <Loader size={32} label="Loading transactions…" className="fm-loader--block" />
           : visibleTransactions.length === 0 ? <p className="cm-wallet-hint">{transactions.length === 0 ? "Deposits, order payments, transfers, refunds, and wallet credits will appear here." : `No ${transactionFilter === "added" ? "incoming" : "outgoing"} transactions yet.`}</p>
             : <div className="cm-wallet-transaction-list">{visibleTransactions.map((transaction, index) => {
               const incoming = incomingTypes.includes(transaction.type);

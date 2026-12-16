@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Loader } from "@/components/ui/loader";
 
 type Subscription = {
   subscription_plan: "trial" | "daily" | "weekly";
@@ -101,7 +102,7 @@ export function VendorSubscriptions() {
     }
   }
 
-  if (loading) return <p className="card p-5">Loading subscription…</p>;
+  if (loading) return <div className="card p-5"><Loader size={48} label="Loading subscription…" className="fm-loader--block" /></div>;
 
   return <section>
     {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { zar } from "@/lib/money";
+import { Loader } from "@/components/ui/loader";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 
 const statuses = [
@@ -57,7 +58,7 @@ export function AdminOrders() {
       {statuses.map((value) => <option key={value} value={value}>{value === "all" ? "All statuses" : value.replaceAll("_", " ")}</option>)}
     </select>
     {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
-    {loading ? <p className="card p-5">Loading orders…</p> : orders.length === 0 ? <p className="card p-5 text-[var(--text-2)]">No orders found for this status.</p> :
+    {loading ? <div className="card p-5"><Loader size={48} label="Loading orders…" className="fm-loader--block" /></div> : orders.length === 0 ? <p className="card p-5 text-[var(--text-2)]">No orders found for this status.</p> :
       <div className="space-y-3">{orders.map((order) => <article key={order.id} className="card grid gap-3 p-4 sm:grid-cols-[1fr_auto] sm:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2">

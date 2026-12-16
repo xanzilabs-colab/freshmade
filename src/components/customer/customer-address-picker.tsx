@@ -3,6 +3,7 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { Loader } from "@/components/ui/loader";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { readCachedDeliveryLocation, saveCachedDeliveryLocation, type CachedDeliveryLocation } from "@/lib/customer-address-cache";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
@@ -357,7 +358,7 @@ export function CustomerAddressPicker() {
             {currentLocationSelected && <span className="cm-address-row-check" aria-label="Selected">✓</span>}
           </button>
           <p className="cm-address-search-consent">Your coordinates are used to find a nearby address.</p>
-          {loading ? <p className="cm-address-loading">Loading saved addresses…</p> : addresses.map((address) => {
+          {loading ? <Loader size={36} label="Loading saved addresses…" className="fm-loader--block" /> : addresses.map((address) => {
             const isSelected = selected !== null && Math.abs(selected.lat - address.lat) < 0.00001 && Math.abs(selected.lng - address.lng) < 0.00001;
             return <AddressRow key={address.id} label={address.label} detail={address.landmark ?? ""} selected={isSelected} onClick={() => chooseAddress(address)} />;
           })}
