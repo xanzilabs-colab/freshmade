@@ -46,14 +46,14 @@ function renderCampaign(campaign: Campaign, tabIndex: number) {
     <span className="cm-ad-sponsored-label">Sponsored</span><strong>{vendor?.business_name ?? "Local shop"}</strong><small>View menu · Fast local delivery</small>
   </Link>;
   if (campaign.template_type === "single_hook") return <Link
-    className="cm-ad-split cm-ad-thin-strip"
-    style={{ "--ad-accent": accentColor } as React.CSSProperties}
+    className="cm-ad-hero cm-ad-thin-strip"
+    style={{ background: accentColor }}
     href={href}
     tabIndex={tabIndex}
     onClick={onClick}
   >
-    <span><strong>{campaign.headline}</strong><b>{campaign.cta_label}</b></span>
-    <CampaignSplitImage src={campaign.image_url} />
+    {campaign.image_url && <Image src={campaign.image_url} alt="" fill sizes="(max-width: 640px) 100vw, 700px" unoptimized />}
+    <span><em>Sponsored</em><strong>{campaign.headline}</strong>{campaign.subtext && <small>{campaign.subtext}</small>}<b>{campaign.cta_label}</b></span>
   </Link>;
   if (campaign.template_type === "two_liner") return <Link className="cm-ad-split" style={{ backgroundColor: accentColor, "--ad-accent": accentColor } as React.CSSProperties} href={href} tabIndex={tabIndex} onClick={onClick}>
     <span><strong>{campaign.headline}</strong><small>{campaign.subtext}</small><b>{campaign.cta_label}</b></span>
