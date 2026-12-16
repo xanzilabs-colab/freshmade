@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PromotionTemplateArt } from "@/components/promotion-template-art";
 import {
   AD_CAMPAIGN_ACCENT_COLORS,
   AD_TEMPLATES,
@@ -108,7 +109,9 @@ function statusClass(status: string) {
 function AdPreview({ draft }: { draft: Draft }) {
   const placement = draft.placement;
   const template = draft.templateType;
+  const artTemplateType = template === "two_liner" || template === "single_hook" ? template : "full_hero";
   const placementLabel = placements.find((item) => item.value === placement)?.label ?? "Sponsored store pin";
+  const templateName = AD_TEMPLATES.find((item) => item.id === draft.templateId)?.name ?? "Your promotion";
   const headline = draft.headline || "Your headline";
   const subtext = draft.subtext || "Your offer details";
 
@@ -119,35 +122,22 @@ function AdPreview({ draft }: { draft: Draft }) {
       <strong>{headline}</strong>
       <small>{subtext}</small>
     </div>;
-  } else if (template === "single_hook") {
-    ad = <div className="cm-ad-strip" style={{ background: draft.accentColor }}>
-      {draft.imageUrl && <Image src={draft.imageUrl} alt="" width={52} height={52} unoptimized />}
-      <strong>{headline}</strong><span>{draft.ctaLabel} →</span>
-    </div>;
-  } else if (template === "two_liner") {
-    ad = <div className="cm-ad-split" style={{ background: draft.accentColor }}>
-      <span><strong>{headline}</strong><small>{subtext}</small><b>{draft.ctaLabel}</b></span>
-      {draft.imageUrl && <Image src={draft.imageUrl} alt="" width={240} height={180} unoptimized />}
-    </div>;
   } else {
-    ad = <div className="cm-ad-hero" style={{ background: draft.accentColor }}>
-      {draft.imageUrl && <Image src={draft.imageUrl} alt="" fill sizes="360px" unoptimized />}
-      <span><em>Sponsored</em><strong>{headline}</strong><small>{subtext}</small><b>{draft.ctaLabel}</b></span>
-    </div>;
+    ad = <PromotionTemplateArt
+      templateType={artTemplateType}
+      name={templateName}
+      headline={headline}
+      subtext={artTemplateType === "single_hook" ? null : subtext}
+      ctaLabel={draft.ctaLabel}
+      accentColor={draft.accentColor}
+      imageUrl={draft.imageUrl}
+    />;
   }
 
   return <div className="ad-wizard-preview" style={{ "--ad-accent": draft.accentColor } as React.CSSProperties}>
-    <div className="ad-wizard-preview-heading"><small>Customer preview</small><span><i />{placementLabel}</span></div>
-    <div className="ad-wizard-phone">
-      <div className="ad-wizard-phone-head"><b>Fetcha</b><span>Lebowakgomo</span></div>
-      <div className="ad-wizard-search">Search local food</div>
-      {placement === "hero_carousel" && <div className="ad-wizard-label">Sponsored</div>}
-      {placement === "mid_banner" && <><div className="ad-wizard-preview-block" /><div className="ad-wizard-preview-block" /></>}
-      {placement === "thin_strip" && ad}
-      {placement === "hero_carousel" && ad}
-      {placement === "mid_banner" && <div className="ad-wizard-mid">{ad}</div>}
-      {placement === "sponsored_listing" && <><div className="ad-wizard-label">Sponsored</div>{ad}</>}
-      {placement !== "thin_strip" && <><div className="ad-wizard-preview-block" /><div className="ad-wizard-preview-block" /></>}
+    <div className="ad-wizard-preview-heading"><small>Promotion preview</small><span><i />{placementLabel}</span></div>
+    <div className={placement === "sponsored_listing" ? "ad-wizard-preview-listing" : ""}>
+      {ad}
     </div>
   </div>;
 }
@@ -392,8 +382,15 @@ export function AdCampaignBuilder() {
     if (step === 1) return <>
       {stepHeading("Choose a starting point", "Pick a template. You can change every word next.")}
       <div className="ad-wizard-template-grid">{templates.map((template) => <button key={template.id} type="button" role="radio" aria-checked={draft.templateId === template.id} onClick={() => selectTemplate(template.id)}>
-        <span className="ad-wizard-template-preview" style={{ backgroundColor: template.accentColor, backgroundImage: `linear-gradient(90deg, rgba(18,20,16,.78), rgba(18,20,16,.18)), url("${template.imageUrl}")` }}>{template.name}</span>
-        <b>{template.headline}</b>
+        <PromotionTemplateArt
+          templateType={template.templateType}
+          name={template.name}
+          headline={template.headline}
+          subtext={template.subtext}
+          ctaLabel={template.ctaLabel}
+          accentColor={template.accentColor}
+          imageUrl={template.imageUrl}
+        />
       </button>)}</div>
       <button type="button" className="ad-wizard-secondary" onClick={() => {
         setDraft((current) => ({ ...current, templateId: "", headline: "", subtext: "" }));
