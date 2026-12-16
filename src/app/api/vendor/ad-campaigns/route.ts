@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
-import { adCampaignPrice } from "@/lib/ad-templates";
+import {
+  AD_CAMPAIGN_ACCENT_COLORS,
+  DEFAULT_AD_CAMPAIGN_ACCENT_COLOR,
+  adCampaignPrice,
+} from "@/lib/ad-templates";
 import { getPayments } from "@/lib/payments";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -14,7 +18,10 @@ const Campaign = z.object({
   subtext: z.string().trim().max(65).optional(),
   ctaLabel: z.string().trim().min(1).max(30).default("Order Now"),
   imageUrl: z.string().url().max(1_000).optional(),
-  accentColor: z.string().trim().regex(/^#[0-9A-Fa-f]{6}$/).default("#FF5722"),
+  accentColor: z.string().trim().refine(
+    (color) => AD_CAMPAIGN_ACCENT_COLORS.includes(color.toUpperCase()),
+    "Choose a campaign colour from the available options.",
+  ).default(DEFAULT_AD_CAMPAIGN_ACCENT_COLOR),
   targetType: z.enum(["store", "menu_item"]).default("store"),
   targetItemId: z.string().uuid().nullable().optional(),
   categorySlug: z.string().trim().max(80).nullable().optional(),

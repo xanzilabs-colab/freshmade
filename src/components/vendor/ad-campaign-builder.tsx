@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AD_TEMPLATES, adCampaignPrice, type AdPlacement, type AdTemplateType } from "@/lib/ad-templates";
+import {
+  AD_CAMPAIGN_ACCENT_COLORS,
+  AD_TEMPLATES,
+  DEFAULT_AD_CAMPAIGN_ACCENT_COLOR,
+  adCampaignPrice,
+  normalizeAdCampaignAccentColor,
+  type AdPlacement,
+  type AdTemplateType,
+} from "@/lib/ad-templates";
 import { PromotionsManager } from "./promotions-manager";
 
 type Campaign = {
@@ -68,7 +76,7 @@ function blankDraft(): Draft {
     headline: "",
     subtext: "",
     ctaLabel: "Order now",
-    accentColor: "#E63946",
+    accentColor: DEFAULT_AD_CAMPAIGN_ACCENT_COLOR,
     imageUrl: "",
     targetType: "store",
     targetItemId: "",
@@ -383,7 +391,7 @@ export function AdCampaignBuilder() {
       <label className="ad-wizard-field"><span>Headline <small>{draft.headline.length}/{draft.templateType === "full_hero" ? 30 : draft.templateType === "two_liner" ? 28 : 45}</small></span><input className="ad-wizard-input" maxLength={draft.templateType === "full_hero" ? 30 : draft.templateType === "two_liner" ? 28 : 45} value={draft.headline} placeholder="Weekend Kota Feast" onChange={(event) => updateDraft("headline", event.target.value)} /></label>
       {draft.templateType !== "single_hook" && <label className="ad-wizard-field"><span>Subtext <small>{draft.subtext.length}/{draft.templateType === "full_hero" ? 50 : 65}</small></span><input className="ad-wizard-input" maxLength={draft.templateType === "full_hero" ? 50 : 65} value={draft.subtext} placeholder="Feed the whole family for less" onChange={(event) => updateDraft("subtext", event.target.value)} /></label>}
       <label className="ad-wizard-field"><span>Button text</span><select className="ad-wizard-input" value={draft.ctaLabel} onChange={(event) => updateDraft("ctaLabel", event.target.value)}><option>Order now</option><option>View menu</option><option>Get the deal</option></select></label>
-      <fieldset className="ad-wizard-field"><legend>Colour</legend><div className="ad-wizard-colors">{["#E63946", "#D9822B", "#4C7A2A", "#2E7D6B", "#3A4A8C", "#7A3E8E", "#0D2423", "#FFC149", "#04BDB7"].map((color) => <button key={color} type="button" aria-label={color} aria-checked={draft.accentColor === color} style={{ background: color }} onClick={() => updateDraft("accentColor", color)} />)}</div></fieldset>
+      <fieldset className="ad-wizard-field"><legend>Colour</legend><div className="ad-wizard-colors">{AD_CAMPAIGN_ACCENT_COLORS.map((color) => <button key={color} type="button" aria-label={color} aria-checked={draft.accentColor === color} style={{ background: color }} onClick={() => updateDraft("accentColor", color)} />)}</div></fieldset>
       <label className="ad-wizard-upload"><span className="ad-wizard-upload-image" style={{ backgroundImage: draft.imageUrl ? `url("${draft.imageUrl}")` : undefined }} /><span><b>{draft.imageUrl ? "Change photo" : "Add a photo"}</b><small>JPEG, PNG or WebP, up to 5 MB</small></span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadImage(event.target.files?.[0])} /></label>
       {imageError && <p className="ad-wizard-error" role="alert">{imageError}</p>}
     </>;
@@ -459,7 +467,7 @@ export function AdCampaignBuilder() {
     {tab === "campaigns" ? <>
       <div className="ad-campaign-heading"><h2>{campaigns.length} campaigns</h2><button type="button" onClick={startCampaign}>Create campaign</button></div>
       {campaigns.length ? <div className="ad-campaign-list-clean">{campaigns.map((campaign) => <article key={campaign.id}>
-        <div className="ad-campaign-thumb" style={{ background: campaign.accent_color }}>{campaign.placement.split("_")[0]}</div>
+        <div className="ad-campaign-thumb" style={{ background: normalizeAdCampaignAccentColor(campaign.accent_color) }}>{campaign.placement.split("_")[0]}</div>
         <div className="ad-campaign-copy"><b>{campaign.headline || campaign.placement.replaceAll("_", " ")}</b><span>{campaign.placement.replaceAll("_", " ")} · {campaign.duration_hours} hours</span><small className={statusClass(campaign.status)}>{statusLabel(campaign.status)}</small>{campaign.moderation_note && <small className="ad-campaign-moderation-note">Admin note: {campaign.moderation_note}</small>}</div>
         <div className="ad-campaign-stats"><strong>R{Number(campaign.price).toFixed(2)}</strong><span>{campaign.impressions_count} views · {campaign.clicks_count} clicks</span></div>
       </article>)}</div> : <div className="ad-campaign-empty"><h3>No campaigns yet</h3><p>Create your first campaign to reach more local customers.</p><button type="button" onClick={startCampaign}>Create campaign</button></div>}

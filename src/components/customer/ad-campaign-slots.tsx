@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { AdPlacement } from "@/lib/ad-templates";
+import { normalizeAdCampaignAccentColor, type AdPlacement } from "@/lib/ad-templates";
 
 type Campaign = {
   id: string;
@@ -68,18 +68,19 @@ export function AdCampaignSlots({ placement }: { placement: AdPlacement }) {
     {campaigns.map((campaign) => {
       const vendor = Array.isArray(campaign.vendors) ? campaign.vendors[0] : campaign.vendors;
       const href = campaignHref(campaign);
+      const accentColor = normalizeAdCampaignAccentColor(campaign.accent_color);
       if (campaign.template_type === "store_card") return <Link key={campaign.id} className="cm-ad-sponsored-card" href={href} onClick={() => void click(campaign)}>
         <span className="cm-ad-sponsored-label">Sponsored</span><strong>{vendor?.business_name ?? "Local shop"}</strong><small>View menu · Fast local delivery</small>
       </Link>;
-      if (campaign.template_type === "single_hook") return <Link key={campaign.id} className="cm-ad-strip" style={{ background: campaign.accent_color }} href={href} onClick={() => void click(campaign)}>
+      if (campaign.template_type === "single_hook") return <Link key={campaign.id} className="cm-ad-strip" style={{ background: accentColor }} href={href} onClick={() => void click(campaign)}>
         {campaign.image_url && <Image src={campaign.image_url} alt="" width={44} height={44} unoptimized />}
         <strong>{campaign.headline}</strong><span>{campaign.cta_label} →</span>
       </Link>;
-      if (campaign.template_type === "two_liner") return <Link key={campaign.id} className="cm-ad-split" style={{ background: campaign.accent_color }} href={href} onClick={() => void click(campaign)}>
+      if (campaign.template_type === "two_liner") return <Link key={campaign.id} className="cm-ad-split" style={{ background: accentColor }} href={href} onClick={() => void click(campaign)}>
         <span><strong>{campaign.headline}</strong><small>{campaign.subtext}</small><b>{campaign.cta_label}</b></span>
         {campaign.image_url && <Image src={campaign.image_url} alt="" width={100} height={100} unoptimized />}
       </Link>;
-      return <Link key={campaign.id} className="cm-ad-hero" style={{ background: campaign.accent_color }} href={href} onClick={() => void click(campaign)}>
+      return <Link key={campaign.id} className="cm-ad-hero" style={{ background: accentColor }} href={href} onClick={() => void click(campaign)}>
         {campaign.image_url && <Image src={campaign.image_url} alt="" fill sizes="(max-width: 640px) 100vw, 700px" unoptimized />}
         <span><strong>{campaign.headline}</strong><small>{campaign.subtext}</small><b>{campaign.cta_label}</b></span>
       </Link>;

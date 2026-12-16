@@ -776,8 +776,8 @@ export function MarketHome({
                 <MarketCategoryIllustration name={service.image} className={`cm-home-category-pill-image cm-home-category-pill-image--${service.id}${service.id === "food" ? " is-round" : ""}`} />
                 <span>{service.label}</span>
               </Link>)}
+              <button className="cm-home-more-button" type="button" aria-label="More customer services" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>+</button>
             </nav>
-            <button className="cm-home-more-button" type="button" aria-label="More customer services" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>+</button>
             {moreOpen && <div className="cm-home-more-sheet" role="menu" aria-label="More customer services">
               <Link href="/shop-lists" role="menuitem" onClick={() => setMoreOpen(false)}>Shop Lists</Link>
               <Link href="/shop-lists/new?kind=stokvel" role="menuitem" onClick={() => setMoreOpen(false)}>Stokvel list</Link>

@@ -50,6 +50,14 @@ export const AD_TEMPLATES = [
   },
 ] satisfies AdTemplate[];
 
+export const AD_CAMPAIGN_ACCENT_COLORS = [...new Set(AD_TEMPLATES.map((template) => template.accentColor))];
+export const DEFAULT_AD_CAMPAIGN_ACCENT_COLOR = AD_CAMPAIGN_ACCENT_COLORS[0];
+
+export function normalizeAdCampaignAccentColor(value: string) {
+  const accentColor = value.toUpperCase();
+  return AD_CAMPAIGN_ACCENT_COLORS.includes(accentColor) ? accentColor : DEFAULT_AD_CAMPAIGN_ACCENT_COLOR;
+}
+
 export type AdTemplateId = (typeof AD_TEMPLATES)[number]["id"];
 
 export const AD_PRICING = {
