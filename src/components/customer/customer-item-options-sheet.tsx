@@ -581,8 +581,8 @@ export function CustomerItemOptionsSheet({
               {!editingLine && recommendedProducts.length > 0 && <section className="cm-item-recommendations" aria-labelledby="cm-item-recommendations-title">
                 <div className="cm-item-recommendations-heading">
                   <div>
-                    <h3 id="cm-item-recommendations-title">People also added</h3>
-                    <p>Popular sides from this shop</p>
+                    <h3 id="cm-item-recommendations-title">You can also add</h3>
+                    <p>Choose sides to add to your order</p>
                   </div>
                 </div>
                 <div className="cm-item-recommendations-rail" aria-label="Recommended sides">

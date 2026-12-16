@@ -60,7 +60,7 @@ function isDessertOrFrozenTreat(category: string | null, name: string): boolean 
 function getAddonGroup(category: string | null): "Drinks" | "Sides" | null {
   const value = normalized(category);
   if (/\b(drinks?|beverages?|juices?|cool ?drinks?|soft drinks?|cold drinks?|sodas?)\b/.test(value)) return "Drinks";
-  if (/\b(sides?|side dishes|accompaniments?)\b/.test(value)) return "Sides";
+  if (/\b(sides?|side dishes|accompaniments?|extras?)\b/.test(value)) return "Sides";
   return null;
 }
 

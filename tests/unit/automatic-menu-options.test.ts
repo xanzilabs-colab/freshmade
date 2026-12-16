@@ -104,6 +104,10 @@ describe("automatic side recommendations", () => {
         product_images: [{ path: "salad.webp", sort_order: 0 }],
         product_option_groups: [{ is_required: true }],
       }),
+      item("wings", "Extras", {
+        product_images: [{ path: "wings.webp", sort_order: 0 }],
+        available_for_delivery: true,
+      }),
       item("no-image", "Sides"),
       item("out-of-stock", "Sides", {
         track_stock: true,
@@ -113,14 +117,24 @@ describe("automatic side recommendations", () => {
       item("cola", "Drinks", { product_images: [{ path: "cola.webp", sort_order: 0 }] }),
     ]);
 
-    expect(recommendations).toEqual([{
-      id: "chips",
-      name: "chips",
-      price_cents: 1500,
-      image_path: "chips.webp",
-      available_for_delivery: true,
-      available_for_collection: true,
-    }]);
+    expect(recommendations).toEqual([
+      {
+        id: "chips",
+        name: "chips",
+        price_cents: 1500,
+        image_path: "chips.webp",
+        available_for_delivery: true,
+        available_for_collection: true,
+      },
+      {
+        id: "wings",
+        name: "wings",
+        price_cents: 1500,
+        image_path: "wings.webp",
+        available_for_delivery: true,
+        available_for_collection: false,
+      },
+    ]);
   });
 
   it("preserves manually configured sides and avoids duplicating manually configured drinks", () => {
