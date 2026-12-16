@@ -122,7 +122,7 @@ export function CustomerFavourites() {
               {vendor.cover
                 ? <Image src={vendor.cover} alt="" fill sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw" unoptimized />
                 : <CategoryIcon name={vendor.category?.name} className="h-12 w-12" />}
-              <span className={`cm-open-status ${vendor.is_open ? "is-open" : "is-closed"}`}>{vendor.is_open ? "Open now" : "Closed now"}</span>
+              {!vendor.is_open && <span className="cm-open-status is-closed">Closed now</span>}
             </div>
             <div className="cm-favourite-copy">
               <div><h2>{vendor.business_name}</h2><p>{vendor.category?.name ?? "Local shop"} · {vendor.public_area_label ?? "Lebowakgomo"}</p></div>

@@ -275,18 +275,13 @@ function PopularNearCarousel({
 
 function VendorCard({ vendor }: { vendor: Vendor }) {
   const initials = vendor.business_name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
-  const status = !vendor.is_open ? "Closed" : vendor.high_volume || vendor.capacity_reached ? "Busy" : "Open";
-  const statusClass = status.toLowerCase();
   return <article className="cm-vendor-card cm-vendor-card--featured">
     <Link href={`/v/${vendor.slug}`} aria-label={`Open ${vendor.business_name}`}>
       <div className="cm-vendor-photo cm-featured-cover">
         {vendor.cover ? <Image src={vendor.cover} alt="" fill sizes="(max-width: 639px) 300px, 320px" unoptimized /> : <CategoryIcon name={vendor.category?.name} className="h-14 w-14" />}
         {vendor.promotionLabel && <PromotionTag label={vendor.promotionLabel} />}
         <span className="cm-featured-scrim" aria-hidden="true" />
-        <span className="cm-featured-status">
-          <i className={`is-${statusClass}`} />
-          {status}
-        </span>
+        {!vendor.is_open && <span className="cm-featured-status"><i className="is-closed" />Closed</span>}
         <span className="cm-featured-identity">
           {vendor.logo
             ? <Image src={vendor.logo} alt="" width={40} height={40} unoptimized className="cm-featured-logo" />
