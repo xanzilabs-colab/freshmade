@@ -7,6 +7,7 @@ import {
   AD_CAMPAIGN_ACCENT_COLORS,
   AD_TEMPLATES,
   DEFAULT_AD_CAMPAIGN_ACCENT_COLOR,
+  adCampaignHeadlineMaxLength,
   adCampaignPrice,
   normalizeAdCampaignAccentColor,
   type AdPlacement,
@@ -219,11 +220,11 @@ export function AdCampaignBuilder() {
   const templates = useMemo(() => AD_TEMPLATES.filter((template) => template.placement === draft.placement), [draft.placement]);
   const selectedPlacement = placements.find((placement) => placement.value === draft.placement)!;
   const selectedDuration = durations.find((duration) => duration.value === draft.durationCode)!;
+  const headlineMaxLength = adCampaignHeadlineMaxLength(draft.placement);
   const valid = step !== 2
     ? step !== 3
       ? true
       : (draft.targetType === "store" || Boolean(draft.targetItemId))
-        && (draft.placement !== "sponsored_listing" || Boolean(draft.categorySlug.trim()))
     : draft.headline.trim().length > 0;
   const canSubmit = draft.paymentMethod !== "earnings_balance" || available >= price;
 
@@ -399,7 +400,7 @@ export function AdCampaignBuilder() {
     </>;
     if (step === 2) return <>
       {stepHeading("Write your ad", "Keep it short. Most people read it on a small screen.")}
-      <label className="ad-wizard-field"><span>Headline <small>{draft.headline.length}/{draft.templateType === "full_hero" ? 30 : draft.templateType === "two_liner" ? 28 : 45}</small></span><input className="ad-wizard-input" maxLength={draft.templateType === "full_hero" ? 30 : draft.templateType === "two_liner" ? 28 : 45} value={draft.headline} placeholder="Weekend Kota Feast" onChange={(event) => updateDraft("headline", event.target.value)} /></label>
+      <label className="ad-wizard-field"><span>Headline <small>{draft.headline.length}/{headlineMaxLength}</small></span><input className="ad-wizard-input" maxLength={headlineMaxLength} value={draft.headline} placeholder="Weekend Kota Feast" onChange={(event) => updateDraft("headline", event.target.value)} /></label>
       {draft.templateType !== "single_hook" && <label className="ad-wizard-field"><span>Subtext <small>{draft.subtext.length}/{draft.templateType === "full_hero" ? 50 : 65}</small></span><input className="ad-wizard-input" maxLength={draft.templateType === "full_hero" ? 50 : 65} value={draft.subtext} placeholder="Feed the whole family for less" onChange={(event) => updateDraft("subtext", event.target.value)} /></label>}
       <label className="ad-wizard-field"><span>Button text</span><select className="ad-wizard-input" value={draft.ctaLabel} onChange={(event) => updateDraft("ctaLabel", event.target.value)}><option>Order now</option><option>View menu</option><option>Get the deal</option></select></label>
       <fieldset className="ad-wizard-field"><legend>Colour</legend><div className="ad-wizard-colors">{AD_CAMPAIGN_ACCENT_COLORS.map((color) => <button key={color} type="button" aria-label={color} aria-pressed={draft.accentColor === color} style={{ background: color }} onClick={() => updateDraft("accentColor", color)} />)}</div></fieldset>
@@ -413,7 +414,7 @@ export function AdCampaignBuilder() {
         <button type="button" role="radio" aria-checked={draft.targetType === "menu_item"} className="ad-wizard-option" onClick={() => updateDraft("targetType", "menu_item")}><span className="ad-wizard-radio" /><span><b>One menu item</b><small>Opens a specific dish</small></span></button>
       </div>
       {draft.targetType === "menu_item" && <label className="ad-wizard-field"><span>Menu item</span><select className="ad-wizard-input" value={draft.targetItemId} onChange={(event) => updateDraft("targetItemId", event.target.value)}><option value="">Choose a menu item</option>{items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
-      {draft.placement === "sponsored_listing" && <label className="ad-wizard-field"><span>Category slug</span><input className="ad-wizard-input" value={draft.categorySlug} onChange={(event) => updateDraft("categorySlug", event.target.value)} placeholder="e.g. kotas" /></label>}
+      {draft.placement === "sponsored_listing" && <label className="ad-wizard-field"><span>Category slug <small>Optional</small></span><input className="ad-wizard-input" maxLength={80} value={draft.categorySlug} onChange={(event) => updateDraft("categorySlug", event.target.value)} placeholder="e.g. kotas" /></label>}
     </>;
     if (step === 4) return <>
       {stepHeading("How long should it run?", "The clock starts when payment is confirmed.")}

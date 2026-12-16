@@ -1,4 +1,5 @@
 import Image from "next/image";
+import type { CSSProperties } from "react";
 import type { AdTemplateType } from "@/lib/ad-templates";
 
 type PromotionTemplateArtProps = {
@@ -23,7 +24,7 @@ export function PromotionTemplateArt({
   return (
     <span
       className={`admin-promo-template-art admin-promo-template-art--${templateType}`}
-      style={{ backgroundColor: accentColor }}
+      style={{ backgroundColor: accentColor, "--ad-art-color": accentColor } as CSSProperties}
     >
       {imageUrl && <Image src={imageUrl} alt="" width={600} height={300} unoptimized />}
       <span className="admin-promo-template-art-copy">

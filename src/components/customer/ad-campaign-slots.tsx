@@ -76,7 +76,7 @@ export function AdCampaignSlots({ placement }: { placement: AdPlacement }) {
         {campaign.image_url && <Image src={campaign.image_url} alt="" width={44} height={44} unoptimized />}
         <strong>{campaign.headline}</strong><span>{campaign.cta_label} →</span>
       </Link>;
-      if (campaign.template_type === "two_liner") return <Link key={campaign.id} className="cm-ad-split" style={{ background: accentColor }} href={href} onClick={() => void click(campaign)}>
+      if (campaign.template_type === "two_liner") return <Link key={campaign.id} className="cm-ad-split" style={{ backgroundColor: accentColor, "--ad-accent": accentColor } as React.CSSProperties} href={href} onClick={() => void click(campaign)}>
         <span><strong>{campaign.headline}</strong><small>{campaign.subtext}</small><b>{campaign.cta_label}</b></span>
         {campaign.image_url && <Image src={campaign.image_url} alt="" width={100} height={100} unoptimized />}
       </Link>;

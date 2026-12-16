@@ -5,6 +5,7 @@ import { HttpError, toResponse } from "@/lib/errors";
 import {
   AD_CAMPAIGN_ACCENT_COLORS,
   DEFAULT_AD_CAMPAIGN_ACCENT_COLOR,
+  adCampaignHeadlineMaxLength,
   adCampaignPrice,
 } from "@/lib/ad-templates";
 import { getPayments } from "@/lib/payments";
@@ -14,7 +15,7 @@ const Campaign = z.object({
   placement: z.enum(["hero_carousel", "mid_banner", "thin_strip", "sponsored_listing"]),
   templateType: z.enum(["full_hero", "two_liner", "single_hook", "store_card"]),
   durationCode: z.enum(["24h", "48h", "72h", "7d"]),
-  headline: z.string().trim().max(30).optional(),
+  headline: z.string().trim().max(45).optional(),
   subtext: z.string().trim().max(65).optional(),
   ctaLabel: z.string().trim().min(1).max(30).default("Order Now"),
   imageUrl: z.string().url().max(1_000).optional(),
@@ -32,6 +33,13 @@ const Campaign = z.object({
   }
   if (input.placement !== "sponsored_listing" && input.templateType === "store_card") {
     ctx.addIssue({ code: "custom", message: "Choose a banner template for this placement." });
+  }
+  if (input.headline && input.headline.length > adCampaignHeadlineMaxLength(input.placement)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["headline"],
+      message: `Headlines for this placement must be ${adCampaignHeadlineMaxLength(input.placement)} characters or fewer.`,
+    });
   }
   if (input.targetType === "menu_item" && !input.targetItemId) {
     ctx.addIssue({ code: "custom", path: ["targetItemId"], message: "Choose a menu item." });

@@ -2,16 +2,27 @@ import { describe, expect, it } from "vitest";
 import {
   AD_CAMPAIGN_ACCENT_COLORS,
   DEFAULT_AD_CAMPAIGN_ACCENT_COLOR,
+  adCampaignHeadlineMaxLength,
   normalizeAdCampaignAccentColor,
 } from "@/lib/ad-templates";
 
 describe("ad campaign accent colors", () => {
-  it("uses the colors from the admin campaign templates", () => {
-    expect(AD_CAMPAIGN_ACCENT_COLORS).toEqual(["#E63946", "#F77F00", "#1D3557"]);
+  it("includes the template colors plus Fetcha teal and order yellow", () => {
+    expect(AD_CAMPAIGN_ACCENT_COLORS).toEqual(["#E63946", "#F77F00", "#1D3557", "#04BDB7", "#FFC149"]);
   });
 
   it("keeps approved colors and replaces legacy custom colors", () => {
     expect(normalizeAdCampaignAccentColor("#f77f00")).toBe("#F77F00");
+    expect(normalizeAdCampaignAccentColor("#04bdb7")).toBe("#04BDB7");
+    expect(normalizeAdCampaignAccentColor("#ffc149")).toBe("#FFC149");
     expect(normalizeAdCampaignAccentColor("#7A3E8E")).toBe(DEFAULT_AD_CAMPAIGN_ACCENT_COLOR);
+  });
+});
+
+describe("ad campaign headline limits", () => {
+  it("allows the longer strip headline while matching other placements to their editor limits", () => {
+    expect(adCampaignHeadlineMaxLength("thin_strip")).toBe(45);
+    expect(adCampaignHeadlineMaxLength("hero_carousel")).toBe(30);
+    expect(adCampaignHeadlineMaxLength("mid_banner")).toBe(28);
   });
 });
