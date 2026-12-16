@@ -3,7 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { AD_TEMPLATES } from "@/lib/ad-templates";
 import {
   PROMOTION_BANNER_TEMPLATES,
   type PromotionBannerCampaign,
@@ -35,16 +37,18 @@ type AdCampaign = {
   vendors?: { slug?: string; business_name?: string } | { slug?: string; business_name?: string }[];
 };
 
-const FALLBACK_BANNERS: BannerContent[] = PROMOTION_BANNER_TEMPLATES.map((template) => ({
-  id: `fallback-${template.key}`,
-  templateKey: template.key,
-  eyebrow: template.eyebrow,
-  title: template.title,
-  description: template.description,
-  imageUrl: template.imageUrl,
-  href: template.href,
-  ctaLabel: template.ctaLabel,
-}));
+const FALLBACK_BANNERS: BannerContent[] = PROMOTION_BANNER_TEMPLATES
+  .filter((template) => template.key === "green" || template.key === "orange")
+  .map((template) => ({
+    id: `fallback-${template.key}`,
+    templateKey: template.key,
+    eyebrow: template.eyebrow,
+    title: template.title,
+    description: template.description,
+    imageUrl: template.imageUrl,
+    href: template.href,
+    ctaLabel: template.ctaLabel,
+  }));
 const PROMOTION_TABLES = ["marketplace_promotion_banners", "ad_campaigns"] as const;
 
 function toBanner(campaign: PromotionBannerCampaign): BannerContent {
@@ -62,9 +66,6 @@ function toBanner(campaign: PromotionBannerCampaign): BannerContent {
 
 function toAdBanner(campaign: AdCampaign): BannerContent {
   const vendor = Array.isArray(campaign.vendors) ? campaign.vendors[0] : campaign.vendors;
-  const href = campaign.target_type === "menu_item" && campaign.target_item_id && vendor?.slug
-    ? `/v/${vendor.slug}/i/${campaign.target_item_id}`
-    : vendor?.slug ? `/v/${vendor.slug}` : "#market-results";
   return {
     id: `ad-${campaign.id}`,
     templateKey: "green",
@@ -72,7 +73,7 @@ function toAdBanner(campaign: AdCampaign): BannerContent {
     title: campaign.headline || vendor?.business_name || "Featured local shop",
     description: campaign.subtext || "Explore this featured local menu.",
     imageUrl: campaign.image_url || "/assets/categories/Wings.webp",
-    href,
+    href: adCampaignHref(campaign),
     ctaLabel: campaign.cta_label,
     adCampaignId: campaign.id,
     accentColor: campaign.accent_color,
@@ -266,7 +267,8 @@ export function PromotionBanners() {
           const clone = slideCount > 1 && (index === 0 || index === carouselSlides.length - 1);
           const logicalIndex = clone ? (index === 0 ? slideCount - 1 : 0) : index - 1;
           const isActive = !clone && logicalIndex === active;
-          if (banner.adCampaignId) {
+          const adCampaignId = banner.adCampaignId;
+          if (adCampaignId) {
             return <article
               key={`${clone ? `clone-${index}` : "slide"}-${banner.id}`}
               className="cm-promo-banner cm-promo-ad"
@@ -281,19 +283,33 @@ export function PromotionBanners() {
                 href={banner.href}
                 tabIndex={isActive ? 0 : -1}
                 draggable={false}
-                onClick={() => {
-                  void fetch(`/api/ad-campaigns/${banner.adCampaignId}/track`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ type: "click" }),
-                  }).catch(() => undefined);
-                }}
+                onClick={() => trackAdCampaignClick(adCampaignId)}
               >
                 {banner.imageUrl && <Image src={banner.imageUrl} alt="" fill sizes="(max-width: 640px) 100vw, 700px" draggable={false} unoptimized />}
                 <span>
                   <em>Sponsored</em>
                   <strong>{banner.title}</strong>
                   <small>{banner.description}</small>
+                  <b>{banner.ctaLabel}</b>
+                </span>
+              </Link>
+            </article>;
+          }
+          if (AD_TEMPLATES.some((template) => template.id === banner.templateKey)) {
+            return <article
+              key={`${clone ? `clone-${index}` : "slide"}-${banner.id}`}
+              className={`cm-promo-banner cm-promo-vendor-template cm-promo-vendor-template--${banner.templateKey}`}
+              role="group"
+              aria-roledescription="slide"
+              aria-label={`${logicalIndex + 1} of ${slideCount}`}
+              aria-hidden={!isActive}
+            >
+              <Link className="cm-promo-vendor-link" href={banner.href} tabIndex={isActive ? 0 : -1} draggable={false}>
+                <Image className="cm-promo-vendor-image" src={banner.imageUrl} alt="" width={1200} height={600} draggable={false} unoptimized />
+                <span className="cm-promo-vendor-copy">
+                  <em>{banner.eyebrow}</em>
+                  <strong>{banner.title}</strong>
+                  {banner.description && <small>{banner.description}</small>}
                   <b>{banner.ctaLabel}</b>
                 </span>
               </Link>

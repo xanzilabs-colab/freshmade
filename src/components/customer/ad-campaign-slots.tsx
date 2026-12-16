@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
 import { normalizeAdCampaignAccentColor, type AdPlacement } from "@/lib/ad-templates";
 
 type Campaign = {
@@ -19,12 +20,16 @@ type Campaign = {
   vendors?: { slug?: string; business_name?: string; logo_path?: string } | { slug?: string; business_name?: string; logo_path?: string }[];
 };
 
-function campaignHref(campaign: Campaign) {
-  const vendor = Array.isArray(campaign.vendors) ? campaign.vendors[0] : campaign.vendors;
-  if (campaign.target_type === "menu_item" && campaign.target_item_id && vendor?.slug) {
-    return `/v/${vendor.slug}/i/${campaign.target_item_id}`;
-  }
-  return vendor?.slug ? `/v/${vendor.slug}` : "#market-results";
+function CampaignSplitImage({ src }: { src: string | null }) {
+  const [failed, setFailed] = useState(false);
+  return <Image
+    src={!failed && src ? src : "/assets/categories/Plates.webp"}
+    alt=""
+    width={100}
+    height={100}
+    unoptimized
+    onError={() => setFailed(true)}
+  />;
 }
 
 export function AdCampaignSlots({ placement }: { placement: AdPlacement }) {
@@ -55,32 +60,25 @@ export function AdCampaignSlots({ placement }: { placement: AdPlacement }) {
     }
   }, [campaigns]);
 
-  async function click(campaign: Campaign) {
-    await fetch(`/api/ad-campaigns/${campaign.id}/track`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "click" }),
-    }).catch(() => undefined);
-  }
-
   if (!campaigns.length) return null;
   return <section className={`cm-ad-slots cm-ad-slots--${placement}`} aria-label="Sponsored campaigns">
     {campaigns.map((campaign) => {
       const vendor = Array.isArray(campaign.vendors) ? campaign.vendors[0] : campaign.vendors;
-      const href = campaignHref(campaign);
+      const href = adCampaignHref(campaign);
       const accentColor = normalizeAdCampaignAccentColor(campaign.accent_color);
-      if (campaign.template_type === "store_card") return <Link key={campaign.id} className="cm-ad-sponsored-card" href={href} onClick={() => void click(campaign)}>
+      const onClick = () => trackAdCampaignClick(campaign.id);
+      if (campaign.template_type === "store_card") return <Link key={campaign.id} className="cm-ad-sponsored-card" href={href} onClick={onClick}>
         <span className="cm-ad-sponsored-label">Sponsored</span><strong>{vendor?.business_name ?? "Local shop"}</strong><small>View menu · Fast local delivery</small>
       </Link>;
-      if (campaign.template_type === "single_hook") return <Link key={campaign.id} className="cm-ad-strip" style={{ background: accentColor }} href={href} onClick={() => void click(campaign)}>
+      if (campaign.template_type === "single_hook") return <Link key={campaign.id} className="cm-ad-strip" style={{ background: accentColor }} href={href} onClick={onClick}>
         {campaign.image_url && <Image src={campaign.image_url} alt="" width={44} height={44} unoptimized />}
         <strong>{campaign.headline}</strong><span>{campaign.cta_label} →</span>
       </Link>;
-      if (campaign.template_type === "two_liner") return <Link key={campaign.id} className="cm-ad-split" style={{ backgroundColor: accentColor, "--ad-accent": accentColor } as React.CSSProperties} href={href} onClick={() => void click(campaign)}>
+      if (campaign.template_type === "two_liner") return <Link key={campaign.id} className="cm-ad-split" style={{ backgroundColor: accentColor, "--ad-accent": accentColor } as React.CSSProperties} href={href} onClick={onClick}>
         <span><strong>{campaign.headline}</strong><small>{campaign.subtext}</small><b>{campaign.cta_label}</b></span>
-        {campaign.image_url && <Image src={campaign.image_url} alt="" width={100} height={100} unoptimized />}
+        <CampaignSplitImage src={campaign.image_url} />
       </Link>;
-      return <Link key={campaign.id} className="cm-ad-hero" style={{ background: accentColor }} href={href} onClick={() => void click(campaign)}>
+      return <Link key={campaign.id} className="cm-ad-hero" style={{ background: accentColor }} href={href} onClick={onClick}>
         {campaign.image_url && <Image src={campaign.image_url} alt="" fill sizes="(max-width: 640px) 100vw, 700px" unoptimized />}
         <span><strong>{campaign.headline}</strong><small>{campaign.subtext}</small><b>{campaign.cta_label}</b></span>
       </Link>;
