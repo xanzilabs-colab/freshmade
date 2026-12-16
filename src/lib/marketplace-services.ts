@@ -6,7 +6,6 @@ export const MARKETPLACE_SERVICES = [
     detail: "Kotas, plates, burgers and braai",
     categorySlug: "food",
     image: "Kotas",
-    colors: ["#ff9a1f", "#ff5f0a"],
     categorySlugs: ["kotas", "wings", "shisanyama", "plates", "burgers", "baked", "desserts", "drinks", "chips"],
   },
   {
@@ -16,7 +15,6 @@ export const MARKETPLACE_SERVICES = [
     detail: "Beer, cider, wine and spirits. 18+",
     categorySlug: "alcohol",
     image: "Alcohol",
-    colors: ["#4c6fe0", "#3a3fae"],
     categorySlugs: ["alcohol"],
   },
   {
@@ -26,7 +24,6 @@ export const MARKETPLACE_SERVICES = [
     detail: "Flavours, coals and foils. 18+",
     categorySlug: "hubbly",
     image: "Hubbly",
-    colors: ["#8a55d6", "#4e2a8e"],
     categorySlugs: ["hubbly"],
   },
   {
@@ -36,7 +33,6 @@ export const MARKETPLACE_SERVICES = [
     detail: "Everyday basics from local spazas",
     categorySlug: "spaza",
     image: "Garden",
-    colors: ["#1fa97a", "#0b6e52"],
     categorySlugs: ["spaza", "garden", "frozen-treats"],
   },
   {
@@ -45,8 +41,7 @@ export const MARKETPLACE_SERVICES = [
     title: "Live chickens",
     detail: "Free-range and broilers, delivered alive",
     categorySlug: "livestock",
-    image: "Livestock",
-    colors: ["#d99116", "#9c5b06"],
+    image: "Live chickens",
     categorySlugs: ["livestock"],
   },
   {
@@ -56,7 +51,6 @@ export const MARKETPLACE_SERVICES = [
     detail: "Pick up here, drop off there",
     categorySlug: "",
     image: "Parcel",
-    colors: ["#0f5a3a", "#072b1b"],
     categorySlugs: [],
   },
 ] as const;

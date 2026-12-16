@@ -17,6 +17,7 @@ import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import {
   MARKETPLACE_SERVICES,
+  type MarketplaceService,
   marketplaceCategoryIdsForSelection,
   marketplaceServiceById,
   marketplaceServiceCategoryIds,
@@ -62,6 +63,21 @@ type Category = { id: string; slug: string; name: string; parent_id: string | nu
 type MarketFilter = "all" | "offers";
 const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 120_000 };
 const MARKET_REALTIME_TABLES = ["vendors", "products", "product_images"] as const;
+
+function MarketplaceServiceIcon({ serviceId }: { serviceId: MarketplaceService["id"] }) {
+  const paths = {
+    food: <><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3" /><path d="M17 21V3c-2.5 1.5-4 4.5-4 9h4" /></>,
+    liquor: <><path d="M14 3h3v4l2 3v11h-7V10l2-3z" /><path d="M12 14h7M4 12h5l-.6 9H4.6z" /></>,
+    hubbly: <><path d="M8 21h8M10 21c-4-2-3-7 0-8V9h4v4c3 1 4 6 0 8M8 9h8M10 5h4l-1 4h-2z" /><path d="M14 13c6-2 6 6 6 6" /></>,
+    spaza: <><path d="M3 10h18l-2 10H5z" /><path d="M8 10l3-6M16 10l-3-6M9 14v2M12 14v2M15 14v2" /></>,
+    chicks: <><path d="M4 9c1 2 2 3 4 3 1-1 3-2 4-2 0-4 2-6 4-6 1.5 0 2.5 1 2.5 2.5l2 1-2 1c0 7-3 10-7 10s-8-3-7.5-9.5z" /><path d="M10 19v3M14 19v3" /></>,
+    parcel: <><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9M8 5.2l8 4.6" /></>,
+  };
+
+  return <svg className="cm-service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {paths[serviceId]}
+  </svg>;
+}
 
 function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) {
   const cart = useCart();
@@ -713,7 +729,7 @@ export function MarketHome({
               className={`cm-quick-pick${initialCategory === category.slug ? " is-selected" : ""}`}
               aria-current={initialCategory === category.slug ? "page" : undefined}
             >
-              <MarketCategoryIllustration name={category.name} />
+              <i aria-hidden="true"><MarketCategoryIllustration name={category.name} /></i>
               <span>{category.name}</span>
             </Link>)}
           </div>
@@ -740,10 +756,10 @@ export function MarketHome({
             href={service.id === "parcel" ? "/parcels" : `/browse?category=${service.categorySlug}&service=${service.id}`}
             key={service.id}
             className={`cm-service-tile cm-service-tile--${service.id}`}
-            style={{ backgroundImage: `linear-gradient(120deg, ${service.colors[0]}, ${service.colors[1]})` }}
           >
-            <strong>{service.label}</strong>
-            <MarketCategoryIllustration name={service.image} className="cm-service-art" />
+            <MarketplaceServiceIcon serviceId={service.id} />
+            <span className="cm-service-copy"><strong>{service.label}</strong><small>{service.detail}</small></span>
+            <MarketCategoryIllustration name={service.image} className={`cm-service-art cm-service-art--${service.id}`} />
           </Link>)}
         </section>
         <div className={`cm-home-category-sticky${homeStickyVisible ? " is-visible" : ""}`}>
@@ -756,9 +772,8 @@ export function MarketHome({
                 href={service.id === "parcel" ? "/parcels" : `/browse?category=${service.categorySlug}&service=${service.id}`}
                 key={service.id}
                 className={`cm-home-category-pill cm-home-category-pill--${service.id}`}
-                style={{ backgroundImage: `linear-gradient(120deg, ${service.colors[0]}, ${service.colors[1]})` }}
               >
-                <MarketCategoryIllustration name={service.image} className={`cm-home-category-pill-image${service.id === "food" ? " is-round" : ""}`} />
+                <MarketCategoryIllustration name={service.image} className={`cm-home-category-pill-image cm-home-category-pill-image--${service.id}${service.id === "food" ? " is-round" : ""}`} />
                 <span>{service.label}</span>
               </Link>)}
             </nav>
@@ -774,7 +789,7 @@ export function MarketHome({
           <div className="cm-section-heading"><h2>Quick picks</h2></div>
           <div className="cm-quick-picks-rail">
             {quickPickCategories.map((category) => <button key={category.slug} type="button" className={`cm-quick-pick${selectedCategories.includes(category.name) ? " is-selected" : ""}`} aria-pressed={selectedCategories.includes(category.name)} onClick={() => toggleMenuCategory(category.name)}>
-              <MarketCategoryIllustration name={category.name} />
+              <i aria-hidden="true"><MarketCategoryIllustration name={category.name} /></i>
               <span>{category.name}</span>
             </button>)}
           </div>

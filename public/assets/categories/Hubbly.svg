@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 280">
+  <defs>
+    <linearGradient id="metal" x1="0" x2="1">
+      <stop offset="0" stop-color="#6d747b"/>
+      <stop offset=".35" stop-color="#f4f6f8"/>
+      <stop offset=".6" stop-color="#9aa2aa"/>
+      <stop offset="1" stop-color="#4c5258"/>
+    </linearGradient>
+    <radialGradient id="glass" cx=".36" cy=".3" r=".8">
+      <stop offset="0" stop-color="#e9fff3"/>
+      <stop offset=".25" stop-color="#7fd6b0"/>
+      <stop offset=".7" stop-color="#1f7a5c"/>
+      <stop offset="1" stop-color="#0a3527"/>
+    </radialGradient>
+    <radialGradient id="coal">
+      <stop offset="0" stop-color="#ffd36b"/>
+      <stop offset=".5" stop-color="#f4561f"/>
+      <stop offset="1" stop-color="#3a1408"/>
+    </radialGradient>
+  </defs>
+  <path d="M104 132C158 118 186 150 176 190C168 222 196 232 214 206" fill="none" stroke="#1b1b1b" stroke-width="11" stroke-linecap="round"/>
+  <path d="M104 132C158 118 186 150 176 190C168 222 196 232 214 206" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="3" stroke-dasharray="3 7"/>
+  <path d="M211 209L228 178" stroke="url(#metal)" stroke-width="10" stroke-linecap="round"/>
+  <path d="M84 162h28v22q44 12 44 48q0 30-30 34h-56q-30-4-30-34q0-36 44-48z" fill="url(#glass)"/>
+  <path d="M56 222q4-22 24-30" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="7" stroke-linecap="round"/>
+  <rect x="66" y="262" width="64" height="8" rx="4" fill="url(#metal)"/>
+  <rect x="80" y="154" width="36" height="16" rx="5" fill="url(#metal)"/>
+  <rect x="90" y="56" width="16" height="100" fill="url(#metal)"/>
+  <ellipse cx="98" cy="128" rx="18" ry="9" fill="url(#metal)"/>
+  <ellipse cx="98" cy="104" rx="13" ry="7" fill="url(#metal)"/>
+  <ellipse cx="98" cy="62" rx="48" ry="8" fill="url(#metal)"/>
+  <path d="M80 30h36l-9 28H89z" fill="#8a3f25"/>
+  <ellipse cx="98" cy="30" rx="22" ry="7" fill="#cfd4d9"/>
+  <circle cx="89" cy="24" r="8" fill="url(#coal)"/>
+  <circle cx="106" cy="23" r="9" fill="url(#coal)"/>
+</svg>
