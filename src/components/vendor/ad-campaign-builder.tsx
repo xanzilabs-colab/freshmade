@@ -13,6 +13,7 @@ import {
   type AdPlacement,
   type AdTemplateType,
 } from "@/lib/ad-templates";
+import { dominantAdImageAccentColor } from "@/lib/ad-image-color";
 import { PromotionsManager } from "./promotions-manager";
 
 type Campaign = {
@@ -105,6 +106,28 @@ function statusClass(status: string) {
   if (status === "active") return "is-live";
   if (status === "pending_review") return "is-review";
   return "is-pending";
+}
+
+async function readImageAccentColor(file: File) {
+  const imageUrl = URL.createObjectURL(file);
+  try {
+    const image = new window.Image();
+    image.src = imageUrl;
+    await image.decode();
+
+    const scale = Math.min(1, 48 / Math.max(image.naturalWidth, image.naturalHeight));
+    const width = Math.max(1, Math.round(image.naturalWidth * scale));
+    const height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("This browser could not read the photo colours.");
+    context.drawImage(image, 0, 0, width, height);
+    return dominantAdImageAccentColor(context.getImageData(0, 0, width, height).data);
+  } finally {
+    URL.revokeObjectURL(imageUrl);
+  }
 }
 
 function AdPreview({ draft }: { draft: Draft }) {
@@ -221,6 +244,9 @@ export function AdCampaignBuilder() {
   const selectedPlacement = placements.find((placement) => placement.value === draft.placement)!;
   const selectedDuration = durations.find((duration) => duration.value === draft.durationCode)!;
   const headlineMaxLength = adCampaignHeadlineMaxLength(draft.placement);
+  const accentColors = AD_CAMPAIGN_ACCENT_COLORS.includes(draft.accentColor)
+    ? AD_CAMPAIGN_ACCENT_COLORS
+    : [...AD_CAMPAIGN_ACCENT_COLORS, draft.accentColor];
   const valid = step !== 2
     ? step !== 3
       ? true
@@ -288,12 +314,14 @@ export function AdCampaignBuilder() {
     setBusy(true);
     setImageError("");
     try {
+      const accentColor = draft.placement === "mid_banner" ? await readImageAccentColor(file) : undefined;
       const form = new FormData();
       form.set("image", file);
       const response = await fetch("/api/vendor/ad-campaigns/upload", { method: "POST", body: form });
       const body = await response.json() as { imageUrl?: string; error?: string };
-      if (!response.ok || !body.imageUrl) throw new Error(body.error ?? "Could not upload image.");
-      updateDraft("imageUrl", body.imageUrl);
+      const imageUrl = body.imageUrl;
+      if (!response.ok || !imageUrl) throw new Error(body.error ?? "Could not upload image.");
+      setDraft((current) => ({ ...current, imageUrl, ...(accentColor ? { accentColor } : {}) }));
     } catch (reason) {
       setImageError(reason instanceof Error ? reason.message : "Could not upload image.");
     } finally {
@@ -403,8 +431,8 @@ export function AdCampaignBuilder() {
       <label className="ad-wizard-field"><span>Headline <small>{draft.headline.length}/{headlineMaxLength}</small></span><input className="ad-wizard-input" maxLength={headlineMaxLength} value={draft.headline} placeholder="Weekend Kota Feast" onChange={(event) => updateDraft("headline", event.target.value)} /></label>
       {draft.templateType !== "single_hook" && <label className="ad-wizard-field"><span>Subtext <small>{draft.subtext.length}/{draft.templateType === "full_hero" ? 50 : 65}</small></span><input className="ad-wizard-input" maxLength={draft.templateType === "full_hero" ? 50 : 65} value={draft.subtext} placeholder="Feed the whole family for less" onChange={(event) => updateDraft("subtext", event.target.value)} /></label>}
       <label className="ad-wizard-field"><span>Button text</span><select className="ad-wizard-input" value={draft.ctaLabel} onChange={(event) => updateDraft("ctaLabel", event.target.value)}><option>Order now</option><option>View menu</option><option>Get the deal</option></select></label>
-      <fieldset className="ad-wizard-field"><legend>Colour</legend><div className="ad-wizard-colors">{AD_CAMPAIGN_ACCENT_COLORS.map((color) => <button key={color} type="button" aria-label={color} aria-pressed={draft.accentColor === color} style={{ background: color }} onClick={() => updateDraft("accentColor", color)} />)}</div></fieldset>
-      <label className="ad-wizard-upload"><span className="ad-wizard-upload-image" style={{ backgroundImage: draft.imageUrl ? `url("${draft.imageUrl}")` : undefined }} /><span><b>{draft.imageUrl ? "Change photo" : "Add a photo"}</b><small>JPEG, PNG or WebP, up to 5 MB</small></span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadImage(event.target.files?.[0])} /></label>
+      <fieldset className="ad-wizard-field"><legend>Colour</legend><div className="ad-wizard-colors">{accentColors.map((color) => <button key={color} type="button" aria-label={color} aria-pressed={draft.accentColor === color} style={{ background: color }} onClick={() => updateDraft("accentColor", color)} />)}</div>{draft.placement === "mid_banner" && <small>We’ll match the gradient to your photo when you upload it. Choose a swatch to override.</small>}</fieldset>
+      <label className="ad-wizard-upload"><span className="ad-wizard-upload-image" style={{ backgroundImage: draft.imageUrl ? `url("${draft.imageUrl}")` : undefined }} /><span><b>{draft.imageUrl ? "Change photo" : "Add a photo"}</b><small>JPEG, PNG or WebP, up to 5 MB</small></span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void uploadImage(file); }} /></label>
       {imageError && <p className="ad-wizard-error" role="alert">{imageError}</p>}
     </>;
     if (step === 3) return <>

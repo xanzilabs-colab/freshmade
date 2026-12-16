@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
-import { AD_TEMPLATES, MAX_AD_CAMPAIGNS_PER_PLACEMENT } from "@/lib/ad-templates";
+import { AD_TEMPLATES, MAX_AD_CAMPAIGNS_PER_PLACEMENT, normalizeAdCampaignAccentColor } from "@/lib/ad-templates";
 import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation";
 import {
   PROMOTION_BANNER_TEMPLATES,
@@ -77,7 +77,7 @@ function toAdBanner(campaign: AdCampaign): BannerContent {
     href: adCampaignHref(campaign),
     ctaLabel: campaign.cta_label,
     adCampaignId: campaign.id,
-    accentColor: campaign.accent_color,
+    accentColor: normalizeAdCampaignAccentColor(campaign.accent_color),
   };
 }
 

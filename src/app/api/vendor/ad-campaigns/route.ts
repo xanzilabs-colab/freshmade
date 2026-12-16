@@ -3,7 +3,6 @@ import { z } from "zod";
 import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import {
-  AD_CAMPAIGN_ACCENT_COLORS,
   DEFAULT_AD_CAMPAIGN_ACCENT_COLOR,
   adCampaignHeadlineMaxLength,
   adCampaignPrice,
@@ -19,10 +18,7 @@ const Campaign = z.object({
   subtext: z.string().trim().max(65).optional(),
   ctaLabel: z.string().trim().min(1).max(30).default("Order Now"),
   imageUrl: z.string().url().max(1_000).optional(),
-  accentColor: z.string().trim().refine(
-    (color) => AD_CAMPAIGN_ACCENT_COLORS.includes(color.toUpperCase()),
-    "Choose a campaign colour from the available options.",
-  ).default(DEFAULT_AD_CAMPAIGN_ACCENT_COLOR),
+  accentColor: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Choose a valid six-digit hex colour.").default(DEFAULT_AD_CAMPAIGN_ACCENT_COLOR),
   targetType: z.enum(["store", "menu_item"]).default("store"),
   targetItemId: z.string().uuid().nullable().optional(),
   categorySlug: z.string().trim().max(80).nullable().optional(),

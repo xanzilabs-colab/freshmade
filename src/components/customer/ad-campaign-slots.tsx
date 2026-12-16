@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation";
 import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
-import { MAX_AD_CAMPAIGNS_PER_PLACEMENT, normalizeAdCampaignAccentColor, type AdPlacement } from "@/lib/ad-templates";
+import { adCampaignForegroundColor, MAX_AD_CAMPAIGNS_PER_PLACEMENT, normalizeAdCampaignAccentColor, type AdPlacement } from "@/lib/ad-templates";
 
 type Campaign = {
   id: string;
@@ -55,10 +55,23 @@ function renderCampaign(campaign: Campaign, tabIndex: number) {
     {campaign.image_url && <Image src={campaign.image_url} alt="" fill sizes="(max-width: 640px) 100vw, 700px" unoptimized />}
     <span><em>Sponsored</em><strong>{campaign.headline}</strong>{campaign.subtext && <small>{campaign.subtext}</small>}<b>{campaign.cta_label}</b></span>
   </Link>;
-  if (campaign.template_type === "two_liner") return <Link className="cm-ad-split" href={href} tabIndex={tabIndex} onClick={onClick}>
+  if (campaign.template_type === "two_liner") {
+    const foreground = adCampaignForegroundColor(accentColor);
+    return <Link
+      className="cm-ad-split"
+      style={{
+        "--ad-accent": accentColor,
+        "--ad-foreground": foreground,
+        "--ad-shade": foreground === "#000000" ? "#fff" : "#000",
+      } as React.CSSProperties}
+      href={href}
+      tabIndex={tabIndex}
+      onClick={onClick}
+    >
     <span><strong>{campaign.headline}</strong><small>{campaign.subtext}</small><b>{campaign.cta_label}</b></span>
     <CampaignSplitImage src={campaign.image_url} />
-  </Link>;
+    </Link>;
+  }
   return <Link className="cm-ad-hero" style={{ background: accentColor }} href={href} tabIndex={tabIndex} onClick={onClick}>
     {campaign.image_url && <Image src={campaign.image_url} alt="" fill sizes="(max-width: 640px) 100vw, 700px" unoptimized />}
     <span><strong>{campaign.headline}</strong><small>{campaign.subtext}</small><b>{campaign.cta_label}</b></span>

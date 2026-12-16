@@ -63,8 +63,8 @@ export function adCampaignHeadlineMaxLength(placement: AdPlacement) {
 }
 
 export function normalizeAdCampaignAccentColor(value: string) {
-  const accentColor = value.toUpperCase();
-  return AD_CAMPAIGN_ACCENT_COLORS.includes(accentColor) ? accentColor : DEFAULT_AD_CAMPAIGN_ACCENT_COLOR;
+  const accentColor = value.trim().toUpperCase();
+  return /^#[0-9A-F]{6}$/.test(accentColor) ? accentColor : DEFAULT_AD_CAMPAIGN_ACCENT_COLOR;
 }
 
 export function adCampaignForegroundColor(value: string) {
