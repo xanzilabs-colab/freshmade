@@ -710,38 +710,6 @@ export function MarketHome({
     browseService && activeBrowseCategory === browseService.categorySlug ? browseService.label : activeBrowseCategory,
     !activeBrowseCategory ? browseService?.label : undefined,
   ].filter((label): label is string => Boolean(label)), [browseCategory?.name, browseService, activeBrowseCategory]);
-    const wantsLiquor = activeBrowseCategory === "alcohol"
-    || activeBrowseCategory === "liquor"
-    || browseService?.id === "liquor"
-    || browseCategoryLabels.some((label) => /liquor|alcohol/i.test(label));
-
-  const vendorInScopeCategory = useCallback((vendor: Vendor) => {
-    const ids = new Set<string>((browseCategoryIds ?? []) as Iterable<string>);
-    if (ids.size > 0 && (
-      (vendor.category && ids.has(vendor.category.id))
-      || vendor.categories.some((category) => ids.has(category.id))
-    )) return true;
-    return vendorMatchesMarketplaceCategory(vendor, browseCategoryLabels, [...ids]);
-  }, [browseCategoryIds, browseCategoryLabels]);
-
-  const matchesBrowseScopeIgnoringStock = useCallback((vendor: Vendor) => {
-    if (!browseCategoryIds) return true;
-    if (activeBrowseDepartment) {
-      return vendor.products.some((product) => productMatchesDepartment(product, activeBrowseDepartment));
-    }
-    if (vendorInScopeCategory(vendor)) return true;
-    return vendor.products.some((product) => productMatchesBrowseLabels(product, browseCategoryLabels, wantsLiquor));
-  }, [activeBrowseDepartment, browseCategoryIds, browseCategoryLabels, vendorInScopeCategory, wantsLiquor]);
-
-  const matchesBrowseScope = useCallback((vendor: Vendor) => {
-    if (!browseCategoryIds) return true;
-    if (!matchesBrowseScopeIgnoringStock(vendor)) return false;
-    if (activeBrowseDepartment) {
-      return vendor.products.some((product) => productInStock(product) && productMatchesDepartment(product, activeBrowseDepartment));
-    }
-    if (vendorInScopeCategory(vendor)) return true;
-    return vendor.products.some((product) => productInStock(product) && productMatchesBrowseLabels(product, browseCategoryLabels, wantsLiquor));
-  }, [activeBrowseDepartment, browseCategoryIds, browseCategoryLabels, matchesBrowseScopeIgnoringStock, vendorInScopeCategory, wantsLiquor]);
   const browseTitle = browseCategory?.name
     ?? browseService?.label
     ?? "Shop";
@@ -760,29 +728,83 @@ export function MarketHome({
     const selectedCategory = categories.find((item) => item.name === name);
     return vendorMatchesMarketplaceCategory(vendor, [name], selectedCategory?.categoryIds ?? []);
   }), [categories, selectedCategories]);
-  const visible = useMemo(() => vendors.filter((vendor) => {
-    const matchesScope = matchesBrowseScope(vendor);
+
+  const vendorHomeService = useCallback((vendor: Vendor) => {
+    const assignedIds = new Set([
+      vendor.category?.id,
+      ...vendor.categories.map((category) => category.id),
+    ].filter((id): id is string => Boolean(id)));
+    for (const service of MARKETPLACE_SERVICES) {
+      if (service.id === "parcel") continue;
+      const serviceIds = new Set(marketplaceServiceCategoryIds(service, categories));
+      if ([...assignedIds].some((id) => serviceIds.has(id))) return service.id;
+      if (vendor.category?.parent_id && serviceIds.has(vendor.category.parent_id)) return service.id;
+    }
+    const assignedText = normalizeText([
+      vendor.category?.name,
+      ...vendor.categories.map((category) => category.name),
+    ].filter(Boolean).join(" "));
+    if (/liquor|alcohol|beer|wine|spirits/.test(assignedText)) return "liquor";
+    if (/hubbly|shisha|hookah/.test(assignedText)) return "hubbly";
+    if (/live chicken|livestock|poultry/.test(assignedText)) return "chicks";
+    if (/grocer|spaza|pantry/.test(assignedText)) return "spaza";
+    return "food";
+  }, [categories]);
+
+  const productService = useCallback((product: Product, vendor: Vendor) => {
+    const catalogueDepartment = normalizeText(product.catalogue_department_name);
+    const catalogueCategory = normalizeText(product.catalogue_category_name);
+    const text = normalizeText(`${product.name} ${product.menu_category}`);
+    if (/liquor|alcohol|beer|cider|wine|spirits/.test(`${catalogueDepartment} ${catalogueCategory}`)
+      || isAlcoholicProduct(product.menu_category, product.name)) return "liquor";
+    if (/hubbly|shisha|hookah/.test(`${catalogueDepartment} ${catalogueCategory} ${text}`)) return "hubbly";
+    return vendorHomeService(vendor);
+  }, [vendorHomeService]);
+
+  const scopeMatchingVendors = useCallback((requireStock: boolean) => {
+    if (!browseMode || (!isBrowseScoped)) return vendors;
+    if (!browseService) return vendors;
+    const isSubCategory = Boolean(activeBrowseCategory && activeBrowseCategory !== browseService.categorySlug);
+    const scopeCategoryIds = new Set(browseCategoryIds ?? []);
+    return vendors.flatMap((vendor) => {
+      const assignedToCategory = Boolean(vendor.category && scopeCategoryIds.has(vendor.category.id))
+        || vendor.categories.some((category) => scopeCategoryIds.has(category.id))
+        || Boolean(vendor.category?.parent_id && scopeCategoryIds.has(vendor.category.parent_id));
+      const products = vendor.products.filter((product) => {
+        if (requireStock && !productInStock(product)) return false;
+        if (productService(product, vendor) !== browseService.id) return false;
+        if (isSubCategory && !assignedToCategory
+          && !productMatchesMarketplaceCategory(product, browseCategoryLabels)
+          && !productMatchesBrowseLabels(product, browseCategoryLabels, browseService.id === "liquor")) return false;
+        if (activeBrowseDepartment && !productMatchesDepartment(product, activeBrowseDepartment)) return false;
+        return true;
+      });
+      return products.length ? [{ ...vendor, products }] : [];
+    });
+  }, [activeBrowseCategory, activeBrowseDepartment, browseCategoryIds, browseCategoryLabels, browseMode, browseService, isBrowseScoped, productService, vendors]);
+
+  const scopedVendorsIgnoringStock = useMemo(() => scopeMatchingVendors(false), [scopeMatchingVendors]);
+  const scopedVendors = useMemo(() => scopeMatchingVendors(true), [scopeMatchingVendors]);
+
+  const visible = useMemo(() => scopedVendors.filter((vendor) => {
     const matchesCategory = matchesSelectedCategories(vendor);
     const matchesOffer = filter === "all" || Boolean(vendor.promotionLabel);
     const text = `${vendor.business_name} ${vendor.description ?? ""} ${vendor.products.map((item) => `${item.name} ${item.description ?? ""}`).join(" ")} ${vendor.category?.name ?? ""} ${vendor.promotionLabel ?? ""}`.toLowerCase();
-    return matchesScope && matchesCategory && matchesOffer && text.includes(query.trim().toLowerCase());
-  }), [filter, matchesBrowseScope, matchesSelectedCategories, query, vendors]);
-  const browseScopeHasMatchingItems = browseMode && isBrowseScoped
-    && vendors.some((vendor) => matchesBrowseScopeIgnoringStock(vendor));
-  const browseScopeHasStock = browseMode && isBrowseScoped
-    && vendors.some((vendor) => matchesBrowseScope(vendor));
+    return matchesCategory && matchesOffer && text.includes(query.trim().toLowerCase());
+  }), [filter, matchesSelectedCategories, query, scopedVendors]);
+  const browseScopeHasMatchingItems = browseMode && isBrowseScoped && scopedVendorsIgnoringStock.length > 0;
+  const browseScopeHasStock = browseMode && isBrowseScoped && scopedVendors.length > 0;
 
   const searchCategories = browseMode ? browseCategoryOptions : categories;
-  const searchItems = useMemo(() => vendors.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
+  const searchItems = useMemo(() => scopedVendors.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
     .filter(({ product, vendor }) => {
       const searchText = `${product.name} ${product.description ?? ""} ${vendor.business_name} ${vendor.description ?? ""} ${vendor.category?.name ?? ""}`.toLowerCase();
-      return matchesBrowseScope(vendor)
-        && matchesSelectedCategories(vendor)
+      return matchesSelectedCategories(vendor)
         && (query.trim() !== "" || !popularItemsAvailable || product.order_count > 0)
         && searchText.includes(query.trim().toLowerCase());
     })
     .sort((a, b) => (b.product.order_count ?? 0) - (a.product.order_count ?? 0) || a.product.name.localeCompare(b.product.name))
-    .slice(0, 40), [matchesBrowseScope, matchesSelectedCategories, popularItemsAvailable, query, vendors]);
+    .slice(0, 40), [matchesSelectedCategories, popularItemsAvailable, query, scopedVendors]);
   const dishes = useMemo(() => visible.flatMap((vendor) => vendor.products.slice(0, 3).map((product) => ({ product, vendor }))), [visible]);
   const categoryMatches = useCallback((vendor: Vendor, names: string[]) => {
     const categoryIds = categories.filter((category) => names.includes(category.name)).flatMap((category) => category.categoryIds ?? []);
