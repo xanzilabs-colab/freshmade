@@ -660,7 +660,7 @@ export function MarketHome({
     !activeBrowseCategory ? browseService?.label : undefined,
   ].filter((label): label is string => Boolean(label)), [browseCategory?.name, browseService, activeBrowseCategory]);
   const matchesBrowseScopeIgnoringStock = useCallback((vendor: Vendor) => {
-    if (!browseCategoryIds) return true;
+    if (!browseCategoryIds || browseCategoryIds.length === 0) return true;
     if (activeBrowseDepartment) {
       return vendor.products.some((product) => {
         if (product.catalogue_category_id === activeBrowseDepartment.id
@@ -689,6 +689,7 @@ export function MarketHome({
     });
   }, [activeBrowseDepartment, browseCategoryIds, browseCategoryLabels]);
   const matchesBrowseScope = useCallback((vendor: Vendor) => {
+    if (!browseCategoryIds || browseCategoryIds.length === 0) return true;
     if (!matchesBrowseScopeIgnoringStock(vendor)) return false;
     return vendor.products.some((product) => {
       if (!(!product.track_stock || (product.stock_count ?? 0) > 0 || (product.nearby_stock_count ?? 0) > 0)) return false;
@@ -715,7 +716,7 @@ export function MarketHome({
             || (menuCategory && ` ${menuCategory} `.includes(` ${normalizedLabel} `)));
       });
     });
-  }, [activeBrowseCategory, activeBrowseDepartment, browseCategoryLabels, matchesBrowseScopeIgnoringStock]);
+  }, [activeBrowseCategory, activeBrowseDepartment, browseCategoryIds, browseCategoryLabels, matchesBrowseScopeIgnoringStock]);
   const browseTitle = browseCategory?.name
     ?? browseService?.label
     ?? "Shop";
