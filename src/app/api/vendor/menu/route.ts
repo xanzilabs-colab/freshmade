@@ -3,10 +3,11 @@ import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { catalogImageUrl } from "@/lib/catalog-images";
-import { optionGroupsForRpc, VendorOptionGroupsSchema } from "@/lib/vendor-menu-options";
+import { optionGroupsForRpc } from "@/lib/vendor-menu-options";
 import { groupByMenuCategory } from "@/lib/menu-categories";
 import { canManageManualMenu } from "@/lib/vendor-menu-policy";
 import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
+import { VendorMenuCreateSchema } from "@/lib/vendor-menu-schema";
 
 const Update = z.object({
   productId: z.string().uuid(),
@@ -18,23 +19,6 @@ const Update = z.object({
   prep_minutes: z.number().int().min(1).max(240).nullable().optional(),
   available_for_delivery: z.boolean().optional(),
   available_for_collection: z.boolean().optional(),
-});
-const Create = z.object({
-  name: z.string().trim().min(2).max(80),
-  description: z.string().trim().max(500).default(""),
-  menuCategory: z.string().trim().min(1).max(40).default("Other"),
-  priceCents: z.number().int().min(1).max(1_000_000),
-  trackStock: z.boolean().default(false),
-  stockCount: z.number().int().min(0).max(10000).nullable().default(null),
-  lowStockThreshold: z.number().int().min(0).max(10000).nullable().default(null),
-  readyNow: z.boolean().default(false),
-  prepMinutes: z.number().int().min(1).max(240).nullable().default(null),
-  availableForDelivery: z.boolean().default(true),
-  availableForCollection: z.boolean().default(true),
-  isAvailable: z.boolean().default(true),
-  optionGroups: VendorOptionGroupsSchema.default([]),
-}).refine((value) => value.availableForDelivery || value.availableForCollection, {
-  message: "Choose delivery, collection, or both for this item.",
 });
 export async function GET() {
   try {
@@ -69,7 +53,7 @@ export async function POST(request: Request) {
     if (!canManageManualMenu(categorySlugs)) {
       throw new HttpError(403, "Choose items from the shop catalogue to add products to your menu.");
     }
-    const input = Create.parse(await request.json());
+    const input = VendorMenuCreateSchema.parse(await request.json());
     if (input.trackStock && input.stockCount === null) throw new HttpError(400, "Enter a stock count when stock tracking is on.");
     const { data: productId, error } = await admin.rpc("save_vendor_menu_item", {
       p_product_id: null,

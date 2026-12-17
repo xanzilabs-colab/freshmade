@@ -16,7 +16,11 @@ import { zernioProvider } from "@/lib/wa/zernio";
 import { assertPaymentProviderReady, isPaystackTestMode, paymentAccountingProvider } from "@/lib/payments";
 import { customerOrderStatusLabel, customerOrderStep, customerOrderSteps } from "@/lib/customer-order-status";
 import { isWhatsAppAuthEnabled } from "@/lib/whatsapp-auth";
-import { isSafePromotionBannerHref } from "@/lib/promotion-banner-templates";
+import {
+  isPromotionBannerTemplateKey,
+  isSafePromotionBannerHref,
+  PROMOTION_BANNER_TEMPLATES,
+} from "@/lib/promotion-banner-templates";
 import { isMissingLoginCodeTemplateError } from "@/lib/whatsapp-login-fallback";
 
 vi.mock("server-only", () => ({}));
@@ -82,6 +86,23 @@ describe("promotion banner link validation", () => {
     expect(isSafePromotionBannerHref("javascript:alert(1)")).toBe(false);
     expect(isSafePromotionBannerHref("//example.com")).toBe(false);
     expect(isSafePromotionBannerHref("/\\\\example.com")).toBe(false);
+  });
+});
+
+describe("admin promotion templates", () => {
+  it.each([
+    ["weekend-feast-hero", "full_banner"],
+    ["payday-combo-split", "two_liner"],
+    ["flash-deal-strip", "single_hook"],
+  ] as const)("makes the vendor %s campaign template available in its matching admin group", (key, groupKey) => {
+    const template = PROMOTION_BANNER_TEMPLATES.find((item) => item.key === key);
+    expect(template?.groupKey).toBe(groupKey);
+    expect(isPromotionBannerTemplateKey(key)).toBe(true);
+  });
+
+  it("rejects template keys that are not available to the admin publisher", () => {
+    expect(isPromotionBannerTemplateKey("store_card")).toBe(false);
+    expect(isPromotionBannerTemplateKey(null)).toBe(false);
   });
 });
 
@@ -351,13 +372,15 @@ describe("deliveryFees", () => {
 });
 
 describe("drivingDistances", () => {
-  it("requests HERE road routes from each vendor pickup to the customer", async () => {
-    vi.stubEnv("NEXT_PUBLIC_HERE_API_KEY", "test-here-key");
-    const fetchMock = vi.fn().mockImplementation((input: string | URL) => {
-      const url = new URL(input);
-      const length = url.searchParams.get("destination") === "-24.21,29.51" ? 12345 : 23456;
+  it("requests Google road routes from each vendor pickup to the customer", async () => {
+    vi.stubEnv("GOOGLE_MAPS_SERVER_API_KEY", "test-routes-key");
+    const fetchMock = vi.fn().mockImplementation((_input: RequestInfo | URL, init?: RequestInit) => {
+      const request = JSON.parse(String(init?.body)) as {
+        destination: { location: { latLng: { longitude: number } } };
+      };
+      const length = request.destination.location.latLng.longitude === 29.51 ? 12345 : 23456;
       return Promise.resolve(new Response(JSON.stringify({
-        routes: [{ sections: [{ summary: { length, duration: 1200 } }] }],
+        routes: [{ distanceMeters: length, duration: "1200s" }],
       }), { status: 200 }));
     });
     vi.stubGlobal("fetch", fetchMock);

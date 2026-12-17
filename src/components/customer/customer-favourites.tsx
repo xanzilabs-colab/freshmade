@@ -17,6 +17,7 @@ type FavoriteVendor = {
   logo: string | null;
   cover: string | null;
   is_open: boolean;
+  is_checked_in: boolean;
   accepts_delivery: boolean;
   accepts_collection: boolean;
   category: { name: string } | null;
@@ -177,7 +178,7 @@ export function CustomerFavourites() {
               {vendor.cover
                 ? <Image src={vendor.cover} alt="" fill sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw" unoptimized />
                 : <CategoryIcon name={vendor.category?.name} className="h-12 w-12" />}
-              {!vendor.is_open && <span className="cm-open-status is-closed">Closed now</span>}
+              {!vendor.is_open && <span className="cm-open-status is-closed">{vendor.is_checked_in ? "Closed now" : "Not checked in"}</span>}
             </div>
             <div className="cm-favourite-copy">
               <div><h2>{vendor.business_name}</h2><p>{vendor.category?.name ?? "Local shop"} · {vendor.public_area_label ?? "Lebowakgomo"}</p></div>

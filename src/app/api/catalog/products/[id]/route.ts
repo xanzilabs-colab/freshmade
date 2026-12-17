@@ -21,7 +21,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     if (!product) throw new HttpError(404, "This menu item is no longer available.");
 
     let vendorQuery = admin.from("vendors")
-      .select("id,slug,business_name,logo_path,status,is_demo,compliance_documents_due_at,default_prep_minutes,accepts_delivery,accepts_collection,orders_paused,auto_accept_volume_limit,max_active_orders")
+      .select("id,slug,business_name,logo_path,status,is_demo,is_checked_in,compliance_documents_due_at,default_prep_minutes,accepts_delivery,accepts_collection,orders_paused,auto_accept_volume_limit,max_active_orders")
       .eq("id", product.vendor_id).in("status", ["active", "proxy_approved"]).eq("is_store_active", true);
     if (!demoVendorsEnabled()) vendorQuery = vendorQuery.eq("is_demo", false);
     const { data: vendor, error: vendorError } = await vendorQuery.single();
@@ -139,6 +139,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         acceptsDelivery: vendor.accepts_delivery,
         acceptsCollection: vendor.accepts_collection,
         ordersPaused: vendor.orders_paused,
+        isCheckedIn: vendor.is_checked_in,
         highVolume,
         capacityReached,
       },

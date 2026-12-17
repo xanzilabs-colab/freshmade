@@ -10,7 +10,7 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
   if (!hasSupabaseEnv()) return <div className="customer-app"><CustomerHeader /><main className="cm-page"><section className="cm-empty-state"><p>Set up Supabase to load this item.</p></section></main></div>;
   const { slug, id } = await params;
   const admin = supabaseAdmin();
-  let vendorQuery = admin.from("vendors").select("id,slug,business_name,status,is_demo,compliance_documents_due_at").eq("slug", slug).in("status", ["active", "proxy_approved"]).eq("is_store_active", true);
+  let vendorQuery = admin.from("vendors").select("id,slug,business_name,status,is_demo,is_checked_in,compliance_documents_due_at").eq("slug", slug).in("status", ["active", "proxy_approved"]).eq("is_store_active", true);
   if (!demoVendorsEnabled()) vendorQuery = vendorQuery.eq("is_demo", false);
   const { data: vendor, error: vendorError } = await vendorQuery.maybeSingle();
   if (vendorError) throw vendorError;

@@ -8,3 +8,4 @@ cross join (values
 ) as category(department_name, name, sort_order)
 where department.name = category.department_name
 on conflict (department_id, name) do nothing;
+in

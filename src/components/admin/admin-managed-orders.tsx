@@ -81,11 +81,9 @@ export function AdminManagedOrders() {
     }
   }, []);
 
-  useRealtimeRefresh({ channelName: "admin-managed-orders", table: "orders", onChange: reload });
+  useRealtimeRefresh({ channelName: "admin-managed-orders", table: "orders", onChange: reload, pollIntervalMs: 5000 });
   useEffect(() => {
     void reload();
-    const timer = window.setInterval(() => void reload(), 30_000);
-    return () => window.clearInterval(timer);
   }, [reload]);
 
   async function act(order: Order, action: Action, pin?: string, prepMinutes?: number) {
@@ -101,7 +99,9 @@ export function AdminManagedOrders() {
       if (!response.ok) throw new Error(body.error ?? "Could not update order.");
       await reload();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not update order.");
+      const message = reason instanceof Error ? reason.message : "Could not update order.";
+      await reload();
+      setError(message);
     } finally {
       setBusy((current) => {
         const next = { ...current };

@@ -27,6 +27,7 @@ type Props = {
     cover: string | null;
     category: string | null;
     isOpen: boolean;
+    isCheckedIn: boolean;
     prepMinutes: number | null;
     minimumOrderCents: number;
     minimumDeliveryFeeCents: number | null;
@@ -296,7 +297,7 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
               <span aria-hidden="true">›</span>
             </Link>
             <span className={`cm-store-open ${vendor.isOpen ? "is-open" : "is-closed"}`}>
-              <i aria-hidden="true" />{vendor.isOpen ? "Open now" : "Closed now"}
+              <i aria-hidden="true" />{vendor.isOpen ? "Open now" : vendor.isCheckedIn ? "Closed now" : "Not checked in"}
             </span>
             <span className="cm-store-methods">{fulfilmentLabel}</span>
           </div>

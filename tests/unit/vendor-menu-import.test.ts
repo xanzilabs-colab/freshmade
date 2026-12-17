@@ -30,9 +30,15 @@ describe("vendor menu JSON import", () => {
     ]);
   });
 
-  it("rejects malformed entries, unsupported images, and oversized imports", () => {
+  it("accepts up to 500 items and rejects larger imports", () => {
+    const rows = Array.from({ length: 500 }, (_, index) => ({ name: `Item ${index}`, price: 25 }));
+    expect(parseVendorMenuJson(JSON.stringify(rows))).toHaveLength(500);
+    rows.push({ name: "One too many", price: 25 });
+    expect(() => parseVendorMenuJson(JSON.stringify(rows))).toThrow("no more than 500");
+  });
+
+  it("rejects malformed entries and unsupported images", () => {
     expect(() => parseVendorMenuJson("{")).toThrow("not valid JSON");
     expect(() => parseVendorMenuJson(JSON.stringify([{ name: "Chips", price: 25, imageUrl: "https://example.test/chips.jpg" }]))).toThrow("images are not imported");
-    expect(() => parseVendorMenuJson(JSON.stringify(Array.from({ length: 51 }, (_, index) => ({ name: `Item ${index}`, price: 25 }))))).toThrow("no more than 50");
   });
 });

@@ -98,7 +98,7 @@ export function parseVendorMenuJson(text: string): VendorMenuImportItem[] {
 
   const rows = importRows(value);
   if (rows.length === 0) throw new Error("The JSON file does not contain any menu items.");
-  if (rows.length > 50) throw new Error("Upload no more than 50 menu items at a time.");
+  if (rows.length > 500) throw new Error("Upload no more than 500 menu items at a time.");
 
   return rows.map((row, index) => {
     if (!isRecord(row)) throw new Error(`Item ${index + 1} must be a JSON object.`);

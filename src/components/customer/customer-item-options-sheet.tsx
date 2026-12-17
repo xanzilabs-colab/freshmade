@@ -41,6 +41,7 @@ type ItemDetails = {
     acceptsDelivery: boolean;
     acceptsCollection: boolean;
     ordersPaused: boolean;
+    isCheckedIn: boolean;
     highVolume: boolean;
     capacityReached: boolean;
   };
@@ -505,7 +506,7 @@ export function CustomerItemOptionsSheet({
                 {details.warnings?.map((warning) => <p className="cm-item-sheet-notice is-unavailable" key={warning} role="status">{warning}</p>)}
                 {details.vendor.highVolume && <HighVolumeNotice detail />}
                 {(!details.isOpen || soldOut || fulfilmentUnavailable || (!soldOut && maxQuantity === 0) || cartQty > 0) && <p className={`cm-item-sheet-notice ${!details.isOpen || soldOut || fulfilmentUnavailable ? "is-unavailable" : ""}`}>
-                  {!details.isOpen ? details.vendor.ordersPaused ? "This shop has paused new orders." : details.vendor.capacityReached ? "This shop has reached its current order limit. Please try again later." : "This shop is closed right now."
+                  {!details.isOpen ? details.vendor.ordersPaused ? "This shop has paused new orders." : details.vendor.capacityReached ? "This shop has reached its current order limit. Please try again later." : details.vendor.isCheckedIn ? "This shop is closed right now." : "This shop has not checked in yet."
                     : soldOut ? "This item is currently sold out."
                       : fulfilmentUnavailable ? "This item has no available delivery or collection option."
                       : maxQuantity === 0 ? "You have reached the order limit for this item."
@@ -613,7 +614,7 @@ export function CustomerItemOptionsSheet({
           <button type="button" disabled={quantity >= maxQuantity} aria-label="Increase quantity" onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}>+</button>
         </div>
         <button className="cm-button" type="button" disabled={!details.isOpen || soldOut || fulfilmentUnavailable || requiredChoiceMissing || !selection || quantity > maxQuantity} onClick={addToCart}>
-          <span>{!details.isOpen ? "Shop closed" : soldOut ? "Sold out" : fulfilmentUnavailable ? "Unavailable" : editingLine ? "Save changes" : "Add to order"}</span>
+          <span>{!details.isOpen ? details.vendor.isCheckedIn ? "Shop closed" : "Not checked in" : soldOut ? "Sold out" : fulfilmentUnavailable ? "Unavailable" : editingLine ? "Save changes" : "Add to order"}</span>
           <strong>{zar(unitPriceCents * quantity + recommendationsTotalCents)}</strong>
         </button>
       </div>}

@@ -42,34 +42,20 @@ export function MenuList() {
       if (!window.confirm(`Add ${items.length} items to your menu? Existing items will be kept.`)) return;
 
       setImporting(true);
-      let imported = 0;
-      const failures: string[] = [];
-      for (const [index, item] of items.entries()) {
-        setImportProgress(`Importing item ${index + 1} of ${items.length}: ${item.name}`);
-        let response: Response;
-        try {
-          response = await fetch("/api/vendor/menu", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(item),
-          });
-        } catch {
-          failures.push(`Item ${index + 1} (${item.name}): connection failed; remaining items were not attempted.`);
-          break;
-        }
-        let result: { productId?: string; error?: string };
-        try {
-          result = await response.json() as { productId?: string; error?: string };
-        } catch {
-          failures.push(`Item ${index + 1} (${item.name}): the server returned an unreadable response.`);
-          continue;
-        }
-        if (!response.ok || !result.productId) {
-          failures.push(`Item ${index + 1} (${item.name}): ${result.error ?? "could not be imported."}`);
-          continue;
-        }
-        imported += 1;
-      }
+      setImportProgress(`Uploading and importing ${items.length} menu items…`);
+      const response = await fetch("/api/vendor/menu/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items }),
+      });
+      const result = await response.json() as {
+        importedCount?: number;
+        failures?: { index: number; name: string; error: string }[];
+        error?: string;
+      };
+      if (!response.ok && !result.failures) throw new Error(result.error ?? "Could not import the menu items.");
+      const imported = result.importedCount ?? 0;
+      const failures = result.failures ?? [];
 
       if (imported > 0) {
         clearClientReadCache();
@@ -77,7 +63,8 @@ export function MenuList() {
       }
       if (failures.length) {
         const remaining = failures.length > 5 ? `\nAnd ${failures.length - 5} more failure(s).` : "";
-        setImportError(`${imported} of ${items.length} items imported. Successful items were kept; failed items:\n${failures.slice(0, 5).join("\n")}${remaining}`);
+        const details = failures.slice(0, 5).map((failure) => `Item ${failure.index + 1} (${failure.name}): ${failure.error}`).join("\n");
+        setImportError(`${imported} of ${items.length} items imported. Successful items were kept; failed items:\n${details}${remaining}`);
       } else {
         setImportMessage(`Added ${imported} item${imported === 1 ? "" : "s"} to your menu.`);
       }

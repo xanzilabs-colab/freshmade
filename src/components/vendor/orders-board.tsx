@@ -57,7 +57,9 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { re
       if (!response.ok) throw new Error(body.error ?? "Could not update order.");
       await reload();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not update order.");
+      const message = reason instanceof Error ? reason.message : "Could not update order.";
+      await reload();
+      setError(message);
     } finally {
       setBusyOrders((current) => {
         const next = { ...current };

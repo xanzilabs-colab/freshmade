@@ -17,6 +17,28 @@ function missingParentColumn(error: { code?: string; message?: string; details?:
   return error.code === "42703" || (message.includes("parent_id") && (message.includes("column") || message.includes("schema cache")));
 }
 
+type CatalogueProductRow = { id: string; department_id: string | null; category_id: string | null };
+
+// Supabase caps responses at 1000 rows, so .limit(20_000) silently truncates. Page through instead.
+async function fetchAllCatalogueProducts(admin: ReturnType<typeof supabaseAdmin>) {
+  const pageSize = 1000;
+  const rows: CatalogueProductRow[] = [];
+  for (let page = 0; page < 50; page++) {
+    const { data, error } = await admin.from("shop_catalogue_products")
+      .select("id,department_id,category_id")
+      .eq("is_active", true)
+      .order("id")
+      .range(page * pageSize, page * pageSize + pageSize - 1);
+    if (error) {
+      console.error("Could not load catalogue products.", error);
+      break;
+    }
+    rows.push(...((data ?? []) as CatalogueProductRow[]));
+    if (!data || data.length < pageSize) break;
+  }
+  return rows;
+}
+
 export async function GET(request: Request) {
   if (!hasSupabaseEnv()) return Response.json({ vendors: [] }, { headers: { "Cache-Control": "no-store" } });
   const admin = supabaseAdmin();
@@ -36,10 +58,10 @@ export async function GET(request: Request) {
     categoryError = legacyCategories.error;
   }
   if (categoryError) return Response.json({ error: "Could not load food categories." }, { status: 500 });
-  const [{ data: catalogueDepartments }, { data: catalogueCategories }, { data: catalogueProducts }] = await Promise.all([
+  const [{ data: catalogueDepartments }, { data: catalogueCategories }, catalogueProducts] = await Promise.all([
     admin.from("shop_catalogue_departments").select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
     admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
-    admin.from("shop_catalogue_products").select("id,department_id,category_id").eq("is_active", true).limit(20_000),
+    fetchAllCatalogueProducts(admin),
   ]);
   let query = admin.from("vendors")
     .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,is_checked_in,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,catalogue_product_id,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
@@ -163,7 +185,7 @@ export async function GET(request: Request) {
   }
   const catalogueDepartmentById = new Map((catalogueDepartments ?? []).map((department) => [department.id, department]));
   const catalogueCategoryById = new Map((catalogueCategories ?? []).map((category) => [category.id, category]));
-  const catalogueClassificationById = new Map((catalogueProducts ?? []).map((product) => [product.id, {
+  const catalogueClassificationById = new Map(catalogueProducts.map((product) => [product.id, {
     departmentId: product.department_id as string | null,
     departmentName: catalogueDepartmentById.get(product.department_id as string)?.name ?? null,
     categoryId: product.category_id as string | null,
