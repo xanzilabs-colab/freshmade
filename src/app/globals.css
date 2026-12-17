@@ -432,8 +432,8 @@ button[aria-busy="true"]{cursor:progress}
 .cm-ad-slots-dots button.is-active{width:20px;background:var(--fm-green)}
 .cm-ad-hero,.cm-ad-split,.cm-ad-strip,.cm-ad-sponsored-card{position:relative;overflow:hidden;border-radius:20px;color:#fff;text-decoration:none}
 .cm-ad-hero{--scrim:8,16,4;display:block;min-height:206px;background:#25400f;isolation:isolate}
-.cm-promo-ad .cm-ad-hero{min-height:150px}
-.cm-promo-ad .cm-ad-hero>span{min-height:150px;padding:12px 16px}
+.cm-promo-ad .cm-ad-hero{min-height:190px}
+.cm-promo-ad .cm-ad-hero>span{min-height:190px;padding:12px 16px}
 .cm-promo-ad .cm-ad-hero em{position:absolute;top:10px;right:14px}
 .cm-promo-ad .cm-ad-hero strong{display:-webkit-box;max-width:calc(100% - 78px);overflow:hidden;font-size:clamp(20px,5.6vw,27px);-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .cm-promo-ad .cm-ad-hero small{display:-webkit-box;overflow:hidden;margin-top:4px;font-size:11px;line-height:1.25;-webkit-box-orient:vertical;-webkit-line-clamp:1}
@@ -1096,7 +1096,7 @@ textarea.cm-input{min-height:76px}
   .cm-home-page{--cm-page-gutter:24px}
   .cm-category-row{width:calc(100% + 48px);margin-left:-24px;margin-right:-24px;padding-right:24px;padding-left:24px}
   .cm-hero{grid-template-columns:1fr;gap:0}.cm-hero h1{font-size:36px}
-  .cm-promo-banner,.cm-promo-link,.cm-promo-ad .cm-ad-hero,.cm-promo-ad .cm-ad-hero>span{min-height:160px}.cm-promo-link{padding:12px 18px}
+  .cm-promo-banner,.cm-promo-link,.cm-promo-ad .cm-ad-hero,.cm-promo-ad .cm-ad-hero>span{min-height:190px}.cm-promo-link{padding:12px 18px}
   .cm-promo-vendor-link,.cm-promo-vendor-template--payday-combo-split .cm-promo-vendor-link{min-height:160px}
   .cm-promo-vendor-copy,.cm-promo-vendor-template--payday-combo-split .cm-promo-vendor-copy{min-height:160px;padding-top:12px;padding-bottom:12px}
   .cm-vendor-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 16px}
@@ -1142,7 +1142,7 @@ textarea.cm-input{min-height:76px}
   .cm-home{--cm-header-height:64px}
   .cm-home-page .cm-category-row{margin-top:22px}
   .cm-promo-section{margin-top:22px}
-  .cm-promo-banner,.cm-promo-link,.cm-promo-ad .cm-ad-hero,.cm-promo-ad .cm-ad-hero>span{min-height:160px}.cm-promo-link{padding:12px 20px}
+  .cm-promo-banner,.cm-promo-link,.cm-promo-ad .cm-ad-hero,.cm-promo-ad .cm-ad-hero>span{min-height:190px}.cm-promo-link{padding:12px 20px}
   .cm-promo-vendor-link,.cm-promo-vendor-template--payday-combo-split .cm-promo-vendor-link{min-height:160px}
   .cm-promo-vendor-copy,.cm-promo-vendor-template--payday-combo-split .cm-promo-vendor-copy{min-height:160px;padding-top:12px;padding-bottom:12px}
   .cm-section{margin-top:44px}
