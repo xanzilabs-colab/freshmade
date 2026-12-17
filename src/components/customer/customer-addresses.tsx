@@ -7,9 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { readCachedDeliveryLocation, saveCachedDeliveryLocation, type CachedDeliveryLocation } from "@/lib/customer-address-cache";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
-import { useGooglePlacesAutocomplete, type GooglePlaceSuggestion } from "@/hooks/useGooglePlacesAutocomplete";
-import { GooglePlacesAttribution } from "@/components/maps/google-places-attribution";
-import { reverseGeocode } from "@/lib/geocoding";
+import { useTomTomAutocomplete } from "@/hooks/useTomTomAutocomplete";
+import { reverseGeocode } from "@/lib/maps/tomtom";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
 import { Loader } from "@/components/ui/loader";
 
@@ -38,7 +37,7 @@ export function CustomerAddresses() {
   const [label, setLabel] = useState("");
   const [landmark, setLandmark] = useState("");
   const [formattedAddress, setFormattedAddress] = useState("");
-  const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
+  const [providerPlaceId, setProviderPlaceId] = useState<string | null>(null);
   const [locationSource, setLocationSource] = useState<"search" | "gps" | "map_pin">("map_pin");
   const [note, setNote] = useState("");
   const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
@@ -52,7 +51,7 @@ export function CustomerAddresses() {
   const [error, setError] = useState("");
   const { locate: getAccurateLocation } = useAccurateLocation();
   const locationLookupId = useRef(0);
-  const placesSearch = useGooglePlacesAutocomplete(formOpen ? landmark : "", point);
+  const placesSearch = useTomTomAutocomplete(formOpen ? landmark : "", point);
 
   async function load() {
     setLoading(true);
@@ -96,7 +95,7 @@ export function CustomerAddresses() {
     setLabel("");
     setLandmark("");
     setFormattedAddress("");
-    setGooglePlaceId(null);
+    setProviderPlaceId(null);
     setLocationSource("map_pin");
     setNote("");
     setPoint(null);
@@ -129,7 +128,7 @@ export function CustomerAddresses() {
     setLabel(address.label);
     setLandmark(address.landmark ?? "");
     setFormattedAddress(address.formatted_address ?? "");
-    setGooglePlaceId(address.google_place_id);
+    setProviderPlaceId(address.google_place_id);
     setLocationSource(address.location_source ?? "map_pin");
     setNote(address.note ?? "");
     setPoint({ lat: address.lat, lng: address.lng });
@@ -150,17 +149,17 @@ export function CustomerAddresses() {
       setPoint({ lat: fix.lat, lng: fix.lng });
       setLocationAccuracy(fix.accuracy);
       setLocationSource("gps");
-      setGooglePlaceId(null);
+      setProviderPlaceId(null);
       setFormattedAddress("");
       setLocationLookupMessage(fix.accuracy <= 30 ? "Looking up the nearby area…" : "");
       if (fix.accuracy > 30) {
         setMapOpen(true);
         setError("GPS accuracy is over 30 m. Confirm your exact pin in satellite view before saving.");
       } else {
-        void reverseGeocode(fix.lat, fix.lng, undefined, fix.accuracy).then((address) => {
+        void reverseGeocode(fix.lat, fix.lng).then((address) => {
           if (locationLookupId.current !== lookupId) return;
           setFormattedAddress(address?.formattedAddress ?? "");
-          setGooglePlaceId(address?.placeId ?? null);
+          setProviderPlaceId(address?.id ?? null);
           setLocationLookupMessage(address
             ? ""
             : "No nearby street address was found. Your GPS pin is still set; enter the street yourself.");
@@ -184,30 +183,22 @@ export function CustomerAddresses() {
     setNote(selection.landmarkNote);
     setPoint({ lat: selection.lat, lng: selection.lng });
     setLocationAccuracy(selection.accuracy);
-    setGooglePlaceId(null);
+    setProviderPlaceId(null);
     setLocationSource("map_pin");
     setMapOpen(false);
     setError("");
   }
 
-  async function chooseSuggestion(suggestion: GooglePlaceSuggestion) {
+  function chooseSuggestion(suggestion: { id: string; label: string; formattedAddress: string; street: string; lat: number; lng: number }) {
     locationLookupId.current += 1;
-    setBusy(true);
     setError("");
-    try {
-      const place = await placesSearch.fetchPlaceDetails(suggestion);
-      setPoint({ lat: place.lat, lng: place.lng });
-      setLandmark(place.street || suggestion.label);
-      setFormattedAddress(place.formattedAddress);
-      setLocationLookupMessage("");
-      setGooglePlaceId(place.placeId);
-      setLocationAccuracy(null);
-      setLocationSource("search");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not load that Google Maps place.");
-    } finally {
-      setBusy(false);
-    }
+    setPoint({ lat: suggestion.lat, lng: suggestion.lng });
+    setLandmark(suggestion.street || suggestion.label);
+    setFormattedAddress(suggestion.formattedAddress || suggestion.label);
+    setLocationLookupMessage("");
+    setProviderPlaceId(suggestion.id);
+    setLocationAccuracy(null);
+    setLocationSource("search");
   }
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
@@ -235,7 +226,7 @@ export function CustomerAddresses() {
           landmark,
           typedAddressLine: landmark.trim(),
           formattedAddress: formattedAddress.trim(),
-          googlePlaceId,
+          googlePlaceId: providerPlaceId,
           locationAccuracyM: locationAccuracy === null ? null : Math.ceil(locationAccuracy),
           locationSource,
           pinConfirmed: locationSource === "map_pin",
@@ -363,15 +354,14 @@ export function CustomerAddresses() {
             setLandmark(event.target.value);
             setPoint(null);
             setFormattedAddress("");
-            setGooglePlaceId(null);
+            setProviderPlaceId(null);
             setLocationAccuracy(null);
             setLocationSource("search");
             setError("");
           }} placeholder="e.g. 761 Sebata Street" autoComplete="off" /></label>
-          {placesSearch.searching && <p className="cm-address-search-consent" role="status">Searching Google Maps...</p>}
-          {placesSearch.suggestions.length > 0 && <div className="cm-address-suggestions" aria-label="Google Maps address suggestions">
-            {placesSearch.suggestions.map((suggestion) => <button key={suggestion.placeId} type="button" disabled={busy} onClick={() => void chooseSuggestion(suggestion)}><AddressLocationIcon /><span>{suggestion.label}</span></button>)}
-            <GooglePlacesAttribution />
+          {placesSearch.searching && <p className="cm-address-search-consent" role="status">Searching addresses...</p>}
+          {placesSearch.suggestions.length > 0 && <div className="cm-address-suggestions" aria-label="Address suggestions">
+            {placesSearch.suggestions.map((suggestion) => <button key={suggestion.id} type="button" disabled={busy} onClick={() => void chooseSuggestion(suggestion)}><AddressLocationIcon /><span>{suggestion.label}</span></button>)}
           </div>}
           {placesSearch.error && <p className="cm-address-search-consent" role="status">{placesSearch.error}</p>}
           {placesSearch.hasSearched && !placesSearch.searching && !placesSearch.suggestions.length && !placesSearch.error

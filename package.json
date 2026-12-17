@@ -25,7 +25,7 @@
     "@capacitor/push-notifications": "^7.0.7",
     "@supabase/ssr": "^0.6.1",
     "@supabase/supabase-js": "^2.49.8",
-    "@vis.gl/react-google-maps": "^1.10.2",
+    "@tomtom-org/maps-sdk": "^1.1.1",
     "date-fns": "^4.1.0",
     "date-fns-tz": "^3.2.0",
     "libphonenumber-js": "^1.11.20",

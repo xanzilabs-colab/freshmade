@@ -7,8 +7,7 @@ import { Loader } from "@/components/ui/loader";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { readCachedDeliveryLocation, saveCachedDeliveryLocation, type CachedDeliveryLocation } from "@/lib/customer-address-cache";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
-import { useGooglePlacesAutocomplete, type GooglePlaceSuggestion } from "@/hooks/useGooglePlacesAutocomplete";
-import { GooglePlacesAttribution } from "@/components/maps/google-places-attribution";
+import { useTomTomAutocomplete } from "@/hooks/useTomTomAutocomplete";
 
 const DeliveryLocationPicker = dynamic(() => import("../DeliveryLocationPicker"), { ssr: false });
 
@@ -50,7 +49,7 @@ export function CustomerAddressPicker() {
   const [customLabel, setCustomLabel] = useState("");
   const [addressText, setAddressText] = useState("");
   const [areaAddress, setAreaAddress] = useState("");
-  const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
+  const [providerPlaceId, setProviderPlaceId] = useState<string | null>(null);
   const [locationSource, setLocationSource] = useState<"search" | "gps" | "map_pin">("map_pin");
   const [note, setNote] = useState("");
   const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
@@ -59,7 +58,7 @@ export function CustomerAddressPicker() {
   const [mapOpen, setMapOpen] = useState(false);
   const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
   const { locate } = useAccurateLocation();
-  const placesSearch = useGooglePlacesAutocomplete(
+  const placesSearch = useTomTomAutocomplete(
     formOpen && !point ? addressText : "",
     point ?? (selected ? { lat: selected.lat, lng: selected.lng } : null),
   );
@@ -149,7 +148,7 @@ export function CustomerAddressPicker() {
       if (fix.accuracy > 30) {
         setAddressText("");
         setAreaAddress("");
-        setGooglePlaceId(null);
+        setProviderPlaceId(null);
         setNote("");
         setKind("Home");
         setPoint({ lat: fix.lat, lng: fix.lng });
@@ -186,7 +185,7 @@ export function CustomerAddressPicker() {
     setKind("Home");
     setPoint(null);
     setAreaAddress("");
-    setGooglePlaceId(null);
+    setProviderPlaceId(null);
     setLocationSource("map_pin");
     setLocationAccuracy(null);
   }
@@ -196,28 +195,20 @@ export function CustomerAddressPicker() {
     setNote(selection.landmarkNote);
     setPoint({ lat: selection.lat, lng: selection.lng });
     setLocationAccuracy(selection.accuracy);
-    setGooglePlaceId(null);
+    setProviderPlaceId(null);
     setLocationSource("map_pin");
     setError("");
     setMapOpen(false);
   }
 
-  async function chooseSuggestion(suggestion: GooglePlaceSuggestion) {
-    setSaving(true);
+  function chooseSuggestion(suggestion: { id: string; label: string; formattedAddress: string; street: string; lat: number; lng: number }) {
     setError("");
-    try {
-      const place = await placesSearch.fetchPlaceDetails(suggestion);
-      setPoint({ lat: place.lat, lng: place.lng });
-      setAddressText(place.street || suggestion.label);
-      setAreaAddress(place.formattedAddress);
-      setGooglePlaceId(place.placeId);
-      setLocationAccuracy(null);
-      setLocationSource("search");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not load that Google Maps place.");
-    } finally {
-      setSaving(false);
-    }
+    setPoint({ lat: suggestion.lat, lng: suggestion.lng });
+    setAddressText(suggestion.street || suggestion.label);
+    setAreaAddress(suggestion.formattedAddress || suggestion.label);
+    setProviderPlaceId(suggestion.id);
+    setLocationAccuracy(null);
+    setLocationSource("search");
   }
 
   async function saveAddress(event: React.FormEvent<HTMLFormElement>) {
@@ -248,7 +239,7 @@ export function CustomerAddressPicker() {
           landmark: addressText.trim(),
           typedAddressLine: addressText.trim(),
           formattedAddress: areaAddress.trim(),
-          googlePlaceId,
+          googlePlaceId: providerPlaceId,
           locationAccuracyM: locationAccuracy === null ? null : Math.ceil(locationAccuracy),
           locationSource,
           pinConfirmed: locationSource === "map_pin",
@@ -301,7 +292,7 @@ export function CustomerAddressPicker() {
                 setAddressText(event.target.value);
                 setPoint(null);
                 setAreaAddress("");
-                setGooglePlaceId(null);
+                setProviderPlaceId(null);
                 setLocationAccuracy(null);
                 setLocationSource("search");
                 setError("");
@@ -311,17 +302,16 @@ export function CustomerAddressPicker() {
               required
             />
           </label>
-          {placesSearch.searching && <p className="cm-address-search-consent" role="status">Searching Google Maps…</p>}
-          {placesSearch.suggestions.length > 0 && <div className="cm-address-suggestions" aria-label="Google Maps address suggestions">
+          {placesSearch.searching && <p className="cm-address-search-consent" role="status">Searching addresses…</p>}
+          {placesSearch.suggestions.length > 0 && <div className="cm-address-suggestions" aria-label="Address suggestions">
             {placesSearch.suggestions.map((suggestion) => <button
-              key={suggestion.placeId}
+              key={suggestion.id}
               type="button"
               disabled={saving}
               onClick={() => void chooseSuggestion(suggestion)}
             >
               <AddressPinIcon /><span>{suggestion.label}</span>
             </button>)}
-            <GooglePlacesAttribution />
           </div>}
           {placesSearch.error && <p className="cm-address-search-consent" role="status">{placesSearch.error}</p>}
           {placesSearch.hasSearched && !placesSearch.searching && !placesSearch.suggestions.length && !placesSearch.error

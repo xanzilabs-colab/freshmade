@@ -1,11 +1,14 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { GET as reverseRoute } from "@/app/api/geocoding/reverse/route";
-import { reverseGeocode } from "@/lib/geocoding";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { autocomplete, geocode, reverseGeocode, route } from "@/lib/maps/tomtom";
 import { haversineM } from "@/lib/geo";
 import { googleMapsNavigationUrl } from "@/lib/navigation";
 import { getDrivingRouteInfo } from "@/lib/routing";
 
 vi.mock("server-only", () => ({}));
+
+beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_TOMTOM_API_KEY", "test-tomtom-key");
+});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -14,107 +17,64 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const googleResult = {
-  status: "OK",
-  results: [{
-    formatted_address: "761 Sebata Street, Lebowakgomo, 0737, South Africa",
-    place_id: "google-place-id",
-    types: ["street_address"],
-    address_components: [
-      { long_name: "761", types: ["street_number"] },
-      { long_name: "Sebata Street", types: ["route"] },
-      { long_name: "Lebowakgomo", types: ["locality"] },
-      { long_name: "0737", types: ["postal_code"] },
-    ],
-    geometry: { location_type: "ROOFTOP" },
-  }, {
-    formatted_address: "Lebowakgomo, 0737, South Africa",
-    place_id: "google-area-place-id",
-    types: ["locality"],
-    address_components: [
-      { long_name: "Lebowakgomo", types: ["locality"] },
-      { long_name: "0737", types: ["postal_code"] },
-    ],
-    geometry: { location_type: "APPROXIMATE" },
-  }],
-};
+describe("TomTom REST location services", () => {
+  it("restricts autocomplete to South Africa and converts results to latitude/longitude", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      results: [{
+        id: "tomtom-place-id",
+        position: { lat: -24.3, lon: 29.5 },
+        address: { freeformAddress: "761 Sebata Street, Lebowakgomo", streetNumber: "761", streetName: "Sebata Street" },
+      }],
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
 
-function reverseRequest(params: Record<string, string>, ip = "198.51.100.10") {
-  const search = new URLSearchParams(params);
-  return new Request(`https://freshmade.test/api/geocoding/reverse?${search}`, {
-    headers: { "x-real-ip": ip },
+    await expect(autocomplete("Lebowakgomo", { lat: -24.31, lng: 29.46 })).resolves.toMatchObject([
+      { id: "tomtom-place-id", lat: -24.3, lng: 29.5, street: "761 Sebata Street" },
+    ]);
+
+    const url = new URL(fetchMock.mock.calls[0][0] as string);
+    expect(url.pathname).toBe("/search/2/search/Lebowakgomo.json");
+    expect(url.searchParams.get("countrySet")).toBe("ZA");
+    expect(url.searchParams.get("typeahead")).toBe("true");
+    expect(url.searchParams.get("lat")).toBe("-24.31");
+    expect(url.searchParams.get("lon")).toBe("29.46");
+    expect(url.searchParams.get("key")).toBe("test-tomtom-key");
   });
-}
 
-describe("Google reverse geocoding", () => {
-  it("rejects coordinates outside South Africa without contacting Google", async () => {
+  it("geocodes South African addresses with optional position bias", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      results: [{ position: { lat: -24.3, lon: 29.5 }, address: { freeformAddress: "Lebowakgomo" } }],
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(geocode("Lebowakgomo", { lat: -24.31, lng: 29.46 })).resolves.toMatchObject({
+      formattedAddress: "Lebowakgomo",
+      lat: -24.3,
+      lng: 29.5,
+    });
+
+    const url = new URL(fetchMock.mock.calls[0][0] as string);
+    expect(url.pathname).toBe("/search/2/geocode/Lebowakgomo.json");
+    expect(url.searchParams.get("countrySet")).toBe("ZA");
+  });
+
+  it("uses lat,lon for reverse-geocode paths and returns null for empty results", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ addresses: [] }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(reverseGeocode(-24.3, 29.5)).resolves.toBeNull();
+    expect(new URL(fetchMock.mock.calls[0][0] as string).pathname).toBe("/search/2/reverseGeocode/-24.3,29.5.json");
+  });
+
+  it("does not send reverse-geocode requests outside South Africa", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    const response = await reverseRoute(reverseRequest({ lat: "-40", lng: "29" }));
 
-    expect(response.status).toBe(400);
+    await expect(reverseGeocode(40.7, -74)).resolves.toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("requests only area results for inaccurate GPS and never returns the server key", async () => {
-    vi.stubEnv("GOOGLE_MAPS_SERVER_API_KEY", "test-server-key");
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(googleResult), { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    const response = await reverseRoute(reverseRequest({ lat: "-24.3", lng: "29.5", accuracy: "31" }));
-    const body = await response.json() as Record<string, unknown>;
-    const requestUrl = new URL(fetchMock.mock.calls[0][0] as string);
-
-    expect(response.status).toBe(200);
-    expect(requestUrl.searchParams.get("result_type")).toBe("sublocality|locality|postal_code");
-    expect(body).toMatchObject({
-      formattedAddress: "Lebowakgomo, 0737",
-      street: null,
-      city: "Lebowakgomo",
-      postalCode: "0737",
-      placeId: "google-area-place-id",
-    });
-    expect(JSON.stringify(body)).not.toContain("test-server-key");
-  });
-
-  it("logs Google's reverse-geocoding failure reason without exposing the API key", async () => {
-    vi.stubEnv("GOOGLE_MAPS_SERVER_API_KEY", "test-server-key");
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      status: "REQUEST_DENIED",
-      error_message: "Geocoding API is not enabled.",
-      results: [],
-    }), { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    const logError = vi.spyOn(console, "error").mockImplementation(() => undefined);
-
-    const response = await reverseRoute(reverseRequest({ lat: "-24.3", lng: "29.5" }));
-
-    expect(response.status).toBe(502);
-    expect(logError).toHaveBeenCalledWith(
-      "Google reverse geocoding failed.",
-      "Google Geocoding failed with status REQUEST_DENIED: Geocoding API is not enabled.",
-    );
-    expect(logError.mock.calls.flat().join(" ")).not.toContain("test-server-key");
-  });
-
-  it("passes GPS accuracy to the reverse-geocoding endpoint", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      formattedAddress: "Lebowakgomo, South Africa",
-      street: null,
-      suburb: null,
-      city: "Lebowakgomo",
-      postalCode: null,
-      placeId: null,
-      locationType: "APPROXIMATE",
-    }), { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    await reverseGeocode(-24.3, 29.5, undefined, 44);
-
-    expect(new URL(fetchMock.mock.calls[0][0] as string, "https://freshmade.test").searchParams.get("accuracy")).toBe("44");
-  });
-
-  it("returns no result after the five-second reverse lookup timeout", async () => {
+  it("aborts a reverse-geocode request after five seconds", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("fetch", vi.fn((_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
       init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
@@ -124,6 +84,35 @@ describe("Google reverse geocoding", () => {
     await vi.advanceTimersByTimeAsync(5_000);
 
     await expect(lookup).resolves.toBeNull();
+  });
+
+  it("shows a friendly message for authorization failures without logging the key", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 403 })));
+    const logError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const onFailure = vi.fn();
+
+    await expect(geocode("Lebowakgomo", null, onFailure)).resolves.toBeNull();
+
+    expect(onFailure).toHaveBeenCalledWith(expect.stringContaining("TomTom access is unavailable"));
+    expect(logError.mock.calls.flat().join(" ")).not.toContain("test-tomtom-key");
+  });
+
+  it("returns a route summary and converts route geometry to [longitude, latitude]", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      routes: [{
+        summary: { lengthInMeters: 12_000, travelTimeInSeconds: 1_200 },
+        legs: [{ points: [{ latitude: -24.3, longitude: 29.5 }, { latitude: -24.4, longitude: 29.6 }] }],
+      }],
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(route({ lat: -24.3, lng: 29.5 }, { lat: -24.4, lng: 29.6 })).resolves.toEqual({
+      distanceKm: 12,
+      durationMinutes: 20,
+      coordinates: [[29.5, -24.3], [29.6, -24.4]],
+    });
+    expect(new URL(fetchMock.mock.calls[0][0] as string).pathname)
+      .toBe("/routing/1/calculateRoute/-24.3,29.5:-24.4,29.6/json");
   });
 });
 
@@ -139,10 +128,10 @@ describe("Google Maps navigation URLs", () => {
   });
 });
 
-describe("Google driving routes", () => {
-  it("uses a 30% buffered Haversine estimate when the server key is missing", async () => {
-    vi.stubEnv("GOOGLE_MAPS_SERVER_API_KEY", "");
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+describe("server delivery distance estimate", () => {
+  it("uses the buffered Haversine estimate without making a provider request", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
     const origin = { lat: -24.25, lng: 29.55 };
     const destination = { lat: -24.31, lng: 29.61 };
 
@@ -150,25 +139,6 @@ describe("Google driving routes", () => {
       .resolves.toMatchObject({
         distanceKm: haversineM(origin, destination) * 1.3 / 1_000,
       });
-  });
-
-  it("uses Google's road distance and duration when the route API succeeds", async () => {
-    vi.stubEnv("GOOGLE_MAPS_SERVER_API_KEY", "test-routes-key");
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      routes: [{ distanceMeters: 12_500, duration: "900s" }],
-    }), { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    await expect(getDrivingRouteInfo(-24.11111, 29.22222, -24.33333, 29.44444))
-      .resolves.toEqual({ distanceKm: 12.5, durationMinutes: 15 });
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      "https://routes.googleapis.com/directions/v2:computeRoutes",
-      expect.objectContaining({ method: "POST" }),
-    );
-    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({
-      "X-Goog-Api-Key": "test-routes-key",
-      "X-Goog-FieldMask": "routes.distanceMeters,routes.duration",
-    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

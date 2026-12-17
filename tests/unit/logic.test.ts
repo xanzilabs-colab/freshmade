@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deliveryFees, legFee } from "@/lib/fees";
-import { nearestNeighbour, parseCoordinates } from "@/lib/geo";
+import { haversineM, nearestNeighbour, parseCoordinates } from "@/lib/geo";
 import { outboxRetry } from "@/lib/notification-retry";
 import { canTransition } from "@/lib/order-transitions";
 import { priceLines, type Promo } from "@/lib/pricing";
@@ -372,33 +372,20 @@ describe("deliveryFees", () => {
 });
 
 describe("drivingDistances", () => {
-  it("requests Google road routes from each vendor pickup to the customer", async () => {
-    vi.stubEnv("GOOGLE_MAPS_SERVER_API_KEY", "test-routes-key");
-    const fetchMock = vi.fn().mockImplementation((_input: RequestInfo | URL, init?: RequestInit) => {
-      const request = JSON.parse(String(init?.body)) as {
-        destination: { location: { latLng: { longitude: number } } };
-      };
-      const length = request.destination.location.latLng.longitude === 29.51 ? 12345 : 23456;
-      return Promise.resolve(new Response(JSON.stringify({
-        routes: [{ distanceMeters: length, duration: "1200s" }],
-      }), { status: 200 }));
-    });
+  it("uses a provider-free buffered distance estimate", async () => {
+    const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
+    const origin = { lat: -24.2, lng: 29.5 };
     const destinations = [
       { id: "vendor-a", lat: -24.21, lng: 29.51 },
       { id: "vendor-b", lat: -24.22, lng: 29.52 },
     ];
 
-    await expect(drivingDistances({ lat: -24.2, lng: 29.5 }, destinations)).resolves.toEqual({
-      "vendor-a": 12345,
-      "vendor-b": 23456,
+    await expect(drivingDistances(origin, destinations)).resolves.toEqual({
+      "vendor-a": haversineM(origin, destinations[0]) * 1.3,
+      "vendor-b": haversineM(origin, destinations[1]) * 1.3,
     });
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      "https://routes.googleapis.com/directions/v2:computeRoutes",
-      expect.objectContaining({ method: "POST" }),
-    );
-    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({ "X-Goog-Api-Key": "test-routes-key" });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
 });

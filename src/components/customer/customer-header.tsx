@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { reverseGeocode } from "@/lib/geocoding";
+import { reverseGeocode } from "@/lib/maps/tomtom";
 import { useCart } from "./cart-store";
 
 type Props = {
@@ -74,7 +74,7 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
       if (needsAddressLookup && typeof lat === "number" && Number.isFinite(lat) && typeof lng === "number" && Number.isFinite(lng)) {
         const controller = new AbortController();
         lookupController = controller;
-        setSelectedLocation("Finding address…");
+        setSelectedLocation(coordinateLocationLabel());
         const saveLabel = (resolvedLabel: string) => {
           if (!active || currentLookupId !== lookupId) return;
           resolvedLocationKey = locationKey;
@@ -91,7 +91,7 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
           if (!active || currentLookupId !== lookupId) return;
           setSelectedLocation(coordinateLocationLabel());
         };
-        void reverseGeocode(lat, lng, controller.signal, selected?.accuracy).then((address) => {
+        void reverseGeocode(lat, lng, controller.signal).then((address) => {
           if (address?.formattedAddress) saveLabel(address.formattedAddress);
           else showLocationFallback();
         }).catch(() => {

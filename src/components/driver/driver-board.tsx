@@ -50,9 +50,7 @@ const money = (cents: number) => new Intl.NumberFormat("en-ZA", { style: "curren
 const paymentDue = (order: Order) => Math.max(0, order.total_cents - (order.amount_received ?? 0));
 const mapsUrl = (stop: Stop) => stop.lat !== null && stop.lat !== undefined && stop.lng !== null && stop.lng !== undefined
   ? googleMapsNavigationUrl(stop.lat, stop.lng)
-  : stop.address
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stop.address)}`
-    : "#";
+  : null;
 const deliveryEarning = (order: Order) => {
   if (order.isParcel) {
     const payment = order.payment_status === "paid"
@@ -473,7 +471,7 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
     </> : null}
     {order.pickup && <section className="driver-destination driver-card">
       <div><span className="driver-chip driver-chip-green">Pickup</span><h3>{order.pickup.landmark_note ?? order.vendors?.business_name}</h3></div>
-      <div className="driver-actions"><a className="driver-circle-link" href={mapsUrl(order.pickup)} aria-label="Navigate to pickup"><NavIcon /></a>
+      <div className="driver-actions">{mapsUrl(order.pickup) && <a className="driver-circle-link" href={mapsUrl(order.pickup)!} aria-label="Navigate to pickup"><NavIcon /></a>}
         {order.vendors?.whatsapp_e164 && <a className="driver-circle-link" href={`https://wa.me/${order.vendors.whatsapp_e164.replace(/\D/g, "")}`} aria-label="Message vendor"><ChatIcon /></a>}
         {order.isParcel && order.pickup.contact_phone_e164 && <a className="driver-circle-link" href={`tel:${order.pickup.contact_phone_e164}`} aria-label="Call sender"><PhoneIcon /></a>}</div>
     </section>}
@@ -485,11 +483,11 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
         {order.dropoff.delivery_note && <p>{order.dropoff.delivery_note}</p>}
         {!order.demoDeliveryPin && order.dropoff.contact_phone_e164 && <a className="driver-contact-link" href={`tel:${order.dropoff.contact_phone_e164}`}>Call customer</a>}
       </div>
-      <div className="driver-actions"><a className="driver-circle-link" href={mapsUrl(order.dropoff)} aria-label="Navigate to customer"><NavIcon /></a>
+      <div className="driver-actions">{mapsUrl(order.dropoff) && <a className="driver-circle-link" href={mapsUrl(order.dropoff)!} aria-label="Navigate to customer"><NavIcon /></a>}
         {!order.demoDeliveryPin && order.dropoff.contact_phone_e164 && <a className="driver-circle-link" href={`tel:${order.dropoff.contact_phone_e164}`} aria-label="Call customer"><PhoneIcon /></a>}</div>
     </section>}
-    {order.dropoff && (order.isParcel
-      ? <a className="driver-button driver-button-green driver-action-button" href={mapsUrl(order.dropoff)} target="_blank" rel="noreferrer">Navigate in Google Maps</a>
+    {order.dropoff && (order.isParcel && mapsUrl(order.dropoff)
+      ? <a className="driver-button driver-button-green driver-action-button" href={mapsUrl(order.dropoff)!} target="_blank" rel="noopener">Navigate in Google Maps</a>
       : order.dropoff.lat !== null && order.dropoff.lat !== undefined && order.dropoff.lng !== null && order.dropoff.lng !== undefined
         ? <button type="button" className="driver-button driver-button-green driver-action-button" onClick={() => openGoogleMapsNavigation(order.dropoff!.lat!, order.dropoff!.lng!)}>
           Navigate in Google Maps

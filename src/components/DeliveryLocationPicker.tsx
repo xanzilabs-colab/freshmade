@@ -1,8 +1,8 @@
 "use client";
 
-import { APILoadingStatus, Map, useApiLoadingStatus, useMap } from "@vis.gl/react-google-maps";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { reverseGeocode } from "@/lib/geocoding";
+import { TomTomMapCanvas } from "@/components/maps/tomtom-map-canvas";
+import { isTomTomAvailable, reverseGeocode, type TomTomMapHandle } from "@/lib/maps/tomtom";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 import styles from "./DeliveryLocationPicker.module.css";
 
@@ -19,25 +19,6 @@ type Props = {
 type TileStyle = "roadmap" | "satellite";
 
 const defaultPoint = { lat: -24.305, lng: 29.465 };
-const hasGoogleMapsKey = Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim());
-
-function MapIdleListener({ onIdle }: { onIdle: () => void }) {
-  const map = useMap();
-  useEffect(() => {
-    if (!map) return;
-    const listener = map.addListener("idle", onIdle);
-    return () => listener.remove();
-  }, [map, onIdle]);
-  return null;
-}
-
-function MapController({ onReady }: { onReady: (map: google.maps.Map) => void }) {
-  const map = useMap();
-  useEffect(() => {
-    if (map) onReady(map);
-  }, [map, onReady]);
-  return null;
-}
 
 export default function DeliveryLocationPicker({
   initialPoint,
@@ -48,7 +29,9 @@ export default function DeliveryLocationPicker({
   onConfirm,
 }: Props) {
   const initialCenter = initialPoint ?? defaultPoint;
-  const [point, setPoint] = useState(initialCenter);
+  const [point, setPoint] = useState<Point | null>(initialPoint);
+  const [manualLat, setManualLat] = useState(initialPoint ? String(initialPoint.lat) : "");
+  const [manualLng, setManualLng] = useState(initialPoint ? String(initialPoint.lng) : "");
   const addressText = initialLabel;
   const [area, setArea] = useState("");
   const [areaLookupMessage, setAreaLookupMessage] = useState("");
@@ -58,22 +41,20 @@ export default function DeliveryLocationPicker({
   const [tileStyle, setTileStyle] = useState<TileStyle>(poorInitialFix ? "satellite" : "roadmap");
   const [lookingUp, setLookingUp] = useState(false);
   const [error, setError] = useState("");
-  const apiStatus = useApiLoadingStatus();
-  const mapRef = useRef<google.maps.Map | null>(null);
+  const mapRef = useRef<TomTomMapHandle | null>(null);
   const lastCenter = useRef<Point>(initialCenter);
   const gpsPoint = useRef<Point | null>(poorInitialFix ? initialPoint : null);
   const [pinAdjustedAfterPoorFix, setPinAdjustedAfterPoorFix] = useState(!poorInitialFix);
   const [pinPositioned, setPinPositioned] = useState(Boolean(initialPoint));
   const accuracyRef = useRef<number | null>(initialAccuracy);
   const { locate, loading: locating, error: locationError } = useAccurateLocation();
-  const onMapReady = useCallback((map: google.maps.Map) => { mapRef.current = map; }, []);
+  const [mapError, setMapError] = useState("");
+  const hasMap = isTomTomAvailable() && !mapError;
+  const onMapReady = useCallback((map: TomTomMapHandle) => { mapRef.current = map; }, []);
 
   useEffect(() => { accuracyRef.current = accuracy; }, [accuracy]);
 
-  const updateCenter = useCallback(() => {
-    const center = mapRef.current?.getCenter();
-    if (!center) return;
-    const next = { lat: center.lat(), lng: center.lng() };
+  const updateCenter = useCallback((next: Point) => {
     const moved = Math.abs(lastCenter.current.lat - next.lat) > 0.00001
       || Math.abs(lastCenter.current.lng - next.lng) > 0.00001;
     if (moved) setPinPositioned(true);
@@ -84,23 +65,26 @@ export default function DeliveryLocationPicker({
     }
     lastCenter.current = next;
     setPoint(next);
+    setManualLat(String(next.lat));
+    setManualLng(String(next.lng));
   }, []);
 
   useEffect(() => {
+    if (!point) return;
     const controller = new AbortController();
     setArea("");
     setAreaLookupMessage("");
     const timer = window.setTimeout(() => {
       setLookingUp(true);
-      void reverseGeocode(point.lat, point.lng, controller.signal, accuracyRef.current ?? undefined).then((result) => {
+      void reverseGeocode(point.lat, point.lng, controller.signal, (message) => setAreaLookupMessage(message)).then((result) => {
         if (result) {
           setArea(result.formattedAddress);
         } else {
-          setAreaLookupMessage("Pin set on map. No street address was found.");
+          setAreaLookupMessage("Pin set on map. You can type the address yourself.");
         }
       }).catch((reason: unknown) => {
         if (!controller.signal.aborted) {
-          setAreaLookupMessage("Address lookup is unavailable. Your pin coordinates are still set.");
+          setAreaLookupMessage("Pin set on map. Address lookup is unavailable.");
           console.error("Could not reverse-geocode the selected map point.", reason);
         }
       }).finally(() => {
@@ -111,7 +95,7 @@ export default function DeliveryLocationPicker({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [point.lat, point.lng]);
+  }, [point]);
 
   async function handleUseCurrentLocation() {
     setError("");
@@ -119,11 +103,14 @@ export default function DeliveryLocationPicker({
       const fix = await locate();
       const next = { lat: fix.lat, lng: fix.lng };
       setPoint(next);
+      setManualLat(String(next.lat));
+      setManualLng(String(next.lng));
       setAccuracy(fix.accuracy);
       accuracyRef.current = fix.accuracy;
       lastCenter.current = next;
       gpsPoint.current = fix.accuracy > 30 ? next : null;
       setPinAdjustedAfterPoorFix(fix.accuracy <= 30);
+      setPinPositioned(true);
       if (fix.accuracy > 30) setTileStyle("satellite");
       mapRef.current?.setCenter(next);
       mapRef.current?.setZoom(18);
@@ -133,12 +120,12 @@ export default function DeliveryLocationPicker({
   }
 
   function confirm() {
-    if (!pinPositioned) {
-      setError("Move the map to your delivery spot before confirming the pin.");
+    if (!pinPositioned || !point) {
+      setError("Use your location, move the map, or enter coordinates before confirming the pin.");
       return;
     }
-    if (poorGpsNeedsPinAdjustment && (!pinAdjustedAfterPoorFix || tileStyle !== "satellite")) {
-      setError("Your GPS accuracy is over 30 m. Keep satellite view on, move the map pin to your exact spot, and confirm again.");
+    if (poorGpsNeedsPinAdjustment && (!pinAdjustedAfterPoorFix || (hasMap && tileStyle !== "satellite"))) {
+      setError("GPS accuracy is over 30 m. Check and adjust the pin before confirming.");
       return;
     }
     onConfirm({ formattedAddress: area, landmarkNote: landmarkNote.trim(), lat: point.lat, lng: point.lng, accuracy });
@@ -147,23 +134,18 @@ export default function DeliveryLocationPicker({
   const poorGpsNeedsPinAdjustment = accuracy !== null && accuracy > 30 && gpsPoint.current !== null;
 
   return <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="delivery-location-title">
-    {hasGoogleMapsKey && apiStatus !== APILoadingStatus.FAILED && apiStatus !== APILoadingStatus.AUTH_FAILURE
-      ? <Map
+    {hasMap
+      ? <TomTomMapCanvas
         className={styles.map}
-        defaultCenter={initialCenter}
-        defaultZoom={17}
-        minZoom={3}
-        maxZoom={21}
-        mapTypeId={tileStyle}
-        gestureHandling="greedy"
-        disableDefaultUI
-        onIdle={updateCenter}
-      >
-        <MapController onReady={onMapReady} />
-        <MapIdleListener onIdle={updateCenter} />
-      </Map>
-      : <div className={styles.mapError} role="alert">{hasGoogleMapsKey ? "Google Maps could not load. Please try again later." : "Google Maps is not configured for this deployment. Please try again later."}</div>}
-    <div className={styles.crosshair} aria-hidden="true"><span /></div>
+        center={initialCenter}
+        zoom={17}
+        style={tileStyle === "satellite" ? "streetSatellite" : "streetLight"}
+        onReady={onMapReady}
+        onError={setMapError}
+        onMoveEnd={updateCenter}
+      />
+      : <div className={styles.mapError} role="status">{mapError || "Map display is unavailable. Use your location or enter the pin coordinates below."}</div>}
+    {hasMap && <div className={styles.crosshair} aria-hidden="true"><span /></div>}
 
     <header className={styles.header}>
       <div>
@@ -173,31 +155,33 @@ export default function DeliveryLocationPicker({
       <button type="button" className={styles.close} aria-label="Close location picker" onClick={onClose}>×</button>
     </header>
 
-    <div className={styles.mapTools} role="group" aria-label="Map controls">
-      <button
-        type="button"
-        className={styles.mapTool}
-        aria-label="Map view"
-        aria-pressed={tileStyle === "roadmap"}
-        onClick={() => setTileStyle("roadmap")}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z" /><path d="M9 3v15m6-12v15" /></svg>
-      </button>
-      <button
-        type="button"
-        className={styles.mapTool}
-        aria-label="Satellite view"
-        aria-pressed={tileStyle === "satellite"}
-        onClick={() => setTileStyle("satellite")}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="16" cy="8" r="1.5" /><path d="m4 17 5-5 4 4 3-3 4 4" /></svg>
-      </button>
+    <div className={styles.mapTools} role="group" aria-label="Location controls">
+      {hasMap && <>
+        <button
+          type="button"
+          className={styles.mapTool}
+          aria-label="Map view"
+          aria-pressed={tileStyle === "roadmap"}
+          onClick={() => setTileStyle("roadmap")}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z" /><path d="M9 3v15m6-12v15" /></svg>
+        </button>
+        <button
+          type="button"
+          className={styles.mapTool}
+          aria-label="Satellite view"
+          aria-pressed={tileStyle === "satellite"}
+          onClick={() => setTileStyle("satellite")}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="16" cy="8" r="1.5" /><path d="m4 17 5-5 4 4 3-3 4 4" /></svg>
+        </button>
+      </>}
       <button
         type="button"
         className={styles.mapTool}
         aria-label={locating ? "Getting your location" : "Use my location"}
         aria-busy={locating}
-        disabled={locating || !hasGoogleMapsKey}
+        disabled={locating}
         onClick={() => void handleUseCurrentLocation()}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3" /></svg>
@@ -209,15 +193,55 @@ export default function DeliveryLocationPicker({
       <small>{!pinPositioned
         ? "Move the map to set a delivery pin"
         : accuracy === null
-          ? `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`
-          : `GPS accuracy ±${Math.round(accuracy)} m · ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`}</small>
+          ? point ? `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` : "No coordinates set"
+          : point ? `GPS accuracy ±${Math.round(accuracy)} m · ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` : "No coordinates set"}</small>
     </p>
 
     <div className={styles.actions}>
       {(error || locationError || poorGpsNeedsPinAdjustment) && <p className={styles.error} role="status">
-        {error || locationError || "GPS accuracy is over 30 m. Satellite view is required; adjust the map pin to confirm your exact spot."}
+        {error || locationError || "GPS accuracy is over 30 m. Check and adjust the pin before confirming."}
       </p>}
-      <button type="button" className={styles.confirm} disabled={!hasGoogleMapsKey} onClick={confirm}>Confirm location</button>
+      {!hasMap && <div className="grid grid-cols-2 gap-2 text-left">
+        <label className="text-xs font-semibold">Latitude
+          <input className="field mt-1" type="number" step="any" min="-90" max="90" value={manualLat} onChange={(event) => {
+            const value = event.target.value;
+            setManualLat(value);
+            gpsPoint.current = null;
+            const lat = Number(value);
+            const lng = Number(manualLng);
+            if (value && manualLng && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+              const next = { lat, lng };
+              setPoint(next);
+              setPinPositioned(true);
+              setPinAdjustedAfterPoorFix(true);
+              setAccuracy(null);
+            } else {
+              setPoint(null);
+              setPinPositioned(false);
+            }
+          }} />
+        </label>
+        <label className="text-xs font-semibold">Longitude
+          <input className="field mt-1" type="number" step="any" min="-180" max="180" value={manualLng} onChange={(event) => {
+            const value = event.target.value;
+            setManualLng(value);
+            gpsPoint.current = null;
+            const lat = Number(manualLat);
+            const lng = Number(value);
+            if (manualLat && value && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+              const next = { lat, lng };
+              setPoint(next);
+              setPinPositioned(true);
+              setPinAdjustedAfterPoorFix(true);
+              setAccuracy(null);
+            } else {
+              setPoint(null);
+              setPinPositioned(false);
+            }
+          }} />
+        </label>
+      </div>}
+      <button type="button" className={styles.confirm} disabled={!point || !pinPositioned} onClick={confirm}>Confirm location</button>
     </div>
   </div>;
 }

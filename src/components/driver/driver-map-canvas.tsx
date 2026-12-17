@@ -1,7 +1,8 @@
 "use client";
 
-import { InfoWindow, Map, Marker, useMap } from "@vis.gl/react-google-maps";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { TomTomMapCanvas } from "@/components/maps/tomtom-map-canvas";
+import { isTomTomAvailable, route, type MapPoint, type TomTomMapHandle, type TomTomRouteResult } from "@/lib/maps/tomtom";
 
 type Stop = { lat: number; lng: number; landmark_note?: string | null; delivery_landmark?: string | null; contact_name?: string | null };
 type Order = {
@@ -14,71 +15,110 @@ type Order = {
 };
 type SelectedStop = { order: Order; kind: "pickup" | "dropoff"; point: Stop };
 
-const DEFAULT_CENTER = { lat: -24.2, lng: 29.5 };
-const hasGoogleMapsKey = Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim());
+export default function DriverMapCanvas({ orders }: { orders: Order[] }) {
+  const [map, setMap] = useState<TomTomMapHandle | null>(null);
+  const [mapError, setMapError] = useState("");
+  const [selectedStop, setSelectedStop] = useState<SelectedStop | null>(null);
+  const [routeInfo, setRouteInfo] = useState<TomTomRouteResult | null>(null);
+  const [routeError, setRouteError] = useState("");
+  const points = useMemo(() => orders.flatMap((order) => [
+    ...(order.pickup ? [{ order, kind: "pickup" as const, point: order.pickup }] : []),
+    ...(order.dropoff ? [{ order, kind: "dropoff" as const, point: order.dropoff }] : []),
+  ]), [orders]);
+  const distinctPoints = useMemo(() => {
+    const seen = new Set<string>();
+    return points.filter(({ point }) => {
+      const key = `${point.lat.toFixed(5)},${point.lng.toFixed(5)}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).map(({ point }) => point);
+  }, [points]);
+  const center: MapPoint | null = distinctPoints[0] ?? null;
+  const hasMap = isTomTomAvailable() && !mapError && center !== null;
+  const onMapReady = useCallback((instance: TomTomMapHandle) => setMap(instance), []);
 
-function FitOrders({ orders }: { orders: Order[] }) {
-  const map = useMap();
+  useEffect(() => {
+    if (!map || !distinctPoints.length) return;
+    if (distinctPoints.length === 1) {
+      map.setCenter(distinctPoints[0], 14);
+      return;
+    }
+    const latitudes = distinctPoints.map(({ lat }) => lat);
+    const longitudes = distinctPoints.map(({ lng }) => lng);
+    const south = Math.min(...latitudes);
+    const north = Math.max(...latitudes);
+    const west = Math.min(...longitudes);
+    const east = Math.max(...longitudes);
+    const padding = 0.002;
+    map.fitBounds({
+      south: south === north ? south - padding : south,
+      north: south === north ? north + padding : north,
+      west: west === east ? west - padding : west,
+      east: west === east ? east + padding : east,
+    });
+  }, [distinctPoints, map]);
+
   useEffect(() => {
     if (!map) return;
-    const points = orders.flatMap((order) => [
-      ...(order.pickup ? [order.pickup] : []),
-      ...(order.dropoff ? [order.dropoff] : []),
-    ]);
-    if (points.length === 1) {
-      map.setCenter({ lat: points[0].lat, lng: points[0].lng });
-      map.setZoom(14);
-    } else if (points.length > 1) {
-      const bounds = new google.maps.LatLngBounds();
-      points.forEach((point) => bounds.extend({ lat: point.lat, lng: point.lng }));
-      map.fitBounds(bounds, 32);
-    }
-  }, [map, orders]);
-  return null;
-}
+    const removeMarkers = points.map(({ order, kind, point }) =>
+      map.addMarker(
+        point,
+        kind === "pickup" ? "P" : "D",
+        `${kind === "pickup" ? "Pickup" : "Drop-off"} · #${order.number}`,
+        () => setSelectedStop({ order, kind, point }),
+      ),
+    );
+    return () => removeMarkers.forEach((remove) => remove());
+  }, [map, points]);
 
-export default function DriverMapCanvas({ orders }: { orders: Order[] }) {
-  const pickupPoints = orders.flatMap((order) => order.pickup ? [order.pickup] : []);
-  const center = pickupPoints[0] ?? DEFAULT_CENTER;
-  const [selectedStop, setSelectedStop] = useState<SelectedStop | null>(null);
+  useEffect(() => {
+    map?.setRoute(null);
+    setRouteInfo(null);
+    setRouteError("");
+    const pickup = selectedStop?.order.pickup;
+    const dropoff = selectedStop?.order.dropoff;
+    if (!map || !pickup || !dropoff) return;
 
-  if (!hasGoogleMapsKey) {
-    return <div className="driver-map-canvas grid place-items-center" role="alert">Google Maps is not configured for this deployment.</div>;
+    let active = true;
+    void route(
+      { lat: pickup.lat, lng: pickup.lng },
+      { lat: dropoff.lat, lng: dropoff.lng },
+      setRouteError,
+    ).then((result) => {
+      if (!active) return;
+      setRouteInfo(result);
+      map.setRoute(result?.coordinates ?? null);
+    });
+    return () => {
+      active = false;
+      map.setRoute(null);
+    };
+  }, [map, selectedStop]);
+
+  if (!center) {
+    return <div className="driver-map-canvas grid place-items-center text-center" role="status">No pickup or delivery locations are available for this map yet.</div>;
+  }
+  if (!hasMap) {
+    return <div className="driver-map-canvas grid place-items-center p-6 text-center" role="status">{mapError || "TomTom maps are unavailable. Order details and manual navigation remain available."}</div>;
   }
 
-  return <Map
-    className="driver-map-canvas"
-    defaultCenter={center}
-    defaultZoom={12}
-    maxZoom={21}
-    gestureHandling="greedy"
-    disableDefaultUI
-  >
-    <FitOrders orders={orders} />
-    {orders.map((order) => <span key={order.id}>
-      {order.pickup && <Marker
-        position={{ lat: order.pickup.lat, lng: order.pickup.lng }}
-        title={`Pickup · #${order.number}`}
-        label={{ text: "P", color: "#fff", fontWeight: "700" }}
-        onClick={() => setSelectedStop({ order, kind: "pickup", point: order.pickup! })}
-      />}
-      {order.dropoff && <Marker
-        position={{ lat: order.dropoff.lat, lng: order.dropoff.lng }}
-        title={`Drop-off · #${order.number}`}
-        label={{ text: "D", color: "#fff", fontWeight: "700" }}
-        onClick={() => setSelectedStop({ order, kind: "dropoff", point: order.dropoff! })}
-      />}
-    </span>)}
-    {selectedStop && <InfoWindow
-      position={{ lat: selectedStop.point.lat, lng: selectedStop.point.lng }}
-      onCloseClick={() => setSelectedStop(null)}
-    >
-      <div>
-        <strong>{selectedStop.kind === "pickup" ? "Pickup" : "Drop-off"} · #{selectedStop.order.number}</strong><br />
-        {selectedStop.kind === "pickup"
-          ? <>{selectedStop.order.vendors?.business_name}<br />{selectedStop.point.landmark_note}</>
-          : <>{selectedStop.point.contact_name}<br />{selectedStop.point.delivery_landmark}</>}
-      </div>
-    </InfoWindow>}
-  </Map>;
+  return <div className="relative">
+    <TomTomMapCanvas
+      className="driver-map-canvas"
+      center={center}
+      zoom={12}
+      onReady={onMapReady}
+      onError={setMapError}
+    />
+    {selectedStop && <div className="absolute bottom-4 left-4 z-10 max-w-[calc(100%-2rem)] rounded-2xl bg-white/95 p-4 text-sm shadow-lg">
+      <strong>{selectedStop.kind === "pickup" ? "Pickup" : "Drop-off"} · #{selectedStop.order.number}</strong>
+      <p>{selectedStop.kind === "pickup"
+        ? <>{selectedStop.order.vendors?.business_name}<br />{selectedStop.point.landmark_note}</>
+        : <>{selectedStop.point.contact_name}<br />{selectedStop.point.delivery_landmark}</>}</p>
+      {routeInfo && <p>Route: {routeInfo.distanceKm.toFixed(1)} km · about {routeInfo.durationMinutes} min</p>}
+      {routeError && <p role="status">{routeError}</p>}
+      <button type="button" className="mt-2 font-bold underline" onClick={() => setSelectedStop(null)}>Close</button>
+    </div>}
+  </div>;
 }

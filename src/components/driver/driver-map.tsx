@@ -52,7 +52,7 @@ export function DriverMap() {
       {error && <p role="alert" className="driver-notice driver-notice-error">{error}</p>}
       <DeliveryMapCanvas orders={orders} />
       <div className="driver-map-legend"><span><i className="driver-map-pickup" />Pickup</span><span><i className="driver-map-dropoff" />Customer drop-off ({activeCount})</span></div>
-      <p className="driver-map-credit">Map data © Google Maps.</p>
+      <p className="driver-map-credit">Map data © TomTom · © OpenStreetMap.</p>
     </section>
   </div></main>;
 }

@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { Map, useMap } from "@vis.gl/react-google-maps";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { TomTomMapCanvas } from "@/components/maps/tomtom-map-canvas";
+import { isTomTomAvailable } from "@/lib/maps/tomtom";
 import { useCart } from "./cart-store";
 import { zar } from "@/lib/money";
 import { optionSummary } from "@/lib/product-options";
@@ -42,60 +43,30 @@ function CheckoutMap({ location, editable, onEdit, onCenterChange }: {
   onEdit: () => void;
   onCenterChange: (center: { lat: number; lng: number }) => void;
 }) {
+  const [mapError, setMapError] = useState("");
   if (!location) {
     return <div className="cm-co-map is-empty">
       <span>Set your delivery pin on the map</span>
       <button type="button" className="cm-button cm-button--secondary cm-button--small" onClick={onEdit}>Choose pin</button>
     </div>;
   }
+  const showMap = isTomTomAvailable() && !mapError;
   return <div className="cm-co-map">
-    <Map
-      className="cm-co-map-canvas"
-      defaultCenter={{ lat: location.lat, lng: location.lng }}
-      defaultZoom={16}
-      maxZoom={21}
-      gestureHandling="greedy"
-      disableDefaultUI
-    >
-      <CheckoutMapCamera
+    {showMap
+      ? <TomTomMapCanvas
+        className="cm-co-map-canvas"
         center={{ lat: location.lat, lng: location.lng }}
-        onCenterChange={onCenterChange}
+        zoom={16}
+        onError={setMapError}
+        onMoveEnd={onCenterChange}
       />
-    </Map>
+      : <div className="cm-co-map-canvas grid place-items-center text-sm font-semibold text-[var(--text-2)]">Pin set on map</div>}
     <span className="cm-co-map-location-status">Pin set on map</span>
     <span className="cm-co-map-pin" aria-hidden>
       <svg viewBox="0 0 44 56"><ellipse cx="22" cy="53" rx="8" ry="2.5" fill="rgba(0,0,0,.18)" /><path d="M22 1C10.4 1 1 10.1 1 21.7c0 14.6 17.2 28.6 19.8 30.8a1.7 1.7 0 0 0 2.4 0C25.8 50.3 43 36.3 43 21.7 43 10.1 33.6 1 22 1z" fill="#037f7b" /><circle cx="22" cy="21.5" r="12.5" fill="#dcf6f4" /><circle cx="22" cy="21.5" r="5" fill="#037f7b" /></svg>
     </span>
     {editable && <button type="button" className="cm-co-map-edit" aria-label="Change delivery pin" onClick={onEdit}>{Icon.edit}</button>}
   </div>;
-}
-
-function CheckoutMapCamera({ center, onCenterChange }: {
-  center: { lat: number; lng: number };
-  onCenterChange: (center: { lat: number; lng: number }) => void;
-}) {
-  const map = useMap();
-  const lastCenter = useRef(center);
-  const { lat, lng } = center;
-  useEffect(() => {
-    if (!map) return;
-    const previous = lastCenter.current;
-    if (Math.abs(previous.lat - lat) > 0.00001 || Math.abs(previous.lng - lng) > 0.00001) {
-      lastCenter.current = { lat, lng };
-      map.setCenter({ lat, lng });
-    }
-    const listener = map.addListener("idle", () => {
-      const current = map.getCenter();
-      if (!current) return;
-      const next = { lat: current.lat(), lng: current.lng() };
-      if (Math.abs(lastCenter.current.lat - next.lat) <= 0.00001
-        && Math.abs(lastCenter.current.lng - next.lng) <= 0.00001) return;
-      lastCenter.current = next;
-      onCenterChange(next);
-    });
-    return () => listener.remove();
-  }, [lat, lng, map, onCenterChange]);
-  return null;
 }
 
 export function CheckoutForm() {
