@@ -659,7 +659,7 @@ export function MarketHome({
     browseService && activeBrowseCategory === browseService.categorySlug ? browseService.label : activeBrowseCategory,
     !activeBrowseCategory ? browseService?.label : undefined,
   ].filter((label): label is string => Boolean(label)), [browseCategory?.name, browseService, activeBrowseCategory]);
-  const matchesBrowseScope = useCallback((vendor: Vendor) => {
+  const matchesBrowseScopeIgnoringStock = useCallback((vendor: Vendor) => {
     if (!browseCategoryIds) return true;
     if (activeBrowseDepartment) {
       return vendor.products.some((product) => {
@@ -671,19 +671,51 @@ export function MarketHome({
           && product.catalogue_department_id === activeBrowseDepartment.parent_id);
       });
     }
-    return vendor.categories.some((category) => browseCategoryIds.includes(category.id)
-      || (category.parent_id && browseCategoryIds.includes(category.parent_id)))
-      || vendor.category && (browseCategoryIds.includes(vendor.category.id)
-        || (vendor.category.parent_id && browseCategoryIds.includes(vendor.category.parent_id)))
-      || vendor.products.some((product) => {
-        const menuCategory = (product.menu_category ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-        return browseCategoryLabels.some((label) => {
-          const normalizedLabel = label.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-          return normalizedLabel !== "" && (menuCategory === normalizedLabel
+    return vendor.products.some((product) => {
+      const catalogueDepartment = (product.catalogue_department_name ?? "").trim().toLowerCase();
+      const catalogueCategory = (product.catalogue_category_name ?? "").trim().toLowerCase();
+      const menuCategory = (product.menu_category ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const wantsLiquor = activeBrowseCategory === "alcohol" || activeBrowseCategory === "liquor"
+        || browseCategoryLabels.some((label) => /liquor|alcohol/i.test(label));
+      if (wantsLiquor && (catalogueDepartment.includes("liquor") || catalogueDepartment.includes("alcohol"))) return true;
+      return browseCategoryLabels.some((label) => {
+        const normalizedLabel = label.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        return normalizedLabel !== ""
+          && (catalogueDepartment.includes(normalizedLabel)
+            || catalogueCategory.includes(normalizedLabel)
+            || menuCategory === normalizedLabel
             || (menuCategory && ` ${menuCategory} `.includes(` ${normalizedLabel} `)));
-        });
       });
+    });
   }, [activeBrowseDepartment, browseCategoryIds, browseCategoryLabels]);
+  const matchesBrowseScope = useCallback((vendor: Vendor) => {
+    if (!matchesBrowseScopeIgnoringStock(vendor)) return false;
+    return vendor.products.some((product) => {
+      if (!(!product.track_stock || (product.stock_count ?? 0) > 0 || (product.nearby_stock_count ?? 0) > 0)) return false;
+      if (activeBrowseDepartment) {
+        return product.catalogue_category_id === activeBrowseDepartment.id
+        || product.catalogue_category_name === activeBrowseDepartment.name
+        || product.catalogue_department_id === activeBrowseDepartment.id
+        || product.catalogue_department_name === activeBrowseDepartment.name
+        || Boolean(activeBrowseDepartment.parent_id
+          && product.catalogue_department_id === activeBrowseDepartment.parent_id);
+      }
+      const catalogueDepartment = (product.catalogue_department_name ?? "").trim().toLowerCase();
+      const catalogueCategory = (product.catalogue_category_name ?? "").trim().toLowerCase();
+      const menuCategory = (product.menu_category ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const wantsLiquor = activeBrowseCategory === "alcohol" || activeBrowseCategory === "liquor"
+        || browseCategoryLabels.some((label) => /liquor|alcohol/i.test(label));
+      if (wantsLiquor && (catalogueDepartment.includes("liquor") || catalogueDepartment.includes("alcohol"))) return true;
+      return browseCategoryLabels.some((label) => {
+        const normalizedLabel = label.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        return normalizedLabel !== ""
+          && (catalogueDepartment.includes(normalizedLabel)
+            || catalogueCategory.includes(normalizedLabel)
+            || menuCategory === normalizedLabel
+            || (menuCategory && ` ${menuCategory} `.includes(` ${normalizedLabel} `)));
+      });
+    });
+  }, [activeBrowseCategory, activeBrowseDepartment, browseCategoryLabels, matchesBrowseScopeIgnoringStock]);
   const browseTitle = browseCategory?.name
     ?? browseService?.label
     ?? "Shop";
@@ -709,6 +741,10 @@ export function MarketHome({
     const text = `${vendor.business_name} ${vendor.description ?? ""} ${vendor.products.map((item) => `${item.name} ${item.description ?? ""}`).join(" ")} ${vendor.category?.name ?? ""} ${vendor.promotionLabel ?? ""}`.toLowerCase();
     return matchesScope && matchesCategory && matchesOffer && text.includes(query.trim().toLowerCase());
   }), [filter, matchesBrowseScope, matchesSelectedCategories, query, vendors]);
+  const browseScopeHasMatchingItems = browseMode && isBrowseScoped
+    && vendors.some((vendor) => matchesBrowseScopeIgnoringStock(vendor));
+  const browseScopeHasStock = browseMode && isBrowseScoped
+    && vendors.some((vendor) => matchesBrowseScope(vendor));
 
   const searchCategories = browseMode ? browseCategoryOptions : categories;
   const searchItems = useMemo(() => vendors.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
@@ -1003,8 +1039,18 @@ export function MarketHome({
           </section>
         </> : <section className="cm-empty-state">
           <span className="cm-empty-icon"><CategoryIcon name="Hot Plates" className="h-8 w-8" /></span>
-          <h2>{query || filter === "offers" ? "No matches just yet" : browseMode ? `No ${browseTitle.toLowerCase()} shops yet` : "Your local food spots are on their way"}</h2>
-          <p>{query || filter === "offers" ? "Try another search or shop all local stores." : browseMode ? `Approved shops and menus in ${browseTitle} will appear here as local businesses join.` : "Approved, open vendors will appear here when they are available in your area."}</p>
+          <h2>{query || filter === "offers"
+            ? "No matches just yet"
+            : browseMode && browseScopeHasMatchingItems && !browseScopeHasStock
+              ? "No items in stock"
+              : browseMode ? `No ${browseTitle.toLowerCase()} shops yet`
+                : "Your local food spots are on their way"}</h2>
+          <p>{query || filter === "offers"
+            ? "Try another search or shop all local stores."
+            : browseMode && browseScopeHasMatchingItems && !browseScopeHasStock
+              ? `There are no ${activeBrowseDepartment?.name ?? browseTitle} items in stock right now.`
+              : browseMode ? `Approved shops and menus in ${browseTitle} will appear here as local businesses join.`
+                : "Approved, open vendors will appear here when they are available in your area."}</p>
           {browseMode
             ? <Link className="cm-button cm-button--small" href="/browse">Shop all groups</Link>
             : (query || filter === "offers") && <button type="button" className="cm-button cm-button--small" onClick={() => { setQuery(""); setFilter("all"); setSelectedCategories([]); }}>Show all shops</button>}
