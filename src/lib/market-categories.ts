@@ -147,43 +147,30 @@ export function marketBrowseCategories(
       parent_id: null,
       categoryIds: [...categoryIds],
       departments: (() => {
-        const catalogueDepartmentNames = definition.slug === "alcohol"
-          ? ["Liquor, Beer & Wine"]
-          : definition.slug === "hubbly"
-            ? ["Hubbly"]
-            : definition.slug === "livestock"
-              ? ["Live Poultry"]
-              : definition.slug === "spaza"
-                ? [
-                  "Bakery",
-                  "Beverages, Juices & Cordials",
-                  "Fresh Produce",
-                  "Meat & Seafood",
-                  "Dairy & Eggs",
-                  "Pantry & Dry Goods",
-                  "Household & Cleaning",
-                  "Personal Care",
-                  "Snacks & Sweets",
-                  "Baby",
-                  "Pets",
-                  "Coffee, Tea & Hot Drinks",
-                  "Maize",
-                  "Home & Garden",
-                  "Electronics",
-                  "Other",
-                ]
-                : definition.slug === "food"
-                  ? [
-                    "Bakery",
-                    "Beverages, Juices & Cordials",
-                    "Frozen Foods",
-                    "Snacks & Sweets",
-                    "Meat & Seafood",
-                    "Dairy & Eggs",
-                    "Coffee, Tea & Hot Drinks",
-                    "Maize",
-                  ]
-                  : [];
+        const masterDepartmentNamesByBrowseSlug: Record<string, string[]> = {
+          alcohol: ["Liquor, Beer & Wine"],
+          hubbly: ["Hubbly"],
+          livestock: ["Live Poultry"],
+          spaza: [
+            "Fresh Produce", "Pantry & Dry Goods", "Household & Cleaning",
+            "Personal Care", "Snacks & Sweets", "Baby", "Pets", "Home & Garden",
+            "Electronics", "Coffee, Tea & Hot Drinks", "Maize", "Bakery",
+            "Beverages, Juices & Cordials", "Dairy & Eggs", "Meat & Seafood",
+            "Frozen Foods", "Other",
+          ],
+          food: [
+            "Bakery", "Beverages, Juices & Cordials", "Frozen Foods",
+            "Snacks & Sweets", "Meat & Seafood", "Dairy & Eggs",
+            "Coffee, Tea & Hot Drinks", "Maize", "Pantry & Dry Goods",
+          ],
+          drinks: ["Beverages, Juices & Cordials", "Coffee, Tea & Hot Drinks", "Dairy & Eggs"],
+          "frozen-treats": ["Frozen Foods"],
+          desserts: ["Bakery", "Snacks & Sweets"],
+          baked: ["Bakery"],
+          chips: ["Snacks & Sweets"],
+          garden: ["Fresh Produce", "Home & Garden"],
+        };
+        const catalogueDepartmentNames = masterDepartmentNamesByBrowseSlug[definition.slug] ?? [];
         const mappedCatalogueDepartments = catalogueDepartments
           .filter((department) => catalogueDepartmentNames.includes(department.name))
           .map((department) => ({

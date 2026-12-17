@@ -724,7 +724,7 @@ export function MarketHome({
     ?? "Shop";
   const browseServiceCategorySlugs = new Set<string>(browseService?.categorySlugs ?? []);
   const browseCategoryOptions = browseService
-    ? (browseService.id === "liquor" || browseService.id === "hubbly"
+    ? ((browseCategory?.departments ?? []).length > 0
       ? []
       : categories.filter((category) => browseServiceCategorySlugs.has(category.slug)))
     : browseMode ? categories : [];
