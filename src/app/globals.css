@@ -369,7 +369,7 @@ button[aria-busy="true"]{cursor:progress}
 
 /* promo banners */
 .cm-promo-section{margin-top:16px}
-.cm-promo-stage{position:relative;overflow:visible;border-radius:24px;touch-action:pan-y;user-select:none;cursor:grab}
+.cm-promo-stage{position:relative;overflow:hidden;border-radius:24px;touch-action:pan-y;user-select:none;cursor:grab}
 .cm-promo-stage:active{cursor:grabbing}
 .cm-promo-track{display:flex;width:100%;transition:transform .72s cubic-bezier(.22,1,.36,1);will-change:transform}
 .cm-promo-track.is-dragging{transition:none;will-change:transform}
@@ -419,7 +419,7 @@ button[aria-busy="true"]{cursor:progress}
 .cm-promo-dots button{width:7px;height:7px;padding:0;border:0;border-radius:99px;background:#d9d6c8;transition:width .25s,background .25s}
 .cm-promo-dots button.is-active{width:20px;background:var(--fm-green)}
 .cm-ad-slots{position:relative;display:block;margin-top:16px}
-.cm-ad-slots-stage{position:relative;overflow:visible;border-radius:20px;touch-action:pan-y;user-select:none;cursor:grab}
+.cm-ad-slots-stage{position:relative;overflow:hidden;border-radius:20px;touch-action:pan-y;user-select:none;cursor:grab}
 .cm-ad-slots-stage:active{cursor:grabbing}
 .cm-ad-slots-track{display:flex;width:100%;transition:transform .72s cubic-bezier(.22,1,.36,1);will-change:transform}
 .cm-ad-slots-track.is-dragging,.cm-ad-slots-track.is-repositioning{transition:none}
