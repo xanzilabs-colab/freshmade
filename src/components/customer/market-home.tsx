@@ -84,7 +84,13 @@ type Category = {
     slug: string;
     name: string;
     parent_id: string | null;
-    subcategories?: { id: string; slug: string; name: string; parent_id: string | null }[];
+    subcategories?: {
+      id: string;
+      slug: string;
+      name: string;
+      parent_id: string | null;
+      subcategories?: { id: string; slug: string; name: string; parent_id: string | null }[];
+    }[];
   }[];
 };
 type MarketFilter = "all" | "offers";
@@ -686,7 +692,9 @@ export function MarketHome({
       if (departmentSlug) {
         const departments = categories.find((category) => category.slug === params.get("category"))?.departments ?? [];
         const department = departments.find((item) => item.slug === departmentSlug)
-          ?? departments.flatMap((item) => item.subcategories ?? []).find((item) => item.slug === departmentSlug);
+          ?? departments.flatMap((item) => item.subcategories ?? [])
+            .flatMap((item) => [item, ...(item.subcategories ?? [])])
+            .find((item) => item.slug === departmentSlug);
         setActiveBrowseDepartment(department ?? null);
       } else {
         setActiveBrowseDepartment(null);
@@ -730,6 +738,10 @@ export function MarketHome({
       || department.id === activeBrowseDepartment.parent_id)
     : undefined;
   const browseSubcategoryOptions = selectedMasterDepartment?.subcategories ?? [];
+  const activeCategoryOption = browseSubcategoryOptions.find((option) => option.id === activeBrowseDepartment?.id
+    || option.id === activeBrowseDepartment?.parent_id
+    || option.slug === activeBrowseDepartment?.slug);
+  const browseSpiritOptions = activeCategoryOption?.subcategories ?? [];
   const matchesSelectedCategories = useCallback((vendor: Vendor) => selectedCategories.length === 0 || selectedCategories.some((name) => {
     const selectedCategory = categories.find((item) => item.name === name);
     return vendorMatchesMarketplaceCategory(vendor, [name], selectedCategory?.categoryIds ?? []);
@@ -982,6 +994,27 @@ export function MarketHome({
               >
                 <i aria-hidden="true"><CategoryIcon name={subcategory.name} className="h-8 w-8" /></i>
                 <span>{subcategory.name}</span>
+              </button>)}
+            </div>
+          </>}
+          {browseSpiritOptions.length > 0 && <>
+            <div className="cm-section-heading cm-browse-subcategories-heading"><h2>{activeCategoryOption?.name} types</h2></div>
+            <div className="cm-quick-picks-rail">
+              {browseSpiritOptions.map((spirit) => <button
+                key={spirit.id}
+                type="button"
+                className={`cm-quick-pick${activeBrowseDepartment?.id === spirit.id ? " is-selected" : ""}`}
+                aria-pressed={activeBrowseDepartment?.id === spirit.id}
+                onClick={() => {
+                  setActiveBrowseDepartment(activeBrowseDepartment?.id === spirit.id ? null : spirit);
+                  const params = new URLSearchParams(window.location.search);
+                  if (activeBrowseDepartment?.id === spirit.id) params.delete("department");
+                  else params.set("department", spirit.slug);
+                  window.history.replaceState({}, "", `/browse?${params.toString()}`);
+                }}
+              >
+                <i aria-hidden="true"><CategoryIcon name={spirit.name} className="h-8 w-8" /></i>
+                <span>{spirit.name}</span>
               </button>)}
             </div>
           </>}

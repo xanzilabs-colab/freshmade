@@ -198,6 +198,18 @@ export function marketBrowseCategories(
                 slug: category.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
                 name: category.name,
                 parent_id: department.id,
+                subcategories: category.name === "Spirits"
+                  ? [
+                    { id: "spirits-gin", slug: "gin", name: "Gin", parent_id: category.id },
+                    { id: "spirits-vodka", slug: "vodka", name: "Vodka", parent_id: category.id },
+                    { id: "spirits-cognac", slug: "cognac", name: "Cognac", parent_id: category.id },
+                    { id: "spirits-whisky", slug: "whisky", name: "Whisky", parent_id: category.id },
+                    { id: "spirits-brandy", slug: "brandy", name: "Brandy", parent_id: category.id },
+                    { id: "spirits-rum", slug: "rum", name: "Rum", parent_id: category.id },
+                    { id: "spirits-tequila", slug: "tequila", name: "Tequila", parent_id: category.id },
+                    { id: "spirits-liqueur", slug: "liqueur", name: "Liqueur", parent_id: category.id },
+                  ]
+                  : [],
               })),
           }));
         if (mappedCatalogueDepartments.length > 0) return mappedCatalogueDepartments;
