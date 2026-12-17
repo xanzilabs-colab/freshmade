@@ -531,7 +531,7 @@ button[aria-busy="true"]{cursor:progress}
 .cm-market-popular-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;margin:0;padding:0}
 .cm-market-popular-heading h2{margin:0;font:800 24px/1.1 var(--fm-head);letter-spacing:-.02em}
 .cm-market-popular-heading button{flex:none;padding:0;border:0;background:transparent;color:var(--fm-teal-dark);font-size:14px;font-weight:700}
-.cm-market-popular-rail{--cm-market-card-width:min(42vw,160px);position:relative;box-sizing:border-box;display:flex;width:100%!important;margin:0!important;padding:22px 0 34px!important;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.cm-market-popular-rail{--cm-market-card-width:min(42vw,160px);position:relative;box-sizing:border-box;display:flex;width:100%!important;max-width:none!important;margin:0!important;padding:22px 0 34px!important;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
 .cm-market-popular-rail::-webkit-scrollbar{display:none}
 .cm-market-popular-slot{position:relative;flex:0 0 var(--cm-market-card-width);min-width:0;scroll-snap-align:center}
 .cm-market-popular-card{--focus:0;position:relative;padding:9px 9px 13px;border-radius:24px;background:#fff;cursor:pointer;transform:translateX(calc(var(--side,0) * -8px)) scale(calc(.83 + var(--focus)*.17));opacity:calc(.68 + var(--focus)*.32);box-shadow:0 calc(2px + var(--focus)*2px) calc(6px + var(--focus)*4px) rgba(0,0,0,calc(.06 + var(--focus)*.04))}
