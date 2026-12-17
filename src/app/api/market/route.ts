@@ -193,7 +193,12 @@ export async function GET(request: Request) {
       })),
     };
   });
-  const categoriesForBrowsing = marketBrowseCategories(categories ?? []);
+  const categoriesForBrowsing = marketBrowseCategories((categories ?? []).map((category) => ({
+    id: category.id,
+    slug: category.slug,
+    name: category.name,
+    parent_id: category.parent_id,
+  })));
   return Response.json({ vendors, categories: categoriesForBrowsing, popularItemsAvailable }, {
     headers: { "Cache-Control": "private, max-age=60, stale-while-revalidate=120" },
   });

@@ -59,6 +59,19 @@ describe("marketBrowseCategories", () => {
     expect(categories.find((category) => category.slug === "spaza")?.categoryIds).toEqual(["spaza", "pantry"]);
     expect(categories.find((category) => category.slug === "hubbly")?.categoryIds).toEqual(["hubbly", "accessories"]);
   });
+
+  it("exposes departments belonging to an aggregate browse category", () => {
+    const categories = marketBrowseCategories([
+      { id: "liquor", slug: "liquor-stores", name: "Liquor Stores", parent_id: null },
+      { id: "beer", slug: "beer-ciders", name: "Beer & Ciders", parent_id: "liquor" },
+      { id: "spaza", slug: "spaza-shops", name: "Spaza Shops", parent_id: null },
+    ]);
+
+    expect(categories.find((category) => category.slug === "alcohol")?.departments).toEqual([
+      { id: "liquor", slug: "liquor-stores", name: "Liquor Stores", parent_id: null },
+      { id: "beer", slug: "beer-ciders", name: "Beer & Ciders", parent_id: "liquor" },
+    ]);
+  });
 });
 
 describe("marketplace browse scopes", () => {

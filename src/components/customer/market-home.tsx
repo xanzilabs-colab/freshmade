@@ -67,7 +67,14 @@ type Vendor = {
   products: Product[];
 };
 
-type Category = { id: string; slug: string; name: string; parent_id: string | null; categoryIds: string[] };
+type Category = {
+  id: string;
+  slug: string;
+  name: string;
+  parent_id: string | null;
+  categoryIds: string[];
+  departments?: { id: string; slug: string; name: string; parent_id: string | null }[];
+};
 type MarketFilter = "all" | "offers";
 const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 120_000 };
 const MARKET_REALTIME_TABLES = ["vendors", "products", "product_images"] as const;
@@ -430,6 +437,8 @@ export function MarketHome({
   const [searchSheet, setSearchSheet] = useState<"closed" | "open" | "closing">("closed");
   const [shopListCount, setShopListCount] = useState<number | null>(null);
   const [shopListSummaryError, setShopListSummaryError] = useState("");
+  const [activeBrowseCategory, setActiveBrowseCategory] = useState(initialCategory);
+  const [activeBrowseService, setActiveBrowseService] = useState(initialService);
   const [moreOpen, setMoreOpen] = useState(false);
   const [headerScrolled, setHeaderScrolled] = useState(false);
   const [homeStickyVisible, setHomeStickyVisible] = useState(false);
@@ -598,21 +607,37 @@ export function MarketHome({
     return () => { active = false; };
   }, [browseMode]);
 
+  useEffect(() => {
+    setActiveBrowseCategory(initialCategory);
+    setActiveBrowseService(initialService);
+  }, [initialCategory, initialService]);
+
+  useEffect(() => {
+    if (!browseMode) return;
+    const syncFromHistory = () => {
+      const params = new URLSearchParams(window.location.search);
+      setActiveBrowseCategory(params.get("category") ?? undefined);
+      setActiveBrowseService(params.get("service") ?? undefined);
+    };
+    window.addEventListener("popstate", syncFromHistory);
+    return () => window.removeEventListener("popstate", syncFromHistory);
+  }, [browseMode]);
+
   const browseService = browseMode
-    ? marketplaceServiceById(initialService) ?? marketplaceServiceForCategory(initialCategory)
+    ? marketplaceServiceById(activeBrowseService) ?? marketplaceServiceForCategory(activeBrowseCategory)
     : undefined;
-  const isBrowseScoped = Boolean(initialCategory || browseService);
+  const isBrowseScoped = Boolean(activeBrowseCategory || browseService);
   const browseCategoryIds = useMemo(() => {
-    if (!browseMode || (!initialCategory && !browseService)) return null;
-    return marketplaceCategoryIdsForSelection(initialCategory, categories, browseService?.id);
-  }, [browseMode, browseService, categories, initialCategory]);
-  const browseCategory = categories.find((category) => category.slug === initialCategory)
+    if (!browseMode || (!activeBrowseCategory && !browseService)) return null;
+    return marketplaceCategoryIdsForSelection(activeBrowseCategory, categories, browseService?.id);
+  }, [browseMode, browseService, categories, activeBrowseCategory]);
+  const browseCategory = categories.find((category) => category.slug === activeBrowseCategory)
     ?? categories.find((category) => category.slug === browseService?.categorySlug);
   const browseCategoryLabels = useMemo(() => [
     browseCategory?.name,
-    browseService && initialCategory === browseService.categorySlug ? browseService.label : initialCategory,
-    !initialCategory ? browseService?.label : undefined,
-  ].filter((label): label is string => Boolean(label)), [browseCategory?.name, browseService, initialCategory]);
+    browseService && activeBrowseCategory === browseService.categorySlug ? browseService.label : activeBrowseCategory,
+    !activeBrowseCategory ? browseService?.label : undefined,
+  ].filter((label): label is string => Boolean(label)), [browseCategory?.name, browseService, activeBrowseCategory]);
   const matchesBrowseScope = useCallback((vendor: Vendor) => {
     if (!browseCategoryIds) return true;
     return vendorMatchesMarketplaceCategory(vendor, browseCategoryLabels, browseCategoryIds);
@@ -624,6 +649,9 @@ export function MarketHome({
   const browseCategoryOptions = browseService
     ? categories.filter((category) => browseServiceCategorySlugs.has(category.slug))
     : browseMode ? categories : [];
+  const browseDepartmentOptions = (browseCategory?.departments ?? [])
+    .filter((department, index, departments) =>
+      departments.findIndex((item) => item.id === department.id) === index);
   const matchesSelectedCategories = useCallback((vendor: Vendor) => selectedCategories.length === 0 || selectedCategories.some((name) => {
     const selectedCategory = categories.find((item) => item.name === name);
     return vendorMatchesMarketplaceCategory(vendor, [name], selectedCategory?.categoryIds ?? []);
@@ -718,11 +746,13 @@ export function MarketHome({
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
-  const browseCategoryHref = (category: Category) => {
-    const params = new URLSearchParams({ category: category.slug });
+  const selectBrowseCategory = (category: Category) => {
     const service = browseService ?? marketplaceServiceForCategory(category.slug);
+    const params = new URLSearchParams({ category: category.slug });
     if (service) params.set("service", service.id);
-    return `/browse?${params.toString()}`;
+    setActiveBrowseCategory(category.slug);
+    if (service) setActiveBrowseService(service.id);
+    window.history.pushState({}, "", `/browse?${params.toString()}`);
   };
 
   return <div className={`customer-app cm-home${browseMode ? " cm-browse-page" : ""}${headerScrolled ? " is-header-hidden" : ""}`}>
@@ -763,15 +793,31 @@ export function MarketHome({
         {browseCategoryOptions.length > 0 && <section className="cm-quick-picks" aria-label="Shop categories">
           <div className="cm-section-heading"><h2>{browseService ? `${browseService.label} categories` : "Shop by category"}</h2></div>
           <div className="cm-quick-picks-rail">
-            {browseCategoryOptions.map((category) => <Link
+            {browseCategoryOptions.map((category) => <button
               key={category.slug}
-              href={browseCategoryHref(category)}
-              className={`cm-quick-pick${initialCategory === category.slug ? " is-selected" : ""}`}
-              aria-current={initialCategory === category.slug ? "page" : undefined}
+              type="button"
+              className={`cm-quick-pick${activeBrowseCategory === category.slug ? " is-selected" : ""}`}
+              aria-pressed={activeBrowseCategory === category.slug}
+              onClick={() => selectBrowseCategory(category)}
             >
               <i aria-hidden="true"><MarketCategoryIllustration name={category.name} /></i>
               <span>{category.name}</span>
-            </Link>)}
+            </button>)}
+          </div>
+        </section>}
+        {browseDepartmentOptions.length > 0 && <section className="cm-quick-picks cm-browse-departments" aria-label="Shop departments">
+          <div className="cm-section-heading"><h2>{browseCategory?.name ?? browseService?.label} departments</h2></div>
+          <div className="cm-quick-picks-rail">
+            {browseDepartmentOptions.map((department) => <button
+              key={department.id}
+              type="button"
+              className={`cm-quick-pick${selectedCategories.includes(department.name) ? " is-selected" : ""}`}
+              aria-pressed={selectedCategories.includes(department.name)}
+              onClick={() => toggleMenuCategory(department.name)}
+            >
+              <i aria-hidden="true"><CategoryIcon name={department.name} className="h-8 w-8" /></i>
+              <span>{department.name}</span>
+            </button>)}
           </div>
         </section>}
         <section className="cm-shoplist-cards" aria-label="Shop Lists">

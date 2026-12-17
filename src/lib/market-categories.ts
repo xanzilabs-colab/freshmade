@@ -1,6 +1,7 @@
 type CategoryRecord = {
   id: string;
   slug: string;
+  name?: string;
   parent_id: string | null;
 };
 
@@ -122,6 +123,14 @@ export function marketBrowseCategories(categories: CategoryRecord[]) {
       name: definition.name,
       parent_id: null,
       categoryIds: [...categoryIds],
+      departments: categories
+        .filter((category) => categoryIds.has(category.id) && category.name)
+        .map((category) => ({
+          id: category.id,
+          slug: category.slug,
+          name: category.name as string,
+          parent_id: category.parent_id,
+        })),
     };
   });
 }
