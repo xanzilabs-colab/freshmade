@@ -16,6 +16,7 @@ import { HighVolumeNotice } from "./high-volume-notice";
 import { StockCount } from "./stock-count";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { matchesShopCatalogueCategory } from "@/lib/shop-catalogue-category";
 import { ShopCataloguePage } from "./shop-catalogue-page";
 import {
   MARKETPLACE_SERVICES,
@@ -97,6 +98,16 @@ type Category = {
 type MarketFilter = "all" | "offers";
 const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 120_000 };
 const MARKET_REALTIME_TABLES = ["vendors", "products", "product_images"] as const;
+const SHOP_BROWSE_CATEGORIES = new Set(["drinks", "alcohol", "garden", "livestock", "spaza", "hubbly"]);
+const SHOP_SERVICE_TABS = [
+  { label: "All", filter: "All items", image: "All" },
+  { label: "Groceries", filter: "Groceries", category: "spaza", image: "Grocery" },
+  { label: "Drinks", filter: "Drinks", category: "drinks", image: "Drinks" },
+  { label: "Liquor (18+)", filter: "Liquor (18+)", category: "alcohol", image: "Alcohol" },
+  { label: "Hubbly", filter: "Hubbly", category: "hubbly", image: "Hubbly" },
+  { label: "Gardens and local market", filter: "Gardens and local market", category: "garden", image: "Garden" },
+  { label: "Live chickens", filter: "Live chickens", category: "livestock", image: "Live chickens" },
+] as const;
 
 function MarketplaceServiceIcon({ serviceId }: { serviceId: MarketplaceService["id"] }) {
   const paths = {
@@ -363,6 +374,7 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
 type SearchItem = { product: Product; vendor: Vendor };
 
 function SearchSheet({
+  catalogueMode,
   categories,
   popularItemsAvailable,
   selectedCategories,
@@ -373,6 +385,7 @@ function SearchSheet({
   onClose,
   closing,
 }: {
+  catalogueMode: boolean;
   categories: Category[];
   popularItemsAvailable: boolean;
   selectedCategories: string[];
@@ -395,7 +408,7 @@ function SearchSheet({
     <div className="cm-search-content">
       <section className="cm-search-browse">
         <h2>Shop</h2>
-        <div className="cm-search-category-list" aria-label="Shop food categories">
+        <div className="cm-search-category-list" aria-label={catalogueMode ? "Shop categories" : "Shop food categories"}>
           {categories.map((item) => (
             <button key={item.slug} type="button" className={`cm-search-category ${selectedCategories.includes(item.name) ? "is-active" : ""}`} aria-pressed={selectedCategories.includes(item.name)} onClick={() => onSelectCategory(item.name)}>
               <CategoryIcon name={item.name} className="h-4 w-4" />{item.name}
@@ -405,7 +418,7 @@ function SearchSheet({
       </section>
       <section className="cm-search-popular">
         <div className="cm-search-heading">
-          <div><h2>{query ? "Search results" : popularItemsAvailable ? "Popular right now" : "Menu items"}</h2><p>{query ? "Matching dishes from local menus" : popularItemsAvailable ? "Top sellers from completed orders" : "Popularity data could not load; showing menu items."}</p></div>
+          <div><h2>{query ? "Search results" : popularItemsAvailable ? "Popular right now" : catalogueMode ? "Shop products" : "Menu items"}</h2><p>{query ? catalogueMode ? "Matching products from local shops" : "Matching dishes from local menus" : popularItemsAvailable ? "Top sellers from completed orders" : "Popularity data could not load; showing menu items."}</p></div>
           <span>{items.length}</span>
         </div>
         {items.length ? <div className="cm-search-results">
@@ -427,7 +440,7 @@ function SearchSheet({
               <span className="cm-search-product-price">{zar(product.price_cents)}</span>
             </Link>
           ))}
-        </div> : <div className="cm-search-empty"><CategoryIcon name="All" className="h-7 w-7" /><p>{query ? "No matching menu items. Try another search or category." : "No completed menu sales to rank yet."}</p></div>}
+        </div> : <div className="cm-search-empty"><CategoryIcon name="All" className="h-7 w-7" /><p>{query ? catalogueMode ? "No matching shop products. Try another search or category." : "No matching menu items. Try another search or category." : "No completed menu sales to rank yet."}</p></div>}
       </section>
     </div>
   </section>;
@@ -512,7 +525,6 @@ export function MarketHome({
   const [activeBrowseService, setActiveBrowseService] = useState(initialService);
   const [activeBrowseDepartment, setActiveBrowseDepartment] = useState<{ id: string; slug: string; name: string; parent_id: string | null } | null>(null);
   const [catalogueCategory, setCatalogueCategory] = useState("All items");
-  const [catalogueSearchQuery, setCatalogueSearchQuery] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
   const [headerScrolled, setHeaderScrolled] = useState(false);
   const [homeStickyVisible, setHomeStickyVisible] = useState(false);
@@ -728,11 +740,13 @@ export function MarketHome({
     ?? browseService?.label
     ?? "Shop";
   const browseServiceCategorySlugs = new Set<string>(browseService?.categorySlugs ?? []);
-  const browseCategoryOptions = browseService
-    ? ((browseCategory?.departments ?? []).length > 0
-      ? []
-      : categories.filter((category) => browseServiceCategorySlugs.has(category.slug)))
-    : browseMode ? categories : [];
+  const browseCategoryOptions = catalogueMode
+    ? categories.filter((category) => SHOP_BROWSE_CATEGORIES.has(category.slug))
+    : browseService
+      ? ((browseCategory?.departments ?? []).length > 0
+        ? []
+        : categories.filter((category) => browseServiceCategorySlugs.has(category.slug)))
+      : browseMode ? categories : [];
   const masterDepartments = browseCategory?.departments ?? [];
   const browseDepartmentOptions = masterDepartments
     .filter((department, index, departments) =>
@@ -834,12 +848,20 @@ export function MarketHome({
   const searchItems = useMemo(() => scopedVendors.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
     .filter(({ product, vendor }) => {
       const searchText = `${product.name} ${product.description ?? ""} ${vendor.business_name} ${vendor.description ?? ""} ${vendor.category?.name ?? ""}`.toLowerCase();
-      return matchesSelectedCategories(vendor)
+      const matchesSearchCategories = catalogueMode
+        ? selectedCategories.length === 0 || selectedCategories.some((category) => matchesShopCatalogueCategory({
+          name: product.name,
+          departmentName: product.catalogue_department_name,
+          categoryName: product.catalogue_category_name,
+        }, category))
+        : matchesSelectedCategories(vendor);
+      return (!catalogueMode || product.catalogue_department_id !== null)
+        && matchesSearchCategories
         && (query.trim() !== "" || !popularItemsAvailable || product.order_count > 0)
         && searchText.includes(query.trim().toLowerCase());
     })
     .sort((a, b) => (b.product.order_count ?? 0) - (a.product.order_count ?? 0) || a.product.name.localeCompare(b.product.name))
-    .slice(0, 40), [matchesSelectedCategories, popularItemsAvailable, query, scopedVendors]);
+    .slice(0, 40), [catalogueMode, matchesSelectedCategories, popularItemsAvailable, query, scopedVendors, selectedCategories]);
   const dishes = useMemo(() => visible.flatMap((vendor) => vendor.products.slice(0, 3).map((product) => ({ product, vendor })))
     .filter(({ product, vendor }) => browseMode || productService(product, vendor) === "food"), [browseMode, productService, visible]);
   const categoryMatches = useCallback((vendor: Vendor, names: string[]) => {
@@ -939,15 +961,10 @@ export function MarketHome({
           <h1>{catalogueMode ? "Shop local stores" : isBrowseScoped ? browseTitle : "Shop local stores"}</h1>
           <p>{catalogueMode ? "Explore shops and menus from every local group." : isBrowseScoped ? `${browseTitle} shops and menus near ${area}` : "Explore shops and menus from every local group."}</p>
           <div className="cm-shoplist-search-row">
-            {catalogueMode
-              ? <label className="cm-shop-catalogue-search-field">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
-                <input value={catalogueSearchQuery} onChange={(event) => setCatalogueSearchQuery(event.target.value)} placeholder="Search everything…" aria-label="Search shop products" />
-              </label>
-              : <button className="cm-multi-search" type="button" onClick={openSearch}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
-                <span>Search {browseService?.label ?? "everything"}…</span>
-              </button>}
+            <button className="cm-multi-search" type="button" onClick={openSearch}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
+              <span>Search {browseService?.label ?? "everything"}…</span>
+            </button>
             <Link className="cm-shoplist-search-button" href="/shop-lists" aria-label={shopListCount && shopListCount > 0 ? `Shop Lists, ${shopListCount} active` : "Shop Lists"}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" /><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17" /></svg>
               {shopListCount !== null && shopListCount > 0 && <span className="cm-shoplist-badge">{shopListCount > 99 ? "99+" : shopListCount}</span>}
@@ -957,43 +974,27 @@ export function MarketHome({
         </div>
         <nav className="cm-browse-service-nav" aria-label="Shop services">
           {catalogueMode
-            ? <button type="button" className={catalogueCategory === "All items" ? "is-active" : ""} onClick={() => {
-              setCatalogueCategory("All items");
-              setActiveBrowseCategory(undefined);
-              setActiveBrowseService(undefined);
-              setActiveBrowseDepartment(null);
-            }}>
-              <MarketCategoryIllustration name="All" /><span>All</span>
-            </button>
+            ? SHOP_SERVICE_TABS.map((tab) => <button
+              key={tab.filter}
+              type="button"
+              className={catalogueCategory === tab.filter ? "is-active" : ""}
+              onClick={() => {
+                setCatalogueCategory(tab.filter);
+                setActiveBrowseCategory("category" in tab ? tab.category : undefined);
+                setActiveBrowseService("category" in tab ? marketplaceServiceForCategory(tab.category)?.id : undefined);
+                setActiveBrowseDepartment(null);
+              }}
+            >
+              <MarketCategoryIllustration name={tab.image} /><span>{tab.label}</span>
+            </button>)
             : <Link href="/browse" className={!isBrowseScoped ? "is-active" : ""}>
               <MarketCategoryIllustration name="All" /><span>All</span>
             </Link>}
-          {MARKETPLACE_SERVICES.map((service) => service.id === "parcel"
+          {!catalogueMode && MARKETPLACE_SERVICES.map((service) => service.id === "parcel"
             ? <Link key={service.id} href="/parcels" className={browseService?.id === service.id ? "is-active" : ""}>
               <MarketCategoryIllustration name={service.image} /><span>{service.label}</span>
             </Link>
-            : catalogueMode
-              ? <button
-                key={service.id}
-                type="button"
-                className={browseService?.id === service.id ? "is-active" : ""}
-                onClick={() => {
-                  const shopCategory: Record<string, string> = {
-                    food: "Food",
-                    liquor: "Liquor (18+)",
-                    hubbly: "Hubbly",
-                    spaza: "Groceries",
-                    chicks: "Live chickens",
-                  };
-                  setCatalogueCategory(shopCategory[service.id] ?? "All items");
-                  setActiveBrowseCategory(service.categorySlug);
-                  setActiveBrowseService(service.id);
-                  setActiveBrowseDepartment(null);
-                }}
-              >
-                <MarketCategoryIllustration name={service.image} /><span>{service.label}</span>
-              </button>
-              : <Link
+            : <Link
                 key={service.id}
                 href={`/browse?category=${service.categorySlug}&service=${service.id}`}
                 className={browseService?.id === service.id ? "is-active" : ""}
@@ -1003,21 +1004,19 @@ export function MarketHome({
         </nav>
         {browseCategoryOptions.length > 0 && browseDepartmentOptions.length === 0 && <section className="cm-quick-picks" aria-label="Shop categories">
           <div className="cm-section-heading"><h2>{browseService ? `${browseService.label} categories` : "Shop by category"}</h2></div>
-          <div className="cm-quick-picks-rail">
+          <div className="cm-browse-subcategory-tabs">
             {browseCategoryOptions.map((category) => <button
               key={category.slug}
               type="button"
-              className={`cm-quick-pick${activeBrowseCategory === category.slug ? " is-selected" : ""}`}
+              className={`cm-browse-subcategory-tab${activeBrowseCategory === category.slug ? " is-active" : ""}`}
               aria-pressed={activeBrowseCategory === category.slug}
               onClick={() => selectBrowseCategory(category)}
             >
-              <i aria-hidden="true"><MarketCategoryIllustration name={category.name} /></i>
               <span>{category.name}</span>
             </button>)}
           </div>
         </section>}
         {browseDepartmentOptions.length > 0 && <section className="cm-browse-hierarchy" aria-label="Shop departments">
-          <div className="cm-browse-hierarchy-heading"><h2>{activeBrowseCategory === "alcohol" ? "Liquor departments" : `${browseCategory?.name ?? browseService?.label} departments`}</h2></div>
           <div className="cm-quick-picks-rail">
             {browseDepartmentOptions.map((department) => <button
               key={department.id}
@@ -1040,12 +1039,11 @@ export function MarketHome({
             </button>)}
           </div>
           {browseSubcategoryOptions.length > 0 && <div className="cm-browse-hierarchy-level">
-            <div className="cm-browse-hierarchy-heading cm-browse-subcategories-heading"><h3>{selectedMasterDepartment?.name} categories</h3></div>
-            <div className="cm-quick-picks-rail">
+            <div className="cm-browse-subcategory-tabs">
               {browseSubcategoryOptions.map((subcategory) => <button
                 key={subcategory.id}
                 type="button"
-                className={`cm-quick-pick${activeBrowseDepartment?.id === subcategory.id ? " is-selected" : ""}`}
+                className={`cm-browse-subcategory-tab${activeBrowseDepartment?.id === subcategory.id ? " is-active" : ""}`}
                 aria-pressed={activeBrowseDepartment?.id === subcategory.id}
                 onClick={() => {
                   setActiveBrowseDepartment(activeBrowseDepartment?.id === subcategory.id ? null : subcategory);
@@ -1056,18 +1054,16 @@ export function MarketHome({
                   window.history.replaceState({}, "", `/browse?${params.toString()}`);
                 }}
               >
-                <i aria-hidden="true"><CategoryIcon name={subcategory.name} className="h-8 w-8" /></i>
                 <span>{subcategory.name}</span>
               </button>)}
             </div>
           </div>}
           {browseSpiritOptions.length > 0 && <div className="cm-browse-hierarchy-level">
-            <div className="cm-browse-hierarchy-heading cm-browse-subcategories-heading"><h3>{activeCategoryOption?.name} types</h3></div>
-            <div className="cm-quick-picks-rail">
+            <div className="cm-browse-subcategory-tabs">
               {browseSpiritOptions.map((spirit) => <button
                 key={spirit.id}
                 type="button"
-                className={`cm-quick-pick${activeBrowseDepartment?.id === spirit.id ? " is-selected" : ""}`}
+                className={`cm-browse-subcategory-tab${activeBrowseDepartment?.id === spirit.id ? " is-active" : ""}`}
                 aria-pressed={activeBrowseDepartment?.id === spirit.id}
                 onClick={() => {
                   setActiveBrowseDepartment(activeBrowseDepartment?.id === spirit.id ? null : spirit);
@@ -1078,7 +1074,6 @@ export function MarketHome({
                   window.history.replaceState({}, "", `/browse?${params.toString()}`);
                 }}
               >
-                <i aria-hidden="true"><CategoryIcon name={spirit.name} className="h-8 w-8" /></i>
                 <span>{spirit.name}</span>
               </button>)}
             </div>
@@ -1167,7 +1162,7 @@ export function MarketHome({
       </>}
 
       {catalogueMode
-        ? <ShopCataloguePage selectedCategory={catalogueCategory} searchQuery={catalogueSearchQuery} />
+        ? <ShopCataloguePage selectedCategory={catalogueCategory} searchQuery={query} />
         : <div id="market-results">
         {loading ? <Loader size={88} label="Loading local shops…" className="fm-loader--block" /> : loadError ? <section className="cm-empty-state" role="alert">
           <h2>Shops couldn’t load</h2><p>{loadError}</p><button type="button" className="cm-button cm-button--small" onClick={() => { setLoading(true); setReloadCount((count) => count + 1); }}>Try again</button>
@@ -1242,6 +1237,7 @@ export function MarketHome({
         </div>}
     </main>
     {searchSheet !== "closed" && <SearchSheet
+      catalogueMode={catalogueMode}
       categories={searchCategories}
       popularItemsAvailable={popularItemsAvailable}
       selectedCategories={selectedCategories}

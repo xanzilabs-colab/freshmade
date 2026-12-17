@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { useCart } from "./cart-store";
 import { zar } from "@/lib/money";
+import { matchesShopCatalogueCategory } from "@/lib/shop-catalogue-category";
 
 type ShopProduct = {
   id: string;
@@ -21,20 +22,6 @@ type ShopProduct = {
   vendorName: string;
   menuProductId: string;
 };
-
-function matchesCategory(product: ShopProduct, category: string) {
-  if (category === "All items") return true;
-  const department = `${product.departmentName ?? ""} ${product.categoryName ?? ""}`.toLowerCase();
-  const label = category.toLowerCase();
-  if (/food|kota|wing|dessert|frozen|chip|baked|burger|plate/.test(label)) return false;
-  if (/grocer|spaza/.test(label)) return /bakery|pantry|fresh produce|grocer|household|personal care|snack|maize|meat|dairy|frozen/.test(department);
-  if (/drink|beverage|juice|water/.test(label)) return /beverage|drink|juice|cordial|water|coffee|tea/.test(department);
-  if (/liquor|alcohol|beer|wine|spirit/.test(label)) return /liquor|beer|wine|spirits|alcohol|cider/.test(department);
-  if (/hubbly|shisha|hookah/.test(label)) return /hubbly|shisha|hookah/.test(department);
-  if (/garden|produce|plant/.test(label)) return /fresh produce|garden|plant/.test(department);
-  if (/chicken|poultry|livestock/.test(label)) return /live poultry|chicken|poultry/.test(department);
-  return department.includes(label);
-}
 
 export function ShopCataloguePage({
   selectedCategory,
@@ -69,7 +56,7 @@ export function ShopCataloguePage({
   }, []);
 
   const filtered = useMemo(() => products.filter((product) =>
-    matchesCategory(product, selectedCategory)
+    matchesShopCatalogueCategory(product, selectedCategory)
     && `${product.name} ${product.brand ?? ""} ${product.departmentName ?? ""} ${product.categoryName ?? ""}`
       .toLowerCase().includes(searchQuery.trim().toLowerCase())
     && product.combinedStock > 0,
