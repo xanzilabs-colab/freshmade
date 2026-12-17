@@ -1012,6 +1012,7 @@ export function MarketHome({
               aria-pressed={activeBrowseCategory === category.slug}
               onClick={() => selectBrowseCategory(category)}
             >
+              <MarketCategoryIllustration name={category.name} />
               <span>{category.name}</span>
             </button>)}
           </div>
@@ -1054,6 +1055,7 @@ export function MarketHome({
                   window.history.replaceState({}, "", `/browse?${params.toString()}`);
                 }}
               >
+                <MarketCategoryIllustration name={subcategory.name} />
                 <span>{subcategory.name}</span>
               </button>)}
             </div>
@@ -1074,6 +1076,7 @@ export function MarketHome({
                   window.history.replaceState({}, "", `/browse?${params.toString()}`);
                 }}
               >
+                <MarketCategoryIllustration name={spirit.name} />
                 <span>{spirit.name}</span>
               </button>)}
             </div>
