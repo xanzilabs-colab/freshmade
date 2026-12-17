@@ -6,7 +6,7 @@ export const MARKETPLACE_SERVICES = [
     detail: "Kotas, plates, burgers and braai",
     categorySlug: "food",
     image: "Kotas",
-    categorySlugs: ["kotas", "wings", "shisanyama", "plates", "burgers", "baked", "desserts", "drinks", "chips"],
+    categorySlugs: ["kotas", "wings", "shisanyama", "plates", "burgers", "baked", "desserts", "drinks", "chips", "frozen-treats"],
   },
   {
     id: "liquor",
@@ -33,7 +33,7 @@ export const MARKETPLACE_SERVICES = [
     detail: "Everyday basics from local spazas",
     categorySlug: "spaza",
     image: "Grocery",
-    categorySlugs: ["spaza", "garden", "frozen-treats"],
+    categorySlugs: ["spaza", "garden"],
   },
   {
     id: "chicks",

@@ -151,7 +151,39 @@ export function marketBrowseCategories(
           ? ["Liquor, Beer & Wine"]
           : definition.slug === "hubbly"
             ? ["Hubbly"]
-            : [];
+            : definition.slug === "livestock"
+              ? ["Live Poultry"]
+              : definition.slug === "spaza"
+                ? [
+                  "Bakery",
+                  "Beverages, Juices & Cordials",
+                  "Fresh Produce",
+                  "Meat & Seafood",
+                  "Dairy & Eggs",
+                  "Pantry & Dry Goods",
+                  "Household & Cleaning",
+                  "Personal Care",
+                  "Snacks & Sweets",
+                  "Baby",
+                  "Pets",
+                  "Coffee, Tea & Hot Drinks",
+                  "Maize",
+                  "Home & Garden",
+                  "Electronics",
+                  "Other",
+                ]
+                : definition.slug === "food"
+                  ? [
+                    "Bakery",
+                    "Beverages, Juices & Cordials",
+                    "Frozen Foods",
+                    "Snacks & Sweets",
+                    "Meat & Seafood",
+                    "Dairy & Eggs",
+                    "Coffee, Tea & Hot Drinks",
+                    "Maize",
+                  ]
+                  : [];
         const mappedCatalogueDepartments = catalogueDepartments
           .filter((department) => catalogueDepartmentNames.includes(department.name))
           .map((department) => ({

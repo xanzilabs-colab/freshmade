@@ -684,9 +684,10 @@ export function MarketHome({
       setActiveBrowseService(params.get("service") ?? undefined);
       const departmentSlug = params.get("department");
       if (departmentSlug) {
-        const options = (categories.find((category) => category.slug === params.get("category"))?.departments ?? [])
-          .flatMap((department) => department.subcategories?.length ? department.subcategories : [department]);
-        setActiveBrowseDepartment(options.find((department) => department.slug === departmentSlug) ?? null);
+        const departments = categories.find((category) => category.slug === params.get("category"))?.departments ?? [];
+        const department = departments.find((item) => item.slug === departmentSlug)
+          ?? departments.flatMap((item) => item.subcategories ?? []).find((item) => item.slug === departmentSlug);
+        setActiveBrowseDepartment(department ?? null);
       } else {
         setActiveBrowseDepartment(null);
       }
@@ -720,10 +721,15 @@ export function MarketHome({
       : categories.filter((category) => browseServiceCategorySlugs.has(category.slug)))
     : browseMode ? categories : [];
   const masterDepartments = browseCategory?.departments ?? [];
-  const browseDepartmentOptions = masterDepartments.flatMap((department) =>
-    department.subcategories?.length ? department.subcategories : [department])
+  const browseDepartmentOptions = masterDepartments
     .filter((department, index, departments) =>
       departments.findIndex((item) => item.id === department.id) === index);
+  const selectedMasterDepartment = activeBrowseDepartment
+    ? browseDepartmentOptions.find((department) =>
+      department.id === activeBrowseDepartment.id
+      || department.id === activeBrowseDepartment.parent_id)
+    : undefined;
+  const browseSubcategoryOptions = selectedMasterDepartment?.subcategories ?? [];
   const matchesSelectedCategories = useCallback((vendor: Vendor) => selectedCategories.length === 0 || selectedCategories.some((name) => {
     const selectedCategory = categories.find((item) => item.name === name);
     return vendorMatchesMarketplaceCategory(vendor, [name], selectedCategory?.categoryIds ?? []);
@@ -942,12 +948,12 @@ export function MarketHome({
             {browseDepartmentOptions.map((department) => <button
               key={department.id}
               type="button"
-              className={`cm-quick-pick${activeBrowseDepartment?.id === department.id ? " is-selected" : ""}`}
-              aria-pressed={activeBrowseDepartment?.id === department.id}
+              className={`cm-quick-pick${selectedMasterDepartment?.id === department.id ? " is-selected" : ""}`}
+              aria-pressed={selectedMasterDepartment?.id === department.id}
               onClick={() => {
-                setActiveBrowseDepartment(activeBrowseDepartment?.id === department.id ? null : department);
+                setActiveBrowseDepartment(selectedMasterDepartment?.id === department.id ? null : department);
                 const params = new URLSearchParams(window.location.search);
-                if (activeBrowseDepartment?.id === department.id) params.delete("department");
+                if (selectedMasterDepartment?.id === department.id) params.delete("department");
                 else params.set("department", department.slug);
                 window.history.replaceState({}, "", `/browse?${params.toString()}`);
                 const results = document.getElementById("market-results");
@@ -958,6 +964,27 @@ export function MarketHome({
               <span>{department.name}</span>
             </button>)}
           </div>
+          {browseSubcategoryOptions.length > 0 && <>
+            <div className="cm-section-heading cm-browse-subcategories-heading"><h2>{selectedMasterDepartment?.name} categories</h2></div>
+            <div className="cm-quick-picks-rail">
+              {browseSubcategoryOptions.map((subcategory) => <button
+                key={subcategory.id}
+                type="button"
+                className={`cm-quick-pick${activeBrowseDepartment?.id === subcategory.id ? " is-selected" : ""}`}
+                aria-pressed={activeBrowseDepartment?.id === subcategory.id}
+                onClick={() => {
+                  setActiveBrowseDepartment(activeBrowseDepartment?.id === subcategory.id ? null : subcategory);
+                  const params = new URLSearchParams(window.location.search);
+                  if (activeBrowseDepartment?.id === subcategory.id) params.delete("department");
+                  else params.set("department", subcategory.slug);
+                  window.history.replaceState({}, "", `/browse?${params.toString()}`);
+                }}
+              >
+                <i aria-hidden="true"><CategoryIcon name={subcategory.name} className="h-8 w-8" /></i>
+                <span>{subcategory.name}</span>
+              </button>)}
+            </div>
+          </>}
         </section>}
         <section className="cm-shoplist-cards" aria-label="Shop Lists">
           <Link href="/shop-lists/new?kind=shopping" className="cm-shoplist-card">

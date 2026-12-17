@@ -125,7 +125,7 @@ describe("marketplace browse scopes", () => {
 
     expect(ids).toContain("spaza");
     expect(ids).toContain("garden");
-    expect(ids).toContain("frozen");
+    expect(ids).not.toContain("frozen");
     expect(ids).not.toContain("beer");
     expect(ids).not.toContain("food-parent");
     expect(ids).not.toContain("kotas");
