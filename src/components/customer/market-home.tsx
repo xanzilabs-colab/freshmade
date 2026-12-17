@@ -939,7 +939,7 @@ export function MarketHome({
               <MarketCategoryIllustration name={service.image} /><span>{service.label}</span>
             </Link>)}
         </nav>
-        {browseCategoryOptions.length > 0 && <section className="cm-quick-picks" aria-label="Shop categories">
+        {browseCategoryOptions.length > 0 && browseDepartmentOptions.length === 0 && <section className="cm-quick-picks" aria-label="Shop categories">
           <div className="cm-section-heading"><h2>{browseService ? `${browseService.label} categories` : "Shop by category"}</h2></div>
           <div className="cm-quick-picks-rail">
             {browseCategoryOptions.map((category) => <button
@@ -954,8 +954,8 @@ export function MarketHome({
             </button>)}
           </div>
         </section>}
-        {browseDepartmentOptions.length > 0 && <section className="cm-quick-picks cm-browse-departments" aria-label="Shop departments">
-          <div className="cm-section-heading"><h2>{activeBrowseCategory === "alcohol" ? "Liquor departments" : `${browseCategory?.name ?? browseService?.label} departments`}</h2></div>
+        {browseDepartmentOptions.length > 0 && <section className="cm-browse-hierarchy" aria-label="Shop departments">
+          <div className="cm-browse-hierarchy-heading"><h2>{activeBrowseCategory === "alcohol" ? "Liquor departments" : `${browseCategory?.name ?? browseService?.label} departments`}</h2></div>
           <div className="cm-quick-picks-rail">
             {browseDepartmentOptions.map((department) => <button
               key={department.id}
@@ -976,8 +976,8 @@ export function MarketHome({
               <span>{department.name}</span>
             </button>)}
           </div>
-          {browseSubcategoryOptions.length > 0 && <>
-            <div className="cm-section-heading cm-browse-subcategories-heading"><h2>{selectedMasterDepartment?.name} categories</h2></div>
+          {browseSubcategoryOptions.length > 0 && <div className="cm-browse-hierarchy-level">
+            <div className="cm-browse-hierarchy-heading cm-browse-subcategories-heading"><h3>{selectedMasterDepartment?.name} categories</h3></div>
             <div className="cm-quick-picks-rail">
               {browseSubcategoryOptions.map((subcategory) => <button
                 key={subcategory.id}
@@ -996,9 +996,9 @@ export function MarketHome({
                 <span>{subcategory.name}</span>
               </button>)}
             </div>
-          </>}
-          {browseSpiritOptions.length > 0 && <>
-            <div className="cm-section-heading cm-browse-subcategories-heading"><h2>{activeCategoryOption?.name} types</h2></div>
+          </div>}
+          {browseSpiritOptions.length > 0 && <div className="cm-browse-hierarchy-level">
+            <div className="cm-browse-hierarchy-heading cm-browse-subcategories-heading"><h3>{activeCategoryOption?.name} types</h3></div>
             <div className="cm-quick-picks-rail">
               {browseSpiritOptions.map((spirit) => <button
                 key={spirit.id}
@@ -1017,7 +1017,7 @@ export function MarketHome({
                 <span>{spirit.name}</span>
               </button>)}
             </div>
-          </>}
+          </div>}
         </section>}
         <section className="cm-shoplist-cards" aria-label="Shop Lists">
           <Link href="/shop-lists/new?kind=shopping" className="cm-shoplist-card">
