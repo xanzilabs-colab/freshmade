@@ -18,6 +18,12 @@ export type ShopQueueOrder = {
   scheduled_release_at: string | null;
 };
 
+export function isMissingScheduledShopSchema(error: { code?: string; message?: string }) {
+  return (error.code === "42703"
+    && (error.message.includes("orders.scheduled_release_at") || error.message.includes("orders.scheduled_delivery_at")))
+    || (error.code === "22P02" && error.message.includes("order_status: scheduled"));
+}
+
 function localDateKey(date: Date) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: SOUTH_AFRICA_TIME_ZONE,

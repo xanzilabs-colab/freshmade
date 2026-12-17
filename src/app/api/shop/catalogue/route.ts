@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { aggregateShopCatalogueStock, type ShopCatalogueStockEntry } from "@/lib/shop-catalogue-stock";
-import { estimateShopSchedule, type ShopQueueOrder, type ShopVendorHours } from "@/lib/shop-scheduling";
+import { estimateShopSchedule, isMissingScheduledShopSchema, type ShopQueueOrder, type ShopVendorHours } from "@/lib/shop-scheduling";
 
 export const dynamic = "force-dynamic";
 
@@ -141,14 +141,42 @@ export async function GET() {
   if (!eligibleVendorIds.length) {
     return NextResponse.json({ products: [], departments: departments ?? [], categories: categories ?? [] });
   }
-  const [{ data: vendorHours, error: hoursError }, { data: queueOrders, error: queueError }] = await Promise.all([
+  const [{ data: vendorHours, error: hoursError }, queueResult] = await Promise.all([
     admin.from("vendor_hours").select("vendor_id,dow,open_time,close_time").in("vendor_id", eligibleVendorIds),
     admin.from("orders").select("vendor_id,status,prep_minutes,ready_eta,awaiting_since,created_at,scheduled_release_at")
       .in("vendor_id", eligibleVendorIds).in("status", ["awaiting_vendor", "preparing", "scheduled"]),
   ]);
-  if (hoursError || queueError) {
-    console.error("Could not load Shop opening hours or scheduled orders.", { hoursError, queueError });
+  if (hoursError) {
+    console.error("Could not load Shop opening hours.", hoursError);
     return NextResponse.json({ error: "Could not load shop availability." }, { status: 500 });
+  }
+  type ShopQueueRow = ShopQueueOrder & { vendor_id: string };
+  let queueRows: ShopQueueRow[] = (queueResult.data ?? []).map((row) => ({
+    vendor_id: row.vendor_id,
+    status: row.status,
+    prep_minutes: row.prep_minutes,
+    ready_eta: row.ready_eta,
+    awaiting_since: row.awaiting_since,
+    created_at: row.created_at,
+    scheduled_release_at: row.scheduled_release_at,
+  }));
+  let schedulingSupported = true;
+  if (queueResult.error) {
+    if (!isMissingScheduledShopSchema(queueResult.error)) {
+      console.error("Could not load scheduled Shop orders.", queueResult.error);
+      return NextResponse.json({ error: "Could not load shop availability." }, { status: 500 });
+    }
+
+    console.warn("Scheduled Shop migration is not applied; showing products without schedule estimates.");
+    const { data: legacyQueue, error: legacyQueueError } = await admin.from("orders")
+      .select("vendor_id,status,prep_minutes,ready_eta,awaiting_since,created_at")
+      .in("vendor_id", eligibleVendorIds).in("status", ["awaiting_vendor", "preparing"]);
+    if (legacyQueueError) {
+      console.error("Could not load Shop order queue.", legacyQueueError);
+      return NextResponse.json({ error: "Could not load shop availability." }, { status: 500 });
+    }
+    queueRows = (legacyQueue ?? []).map((row) => ({ ...row, scheduled_release_at: null }));
+    schedulingSupported = false;
   }
   const hoursByVendor = new Map<string, ShopVendorHours[]>();
   for (const row of vendorHours ?? []) {
@@ -157,7 +185,7 @@ export async function GET() {
     hoursByVendor.set(row.vendor_id, hours);
   }
   const queueByVendor = new Map<string, ShopQueueOrder[]>();
-  for (const row of queueOrders ?? []) {
+  for (const row of queueRows) {
     const queue = queueByVendor.get(row.vendor_id) ?? [];
     queue.push({
       status: row.status,
@@ -170,7 +198,7 @@ export async function GET() {
     queueByVendor.set(row.vendor_id, queue);
   }
   const availabilityByVendor = new Map(vendorRows.map((vendor, index) => {
-    const schedule = vendorsById.has(vendor.id)
+    const schedule = schedulingSupported && vendorsById.has(vendor.id)
       ? estimateShopSchedule(new Date(), hoursByVendor.get(vendor.id) ?? [], queueByVendor.get(vendor.id) ?? [], vendor.default_prep_minutes ?? 20)
       : null;
     return [vendor.id, {

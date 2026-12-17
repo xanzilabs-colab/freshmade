@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateShopSchedule, type ShopQueueOrder, type ShopVendorHours } from "@/lib/shop-scheduling";
+import { estimateShopSchedule, isMissingScheduledShopSchema, type ShopQueueOrder, type ShopVendorHours } from "@/lib/shop-scheduling";
 
 const hours: ShopVendorHours[] = [
   { dow: 4, open_time: "09:00:00", close_time: "17:00:00" },
@@ -17,6 +17,25 @@ const order = (overrides: Partial<ShopQueueOrder>): ShopQueueOrder => ({
 });
 
 describe("Shop scheduled delivery estimates", () => {
+  it("recognizes only missing scheduled-order columns for migration fallback", () => {
+    expect(isMissingScheduledShopSchema({
+      code: "42703",
+      message: "column orders.scheduled_release_at does not exist",
+    })).toBe(true);
+    expect(isMissingScheduledShopSchema({
+      code: "42703",
+      message: "column orders.scheduled_delivery_at does not exist",
+    })).toBe(true);
+    expect(isMissingScheduledShopSchema({
+      code: "42703",
+      message: "column orders.ready_eta does not exist",
+    })).toBe(false);
+    expect(isMissingScheduledShopSchema({
+      code: "22P02",
+      message: "invalid input value for enum order_status: scheduled",
+    })).toBe(false);
+  });
+
   it("uses the next Johannesburg opening and adds the 90-minute buffer", () => {
     const estimate = estimateShopSchedule(
       new Date("2026-12-17T15:06:00.000Z"),

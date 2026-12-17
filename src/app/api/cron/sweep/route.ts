@@ -2,6 +2,7 @@ import { getSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { dispatchOutbox, notifyOrderEvent, processNewVendorOrder, recoverVendorOrderNotifications } from "@/lib/notify";
 import { transitionOrder } from "@/lib/orders";
+import { isMissingScheduledShopSchema } from "@/lib/shop-scheduling";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -59,16 +60,21 @@ export async function POST(request: Request) {
   summary.vendorExpired = vendorExpired;
   summary.vendorNoticesRecovered = await recoverVendorOrderNotifications();
 
-  const { data: dueShopOrders, error: scheduledShopOrdersError } = await admin.from("orders")
+  const scheduledShopOrdersQuery = await admin.from("orders")
     .select("id,vendor_id,status,scheduled_release_at,scheduled_released_at")
     .in("status", ["scheduled", "awaiting_vendor"])
     .lte("scheduled_release_at", new Date().toISOString())
     .is("scheduled_released_at", null)
     .order("scheduled_release_at", { ascending: true })
     .limit(100);
-  if (scheduledShopOrdersError) throw scheduledShopOrdersError;
+  if (scheduledShopOrdersQuery.error && !isMissingScheduledShopSchema(scheduledShopOrdersQuery.error)) {
+    throw scheduledShopOrdersQuery.error;
+  }
+  if (scheduledShopOrdersQuery.error) {
+    console.warn("Scheduled Shop migration is not applied; skipping scheduled-order releases.");
+  }
   let scheduledShopOrdersReleased = 0;
-  for (const order of dueShopOrders ?? []) {
+  for (const order of scheduledShopOrdersQuery.data ?? []) {
     if (order.status === "scheduled") {
       const { data: open, error: openError } = await admin.rpc("vendor_is_open_now", { p_vendor: order.vendor_id });
       if (openError) throw openError;
