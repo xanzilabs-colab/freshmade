@@ -2961,11 +2961,11 @@ body:has(.cm-checkout-app){background:#fff}
 .cm-service-copy small{display:-webkit-box;overflow:hidden;margin-top:3px;font-size:11px;line-height:1.25;opacity:.88;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .cm-service-art{position:absolute;right:0;bottom:0;z-index:1;width:auto;height:88%;max-width:58%;object-fit:contain;object-position:right bottom;filter:drop-shadow(-4px 6px 8px rgba(0,0,0,.38));pointer-events:none}
 .cm-service-art--food{right:-6px;bottom:4px;max-width:62%}
-.cm-service-art--liquor{right:12px;height:92%}
-.cm-service-art--hubbly{right:2px;bottom:2px;height:94%}
-.cm-service-art--spaza{max-width:60%;height:86%}
+.cm-service-art--liquor{right:12px;height:96%}
+.cm-service-art--hubbly{right:2px;bottom:2px;height:98%}
+.cm-service-art--spaza{max-width:60%;height:90%}
 .cm-service-art--chicks{right:4px;height:94%}
-.cm-service-art--parcel{right:-8px;bottom:6px;height:70%}
+.cm-service-art--parcel{right:-8px;bottom:6px;height:76%}
 .cm-quick-picks{margin-top:26px}
 .cm-quick-picks .cm-section-heading{margin-bottom:12px}
 .cm-quick-picks .cm-section-heading h2{margin:0;font:800 20px/1.15 var(--fm-head)}
