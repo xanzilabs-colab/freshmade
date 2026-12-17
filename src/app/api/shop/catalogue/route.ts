@@ -27,6 +27,13 @@ type ShopVendorRow = {
   department?: string | null;
 };
 
+type VendorCatalogueProduct = {
+  id: string;
+  vendor_id: string;
+  catalogue_product_id: string;
+  stock_count: number;
+};
+
 async function fetchAllCatalogueProducts(admin: ReturnType<typeof supabaseAdmin>): Promise<CatalogueProduct[]> {
   const pageSize = 1000;
   const rows: CatalogueProduct[] = [];
@@ -38,6 +45,28 @@ async function fetchAllCatalogueProducts(admin: ReturnType<typeof supabaseAdmin>
       .range(page * pageSize, page * pageSize + pageSize - 1);
     if (error) throw error;
     rows.push(...((data ?? []) as CatalogueProduct[]));
+    if (!data || data.length < pageSize) break;
+  }
+  return rows;
+}
+
+async function fetchAvailableVendorCatalogueProducts(
+  admin: ReturnType<typeof supabaseAdmin>,
+): Promise<VendorCatalogueProduct[]> {
+  const pageSize = 1000;
+  const rows: VendorCatalogueProduct[] = [];
+  for (let page = 0; page < 50; page++) {
+    const { data, error } = await admin.from("products")
+      .select("id,vendor_id,catalogue_product_id,stock_count")
+      .not("catalogue_product_id", "is", null)
+      .eq("is_available", true)
+      .eq("track_stock", true)
+      .gt("stock_count", 2)
+      .is("deleted_at", null)
+      .order("id")
+      .range(page * pageSize, page * pageSize + pageSize - 1);
+    if (error) throw error;
+    rows.push(...((data ?? []) as VendorCatalogueProduct[]));
     if (!data || data.length < pageSize) break;
   }
   return rows;
@@ -57,21 +86,15 @@ export async function GET() {
     return NextResponse.json({ error: "Could not load shop catalogue." }, { status: 500 });
   }
 
-  const catalogueIds = (catalogue ?? []).map((product) => product.id);
-  const menuResult = catalogueIds.length
-    ? await admin.from("products")
-      .select("id,vendor_id,catalogue_product_id,is_available,track_stock,stock_count,deleted_at")
-      .in("catalogue_product_id", catalogueIds)
-      .eq("is_available", true)
-      .eq("track_stock", true)
-      .gt("stock_count", 2)
-      .is("deleted_at", null)
-    : { data: [], error: null };
-  if (menuResult.error) {
-    console.error("Could not load Shop vendor catalogue stock.", menuResult.error);
+  let menuProducts: VendorCatalogueProduct[];
+  try {
+    menuProducts = await fetchAvailableVendorCatalogueProducts(admin);
+  } catch (error) {
+    console.error("Could not load Shop vendor catalogue stock.", error);
     return NextResponse.json({ error: "Could not load shop products." }, { status: 500 });
   }
-  const vendorIds = [...new Set((menuResult.data ?? []).map((product) => product.vendor_id as string))];
+  const catalogueById = new Map((catalogue ?? []).map((product) => [product.id, product]));
+  const vendorIds = [...new Set(menuProducts.map((product) => product.vendor_id))];
   if (!vendorIds.length) {
     return NextResponse.json({ products: [], departments: departments ?? [], categories: categories ?? [] });
   }
@@ -115,13 +138,12 @@ export async function GET() {
       && vendor.department !== "food"
     ))
     .map((vendor) => [vendor.id, vendor]));
-  const catalogueById = new Map((catalogue ?? []).map((product) => [product.id, product]));
   const departmentsById = new Map((departments ?? []).map((department) => [department.id, department]));
   const categoriesById = new Map((categories ?? []).map((category) => [category.id, category]));
-  const stockEntries: ShopCatalogueStockEntry[] = (menuResult.data ?? []).flatMap((menuProduct) => {
-    const catalogueProduct = catalogueById.get(menuProduct.catalogue_product_id as string) as CatalogueProduct | undefined;
-    const vendor = vendorsById.get(menuProduct.vendor_id as string);
-    if (!catalogueProduct || !vendor || !menuProduct.stock_count) return [];
+  const stockEntries: ShopCatalogueStockEntry[] = menuProducts.flatMap((menuProduct) => {
+    const catalogueProduct = catalogueById.get(menuProduct.catalogue_product_id);
+    const vendor = vendorsById.get(menuProduct.vendor_id);
+    if (!catalogueProduct || !vendor) return [];
     return [{
       product: catalogueProduct,
       vendorId: vendor.id,
