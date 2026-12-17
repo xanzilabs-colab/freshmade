@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { MarketBrowse } from "@/components/customer/market-browse";
-import { ShopCataloguePage } from "@/components/customer/shop-catalogue-page";
 
 export const metadata: Metadata = {
-  title: "Shop | Fetcha",
-  description: "Browse groceries, drinks, and everyday essentials from local shops.",
+  title: "Shop local | Fetcha",
+  description: "Shop local food, groceries, drinks and more around Lebowakgomo.",
 };
 
 export default async function BrowsePage({
@@ -13,6 +12,5 @@ export default async function BrowsePage({
   searchParams: Promise<{ category?: string; service?: string }>;
 }) {
   const { category, service } = await searchParams;
-  if (category || service) return <MarketBrowse initialCategory={category} initialService={service} />;
-  return <ShopCataloguePage />;
+  return <MarketBrowse initialCategory={category} initialService={service} catalogueMode={!category && !service} />;
 }

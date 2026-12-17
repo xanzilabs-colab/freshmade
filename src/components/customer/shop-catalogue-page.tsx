@@ -1,10 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { CustomerHeader } from "./customer-header";
-import { CustomerFooter } from "./customer-footer";
 import { useCart } from "./cart-store";
 import { zar } from "@/lib/money";
 
@@ -25,26 +22,29 @@ type ShopProduct = {
   menuProductId: string;
 };
 
-const CATEGORY_TABS = ["All items", "Groceries", "Drinks", "Liquor (18+)", "Hubbly", "Gardens and local market", "Live chickens"];
-
 function matchesCategory(product: ShopProduct, category: string) {
   if (category === "All items") return true;
   const department = `${product.departmentName ?? ""} ${product.categoryName ?? ""}`.toLowerCase();
-  if (category === "Groceries") return /bakery|pantry|fresh produce|grocer|household|personal care|snack|maize|meat|dairy|frozen/.test(department);
-  if (category === "Drinks") return /beverage|drink|juice|cordial|water|coffee|tea/.test(department);
-  if (category === "Liquor (18+)") return /liquor|beer|wine|spirits|alcohol|cider/.test(department);
-  if (category === "Hubbly") return /hubbly|shisha|hookah/.test(department);
-  if (category === "Gardens and local market") return /fresh produce|garden|plant/.test(department);
-  if (category === "Live chickens") return /live poultry|chicken|poultry/.test(department);
-  return false;
+  const label = category.toLowerCase();
+  if (/food|kota|wing|dessert|frozen|chip|baked|burger|plate/.test(label)) return false;
+  if (/grocer|spaza/.test(label)) return /bakery|pantry|fresh produce|grocer|household|personal care|snack|maize|meat|dairy|frozen/.test(department);
+  if (/drink|beverage|juice|water/.test(label)) return /beverage|drink|juice|cordial|water|coffee|tea/.test(department);
+  if (/liquor|alcohol|beer|wine|spirit/.test(label)) return /liquor|beer|wine|spirits|alcohol|cider/.test(department);
+  if (/hubbly|shisha|hookah/.test(label)) return /hubbly|shisha|hookah/.test(department);
+  if (/garden|produce|plant/.test(label)) return /fresh produce|garden|plant/.test(department);
+  if (/chicken|poultry|livestock/.test(label)) return /live poultry|chicken|poultry/.test(department);
+  return department.includes(label);
 }
 
-export function ShopCataloguePage() {
+export function ShopCataloguePage({
+  selectedCategory,
+  searchQuery,
+}: {
+  selectedCategory: string;
+  searchQuery: string;
+}) {
   const cart = useCart();
   const [products, setProducts] = useState<ShopProduct[]>([]);
-  const [category, setCategory] = useState("All items");
-  const [query, setQuery] = useState("");
-  const [submittedQuery, setSubmittedQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -69,11 +69,11 @@ export function ShopCataloguePage() {
   }, []);
 
   const filtered = useMemo(() => products.filter((product) =>
-    matchesCategory(product, category)
+    matchesCategory(product, selectedCategory)
     && `${product.name} ${product.brand ?? ""} ${product.departmentName ?? ""} ${product.categoryName ?? ""}`
-      .toLowerCase().includes(submittedQuery.trim().toLowerCase())
+      .toLowerCase().includes(searchQuery.trim().toLowerCase())
     && product.combinedStock > 0,
-  ), [category, products, submittedQuery]);
+  ), [products, searchQuery, selectedCategory]);
 
   const addProduct = (product: ShopProduct) => {
     cart.add({
@@ -103,29 +103,13 @@ export function ShopCataloguePage() {
     cart.setQty(line.lineKey, quantity);
   };
 
-  return <div className="customer-app cm-shop-catalogue">
-    <CustomerHeader locationLabel="Set your location" />
-    <main className="cm-page cm-shop-catalogue-page">
-      <h1>Shop</h1>
-      <p className="cm-shop-catalogue-lede">Everyday groceries and drinks, delivered.</p>
-      <form className="cm-shop-catalogue-search" onSubmit={(event) => { event.preventDefault(); setSubmittedQuery(query); }}>
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search shop products" aria-label="Search shop products" />
-        <button type="submit" aria-label="Search shop products">Search</button>
-      </form>
-      <nav className="cm-shop-catalogue-categories" aria-label="Shop categories">
-        {CATEGORY_TABS.map((tab) => <button key={tab} type="button" className={category === tab ? "is-active" : ""} aria-pressed={category === tab} onClick={() => setCategory(tab)}>{tab}</button>)}
-      </nav>
-      <section className="cm-shop-entry-cards" aria-label="Shopping tools">
-        <Link href="/shop-lists/new?kind=shopping"><strong>Shopping list</strong><small>Build a list and shop it</small></Link>
-        <Link href="/shop-lists/new?kind=stokvel"><strong>Stokvel</strong><small>Shop together</small></Link>
-        <Link href="/shop-lists/new?kind=errands"><strong>Errands</strong><small>Items outside the catalogue</small></Link>
-      </section>
+  return <div className="cm-shop-catalogue-content">
       {loading ? <p className="cm-shop-catalogue-status">Loading shop products…</p> : loadError ? <p className="cm-shop-catalogue-status" role="alert">{loadError}</p> : filtered.length === 0 ? <section className="cm-section cm-shop-items-section">
-        <div className="cm-section-heading"><h2>{category}</h2></div>
+        <div className="cm-section-heading"><h2>All items</h2></div>
         <p className="cm-shop-catalogue-status">No shop products available for this category yet.</p>
       </section> : <section className="cm-section cm-shop-items-section">
         <div className="cm-section-heading">
-          <h2>{category === "All items" ? "All items" : category}</h2>
+          <h2>All items</h2>
           <span>{filtered.length} {filtered.length === 1 ? "item" : "items"}</span>
         </div>
         <div className="cm-shop-catalogue-grid">
@@ -154,7 +138,5 @@ export function ShopCataloguePage() {
         })}
         </div>
       </section>}
-    </main>
-    <CustomerFooter />
   </div>;
 }

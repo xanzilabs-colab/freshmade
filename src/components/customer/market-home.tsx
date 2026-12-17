@@ -16,6 +16,7 @@ import { HighVolumeNotice } from "./high-volume-notice";
 import { StockCount } from "./stock-count";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { ShopCataloguePage } from "./shop-catalogue-page";
 import {
   MARKETPLACE_SERVICES,
   type MarketplaceService,
@@ -484,10 +485,12 @@ function productMatchesBrowseLabels(product: Product, labels: string[], wantsLiq
 
 export function MarketHome({
   browseMode = false,
+  catalogueMode = false,
   initialCategory,
   initialService,
 }: {
   browseMode?: boolean;
+  catalogueMode?: boolean;
   initialCategory?: string;
   initialService?: string;
 } = {}) {
@@ -508,6 +511,8 @@ export function MarketHome({
   const [activeBrowseCategory, setActiveBrowseCategory] = useState(initialCategory);
   const [activeBrowseService, setActiveBrowseService] = useState(initialService);
   const [activeBrowseDepartment, setActiveBrowseDepartment] = useState<{ id: string; slug: string; name: string; parent_id: string | null } | null>(null);
+  const [catalogueCategory, setCatalogueCategory] = useState("All items");
+  const [catalogueSearchQuery, setCatalogueSearchQuery] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
   const [headerScrolled, setHeaderScrolled] = useState(false);
   const [homeStickyVisible, setHomeStickyVisible] = useState(false);
@@ -911,6 +916,13 @@ export function MarketHome({
 
   const selectBrowseCategory = (category: Category) => {
     const service = browseService ?? marketplaceServiceForCategory(category.slug);
+    if (catalogueMode) {
+      setCatalogueCategory(category.name);
+      setActiveBrowseDepartment(null);
+      setActiveBrowseCategory(category.slug);
+      if (service) setActiveBrowseService(service.id);
+      return;
+    }
     const params = new URLSearchParams({ category: category.slug });
     if (service) params.set("service", service.id);
     setActiveBrowseDepartment(null);
@@ -919,18 +931,23 @@ export function MarketHome({
     window.history.pushState({}, "", `/browse?${params.toString()}`);
   };
 
-  return <div className={`customer-app cm-home${browseMode ? " cm-browse-page" : ""}${headerScrolled ? " is-header-hidden" : ""}`}>
+  return <div className={`customer-app cm-home${browseMode ? " cm-browse-page" : ""}${catalogueMode ? " cm-shop-catalogue" : ""}${headerScrolled ? " is-header-hidden" : ""}`}>
     <CustomerHeader locationLabel={area} onOpenSearch={openSearch} scrolled={headerScrolled} />
-    <main className={`cm-page ${browseMode ? "cm-browse-content" : "cm-home-page"}`}>
+    <main className={`cm-page ${browseMode ? "cm-browse-content" : "cm-home-page"}${catalogueMode ? " cm-shop-catalogue-page" : ""}`}>
       {browseMode ? <>
         <div className="cm-browse-heading">
-          <h1>{isBrowseScoped ? browseTitle : "Shop local stores"}</h1>
-          <p>{isBrowseScoped ? `${browseTitle} shops and menus near ${area}` : "Explore shops and menus from every local group."}</p>
+          <h1>{catalogueMode ? "Shop local stores" : isBrowseScoped ? browseTitle : "Shop local stores"}</h1>
+          <p>{catalogueMode ? "Explore shops and menus from every local group." : isBrowseScoped ? `${browseTitle} shops and menus near ${area}` : "Explore shops and menus from every local group."}</p>
           <div className="cm-shoplist-search-row">
-            <button className="cm-multi-search" type="button" onClick={openSearch}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
-              <span>Search {browseService?.label ?? "everything"}…</span>
-            </button>
+            {catalogueMode
+              ? <label className="cm-shop-catalogue-search-field">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
+                <input value={catalogueSearchQuery} onChange={(event) => setCatalogueSearchQuery(event.target.value)} placeholder="Search everything…" aria-label="Search shop products" />
+              </label>
+              : <button className="cm-multi-search" type="button" onClick={openSearch}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
+                <span>Search {browseService?.label ?? "everything"}…</span>
+              </button>}
             <Link className="cm-shoplist-search-button" href="/shop-lists" aria-label={shopListCount && shopListCount > 0 ? `Shop Lists, ${shopListCount} active` : "Shop Lists"}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" /><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17" /></svg>
               {shopListCount !== null && shopListCount > 0 && <span className="cm-shoplist-badge">{shopListCount > 99 ? "99+" : shopListCount}</span>}
@@ -939,20 +956,50 @@ export function MarketHome({
           {shopListSummaryError && <p className="cm-shoplist-summary-error" role="status">{shopListSummaryError}</p>}
         </div>
         <nav className="cm-browse-service-nav" aria-label="Shop services">
-          <Link href="/browse" className={!isBrowseScoped ? "is-active" : ""}>
-            <MarketCategoryIllustration name="All" /><span>All</span>
-          </Link>
+          {catalogueMode
+            ? <button type="button" className={catalogueCategory === "All items" ? "is-active" : ""} onClick={() => {
+              setCatalogueCategory("All items");
+              setActiveBrowseCategory(undefined);
+              setActiveBrowseService(undefined);
+              setActiveBrowseDepartment(null);
+            }}>
+              <MarketCategoryIllustration name="All" /><span>All</span>
+            </button>
+            : <Link href="/browse" className={!isBrowseScoped ? "is-active" : ""}>
+              <MarketCategoryIllustration name="All" /><span>All</span>
+            </Link>}
           {MARKETPLACE_SERVICES.map((service) => service.id === "parcel"
             ? <Link key={service.id} href="/parcels" className={browseService?.id === service.id ? "is-active" : ""}>
               <MarketCategoryIllustration name={service.image} /><span>{service.label}</span>
             </Link>
-            : <Link
-              key={service.id}
-              href={`/browse?category=${service.categorySlug}&service=${service.id}`}
-              className={browseService?.id === service.id ? "is-active" : ""}
-            >
-              <MarketCategoryIllustration name={service.image} /><span>{service.label}</span>
-            </Link>)}
+            : catalogueMode
+              ? <button
+                key={service.id}
+                type="button"
+                className={browseService?.id === service.id ? "is-active" : ""}
+                onClick={() => {
+                  const shopCategory: Record<string, string> = {
+                    food: "Food",
+                    liquor: "Liquor (18+)",
+                    hubbly: "Hubbly",
+                    spaza: "Groceries",
+                    chicks: "Live chickens",
+                  };
+                  setCatalogueCategory(shopCategory[service.id] ?? "All items");
+                  setActiveBrowseCategory(service.categorySlug);
+                  setActiveBrowseService(service.id);
+                  setActiveBrowseDepartment(null);
+                }}
+              >
+                <MarketCategoryIllustration name={service.image} /><span>{service.label}</span>
+              </button>
+              : <Link
+                key={service.id}
+                href={`/browse?category=${service.categorySlug}&service=${service.id}`}
+                className={browseService?.id === service.id ? "is-active" : ""}
+              >
+                <MarketCategoryIllustration name={service.image} /><span>{service.label}</span>
+              </Link>)}
         </nav>
         {browseCategoryOptions.length > 0 && browseDepartmentOptions.length === 0 && <section className="cm-quick-picks" aria-label="Shop categories">
           <div className="cm-section-heading"><h2>{browseService ? `${browseService.label} categories` : "Shop by category"}</h2></div>
@@ -979,6 +1026,7 @@ export function MarketHome({
               aria-pressed={selectedMasterDepartment?.id === department.id}
               onClick={() => {
                 setActiveBrowseDepartment(selectedMasterDepartment?.id === department.id ? null : department);
+                if (catalogueMode) setCatalogueCategory(selectedMasterDepartment?.id === department.id ? "All items" : department.name);
                 const params = new URLSearchParams(window.location.search);
                 if (selectedMasterDepartment?.id === department.id) params.delete("department");
                 else params.set("department", department.slug);
@@ -1001,6 +1049,7 @@ export function MarketHome({
                 aria-pressed={activeBrowseDepartment?.id === subcategory.id}
                 onClick={() => {
                   setActiveBrowseDepartment(activeBrowseDepartment?.id === subcategory.id ? null : subcategory);
+                  if (catalogueMode) setCatalogueCategory(activeBrowseDepartment?.id === subcategory.id ? "All items" : subcategory.name);
                   const params = new URLSearchParams(window.location.search);
                   if (activeBrowseDepartment?.id === subcategory.id) params.delete("department");
                   else params.set("department", subcategory.slug);
@@ -1022,6 +1071,7 @@ export function MarketHome({
                 aria-pressed={activeBrowseDepartment?.id === spirit.id}
                 onClick={() => {
                   setActiveBrowseDepartment(activeBrowseDepartment?.id === spirit.id ? null : spirit);
+                  if (catalogueMode) setCatalogueCategory(activeBrowseDepartment?.id === spirit.id ? "All items" : spirit.name);
                   const params = new URLSearchParams(window.location.search);
                   if (activeBrowseDepartment?.id === spirit.id) params.delete("department");
                   else params.set("department", spirit.slug);
@@ -1098,16 +1148,27 @@ export function MarketHome({
         <PromotionBanners />
       </>}
 
-      <div className="cm-filter-rail" role="group" aria-label="Filter shops">
-        <button type="button" className={filter === "all" ? "is-active" : ""} aria-pressed={filter === "all"} onClick={() => { setFilter("all"); setSelectedCategories([]); }}>All local shops</button>
-        <button type="button" className={filter === "offers" ? "is-active" : ""} aria-pressed={filter === "offers"} onClick={() => setFilter("offers")}>Current offers</button>
+      <div className="cm-filter-rail" role="group" aria-label={catalogueMode ? "Shop products" : "Filter shops"}>
+        {catalogueMode
+          ? <button type="button" className="is-active" aria-pressed="true" onClick={() => {
+            setCatalogueCategory("All items");
+            setActiveBrowseCategory(undefined);
+            setActiveBrowseService(undefined);
+            setActiveBrowseDepartment(null);
+          }}>All items</button>
+          : <>
+            <button type="button" className={filter === "all" ? "is-active" : ""} aria-pressed={filter === "all"} onClick={() => { setFilter("all"); setSelectedCategories([]); }}>All local shops</button>
+            <button type="button" className={filter === "offers" ? "is-active" : ""} aria-pressed={filter === "offers"} onClick={() => setFilter("offers")}>Current offers</button>
+          </>}
       </div>
       {!browseMode && <>
         <AdCampaignSlots placement="mid_banner" />
         <AdCampaignSlots placement="sponsored_listing" />
       </>}
 
-      <div id="market-results">
+      {catalogueMode
+        ? <ShopCataloguePage selectedCategory={catalogueCategory} searchQuery={catalogueSearchQuery} />
+        : <div id="market-results">
         {loading ? <Loader size={88} label="Loading local shops…" className="fm-loader--block" /> : loadError ? <section className="cm-empty-state" role="alert">
           <h2>Shops couldn’t load</h2><p>{loadError}</p><button type="button" className="cm-button cm-button--small" onClick={() => { setLoading(true); setReloadCount((count) => count + 1); }}>Try again</button>
         </section> : visible.length ? <>
@@ -1178,7 +1239,7 @@ export function MarketHome({
             ? <Link className="cm-button cm-button--small" href="/browse">Shop all groups</Link>
             : (query || filter === "offers") && <button type="button" className="cm-button cm-button--small" onClick={() => { setQuery(""); setFilter("all"); setSelectedCategories([]); }}>Show all shops</button>}
         </section>}
-      </div>
+        </div>}
     </main>
     {searchSheet !== "closed" && <SearchSheet
       categories={searchCategories}
