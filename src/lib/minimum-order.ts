@@ -16,11 +16,12 @@ const FOOD_CATEGORY_SLUGS = new Set(["food", ...MANUAL_MENU_CATEGORY_SLUGS]);
 const LIQUOR_CATEGORY_SLUGS = new Set(["alcohol", "liquor-stores", "beer-ciders", "wine-spirits"]);
 export const SHOP_MINIMUM_ORDER_CENTS = 10_000;
 export const LIQUOR_MINIMUM_ORDER_CENTS = 15_000;
+export const FOOD_MINIMUM_ORDER_CENTS = 10_000;
 
 export function minimumOrderFloorForCategorySlugs(categorySlugs: Iterable<string>): number {
   const slugs = new Set(categorySlugs);
   if ([...slugs].some((slug) => LIQUOR_CATEGORY_SLUGS.has(slug))) return LIQUOR_MINIMUM_ORDER_CENTS;
-  if ([...slugs].some((slug) => FOOD_CATEGORY_SLUGS.has(slug))) return 0;
+  if ([...slugs].some((slug) => FOOD_CATEGORY_SLUGS.has(slug))) return FOOD_MINIMUM_ORDER_CENTS;
   return SHOP_MINIMUM_ORDER_CENTS;
 }
 
@@ -52,7 +53,13 @@ export function effectiveMinimumOrderCents(
   categoryId: string | null,
   categories: MinimumOrderCategory[],
 ): number {
-  return Math.max(configuredMinimumCents, minimumOrderFloorForCategoryId(categoryId, categories));
+  const categorySlugs = categorySlugsForId(categoryId, categories);
+  const isFood = [...categorySlugs].some((slug) => FOOD_CATEGORY_SLUGS.has(slug));
+  const isLiquor = [...categorySlugs].some((slug) => LIQUOR_CATEGORY_SLUGS.has(slug));
+  const floor = minimumOrderFloorForCategorySlugs(categorySlugs);
+  if (isFood) return Math.max(configuredMinimumCents, floor);
+  if (isLiquor) return floor;
+  return floor;
 }
 
 export type MinimumOrderLine = {
