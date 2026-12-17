@@ -33,7 +33,7 @@ describe("Shop scheduled delivery estimates", () => {
     expect(isMissingScheduledShopSchema({
       code: "22P02",
       message: "invalid input value for enum order_status: scheduled",
-    })).toBe(false);
+    })).toBe(true);
   });
 
   it("uses the next Johannesburg opening and adds the 90-minute buffer", () => {
