@@ -711,7 +711,7 @@ export function MarketHome({
         .slice(0, 10);
       return { service, vendors: sectionVendors, items };
     })
-    .filter((section) => section.vendors.length > 0), [browseMode, browseService, categories, visible]);
+    .filter((section) => section.items.length > 0), [browseMode, browseService, categories, visible]);
   const quickPickCategories = ["kotas", "wings", "alcohol", "desserts", "drinks", "frozen-treats", "chips", "livestock"]
     .map((slug) => categories.find((category) => category.slug === slug))
     .filter((category): category is Category => Boolean(category));
@@ -861,7 +861,7 @@ export function MarketHome({
               <h2>{service.label} near you</h2>
               <span>{sectionVendors.length} {sectionVendors.length === 1 ? "shop" : "shops"}</span>
             </div>
-            {items.length > 0 && <div className="cm-dish-rail">{items.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>}
+            <div className="cm-dish-rail">{items.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
             <div className="cm-vendor-rail">{sectionVendors.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
           </section>)}
           {kotaItems.length > 0 && <section className="cm-section">
