@@ -345,17 +345,5 @@ export function PromotionBanners() {
         })}
       </div>
     </div>
-    {slideCount > 1 && <div className="cm-promo-dots" aria-label="Choose a banner">
-      {banners.map((banner, index) => <button
-        key={banner.id}
-        type="button"
-        className={index === active ? "is-active" : ""}
-        aria-label={`Show banner ${index + 1}`}
-        aria-current={index === active ? "true" : undefined}
-        onClick={() => {
-          setPosition(index + 1);
-        }}
-      />)}
-    </div>}
   </section>;
 }

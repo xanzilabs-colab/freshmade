@@ -256,19 +256,5 @@ export function AdCampaignSlots({ placement }: { placement: AdPlacement }) {
         })}
       </div>
     </div>
-    {campaigns.length > 1 && <div className="cm-ad-slots-controls">
-      <button type="button" className="cm-ad-slots-arrow" aria-label="Previous sponsored campaign" onClick={() => move(-1)}>‹</button>
-      <div className="cm-ad-slots-dots" aria-label="Choose a sponsored campaign">
-        {campaigns.map((campaign, index) => <button
-          key={campaign.id}
-          type="button"
-          className={index === active ? "is-active" : ""}
-          aria-label={`Show sponsored campaign ${index + 1}`}
-          aria-current={index === active ? "true" : undefined}
-          onClick={() => setPosition(index + 1)}
-        />)}
-      </div>
-      <button type="button" className="cm-ad-slots-arrow" aria-label="Next sponsored campaign" onClick={() => move(1)}>›</button>
-    </div>}
   </section>;
 }
