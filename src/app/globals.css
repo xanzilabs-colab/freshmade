@@ -2082,8 +2082,8 @@ textarea.cm-input{min-height:80px}
 .cm-item-recommendation>strong{display:-webkit-box;grid-column:2;grid-row:1;overflow:hidden;padding:0;font-size:12px;font-weight:750;line-height:1.25;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .cm-item-recommendation>span{grid-column:2;grid-row:2;color:var(--fm-mute);font-size:12px;font-weight:700}
 .cm-item-recommendation>button{display:grid;grid-column:3;grid-row:1/span 2;width:36px;height:36px;place-items:center;border:0;border-radius:50%;background:#64748b;color:#fff;font-size:23px;font-weight:700;line-height:1;box-shadow:0 2px 7px rgba(15,23,42,.22)}
-.cm-item-recommendation.is-selected{border-color:var(--fm-green);background:var(--fm-green-bg)}
-.cm-item-recommendation.is-selected>button{background:var(--fm-green-dark)}
+.cm-item-recommendation.is-selected{border:2px solid var(--fm-green-dark);background:#fff;box-shadow:none}
+.cm-item-recommendation.is-selected>button{background:var(--fm-green-dark);box-shadow:none}
 .cm-item-option-heading{display:flex;width:100%;min-width:0;align-items:center;justify-content:space-between;gap:12px}
 .cm-item-option-heading strong{min-width:0;font-size:17px;font-weight:800;letter-spacing:-.025em;overflow-wrap:anywhere}
 .cm-item-option-heading span{padding:0;border-radius:0;background:transparent;color:var(--fm-mute);font-size:12.5px;font-weight:600}
