@@ -120,7 +120,8 @@ export async function POST(request: Request) {
     }
     const addAutomaticMenuOptions = createAutomaticMenuOptionLoader(admin);
     for (const product of products) {
-      groupsByProduct.set(product.id, await addAutomaticMenuOptions(product.vendor_id, product.id, groupsByProduct.get(product.id) ?? []));
+      const menuOptions = await addAutomaticMenuOptions(product.vendor_id, product.id, groupsByProduct.get(product.id) ?? []);
+      groupsByProduct.set(product.id, menuOptions.optionGroups);
     }
     const productById = new Map(products.map((product) => [product.id, product]));
     const selectedLines = body.lines.map((line) => {
