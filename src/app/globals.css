@@ -3024,7 +3024,8 @@ body:has(.cm-checkout-app){background:#fff}
 .cm-browse-service-nav>a.is-active,.cm-browse-service-nav>button.is-active,.cm-browse-subcategory-tab.is-active{color:var(--fm-teal-dark);font-weight:700}
 .cm-browse-service-nav>a.is-active::after,.cm-browse-service-nav>button.is-active::after,.cm-browse-subcategory-tab.is-active::after{background:var(--fm-teal)}
 .cm-browse-service-nav img,.cm-browse-service-nav svg,.cm-browse-subcategory-tabs img,.cm-browse-subcategory-tabs svg{width:26px;height:26px;object-fit:contain}
-.cm-browse-subcategory-tabs{margin:0 -16px;padding:0 10px}
+.cm-browse-subcategory-tabs{gap:12px;margin:0 -16px;padding:0 10px}
+.cm-browse-subcategory-tab{flex:none;min-width:max-content;padding-right:14px;padding-left:14px}
 .cm-browse-subcategory-tabs::-webkit-scrollbar{display:none}
 .cm-browse-hierarchy-level .cm-browse-subcategory-tabs{margin-top:0}
 .cm-browse-aisle{scroll-margin-top:135px;margin-top:24px}
