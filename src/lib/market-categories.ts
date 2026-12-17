@@ -5,6 +5,19 @@ type CategoryRecord = {
   parent_id: string | null;
 };
 
+export type CatalogueDepartmentRecord = {
+  id: string;
+  name: string;
+  sort_order?: number;
+};
+
+export type CatalogueCategoryRecord = {
+  id: string;
+  department_id: string;
+  name: string;
+  sort_order?: number;
+};
+
 const browseCategoryDefinitions = [
   {
     slug: "food",
@@ -95,8 +108,18 @@ const browseCategoryDefinitions = [
   },
 ] as const;
 
-export function marketBrowseCategories(categories: CategoryRecord[]) {
+export function marketBrowseCategories(
+  categories: CategoryRecord[],
+  catalogueDepartments: CatalogueDepartmentRecord[] = [],
+  catalogueCategories: CatalogueCategoryRecord[] = [],
+) {
   const categoriesBySlug = new Map(categories.map((category) => [category.slug, category]));
+  const catalogueCategoriesByDepartment = new Map<string, CatalogueCategoryRecord[]>();
+  for (const catalogueCategory of catalogueCategories) {
+    const departmentCategories = catalogueCategoriesByDepartment.get(catalogueCategory.department_id) ?? [];
+    departmentCategories.push(catalogueCategory);
+    catalogueCategoriesByDepartment.set(catalogueCategory.department_id, departmentCategories);
+  }
 
   return browseCategoryDefinitions.map((definition) => {
     const categoryIds = new Set(
@@ -123,14 +146,38 @@ export function marketBrowseCategories(categories: CategoryRecord[]) {
       name: definition.name,
       parent_id: null,
       categoryIds: [...categoryIds],
-      departments: categories
-        .filter((category) => categoryIds.has(category.id) && category.name)
-        .map((category) => ({
-          id: category.id,
-          slug: category.slug,
-          name: category.name as string,
-          parent_id: category.parent_id,
-        })),
+      departments: (() => {
+        const catalogueDepartmentNames = definition.slug === "alcohol"
+          ? ["Liquor, Beer & Wine"]
+          : definition.slug === "hubbly"
+            ? ["Hubbly"]
+            : [];
+        const mappedCatalogueDepartments = catalogueDepartments
+          .filter((department) => catalogueDepartmentNames.includes(department.name))
+          .map((department) => ({
+            id: department.id,
+            slug: department.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+            name: department.name,
+            parent_id: null,
+            subcategories: (catalogueCategoriesByDepartment.get(department.id) ?? [])
+              .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.name.localeCompare(b.name))
+              .map((category) => ({
+                id: category.id,
+                slug: category.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+                name: category.name,
+                parent_id: department.id,
+              })),
+          }));
+        if (mappedCatalogueDepartments.length > 0) return mappedCatalogueDepartments;
+        return categories
+          .filter((category) => categoryIds.has(category.id) && category.name)
+          .map((category) => ({
+            id: category.id,
+            slug: category.slug,
+            name: category.name as string,
+            parent_id: category.parent_id,
+          }));
+      })(),
     };
   });
 }

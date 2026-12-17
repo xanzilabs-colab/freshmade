@@ -75,7 +75,13 @@ type Category = {
   name: string;
   parent_id: string | null;
   categoryIds: string[];
-  departments?: { id: string; slug: string; name: string; parent_id: string | null }[];
+  departments?: {
+    id: string;
+    slug: string;
+    name: string;
+    parent_id: string | null;
+    subcategories?: { id: string; slug: string; name: string; parent_id: string | null }[];
+  }[];
 };
 type MarketFilter = "all" | "offers";
 const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 120_000 };
@@ -623,10 +629,13 @@ export function MarketHome({
       setActiveBrowseCategory(params.get("category") ?? undefined);
       setActiveBrowseService(params.get("service") ?? undefined);
       const departmentSlug = params.get("department");
-      setActiveBrowseDepartment(departmentSlug
-        ? (categories.flatMap((category) => category.departments ?? [])
-          .find((department) => department.slug === departmentSlug) ?? null)
-        : null);
+      if (departmentSlug) {
+        const options = (categories.find((category) => category.slug === params.get("category"))?.departments ?? [])
+          .flatMap((department) => department.subcategories?.length ? department.subcategories : [department]);
+        setActiveBrowseDepartment(options.find((department) => department.slug === departmentSlug) ?? null);
+      } else {
+        setActiveBrowseDepartment(null);
+      }
     };
     window.addEventListener("popstate", syncFromHistory);
     return () => window.removeEventListener("popstate", syncFromHistory);
@@ -690,9 +699,13 @@ export function MarketHome({
     ?? "Shop";
   const browseServiceCategorySlugs = new Set<string>(browseService?.categorySlugs ?? []);
   const browseCategoryOptions = browseService
-    ? categories.filter((category) => browseServiceCategorySlugs.has(category.slug))
+    ? (browseService.id === "liquor" || browseService.id === "hubbly"
+      ? []
+      : categories.filter((category) => browseServiceCategorySlugs.has(category.slug)))
     : browseMode ? categories : [];
-  const browseDepartmentOptions = (browseCategory?.departments ?? [])
+  const masterDepartments = browseCategory?.departments ?? [];
+  const browseDepartmentOptions = masterDepartments.flatMap((department) =>
+    department.subcategories?.length ? department.subcategories : [department])
     .filter((department, index, departments) =>
       departments.findIndex((item) => item.id === department.id) === index);
   const matchesSelectedCategories = useCallback((vendor: Vendor) => selectedCategories.length === 0 || selectedCategories.some((name) => {
@@ -850,7 +863,7 @@ export function MarketHome({
           </div>
         </section>}
         {browseDepartmentOptions.length > 0 && <section className="cm-quick-picks cm-browse-departments" aria-label="Shop departments">
-          <div className="cm-section-heading"><h2>{browseCategory?.name ?? browseService?.label} departments</h2></div>
+          <div className="cm-section-heading"><h2>{activeBrowseCategory === "alcohol" ? "Liquor departments" : `${browseCategory?.name ?? browseService?.label} departments`}</h2></div>
           <div className="cm-quick-picks-rail">
             {browseDepartmentOptions.map((department) => <button
               key={department.id}

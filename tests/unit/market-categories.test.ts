@@ -72,6 +72,30 @@ describe("marketBrowseCategories", () => {
       { id: "beer", slug: "beer-ciders", name: "Beer & Ciders", parent_id: "liquor" },
     ]);
   });
+
+  it("uses master catalogue liquor subcategories instead of vendor taxonomy", () => {
+    const categories = marketBrowseCategories(
+      [{ id: "liquor", slug: "liquor-stores", name: "Liquor Stores", parent_id: null }],
+      [{ id: "liquor-department", name: "Liquor, Beer & Wine", sort_order: 110 }],
+      [
+        { id: "beer", department_id: "liquor-department", name: "Beer", sort_order: 10 },
+        { id: "spirits", department_id: "liquor-department", name: "Spirits", sort_order: 70 },
+      ],
+    );
+
+    expect(categories.find((category) => category.slug === "alcohol")?.departments).toEqual([
+      {
+        id: "liquor-department",
+        slug: "liquor-beer-wine",
+        name: "Liquor, Beer & Wine",
+        parent_id: null,
+        subcategories: [
+          { id: "beer", slug: "beer", name: "Beer", parent_id: "liquor-department" },
+          { id: "spirits", slug: "spirits", name: "Spirits", parent_id: "liquor-department" },
+        ],
+      },
+    ]);
+  });
 });
 
 describe("marketplace browse scopes", () => {

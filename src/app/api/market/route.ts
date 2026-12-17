@@ -36,8 +36,12 @@ export async function GET(request: Request) {
     categoryError = legacyCategories.error;
   }
   if (categoryError) return Response.json({ error: "Could not load food categories." }, { status: 500 });
+  const [{ data: catalogueDepartments }, { data: catalogueCategories }] = await Promise.all([
+    admin.from("shop_catalogue_departments").select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
+    admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
+  ]);
   let query = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,catalogue_product_id,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,is_checked_in,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,catalogue_product_id,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
     .in("status", ["active", "proxy_approved"])
     .eq("is_store_active", true)
     .is("products.deleted_at", null)
@@ -193,12 +197,25 @@ export async function GET(request: Request) {
       })),
     };
   });
-  const categoriesForBrowsing = marketBrowseCategories((categories ?? []).map((category) => ({
-    id: category.id,
-    slug: category.slug,
-    name: category.name,
-    parent_id: category.parent_id,
-  })));
+  const categoriesForBrowsing = marketBrowseCategories(
+    (categories ?? []).map((category) => ({
+      id: category.id,
+      slug: category.slug,
+      name: category.name,
+      parent_id: category.parent_id,
+    })),
+    (catalogueDepartments ?? []).map((department) => ({
+      id: department.id,
+      name: department.name,
+      sort_order: department.sort_order,
+    })),
+    (catalogueCategories ?? []).map((category) => ({
+      id: category.id,
+      department_id: category.department_id,
+      name: category.name,
+      sort_order: category.sort_order,
+    })),
+  );
   return Response.json({ vendors, categories: categoriesForBrowsing, popularItemsAvailable }, {
     headers: { "Cache-Control": "private, max-age=60, stale-while-revalidate=120" },
   });
