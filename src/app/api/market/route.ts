@@ -36,9 +36,10 @@ export async function GET(request: Request) {
     categoryError = legacyCategories.error;
   }
   if (categoryError) return Response.json({ error: "Could not load food categories." }, { status: 500 });
-  const [{ data: catalogueDepartments }, { data: catalogueCategories }] = await Promise.all([
+  const [{ data: catalogueDepartments }, { data: catalogueCategories }, { data: catalogueProducts }] = await Promise.all([
     admin.from("shop_catalogue_departments").select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
     admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
+    admin.from("shop_catalogue_products").select("id,department_id,category_id").eq("is_active", true).limit(20_000),
   ]);
   let query = admin.from("vendors")
     .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,is_checked_in,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,catalogue_product_id,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
@@ -160,6 +161,14 @@ export async function GET(request: Request) {
       if (!discountByProduct.has(productId)) discountByProduct.set(productId, discount.label);
     }
   }
+  const catalogueDepartmentById = new Map((catalogueDepartments ?? []).map((department) => [department.id, department]));
+  const catalogueCategoryById = new Map((catalogueCategories ?? []).map((category) => [category.id, category]));
+  const catalogueClassificationById = new Map((catalogueProducts ?? []).map((product) => [product.id, {
+    departmentId: product.department_id as string | null,
+    departmentName: catalogueDepartmentById.get(product.department_id as string)?.name ?? null,
+    categoryId: product.category_id as string | null,
+    categoryName: catalogueCategoryById.get(product.category_id as string)?.name ?? null,
+  }]));
   const vendors = visibleRows.map((vendor) => {
     const logoPath = vendor.logo_path as string | null;
     const coverPath = vendor.cover_path as string | null;
@@ -182,6 +191,10 @@ export async function GET(request: Request) {
         name: product.name,
         description: product.description,
         menu_category: product.menu_category ?? "Other",
+        catalogue_department_id: product.catalogue_product_id ? catalogueClassificationById.get(product.catalogue_product_id)?.departmentId ?? null : null,
+        catalogue_department_name: product.catalogue_product_id ? catalogueClassificationById.get(product.catalogue_product_id)?.departmentName ?? null : null,
+        catalogue_category_id: product.catalogue_product_id ? catalogueClassificationById.get(product.catalogue_product_id)?.categoryId ?? null : null,
+        catalogue_category_name: product.catalogue_product_id ? catalogueClassificationById.get(product.catalogue_product_id)?.categoryName ?? null : null,
         price_cents: product.price_cents,
         track_stock: product.track_stock,
         stock_count: product.track_stock ? product.stock_count : null,

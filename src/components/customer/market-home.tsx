@@ -25,7 +25,6 @@ import {
   marketplaceServiceForCategory,
 } from "@/lib/marketplace-services";
 import {
-  isAlcoholicProduct,
   productMatchesMarketplaceCategory,
   vendorMatchesMarketplaceCategory,
 } from "@/lib/marketplace-product-categories";
@@ -42,6 +41,10 @@ type Product = {
   track_stock: boolean;
   stock_count: number | null;
   nearby_stock_count: number | null;
+  catalogue_department_id: string | null;
+  catalogue_department_name: string | null;
+  catalogue_category_id: string | null;
+  catalogue_category_name: string | null;
   image: string | null;
   promotionLabel: string | null;
   order_count: number;
@@ -659,26 +662,13 @@ export function MarketHome({
   const matchesBrowseScope = useCallback((vendor: Vendor) => {
     if (!browseCategoryIds) return true;
     if (activeBrowseDepartment) {
-      const departmentId = activeBrowseDepartment.id;
-      const departmentName = activeBrowseDepartment.name.trim().toLowerCase();
-      const normalizedDepartmentName = departmentName.replace(/[^a-z0-9]+/g, " ").trim();
-      const assigned = vendor.category?.id === departmentId
-        || vendor.categories.some((category) => category.id === departmentId);
-      if (assigned) return true;
       return vendor.products.some((product) => {
-        const menuCategory = (product.menu_category ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-        const productText = `${product.menu_category ?? ""} ${product.name}`.trim().toLowerCase();
-        const departmentText = activeBrowseDepartment.name.toLowerCase();
-        const matchesDepartmentAlcohol = departmentText.includes("beer") || departmentText.includes("cider")
-          ? /\b(beer|lager|ale|cider)\b/.test(productText)
-          : departmentText.includes("wine")
-            ? /\b(wine|champagne)\b/.test(productText)
-            : departmentText.includes("spirits")
-              ? /\b(spirits?|vodka|whisky|whiskey|gin|rum|brandy|tequila)\b/.test(productText)
-              : /liquor|alcohol/i.test(departmentText) && isAlcoholicProduct(product.menu_category, product.name);
-        return menuCategory === normalizedDepartmentName
-          || (menuCategory && normalizedDepartmentName && ` ${menuCategory} `.includes(` ${normalizedDepartmentName} `))
-          || matchesDepartmentAlcohol;
+        if (product.catalogue_category_id === activeBrowseDepartment.id
+          || product.catalogue_category_name === activeBrowseDepartment.name) return true;
+        if (product.catalogue_department_id === activeBrowseDepartment.id
+          || product.catalogue_department_name === activeBrowseDepartment.name) return true;
+        return Boolean(activeBrowseDepartment.parent_id
+          && product.catalogue_department_id === activeBrowseDepartment.parent_id);
       });
     }
     return vendor.categories.some((category) => browseCategoryIds.includes(category.id)
