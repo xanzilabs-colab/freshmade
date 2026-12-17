@@ -8,12 +8,13 @@ import { vendorOrderLoad } from "@/lib/vendor-order-load";
 
 const Input = z.object({
   productIds: z.array(z.string().uuid()).min(1).max(40),
+  scheduledShop: z.boolean().default(false),
 });
 
 export async function POST(request: Request) {
   try {
     await requireCustomer();
-    const { productIds } = Input.parse(await request.json());
+    const { productIds, scheduledShop } = Input.parse(await request.json());
     const ids = [...new Set(productIds)];
     const admin = supabaseAdmin();
     const { data: products, error: productError } = await admin.from("products")
@@ -25,9 +26,12 @@ export async function POST(request: Request) {
 
     const vendorIds = [...new Set(products.map((product) => product.vendor_id))];
     const { data: vendors, error: vendorError } = await admin.from("vendors")
-      .select("id,business_name,logo_path,default_prep_minutes,accepts_delivery,accepts_collection,orders_paused,auto_accept_volume_limit,max_active_orders").in("id", vendorIds);
+      .select("id,business_name,logo_path,department,default_prep_minutes,accepts_delivery,accepts_collection,orders_paused,auto_accept_volume_limit,max_active_orders").in("id", vendorIds);
     if (vendorError) throw vendorError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A shop in your cart is no longer available.", "vendor_closed");
+    if (scheduledShop && vendors.some((vendor) => vendor.department !== "shop")) {
+      throw new HttpError(400, "Scheduled checkout is available for Shop items only.", "scheduled_shop_only");
+    }
 
     const { data: activeOrderRows, error: activeOrdersError } = await admin.from("orders")
       .select("vendor_id").in("vendor_id", vendorIds).in("status", ["pending_payment", "awaiting_vendor", "preparing"]);
@@ -36,7 +40,7 @@ export async function POST(request: Request) {
     for (const order of activeOrderRows ?? []) activeCountByVendor.set(order.vendor_id, (activeCountByVendor.get(order.vendor_id) ?? 0) + 1);
     const vendorById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
     const vendorCanTakeOrders = vendors.every((vendor) => !vendor.orders_paused
-      && !vendorOrderLoad(activeCountByVendor.get(vendor.id) ?? 0, vendor.auto_accept_volume_limit, vendor.max_active_orders).capacityReached);
+      && (scheduledShop || !vendorOrderLoad(activeCountByVendor.get(vendor.id) ?? 0, vendor.auto_accept_volume_limit, vendor.max_active_orders).capacityReached));
     return Response.json({
       supportsDelivery: vendorCanTakeOrders && products.every((product) => {
         const vendor = vendorById.get(product.vendor_id);

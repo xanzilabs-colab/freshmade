@@ -120,6 +120,7 @@ describe("WhatsApp login template fallback", () => {
 
 describe("customer order status tracking", () => {
   it.each([
+    ["scheduled", "delivery", "Scheduled for shop opening", 0],
     ["awaiting_vendor", "delivery", "Waiting for shop acceptance", 0],
     ["preparing", "delivery", "Being prepared", 1],
     ["ready", "delivery", "Waiting for a driver to collect your order", 2],
@@ -274,6 +275,12 @@ describe("notification outbox retries", () => {
 });
 
 describe("order transition permissions", () => {
+  it("allows customers to cancel a scheduled order before it reaches the shop", () => {
+    expect(canTransition("scheduled", "cancelled", "customer")).toBe(true);
+    expect(canTransition("scheduled", "awaiting_vendor", "system")).toBe(true);
+    expect(canTransition("scheduled", "preparing", "vendor")).toBe(false);
+  });
+
   it("requires a driver to move an order through out-for-delivery before delivery", () => {
     expect(canTransition("picked_up", "out_for_delivery", "driver")).toBe(true);
     expect(canTransition("picked_up", "delivered", "driver")).toBe(false);

@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { aggregateShopCatalogueStock, type ShopCatalogueStockEntry } from "@/lib/shop-catalogue-stock";
+import { estimateShopSchedule, type ShopQueueOrder, type ShopVendorHours } from "@/lib/shop-scheduling";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,7 @@ type ShopVendorRow = {
   is_store_active: boolean;
   orders_paused: boolean;
   department?: string | null;
+  default_prep_minutes?: number;
 };
 
 type VendorCatalogueProduct = {
@@ -100,7 +102,7 @@ export async function GET() {
   }
   const demoEnabled = demoVendorsEnabled();
   let vendorQuery = admin.from("vendors")
-    .select("id,slug,business_name,is_store_active,orders_paused,department")
+    .select("id,slug,business_name,is_store_active,orders_paused,department,default_prep_minutes")
     .in("id", vendorIds)
     .in("status", ["active", "proxy_approved"])
     .eq("is_store_active", true)
@@ -133,14 +135,64 @@ export async function GET() {
     return NextResponse.json({ error: "Could not load shop availability." }, { status: 500 });
   }
   const vendorsById = new Map(vendorRows
-    .filter((vendor, index) => (
-      statusResults[index].data === true
-      && vendor.department !== "food"
-    ))
+    .filter((vendor) => vendor.department !== "food")
     .map((vendor) => [vendor.id, vendor]));
+  const eligibleVendorIds = [...vendorsById.keys()];
+  if (!eligibleVendorIds.length) {
+    return NextResponse.json({ products: [], departments: departments ?? [], categories: categories ?? [] });
+  }
+  const [{ data: vendorHours, error: hoursError }, { data: queueOrders, error: queueError }] = await Promise.all([
+    admin.from("vendor_hours").select("vendor_id,dow,open_time,close_time").in("vendor_id", eligibleVendorIds),
+    admin.from("orders").select("vendor_id,status,prep_minutes,ready_eta,awaiting_since,created_at,scheduled_release_at")
+      .in("vendor_id", eligibleVendorIds).in("status", ["awaiting_vendor", "preparing", "scheduled"]),
+  ]);
+  if (hoursError || queueError) {
+    console.error("Could not load Shop opening hours or scheduled orders.", { hoursError, queueError });
+    return NextResponse.json({ error: "Could not load shop availability." }, { status: 500 });
+  }
+  const hoursByVendor = new Map<string, ShopVendorHours[]>();
+  for (const row of vendorHours ?? []) {
+    const hours = hoursByVendor.get(row.vendor_id) ?? [];
+    hours.push({ dow: row.dow, open_time: row.open_time, close_time: row.close_time });
+    hoursByVendor.set(row.vendor_id, hours);
+  }
+  const queueByVendor = new Map<string, ShopQueueOrder[]>();
+  for (const row of queueOrders ?? []) {
+    const queue = queueByVendor.get(row.vendor_id) ?? [];
+    queue.push({
+      status: row.status,
+      prep_minutes: row.prep_minutes,
+      ready_eta: row.ready_eta,
+      awaiting_since: row.awaiting_since,
+      created_at: row.created_at,
+      scheduled_release_at: row.scheduled_release_at,
+    });
+    queueByVendor.set(row.vendor_id, queue);
+  }
+  const availabilityByVendor = new Map(vendorRows.map((vendor, index) => {
+    const schedule = vendorsById.has(vendor.id)
+      ? estimateShopSchedule(new Date(), hoursByVendor.get(vendor.id) ?? [], queueByVendor.get(vendor.id) ?? [], vendor.default_prep_minutes ?? 20)
+      : null;
+    return [vendor.id, {
+      openNow: statusResults[index].data === true,
+      scheduledReleaseAt: schedule?.releaseAt.toISOString() ?? null,
+      estimatedDeliveryAt: schedule?.deliveryAt.toISOString() ?? null,
+    }];
+  }));
+  const sortedMenuProducts = menuProducts.slice().sort((a, b) => {
+    const aAvailability = availabilityByVendor.get(a.vendor_id);
+    const bAvailability = availabilityByVendor.get(b.vendor_id);
+    if (aAvailability?.openNow !== bAvailability?.openNow) return aAvailability?.openNow ? -1 : 1;
+    const aDelivery = aAvailability?.estimatedDeliveryAt;
+    const bDelivery = bAvailability?.estimatedDeliveryAt;
+    if (aDelivery && bDelivery && aDelivery !== bDelivery) return aDelivery.localeCompare(bDelivery);
+    if (aDelivery && !bDelivery) return -1;
+    if (!aDelivery && bDelivery) return 1;
+    return b.stock_count - a.stock_count;
+  });
   const departmentsById = new Map((departments ?? []).map((department) => [department.id, department]));
   const categoriesById = new Map((categories ?? []).map((category) => [category.id, category]));
-  const stockEntries: ShopCatalogueStockEntry[] = menuProducts.flatMap((menuProduct) => {
+  const stockEntries: ShopCatalogueStockEntry[] = sortedMenuProducts.flatMap((menuProduct) => {
     const catalogueProduct = catalogueById.get(menuProduct.catalogue_product_id);
     const vendor = vendorsById.get(menuProduct.vendor_id);
     if (!catalogueProduct || !vendor) return [];
@@ -158,6 +210,7 @@ export async function GET() {
     const department = departmentsById.get(product.department_id ?? "");
     const category = categoriesById.get(product.category_id ?? "");
     const imagePath = product.image_path;
+    const availability = availabilityByVendor.get(vendor.id);
     return [{
       id: product.id,
       name: product.name,
@@ -172,6 +225,10 @@ export async function GET() {
       categoryName: category?.name ?? null,
       combinedStock: aggregate.combinedStock,
       partnerCount: aggregate.partnerCount,
+      selectedVendorStock: aggregate.selectedVendorStock,
+      availableNow: availability?.openNow ?? false,
+      scheduledReleaseAt: availability?.scheduledReleaseAt ?? null,
+      estimatedDeliveryAt: availability?.estimatedDeliveryAt ?? null,
       vendorId: vendor.id,
       vendorSlug: vendor.slug,
       vendorName: vendor.business_name,

@@ -15,7 +15,7 @@ import { customerOrderStep, customerOrderStatusLabel, customerOrderSteps } from 
 import { OrdersBottomDock } from "./orders-bottom-dock";
 import { ReviewOrderForm } from "./review-order-form";
 
-const ACTIVE = ["pending_payment", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
+const ACTIVE = ["pending_payment", "scheduled", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
 const PIN_STATUSES = ["ready", "picked_up", "out_for_delivery"];
 function orderDate(value: string) {
   return new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
@@ -23,6 +23,7 @@ function orderDate(value: string) {
 
 function activeHeading(order: CustomerOrder) {
   if (order.status === "pending_payment") return "Complete your payment";
+  if (order.status === "scheduled") return "Your Shop order is scheduled";
   if (order.status === "awaiting_vendor") return "Your order was sent";
   if (order.status === "preparing") return "Your food is being prepared";
   if (order.status === "ready") return order.fulfilment === "collection" ? "Ready to collect" : "Ready for pickup";
@@ -206,6 +207,7 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
                   <span className="cm-chv">{chev}</span>
                 </div>
                 <div className="cm-ostat">{activeHeading(order)}</div>
+                {order.status === "scheduled" && order.scheduled_delivery_at && <small>Estimated delivery from {orderDate(order.scheduled_delivery_at)}</small>}
                 <div className="cm-prog" aria-label={`Order progress: ${customerOrderStatusLabel(order)}`}>{steps.map((label, k) => <i key={label} className={k < step ? "d" : k === step ? "now" : ""} />)}</div>
                 {pins[order.id] && PIN_STATUSES.includes(order.status) && <OrderPinCard pin={pins[order.id]} collection={collection} />}
                 <div className="cm-oa-i"><span>{summary(order)}</span><b>{zar(order.total_cents)}</b></div>

@@ -5,7 +5,7 @@ import { canTransition } from "./order-transitions";
 import { supabaseAdmin } from "./supabase/admin";
 import { advanceVendorOrderQueue, notifyOrderEvent } from "./notify";
 
-export type OrderStatus = "pending_payment" | "awaiting_vendor" | "preparing" | "ready" | "picked_up" | "out_for_delivery" | "delivered" | "collected" | "declined" | "cancelled" | "expired" | "refunded" | "no_show";
+export type OrderStatus = "pending_payment" | "scheduled" | "awaiting_vendor" | "preparing" | "ready" | "picked_up" | "out_for_delivery" | "delivered" | "collected" | "declined" | "cancelled" | "expired" | "refunded" | "no_show";
 
 type Actor = { role: "vendor"; vendorId: string } | { role: "driver"; userId: string } | { role: "customer"; userId: string } | { role: "admin"; userId: string } | { role: "system" };
 

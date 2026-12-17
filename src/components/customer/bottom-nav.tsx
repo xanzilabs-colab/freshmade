@@ -14,7 +14,7 @@ const items = [
   { href: "/parcels", label: "Parcel", icon: "parcel" },
 ] as const;
 
-const LIVE_STATUSES = ["pending_payment", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
+const LIVE_STATUSES = ["pending_payment", "scheduled", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
 
 function NavIcon({ name }: { name: (typeof items)[number]["icon"] }) {
   if (name === "home") return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></svg>;

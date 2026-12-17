@@ -22,6 +22,7 @@ export function aggregateShopCatalogueStock(entries: readonly ShopCatalogueStock
     product: CatalogueProduct;
     vendorId: string;
     menuProductId: string;
+    selectedVendorStock: number;
     combinedStock: number;
     partnerIds: Set<string>;
   }>();
@@ -39,6 +40,7 @@ export function aggregateShopCatalogueStock(entries: readonly ShopCatalogueStock
       product: current?.product ?? product,
       vendorId: current?.vendorId ?? entry.vendorId,
       menuProductId: current?.menuProductId ?? entry.menuProductId,
+      selectedVendorStock: current?.selectedVendorStock ?? entry.stockCount,
       combinedStock: (current?.combinedStock ?? 0) + entry.stockCount,
       partnerIds,
     });

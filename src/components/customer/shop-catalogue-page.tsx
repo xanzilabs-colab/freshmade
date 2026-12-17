@@ -16,12 +16,27 @@ type ShopProduct = {
   departmentName: string | null;
   categoryName: string | null;
   combinedStock: number;
+  selectedVendorStock: number;
   partnerCount: number;
+  availableNow: boolean;
+  scheduledReleaseAt: string | null;
+  estimatedDeliveryAt: string | null;
   vendorId: string;
   vendorSlug: string;
   vendorName: string;
   menuProductId: string;
 };
+
+function scheduleTime(value: string) {
+  return new Intl.DateTimeFormat("en-ZA", {
+    timeZone: "Africa/Johannesburg",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
 
 export function ShopCataloguePage({
   selectedCategory,
@@ -72,6 +87,10 @@ export function ShopCataloguePage({
       priceCents: product.priceCents,
       qty: 1,
       image: product.image,
+      department: "shop",
+      scheduleWhenClosed: !product.availableNow,
+      scheduledReleaseAt: product.scheduledReleaseAt,
+      estimatedDeliveryAt: product.estimatedDeliveryAt,
       optionIds: [],
       optionSnapshot: [],
     });
@@ -87,7 +106,7 @@ export function ShopCataloguePage({
       if (quantity > 0) addProduct(product);
       return;
     }
-    cart.setQty(line.lineKey, quantity);
+    cart.setQty(line.lineKey, Math.min(quantity, product.selectedVendorStock));
   };
 
   return <div className="cm-shop-catalogue-content">
@@ -103,6 +122,8 @@ export function ShopCataloguePage({
         {filtered.map((product) => {
           const quantity = quantityFor(product);
           const stock = product.combinedStock;
+          const canSchedule = Boolean(product.scheduledReleaseAt && product.estimatedDeliveryAt);
+          const maxVendorQuantity = Math.min(50, product.selectedVendorStock);
           return <article className="cm-shop-product-card" key={product.id}>
             <div className="cm-shop-product-image">
               {product.image ? <Image src={product.image} alt={product.name} fill sizes="(max-width: 639px) 42vw, 220px" unoptimized /> : <span aria-hidden="true">+</span>}
@@ -110,9 +131,9 @@ export function ShopCataloguePage({
                 ? <div className="cm-shop-product-stepper">
                   <button type="button" aria-label={`Remove one ${product.name}`} onClick={() => setQuantity(product, quantity - 1)}>−</button>
                   <span>{quantity}</span>
-                  <button type="button" aria-label={`Add one ${product.name}`} onClick={() => setQuantity(product, quantity + 1)}>+</button>
+                  <button type="button" aria-label={`Add one ${product.name}`} disabled={quantity >= maxVendorQuantity} onClick={() => setQuantity(product, quantity + 1)}>+</button>
                 </div>
-                : <button type="button" className="cm-shop-product-add" aria-label={`Add ${product.name}`} onClick={() => addProduct(product)}>+</button>}
+                : <button type="button" className="cm-shop-product-add" aria-label={product.availableNow ? `Add ${product.name}` : `Schedule ${product.name}`} disabled={!product.availableNow && !canSchedule} onClick={() => addProduct(product)}>+</button>}
             </div>
             <strong>{product.name}</strong>
             <small>{product.sizeLabel ?? "Standard"}</small>
@@ -120,7 +141,11 @@ export function ShopCataloguePage({
             {stock > 10
               ? <span className="cm-shop-product-stock">{stock} in stock nearby</span>
               : <span className="cm-shop-product-stock">Only {stock} left</span>}
-            <small className="cm-shop-product-availability">Available from {product.partnerCount} nearby partners</small>
+            <small className="cm-shop-product-availability">{product.availableNow
+              ? `Available from ${product.partnerCount} nearby partners`
+              : canSchedule
+                ? `Shop closed · Schedule delivery from ${scheduleTime(product.estimatedDeliveryAt!)}`
+                : "Shop closed · Scheduling is unavailable"}</small>
           </article>;
         })}
         </div>

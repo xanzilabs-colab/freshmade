@@ -10,7 +10,7 @@ export async function GET() {
     if (user.is_anonymous) return Response.json({ orders: [], accountRequired: true });
     const admin = supabaseAdmin();
     const { data, error } = await admin.from("orders")
-      .select("id,number,status,fulfilment,total_cents,created_at,ready_eta,vendor_id,is_demo,vendors(business_name,slug,logo_path),order_items(product_id,name_snapshot,quantity,unit_price_cents,options_snapshot)")
+      .select("id,number,status,fulfilment,total_cents,created_at,ready_eta,scheduled_delivery_at,vendor_id,is_demo,vendors(business_name,slug,logo_path),order_items(product_id,name_snapshot,quantity,unit_price_cents,options_snapshot)")
       .eq("customer_id", user.id).order("created_at", { ascending: false }).limit(50);
     if (error) throw error;
     const orderIds = (data ?? []).map((order) => order.id);

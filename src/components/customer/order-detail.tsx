@@ -36,6 +36,7 @@ type Order = {
   contact_name: string;
   created_at: string;
   ready_eta: string | null;
+  scheduled_delivery_at: string | null;
   driver_arrived_at: string | null;
   cancel_reason: string | null;
   vendor_id: string;
@@ -181,14 +182,15 @@ export function OrderDetail({ id }: { id: string }) {
   const step = customerOrderStep(order);
   const driverOutside = order.status === "out_for_delivery" && Boolean(order.driver_arrived_at);
   const statusTitle = driverOutside ? "Your driver is outside" : customerOrderStatusLabel(order);
-  const active = ["pending_payment", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"].includes(order.status);
+  const active = ["pending_payment", "scheduled", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"].includes(order.status);
   const done = order.status === "delivered" || order.status === "collected";
   const collection = order.fulfilment === "collection";
   const canRate = done && !order.is_demo;
   const showTracking = !["cancelled", "declined", "expired", "refunded", "no_show"].includes(order.status);
+  const scheduledMessage = "Paid and reserved; the shop will be notified when it opens.";
   const trackingMessages = collection
-    ? ["Your order was received.", "The shop is preparing your food.", "Your order is ready to collect.", "Your order was collected."]
-    : ["Your order was received.", "The shop is preparing your food.", "Your order is ready for driver pickup.", "Your driver has picked up your order.", driverOutside ? "Your driver has arrived outside. Please meet them now." : "Your driver is heading to you.", "Your order has been delivered."];
+    ? [order.status === "scheduled" ? scheduledMessage : "Your order was received.", "The shop is preparing your food.", "Your order is ready to collect.", "Your order was collected."]
+    : [order.status === "scheduled" ? scheduledMessage : "Your order was received.", "The shop is preparing your food.", "Your order is ready for driver pickup.", "Your driver has picked up your order.", driverOutside ? "Your driver has arrived outside. Please meet them now." : "Your driver is heading to you.", "Your order has been delivered."];
   const eventStatuses = collection
     ? [[], ["awaiting_vendor", "preparing"], ["ready"], ["collected"]]
     : [[], ["awaiting_vendor", "preparing"], ["ready"], ["picked_up"], ["out_for_delivery"], ["delivered"]];
@@ -234,6 +236,7 @@ export function OrderDetail({ id }: { id: string }) {
           ? <>{order.status === "collected" ? "Collected" : "Delivered"}<small>at {completedTime ? formatOrderTime(completedTime) : formatOrderTime(order.created_at)}</small></>
           : statusTitle}</h1>
         <p>Order #{order.number} · Placed {formatOrderDate(order.created_at)}</p>
+        {order.status === "scheduled" && order.scheduled_delivery_at && <span className="cm-od-eta">Estimated delivery from {formatOrderTime(order.scheduled_delivery_at)}</span>}
         {order.status === "preparing" && order.ready_eta && <span className="cm-od-eta">Ready around {formatOrderTime(order.ready_eta)}</span>}
       </section>
 
@@ -314,7 +317,7 @@ export function OrderDetail({ id }: { id: string }) {
       {order.cancel_reason && <p className="cm-cart-warning">{order.cancel_reason}</p>}
       {error && <p className="cm-form-error" role="alert">{error}</p>}
       <div className="cm-od-act">
-        {active && ["pending_payment", "awaiting_vendor"].includes(order.status) && <button className="cm-button cm-button--secondary" aria-busy={busy} disabled={busy} onClick={() => void cancel()}>{busy ? "Cancelling…" : "Cancel order"}</button>}
+        {active && ["pending_payment", "scheduled", "awaiting_vendor"].includes(order.status) && <button className="cm-button cm-button--secondary" aria-busy={busy} disabled={busy} onClick={() => void cancel()}>{busy ? "Cancelling…" : "Cancel order"}</button>}
         {supportStatus?.eligible && <Link className="cm-button cm-button--secondary" href={supportStatus.existingTicket ? `/account/help/${supportStatus.existingTicket.id}` : `/orders/${id}/help`}>
           {supportStatus.existingTicket ? `View your request (T-${supportStatus.existingTicket.number})` : "Get help with this order"}
         </Link>}

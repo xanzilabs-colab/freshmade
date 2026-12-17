@@ -14,6 +14,7 @@ import { supportsProductFulfilment } from "@/lib/product-fulfilment";
 import { vendorOrderLoad } from "@/lib/vendor-order-load";
 import { effectiveMinimumOrderCents, getMinimumOrderViolations } from "@/lib/minimum-order";
 import { createAutomaticMenuOptionLoader } from "@/lib/automatic-menu-options";
+import { estimateShopOrderSchedule } from "@/lib/shop-schedule-service";
 
 const Input = z.object({
   lines: z.array(z.object({
@@ -26,6 +27,7 @@ const Input = z.object({
   lng: z.number().min(-180).max(180).optional(),
   phone: z.string().min(5).max(30).optional(),
   promoCode: z.string().trim().min(1).max(30).optional(),
+  scheduledShop: z.boolean().default(false),
 });
 export async function POST(request: Request) {
   try {
@@ -85,7 +87,7 @@ export async function POST(request: Request) {
     const vendorIds = [...new Set(products.map((product) => product.vendor_id))];
     const [{ data: vendors, error: vendorError }, { data: categories, error: categoryError }] = await Promise.all([
       admin.from("vendors")
-        .select("id,business_name,minimum_order_cents,category_id,status,is_demo,accepts_delivery,accepts_collection,compliance_documents_due_at,orders_paused,is_store_active,auto_accept_volume_limit,max_active_orders").in("id", vendorIds),
+        .select("id,business_name,minimum_order_cents,category_id,status,is_demo,department,accepts_delivery,accepts_collection,compliance_documents_due_at,orders_paused,is_store_active,auto_accept_volume_limit,max_active_orders").in("id", vendorIds),
       admin.from("categories").select("id,slug,parent_id"),
     ]);
     if (vendorError) throw vendorError;
@@ -106,20 +108,29 @@ export async function POST(request: Request) {
       throw new HttpError(400, "Place demo-shop items in a separate order.", "mixed_demo_cart");
     }
     if (hasDemoVendor && !demoVendorsEnabled()) throw new HttpError(409, "Demo shops are currently unavailable.", "demo_disabled");
+    if (input.scheduledShop && vendors.some((vendor) => vendor.department !== "shop")) {
+      throw new HttpError(400, "Scheduled checkout is available for Shop items only.", "scheduled_shop_only");
+    }
     for (const vendor of vendors) {
       const { data: open, error: openError } = await admin.rpc("vendor_is_open_now", { p_vendor: vendor.id });
       if (openError) throw openError;
       if (vendor.orders_paused) throw new HttpError(409, "A vendor has paused new orders.", "orders_paused");
       if (!vendor.is_store_active) throw new HttpError(409, "A vendor subscription is inactive.", "subscription_inactive");
-      if (vendorOrderLoad(activeCountByVendor.get(vendor.id) ?? 0, vendor.auto_accept_volume_limit, vendor.max_active_orders).capacityReached) {
+      if (!input.scheduledShop && vendorOrderLoad(activeCountByVendor.get(vendor.id) ?? 0, vendor.auto_accept_volume_limit, vendor.max_active_orders).capacityReached) {
         throw new HttpError(409, "A vendor has reached its active-order limit. Try again when an order is marked ready.", "order_capacity_reached");
       }
       if (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now()) {
         throw new HttpError(409, "This shop needs to complete verification before accepting new orders.", "vendor_compliance_required");
       }
-      if (!["active", "proxy_approved"].includes(vendor.status) || !open) throw new HttpError(409, "A vendor is closed right now.", "vendor_closed");
+      if (!["active", "proxy_approved"].includes(vendor.status) || (!input.scheduledShop && !open)) {
+        throw new HttpError(409, input.scheduledShop ? "A shop is not eligible for scheduled orders." : "A vendor is closed right now.", "vendor_closed");
+      }
       if (input.fulfilment === "delivery" && !vendor.accepts_delivery) throw new HttpError(409, "A vendor does not offer delivery.");
       if (input.fulfilment === "collection" && !vendor.accepts_collection) throw new HttpError(409, "A vendor does not offer collection.");
+    }
+    const schedule = input.scheduledShop ? await estimateShopOrderSchedule(vendorIds) : null;
+    if (input.scheduledShop && !schedule) {
+      throw new HttpError(409, "A shop in your cart has no upcoming opening hours for a scheduled order.", "schedule_unavailable");
     }
     if (products.some((product) => {
       const vendor = vendorById.get(product.vendor_id);
@@ -182,6 +193,9 @@ export async function POST(request: Request) {
       serviceFeeCents: serviceFeeCentsValue,
       totalCents: subtotalCents - discountCents + deliveryFeeCents + serviceFeeCentsValue,
       minimumOrderViolations,
+      scheduledShop: input.scheduledShop,
+      scheduledReleaseAt: schedule?.releaseAt.toISOString() ?? null,
+      scheduledDeliveryAt: schedule?.deliveryAt.toISOString() ?? null,
       discountCode: input.promoCode ? input.promoCode.trim().toUpperCase() : null,
     });
   } catch (error) { return toResponse(error); }

@@ -20,6 +20,7 @@ import { zar } from "@/lib/money";
 import { decryptBankAccount } from "@/lib/crypto";
 import { paymentOptionMatchesFulfilment, paymentOptionRoute, type PaymentOption } from "@/lib/payments/options";
 import { createAutomaticMenuOptionLoader } from "@/lib/automatic-menu-options";
+import { estimateShopOrderSchedule } from "@/lib/shop-schedule-service";
 
 const PaymentOptionSchema = z.enum([
   "apple_pay", "google_pay", "card", "saved_card", "pay_online",
@@ -48,6 +49,7 @@ const Body = z.object({
   pinConfirmed: z.boolean().optional(),
   note: z.string().trim().max(300).optional(),
   consent: z.literal(true),
+  scheduledShop: z.boolean().default(false),
   ref: z.string().max(100).nullable().optional(),
   promoCode: z.string().trim().min(1).max(30).optional(),
 }).superRefine((body, context) => {
@@ -78,6 +80,9 @@ export async function POST(request: Request) {
     const onlinePayment = paymentRoute.online;
     const walletPayment = paymentRoute.wallet;
     const actualPaymentMethod = paymentRoute.paymentMethod;
+    if (body.scheduledShop && manualPayment) {
+      throw new HttpError(400, "Scheduled Shop orders must be paid online or with your Fetcha wallet.", "scheduled_payment_required");
+    }
     if (!paymentOptionMatchesFulfilment(body.paymentOption as PaymentOption, body.fulfilment)) {
       throw new HttpError(400, "Choose a payment option that matches your fulfilment method.");
     }
@@ -139,7 +144,7 @@ export async function POST(request: Request) {
     });
     const [{ data: vendors, error: vendorError }, { data: categories, error: categoryError }] = await Promise.all([
       admin.from("vendors")
-        .select("id,business_name,minimum_order_cents,status,is_checked_in,is_demo,accepts_delivery,accepts_collection,category_id,compliance_documents_due_at,orders_paused,is_store_active,auto_accept_volume_limit,max_active_orders,products!inner(id)")
+        .select("id,business_name,minimum_order_cents,status,is_checked_in,is_demo,department,default_prep_minutes,accepts_delivery,accepts_collection,category_id,compliance_documents_due_at,orders_paused,is_store_active,auto_accept_volume_limit,max_active_orders,products!inner(id)")
         .in("id", vendorIds),
       admin.from("categories").select("id,slug,parent_id"),
     ]);
@@ -160,18 +165,21 @@ export async function POST(request: Request) {
     const isDemoOrder = vendors.every((vendor) => vendor.is_demo);
     if (hasDemoVendor && !isDemoOrder) throw new HttpError(400, "Place demo-shop items in a separate order.", "mixed_demo_cart");
     if (isDemoOrder && !demoVendorsEnabled()) throw new HttpError(409, "Demo shops are currently unavailable.", "demo_disabled");
+    if (body.scheduledShop && vendors.some((vendor) => vendor.department !== "shop")) {
+      throw new HttpError(400, "Scheduled checkout is available for Shop items only.", "scheduled_shop_only");
+    }
     for (const vendor of vendors) {
       if (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now()) {
         throw new HttpError(409, "This shop needs to complete verification before accepting new orders.", "vendor_compliance_required");
       }
       if (vendor.orders_paused) throw new HttpError(409, "A shop has paused new orders. Please try again later.", "orders_paused");
       if (!vendor.is_store_active) throw new HttpError(409, "A shop's subscription is inactive.", "subscription_inactive");
-      if (vendorOrderLoad(activeCountByVendor.get(vendor.id) ?? 0, vendor.auto_accept_volume_limit, vendor.max_active_orders).capacityReached) {
+      if (!body.scheduledShop && vendorOrderLoad(activeCountByVendor.get(vendor.id) ?? 0, vendor.auto_accept_volume_limit, vendor.max_active_orders).capacityReached) {
         throw new HttpError(409, "A shop has reached its active-order limit. Please try again when an order is marked ready.", "order_capacity_reached");
       }
       const { data: open, error } = await admin.rpc("vendor_is_open_now", { p_vendor: vendor.id });
       if (error) throw error;
-      if (!open) throw new HttpError(409, "A shop has just closed. Please update your cart.", "vendor_closed");
+      if (!body.scheduledShop && !open) throw new HttpError(409, "A shop has just closed. Please update your cart.", "vendor_closed");
       if (body.fulfilment === "delivery" && !vendor.accepts_delivery) throw new HttpError(409, "A shop does not offer delivery.", "no_delivery");
       if (body.fulfilment === "collection" && !vendor.accepts_collection) throw new HttpError(409, "A shop does not offer collection.", "no_collection");
     }
@@ -180,6 +188,10 @@ export async function POST(request: Request) {
       return !vendor || !supportsProductFulfilment(product, vendor, body.fulfilment);
     })) {
       throw new HttpError(409, `An item in your cart does not offer ${body.fulfilment}.`, body.fulfilment === "delivery" ? "no_delivery" : "no_collection");
+    }
+    const shopSchedule = body.scheduledShop ? await estimateShopOrderSchedule(vendorIds) : null;
+    if (body.scheduledShop && !shopSchedule) {
+      throw new HttpError(409, "A shop in your cart has no upcoming opening hours for a scheduled order.", "schedule_unavailable");
     }
 
     let deliveryFeeByVendor: Record<string, number> = {};
@@ -268,7 +280,7 @@ export async function POST(request: Request) {
     if (onlinePayment && !customerEmail) throw new HttpError(400, "Enter an email address for your online payment.");
     if (onlinePayment) assertPaymentProviderReady({ demoOrder: isDemoOrder });
 
-    const { data: result, error: checkoutError } = await admin.rpc("place_checkout", {
+    const checkoutArgs = {
       p_customer: user.id,
       p_fulfilment: body.fulfilment,
       p_payment: actualPaymentMethod,
@@ -290,7 +302,14 @@ export async function POST(request: Request) {
         options_snapshot: selectedLines[index].optionSnapshot,
       })),
       p_expires_minutes: Number(settings.unpaid_expiry_minutes),
-    });
+    };
+    const { data: result, error: checkoutError } = body.scheduledShop
+      ? await admin.rpc("place_scheduled_shop_checkout", {
+        ...checkoutArgs,
+        p_scheduled_release_at: shopSchedule!.releaseAt.toISOString(),
+        p_scheduled_delivery_at: shopSchedule!.deliveryAt.toISOString(),
+      })
+      : await admin.rpc("place_checkout", checkoutArgs);
     if (checkoutError) {
       const code = checkoutError.message.split(":")[0];
       if (code === "livestock_order_limit") {

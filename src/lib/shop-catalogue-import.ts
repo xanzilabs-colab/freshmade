@@ -88,9 +88,12 @@ function priceToCents(value: unknown): number {
   }
   const raw = text(value);
   if (!raw) throw new Error("A price is required.");
+  const hasCurrentPrice = /current\s+price\s+is/i.test(raw);
+  const currentPrice = raw.match(/current\s+price\s+is\s*:?\s*(?:R|ZAR)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+  if (hasCurrentPrice && !currentPrice) throw new Error("A valid current price is required.");
   const centsField = raw.match(/(-?\d[\d,\s]*)(?:\s*cents?)$/i);
   if (centsField) return Math.round(Number(centsField[1].replace(/[,\s]/g, "")));
-  const amount = raw.replace(/[^\d.,-]/g, "").replace(/\s/g, "");
+  const amount = currentPrice?.[1] ?? raw.replace(/[^\d.,-]/g, "").replace(/\s/g, "");
   if (!amount) throw new Error("A valid price is required.");
   const normalized = amount.includes(",") && !amount.includes(".")
     ? amount.replace(",", ".")

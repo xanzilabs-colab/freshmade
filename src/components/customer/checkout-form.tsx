@@ -16,6 +16,17 @@ import { canPayWithWallet } from "@/lib/customer-wallet";
 
 const DeliveryLocationPicker = dynamic(() => import("@/components/DeliveryLocationPicker"), { ssr: false });
 
+function scheduleTime(value: string) {
+  return new Intl.DateTimeFormat("en-ZA", {
+    timeZone: "Africa/Johannesburg",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
+
 type MinimumOrderViolation = { vendorId: string; businessName: string; subtotalCents: number; minimumOrderCents: number; shortfallCents: number };
 type PaymentOption = "apple_pay" | "google_pay" | "card" | "saved_card" | "pay_online" | "wallet" | "cash_delivery" | "card_delivery" | "cash_collection" | "card_collection";
 type SavedCard = { id: string; brand: string | null; last4: string; exp_month: string | null; exp_year: string | null; bank: string | null; nickname: string; is_default: boolean };
@@ -73,6 +84,8 @@ export function CheckoutForm() {
   const cart = useCart();
   const router = useRouter();
   const { locate } = useAccurateLocation();
+  const hasClosedShopProducts = cart.lines.some((line) => line.scheduleWhenClosed);
+  const scheduledShop = hasClosedShopProducts && cart.lines.every((line) => line.department === "shop");
   const [fulfilment, setFulfilment] = useState<"delivery" | "collection">("delivery");
   const [fulfilmentOptions, setFulfilmentOptions] = useState<{ delivery: boolean; collection: boolean } | null>(null);
   const [fulfilmentOptionsError, setFulfilmentOptionsError] = useState("");
@@ -94,7 +107,7 @@ export function CheckoutForm() {
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState("");
   const [quoteError, setQuoteError] = useState("");
-  const [quote, setQuote] = useState<{ subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number; minimumOrderViolations: MinimumOrderViolation[] } | null>(null);
+  const [quote, setQuote] = useState<{ subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number; minimumOrderViolations: MinimumOrderViolation[]; scheduledReleaseAt: string | null; scheduledDeliveryAt: string | null } | null>(null);
   const [location, setLocation] = useState<{ lat: number; lng: number; label?: string; accuracy?: number } | null>(null);
   const [pinConfirmed, setPinConfirmed] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
@@ -104,14 +117,21 @@ export function CheckoutForm() {
   const walletOption: "apple_pay" | "google_pay" = typeof navigator !== "undefined" && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && /Safari/.test(navigator.userAgent)
     ? "apple_pay"
     : "google_pay";
-  const paymentOptions: PaymentOption[] = [
-    walletOption,
-    "wallet",
-    "card",
-    "pay_online",
-    fulfilment === "delivery" ? "cash_delivery" : "cash_collection",
-    fulfilment === "delivery" ? "card_delivery" : "card_collection",
-  ];
+  const paymentOptions: PaymentOption[] = scheduledShop
+    ? [walletOption, "wallet", "card", "pay_online"]
+    : [
+      walletOption,
+      "wallet",
+      "card",
+      "pay_online",
+      fulfilment === "delivery" ? "cash_delivery" : "cash_collection",
+      fulfilment === "delivery" ? "card_delivery" : "card_collection",
+    ];
+  useEffect(() => {
+    if (scheduledShop && (paymentOption.includes("cash") || paymentOption.includes("_delivery") || paymentOption.includes("_collection"))) {
+      setPaymentOption("card");
+    }
+  }, [paymentOption, scheduledShop]);
   const subtotalCents = cart.lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0);
   const itemCount = cart.lines.reduce((sum, line) => sum + line.qty, 0);
   const vendorName = cart.lines[0]?.vendorName ?? "the shop";
@@ -140,7 +160,10 @@ export function CheckoutForm() {
     void fetch("/api/cart/fulfilment-options", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ productIds: [...new Set(cart.lines.map((line) => line.productId))] }),
+      body: JSON.stringify({
+        productIds: [...new Set(cart.lines.map((line) => line.productId))],
+        scheduledShop,
+      }),
     }).then(async (response) => {
       const result = await response.json() as { supportsDelivery?: boolean; supportsCollection?: boolean; ordersPaused?: boolean; capacityReached?: boolean; error?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not check delivery and collection options.");
@@ -160,7 +183,7 @@ export function CheckoutForm() {
       if (active) setFulfilmentOptionsError(reason instanceof Error ? reason.message : "Could not check delivery and collection options.");
     });
     return () => { active = false; };
-  }, [cart.lines]);
+  }, [cart.lines, scheduledShop]);
 
   useEffect(() => {
     let active = true;
@@ -301,11 +324,12 @@ export function CheckoutForm() {
         body: JSON.stringify({
           lines: cart.lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })),
           fulfilment,
+          scheduledShop,
           ...(location ? { lat: location.lat, lng: location.lng } : {}),
           ...(fulfilment === "collection" && contactPhone.trim() ? { phone: contactPhone } : {}),
         }),
       }).then(async (response) => {
-        const result = await response.json() as { subtotalCents?: number; discountCents?: number; deliveryFeeCents?: number; serviceFeeCents?: number; totalCents?: number; minimumOrderViolations?: MinimumOrderViolation[]; error?: string };
+        const result = await response.json() as { subtotalCents?: number; discountCents?: number; deliveryFeeCents?: number; serviceFeeCents?: number; totalCents?: number; minimumOrderViolations?: MinimumOrderViolation[]; scheduledReleaseAt?: string | null; scheduledDeliveryAt?: string | null; error?: string };
         if (!response.ok) throw new Error(result.error ?? "Could not confirm your order total.");
         if (active) {
           setQuote({
@@ -315,6 +339,8 @@ export function CheckoutForm() {
             serviceFeeCents: result.serviceFeeCents ?? 0,
             totalCents: result.totalCents ?? subtotalCents,
             minimumOrderViolations: result.minimumOrderViolations ?? [],
+            scheduledReleaseAt: result.scheduledReleaseAt ?? null,
+            scheduledDeliveryAt: result.scheduledDeliveryAt ?? null,
           });
           setQuoteError("");
         }
@@ -329,7 +355,7 @@ export function CheckoutForm() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [cart.lines, contactPhone, fulfilment, fulfilmentOptions, fulfilmentOptionsError, location, subtotalCents]);
+  }, [cart.lines, contactPhone, fulfilment, fulfilmentOptions, fulfilmentOptionsError, location, scheduledShop, subtotalCents]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -375,6 +401,7 @@ export function CheckoutForm() {
           pinConfirmed: fulfilment === "delivery" ? pinConfirmed : undefined,
           note: orderNote,
           consent,
+          scheduledShop,
           ...coords,
           ref: typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("ref") : null,
         }),
@@ -413,6 +440,7 @@ export function CheckoutForm() {
   </section>;
 
   const blocked = busy || !consent || !quote || quote.minimumOrderViolations.length > 0 || Boolean(quoteError)
+    || (hasClosedShopProducts && !scheduledShop)
     || (paymentOption === "saved_card" && !savedPaymentMethodId)
     || (paymentOption === "wallet" && (walletLoading || !checkoutWallet || !quote || checkoutWallet.balanceCents < quote.totalCents))
     || (fulfilment === "delivery" && (!location || !pinConfirmed || !landmark.trim()));
@@ -518,6 +546,16 @@ export function CheckoutForm() {
   </div>
 </section>}
 
+          {hasClosedShopProducts && <section className="cm-co-sec">
+            <h2>Shop closed · scheduled order</h2>
+            {scheduledShop
+              ? <p className="cm-checkout-hint">{quote?.scheduledDeliveryAt
+                ? `Pay now to reserve your items. The order will be released when the shop can fulfil it; delivery is estimated from ${scheduleTime(quote.scheduledDeliveryAt)}. Current shop orders are included in this estimate.`
+                : "Checking the shop's next opening and current order queue…"}
+              </p>
+              : <p className="cm-checkout-hint">Separate Shop items from food items to schedule a Shop delivery.</p>}
+          </section>}
+
           {/* Payment */}
           <section className="cm-co-sec">
             <h2>Payment</h2>
@@ -613,14 +651,14 @@ export function CheckoutForm() {
           <button aria-busy={busy} disabled={blocked} className="cm-button cm-checkout-button cm-checkout-desktop-submit">
             {busy ? "Processing…" : walletLabel
               ? <span className="cm-co-btn-label">{paymentOption === "apple_pay" ? Icon.applePay : Icon.googlePay}Pay with {walletLabel}</span>
-              : online ? <span className="cm-co-btn-label">{Icon.lock}Pay {total ?? ""}</span>
+              : online ? <span className="cm-co-btn-label">{Icon.lock}{scheduledShop ? "Reserve & pay" : `Pay ${total ?? ""}`}</span>
                 : <span>Place order{total ? ` · ${total}` : ""}</span>}
           </button>
         </aside>
       </div>
       <div className="cm-checkout-mobile-bar"><button type="submit" className="cm-button" aria-busy={busy} disabled={blocked}><span className="cm-co-btn-label">{busy ? "Processing…" : walletLabel
         ? <>{paymentOption === "apple_pay" ? Icon.applePay : Icon.googlePay}Pay with {walletLabel}</>
-        : online ? <>{Icon.lock}Pay now</> : "Place order"}</span><strong>{total ?? "Price at checkout"}</strong></button></div>
+        : online ? <>{Icon.lock}{scheduledShop ? "Reserve & pay" : "Pay now"}</> : "Place order"}</span><strong>{total ?? "Price at checkout"}</strong></button></div>
     </form>
     {mapOpen && <DeliveryLocationPicker
       initialPoint={location}

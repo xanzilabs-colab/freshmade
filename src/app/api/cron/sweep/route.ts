@@ -1,6 +1,6 @@
 import { getSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { dispatchOutbox, notifyOrderEvent, recoverVendorOrderNotifications } from "@/lib/notify";
+import { dispatchOutbox, notifyOrderEvent, processNewVendorOrder, recoverVendorOrderNotifications } from "@/lib/notify";
 import { transitionOrder } from "@/lib/orders";
 
 export const runtime = "nodejs";
@@ -58,6 +58,46 @@ export async function POST(request: Request) {
   summary.vendorReminded = reminded;
   summary.vendorExpired = vendorExpired;
   summary.vendorNoticesRecovered = await recoverVendorOrderNotifications();
+
+  const { data: dueShopOrders, error: scheduledShopOrdersError } = await admin.from("orders")
+    .select("id,vendor_id,status,scheduled_release_at,scheduled_released_at")
+    .in("status", ["scheduled", "awaiting_vendor"])
+    .lte("scheduled_release_at", new Date().toISOString())
+    .is("scheduled_released_at", null)
+    .order("scheduled_release_at", { ascending: true })
+    .limit(100);
+  if (scheduledShopOrdersError) throw scheduledShopOrdersError;
+  let scheduledShopOrdersReleased = 0;
+  for (const order of dueShopOrders ?? []) {
+    if (order.status === "scheduled") {
+      const { data: open, error: openError } = await admin.rpc("vendor_is_open_now", { p_vendor: order.vendor_id });
+      if (openError) throw openError;
+      if (!open) continue;
+
+      const { data: released, error: releaseError } = await admin.from("orders")
+        .update({ status: "awaiting_vendor", awaiting_since: new Date().toISOString() })
+        .eq("id", order.id).eq("status", "scheduled").select("id").maybeSingle();
+      if (releaseError) throw releaseError;
+      if (!released) continue;
+      const { error: eventError } = await admin.from("order_events").insert({
+        order_id: order.id,
+        actor_role: "system",
+        from_status: "scheduled",
+        to_status: "awaiting_vendor",
+        note: "Scheduled Shop order released to the vendor.",
+      });
+      if (eventError) throw eventError;
+      scheduledShopOrdersReleased += 1;
+    }
+
+    await processNewVendorOrder(order.id);
+    const { error: markReleasedError } = await admin.from("orders")
+      .update({ scheduled_released_at: new Date().toISOString() })
+      .eq("id", order.id).is("scheduled_released_at", null);
+    if (markReleasedError) throw markReleasedError;
+  }
+  summary.scheduledShopOrdersReleased = scheduledShopOrdersReleased;
+
   await dispatchOutbox(50);
   const { data: scheduledPayoutRequests, error: payoutScheduleError } = await admin.rpc("process_due_vendor_payouts");
   if (payoutScheduleError) throw payoutScheduleError;

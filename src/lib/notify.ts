@@ -360,8 +360,9 @@ export async function notifyParcelEvent(
 
 export async function processNewVendorOrder(orderId: string, alreadyAccepted = false) {
   const { data: order, error: orderError } = await supabaseAdmin().from("orders")
-    .select("id,vendor_id,vendors(platform_managed)").eq("id", orderId).single();
+    .select("id,status,vendor_id,vendors(platform_managed)").eq("id", orderId).single();
   if (orderError) throw orderError;
+  if (order.status === "scheduled") return;
   const vendor = oneRelation(order.vendors);
   let result: { accepted?: boolean; status?: string } | null = null;
   if (!alreadyAccepted && !vendor?.platform_managed) {

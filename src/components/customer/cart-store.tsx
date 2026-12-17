@@ -17,6 +17,10 @@ export type CartLine = {
   priceCents: number;
   qty: number;
   image?: string | null;
+  department?: string;
+  scheduleWhenClosed?: boolean;
+  scheduledReleaseAt?: string | null;
+  estimatedDeliveryAt?: string | null;
   optionIds: string[];
   optionSnapshot: OptionSnapshot[];
 };
@@ -66,6 +70,10 @@ function storedCartLines(): CartLine[] {
         priceCents: line.priceCents,
         qty: Math.min(line.qty, 50),
         ...(typeof line.image === "string" || line.image === null ? { image: line.image } : {}),
+        ...(line.department === "shop" ? { department: "shop" } : {}),
+        ...(typeof line.scheduleWhenClosed === "boolean" ? { scheduleWhenClosed: line.scheduleWhenClosed } : {}),
+        ...(typeof line.scheduledReleaseAt === "string" || line.scheduledReleaseAt === null ? { scheduledReleaseAt: line.scheduledReleaseAt } : {}),
+        ...(typeof line.estimatedDeliveryAt === "string" || line.estimatedDeliveryAt === null ? { estimatedDeliveryAt: line.estimatedDeliveryAt } : {}),
         optionIds,
         optionSnapshot,
       }];

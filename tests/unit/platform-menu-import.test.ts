@@ -29,6 +29,23 @@ describe("platform-managed menu import", () => {
     expect(item.categoryIsMissing).toBe(false);
   });
 
+  it("extracts the current price from marketplace price text", () => {
+    const [item] = normalizePlatformMenuJson(JSON.stringify([{
+      name: "Amaren Egyptian Premium 1 Pipe – 72cm (Red)",
+      url: "https://shishahub.co.za/product/amaren-egyptian-premium-1-pipe-72cm-red/",
+      price: "R450.00 Original price was: R450.00. R390.00 Current price is: R390.00.",
+      image: "https://shishahub.co.za/wp-content/uploads/2026/06/IMG_20260602_102634-300x300.jpg",
+      category: "HOOKAH PIPES",
+    }]));
+
+    expect(item).toMatchObject({
+      name: "Amaren Egyptian Premium 1 Pipe – 72cm (Red)",
+      menuCategory: "HOOKAH PIPES",
+      priceCents: 39_000,
+      imageUrl: "https://shishahub.co.za/wp-content/uploads/2026/06/IMG_20260602_102634-300x300.jpg",
+    });
+  });
+
   it("marks omitted categories for the AI suggestion pass", () => {
     const [item] = normalizePlatformMenuJson(JSON.stringify([{ name: "Chips", price: 25 }]));
     expect(item).toMatchObject({ menuCategory: "Other", categoryIsMissing: true });

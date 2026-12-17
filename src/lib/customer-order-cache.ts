@@ -9,6 +9,7 @@ export type CustomerOrder = {
   created_at: string;
   completed_at: string | null;
   ready_eta: string | null;
+  scheduled_delivery_at?: string | null;
   vendor_id: string;
   is_demo: boolean;
   has_review: boolean;
