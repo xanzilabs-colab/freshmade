@@ -25,6 +25,7 @@ import {
   marketplaceServiceForCategory,
 } from "@/lib/marketplace-services";
 import {
+  isAlcoholicProduct,
   productMatchesMarketplaceCategory,
   vendorMatchesMarketplaceCategory,
 } from "@/lib/marketplace-product-categories";
@@ -56,6 +57,7 @@ type Vendor = {
   cover: string | null;
   is_demo: boolean;
   is_open: boolean;
+  is_checked_in: boolean;
   high_volume: boolean;
   capacity_reached: boolean;
   accepts_delivery: boolean;
@@ -105,7 +107,7 @@ function ProductCard({ product, vendor }: { product: Product; vendor: Vendor }) 
         ? <Image src={product.image} alt="" fill sizes="(max-width: 639px) 42vw, (max-width: 1023px) 25vw, 220px" unoptimized />
         : <CategoryIcon name={vendor.category?.name} className="h-10 w-10" />}
       {product.promotionLabel && <PromotionTag label={product.promotionLabel} />}
-      {!vendor.is_open && <span className="cm-dish-closed-overlay">Shop closed</span>}
+      {!vendor.is_open && <span className="cm-dish-closed-overlay">{vendor.is_checked_in ? "Shop closed" : "Not checked in"}</span>}
     </div>
     <strong>{product.name}</strong>
     <span className="cm-dish-meta"><b>{zar(product.price_cents)}</b> · {vendor.business_name}</span>
@@ -269,7 +271,7 @@ function PopularNearCarousel({
                   : null}
                 <span className="cm-promotion-tag cm-market-popular-prep">{product.ready_now ? "Ready now" : `${product.prep_minutes} min`}</span>
                 <span className="cm-market-popular-price">{zar(product.price_cents)}</span>
-                {unavailable && <span className="cm-market-popular-unavailable">{vendor.is_open ? "Currently unavailable" : "Shop closed"}</span>}
+                {unavailable && <span className="cm-market-popular-unavailable">{vendor.is_open ? "Currently unavailable" : vendor.is_checked_in ? "Shop closed" : "Not checked in"}</span>}
               </button>
             </div>
             <button type="button" className="cm-market-popular-info" onClick={() => openProduct(index, product.id)} disabled={unavailable} tabIndex={index === activeIndex ? 0 : -1}>
@@ -304,7 +306,7 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
         {vendor.cover ? <Image src={vendor.cover} alt="" fill sizes="(max-width: 639px) 300px, 320px" unoptimized /> : <CategoryIcon name={vendor.category?.name} className="h-14 w-14" />}
         {vendor.promotionLabel && <PromotionTag label={vendor.promotionLabel} />}
         <span className="cm-featured-scrim" aria-hidden="true" />
-        {!vendor.is_open && <span className="cm-featured-status"><i className="is-closed" />Closed</span>}
+        {!vendor.is_open && <span className="cm-featured-status"><i className="is-closed" />{vendor.is_checked_in ? "Closed" : "Not checked in"}</span>}
         <span className="cm-featured-identity">
           {vendor.logo
             ? <Image src={vendor.logo} alt="" width={40} height={40} unoptimized className="cm-featured-logo" />
@@ -439,6 +441,7 @@ export function MarketHome({
   const [shopListSummaryError, setShopListSummaryError] = useState("");
   const [activeBrowseCategory, setActiveBrowseCategory] = useState(initialCategory);
   const [activeBrowseService, setActiveBrowseService] = useState(initialService);
+  const [activeBrowseDepartment, setActiveBrowseDepartment] = useState<{ id: string; slug: string; name: string; parent_id: string | null } | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [headerScrolled, setHeaderScrolled] = useState(false);
   const [homeStickyVisible, setHomeStickyVisible] = useState(false);
@@ -610,6 +613,7 @@ export function MarketHome({
   useEffect(() => {
     setActiveBrowseCategory(initialCategory);
     setActiveBrowseService(initialService);
+    setActiveBrowseDepartment(null);
   }, [initialCategory, initialService]);
 
   useEffect(() => {
@@ -618,10 +622,15 @@ export function MarketHome({
       const params = new URLSearchParams(window.location.search);
       setActiveBrowseCategory(params.get("category") ?? undefined);
       setActiveBrowseService(params.get("service") ?? undefined);
+      const departmentSlug = params.get("department");
+      setActiveBrowseDepartment(departmentSlug
+        ? (categories.flatMap((category) => category.departments ?? [])
+          .find((department) => department.slug === departmentSlug) ?? null)
+        : null);
     };
     window.addEventListener("popstate", syncFromHistory);
     return () => window.removeEventListener("popstate", syncFromHistory);
-  }, [browseMode]);
+  }, [browseMode, categories]);
 
   const browseService = browseMode
     ? marketplaceServiceById(activeBrowseService) ?? marketplaceServiceForCategory(activeBrowseCategory)
@@ -640,8 +649,42 @@ export function MarketHome({
   ].filter((label): label is string => Boolean(label)), [browseCategory?.name, browseService, activeBrowseCategory]);
   const matchesBrowseScope = useCallback((vendor: Vendor) => {
     if (!browseCategoryIds) return true;
-    return vendorMatchesMarketplaceCategory(vendor, browseCategoryLabels, browseCategoryIds);
-  }, [browseCategoryIds, browseCategoryLabels]);
+    if (activeBrowseDepartment) {
+      const departmentId = activeBrowseDepartment.id;
+      const departmentName = activeBrowseDepartment.name.trim().toLowerCase();
+      const normalizedDepartmentName = departmentName.replace(/[^a-z0-9]+/g, " ").trim();
+      const assigned = vendor.category?.id === departmentId
+        || vendor.categories.some((category) => category.id === departmentId);
+      if (assigned) return true;
+      return vendor.products.some((product) => {
+        const menuCategory = (product.menu_category ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        const productText = `${product.menu_category ?? ""} ${product.name}`.trim().toLowerCase();
+        const departmentText = activeBrowseDepartment.name.toLowerCase();
+        const matchesDepartmentAlcohol = departmentText.includes("beer") || departmentText.includes("cider")
+          ? /\b(beer|lager|ale|cider)\b/.test(productText)
+          : departmentText.includes("wine")
+            ? /\b(wine|champagne)\b/.test(productText)
+            : departmentText.includes("spirits")
+              ? /\b(spirits?|vodka|whisky|whiskey|gin|rum|brandy|tequila)\b/.test(productText)
+              : /liquor|alcohol/i.test(departmentText) && isAlcoholicProduct(product.menu_category, product.name);
+        return menuCategory === normalizedDepartmentName
+          || (menuCategory && normalizedDepartmentName && ` ${menuCategory} `.includes(` ${normalizedDepartmentName} `))
+          || matchesDepartmentAlcohol;
+      });
+    }
+    return vendor.categories.some((category) => browseCategoryIds.includes(category.id)
+      || (category.parent_id && browseCategoryIds.includes(category.parent_id)))
+      || vendor.category && (browseCategoryIds.includes(vendor.category.id)
+        || (vendor.category.parent_id && browseCategoryIds.includes(vendor.category.parent_id)))
+      || vendor.products.some((product) => {
+        const menuCategory = (product.menu_category ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        return browseCategoryLabels.some((label) => {
+          const normalizedLabel = label.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+          return normalizedLabel !== "" && (menuCategory === normalizedLabel
+            || (menuCategory && ` ${menuCategory} `.includes(` ${normalizedLabel} `)));
+        });
+      });
+  }, [activeBrowseDepartment, browseCategoryIds, browseCategoryLabels]);
   const browseTitle = browseCategory?.name
     ?? browseService?.label
     ?? "Shop";
@@ -750,6 +793,7 @@ export function MarketHome({
     const service = browseService ?? marketplaceServiceForCategory(category.slug);
     const params = new URLSearchParams({ category: category.slug });
     if (service) params.set("service", service.id);
+    setActiveBrowseDepartment(null);
     setActiveBrowseCategory(category.slug);
     if (service) setActiveBrowseService(service.id);
     window.history.pushState({}, "", `/browse?${params.toString()}`);
@@ -811,9 +855,17 @@ export function MarketHome({
             {browseDepartmentOptions.map((department) => <button
               key={department.id}
               type="button"
-              className={`cm-quick-pick${selectedCategories.includes(department.name) ? " is-selected" : ""}`}
-              aria-pressed={selectedCategories.includes(department.name)}
-              onClick={() => toggleMenuCategory(department.name)}
+              className={`cm-quick-pick${activeBrowseDepartment?.id === department.id ? " is-selected" : ""}`}
+              aria-pressed={activeBrowseDepartment?.id === department.id}
+              onClick={() => {
+                setActiveBrowseDepartment(activeBrowseDepartment?.id === department.id ? null : department);
+                const params = new URLSearchParams(window.location.search);
+                if (activeBrowseDepartment?.id === department.id) params.delete("department");
+                else params.set("department", department.slug);
+                window.history.replaceState({}, "", `/browse?${params.toString()}`);
+                const results = document.getElementById("market-results");
+                if (results) window.scrollTo({ top: results.getBoundingClientRect().top + window.scrollY - 120, behavior: "smooth" });
+              }}
             >
               <i aria-hidden="true"><CategoryIcon name={department.name} className="h-8 w-8" /></i>
               <span>{department.name}</span>
