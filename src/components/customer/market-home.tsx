@@ -25,6 +25,7 @@ import {
   marketplaceServiceForCategory,
 } from "@/lib/marketplace-services";
 import {
+  isAlcoholicProduct,
   productMatchesMarketplaceCategory,
   vendorMatchesMarketplaceCategory,
 } from "@/lib/marketplace-product-categories";
@@ -660,15 +661,32 @@ export function MarketHome({
     !activeBrowseCategory ? browseService?.label : undefined,
   ].filter((label): label is string => Boolean(label)), [browseCategory?.name, browseService, activeBrowseCategory]);
   const matchesBrowseScopeIgnoringStock = useCallback((vendor: Vendor) => {
-    if (!browseCategoryIds || browseCategoryIds.length === 0) return true;
+    if (!browseCategoryIds) return true;
     if (activeBrowseDepartment) {
       return vendor.products.some((product) => {
-        if (product.catalogue_category_id === activeBrowseDepartment.id
-          || product.catalogue_category_name === activeBrowseDepartment.name) return true;
-        if (product.catalogue_department_id === activeBrowseDepartment.id
-          || product.catalogue_department_name === activeBrowseDepartment.name) return true;
-        return Boolean(activeBrowseDepartment.parent_id
-          && product.catalogue_department_id === activeBrowseDepartment.parent_id);
+        const departmentName = activeBrowseDepartment.name.trim().toLowerCase();
+        const productCategory = (product.catalogue_category_name ?? product.menu_category ?? "").trim().toLowerCase();
+        const productDepartment = (product.catalogue_department_name ?? "").trim().toLowerCase();
+        const productText = `${product.name} ${product.menu_category ?? ""}`.trim().toLowerCase();
+        const exactCategory = product.catalogue_category_id === activeBrowseDepartment.id
+          || product.catalogue_category_name === activeBrowseDepartment.name;
+        const exactDepartment = product.catalogue_department_id === activeBrowseDepartment.id
+          || product.catalogue_department_name === activeBrowseDepartment.name;
+        const departmentCategoryMatch = productCategory === departmentName
+          || productDepartment === departmentName
+          || productText.includes(departmentName);
+        const alcoholMatch = /liquor|alcohol|beer|cider|wine|spirits/i.test(departmentName)
+          && isAlcoholicProduct(product.menu_category, product.name);
+        const beerMatch = /\bbeer\b/.test(departmentName)
+          && /\b(beer|lager|ale)\b/.test(productText);
+        const ciderMatch = /cider|cooler/i.test(departmentName)
+          && /\b(cider|cooler)\b/.test(productText);
+        const wineMatch = /\bwine\b/.test(departmentName)
+          && /\b(wine|champagne)\b/.test(productText);
+        const spiritsMatch = /\bspirits\b/.test(departmentName)
+          && /\b(spirits?|vodka|whisky|whiskey|gin|rum|brandy|tequila)\b/.test(productText);
+        return exactCategory || exactDepartment || departmentCategoryMatch
+          || alcoholMatch || beerMatch || ciderMatch || wineMatch || spiritsMatch;
       });
     }
     return vendor.products.some((product) => {
@@ -677,7 +695,11 @@ export function MarketHome({
       const menuCategory = (product.menu_category ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
       const wantsLiquor = activeBrowseCategory === "alcohol" || activeBrowseCategory === "liquor"
         || browseCategoryLabels.some((label) => /liquor|alcohol/i.test(label));
-      if (wantsLiquor && (catalogueDepartment.includes("liquor") || catalogueDepartment.includes("alcohol"))) return true;
+      if (wantsLiquor && (
+        catalogueDepartment.includes("liquor")
+        || catalogueDepartment.includes("alcohol")
+        || isAlcoholicProduct(product.menu_category, product.name)
+      )) return true;
       return browseCategoryLabels.some((label) => {
         const normalizedLabel = label.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
         return normalizedLabel !== ""
@@ -689,7 +711,7 @@ export function MarketHome({
     });
   }, [activeBrowseDepartment, browseCategoryIds, browseCategoryLabels]);
   const matchesBrowseScope = useCallback((vendor: Vendor) => {
-    if (!browseCategoryIds || browseCategoryIds.length === 0) return true;
+    if (!browseCategoryIds) return true;
     if (!matchesBrowseScopeIgnoringStock(vendor)) return false;
     return vendor.products.some((product) => {
       if (!(!product.track_stock || (product.stock_count ?? 0) > 0 || (product.nearby_stock_count ?? 0) > 0)) return false;
@@ -698,8 +720,13 @@ export function MarketHome({
         || product.catalogue_category_name === activeBrowseDepartment.name
         || product.catalogue_department_id === activeBrowseDepartment.id
         || product.catalogue_department_name === activeBrowseDepartment.name
-        || Boolean(activeBrowseDepartment.parent_id
-          && product.catalogue_department_id === activeBrowseDepartment.parent_id);
+        || (product.catalogue_category_name ?? product.menu_category ?? "").trim().toLowerCase() === activeBrowseDepartment.name.trim().toLowerCase()
+        || (activeBrowseDepartment.name.toLowerCase().includes("beer") && /\b(beer|lager|ale)\b/i.test(`${product.name} ${product.menu_category ?? ""}`))
+        || (activeBrowseDepartment.name.toLowerCase().match(/cider|cooler/) && /\b(cider|cooler)\b/i.test(`${product.name} ${product.menu_category ?? ""}`))
+        || (activeBrowseDepartment.name.toLowerCase().includes("wine") && /\b(wine|champagne)\b/i.test(`${product.name} ${product.menu_category ?? ""}`))
+        || (activeBrowseDepartment.name.toLowerCase().includes("spirits") && /\b(spirits?|vodka|whisky|whiskey|gin|rum|brandy|tequila)\b/i.test(`${product.name} ${product.menu_category ?? ""}`))
+        || (/(liquor|alcohol)/i.test(activeBrowseDepartment.name)
+          && isAlcoholicProduct(product.menu_category, product.name));
       }
       const catalogueDepartment = (product.catalogue_department_name ?? "").trim().toLowerCase();
       const catalogueCategory = (product.catalogue_category_name ?? "").trim().toLowerCase();
