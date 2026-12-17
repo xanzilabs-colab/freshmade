@@ -4215,9 +4215,10 @@ html body .cm-active-order{background:var(--fm-teal-dark)!important}
 
 /* Full-screen item details and product favourites */
 .cm-item-sheet-backdrop{z-index:150;align-items:stretch;padding:0;background:#fff;animation:none}
-.cm-item-sheet-backdrop.is-product-page{z-index:150}
+.cm-item-sheet-backdrop.is-product-page{--cm-item-page-gutter:clamp(16px,4vw,36px);z-index:150}
 .cm-item-sheet{width:100%;max-width:none;height:100dvh;max-height:100dvh;padding:0;border-radius:0;background:#fff;box-shadow:none;animation:cm-product-page-in .28s var(--fm-ease)}
 .cm-item-sheet-scroll{padding-bottom:10px}
+.cm-item-sheet-backdrop.is-product-page .cm-item-sheet-scroll{padding-top:calc(env(safe-area-inset-top) + 72px)}
 .cm-item-sheet-grab{display:none}
 .cm-item-sheet-close{top:calc(env(safe-area-inset-top) + 14px);right:auto;left:14px;width:42px;height:42px;background:#fff}
 .cm-item-sheet-close svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -4234,7 +4235,8 @@ html body .cm-active-order{background:var(--fm-teal-dark)!important}
 .cm-item-age-badge strong{font-size:18px;font-weight:900}
 .cm-item-age-badge span{margin-top:2px;font-size:7px;font-weight:900;letter-spacing:.08em}
 .cm-item-sheet-prep{right:14px;bottom:14px;left:auto}
-.cm-item-sheet-content,.cm-item-sheet-content.has-image{padding:18px clamp(16px,4vw,36px) 8px}
+.cm-item-sheet-content,.cm-item-sheet-content.has-image{padding:18px var(--cm-item-page-gutter,clamp(16px,4vw,36px)) 8px}
+.cm-item-sheet-backdrop.is-product-page .cm-item-recommendations-rail{width:calc(100% + var(--cm-item-page-gutter) + var(--cm-item-page-gutter));margin-left:calc(-1 * var(--cm-item-page-gutter));padding:0 var(--cm-item-page-gutter) 6px}
 .cm-item-page-title{margin:0;font-size:clamp(24px,4vw,34px);font-weight:850;line-height:1.12;letter-spacing:-.035em}
 .cm-item-page-size{margin:5px 0 0;color:var(--fm-mute);font-size:14px;font-weight:600}
 .cm-item-page-price{margin:10px 0 0;font-size:clamp(23px,3vw,30px);font-weight:900;line-height:1.1}
