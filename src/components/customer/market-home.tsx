@@ -748,6 +748,11 @@ export function MarketHome({
   }), [categories, selectedCategories]);
 
   const vendorHomeService = useCallback((vendor: Vendor) => {
+    const assignedText = normalizeText([
+      vendor.category?.name,
+      ...vendor.categories.map((category) => category.name),
+    ].filter(Boolean).join(" "));
+    if (/garden|fresh produce|nursery/.test(assignedText)) return "gardens";
     const assignedIds = new Set([
       vendor.category?.id,
       ...vendor.categories.map((category) => category.id),
@@ -758,10 +763,6 @@ export function MarketHome({
       if ([...assignedIds].some((id) => serviceIds.has(id))) return service.id;
       if (vendor.category?.parent_id && serviceIds.has(vendor.category.parent_id)) return service.id;
     }
-    const assignedText = normalizeText([
-      vendor.category?.name,
-      ...vendor.categories.map((category) => category.name),
-    ].filter(Boolean).join(" "));
     if (/liquor|alcohol|beer|wine|spirits/.test(assignedText)) return "liquor";
     if (/hubbly|shisha|hookah/.test(assignedText)) return "hubbly";
     if (/live chicken|livestock|poultry/.test(assignedText)) return "chicks";
@@ -776,11 +777,22 @@ export function MarketHome({
     if (/liquor|alcohol|beer|cider|wine|spirits/.test(`${catalogueDepartment} ${catalogueCategory}`)
       || isAlcoholicProduct(product.menu_category, product.name)) return "liquor";
     if (/hubbly|shisha|hookah/.test(`${catalogueDepartment} ${catalogueCategory} ${text}`)) return "hubbly";
+    if (/fresh produce|garden|plant|nursery/.test(`${catalogueDepartment} ${catalogueCategory}`)) return "gardens";
     return vendorHomeService(vendor);
   }, [vendorHomeService]);
 
   const scopeMatchingVendors = useCallback((requireStock: boolean) => {
-    if (!browseMode || (!isBrowseScoped)) return vendors;
+    if (!browseMode) {
+      return vendors.flatMap((vendor) => {
+        const products = vendor.products.filter((product) => {
+          if (requireStock && !productInStock(product)) return false;
+          const service = productService(product, vendor);
+          return service === "food" || service === "gardens";
+        });
+        return products.length ? [{ ...vendor, products }] : [];
+      });
+    }
+    if (!isBrowseScoped) return vendors;
     if (!browseService) return vendors;
     const isSubCategory = Boolean(activeBrowseCategory && activeBrowseCategory !== browseService.categorySlug);
     const scopeCategoryIds = new Set(browseCategoryIds ?? []);
@@ -823,7 +835,8 @@ export function MarketHome({
     })
     .sort((a, b) => (b.product.order_count ?? 0) - (a.product.order_count ?? 0) || a.product.name.localeCompare(b.product.name))
     .slice(0, 40), [matchesSelectedCategories, popularItemsAvailable, query, scopedVendors]);
-  const dishes = useMemo(() => visible.flatMap((vendor) => vendor.products.slice(0, 3).map((product) => ({ product, vendor }))), [visible]);
+  const dishes = useMemo(() => visible.flatMap((vendor) => vendor.products.slice(0, 3).map((product) => ({ product, vendor })))
+    .filter(({ product, vendor }) => browseMode || productService(product, vendor) === "food"), [browseMode, productService, visible]);
   const categoryMatches = useCallback((vendor: Vendor, names: string[]) => {
     const categoryIds = categories.filter((category) => names.includes(category.name)).flatMap((category) => category.categoryIds ?? []);
     return vendorMatchesMarketplaceCategory(vendor, names, categoryIds);
@@ -834,8 +847,9 @@ export function MarketHome({
       .map((product) => ({ product, vendor }));
   }).sort((a, b) => b.product.order_count - a.product.order_count).slice(0, limit), [visible]);
   const popularItems = useMemo(() => visible.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
+    .filter(({ product, vendor }) => browseMode || productService(product, vendor) === "food")
     .sort((a, b) => b.product.order_count - a.product.order_count || a.product.name.localeCompare(b.product.name))
-    .slice(0, 10), [visible]);
+    .slice(0, 10), [browseMode, productService, visible]);
   const featuredStores = useMemo(() => visible
     .slice()
     .sort((a, b) => Number(b.is_open) - Number(a.is_open)
@@ -864,7 +878,8 @@ export function MarketHome({
     .sort((a, b) => b.product.order_count - a.product.order_count)
     .slice(0, 30), [visible]);
   const serviceSections = useMemo(() => MARKETPLACE_SERVICES
-    .filter((service) => service.id !== "parcel" && (!browseMode || !browseService || service.id === browseService.id))
+    .filter((service) => service.id !== "parcel"
+      && (browseMode ? (!browseService || service.id === browseService.id) : service.id === "food"))
     .map((service) => {
       const categoryIds = marketplaceServiceCategoryIds(service, categories);
       const serviceCategorySlugs = new Set<string>(service.categorySlugs);

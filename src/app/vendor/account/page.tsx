@@ -34,6 +34,11 @@ export default async function VendorAccountPage() {
       <p className="mt-1 text-sm text-[var(--text-2)]">Vendor account and sign-in settings.</p>
       <Link className="mt-4 inline-flex font-bold text-[var(--primary-700)]" href="/vendor/settings/security">Manage sign-in methods</Link>
     </section>
+    <section className="card mt-5 p-4">
+      <h2 className="font-bold">Boost your store</h2>
+      <p className="mt-1 text-sm text-[var(--text-2)]">Purchase a capped routing preference for shop-department vendors.</p>
+      <Link className="mt-4 inline-flex font-bold text-[var(--primary-700)]" href="/vendor/boost">View boost options</Link>
+    </section>
     <VendorSignOut />
   </main>;
 }

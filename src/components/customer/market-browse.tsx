@@ -1,6 +1,6 @@
 "use client";
 
-import { MarketHome } from "./market-home";
+import { ShopCataloguePage } from "./shop-catalogue-page";
 
 export function MarketBrowse({
   initialCategory,
@@ -9,5 +9,7 @@ export function MarketBrowse({
   initialCategory?: string;
   initialService?: string;
 }) {
-  return <MarketHome browseMode initialCategory={initialCategory} initialService={initialService} />;
+  void initialCategory;
+  void initialService;
+  return <ShopCataloguePage />;
 }
