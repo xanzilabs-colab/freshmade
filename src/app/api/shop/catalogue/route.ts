@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { hasSupabaseEnv } from "@/lib/env";
+import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
 import { catalogImageUrl } from "@/lib/catalog-images";
+import { aggregateShopCatalogueStock, type ShopCatalogueStockEntry } from "@/lib/shop-catalogue-stock";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,7 @@ type ShopVendorRow = {
   business_name: string;
   is_store_active: boolean;
   orders_paused: boolean;
+  department?: string | null;
 };
 
 async function fetchAllCatalogueProducts(admin: ReturnType<typeof supabaseAdmin>): Promise<CatalogueProduct[]> {
@@ -45,90 +47,92 @@ export async function GET() {
   if (!hasSupabaseEnv()) return NextResponse.json({ products: [], departments: [], categories: [] });
 
   const admin = supabaseAdmin();
-  const [{ data: partners, error: partnersError }, { data: listings, error: listingsError }, { data: departments, error: departmentsError }, { data: categories, error: categoriesError }, catalogue] = await Promise.all([
-    admin.from("shop_run_partners").select("id,vendor_id,is_enabled").eq("is_enabled", true),
-    admin.from("shop_catalogue_partner_products").select("partner_id,catalogue_product_id,price_cents,stock_qty,is_available").eq("is_available", true),
+  const [{ data: departments, error: departmentsError }, { data: categories, error: categoriesError }, catalogue] = await Promise.all([
     admin.from("shop_catalogue_departments").select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
     admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
     fetchAllCatalogueProducts(admin),
   ]);
-  if (partnersError || listingsError || departmentsError || categoriesError) {
+  if (departmentsError || categoriesError) {
+    console.error("Could not load Shop catalogue departments or categories.", { departmentsError, categoriesError });
     return NextResponse.json({ error: "Could not load shop catalogue." }, { status: 500 });
   }
 
-  const vendorIds = [...new Set((partners ?? []).map((partner) => partner.vendor_id as string))];
-  const vendorsWithLocation = await admin.from("vendors")
-    .select("id,slug,business_name,is_store_active,orders_paused,zone_id,department")
-    .in("id", vendorIds);
-  let vendorRows: ShopVendorRow[] = (vendorsWithLocation.data ?? []) as ShopVendorRow[];
-  if (vendorsWithLocation.error) {
-    const vendorsFallback = await admin.from("vendors")
-      .select("id,slug,business_name,is_store_active,orders_paused")
-      .in("id", vendorIds);
-    if (vendorsFallback.error) return NextResponse.json({ error: "Could not load shop partners." }, { status: 500 });
-    vendorRows = (vendorsFallback.data ?? []) as ShopVendorRow[];
-  }
-
-  const eligibleVendorIds = new Set(vendorRows
-    .filter((vendor) => vendor.is_store_active && !vendor.orders_paused)
-    .map((vendor) => vendor.id));
-  const vendorsById = new Map(vendorRows.map((vendor) => [vendor.id, vendor]));
-  const partnersById = new Map((partners ?? []).map((partner) => [partner.id, partner]));
-
-  const eligibleListings = (listings ?? []).filter((listing) => {
-    const partner = partnersById.get(listing.partner_id);
-    return Boolean(partner && eligibleVendorIds.has(partner.vendor_id) && (listing.stock_qty ?? 0) > 2);
-  });
-  const catalogueIds = [...new Set(eligibleListings.map((listing) => listing.catalogue_product_id as string))];
+  const catalogueIds = (catalogue ?? []).map((product) => product.id);
   const menuResult = catalogueIds.length
     ? await admin.from("products")
-      .select("id,vendor_id,catalogue_product_id,name,price_cents,image_path")
+      .select("id,vendor_id,catalogue_product_id,is_available,track_stock,stock_count,deleted_at")
       .in("catalogue_product_id", catalogueIds)
+      .eq("is_available", true)
+      .eq("track_stock", true)
+      .gt("stock_count", 2)
       .is("deleted_at", null)
     : { data: [], error: null };
-  if (menuResult.error) return NextResponse.json({ error: "Could not load shop menu products." }, { status: 500 });
-
+  if (menuResult.error) {
+    console.error("Could not load Shop vendor catalogue stock.", menuResult.error);
+    return NextResponse.json({ error: "Could not load shop products." }, { status: 500 });
+  }
+  const vendorIds = [...new Set((menuResult.data ?? []).map((product) => product.vendor_id as string))];
+  if (!vendorIds.length) {
+    return NextResponse.json({ products: [], departments: departments ?? [], categories: categories ?? [] });
+  }
+  const demoEnabled = demoVendorsEnabled();
+  let vendorQuery = admin.from("vendors")
+    .select("id,slug,business_name,is_store_active,orders_paused,department")
+    .in("id", vendorIds)
+    .in("status", ["active", "proxy_approved"])
+    .eq("is_store_active", true)
+    .eq("orders_paused", false);
+  if (!demoEnabled) vendorQuery = vendorQuery.eq("is_demo", false);
+  const vendorsWithDepartment = await vendorQuery;
+  let vendorRows: ShopVendorRow[];
+  if (vendorsWithDepartment.error) {
+    let fallbackQuery = admin.from("vendors")
+      .select("id,slug,business_name,is_store_active,orders_paused")
+      .in("id", vendorIds)
+      .in("status", ["active", "proxy_approved"])
+      .eq("is_store_active", true)
+      .eq("orders_paused", false);
+    if (!demoEnabled) fallbackQuery = fallbackQuery.eq("is_demo", false);
+    const vendorsFallback = await fallbackQuery;
+    if (vendorsFallback.error) {
+      console.error("Could not load Shop vendors.", vendorsFallback.error);
+      return NextResponse.json({ error: "Could not load shop partners." }, { status: 500 });
+    }
+    vendorRows = (vendorsFallback.data ?? []) as ShopVendorRow[];
+  } else {
+    vendorRows = (vendorsWithDepartment.data ?? []) as ShopVendorRow[];
+  }
+  const statusResults = await Promise.all(vendorRows.map((vendor) =>
+    admin.rpc("vendor_is_open_now", { p_vendor: vendor.id }),
+  ));
+  if (statusResults.some((status) => status.error)) {
+    console.error("Could not load Shop vendor availability.", statusResults.filter((status) => status.error));
+    return NextResponse.json({ error: "Could not load shop availability." }, { status: 500 });
+  }
+  const vendorsById = new Map(vendorRows
+    .filter((vendor, index) => (
+      statusResults[index].data === true
+      && vendor.department !== "food"
+    ))
+    .map((vendor) => [vendor.id, vendor]));
   const catalogueById = new Map((catalogue ?? []).map((product) => [product.id, product]));
   const departmentsById = new Map((departments ?? []).map((department) => [department.id, department]));
   const categoriesById = new Map((categories ?? []).map((category) => [category.id, category]));
-  const menuByCatalogueAndVendor = new Map(
-    (menuResult.data ?? []).map((product) => [`${product.vendor_id}:${product.catalogue_product_id}`, product]),
-  );
-  const aggregated = new Map<string, {
-    product: CatalogueProduct;
-    combinedStock: number;
-    partnerCount: number;
-    partnerIds: Set<string>;
-  }>();
-
-  for (const listing of eligibleListings) {
-    const product = catalogueById.get(listing.catalogue_product_id) as CatalogueProduct | undefined;
-    const partner = partnersById.get(listing.partner_id);
-    if (!product || !partner) continue;
-    const vendor = vendorsById.get(partner.vendor_id);
-    if (!vendor) continue;
-    const identity = product.barcode
-      ? `barcode:${product.barcode.trim()}`
-      : `name:${(product.brand ?? "").trim().toLowerCase()}:${product.name.trim().toLowerCase()}:${(product.size_label ?? "").trim().toLowerCase()}`;
-    const current = aggregated.get(identity);
-    const partnerIds = current?.partnerIds ?? new Set<string>();
-    partnerIds.add(partner.vendor_id);
-    aggregated.set(identity, {
-      product,
-      combinedStock: (current?.combinedStock ?? 0) + (listing.stock_qty ?? 0),
-      partnerCount: partnerIds.size,
-      partnerIds,
-    });
-  }
-
-  const products = [...aggregated.entries()].flatMap(([, aggregate]) => {
+  const stockEntries: ShopCatalogueStockEntry[] = (menuResult.data ?? []).flatMap((menuProduct) => {
+    const catalogueProduct = catalogueById.get(menuProduct.catalogue_product_id as string) as CatalogueProduct | undefined;
+    const vendor = vendorsById.get(menuProduct.vendor_id as string);
+    if (!catalogueProduct || !vendor || !menuProduct.stock_count) return [];
+    return [{
+      product: catalogueProduct,
+      vendorId: vendor.id,
+      menuProductId: menuProduct.id,
+      stockCount: menuProduct.stock_count,
+    }];
+  });
+  const products = aggregateShopCatalogueStock(stockEntries).flatMap((aggregate) => {
     const product = aggregate.product;
-    const listing = eligibleListings.find((item) => item.catalogue_product_id === product.id);
-    const partner = listing ? partnersById.get(listing.partner_id) : undefined;
-    const vendor = partner ? vendorsById.get(partner.vendor_id) : undefined;
-    if (!vendor || !partner) return [];
-    const menuProduct = menuByCatalogueAndVendor.get(`${vendor.id}:${product.id}`);
-    if (!menuProduct) return [];
+    const vendor = vendorsById.get(aggregate.vendorId);
+    if (!vendor) return [];
     const department = departmentsById.get(product.department_id ?? "");
     const category = categoriesById.get(product.category_id ?? "");
     const imagePath = product.image_path;
@@ -139,7 +143,7 @@ export async function GET() {
       sizeLabel: product.size_label,
       barcode: product.barcode,
       priceCents: product.price_cents,
-      image: catalogImageUrl(imagePath, (path) => admin.storage.from("shop-catalogue").getPublicUrl(path).data.publicUrl),
+      image: catalogImageUrl(imagePath, (path) => admin.storage.from("shop-catalogue-images").getPublicUrl(path).data.publicUrl),
       departmentId: product.department_id,
       departmentName: department?.name ?? null,
       categoryId: product.category_id,
@@ -149,7 +153,7 @@ export async function GET() {
       vendorId: vendor.id,
       vendorSlug: vendor.slug,
       vendorName: vendor.business_name,
-      menuProductId: menuProduct.id,
+      menuProductId: aggregate.menuProductId,
     }];
   });
 

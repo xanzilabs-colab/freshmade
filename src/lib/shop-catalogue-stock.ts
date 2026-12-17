@@ -1,0 +1,51 @@
+type CatalogueProduct = {
+  id: string;
+  name: string;
+  brand: string | null;
+  size_label: string | null;
+  barcode: string | null;
+  price_cents: number;
+  image_path: string | null;
+  department_id: string | null;
+  category_id: string | null;
+};
+
+export type ShopCatalogueStockEntry = {
+  product: CatalogueProduct;
+  vendorId: string;
+  menuProductId: string;
+  stockCount: number;
+};
+
+export function aggregateShopCatalogueStock(entries: readonly ShopCatalogueStockEntry[]) {
+  const aggregates = new Map<string, {
+    product: CatalogueProduct;
+    vendorId: string;
+    menuProductId: string;
+    combinedStock: number;
+    partnerIds: Set<string>;
+  }>();
+
+  for (const entry of entries) {
+    if (entry.stockCount <= 2) continue;
+    const product = entry.product;
+    const identity = product.barcode?.trim()
+      ? `barcode:${product.barcode.trim()}`
+      : `name:${(product.brand ?? "").trim().toLowerCase()}:${product.name.trim().toLowerCase()}:${(product.size_label ?? "").trim().toLowerCase()}`;
+    const current = aggregates.get(identity);
+    const partnerIds = current?.partnerIds ?? new Set<string>();
+    partnerIds.add(entry.vendorId);
+    aggregates.set(identity, {
+      product: current?.product ?? product,
+      vendorId: current?.vendorId ?? entry.vendorId,
+      menuProductId: current?.menuProductId ?? entry.menuProductId,
+      combinedStock: (current?.combinedStock ?? 0) + entry.stockCount,
+      partnerIds,
+    });
+  }
+
+  return [...aggregates.values()].map(({ partnerIds, ...aggregate }) => ({
+    ...aggregate,
+    partnerCount: partnerIds.size,
+  }));
+}

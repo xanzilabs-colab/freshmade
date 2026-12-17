@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { CustomerHeader } from "./customer-header";
+import { CustomerFooter } from "./customer-footer";
 import { useCart } from "./cart-store";
 import { zar } from "@/lib/money";
 
@@ -120,7 +121,7 @@ export function ShopCataloguePage() {
         <Link href="/shop-lists/new?kind=errands"><strong>Errands</strong><small>Items outside the catalogue</small></Link>
       </section>
       {loading ? <p className="cm-shop-catalogue-status">Loading shop products…</p> : loadError ? <p className="cm-shop-catalogue-status" role="alert">{loadError}</p> : filtered.length === 0 ? <section className="cm-section cm-shop-items-section">
-        <div className="cm-section-heading"><h2>All items</h2></div>
+        <div className="cm-section-heading"><h2>{category}</h2></div>
         <p className="cm-shop-catalogue-status">No shop products available for this category yet.</p>
       </section> : <section className="cm-section cm-shop-items-section">
         <div className="cm-section-heading">
@@ -154,5 +155,6 @@ export function ShopCataloguePage() {
         </div>
       </section>}
     </main>
+    <CustomerFooter />
   </div>;
 }
