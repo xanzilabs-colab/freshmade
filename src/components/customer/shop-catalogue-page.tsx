@@ -24,16 +24,16 @@ type ShopProduct = {
   menuProductId: string;
 };
 
-const CATEGORY_TABS = ["All", "Groceries", "Drinks", "Liquor", "Hubbly", "Gardens", "Live chickens"];
+const CATEGORY_TABS = ["All items", "Groceries", "Drinks", "Liquor (18+)", "Hubbly", "Gardens and local market", "Live chickens"];
 
 function matchesCategory(product: ShopProduct, category: string) {
-  if (category === "All") return true;
+  if (category === "All items") return true;
   const department = `${product.departmentName ?? ""} ${product.categoryName ?? ""}`.toLowerCase();
   if (category === "Groceries") return /bakery|pantry|fresh produce|grocer|household|personal care|snack|maize|meat|dairy|frozen/.test(department);
   if (category === "Drinks") return /beverage|drink|juice|cordial|water|coffee|tea/.test(department);
-  if (category === "Liquor") return /liquor|beer|wine|spirits|alcohol|cider/.test(department);
+  if (category === "Liquor (18+)") return /liquor|beer|wine|spirits|alcohol|cider/.test(department);
   if (category === "Hubbly") return /hubbly|shisha|hookah/.test(department);
-  if (category === "Gardens") return /fresh produce|garden|plant/.test(department);
+  if (category === "Gardens and local market") return /fresh produce|garden|plant/.test(department);
   if (category === "Live chickens") return /live poultry|chicken|poultry/.test(department);
   return false;
 }
@@ -41,19 +41,25 @@ function matchesCategory(product: ShopProduct, category: string) {
 export function ShopCataloguePage() {
   const cart = useCart();
   const [products, setProducts] = useState<ShopProduct[]>([]);
-  const [category, setCategory] = useState("All");
+  const [category, setCategory] = useState("All items");
   const [query, setQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     let active = true;
     void fetch("/api/shop/catalogue", { cache: "no-store" })
       .then(async (response) => {
         const body = await response.json() as { products?: ShopProduct[] };
+        if (!response.ok) throw new Error("Could not load shop products. Please try again.");
         if (active) setProducts(Array.isArray(body.products) ? body.products : []);
       })
-      .catch(() => {
-        if (active) setProducts([]);
+      .catch((reason: unknown) => {
+        if (active) {
+          setProducts([]);
+          setLoadError(reason instanceof Error ? reason.message : "Could not load shop products. Please try again.");
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -64,8 +70,9 @@ export function ShopCataloguePage() {
   const filtered = useMemo(() => products.filter((product) =>
     matchesCategory(product, category)
     && `${product.name} ${product.brand ?? ""} ${product.departmentName ?? ""} ${product.categoryName ?? ""}`
-      .toLowerCase().includes(query.trim().toLowerCase()),
-  ), [category, products, query]);
+      .toLowerCase().includes(submittedQuery.trim().toLowerCase())
+    && product.combinedStock > 0,
+  ), [category, products, submittedQuery]);
 
   const addProduct = (product: ShopProduct) => {
     cart.add({
@@ -100,10 +107,10 @@ export function ShopCataloguePage() {
     <main className="cm-page cm-shop-catalogue-page">
       <h1>Shop</h1>
       <p className="cm-shop-catalogue-lede">Everyday groceries and drinks, delivered.</p>
-      <div className="cm-shop-catalogue-search">
+      <form className="cm-shop-catalogue-search" onSubmit={(event) => { event.preventDefault(); setSubmittedQuery(query); }}>
         <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search shop products" aria-label="Search shop products" />
-        <button type="button" aria-label="Search">Search</button>
-      </div>
+        <button type="submit" aria-label="Search shop products">Search</button>
+      </form>
       <nav className="cm-shop-catalogue-categories" aria-label="Shop categories">
         {CATEGORY_TABS.map((tab) => <button key={tab} type="button" className={category === tab ? "is-active" : ""} aria-pressed={category === tab} onClick={() => setCategory(tab)}>{tab}</button>)}
       </nav>
@@ -112,7 +119,15 @@ export function ShopCataloguePage() {
         <Link href="/shop-lists/new?kind=stokvel"><strong>Stokvel</strong><small>Shop together</small></Link>
         <Link href="/shop-lists/new?kind=errands"><strong>Errands</strong><small>Items outside the catalogue</small></Link>
       </section>
-      {loading ? <p className="cm-shop-catalogue-status">Loading shop products…</p> : filtered.length === 0 ? <p className="cm-shop-catalogue-status">No shop products available.</p> : <section className="cm-shop-catalogue-grid">
+      {loading ? <p className="cm-shop-catalogue-status">Loading shop products…</p> : loadError ? <p className="cm-shop-catalogue-status" role="alert">{loadError}</p> : filtered.length === 0 ? <section className="cm-section cm-shop-items-section">
+        <div className="cm-section-heading"><h2>All items</h2></div>
+        <p className="cm-shop-catalogue-status">No shop products available for this category yet.</p>
+      </section> : <section className="cm-section cm-shop-items-section">
+        <div className="cm-section-heading">
+          <h2>{category === "All items" ? "All items" : category}</h2>
+          <span>{filtered.length} {filtered.length === 1 ? "item" : "items"}</span>
+        </div>
+        <div className="cm-shop-catalogue-grid">
         {filtered.map((product) => {
           const quantity = quantityFor(product);
           const stock = product.combinedStock;
@@ -136,6 +151,7 @@ export function ShopCataloguePage() {
             <small className="cm-shop-product-availability">Available from {product.partnerCount} nearby partners</small>
           </article>;
         })}
+        </div>
       </section>}
     </main>
   </div>;
