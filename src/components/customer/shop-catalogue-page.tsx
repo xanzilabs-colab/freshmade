@@ -129,10 +129,14 @@ export function ShopCataloguePage({
                 ? <div className="cm-shop-product-stepper">
                   <button type="button" aria-label={`Remove one ${product.name}`} onClick={() => setQuantity(product, quantity - 1)}>−</button>
                   <span>{quantity}</span>
-                  <button type="button" aria-label={`Add one ${product.name}`} disabled={quantity >= maxVendorQuantity} onClick={() => setQuantity(product, quantity + 1)}>+</button>
+                  <button type="button" aria-label={`Add one ${product.name}`} disabled={quantity >= maxVendorQuantity} onClick={() => setQuantity(product, quantity + 1)}>
+                    <Image src="/assets/icons-more/plus.png" alt="" width={20} height={20} unoptimized />
+                  </button>
                 </div>
                 : product.availableNow || !canSchedule
-                  ? <button type="button" className="cm-shop-product-add" aria-label={`Add ${product.name}`} disabled={!product.availableNow} onClick={() => addProduct(product)}>+</button>
+                  ? <button type="button" className="cm-shop-product-add" aria-label={`Add ${product.name}`} disabled={!product.availableNow} onClick={() => addProduct(product)}>
+                    <Image src="/assets/icons-more/plus.png" alt="" width={24} height={24} unoptimized />
+                  </button>
                   : null}
             </div>
             <strong>{product.name}</strong>
