@@ -5069,6 +5069,17 @@ html body .cm-address-options-backdrop{background:rgba(0,20,19,.45)}
 .ar .ar-big input{border:0;outline:0;font-size:44px;font-weight:800;width:100%;letter-spacing:-.03em;background:none;min-width:0;padding:0}
 @media(min-width:720px){.ar .ar-ov{align-items:center}.ar .ar-sheet{border-radius:24px;max-height:86vh}.ar .ar-sheet:before{display:none}.ar .ar-favgrid{grid-template-columns:1fr 1fr}.ar .ar-pgrid{grid-template-columns:repeat(3,1fr)}}
 
+/* Landing final shape rules: ticker removed, neighbourhood cards rounded,
+   and the manifesto sign remains square. */
+body.is-landing .ticker,
+body.is-landing .m-tick{display:none!important}
+
+body.is-landing .dv .market-feature,
+body.is-landing .dv .market-mini,
+body.is-landing .dv .m-slide,
+body.is-landing .m-slide{border-radius:26px!important}
+body.is-landing .m-sign{border-radius:0!important}
+
 /* =====================================================================
    LANDING REFERENCE (desktop + mobile)
    Mirrors freshamade-redesign-v4 structure and spacing while retaining
@@ -5266,3 +5277,10 @@ body.is-landing .dv,body.is-landing .mv{font-family:var(--landing-sans)}
   body.is-landing .m-faq summary{font:400 21px/1.15 var(--landing-serif)}
   body.is-landing .mfoot{margin-top:0;border-radius:0;background:var(--fm-teal-dark)}
 }
+
+body.is-landing .ticker,
+body.is-landing .m-tick{display:none!important}
+body.is-landing .dv .market-feature,
+body.is-landing .dv .market-mini,
+body.is-landing .m-slide{border-radius:26px!important}
+body.is-landing .m-sign{border-radius:0!important}

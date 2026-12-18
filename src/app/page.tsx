@@ -312,18 +312,6 @@ export default function Page() {
             </div>
           </section>
 
-          <div className="ticker" aria-label="Fetcha food marketplace">
-            <div className="ticker-track">
-              {Array(2).fill(null).map((_, k) => (
-                <span key={k}>
-                  {["Home-cooked happiness","Fresh from the garden","Small-batch, big love","Your neighbourhood, on a plate"].map((t, i) => (
-                    <span key={i}>{t} <b>✳</b></span>
-                  ))}
-                </span>
-              ))}
-            </div>
-          </div>
-
           {/* MARKET */}
           <section className="section market" id="market">
             <div className="wrap">

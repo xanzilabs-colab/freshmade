@@ -78,19 +78,6 @@ export default function MobileLanding({ img }: Props) {
         </div>
       </section>
 
-      {/* TICKER */}
-      <div className="m-tick" aria-hidden="true">
-        <div className="ticker-track">
-          {Array(2).fill(null).map((_, k) => (
-            <span key={k}>
-              {["Home-cooked happiness","Fresh from the garden","Small-batch, big love","Your neighbourhood, on a plate"].map((t, i) => (
-                <span key={i}>{t}</span>
-              ))}
-            </span>
-          ))}
-        </div>
-      </div>
-
       {/* NEIGHBOURHOOD */}
       <section className="m-sec m-nb" id="m-market">
         <div className="m-pad m-nb-head">
