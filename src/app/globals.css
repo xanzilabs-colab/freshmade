@@ -3341,6 +3341,49 @@ body.is-landing .m-story p{color:#fff!important}
   body.is-landing .mbar{left:14px!important;right:14px!important;border:0;border-radius:999px!important;padding:0 24px;box-shadow:0 3px 0 #9c3a22}
 }
 
+/* Final landing logo, burger, and menu visibility fixes. */
+@media(max-width:700px){
+  body.is-landing .mhead{overflow:visible}
+  body.is-landing .mhead .burger{
+    display:grid;
+    width:46px;
+    height:46px;
+    flex:none;
+    place-items:center;
+    border:0;
+    border-radius:14px;
+    background:var(--fm-teal-hover)!important;
+    box-shadow:0 8px 16px -8px rgba(5,60,58,.55);
+  }
+  body.is-landing .mhead .burger i{
+    position:absolute;
+    left:13px;
+    height:2.5px;
+    border-radius:3px;
+    background:#fff!important;
+  }
+  body.is-landing .mhead .burger i:nth-child(1){top:15px;width:20px}
+  body.is-landing .mhead .burger i:nth-child(2){top:22px;width:13px}
+  body.is-landing .mhead .burger i:nth-child(3){top:29px;width:20px}
+  body.is-landing .mmenu{z-index:60}
+  body.is-landing .mpanel{
+    background:var(--fm-bg)!important;
+    color:var(--fm-ink);
+    border-left:0;
+    border-radius:32px 0 0 32px;
+  }
+  body.is-landing .mmenu nav a,
+  body.is-landing .msub a,
+  body.is-landing .msub h4{color:var(--fm-ink)!important}
+  body.is-landing .mclose{
+    border:0;
+    border-radius:50%;
+    background:var(--fm-soft)!important;
+  }
+  body.is-landing .mclose i{background:var(--fm-ink)!important}
+  body.is-landing .mmenu .m-btn{background:var(--fm-yellow)!important;color:var(--fm-ink)!important}
+}
+
   /* Landing typography: Baloo 2 for display/headings, Varela for body text. */
   body.is-landing{
     --landing-serif:"Baloo 2","DM Sans",system-ui,sans-serif;
@@ -3360,11 +3403,19 @@ body.is-landing .m-story p{color:#fff!important}
   body.is-landing .mhead .brand,
   body.is-landing .mmenu .brand,
   body.is-landing .m-sign,
-  body.is-landing .m-sticker{font-family:"Baloo 2","DM Sans",system-ui,sans-serif}
+  body.is-landing .m-sticker{font-family:"Baloo 2","DM Sans",system-ui,sans-serif!important}
+
+  body.is-landing .dv,
+  body.is-landing .mv{font-family:"Varela","DM Sans",system-ui,sans-serif!important}
+  body.is-landing .dv :is(p,a,button,small,summary,.eyebrow,.navlinks,.nav-note),
+  body.is-landing .mv :is(p,a,button,small,summary){font-family:"Varela","DM Sans",system-ui,sans-serif!important}
+  body.is-landing :is(h1,h2,h3,.m-h2,.m-panel h3,.m-slide h3,.m-dl h2,.m-sign,.m-sticker,.m-tick span,.m-step b,.m-step h3,.m-apps a,.m-faq summary){font-family:"Baloo 2","DM Sans",system-ui,sans-serif!important}
 
 /* Exact landing reference structure: brand/header, sections, cards and footer */
 body.is-landing #header .brand,body.is-landing .mhead .brand,body.is-landing .mfoot .brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;letter-spacing:-.02em}
-body.is-landing #header .brand img,body.is-landing .mhead .brand img,body.is-landing .mfoot .brand img{display:none}
+body.is-landing #header .brand img,body.is-landing .mhead .brand img,body.is-landing .mfoot .brand img{display:block;width:auto;height:34px;max-width:175px;object-fit:contain}
+body.is-landing .mhead .brand img{height:30px}
+body.is-landing .mfoot .brand img{height:34px}
 body.is-landing #header .brand-mark,body.is-landing .mhead .brand-mark,body.is-landing .mfoot .brand-mark{display:block;width:31px;height:31px;flex:none;border-radius:50% 50% 50% 8px;background:var(--fm-teal-dark);transform:rotate(-9deg)}
 body.is-landing #header .brand-mark::after,body.is-landing .mhead .brand-mark::after,body.is-landing .mfoot .brand-mark::after{content:"";display:block;width:6px;height:6px;margin:3px 0 0 20px;border-radius:50%;background:var(--fm-yellow)}
 body.is-landing .dfoot .brand{color:#fff}

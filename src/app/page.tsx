@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { LandingDocument, landingDocumentTitle, resolveLandingRoute, type LandingRoute } from "@/components/landing-documents";
 import MobileLanding, { MobileLandingHeader } from "@/components/landing-mobile";
@@ -242,7 +243,7 @@ export default function Page() {
       {/* ===== DESKTOP ===== */}
       <header id="header">
         <div className="wrap nav">
-          <a className="brand" href="#/" aria-label="Fetcha home"><span className="brand-mark" />Fetcha</a>
+          <a className="brand" href="#/" aria-label="Fetcha home"><Image src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} priority /></a>
           <nav className="navlinks">
             <a href="#market">The neighbourhood</a>
             <a href="#how">How it works</a>
@@ -488,7 +489,7 @@ export default function Page() {
         <div className="wrap">
           <div className="footer-top">
             <div className="footer-brand">
-              <a className="brand" href="#/" aria-label="Fetcha"><span className="brand-mark" />Fetcha</a>
+              <a className="brand" href="#/" aria-label="Fetcha"><Image src="/fetcha-assets/logo-white.png" alt="Fetcha" width={2314} height={584} /></a>
               <p>Real food from real people, close to home.</p>
             </div>
             <div className="footer-links">
@@ -507,7 +508,7 @@ export default function Page() {
 
       {/* MOBILE FOOTER */}
       <footer className="mfoot">
-        <a className="brand" href="#/" aria-label="Fetcha"><span className="brand-mark" />Fetcha</a>
+        <a className="brand" href="#/" aria-label="Fetcha"><Image src="/fetcha-assets/logo-white.png" alt="Fetcha" width={2314} height={584} /></a>
         <p className="tag">Real food from real people, close to home.</p>
         <a className="m-btn" href="#m-download">Get the app</a>
         <details><summary>Get the app</summary><a href="/order">Customer app</a><a href="/vendor/login">Vendor app</a><a href="/driver/login">Driver app</a><a href="#m-download">iPhone · Soon</a></details>
