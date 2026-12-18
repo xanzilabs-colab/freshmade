@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { GoogleIdentitySettings } from "@/components/auth/google-identity-settings";
-import { CustomerHeader, CustomerPageBack } from "./customer-header";
-import { CopyIdButton } from "./copy-id-button";
+import { CustomerHeader } from "./customer-header";
+import { AccountBack, Icon } from "./account-ui";
 
 type Profile = { full_name: string | null; phone_e164: string | null; phone_verified: boolean; is_guest: boolean; email: string | null; fetcha_id: string };
 
@@ -44,43 +44,48 @@ export function AccountProfile() {
     finally { setBusy(false); }
   }
 
-  return <div className="customer-app">
+  const initial = (name.trim() || profile?.full_name?.trim() || "G").charAt(0).toUpperCase();
+
+  return <div className="customer-app ar">
     <CustomerHeader />
-    <main className="cm-page cm-settings-page cm-account-profile-page">
-      <CustomerPageBack />
-      <header className="cm-profile-heading">
-        <span className="cm-profile-avatar" aria-hidden="true">{(profile?.full_name?.trim() || "G").charAt(0).toUpperCase()}</span>
-        <h1>Profile</h1>
-      </header>
-      <h2 className="cm-account-section-title">Personal info</h2>
-      <form className="cm-profile-form" onSubmit={(event) => void save(event)}>
-        <section className="cm-settings-card cm-profile-fields">
-          <label className="cm-form-field">Name
-            <input className="cm-input" required minLength={2} maxLength={80} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} />
+    <main className="ar-page">
+      <AccountBack />
+      <div className="ar-avbig">
+        <div className="ar-av" aria-hidden="true">{initial}<span className="ar-cam"><Icon name="camera" size={14} /></span></div>
+      </div>
+      <h1 style={{ textAlign: "center" }}>Profile</h1>
+
+      <h2>Personal info</h2>
+      <form id="ar-profile-form" onSubmit={(event) => void save(event)}>
+        <div className="ar-grp">
+          <label className="ar-fld"><small>Name</small>
+            <input required minLength={2} maxLength={80} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} />
           </label>
-          <div className="cm-profile-detail">
-            <strong>WhatsApp</strong>
-            <p>{profile?.phone_e164 ?? "Not linked"}{profile?.phone_verified && <span className="cm-profile-verified">Verified</span>}</p>
-            {!profile?.phone_verified && <Link className="cm-settings-inline" href="/account/sign-in?link=whatsapp">Link and verify WhatsApp</Link>}
+          <div className="ar-fld"><small>WhatsApp</small>
+            <div className="ar-ro">{profile?.phone_e164 ?? "Not linked"}
+              {profile?.phone_verified && <span className="ar-pill"><Icon name="check" size={11} strokeWidth={3} /> Verified</span>}
+            </div>
+            {profile && !profile.phone_verified && <Link className="ar-textlink" style={{ textAlign: "left", padding: "6px 0 0", fontSize: 14 }} href="/account/sign-in?link=whatsapp">Link and verify WhatsApp</Link>}
           </div>
-          <div className="cm-profile-detail">
-            <strong>Email</strong>
-            <p>{profile?.email ?? "Not linked"}</p>
+          <div className="ar-fld"><small>Email</small>
+            <div className="ar-ro" style={{ color: "var(--a-ink2)" }}>{profile?.email ?? "Not linked"}</div>
           </div>
-          {profile?.fetcha_id && <div className="cm-profile-detail cm-profile-id">
-            <span><strong>Fetcha ID</strong><b>{profile.fetcha_id}</b></span>
-            <CopyIdButton value={profile.fetcha_id} />
-          </div>}
-        </section>
-        {error && <p className="cm-form-error" role="alert">{error}</p>}
-        {message && <p className="cm-form-success" role="status">{message}</p>}
-        {!profile?.phone_verified && <p className="cm-settings-warning">Verify your WhatsApp number to recover your order history on another phone.</p>}
-        <div className="cm-profile-sticky">
-          <button className="cm-button w-full" aria-busy={busy} disabled={busy || !profile}>{busy ? "Saving…" : "Save profile"}</button>
-          <Link className="cm-settings-inline" href="/account/sign-in">Sign in or recover your account</Link>
         </div>
       </form>
-      {profile && <GoogleIdentitySettings app="customer" />}
+
+      <h2>Sign-in methods</h2>
+      <div className="ar-grp">
+        <div className="ar-gwrap">{profile ? <GoogleIdentitySettings app="customer" /> : <span className="ar-sub" style={{ margin: 0 }}>Loading…</span>}</div>
+      </div>
+
+      {error && <p className="ar-msg err" role="alert">{error}</p>}
+      {message && <p className="ar-msg ok" role="status">{message}</p>}
+      {profile && !profile.phone_verified && <p className="ar-note warn">Verify your WhatsApp number to recover your order history on another phone.</p>}
+
+      <div className="ar-stick">
+        <button className="ar-btn full" type="submit" form="ar-profile-form" aria-busy={busy} disabled={busy || !profile}>{busy ? "Saving…" : "Save profile"}</button>
+        <Link className="ar-textlink" href="/account/sign-in">Sign in or recover your account</Link>
+      </div>
     </main>
   </div>;
 }

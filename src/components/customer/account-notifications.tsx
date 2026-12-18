@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PushSubscribe } from "./push-subscribe";
 import { ensureCustomerSession } from "@/lib/customer-session";
-import { CustomerHeader, CustomerPageBack } from "./customer-header";
+import { CustomerHeader } from "./customer-header";
 import { LocationPermissionSettings } from "@/components/permissions/app-permissions";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { AccountBack, Icon, Switch } from "./account-ui";
 
 type Preferences = { pushEnabled: boolean; whatsappLinked: boolean; whatsappUpdates: boolean };
 type Attachment = { id: string; file_name: string; mime_type: string; size_bytes: number; url: string };
@@ -15,6 +16,7 @@ type Notification = { id: string; subject: string; body: string; reply_allowed: 
 
 export function AccountNotifications() {
   const [preferences, setPreferences] = useState<Preferences | null>(null);
+  const [channel, setChannel] = useState<"wa" | "push">("wa");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -89,65 +91,61 @@ export function AccountNotifications() {
     }
   }
 
-  return <div className="customer-app">
+  const linked = Boolean(preferences?.whatsappLinked);
+  const waOn = Boolean(preferences?.whatsappUpdates);
+
+  return <div className="customer-app ar">
     <CustomerHeader />
-    <main className="cm-page cm-settings-page cm-account-notifications-page">
-      <CustomerPageBack />
-      <div className="cm-page-heading"><p className="cm-eyebrow">STAY IN THE LOOP</p><h1>Notifications and location</h1></div>
-      <p className="cm-account-page-intro">Control what Fetcha messages you about, and where.</p>
-      <h2 className="cm-account-section-title">Notifications</h2>
-      <section className="cm-settings-card cm-settings-section cm-account-channel-card">
-        <div className="cm-account-notification-control">
-          <span className="cm-account-notification-icon" aria-hidden="true"><WhatsAppIcon /></span>
-          <span className="cm-account-notification-copy"><strong>WhatsApp updates</strong><small>{preferences?.whatsappLinked ? `${preferences.whatsappUpdates ? "On" : "Off"} · ${preferences.whatsappLinked ? "Verified WhatsApp" : ""}` : "Link and verify WhatsApp to enable updates"}</small></span>
-          <button
-            className="cm-account-switch"
-            type="button"
-            role="switch"
-            aria-label="WhatsApp order updates"
-            aria-checked={Boolean(preferences?.whatsappUpdates)}
-            aria-busy={busy}
-            disabled={!preferences?.whatsappLinked || busy}
-            onClick={() => void toggleWhatsapp()}
-          />
-        </div>
-        {!preferences?.whatsappLinked && <Link className="cm-settings-inline" href="/account/sign-in?link=whatsapp">Link and verify WhatsApp</Link>}
-      </section>
-      <section className="cm-settings-card cm-account-channel-card">
-        <PushSubscribe app="customer" appearance="account-switch" />
-      </section>
-      <h2 className="cm-account-section-title">Location</h2>
-      <section className="cm-settings-card cm-settings-section cm-account-channel-card">
-        <LocationPermissionSettings app="customer" embedded />
-      </section>
-      <h2 className="cm-account-section-title">Messages from Fetcha</h2>
-      <section className="cm-message-center">
-        {!notifications.length ? <div className="cm-account-empty"><span className="cm-account-empty-icon"><MessagesIcon /></span><strong>No messages yet</strong><p>Important updates and replies from Fetcha will appear here.</p></div> : <div className="cm-message-list">{notifications.map((notification) => <article className="cm-message-thread" key={notification.id}>
-          <div><strong>{notification.subject}</strong><small>{new Date(notification.created_at).toLocaleString("en-ZA")}</small></div>
-          <p>{notification.body}</p>
-          {notification.messages.map((message) => <div className={`cm-message ${message.author_role}`} key={message.id}>
-            <small>{message.author_role === "admin" ? "Fetcha" : "You"}</small>
-            <p>{message.body}</p>
-            {message.attachments.map((attachment) => <a key={attachment.id} href={attachment.url} target="_blank" rel="noreferrer">{attachment.file_name}</a>)}
-          </div>)}
-          {notification.reply_allowed && !notification.closed_at && <>
-            {replying === notification.id ? <div className="cm-message-reply">
-              <textarea className="cm-input" rows={3} maxLength={4000} value={replyBody} onChange={(event) => setReplyBody(event.target.value)} placeholder="Reply to Fetcha…" />
-              <input type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" multiple onChange={(event) => setReplyFiles(Array.from(event.target.files ?? []).slice(0, 4))} />
-              <button className="cm-button cm-button--small" disabled={busy || !replyBody.trim()} onClick={() => void reply(notification.id)}>{busy ? "Sending…" : "Send reply"}</button>
-            </div> : <button className="cm-button cm-button--secondary cm-button--small" onClick={() => setReplying(notification.id)}>Reply</button>}
-          </>}
-        </article>)}</div>}
-      </section>
-      {error && <p className="cm-form-error" role="alert">{error}</p>}
+    <main className="ar-page">
+      <AccountBack />
+      <h1>Notifications and location</h1>
+      <p className="ar-sub">Control what Fetcha messages you about, and where.</p>
+
+      <h2>Channel</h2>
+      <div className="ar-seg" role="tablist" aria-label="Notification channel">
+        <button type="button" role="tab" aria-selected={channel === "wa"} className={channel === "wa" ? "on" : ""} onClick={() => setChannel("wa")}>WhatsApp</button>
+        <button type="button" role="tab" aria-selected={channel === "push"} className={channel === "push" ? "on" : ""} onClick={() => setChannel("push")}>Push</button>
+      </div>
+      <div className="ar-grp">
+        {channel === "wa"
+          ? <>
+            <div className="ar-row">
+              <span className="ar-ic" style={waOn ? { background: "var(--a-tsoft)", color: "var(--a-teal-d)" } : undefined}><Icon name="chat" size={18} /></span>
+              <span className="ar-tx"><b>WhatsApp alerts</b><small>{linked ? `${waOn ? "On" : "Off"} · Verified WhatsApp` : "Link and verify WhatsApp to enable updates"}</small></span>
+              <Switch checked={waOn} label="WhatsApp order updates" busy={busy} disabled={!linked || busy} onChange={() => void toggleWhatsapp()} />
+            </div>
+            {!linked && <div className="ar-row"><Link className="ar-btn soft full sm" href="/account/sign-in?link=whatsapp">Link and verify WhatsApp</Link></div>}
+          </>
+          : <div className="ar-embed"><PushSubscribe app="customer" appearance="account-switch" /></div>}
+      </div>
+
+      <h2>Location</h2>
+      <div className="ar-grp">
+        <div className="ar-embed"><LocationPermissionSettings app="customer" embedded /></div>
+      </div>
+
+      <h2>Messages from Fetcha</h2>
+      <div className="ar-grp">
+        {!notifications.length
+          ? <div className="ar-empty"><div className="ar-ic"><Icon name="chat" size={24} /></div><b>No messages yet</b>Important updates and replies from Fetcha will appear here.</div>
+          : notifications.map((notification) => <article className="ar-mcard" key={notification.id}>
+            <header><strong>{notification.subject}</strong><small>{new Date(notification.created_at).toLocaleString("en-ZA")}</small></header>
+            <p>{notification.body}</p>
+            {notification.messages.map((message) => <div className={`ar-msgb ${message.author_role === "admin" ? "t" : ""}`} key={message.id} style={{ maxWidth: "100%" }}>
+              <strong>{message.author_role === "admin" ? "Fetcha" : "You"}</strong>
+              <span>{message.body}</span>
+              {message.attachments.map((attachment) => <a key={attachment.id} href={attachment.url} target="_blank" rel="noreferrer">{attachment.file_name}</a>)}
+            </div>)}
+            {notification.reply_allowed && !notification.closed_at && (replying === notification.id
+              ? <div style={{ display: "grid", gap: 8 }}>
+                <textarea rows={3} maxLength={4000} value={replyBody} onChange={(event) => setReplyBody(event.target.value)} placeholder="Reply to Fetcha…" />
+                <input type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" multiple onChange={(event) => setReplyFiles(Array.from(event.target.files ?? []).slice(0, 4))} />
+                <button type="button" className="ar-btn sm" disabled={busy || !replyBody.trim()} onClick={() => void reply(notification.id)}>{busy ? "Sending…" : "Send reply"}</button>
+              </div>
+              : <button type="button" className="ar-btn soft sm" style={{ justifySelf: "start" }} onClick={() => setReplying(notification.id)}>Reply</button>)}
+          </article>)}
+      </div>
+      {error && <p className="ar-msg err" role="alert">{error}</p>}
     </main>
   </div>;
-}
-
-function WhatsAppIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.7a8.5 8.5 0 0 1-12.6 7.4L3 20l1-4.6a8.5 8.5 0 1 1 16.5-3.7Z" /><path d="M8.5 8.5c.6 2.8 2.2 4.4 5 5l1-1 2 1c-.2 1.2-.8 2-2 2-3.8-.5-6.5-3.2-7-7 0-1.2.8-1.8 2-2l1 2-1 1Z" /></svg>;
-}
-
-function MessagesIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12H9l-5 4z" /><path d="M8 9h8M8 13h5" /></svg>;
 }

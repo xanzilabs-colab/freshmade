@@ -402,8 +402,11 @@ export function LandingDocument({ route }: { route: LandingRoute | null }) {
   ];
 
   return (
-    <section className="legal">
+    <section className={`legal ${route.kind === "legal" ? "account-document" : ""}`}>
       <div className="wrap doc">
+        {route.kind === "legal" && (
+          <a className="account-document-back" href="#/" aria-label="Back to Fetcha">‹</a>
+        )}
         <aside className="side" aria-label="Legal and support pages">
           {sideLinks.map((link) => (
             <div key={link.href}>

@@ -3,11 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CategoryIcon } from "@/components/category-icon";
 import { Loader } from "@/components/ui/loader";
-import { CustomerHeader, CustomerPageBack } from "./customer-header";
+import { CustomerHeader } from "./customer-header";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { zar } from "@/lib/money";
+import { AccountBack, Icon } from "./account-ui";
 
 type FavoriteVendor = {
   id: string;
@@ -35,10 +35,6 @@ type FavoriteProduct = {
   vendorName: string;
 };
 type FavoriteProductsResult = { products?: FavoriteProduct[]; error?: string };
-
-function HeartIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 5.2-8.8 11-8.8 11S3.2 13.9 3.2 8.7A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z" /></svg>;
-}
 
 export function CustomerFavourites() {
   const [vendors, setVendors] = useState<FavoriteVendor[] | null>(null);
@@ -127,77 +123,68 @@ export function CustomerFavourites() {
 
   const count = (vendors?.length ?? 0) + (products?.length ?? 0);
 
-  return <div className="customer-app cm-account-page">
+  return <div className="customer-app ar">
     <CustomerHeader />
-    <main className="cm-page cm-favourites-page">
-      <CustomerPageBack />
-      <header className="cm-favourites-heading">
-        <div><h1>Favourites</h1>{vendors && <span>{count}</span>}</div>
-        <p>All the local places you love, together in one place.</p>
-      </header>
+    <main className="ar-page">
+      <AccountBack />
+      <div className="ar-favhead"><h1>Favourites</h1>{vendors && <span className="ar-pill">{count}</span>}</div>
+      <p className="ar-sub">All the local places you love, together in one place.</p>
 
-      {message && <p className="cm-account-message" role="status">{message}</p>}
-      {actionError && <p className="cm-form-error" role="alert">{actionError}</p>}
-      {error && <section className="cm-empty-state" role="alert">
-        <h2>Couldn’t load your favourites</h2>
-        <p>{error}</p>
-        <button type="button" className="cm-button cm-button--small" onClick={() => setReloadCount((current) => current + 1)}>Try again</button>
-      </section>}
+      {message && <p className="ar-msg ok" role="status">{message}</p>}
+      {actionError && <p className="ar-msg err" role="alert">{actionError}</p>}
+      {error && <div className="ar-empty" role="alert">
+        <b>Couldn’t load your favourites</b>{error}
+        <button type="button" className="ar-btn sm" onClick={() => setReloadCount((current) => current + 1)}>Try again</button>
+      </div>}
 
       {loading && !vendors && <Loader size={88} label="Loading favourites…" className="fm-loader--block" />}
 
-      {!loading && !error && vendors?.length === 0 && products?.length === 0 && <section className="cm-empty-state">
-        <span className="cm-favourites-empty-icon"><HeartIcon /></span>
-        <h2>Your next favourite is out there</h2>
-        <p>Tap the heart on a shop or item to save it here for later.</p>
-        <Link className="cm-button" href="/order">Explore local shops</Link>
-      </section>}
+      {!loading && !error && vendors?.length === 0 && products?.length === 0 && <div className="ar-empty">
+        <div className="ar-ic"><Icon name="heart" size={24} /></div>
+        <b>Your next favourite is out there</b>Tap the heart on a shop or item to save it here for later.
+        <Link className="ar-btn" href="/order">Explore local shops</Link>
+      </div>}
 
-      {!error && Boolean(products?.length) && <section className="cm-favourite-products" aria-labelledby="cm-favourite-products-title">
-        <h2 id="cm-favourite-products-title">Saved items</h2>
-        <div className="cm-favourite-products-grid">
-          {products?.map((product) => <article className="cm-favourite-product" key={product.id}>
-            <Link href={`/v/${product.vendorSlug}/i/${product.id}`} className="cm-favourite-product-link">
-              <div className="cm-favourite-product-image">
-                {product.image && <Image src={product.image} alt="" fill sizes="160px" unoptimized />}
-              </div>
-              <strong>{product.name}</strong>
-              <span>{product.menuCategory} · {product.vendorName}</span>
-              <b>{zar(product.priceCents)}</b>
-            </Link>
-            <button type="button" className="cm-favourite-product-remove" aria-label={`Remove ${product.name} from favourites`} disabled={removingId === product.id} onClick={() => void removeFavoriteProduct(product.id)}>×</button>
-          </article>)}
-        </div>
-      </section>}
-
-      {!error && Boolean(vendors?.length) && <div className="cm-favourites-grid">
-        {vendors?.map((vendor) => <article className="cm-favourite-card" key={vendor.id}>
-          <Link className="cm-favourite-card-link" href={`/v/${vendor.slug}`}>
-            <div className="cm-favourite-photo">
+      {!error && Boolean(vendors?.length) && <div className="ar-favgrid">
+        {vendors?.map((vendor) => <article className="ar-fav" key={vendor.id}>
+          <Link className="ar-fav-link" href={`/v/${vendor.slug}`}>
+            <div className="ar-cover">
               {vendor.cover
-                ? <Image src={vendor.cover} alt="" fill sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw" unoptimized />
-                : <CategoryIcon name={vendor.category?.name} className="h-12 w-12" />}
-              {!vendor.is_open && <span className="cm-open-status is-closed">{vendor.is_checked_in ? "Closed now" : "Not checked in"}</span>}
+                ? <Image src={vendor.cover} alt="" fill sizes="(max-width: 719px) 100vw, 360px" unoptimized />
+                : <Icon name="store" size={56} strokeWidth={1.2} style={{ opacity: 0.85 }} />}
+              <span className="ar-pill">{vendor.is_open ? "Open now" : vendor.is_checked_in ? "Closed now" : "Not checked in"}</span>
             </div>
-            <div className="cm-favourite-copy">
-              <div><h2>{vendor.business_name}</h2><p>{vendor.category?.name ?? "Local shop"} · {vendor.public_area_label ?? "Lebowakgomo"}</p></div>
-              <span aria-hidden="true">›</span>
-            </div>
-            <div className="cm-favourite-methods">
-              {vendor.accepts_delivery && <span>Delivery</span>}
-              {vendor.accepts_collection && <span>Collection</span>}
+            <div className="ar-fav-body">
+              <b>{vendor.business_name}</b>
+              <p>{vendor.category?.name ?? "Local shop"} · {vendor.public_area_label ?? "Lebowakgomo"}</p>
+              <div className="ar-pills">
+                {vendor.accepts_delivery && <span className="ar-pill n">Delivery</span>}
+                {vendor.accepts_collection && <span className="ar-pill n">Collection</span>}
+              </div>
             </div>
           </Link>
-          <button
-            type="button"
-            className="cm-favourite-heart"
-            aria-label={`Remove ${vendor.business_name} from favourites`}
-            aria-pressed="true"
-            disabled={removingId === vendor.id}
-            onClick={() => void removeFavourite(vendor.id)}
-          ><HeartIcon /></button>
+          <button type="button" className="ar-heart" aria-label={`Remove ${vendor.business_name} from favourites`} aria-pressed="true" disabled={removingId === vendor.id} onClick={() => void removeFavourite(vendor.id)}>
+            <Icon name="heart" size={20} />
+          </button>
         </article>)}
       </div>}
+
+      {!error && Boolean(products?.length) && <>
+        <h2>Saved items</h2>
+        <div className="ar-pgrid">
+          {products?.map((product) => <article className="ar-prod" key={product.id}>
+            <Link href={`/v/${product.vendorSlug}/i/${product.id}`}>
+              <div className="ar-prod-img">{product.image && <Image src={product.image} alt="" fill sizes="160px" unoptimized />}</div>
+              <div className="ar-prod-t">
+                <strong>{product.name}</strong>
+                <span>{product.menuCategory} · {product.vendorName}</span>
+                <b>{zar(product.priceCents)}</b>
+              </div>
+            </Link>
+            <button type="button" className="ar-prod-x" aria-label={`Remove ${product.name} from favourites`} disabled={removingId === product.id} onClick={() => void removeFavoriteProduct(product.id)}>×</button>
+          </article>)}
+        </div>
+      </>}
     </main>
   </div>;
 }

@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { CustomerHeader, CustomerPageBack } from "./customer-header";
-import { CopyIdButton } from "./copy-id-button";
+import { CustomerHeader } from "./customer-header";
 import { Loader } from "@/components/ui/loader";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { zar } from "@/lib/money";
 import { walletAmountToCents } from "@/lib/customer-wallet";
+import { AccountBack, CopyBtn, Icon, Sheet, useToast } from "./account-ui";
+import type { IconName } from "./account-ui";
 
 type WalletTransaction = {
   id: string;
@@ -45,6 +46,15 @@ const transactionLabels: Record<WalletTransaction["type"], string> = {
   credit: "Wallet credit",
 };
 
+const transactionIcons: Record<WalletTransaction["type"], IconName> = {
+  deposit: "down",
+  spending: "receipt",
+  transfer_sent: "up",
+  transfer_received: "down",
+  refund: "refund",
+  credit: "gift",
+};
+
 export function CustomerWallet() {
   const [wallet, setWallet] = useState<WalletResponse["wallet"]>();
   const [fetchaId, setFetchaId] = useState("");
@@ -69,6 +79,7 @@ export function CustomerWallet() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const pendingTransferKey = useRef<string | null>(null);
+  const { show, toast } = useToast();
   const incomingTypes: WalletTransaction["type"][] = ["deposit", "transfer_received", "refund", "credit"];
   const completedTransactions = transactions.filter((transaction) => transaction.status === "completed");
   const addedCents = completedTransactions
@@ -109,6 +120,12 @@ export function CustomerWallet() {
     else if (depositState === "failed") setError("The deposit was not confirmed. No funds were added.");
     return () => { active = false; };
   }, [load]);
+
+  function closeSheet() {
+    if (busy) return;
+    setWalletSheet(null);
+    setTransferReview(null);
+  }
 
   async function deposit(event: React.FormEvent) {
     event.preventDefault();
@@ -243,53 +260,62 @@ export function CustomerWallet() {
     }
   }
 
-  return <div className="customer-app cm-wallet-page">
+  const balanceNode = loading ? <Loader size={32} label="Loading wallet balance…" /> : wallet ? zar(wallet.balanceCents) : "Unavailable";
+  const sheetError = error && walletSheet ? <p className="ar-msg err" role="alert">{error}</p> : null;
+  const unsavedNote = !savedAccount && !loading
+    ? <p className="ar-note warn">Save your account before using wallet funds. <Link href="/account/sign-in?preserve=guest">Save my account</Link></p>
+    : null;
+  const sheetTitle = walletSheet === "deposit" ? "Add money"
+    : walletSheet === "pin" ? (wallet?.hasPin ? "Change wallet PIN" : "Set wallet PIN")
+      : transferReview ? "Review transfer" : "Transfer to a Fetcha wallet";
+  const depositNumber = Number.parseFloat(depositAmount);
+
+  return <div className="customer-app ar">
     <CustomerHeader />
-    <main className="cm-page cm-wallet-main">
-      <CustomerPageBack />
-      <div className="cm-page-heading"><h1>Fetcha wallet</h1></div>
-      {error && <p className="cm-form-error" role="alert">{error}</p>}
-      {message && <p className="cm-form-success" role="status">{message}</p>}
-      {!savedAccount && !loading && <section className="cm-wallet-notice">
-        <strong>Save your account to use wallet funds</strong>
-        <p>Deposits and transfers are available after you sign in or link an account.</p>
-        <Link href="/account/sign-in?preserve=guest">Save my account</Link>
-      </section>}
-      <section className="cm-wallet-balance">
-        <span>Available balance</span>
-        <strong>{loading ? <Loader size={32} label="Loading wallet balance…" /> : wallet ? zar(wallet.balanceCents) : "Unavailable"}</strong>
-        {wallet && <div className="cm-wallet-ids">
-          <span><small>Wallet ID</small><b>{wallet.walletId}</b><CopyIdButton value={wallet.walletId} label="Copy wallet ID" /></span>
-          <span><small>Fetcha ID</small><b>{fetchaId}</b><CopyIdButton value={fetchaId} /></span>
-        </div>}
-      </section>
-      {paymentMode === "mock" && <p className="cm-wallet-demo-notice" role="note">Demo wallet mode: deposits and any spending funded by them are simulated and clearly marked. They are not real money.</p>}
-      {paymentMode === "paystack_test" && <p className="cm-wallet-demo-notice" role="note">Paystack test mode is active. Test deposits and spending are marked as demo and are not real money.</p>}
-      {pinFeedback && <p className="cm-wallet-pin-feedback" role="status">{pinFeedback}</p>}
+    <main className="ar-page">
+      <AccountBack />
+      <div className="ar-kicker">Your Fetcha balance</div>
+      <h1>Fetcha wallet</h1>
 
-      <div className="cm-wallet-quick-actions" role="group" aria-label="Wallet actions">
-        <button type="button" onClick={() => setWalletSheet("deposit")}><span aria-hidden>＋</span>Add money</button>
-        <button type="button" onClick={() => { setTransferReview(null); setWalletSheet("transfer"); }}><span aria-hidden>↑</span>Send</button>
-        <button type="button" onClick={() => setWalletSheet("pin")}><span aria-hidden>⌑</span>{wallet?.hasPin ? "PIN set" : "Set PIN"}</button>
+      {error && !walletSheet && <p className="ar-msg err" role="alert">{error}</p>}
+      {message && <p className="ar-msg ok" role="status">{message}</p>}
+      {pinFeedback && <p className="ar-msg ok" role="status">{pinFeedback}</p>}
+      {!walletSheet && unsavedNote}
+
+      <div className="ar-dk">
+        <small>Available balance</small>
+        <div className="ar-bal">{balanceNode}</div>
+        {wallet && <>
+          <div className="ar-idr"><span>Wallet ID</span><b>{wallet.walletId}</b><CopyBtn variant="dark" value={wallet.walletId} label="Copy Wallet ID" onCopied={show} /></div>
+          <div className="ar-idr"><span>Fetcha ID</span><b>{fetchaId}</b><CopyBtn variant="dark" value={fetchaId} label="Copy Fetcha ID" onCopied={show} /></div>
+        </>}
       </div>
-      <section className="cm-wallet-stats" aria-label="Wallet totals">
-        <div><small>Added</small><strong>{zar(addedCents)}</strong></div>
-        <div><small>Spent</small><strong>{zar(spentCents)}</strong></div>
+
+      {paymentMode === "mock" && <p className="ar-amb" role="note">Demo wallet mode: deposits and any spending funded by them are simulated and clearly marked. They are not real money.</p>}
+      {paymentMode === "paystack_test" && <p className="ar-amb" role="note">Paystack test mode is active. Test deposits and spending are marked as demo and are not real money.</p>}
+
+      <div className="ar-acts3" role="group" aria-label="Wallet actions">
+        <button type="button" className="ar-btn" onClick={() => setWalletSheet("deposit")}><Icon name="plus" size={17} /> Add money</button>
+        <button type="button" className="ar-btn soft" onClick={() => { setTransferReview(null); setWalletSheet("transfer"); }}><Icon name="up" size={17} /> Send</button>
+        <button type="button" className="ar-btn soft" onClick={() => setWalletSheet("pin")}><Icon name="lock" size={17} /> {wallet?.hasPin ? "PIN" : "Set PIN"}</button>
+      </div>
+
+      <section className="ar-stats" aria-label="Wallet totals">
+        <div className="ar-stat"><small>Added</small><b style={{ color: "var(--a-teal-d)" }}>{zar(addedCents)}</b></div>
+        <div className="ar-stat"><small>Spent</small><b>{zar(spentCents)}</b></div>
       </section>
 
-      <section className="cm-wallet-history" id="history">
+      <section id="history">
         <h2>Recent transactions</h2>
-        <div className="cm-wallet-filters" role="group" aria-label="Filter transactions">
-          {(["all", "added", "spent"] as const).map((filter) => <button
-            type="button"
-            key={filter}
-            aria-pressed={transactionFilter === filter}
-            onClick={() => setTransactionFilter(filter)}
-          >{filter === "all" ? "All" : filter === "added" ? "Added" : "Spent"}</button>)}
+        <div className="ar-chips" role="group" aria-label="Filter transactions">
+          {(["all", "added", "spent"] as const).map((filter) => <button type="button" className="ar-chip" key={filter} aria-pressed={transactionFilter === filter} onClick={() => setTransactionFilter(filter)}>
+            {filter === "all" ? "All" : filter === "added" ? "Added" : "Spent"}
+          </button>)}
         </div>
         {loading ? <Loader size={32} label="Loading transactions…" className="fm-loader--block" />
-          : visibleTransactions.length === 0 ? <p className="cm-wallet-hint">{transactions.length === 0 ? "Deposits, order payments, transfers, refunds, and wallet credits will appear here." : `No ${transactionFilter === "added" ? "incoming" : "outgoing"} transactions yet.`}</p>
-            : <div className="cm-wallet-transaction-list">{visibleTransactions.map((transaction, index) => {
+          : visibleTransactions.length === 0
+            ? <div className="ar-empty">{transactions.length === 0 ? "Deposits, order payments, transfers, refunds, and wallet credits will appear here." : `No ${transactionFilter === "added" ? "incoming" : "outgoing"} transactions yet.`}</div>
+            : <div>{visibleTransactions.map((transaction, index) => {
               const incoming = incomingTypes.includes(transaction.type);
               const date = new Date(transaction.created_at);
               const dateLabel = new Intl.DateTimeFormat("en-ZA", { timeZone: "Africa/Johannesburg", dateStyle: "medium" }).format(date);
@@ -297,81 +323,89 @@ export function CustomerWallet() {
               const previousDateLabel = previous
                 ? new Intl.DateTimeFormat("en-ZA", { timeZone: "Africa/Johannesburg", dateStyle: "medium" }).format(new Date(previous.created_at))
                 : null;
+              const time = new Intl.DateTimeFormat("en-ZA", { timeZone: "Africa/Johannesburg", hour: "2-digit", minute: "2-digit" }).format(date);
               return <Fragment key={transaction.id}>
-                {dateLabel !== previousDateLabel && <h3 className="cm-wallet-day">{dateLabel}</h3>}
-                <article className="cm-wallet-transaction">
-                  <span className={`cm-wallet-transaction-icon ${incoming ? "is-incoming" : ""}`} aria-hidden>{incoming ? "+" : "−"}</span>
-                  <span className="cm-wallet-transaction-copy"><strong>{transactionLabels[transaction.type]}</strong><small>{transaction.description}{transaction.related_wallet_id ? ` · ${transaction.related_wallet_id}` : ""} · {new Intl.DateTimeFormat("en-ZA", { timeZone: "Africa/Johannesburg", hour: "2-digit", minute: "2-digit" }).format(date)}</small></span>
-                  <span className="cm-wallet-transaction-amount"><strong>{incoming ? "+" : "−"}{zar(transaction.amount_cents)}</strong>{(transaction.is_demo || transaction.provider === "mock") && <small className="cm-wallet-demo-tag">DEMO / MOCK</small>}</span>
-                </article>
+                {dateLabel !== previousDateLabel && <div className="ar-day">{dateLabel}</div>}
+                <div className="ar-tr">
+                  <span className={`ar-ic ${incoming ? "p" : ""}`}><Icon name={transactionIcons[transaction.type]} size={18} /></span>
+                  <span className="ar-tx"><b>{transactionLabels[transaction.type]}</b><small>{transaction.description}{transaction.related_wallet_id ? ` · ${transaction.related_wallet_id}` : ""} · {time}</small></span>
+                  <div style={{ textAlign: "right" }}>
+                    <span className={`ar-amt ${incoming ? "p" : ""}`}>{incoming ? "+" : "−"}{zar(transaction.amount_cents)}</span>
+                    {(transaction.is_demo || transaction.provider === "mock") && <span className="ar-demo">DEMO / MOCK</span>}
+                  </div>
+                </div>
               </Fragment>;
             })}</div>}
       </section>
-      <p className="cm-wallet-disclaimer">Wallet funds are for Fetcha purchases and transfers only. Transfers cannot be reversed once completed. Keep your wallet PIN private. Demo and test-mode balances are not real funds.</p>
+
+      <p className="ar-fine">Wallet funds are for Fetcha purchases and transfers only. Transfers cannot be reversed once completed. Keep your wallet PIN private. Demo and test-mode balances are not real funds.</p>
     </main>
-    {walletSheet && <div className="cm-wallet-sheet-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setWalletSheet(null); }}>
-      <section className="cm-wallet-sheet" role="dialog" aria-modal="true" aria-labelledby="cm-wallet-sheet-title">
-        <div className="cm-wallet-sheet-grab" />
-        <div className="cm-wallet-sheet-heading">
-          <div><h2 id="cm-wallet-sheet-title">{walletSheet === "deposit" ? "Add money" : walletSheet === "pin" ? (wallet?.hasPin ? "Change wallet PIN" : "Set wallet PIN") : transferReview ? "Review transfer" : "Transfer to a Fetcha wallet"}</h2>
-            {walletSheet === "pin" && wallet && <span className={`cm-wallet-pin-badge ${wallet.hasPin ? "is-set" : ""}`}>{wallet.hasPin ? "PIN set" : "PIN not set"}</span>}
-          </div>
-          <button className="cm-wallet-sheet-close" type="button" aria-label="Close" disabled={busy} onClick={() => setWalletSheet(null)}>×</button>
+
+    <Sheet open={walletSheet !== null} onClose={closeSheet} label={sheetTitle}>
+      <h3>{sheetTitle}</h3>
+      {sheetError}
+      {walletSheet && unsavedNote}
+
+      {walletSheet === "deposit" && <form onSubmit={(event) => void deposit(event)}>
+        <p className="ar-sub" style={{ marginTop: 0 }}>Choose an amount and complete secure checkout. Wallet funds cannot be withdrawn to a bank account.</p>
+        <div className="ar-big">R<input inputMode="decimal" value={depositAmount} onChange={(event) => setDepositAmount(event.target.value)} aria-label="Deposit amount" placeholder="50.00" disabled={busy || !savedAccount} /></div>
+        <div className="ar-amts" aria-label="Suggested deposit amounts">{[50, 100, 200, 500].map((amount) =>
+          <button type="button" key={amount} aria-pressed={depositNumber === amount} onClick={() => setDepositAmount(`${amount}.00`)}>R{amount}</button>)}
         </div>
-        {error && <p className="cm-form-error" role="alert">{error}</p>}
-        {!savedAccount && !loading && <p className="cm-wallet-sheet-note">Save your account before using wallet funds. <Link href="/account/sign-in?preserve=guest">Save my account</Link></p>}
-        {walletSheet === "deposit" && <form className="cm-wallet-sheet-content" onSubmit={(event) => void deposit(event)}>
-          <p>Choose an amount and complete secure checkout. Wallet funds cannot be withdrawn to a bank account.</p>
-          <div className="cm-wallet-amount-presets" aria-label="Suggested deposit amounts">{[50, 100, 200, 500].map((amount) =>
-            <button type="button" key={amount} aria-pressed={depositAmount === String(amount) || depositAmount === `${amount}.00`} onClick={() => setDepositAmount(`${amount}.00`)}>R{amount}</button>,
-          )}</div>
-          <label className="cm-form-field">Deposit amount (R)
-            <input className="cm-input" inputMode="decimal" value={depositAmount} onChange={(event) => setDepositAmount(event.target.value)} placeholder="50.00" disabled={busy || !savedAccount} />
+        {!paymentEmail && paymentMode !== "mock" && <div className="ar-grp" style={{ marginBottom: 12 }}>
+          <label className="ar-fld"><small>Email for your payment receipt</small>
+            <input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required disabled={busy || !savedAccount} placeholder="you@example.com" />
           </label>
-          {!paymentEmail && paymentMode !== "mock" && <label className="cm-form-field">Email for your payment receipt
-            <input className="cm-input" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required disabled={busy || !savedAccount} />
+        </div>}
+        <p className="ar-sub" style={{ fontSize: 13, margin: "0 0 14px" }}>Deposits are R10.00–R50,000.00 per transaction. Paystack may charge payment processing fees.</p>
+        <button className="ar-btn full teal" type="submit" disabled={busy || loading || !savedAccount}>{busy ? "Starting checkout…" : paymentMode === "mock" ? "Continue to demo payment" : "Continue to secure payment"}</button>
+      </form>}
+
+      {walletSheet === "pin" && <form onSubmit={(event) => void savePin(event)}>
+        <p className="ar-sub" style={{ margin: "0 0 12px" }}>Use a private six-digit PIN to confirm every wallet transfer. Fetcha staff will never ask you for it.</p>
+        <div className="ar-grp">
+          {wallet?.hasPin && <label className="ar-fld"><small>Current PIN</small>
+            <input type="password" inputMode="numeric" autoComplete="current-password" minLength={6} maxLength={6} pattern="[0-9]{6}" value={currentPin} onChange={(event) => setCurrentPin(event.target.value)} required disabled={busy || !savedAccount} />
           </label>}
-          <small className="cm-wallet-hint">Deposits are R10.00–R50,000.00 per transaction. Paystack may charge payment processing fees.</small>
-          <button className="cm-button" type="submit" disabled={busy || loading || !savedAccount}>{busy ? "Starting checkout…" : paymentMode === "mock" ? "Continue to demo payment" : "Continue to secure payment"}</button>
-        </form>}
-        {walletSheet === "pin" && <form className="cm-wallet-sheet-content" onSubmit={(event) => void savePin(event)}>
-          <p>Use a private six-digit PIN to confirm every wallet transfer. Fetcha staff will never ask you for it.</p>
-          {wallet?.hasPin && <label className="cm-form-field">Current PIN
-            <input className="cm-input" type="password" inputMode="numeric" autoComplete="current-password" minLength={6} maxLength={6} pattern="[0-9]{6}" value={currentPin} onChange={(event) => setCurrentPin(event.target.value)} required disabled={busy || !savedAccount} />
-          </label>}
-          <label className="cm-form-field">New six-digit PIN
-            <input className="cm-input" type="password" inputMode="numeric" autoComplete="new-password" minLength={6} maxLength={6} pattern="[0-9]{6}" value={newPin} onChange={(event) => setNewPin(event.target.value)} required disabled={busy || !savedAccount} />
+          <label className="ar-fld"><small>New six-digit PIN</small>
+            <input type="password" inputMode="numeric" autoComplete="new-password" minLength={6} maxLength={6} pattern="[0-9]{6}" value={newPin} onChange={(event) => setNewPin(event.target.value)} required disabled={busy || !savedAccount} />
           </label>
-          <label className="cm-form-field">Confirm new PIN
-            <input className="cm-input" type="password" inputMode="numeric" autoComplete="new-password" minLength={6} maxLength={6} pattern="[0-9]{6}" value={confirmPin} onChange={(event) => setConfirmPin(event.target.value)} required disabled={busy || !savedAccount} />
+          <label className="ar-fld"><small>Confirm new PIN</small>
+            <input type="password" inputMode="numeric" autoComplete="new-password" minLength={6} maxLength={6} pattern="[0-9]{6}" value={confirmPin} onChange={(event) => setConfirmPin(event.target.value)} required disabled={busy || !savedAccount} />
           </label>
-          <button className="cm-button cm-button--secondary" type="submit" disabled={busy || loading || !savedAccount}>{busy ? "Saving PIN…" : wallet?.hasPin ? "Change PIN" : "Set PIN"}</button>
-        </form>}
-        {walletSheet === "transfer" && (transferReview
-          ? <div className="cm-wallet-sheet-content">
-            <div className="cm-wallet-review-row"><span>To</span><strong>{transferReview.walletId}</strong></div>
-            <div className="cm-wallet-review-row"><span>Amount</span><strong>{zar(transferReview.amountCents)}</strong></div>
-            <div className="cm-wallet-review-row"><span>Balance after</span><strong>{zar((wallet?.balanceCents ?? 0) - transferReview.amountCents)}</strong></div>
-            <p className="cm-wallet-hint">Transfers cannot be reversed once completed. A WhatsApp notice will be sent to the recipient’s verified number.</p>
-            <button className="cm-button" type="button" aria-busy={busy} disabled={busy || !savedAccount || !wallet?.hasPin} onClick={() => void confirmTransfer()}>{busy ? "Sending…" : `Confirm and send ${zar(transferReview.amountCents)}`}</button>
-            <button className="cm-button cm-button--secondary" type="button" disabled={busy} onClick={() => setTransferReview(null)}>Edit transfer</button>
+        </div>
+        <button className="ar-btn full teal" style={{ marginTop: 16 }} type="submit" disabled={busy || loading || !savedAccount}>{busy ? "Saving PIN…" : wallet?.hasPin ? "Change PIN" : "Set PIN"}</button>
+      </form>}
+
+      {walletSheet === "transfer" && (transferReview
+        ? <div>
+          <div style={{ margin: "10px 0 4px" }}>
+            <div className="ar-kv"><span>To</span><b>{transferReview.walletId}</b></div>
+            <div className="ar-kv"><span>Amount</span><b>{zar(transferReview.amountCents)}</b></div>
+            <div className="ar-kv"><span>Balance after</span><b>{zar((wallet?.balanceCents ?? 0) - transferReview.amountCents)}</b></div>
           </div>
-          : <form className="cm-wallet-sheet-content" onSubmit={transfer}>
-            <p>Transfers are final. Confirm the recipient’s Wallet ID carefully before sending.</p>
-            {!wallet?.hasPin && <p className="cm-wallet-hint">Set your wallet PIN before sending a transfer.</p>}
-            <label className="cm-form-field">Recipient Wallet ID
-              <input className="cm-input" autoCapitalize="characters" autoComplete="off" value={recipientWalletId} onChange={(event) => { pendingTransferKey.current = null; setRecipientWalletId(event.target.value.toUpperCase()); }} placeholder="FW-XXXXXXXXXXXX" required disabled={busy || !savedAccount} />
+          <p className="ar-fine">Transfers cannot be reversed once completed. A WhatsApp notice will be sent to the recipient’s verified number.</p>
+          <button className="ar-btn full teal" style={{ marginTop: 14 }} type="button" aria-busy={busy} disabled={busy || !savedAccount || !wallet?.hasPin} onClick={() => void confirmTransfer()}>{busy ? "Sending…" : `Confirm and send ${zar(transferReview.amountCents)}`}</button>
+          <button className="ar-btn soft full" style={{ marginTop: 8 }} type="button" disabled={busy} onClick={() => setTransferReview(null)}>Edit</button>
+        </div>
+        : <form onSubmit={transfer}>
+          <p className="ar-sub" style={{ margin: "0 0 12px" }}>Transfers are final. Confirm the recipient’s Wallet ID carefully before sending.</p>
+          {!wallet?.hasPin && <p className="ar-note warn">Set your wallet PIN before sending a transfer.</p>}
+          <div className="ar-grp">
+            <label className="ar-fld"><small>Recipient Wallet ID</small>
+              <input autoCapitalize="characters" autoComplete="off" value={recipientWalletId} onChange={(event) => { pendingTransferKey.current = null; setRecipientWalletId(event.target.value.toUpperCase()); }} placeholder="FW-XXXXXXXXXXXX" required disabled={busy || !savedAccount} />
             </label>
-            <label className="cm-form-field">Amount (R)
-              <input className="cm-input" inputMode="decimal" value={transferAmount} onChange={(event) => { pendingTransferKey.current = null; setTransferAmount(event.target.value); }} placeholder="25.00" required disabled={busy || !savedAccount} />
+            <label className="ar-fld"><small>Amount (R)</small>
+              <input inputMode="decimal" value={transferAmount} onChange={(event) => { pendingTransferKey.current = null; setTransferAmount(event.target.value); }} placeholder="25.00" required disabled={busy || !savedAccount} />
             </label>
-            <label className="cm-form-field">Wallet PIN
-              <input className="cm-input" type="password" inputMode="numeric" autoComplete="current-password" minLength={6} maxLength={6} pattern="[0-9]{6}" value={transferPin} onChange={(event) => { pendingTransferKey.current = null; setTransferPin(event.target.value); }} required disabled={busy || !savedAccount || !wallet?.hasPin} />
+            <label className="ar-fld"><small>Wallet PIN</small>
+              <input type="password" inputMode="numeric" autoComplete="current-password" minLength={6} maxLength={6} pattern="[0-9]{6}" value={transferPin} onChange={(event) => { pendingTransferKey.current = null; setTransferPin(event.target.value); }} placeholder="6 digits" required disabled={busy || !savedAccount || !wallet?.hasPin} />
             </label>
-            <small className="cm-wallet-hint">Transfers are R1.00–R5,000.00 each. A WhatsApp notice is sent to the recipient’s verified number.</small>
-            <button className="cm-button cm-button--secondary" type="submit" disabled={busy || loading || !savedAccount || !wallet?.hasPin}>Review and send transfer</button>
-          </form>)}
-      </section>
-    </div>}
+          </div>
+          <p className="ar-fine">Transfers are R1.00–R5,000.00 each. A WhatsApp notice is sent to the recipient’s verified number.</p>
+          <button className="ar-btn full teal" style={{ marginTop: 14 }} type="submit" disabled={busy || loading || !savedAccount || !wallet?.hasPin}>Review and send transfer</button>
+        </form>)}
+    </Sheet>
+    {toast}
   </div>;
 }
