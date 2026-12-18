@@ -1,4 +1,4 @@
-export type AdPlacement = "hero_carousel" | "mid_banner" | "thin_strip" | "sponsored_listing";
+export type AdPlacement = "hero_carousel" | "mid_banner" | "thin_strip" | "sponsored_listing" | "featured_partner_spotlight";
 export type AdTemplateType = "full_hero" | "two_liner" | "single_hook" | "store_card";
 export const MAX_AD_CAMPAIGNS_PER_PLACEMENT = 10;
 
@@ -84,6 +84,7 @@ export const AD_PRICING = {
   mid_banner: 60,
   thin_strip: 35,
   sponsored_listing: 45,
+  featured_partner_spotlight: 0,
 } as const;
 
 export const AD_DURATION_MULTIPLIERS = {
@@ -101,5 +102,9 @@ export const AD_DURATION_HOURS = {
 } as const;
 
 export function adCampaignPrice(placement: AdPlacement, duration: keyof typeof AD_DURATION_MULTIPLIERS) {
-  return Math.round(AD_PRICING[placement] * AD_DURATION_MULTIPLIERS[duration] / 5) * 5;
+  return adCampaignPriceFromRateCents(AD_PRICING[placement] * 100, duration);
+}
+
+export function adCampaignPriceFromRateCents(rateCents: number, duration: keyof typeof AD_DURATION_MULTIPLIERS) {
+  return Math.round((rateCents / 100) * AD_DURATION_MULTIPLIERS[duration] / 5) * 5;
 }

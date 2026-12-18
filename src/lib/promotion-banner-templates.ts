@@ -24,6 +24,7 @@ const VENDOR_AD_GROUPS = {
   hero_carousel: "full_banner",
   mid_banner: "two_liner",
   thin_strip: "single_hook",
+  featured_partner_spotlight: "full_banner",
 } satisfies Record<Exclude<AdPlacement, "sponsored_listing">, PromotionBannerGroupKey>;
 
 export type PromotionBannerCampaign = {

@@ -16,10 +16,11 @@ export async function POST(request: Request) {
     const event = await provider.parseWebhook(raw, request.headers);
     if (!event) return new Response("invalid payment webhook", { status: 400 });
     const admin = supabaseAdmin();
-    const [{ data: group, error: groupError }, { data: campaign, error: campaignError }, { data: adCampaign, error: adCampaignError }, { data: subscription, error: subscriptionError }, { data: merchantSubscription, error: merchantSubscriptionError }, { data: transaction, error: transactionError }, { data: walletDeposit, error: walletDepositError }, { data: refund, error: refundError }] = await Promise.all([
+    const [{ data: group, error: groupError }, { data: campaign, error: campaignError }, { data: adCampaign, error: adCampaignError }, { data: visibilityBooking, error: visibilityBookingError }, { data: subscription, error: subscriptionError }, { data: merchantSubscription, error: merchantSubscriptionError }, { data: transaction, error: transactionError }, { data: walletDeposit, error: walletDepositError }, { data: refund, error: refundError }] = await Promise.all([
       admin.from("checkout_groups").select("id,total_cents,payment_status").eq("id", event.reference).maybeSingle(),
       admin.from("vendor_campaigns").select("id,amount_cents,status,duration_hours").eq("payment_reference", event.reference).maybeSingle(),
       admin.from("ad_campaigns").select("id,price,status,payment_status").eq("paystack_reference", event.reference).maybeSingle(),
+      admin.from("shop_visibility_bookings").select("id,price_cents,status,payment_status").eq("paystack_reference", event.reference).maybeSingle(),
       admin.from("vendor_subscriptions").select("id,vendor_id,interval,amount_cents,status,provider_mode").eq("payment_reference", event.reference).maybeSingle(),
       admin.from("merchant_subscriptions").select("id,merchant_id,plan,amount,period_end").eq("reference", event.reference).maybeSingle(),
       admin.from("payment_transactions").select("id,customer_id,payment_type,shop_list_id,status,amount_cents,save_card,card_nickname,payment_method_id")
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
     if (groupError) throw groupError;
     if (campaignError) throw campaignError;
     if (adCampaignError) throw adCampaignError;
+    if (visibilityBookingError) throw visibilityBookingError;
     if (subscriptionError) throw subscriptionError;
     if (merchantSubscriptionError) throw merchantSubscriptionError;
     if (transactionError) throw transactionError;
@@ -60,7 +62,7 @@ export async function POST(request: Request) {
       if (priorEvent?.processed_at) return new Response("duplicate", { status: 200 });
     } else if (insertError) throw insertError;
 
-    if (!group && !campaign && !adCampaign && !subscription && !merchantSubscription && !transaction && !walletDeposit && !refund) return new Response("unknown payment reference", { status: 200 });
+    if (!group && !campaign && !adCampaign && !visibilityBooking && !subscription && !merchantSubscription && !transaction && !walletDeposit && !refund) return new Response("unknown payment reference", { status: 200 });
     if (transaction?.payment_type === "parcel" && !parcel) return new Response("unknown parcel payment reference", { status: 200 });
     if (transaction?.payment_type === "shop_list" && !shopList) return new Response("unknown Shop List payment reference", { status: 200 });
     if (refund) {
@@ -72,7 +74,7 @@ export async function POST(request: Request) {
         .eq("id", refund.id);
       if (refundUpdateError) throw refundUpdateError;
     }
-    const expectedAmount = group?.total_cents ?? campaign?.amount_cents ?? (adCampaign ? Math.round(adCampaign.price * 100) : undefined) ?? subscription?.amount_cents
+    const expectedAmount = group?.total_cents ?? campaign?.amount_cents ?? (adCampaign ? Math.round(adCampaign.price * 100) : undefined) ?? visibilityBooking?.price_cents ?? subscription?.amount_cents
       ?? (merchantSubscription ? Math.round(merchantSubscription.amount * 100) : undefined) ?? parcel?.fare_cents ?? shopList?.total_cents ?? walletDeposit?.amount_cents;
     if (!refund && (event.amountCents !== expectedAmount || (event.currency && event.currency !== "ZAR"))) {
       console.error("Paystack payment amount mismatch; manual review required.", {
@@ -187,6 +189,18 @@ export async function POST(request: Request) {
       const { error } = await admin.rpc("activate_paid_ad_campaign", {
         p_campaign_id: adCampaign.id,
       });
+      if (error) throw error;
+    } else if (visibilityBooking && event.status === "paid" && visibilityBooking.payment_status !== "paid") {
+      const { error } = await admin.from("shop_visibility_bookings").update({
+        payment_status: "paid",
+        status: "pending_review",
+      }).eq("id", visibilityBooking.id).eq("payment_status", "unpaid").eq("status", "pending_payment");
+      if (error) throw error;
+    } else if (visibilityBooking && event.status === "failed" && visibilityBooking.status === "pending_payment") {
+      const { error } = await admin.from("shop_visibility_bookings").update({
+        status: "rejected",
+        moderation_note: "Payment failed.",
+      }).eq("id", visibilityBooking.id).eq("status", "pending_payment");
       if (error) throw error;
     } else if (subscription && event.status === "paid") {
       if (subscription.status !== "pending_payment") return new Response("subscription payment already processed", { status: 200 });

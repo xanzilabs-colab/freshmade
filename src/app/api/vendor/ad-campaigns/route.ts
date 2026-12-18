@@ -5,13 +5,13 @@ import { HttpError, toResponse } from "@/lib/errors";
 import {
   DEFAULT_AD_CAMPAIGN_ACCENT_COLOR,
   adCampaignHeadlineMaxLength,
-  adCampaignPrice,
+  adCampaignPriceFromRateCents,
 } from "@/lib/ad-templates";
 import { getPayments } from "@/lib/payments";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const Campaign = z.object({
-  placement: z.enum(["hero_carousel", "mid_banner", "thin_strip", "sponsored_listing"]),
+  placement: z.enum(["hero_carousel", "mid_banner", "thin_strip", "sponsored_listing", "featured_partner_spotlight"]),
   templateType: z.enum(["full_hero", "two_liner", "single_hook", "store_card"]),
   durationCode: z.enum(["24h", "48h", "72h", "7d"]),
   headline: z.string().trim().max(45).optional(),
@@ -46,14 +46,21 @@ export async function GET() {
   try {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
-    const [{ data: campaigns, error }, { data: wallet, error: walletError }] = await Promise.all([
+    const [{ data: campaigns, error }, { data: wallet, error: walletError }, { data: placements, error: placementsError }] = await Promise.all([
       admin.from("ad_campaigns").select("*").eq("merchant_id", vendor.id).order("created_at", { ascending: false }).limit(100),
       admin.rpc("payout_summary", { p_user_id: vendor.owner_id, p_user_role: "vendor" }).single(),
+      admin.from("campaign_placements").select("id,placement_type,anchor_section_id,anchor_position,max_advertisers,rotation_seconds,price_per_day_cents,is_enabled")
+        .eq("booking_tab", "campaigns").eq("is_enabled", true),
     ]);
     if (error) throw error;
     if (walletError) throw walletError;
+    if (placementsError) throw placementsError;
     const payoutSummary = wallet as { available_for_request: number };
-    return Response.json({ campaigns: campaigns ?? [], availableForRequest: payoutSummary.available_for_request });
+    return Response.json({
+      campaigns: campaigns ?? [],
+      placements: placements ?? [],
+      availableForRequest: payoutSummary.available_for_request,
+    });
   } catch (error) {
     return toResponse(error);
   }
@@ -64,7 +71,15 @@ export async function POST(request: Request) {
     const { user, vendor } = await requireVendor();
     const input = Campaign.parse(await request.json());
     const admin = supabaseAdmin();
-    const price = adCampaignPrice(input.placement, input.durationCode);
+    const { data: placement, error: placementError } = await admin.from("campaign_placements")
+      .select("price_per_day_cents,is_enabled")
+      .eq("booking_tab", "campaigns")
+      .eq("placement_type", input.placement)
+      .eq("is_enabled", true)
+      .maybeSingle();
+    if (placementError) throw placementError;
+    if (!placement || placement.price_per_day_cents <= 0) throw new HttpError(409, "This campaign placement is not available.");
+    const price = adCampaignPriceFromRateCents(placement.price_per_day_cents, input.durationCode);
     if (input.targetItemId) {
       const { data: item, error } = await admin.from("products").select("id")
         .eq("id", input.targetItemId).eq("vendor_id", vendor.id).is("deleted_at", null).maybeSingle();

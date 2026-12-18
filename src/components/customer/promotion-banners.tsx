@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
-import { AD_TEMPLATES, MAX_AD_CAMPAIGNS_PER_PLACEMENT, normalizeAdCampaignAccentColor } from "@/lib/ad-templates";
+import { AD_TEMPLATES, normalizeAdCampaignAccentColor } from "@/lib/ad-templates";
 import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation";
 import {
   PROMOTION_BANNER_TEMPLATES,
   type PromotionBannerCampaign,
   type PromotionBannerTemplateKey,
 } from "@/lib/promotion-banner-templates";
+import { promotionSlideIndex } from "@/lib/promotion-carousel";
 
 type BannerContent = {
   id: string;
@@ -35,7 +36,7 @@ type AdCampaign = {
   accent_color: string;
   target_type: "store" | "menu_item";
   target_item_id: string | null;
-  vendors?: { slug?: string; business_name?: string } | { slug?: string; business_name?: string }[];
+  vendors?: { slug?: string; business_name?: string; is_open?: boolean; next_open_at?: string | null } | { slug?: string; business_name?: string; is_open?: boolean; next_open_at?: string | null }[];
 };
 
 const FALLBACK_BANNERS: BannerContent[] = PROMOTION_BANNER_TEMPLATES
@@ -67,12 +68,17 @@ function toBanner(campaign: PromotionBannerCampaign): BannerContent {
 
 function toAdBanner(campaign: AdCampaign): BannerContent {
   const vendor = Array.isArray(campaign.vendors) ? campaign.vendors[0] : campaign.vendors;
+  const opensAt = vendor?.next_open_at;
   return {
     id: `ad-${campaign.id}`,
     templateKey: "green",
     eyebrow: "SPONSORED",
     title: campaign.headline || vendor?.business_name || "Featured local shop",
-    description: campaign.subtext || "Explore this featured local menu.",
+    description: vendor?.is_open === false
+      ? opensAt
+        ? `Closed · Opens at ${new Date(opensAt).toLocaleTimeString("en-ZA", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Johannesburg" })}`
+        : "Closed · Browse the menu"
+      : campaign.subtext || "Explore this featured local menu.",
     imageUrl: campaign.image_url || "/assets/categories/Wings.webp",
     href: adCampaignHref(campaign),
     ctaLabel: campaign.cta_label,
@@ -86,6 +92,7 @@ export function PromotionBanners() {
   const selectedLat = selectedLocation?.lat;
   const selectedLng = selectedLocation?.lng;
   const [campaigns, setCampaigns] = useState<BannerContent[] | null>(null);
+  const [rotationSeconds, setRotationSeconds] = useState(5);
   const [position, setPosition] = useState(0);
   const [repositioning, setRepositioning] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -124,14 +131,21 @@ export function PromotionBanners() {
       if (!bannerResponse.ok) throw new Error("Could not load promotional banners.");
       if (!adResponse.ok) throw new Error("Could not load sponsored banners.");
       const body = await bannerResponse.json() as { banners?: PromotionBannerCampaign[] };
-      const adBody = await adResponse.json() as { campaigns?: AdCampaign[] };
+      const adBody = await adResponse.json() as { campaigns?: AdCampaign[]; rotationSeconds?: number };
       if (!Array.isArray(body.banners)) throw new Error("Promotional banners response was invalid.");
       if (!Array.isArray(adBody.campaigns)) throw new Error("Sponsored banners response was invalid.");
-      const nextCampaigns = [
-        ...adBody.campaigns.map(toAdBanner),
-        ...body.banners.map(toBanner),
-      ].slice(0, MAX_AD_CAMPAIGNS_PER_PLACEMENT);
-      if (requestId === requestIdRef.current) setCampaigns(nextCampaigns.length ? nextCampaigns : null);
+      const paidBanners = adBody.campaigns.map(toAdBanner);
+      const platformBanners = body.banners.map(toBanner);
+      const nextCampaigns = paidBanners.length
+        ? platformBanners.length
+          ? [platformBanners[0], ...paidBanners.slice(0, 4)]
+          : paidBanners.slice(0, 5)
+        : platformBanners.slice(0, 5);
+      if (requestId === requestIdRef.current) {
+        const configuredRotation = Number(adBody.rotationSeconds);
+        setRotationSeconds(Number.isFinite(configuredRotation) ? Math.max(0, configuredRotation) : 5);
+        setCampaigns(nextCampaigns.length ? nextCampaigns : null);
+      }
     } finally {
       window.clearTimeout(timeout);
       if (requestRef.current === controller) requestRef.current = null;
@@ -176,10 +190,10 @@ export function PromotionBanners() {
   }, [slideCount]);
 
   useEffect(() => {
-    if (paused || slideCount < 2) return;
-    const interval = window.setInterval(() => move(1), 6500);
+    if (paused || slideCount < 2 || rotationSeconds <= 0) return;
+    const interval = window.setInterval(() => move(1), rotationSeconds * 1000);
     return () => window.clearInterval(interval);
-  }, [move, paused, slideCount]);
+  }, [move, paused, rotationSeconds, slideCount]);
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
     if (slideCount < 2 || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
@@ -274,7 +288,7 @@ export function PromotionBanners() {
       >
         {carouselSlides.map((banner, index) => {
           const clone = slideCount > 1 && (index === 0 || index === carouselSlides.length - 1);
-          const logicalIndex = clone ? (index === 0 ? slideCount - 1 : 0) : index - 1;
+          const logicalIndex = promotionSlideIndex(index, slideCount, clone);
           const isActive = !clone && logicalIndex === active;
           const adCampaignId = banner.adCampaignId;
           if (adCampaignId) {

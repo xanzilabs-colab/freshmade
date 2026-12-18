@@ -64,7 +64,7 @@ export async function GET(request: Request) {
     fetchAllCatalogueProducts(admin),
   ]);
   let query = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,is_checked_in,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,catalogue_product_id,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,is_checked_in,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,zone_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,catalogue_product_id,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
     .in("status", ["active", "proxy_approved"])
     .eq("is_store_active", true)
     .is("products.deleted_at", null)
@@ -99,6 +99,22 @@ export async function GET(request: Request) {
   ]);
   if (statuses.some((status) => status.error)) return Response.json({ error: "Could not load vendor availability." }, { status: 500 });
   if (activeOrdersError) return Response.json({ error: "Could not load vendor order volume." }, { status: 500 });
+  const zoneIds = [...new Set(visibleRows.flatMap((vendor) => vendor.zone_id ? [vendor.zone_id] : []))];
+  const { data: lastOpenSnapshots, error: snapshotError } = zoneIds.length
+    ? await admin.from("section_snapshots").select("zone_id,card_ids,captured_at")
+      .eq("section_id", "all_stores").in("zone_id", zoneIds.map(String))
+      .gte("captured_at", new Date(now - 24 * 60 * 60_000).toISOString())
+    : { data: [], error: null };
+  if (snapshotError) return Response.json({ error: "Could not load the last open shop snapshot." }, { status: 500 });
+  const snapshotVendorIds = new Set((lastOpenSnapshots ?? []).flatMap((snapshot) => snapshot.card_ids.map(String)));
+  const isOpenByVendor = new Map(visibleRows.map((vendor, index) => [vendor.id, statuses[index].data === true]));
+  visibleRows = visibleRows.filter((vendor) => isOpenByVendor.get(vendor.id) || !vendor.zone_id || snapshotVendorIds.has(vendor.id));
+  const nextOpenResults = await Promise.all(visibleRows.map((vendor) => {
+    return isOpenByVendor.get(vendor.id)
+    ? Promise.resolve({ data: null, error: null })
+    : admin.rpc("vendor_next_open_at", { p_vendor: vendor.id });
+  }));
+  if (nextOpenResults.some((result) => result.error)) return Response.json({ error: "Could not load shop opening times." }, { status: 500 });
   const activeOrdersByVendor = new Map<string, number>();
   for (const order of activeOrders ?? []) activeOrdersByVendor.set(order.vendor_id, (activeOrdersByVendor.get(order.vendor_id) ?? 0) + 1);
   const orderLoadByVendor = new Map<string, ReturnType<typeof vendorOrderLoad>>();
@@ -108,7 +124,11 @@ export async function GET(request: Request) {
       vendor.auto_accept_volume_limit,
       vendor.max_active_orders,
     ));
-    return { ...vendor, is_open: statuses[index].data === true };
+    return {
+      ...vendor,
+      is_open: isOpenByVendor.get(vendor.id) === true,
+      next_open_at: nextOpenResults[index].data,
+    };
   });
   const nearbyStockByCatalogue = new Map<string, number>();
   if (hasLocation && visibleRows.length) {
@@ -232,6 +252,99 @@ export async function GET(request: Request) {
       })),
     };
   });
+  const vendorById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
+  const [{ data: activeVisibilityBookings, error: visibilityBookingError }, { data: visibilityPlacements, error: visibilityPlacementError }] = await Promise.all([
+    admin.from("shop_visibility_bookings")
+      .select("id,vendor_id,type,created_at")
+      .eq("status", "active")
+      .lte("starts_at", new Date().toISOString())
+      .gt("ends_at", new Date().toISOString())
+      .order("created_at", { ascending: true })
+      .limit(200),
+    admin.from("campaign_placements")
+      .select("placement_type,anchor_section_id,max_advertisers,is_enabled")
+      .eq("booking_tab", "shop_visibility")
+      .eq("is_enabled", true),
+  ]);
+  if (visibilityBookingError) return Response.json({ error: "Could not load sponsored shop visibility." }, { status: 500 });
+  if (visibilityPlacementError) return Response.json({ error: "Could not load shop visibility placements." }, { status: 500 });
+  const visibilitySlots: {
+    id: string;
+    type: string;
+    anchor_section_id: string;
+    vendor_id: string;
+    product_id?: string;
+    limit?: number;
+  }[] = [];
+  const collectionVendorIds = new Set<string>();
+  for (const booking of activeVisibilityBookings ?? []) {
+    const vendor = vendorById.get(booking.vendor_id);
+    if (!vendor) continue;
+    const anchors = (visibilityPlacements ?? []).filter((placement) => placement.placement_type === booking.type);
+    if (booking.type === "sponsored_collection") {
+      collectionVendorIds.add(booking.vendor_id);
+      continue;
+    }
+    for (const placement of anchors) {
+      if (booking.type === "featured_store_card") {
+        visibilitySlots.push({
+          id: `${booking.id}:${placement.anchor_section_id}`,
+          type: booking.type,
+          anchor_section_id: placement.anchor_section_id,
+          vendor_id: booking.vendor_id,
+          limit: placement.max_advertisers,
+        });
+        continue;
+      }
+      if (booking.type !== "sponsored_product") continue;
+      const eligibleProducts = vendor.products.filter((product) => {
+        if (!product.is_available || (product.track_stock && (product.stock_count ?? 0) <= 0)) return false;
+        const searchable = `${product.name} ${product.menu_category} ${product.catalogue_department_name ?? ""} ${product.catalogue_category_name ?? ""}`.toLowerCase();
+        if (placement.anchor_section_id === "popular_near_you") return true;
+        if (placement.anchor_section_id === "kotas_near_you") return /\bkota\b/.test(searchable);
+        if (placement.anchor_section_id === "wings") return /\bwing(s)?\b/.test(searchable);
+        if (placement.anchor_section_id === "fresh_bakes") return /bake|bread|cake|muffin/.test(searchable);
+        if (placement.anchor_section_id === "gardens_local_market") return /garden|produce|vegetable|fruit|plant/.test(searchable);
+        return false;
+      }).sort((a, b) => b.order_count - a.order_count);
+      if (eligibleProducts[0]) visibilitySlots.push({
+        id: `${booking.id}:${placement.anchor_section_id}`,
+        type: booking.type,
+        anchor_section_id: placement.anchor_section_id,
+        vendor_id: booking.vendor_id,
+        product_id: eligibleProducts[0].id,
+        limit: placement.max_advertisers,
+      });
+    }
+  }
+  const collectionProducts = [...collectionVendorIds].flatMap((vendorId) => {
+    const vendor = vendorById.get(vendorId);
+    return (vendor?.products ?? [])
+      .filter((product) => product.is_available && (!product.track_stock || (product.stock_count ?? 0) > 0)
+        && /braai|grill|meat|wings|kota/i.test(`${product.name} ${product.menu_category}`))
+      .map((product) => ({ vendorId, product }));
+  }).sort((a, b) => b.product.order_count - a.product.order_count).slice(0, 5);
+  if (collectionProducts.length >= 3) {
+    const collectionLimit = (visibilityPlacements ?? []).find((placement) => placement.anchor_section_id === "sponsored_collection_anchor")?.max_advertisers ?? 5;
+    for (const { vendorId, product } of collectionProducts) visibilitySlots.push({
+      id: `collection:${product.id}`,
+      type: "sponsored_collection",
+      anchor_section_id: "sponsored_collection_anchor",
+      vendor_id: vendorId,
+      product_id: product.id,
+      limit: collectionLimit,
+    });
+  }
+  const slotsByAnchor = new Map<string, typeof visibilitySlots>();
+  for (const slot of visibilitySlots) {
+    const anchorSlots = slotsByAnchor.get(slot.anchor_section_id) ?? [];
+    anchorSlots.push(slot);
+    slotsByAnchor.set(slot.anchor_section_id, anchorSlots);
+  }
+  const cappedVisibilitySlots = [...slotsByAnchor.values()].flatMap((slots) => {
+    const limit = Math.max(0, Math.min(slots[0]?.limit ?? slots.length, slots[0]?.anchor_section_id === "sponsored_collection_anchor" ? 5 : 2));
+    return slots.slice(0, limit);
+  });
   const categoriesForBrowsing = marketBrowseCategories(
     (categories ?? []).map((category) => ({
       id: category.id,
@@ -251,7 +364,7 @@ export async function GET(request: Request) {
       sort_order: category.sort_order,
     })),
   );
-  return Response.json({ vendors, categories: categoriesForBrowsing, popularItemsAvailable }, {
+  return Response.json({ vendors, categories: categoriesForBrowsing, popularItemsAvailable, shopVisibility: cappedVisibilitySlots }, {
     headers: { "Cache-Control": "private, max-age=60, stale-while-revalidate=120" },
   });
 }

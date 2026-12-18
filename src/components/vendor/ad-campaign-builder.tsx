@@ -8,13 +8,14 @@ import {
   AD_TEMPLATES,
   DEFAULT_AD_CAMPAIGN_ACCENT_COLOR,
   adCampaignHeadlineMaxLength,
-  adCampaignPrice,
+  adCampaignPriceFromRateCents,
   normalizeAdCampaignAccentColor,
   type AdPlacement,
   type AdTemplateType,
 } from "@/lib/ad-templates";
 import { dominantAdImageAccentColor } from "@/lib/ad-image-color";
 import { PromotionsManager } from "./promotions-manager";
+import { ShopVisibilityBuilder } from "./shop-visibility-builder";
 
 type Campaign = {
   id: string;
@@ -37,8 +38,8 @@ type Campaign = {
 };
 
 type MenuItem = { id: string; name: string };
-type View = "home" | "wizard" | "done";
-type Tab = "campaigns" | "promotions";
+type View = "home" | "wizard" | "done" | "promotions";
+type Tab = "campaigns" | "shop_visibility";
 type PaymentMethod = "earnings_balance" | "paystack" | "manual_eft_cash";
 type Draft = {
   placement: AdPlacement;
@@ -56,11 +57,11 @@ type Draft = {
   paymentMethod: PaymentMethod;
 };
 
-const placements: { value: AdPlacement; label: string; description: string; baseRate: number }[] = [
-  { value: "hero_carousel", label: "Top hero carousel", description: "Large banner at the top of the customer home screen", baseRate: 90 },
-  { value: "mid_banner", label: "Mid-page banner", description: "Featured banner between shop rows", baseRate: 60 },
-  { value: "thin_strip", label: "Thin hook strip", description: "Compact message for urgent offers", baseRate: 35 },
-  { value: "sponsored_listing", label: "Sponsored store pin", description: "Pinned store card in search and categories", baseRate: 45 },
+const placementOptions: { value: AdPlacement; label: string; description: string }[] = [
+  { value: "hero_carousel", label: "Top hero carousel", description: "Large banner at the top of the customer home screen" },
+  { value: "mid_banner", label: "Mid-page banner", description: "Featured banner between shop rows" },
+  { value: "thin_strip", label: "Sponsored strip", description: "A compact message for timely offers" },
+  { value: "featured_partner_spotlight", label: "Featured partner spotlight", description: "An exclusive spotlight block for a fixed period" },
 ];
 
 const durations = [
@@ -134,7 +135,7 @@ function AdPreview({ draft }: { draft: Draft }) {
   const placement = draft.placement;
   const template = draft.templateType;
   const artTemplateType = template === "two_liner" || template === "single_hook" ? template : "full_hero";
-  const placementLabel = placements.find((item) => item.value === placement)?.label ?? "Sponsored store pin";
+  const placementLabel = placementOptions.find((item) => item.value === placement)?.label ?? "Featured campaign";
   const templateName = AD_TEMPLATES.find((item) => item.id === draft.templateId)?.name ?? "Your promotion";
   const headline = draft.headline || "Your headline";
   const subtext = draft.subtext || "Your offer details";
@@ -179,6 +180,7 @@ export function AdCampaignBuilder() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [items, setItems] = useState<MenuItem[]>([]);
   const [available, setAvailable] = useState(0);
+  const [availablePlacements, setAvailablePlacements] = useState<{ placement_type: AdPlacement; price_per_day_cents: number }[]>([]);
   const [draft, setDraft] = useState<Draft>(blankDraft);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -191,10 +193,16 @@ export function AdCampaignBuilder() {
       fetch("/api/vendor/ad-campaigns", { cache: "no-store" }),
       fetch("/api/vendor/menu", { cache: "no-store" }),
     ]);
-    const campaignBody = await campaignResponse.json() as { campaigns?: Campaign[]; availableForRequest?: number; error?: string };
+    const campaignBody = await campaignResponse.json() as {
+      campaigns?: Campaign[];
+      placements?: { placement_type: AdPlacement; price_per_day_cents: number }[];
+      availableForRequest?: number;
+      error?: string;
+    };
     const menuBody = await menuResponse.json() as { products?: MenuItem[]; error?: string };
     if (!campaignResponse.ok || !menuResponse.ok) throw new Error(campaignBody.error ?? menuBody.error ?? "Could not load campaigns.");
     setCampaigns(campaignBody.campaigns ?? []);
+    setAvailablePlacements(campaignBody.placements ?? []);
     setAvailable(Number(campaignBody.availableForRequest ?? 0));
     setItems(menuBody.products ?? []);
   }
@@ -205,6 +213,33 @@ export function AdCampaignBuilder() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const visibilityPayment = params.get("visibilityPayment");
+    if (visibilityPayment === "cancelled") {
+      window.history.replaceState({}, "", "/vendor/promotions");
+      setMessage("Payment was cancelled. No shop visibility booking was confirmed.");
+      return;
+    }
+    if (visibilityPayment === "verify") {
+      const reference = params.get("reference");
+      if (!reference) return;
+      void (async () => {
+        try {
+          const response = await fetch("/api/vendor/shop-visibility/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reference }),
+          });
+          const body = await response.json() as { error?: string; status?: string };
+          if (!response.ok) throw new Error(body.error ?? "Could not verify shop visibility payment.");
+          window.history.replaceState({}, "", "/vendor/promotions");
+          setMessage("Payment confirmed. Your booking is awaiting admin review.");
+          window.dispatchEvent(new Event("fetcha:shop-visibility-updated"));
+        } catch (reason) {
+          setError(reason instanceof Error ? reason.message : "Could not verify shop visibility payment.");
+        }
+      })();
+      return;
+    }
     if (params.get("adPayment") === "cancelled") {
       window.history.replaceState({}, "", "/vendor/promotions");
       setMessage("Payment was cancelled. No payment was confirmed; you can create a campaign when you are ready.");
@@ -239,9 +274,13 @@ export function AdCampaignBuilder() {
     })();
   }, []);
 
-  const price = adCampaignPrice(draft.placement, draft.durationCode);
-  const templates = useMemo(() => AD_TEMPLATES.filter((template) => template.placement === draft.placement), [draft.placement]);
-  const selectedPlacement = placements.find((placement) => placement.value === draft.placement)!;
+  const selectedRate = availablePlacements.find((placement) => placement.placement_type === draft.placement)?.price_per_day_cents ?? 0;
+  const price = adCampaignPriceFromRateCents(selectedRate, draft.durationCode);
+  const templates = useMemo(() => draft.placement === "featured_partner_spotlight"
+    ? AD_TEMPLATES.filter((template) => template.templateType === "full_hero")
+    : AD_TEMPLATES.filter((template) => template.placement === draft.placement), [draft.placement]);
+  const selectedPlacement = placementOptions.find((placement) => placement.value === draft.placement)
+    ?? placementOptions[0];
   const selectedDuration = durations.find((duration) => duration.value === draft.durationCode)!;
   const headlineMaxLength = adCampaignHeadlineMaxLength(draft.placement);
   const accentColors = AD_CAMPAIGN_ACCENT_COLORS.includes(draft.accentColor)
@@ -275,8 +314,9 @@ export function AdCampaignBuilder() {
         ? "two_liner"
         : placement === "thin_strip"
           ? "single_hook"
-          : "store_card";
-    const template = AD_TEMPLATES.find((item) => item.placement === placement);
+          : placement === "sponsored_listing" ? "store_card" : "full_hero";
+    const template = AD_TEMPLATES.find((item) => item.placement === placement)
+      ?? (placement === "featured_partner_spotlight" ? AD_TEMPLATES.find((item) => item.templateType === "full_hero") : undefined);
     setDraft((current) => ({
       ...current,
       placement,
@@ -359,7 +399,7 @@ export function AdCampaignBuilder() {
         return;
       }
       const successMessage = draft.paymentMethod === "earnings_balance"
-        ? "Payment confirmed from your earnings balance. Your campaign is live now."
+        ? "Payment confirmed from your earnings balance. Your campaign is awaiting admin review."
         : "Campaign submitted. It will go live after an admin confirms your Cash/EFT payment.";
       setMessage(successMessage);
       setView("done");
@@ -402,11 +442,14 @@ export function AdCampaignBuilder() {
   function renderStep() {
     if (step === 0) return <>
       {stepHeading("Where should it appear?", "Pick where customers will see your campaign.")}
-      <div className="ad-wizard-options">{placements.map((placement) => <button key={placement.value} type="button" role="radio" aria-checked={draft.placement === placement.value} className="ad-wizard-option" onClick={() => selectPlacement(placement.value)}>
+      <div className="ad-wizard-options">{placementOptions.filter((option) => availablePlacements.some((placement) => placement.placement_type === option.value)).map((placement) => {
+        const rate = availablePlacements.find((item) => item.placement_type === placement.value)?.price_per_day_cents ?? 0;
+        return <button key={placement.value} type="button" role="radio" aria-checked={draft.placement === placement.value} className="ad-wizard-option" onClick={() => selectPlacement(placement.value)}>
         <PlacementIcon placement={placement.value} />
         <span><b>{placement.label}</b><small>{placement.description}</small></span>
-        <span className="ad-wizard-option-price">from R{placement.baseRate}<small>per day</small></span>
-      </button>)}</div>
+        <span className="ad-wizard-option-price">from R{(rate / 100).toFixed(2)}<small>per day</small></span>
+      </button>;
+      })}{availablePlacements.length === 0 && <p className="ad-wizard-note">Campaign placements are not available yet. Please check back later.</p>}</div>
     </>;
     if (step === 1) return <>
       {stepHeading("Choose a starting point", "Pick a template. You can change every word next.")}
@@ -447,7 +490,7 @@ export function AdCampaignBuilder() {
     if (step === 4) return <>
       {stepHeading("How long should it run?", "The clock starts when payment is confirmed.")}
       <div className="ad-wizard-options">{durations.map((duration) => <button key={duration.value} type="button" role="radio" aria-checked={draft.durationCode === duration.value} className="ad-wizard-option" onClick={() => updateDraft("durationCode", duration.value)}>
-        <span className="ad-wizard-radio" /><span><b>{duration.label}</b><small>{duration.saving || "Standard rate"}</small></span><strong>R{adCampaignPrice(draft.placement, duration.value).toFixed(2)}</strong>
+        <span className="ad-wizard-radio" /><span><b>{duration.label}</b><small>{duration.saving || "Standard rate"}</small></span><strong>R{adCampaignPriceFromRateCents(selectedRate, duration.value).toFixed(2)}</strong>
       </button>)}</div>
     </>;
     return <>
@@ -489,21 +532,27 @@ export function AdCampaignBuilder() {
 
   if (view === "done") return <section className="ad-wizard-done">
     <div className="ad-wizard-done-icon">✓</div>
-    <h1>{draft.paymentMethod === "earnings_balance" ? "Campaign is live" : "Campaign submitted"}</h1>
+    <h1>Campaign submitted</h1>
     <p role="status">{message}</p>
     <button type="button" onClick={() => setView("home")}>Back to campaigns</button>
   </section>;
 
+  if (view === "promotions") return <section className="ad-campaign-home">
+    <button type="button" className="ad-wizard-secondary" onClick={() => setView("home")}>← Back to campaigns</button>
+    <PromotionsManager />
+  </section>;
+
   return <section className="ad-campaign-home">
     <h1>Ads and promotions</h1>
-    <p className="ad-campaign-intro">Get more customers with paid placements and discount codes.</p>
+    <p className="ad-campaign-intro">Get more customers with paid placements and shop visibility.</p>
     {error && <p className="ad-wizard-error" role="alert">{error}</p>}
     {message && <p className="ad-wizard-success" role="status">{message}</p>}
     <div className="ad-campaign-balance"><span>Available earnings</span><strong>R{available.toFixed(2)}</strong></div>
     <div className="ad-campaign-tabs" role="tablist" aria-label="Ads and promotions">
       <button type="button" role="tab" aria-selected={tab === "campaigns"} onClick={() => setTab("campaigns")}>Campaigns</button>
-      <button type="button" role="tab" aria-selected={tab === "promotions"} onClick={() => setTab("promotions")}>Discount codes</button>
+      <button type="button" role="tab" aria-selected={tab === "shop_visibility"} onClick={() => setTab("shop_visibility")}>Shop visibility</button>
     </div>
+    <button type="button" className="ad-wizard-secondary" onClick={() => setView("promotions")}>Manage discount codes</button>
     {tab === "campaigns" ? <>
       <div className="ad-campaign-heading"><h2>{campaigns.length} campaigns</h2><button type="button" onClick={startCampaign}>Create campaign</button></div>
       {campaigns.length ? <div className="ad-campaign-list-clean">{campaigns.map((campaign) => <article key={campaign.id}>
@@ -514,6 +563,6 @@ export function AdCampaignBuilder() {
         <div className="ad-campaign-copy"><b>{campaign.headline || campaign.placement.replaceAll("_", " ")}</b><span>{campaign.placement.replaceAll("_", " ")} · {campaign.duration_hours} hours</span><small className={statusClass(campaign.status)}>{statusLabel(campaign.status)}</small>{campaign.moderation_note && <small className="ad-campaign-moderation-note">Admin note: {campaign.moderation_note}</small>}</div>
         <div className="ad-campaign-stats"><strong>R{Number(campaign.price).toFixed(2)}</strong><span>{campaign.impressions_count} views · {campaign.clicks_count} clicks</span></div>
       </article>)}</div> : <div className="ad-campaign-empty"><h3>No campaigns yet</h3><p>Create your first campaign to reach more local customers.</p><button type="button" onClick={startCampaign}>Create campaign</button></div>}
-    </> : <PromotionsManager />}
+    </> : <ShopVisibilityBuilder />}
   </section>;
 }

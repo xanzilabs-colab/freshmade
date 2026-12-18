@@ -24,6 +24,14 @@ export async function POST(request: Request) {
   if (proxyApprovalError) throw proxyApprovalError;
   summary.expiredProxyApprovals = Number(expiredProxyApprovals ?? 0);
 
+  const { data: refreshedSnapshots, error: snapshotError } = await admin.rpc("refresh_all_section_snapshots");
+  if (snapshotError) throw snapshotError;
+  summary.sectionSnapshotsRefreshed = Number(refreshedSnapshots ?? 0);
+
+  const { data: expiredVisibilityBookings, error: visibilityError } = await admin.rpc("expire_shop_visibility_bookings");
+  if (visibilityError) throw visibilityError;
+  summary.shopVisibilityBookingsExpired = Number(expiredVisibilityBookings ?? 0);
+
   const settings = await getSettings();
   const timeout = Number(settings.vendor_accept_timeout_s ?? 180);
   const { data: waiting, error } = await admin.from("orders")

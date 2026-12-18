@@ -18,7 +18,23 @@ type Campaign = {
   accent_color: string;
   target_type: "store" | "menu_item";
   target_item_id: string | null;
-  vendors?: { slug?: string; business_name?: string; logo_path?: string } | { slug?: string; business_name?: string; logo_path?: string }[];
+  vendors?: {
+    slug?: string;
+    business_name?: string;
+    logo_path?: string;
+    is_open?: boolean;
+    next_open_at?: string | null;
+    cover?: string | null;
+    top_items?: { id: string; name: string; price_cents: number; image: string | null }[];
+  } | {
+    slug?: string;
+    business_name?: string;
+    logo_path?: string;
+    is_open?: boolean;
+    next_open_at?: string | null;
+    cover?: string | null;
+    top_items?: { id: string; name: string; price_cents: number; image: string | null }[];
+  }[];
 };
 
 function CampaignSplitImage({ src }: { src: string | null }) {
@@ -42,6 +58,22 @@ function renderCampaign(campaign: Campaign, tabIndex: number) {
   const href = adCampaignHref(campaign);
   const accentColor = normalizeAdCampaignAccentColor(campaign.accent_color);
   const onClick = () => trackAdCampaignClick(campaign.id);
+  const closedMessage = vendor?.is_open === false
+    ? vendor.next_open_at
+      ? `Closed · Opens at ${new Date(vendor.next_open_at).toLocaleTimeString("en-ZA", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Johannesburg" })}`
+      : "Closed"
+    : null;
+  if (campaign.placement === "featured_partner_spotlight") return <article className="cm-featured-partner">
+    <Link className="cm-ad-hero" style={{ background: accentColor }} href={href} tabIndex={tabIndex} onClick={onClick}>
+      {campaign.image_url && <Image src={campaign.image_url} alt="" fill sizes="(max-width: 640px) 100vw, 700px" unoptimized />}
+      <span><em>Sponsored</em><strong>{campaign.headline || vendor?.business_name}</strong>{closedMessage && <small>{closedMessage}</small>}{campaign.subtext && <small>{campaign.subtext}</small>}<b>{campaign.cta_label}</b></span>
+    </Link>
+    {vendor?.top_items && vendor.top_items.length > 0 && <div className="cm-featured-partner-products">
+      {vendor.top_items.slice(0, 4).map((item) => <Link key={item.id} href={adCampaignHref({ ...campaign, target_type: "menu_item", target_item_id: item.id, vendors: vendor })} onClick={onClick}>
+        <span>{item.image && <Image src={item.image} alt="" fill sizes="92px" unoptimized />}</span><b>{item.name}</b><small>R{(item.price_cents / 100).toFixed(2)}</small>
+      </Link>)}
+    </div>}
+  </article>;
   if (campaign.template_type === "store_card") return <Link className="cm-ad-sponsored-card" href={href} tabIndex={tabIndex} onClick={onClick}>
     <span className="cm-ad-sponsored-label">Sponsored</span><strong>{vendor?.business_name ?? "Local shop"}</strong><small>View menu · Fast local delivery</small>
   </Link>;
@@ -68,13 +100,13 @@ function renderCampaign(campaign: Campaign, tabIndex: number) {
       tabIndex={tabIndex}
       onClick={onClick}
     >
-    <span><strong>{campaign.headline}</strong><small>{campaign.subtext}</small><b>{campaign.cta_label}</b></span>
+    <span><em>Sponsored</em><strong>{campaign.headline}</strong>{closedMessage && <small>{closedMessage}</small>}<small>{campaign.subtext}</small><b>{campaign.cta_label}</b></span>
     <CampaignSplitImage src={campaign.image_url} />
     </Link>;
   }
   return <Link className="cm-ad-hero" style={{ background: accentColor }} href={href} tabIndex={tabIndex} onClick={onClick}>
     {campaign.image_url && <Image src={campaign.image_url} alt="" fill sizes="(max-width: 640px) 100vw, 700px" unoptimized />}
-    <span><strong>{campaign.headline}</strong><small>{campaign.subtext}</small><b>{campaign.cta_label}</b></span>
+    <span><em>Sponsored</em><strong>{campaign.headline}</strong>{closedMessage && <small>{closedMessage}</small>}<small>{campaign.subtext}</small><b>{campaign.cta_label}</b></span>
   </Link>;
 }
 
@@ -83,6 +115,7 @@ export function AdCampaignSlots({ placement }: { placement: AdPlacement }) {
   const selectedLat = selectedLocation?.lat;
   const selectedLng = selectedLocation?.lng;
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [rotationSeconds, setRotationSeconds] = useState(5);
   const [position, setPosition] = useState(0);
   const [repositioning, setRepositioning] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -110,9 +143,13 @@ export function AdCampaignSlots({ placement }: { placement: AdPlacement }) {
     }
     void fetch(`/api/ad-campaigns?${params}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
-        const body = await response.json() as { campaigns?: Campaign[]; error?: string };
+        const body = await response.json() as { campaigns?: Campaign[]; rotationSeconds?: number; error?: string };
         if (!response.ok) throw new Error(body.error ?? "Could not load sponsored campaigns.");
-        if (active) setCampaigns((body.campaigns ?? []).slice(0, MAX_AD_CAMPAIGNS_PER_PLACEMENT));
+        if (active) {
+          setCampaigns((body.campaigns ?? []).slice(0, MAX_AD_CAMPAIGNS_PER_PLACEMENT));
+          const configuredRotation = Number(body.rotationSeconds);
+          setRotationSeconds(Number.isFinite(configuredRotation) ? Math.max(0, configuredRotation) : 5);
+        }
       })
       .catch((error: unknown) => {
         if (!active || (error instanceof DOMException && error.name === "AbortError")) return;
@@ -144,10 +181,10 @@ export function AdCampaignSlots({ placement }: { placement: AdPlacement }) {
   }, [campaigns.length]);
 
   useEffect(() => {
-    if (paused || campaigns.length < 2) return;
-    const interval = window.setInterval(() => move(1), 6500);
+    if (paused || campaigns.length < 2 || rotationSeconds <= 0) return;
+    const interval = window.setInterval(() => move(1), rotationSeconds * 1000);
     return () => window.clearInterval(interval);
-  }, [campaigns.length, move, paused]);
+  }, [campaigns.length, move, paused, rotationSeconds]);
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
     if (campaigns.length < 2 || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
