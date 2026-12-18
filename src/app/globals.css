@@ -3147,7 +3147,7 @@ body:has(.cm-checkout-app){background:#fff}
    ===================================================================== */
 
 body.is-landing{background:var(--fm-bg)}
-body.is-landing .dv{--landing-serif:"Young Serif",Georgia,serif;--landing-sans:"DM Sans",system-ui,sans-serif}
+body.is-landing .dv{--landing-serif:"Baloo 2","DM Sans",system-ui,sans-serif;--landing-sans:"Varela","DM Sans",system-ui,sans-serif}
 
 @media(min-width:701px){
   body.is-landing header#header{height:82px;background:rgba(255,255,255,.94);border-bottom:1px solid transparent}
@@ -3165,31 +3165,31 @@ body.is-landing .dv{--landing-serif:"Young Serif",Georgia,serif;--landing-sans:"
   body.is-landing .dv .hero-grid{grid-template-columns:1fr 1.02fr;gap:45px}
   body.is-landing .dv .hero-copy{padding:20px 0 35px}
   body.is-landing .dv .hero-logo-runner{width:min(260px,70%);margin:0 0 24px}
-  body.is-landing .dv .hero h1{font:400 clamp(56px,7.1vw,100px)/.98 "Young Serif",Georgia,serif;letter-spacing:-.02em;margin:24px 0;max-width:670px}
+  body.is-landing .dv .hero h1{font:400 clamp(56px,7.1vw,100px)/.98 "Baloo 2","DM Sans",system-ui,sans-serif;letter-spacing:-.02em;margin:24px 0;max-width:670px}
   body.is-landing .dv .hero h1 em{font-weight:400;color:var(--fm-teal-dark)}
   body.is-landing .dv .hero-intro{font-size:15px;line-height:1.8;max-width:410px}
   body.is-landing .dv .hero-actions{gap:22px;margin-top:30px}
   body.is-landing .dv .hero-meta{gap:25px;margin-top:52px}
-  body.is-landing .dv .hero-meta b{font:400 19px "Young Serif",Georgia,serif}
+  body.is-landing .dv .hero-meta b{font:400 19px "Baloo 2","DM Sans",system-ui,sans-serif}
   body.is-landing .dv .hero-art{height:600px}
   body.is-landing .dv .hero-photo{inset:0 7% 7% 10%;border-radius:48% 48% 3px 3px}
-  body.is-landing .dv .photo-label{right:0;top:11%;width:116px;height:116px;font:400 16px/1.2 "Young Serif",Georgia,serif}
+  body.is-landing .dv .photo-label{right:0;top:11%;width:116px;height:116px;font:400 16px/1.2 "Baloo 2","DM Sans",system-ui,sans-serif}
   body.is-landing .dv .hero-stamp{left:0;bottom:2%;border-radius:22px;background:var(--fm-bg);color:var(--fm-ink);box-shadow:0 12px 40px rgba(5,60,58,.12)}
-  body.is-landing .dv .hero-stamp strong{font:400 15px "Young Serif",Georgia,serif}
+  body.is-landing .dv .hero-stamp strong{font:400 15px "Baloo 2","DM Sans",system-ui,sans-serif}
 
   body.is-landing .dv .section{padding:120px 0}
-  body.is-landing .dv .section-head h2{font:400 clamp(38px,5vw,65px)/1.04 "Young Serif",Georgia,serif;letter-spacing:-.02em}
-  body.is-landing .dv .market-feature-copy h3,.dv .mini-copy h3{font-family:"Young Serif",Georgia,serif}
-  body.is-landing .dv .manifesto h2{font:400 clamp(42px,5.6vw,72px)/1.06 "Young Serif",Georgia,serif;letter-spacing:-.02em}
+  body.is-landing .dv .section-head h2{font:400 clamp(38px,5vw,65px)/1.04 "Baloo 2","DM Sans",system-ui,sans-serif;letter-spacing:-.02em}
+  body.is-landing .dv .market-feature-copy h3,.dv .mini-copy h3{font-family:"Baloo 2","DM Sans",system-ui,sans-serif}
+  body.is-landing .dv .manifesto h2{font:400 clamp(42px,5.6vw,72px)/1.06 "Baloo 2","DM Sans",system-ui,sans-serif;letter-spacing:-.02em}
   body.is-landing .dv .manifesto{background:var(--fm-teal-dark)}
   body.is-landing .dv .manifesto h2 em,.manifesto-sign{color:var(--fm-yellow)}
-  body.is-landing .dv .role-card h3,.role-card .role-no,.role-doodle{font-family:"Young Serif",Georgia,serif}
+  body.is-landing .dv .role-card h3,.role-card .role-no,.role-doodle{font-family:"Baloo 2","DM Sans",system-ui,sans-serif}
   body.is-landing .dv .role-card:nth-child(2){background:var(--fm-teal-hover);color:#fff;border-color:var(--fm-teal-hover)}
   body.is-landing .dv .role-card:nth-child(3){background:var(--fm-yellow);border-color:var(--fm-yellow)}
   body.is-landing .dv .download{background:var(--fm-teal-hover)}
-  body.is-landing .dv .download h2{font:400 clamp(44px,6vw,76px)/1 "Young Serif",Georgia,serif;letter-spacing:-.02em}
-  body.is-landing .dv .faq h2{font:400 54px/1.05 "Young Serif",Georgia,serif;letter-spacing:-.02em}
-  body.is-landing .dv .faq-list summary{font:400 19px "Young Serif",Georgia,serif}
+  body.is-landing .dv .download h2{font:400 clamp(44px,6vw,76px)/1 "Baloo 2","DM Sans",system-ui,sans-serif;letter-spacing:-.02em}
+  body.is-landing .dv .faq h2{font:400 54px/1.05 "Baloo 2","DM Sans",system-ui,sans-serif;letter-spacing:-.02em}
+  body.is-landing .dv .faq-list summary{font:400 19px "Baloo 2","DM Sans",system-ui,sans-serif}
 }
 
 @media(max-width:700px){
@@ -3205,34 +3205,34 @@ body.is-landing .dv{--landing-serif:"Young Serif",Georgia,serif;--landing-sans:"
   body.is-landing .mv{--pad:20px;overflow-x:clip;background:var(--fm-bg);font-family:"DM Sans",system-ui,sans-serif}
   body.is-landing .m-hero{display:flex;flex-direction:column;min-height:calc(100svh - 58px)}
   body.is-landing .m-hero-h{padding:26px var(--pad) 24px}
-  body.is-landing .m-hero h1{font:400 clamp(52px,15.5vw,96px)/.92 "Young Serif",Georgia,serif;letter-spacing:-.03em;margin:0}
+  body.is-landing .m-hero h1{font:400 clamp(52px,15.5vw,96px)/.92 "Baloo 2","DM Sans",system-ui,sans-serif;letter-spacing:-.03em;margin:0}
   body.is-landing .m-hero h1 span{color:var(--fm-teal-hover)}
   body.is-landing .m-photo{flex:1;min-height:250px;height:auto;margin:0 var(--pad);overflow:visible;border-radius:999px 999px 28px 28px}
   body.is-landing .m-pimg{border-radius:999px 999px 28px 28px}
-  body.is-landing .m-sticker{right:auto;left:var(--pad);top:auto;bottom:-20px;width:auto;height:auto;display:block;border-radius:0;padding:11px 15px 12px;background:var(--fm-teal-hover);color:#fff;text-align:left;font:400 18px/1.1 "Young Serif",Georgia,serif;transform:rotate(-3deg)}
+  body.is-landing .m-sticker{right:auto;left:var(--pad);top:auto;bottom:-20px;width:auto;height:auto;display:block;border-radius:0;padding:11px 15px 12px;background:var(--fm-teal-hover);color:#fff;text-align:left;font:400 18px/1.1 "Baloo 2","DM Sans",system-ui,sans-serif;transform:rotate(-3deg)}
   body.is-landing .m-sticker small{display:block;margin-top:3px;font:700 12px "DM Sans",system-ui,sans-serif;letter-spacing:0;white-space:normal}
   body.is-landing .m-hero-c{margin:18px var(--pad) 0;border-radius:28px;padding:26px 22px 20px;background:var(--fm-yellow);color:var(--fm-ink)}
   body.is-landing .m-hero-c p{font:600 16px/1.55 "DM Sans",system-ui,sans-serif;max-width:34ch;color:var(--fm-ink)}
   body.is-landing .m-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:22px;padding:0;border-top:2px solid var(--fm-ink)}
   body.is-landing .m-steps div,.m-steps div+div{display:block;gap:0;padding:12px 8px 0 0;border:0;border-radius:0;background:transparent;color:var(--fm-ink);font:700 13px/1.25 "DM Sans",system-ui,sans-serif}
   body.is-landing .m-steps div+div{padding-left:10px;border-left:2px solid var(--fm-ink)}
-  body.is-landing .m-steps b{display:block;width:auto;height:auto;margin:0 0 3px;border-radius:0;background:transparent;font:400 22px "Young Serif",Georgia,serif;color:var(--fm-ink)}
+  body.is-landing .m-steps b{display:block;width:auto;height:auto;margin:0 0 3px;border-radius:0;background:transparent;font:400 22px "Baloo 2","DM Sans",system-ui,sans-serif;color:var(--fm-ink)}
   body.is-landing .m-btn{border-radius:0;justify-content:flex-start;min-height:58px;padding:0 18px;background:var(--fm-ink);color:#fff;font:800 16px "DM Sans",system-ui,sans-serif}
 
   body.is-landing .m-tick{background:var(--fm-ink);color:var(--fm-yellow);margin:22px 0 4px;padding:15px 0;transform:rotate(-1deg) scale(1.02)}
-  body.is-landing .m-tick span{font:400 24px "Young Serif",Georgia,serif}
+  body.is-landing .m-tick span{font:400 24px "Baloo 2","DM Sans",system-ui,sans-serif}
   body.is-landing .m-tick span::after{background:var(--fm-teal-hover)}
   body.is-landing .m-sec{padding:58px 0}
-  body.is-landing .m-h2{font:400 clamp(40px,12vw,58px)/.98 "Young Serif",Georgia,serif;letter-spacing:-.025em}
+  body.is-landing .m-h2{font:400 clamp(40px,12vw,58px)/.98 "Baloo 2","DM Sans",system-ui,sans-serif;letter-spacing:-.025em}
   body.is-landing .m-nb{background:var(--fm-soft)}
   body.is-landing .m-slide{border-radius:0;height:min(118vw,520px)}
-  body.is-landing .m-slide h3{font:400 33px/1 "Young Serif",Georgia,serif}
+  body.is-landing .m-slide h3{font:400 33px/1 "Baloo 2","DM Sans",system-ui,sans-serif}
   body.is-landing .m-slide small{color:var(--fm-yellow)}
   body.is-landing .m-prog i{border-radius:0;background:var(--fm-line)}
   body.is-landing .m-prog i.on{background:var(--fm-ink)}
   body.is-landing .m-story{background:var(--fm-teal-dark);color:#fff;padding-bottom:0}
   body.is-landing .m-story .m-h2 span{color:var(--fm-yellow)}
-  body.is-landing .m-sign{margin:40px 0 0;border-radius:0;background:var(--fm-yellow);color:var(--fm-ink);padding:30px var(--pad);font:400 29px/1.1 "Young Serif",Georgia,serif}
+  body.is-landing .m-sign{margin:40px 0 0;border-radius:0;background:var(--fm-yellow);color:var(--fm-ink);padding:30px var(--pad);font:400 29px/1.1 "Baloo 2","DM Sans",system-ui,sans-serif}
   body.is-landing .m-roles{--pc:var(--fm-soft)}
   body.is-landing .m-roles[data-r="1"]{--pc:var(--fm-teal-hover)}
   body.is-landing .m-roles[data-r="2"]{--pc:var(--fm-yellow)}
@@ -3240,28 +3240,28 @@ body.is-landing .dv{--landing-serif:"Young Serif",Georgia,serif;--landing-sans:"
   body.is-landing .m-tab{border:0;border-right:2px solid var(--fm-ink);border-bottom:2px solid var(--fm-ink);border-radius:0;background:var(--fm-bg);color:var(--fm-ink)}
   body.is-landing .m-tab[aria-selected=true]{background:var(--pc);color:var(--fm-ink);box-shadow:none}
   body.is-landing .m-panel{margin:0;border:0;border-radius:0;background:var(--pc);color:var(--fm-ink)}
-  body.is-landing .m-panel h3{font:400 clamp(38px,11vw,48px)/1 "Young Serif",Georgia,serif}
+  body.is-landing .m-panel h3{font:400 clamp(38px,11vw,48px)/1 "Baloo 2","DM Sans",system-ui,sans-serif}
   body.is-landing .m-panel>small{color:var(--fm-ink)}
   body.is-landing .m-roles[data-r="1"] .m-panel{color:#fff}
-  body.is-landing .m-ghost{font:400 160px/.8 "Young Serif",Georgia,serif;color:var(--fm-ink)}
+  body.is-landing .m-ghost{font:400 160px/.8 "Baloo 2","DM Sans",system-ui,sans-serif;color:var(--fm-ink)}
   body.is-landing .m-how{background:var(--fm-soft)}
   body.is-landing .m-step{border-top:2px solid var(--fm-ink)}
-  body.is-landing .m-step b{font:400 66px/.85 "Young Serif",Georgia,serif;color:var(--fm-teal-hover)}
-  body.is-landing .m-step h3{font:400 27px/1.05 "Young Serif",Georgia,serif}
+  body.is-landing .m-step b{font:400 66px/.85 "Baloo 2","DM Sans",system-ui,sans-serif;color:var(--fm-teal-hover)}
+  body.is-landing .m-step h3{font:400 27px/1.05 "Baloo 2","DM Sans",system-ui,sans-serif}
   body.is-landing .m-dl{margin:0;border-radius:0;background:var(--fm-teal-hover);color:#fff}
   body.is-landing .m-dl-img{height:220px;margin:0}
-  body.is-landing .m-dl-tag{left:var(--pad);bottom:-22px;border-radius:0;background:var(--fm-yellow);color:var(--fm-ink);font:400 20px/1.1 "Young Serif",Georgia,serif}
+  body.is-landing .m-dl-tag{left:var(--pad);bottom:-22px;border-radius:0;background:var(--fm-yellow);color:var(--fm-ink);font:400 20px/1.1 "Baloo 2","DM Sans",system-ui,sans-serif}
   body.is-landing .m-dl-body{padding:52px var(--pad) 44px}
-  body.is-landing .m-dl h2{font:400 clamp(52px,16vw,80px)/.92 "Young Serif",Georgia,serif;color:#fff}
+  body.is-landing .m-dl h2{font:400 clamp(52px,16vw,80px)/.92 "Baloo 2","DM Sans",system-ui,sans-serif;color:#fff}
   body.is-landing .m-dl p{color:#fff;opacity:1}
   body.is-landing .m-apps{display:block;border-top:2px solid #fff}
-  body.is-landing .m-apps a,.m-apps a:first-child{display:flex;min-height:66px;margin:0;padding:0 4px;border:0;border-bottom:2px solid #fff;border-radius:0;background:transparent;color:#fff;font:400 23px "Young Serif",Georgia,serif}
+  body.is-landing .m-apps a,.m-apps a:first-child{display:flex;min-height:66px;margin:0;padding:0 4px;border:0;border-bottom:2px solid #fff;border-radius:0;background:transparent;color:#fff;font:400 23px "Baloo 2","DM Sans",system-ui,sans-serif}
   body.is-landing .m-apps a span{padding:0;background:transparent;color:inherit;font:800 14px "DM Sans",system-ui,sans-serif}
   body.is-landing .m-apps a.off{color:#fff}
 
   body.is-landing .m-faq details,.m-faq details:last-child{margin-bottom:0;padding:0;border:0;border-top:2px solid var(--fm-ink);border-radius:0;background:transparent}
   body.is-landing .m-faq details:last-child{border-bottom:2px solid var(--fm-ink)}
-  body.is-landing .m-faq summary{font:400 21px/1.15 "Young Serif",Georgia,serif;color:var(--fm-ink)}
+  body.is-landing .m-faq summary{font:400 21px/1.15 "Baloo 2","DM Sans",system-ui,sans-serif;color:var(--fm-ink)}
   body.is-landing .m-faq summary::after{color:var(--fm-teal-hover)}
   body.is-landing .mfoot{margin-top:0;border-radius:0;background:var(--fm-teal-dark)}
 }
@@ -3410,6 +3410,13 @@ body.is-landing .m-story p{color:#fff!important}
   body.is-landing .dv :is(p,a,button,small,summary,.eyebrow,.navlinks,.nav-note),
   body.is-landing .mv :is(p,a,button,small,summary){font-family:"Varela","DM Sans",system-ui,sans-serif!important}
   body.is-landing :is(h1,h2,h3,.m-h2,.m-panel h3,.m-slide h3,.m-dl h2,.m-sign,.m-sticker,.m-tick span,.m-step b,.m-step h3,.m-apps a,.m-faq summary){font-family:"Baloo 2","DM Sans",system-ui,sans-serif!important}
+  /* Landing weight normalization: reference-like light display text and restrained UI text. */
+  body.is-landing :is(h1,h2,h3,.m-h2,.m-panel h3,.m-slide h3,.m-dl h2,.m-sign,.m-sticker,.m-tick span,.m-step b,.m-step h3,.m-apps a,.m-faq summary){font-weight:400!important}
+  body.is-landing :is(.brand,.photo-label,.role-no,.section-head h2 em,.manifesto-sign,.eyebrow,.mini-copy small,.m-slide small){font-weight:500!important}
+  body.is-landing :is(.button,.m-btn,.mbar,.m-tab,.navlinks,.navright,.text-link,.m-apps a span,.m-faq summary){font-weight:600!important}
+  body.is-landing :is(p,.hero-intro,.m-hero-c p,.m-lede,.m-story p,.manifesto-copy p,.role-card p,.step p,.m-panel p,.m-slide p,.m-dl p,.faq-list p){font-weight:400!important}
+  body.is-landing strong,
+  body.is-landing b{font-weight:600!important}
 
 /* Exact landing reference structure: brand/header, sections, cards and footer */
 body.is-landing #header .brand,body.is-landing .mhead .brand,body.is-landing .mfoot .brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;letter-spacing:-.02em}
@@ -5063,7 +5070,83 @@ html body .cm-address-options-backdrop{background:rgba(0,20,19,.45)}
    Mirrors freshamade-redesign-v4 structure and spacing while retaining
    the Fetcha teal palette.
    ===================================================================== */
-body.is-landing{--landing-serif:"Young Serif",Georgia,serif;--landing-sans:"DM Sans",system-ui,sans-serif}
+body.is-landing{--landing-serif:"Baloo 2","DM Sans",system-ui,sans-serif;--landing-sans:"Varela","DM Sans",system-ui,sans-serif}
+
+/* Landing reference cleanup: keep imagery visible and restore flat reference
+   geometry from the manifesto onward. */
+body.is-landing .dv img,
+body.is-landing .mv img{
+  display:block!important;
+  visibility:visible!important;
+  opacity:1!important;
+}
+body.is-landing .dv .market-feature img,
+body.is-landing .dv .market-mini img,
+body.is-landing .m-slide img,
+body.is-landing .m-pimg img,
+body.is-landing .hero-photo img,
+body.is-landing .download-art img{
+  object-fit:cover;
+}
+
+/* Sections after the manifesto follow the reference rather than the later soft restyles. */
+body.is-landing .dv .roles,
+body.is-landing .dv .steps,
+body.is-landing .dv .download,
+body.is-landing .dv .faq{border-radius:0!important}
+body.is-landing .dv .role-card,
+body.is-landing .dv .role-card:nth-child(1),
+body.is-landing .dv .role-card:nth-child(2),
+body.is-landing .dv .role-card:nth-child(3),
+body.is-landing .dv .faq-list details,
+body.is-landing .dv .m-apps a{border-radius:0!important}
+body.is-landing .dv .role-card:nth-child(2){
+  background:var(--fm-teal-hover)!important;
+  border-color:var(--fm-teal-hover)!important;
+  color:#fff!important;
+}
+body.is-landing .dv .role-card:nth-child(3){
+  background:var(--fm-yellow)!important;
+  border-color:var(--fm-yellow)!important;
+}
+
+@media(max-width:700px){
+  body.is-landing .m-story ~ .m-sec,
+  body.is-landing .m-story ~ .m-dl,
+  body.is-landing .m-story ~ .m-faq,
+  body.is-landing .m-story ~ .m-foot,
+  body.is-landing .m-story ~ .mfoot{border-radius:0!important}
+
+  body.is-landing .m-nb,
+  body.is-landing .m-slide,
+  body.is-landing .m-tabs,
+  body.is-landing .m-tab,
+  body.is-landing .m-panel,
+  body.is-landing .m-dl,
+  body.is-landing .m-apps a,
+  body.is-landing .m-apps a:first-child,
+  body.is-landing .m-faq details,
+  body.is-landing .m-faq details:last-child,
+  body.is-landing .mfoot,
+  body.is-landing .mbar{
+    border-radius:0!important;
+  }
+  body.is-landing .m-tabs{
+    background:var(--fm-bg)!important;
+  }
+  body.is-landing .m-tab[aria-selected=true]{
+    background:var(--pc)!important;
+    color:var(--fm-ink)!important;
+  }
+  body.is-landing .m-roles[data-r="1"] .m-panel{color:#fff!important}
+  body.is-landing .m-apps a,
+  body.is-landing .m-apps a:first-child{background:transparent!important;color:#fff!important}
+  body.is-landing .m-apps a:first-child{background:var(--fm-ink)!important}
+  body.is-landing .m-apps a:nth-child(2){background:transparent!important}
+  body.is-landing .m-apps a:nth-child(3){background:transparent!important}
+  body.is-landing .m-apps a.off{background:transparent!important;color:#fff!important}
+  body.is-landing .m-slide img{width:100%!important;height:100%!important;display:block!important}
+}
 body.is-landing .dv,body.is-landing .mv{font-family:var(--landing-sans)}
 
 @media(min-width:701px){
