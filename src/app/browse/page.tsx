@@ -12,5 +12,10 @@ export default async function BrowsePage({
   searchParams: Promise<{ category?: string; service?: string }>;
 }) {
   const { category, service } = await searchParams;
-  return <MarketBrowse initialCategory={category} initialService={service} catalogueMode={!category && !service} />;
+  const freshMarket = category === "local-markets" || service === "local-markets";
+  return <MarketBrowse
+    initialCategory={freshMarket ? undefined : category}
+    initialService={freshMarket ? undefined : service}
+    catalogueMode={(!category && !service) || freshMarket}
+  />;
 }

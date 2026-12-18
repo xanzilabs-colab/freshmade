@@ -98,7 +98,7 @@ export async function POST(request: Request) {
     const quantities = new Map<string, number>();
     body.lines.forEach((line) => quantities.set(line.productId, (quantities.get(line.productId) ?? 0) + line.qty));
     if ([...quantities.values()].some((quantity) => quantity > 50)) throw new HttpError(400, "You can order up to 50 of each item.");
-    const { data: products, error: productError } = await admin.from("products").select("id,vendor_id,menu_category,price_cents,is_available,available_for_delivery,available_for_collection,deleted_at").in("id", ids);
+    const { data: products, error: productError } = await admin.from("products").select("id,vendor_id,local_market_listing_id,menu_category,price_cents,is_available,available_for_delivery,available_for_collection,deleted_at").in("id", ids);
     if (productError) throw productError;
     if (!products || products.length !== ids.length || products.some((product) => product.deleted_at || !product.is_available)) {
       throw new HttpError(409, "An item is no longer available.", "unavailable");
@@ -153,7 +153,9 @@ export async function POST(request: Request) {
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A shop is no longer accepting orders.", "vendor_closed");
     const vendorsWithMinimums = vendors.map((vendor) => ({
       ...vendor,
-      minimum_order_cents: effectiveMinimumOrderCents(vendor.minimum_order_cents, vendor.category_id, categories ?? []),
+      minimum_order_cents: products.some((product) => product.vendor_id === vendor.id && product.local_market_listing_id)
+        ? 0
+        : effectiveMinimumOrderCents(vendor.minimum_order_cents, vendor.category_id, categories ?? []),
     }));
     const vendorById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
     const { data: activeOrderRows, error: activeOrdersError } = await admin.from("orders")

@@ -71,7 +71,7 @@ describe("LocalMarketMenuSchema", () => {
 describe("Local Markets Browse categories", () => {
   it("builds fruit and vegetable groups with their produce choices", () => {
     const categories = marketBrowseCategories([
-      { id: "local", slug: "local-markets", name: "Local Markets", parent_id: null },
+      { id: "local", slug: "local-markets", name: "Fresh from local markets", parent_id: null },
       { id: "vegetables", slug: "local-market-vegetables", name: "Vegetables", parent_id: "local" },
       { id: "tomatoes", slug: "local-market-tomatoes", name: "Tomatoes", parent_id: "vegetables" },
       { id: "fruit", slug: "local-market-fruit", name: "Fruit", parent_id: "local" },
@@ -79,6 +79,7 @@ describe("Local Markets Browse categories", () => {
     ]);
     const localMarkets = categories.find((category) => category.slug === "local-markets");
 
+    expect(localMarkets?.name).toBe("Fresh from local markets");
     expect(localMarkets?.departments.map((department) => department.name)).toEqual(["Vegetables", "Fruit"]);
     expect(localMarkets?.departments[0].subcategories?.[0].name).toBe("Tomatoes");
     expect(new Set(localMarkets?.categoryIds)).toEqual(new Set(["local", "vegetables", "tomatoes", "fruit", "apples"]));

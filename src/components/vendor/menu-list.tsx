@@ -128,7 +128,7 @@ export function MenuList() {
   return <section className="vendor-menu-list">
     <div className="vendor-menu-toolbar mb-4 flex flex-wrap items-center justify-between gap-3">
       <input className="field min-w-48 flex-1" aria-label="Search menu" placeholder="Search menu" value={query} onChange={(event) => setQuery(event.target.value)} />
-      <Link className="btn btn-primary" href="/vendor/menu/new">{canManageManualMenu === false
+      <Link className="btn btn-primary" href={localMarketMode ? "/vendor/fresh-market" : "/vendor/menu/new"}>{canManageManualMenu === false
         ? "Add from catalogue"
         : localMarketMode ? "Add produce listing" : "+ Add item"}</Link>
       {canManageManualMenu === true && !localMarketMode && <label className="btn btn-primary cursor-pointer">

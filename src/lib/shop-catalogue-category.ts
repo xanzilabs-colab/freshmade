@@ -31,7 +31,10 @@ export function matchesShopCatalogueCategory(
   }
   if (label === "liquor beer wine") return department === label || category === label;
   if (label === "hubbly") return /hubbly|shisha|hookah/.test(`${department} ${category}`);
-  if (/^(garden|gardens and local market|fresh produce|plants)$/.test(label)) {
+  if (label === "wholesale and bulk" || label === "wholesale" || label === "bulk") {
+    return /wholesale|bulk|multipack|multi pack|case of|family pack/.test(`${department} ${category} ${name}`);
+  }
+  if (/^(garden|gardens and local market|fresh from local markets|fresh produce|plants)$/.test(label)) {
     return /fresh produce|garden|plant/.test(`${department} ${category}`);
   }
   if (/^(live chickens|live poultry|livestock|poultry)$/.test(label)) {

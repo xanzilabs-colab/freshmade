@@ -194,22 +194,23 @@ export function CartPage() {
         </div>
         <div className="cm-cart-items">
           {lines.map((line) => <article key={line.lineKey} className="cm-cart-line">
-            <button type="button" className="cm-cart-line-edit" onClick={() => openOptions(line.productId, line.lineKey)} aria-label={`Edit ${line.name} in your cart`}>
+            <button type="button" className="cm-cart-line-edit" onClick={() => { if (!line.isFreshMarketListing) openOptions(line.productId, line.lineKey); }} disabled={line.isFreshMarketListing} aria-label={`Edit ${line.name} in your cart`}>
               <span className="cm-cart-thumb">
                 {line.image ? <Image src={line.image} alt="" fill sizes="76px" unoptimized /> : <span aria-hidden>🍲</span>}
               </span>
               <span className="cm-cart-line-copy">
                 {!unifiedShopOrder && vendors.length > 1 && <span className="cm-cart-vendor">{line.vendorName}</span>}<span className="cm-cart-line-name">{line.name}</span>
+                {line.freshMarketAmount && <span className="cm-cart-options">{line.freshMarketAmount}</span>}
                 {optionSummary(line.optionSnapshot) && <span className="cm-cart-options">{optionSummary(line.optionSnapshot)}</span>}
-                <span className="cm-cart-unit">{zar(line.priceCents)} each</span>
+                <span className="cm-cart-unit">{zar(line.priceCents)} {line.freshMarketUnit === "kg" ? "per 0.5 kg" : "each"}</span>
                 <strong className="cm-cart-line-total">{zar(line.qty * line.priceCents)}</strong>
               </span>
             </button>
             <div className="cm-cart-actions">
               <div className="cm-quantity">
                 <button type="button" disabled={line.qty <= 1} onClick={() => setQty(line.lineKey, line.qty - 1)} aria-label={`Remove one ${line.name}`}>−</button>
-                <span>{line.qty}</span>
-                <button type="button" disabled={line.qty >= 50} onClick={() => setQty(line.lineKey, line.qty + 1)} aria-label={`Add one ${line.name}`}>+</button>
+                <span>{line.freshMarketUnit === "kg" ? `${(line.qty * (line.freshMarketQtyScale ?? 1)).toFixed(1)} kg` : line.qty}</span>
+                <button type="button" disabled={line.qty >= Math.min(50, line.freshMarketMaxQty ?? 50)} onClick={() => setQty(line.lineKey, line.qty + 1)} aria-label={`Add one ${line.name}`}>+</button>
               </div>
               <button type="button" className="cm-cart-remove" onClick={() => remove(line.lineKey)} aria-label={`Remove ${line.name} from cart`}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" /></svg>

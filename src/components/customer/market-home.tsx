@@ -130,12 +130,12 @@ const MARKET_REALTIME_TABLES = ["vendors", "products", "product_images"] as cons
 const SHOP_BROWSE_CATEGORIES = new Set(["drinks", "alcohol", "garden", "livestock", "spaza", "hubbly", "local-markets"]);
 const SHOP_SERVICE_TABS: { label: string; filter: string; image: string; category?: string; href?: string }[] = [
   { label: "All", filter: "All items", image: "All" },
-  { label: "Local Markets", filter: "Local Markets", image: "Garden", href: "/browse?category=local-markets&service=local-markets" },
   { label: "Groceries", filter: "Groceries", category: "spaza", image: "Grocery" },
   { label: "Drinks", filter: "Drinks", category: "drinks", image: "Drinks" },
   { label: "Liquor (18+)", filter: "Liquor (18+)", category: "alcohol", image: "Alcohol" },
   { label: "Hubbly", filter: "Hubbly", category: "hubbly", image: "Hubbly" },
-  { label: "Markets", filter: "Gardens and local market", category: "garden", image: "Garden" },
+  { label: "Fresh from local markets", filter: "Fresh from local markets", category: "garden", image: "Garden" },
+  { label: "Wholesale and bulk", filter: "Wholesale and bulk", category: "spaza", image: "Grocery" },
   { label: "Live chickens", filter: "Live chickens", category: "livestock", image: "Live chickens" },
 ] as const;
 
@@ -300,7 +300,7 @@ function LocalMarketBrowseSection({
 
   return <section className="cm-section cm-local-market-section" aria-labelledby="cm-local-market-title">
     <div className="cm-section-heading">
-      <h2 id="cm-local-market-title">Local Markets</h2>
+      <h2 id="cm-local-market-title">Fresh from local markets</h2>
       <span>{loading ? "Loading listings…" : error ? "Listings unavailable" : `${items.length} produce listings`}</span>
     </div>
     {items.length > 0
@@ -313,19 +313,19 @@ function LocalMarketBrowseSection({
         </button>
       </div>
       : <div className="cm-local-market-empty">
-        <p>{loading ? "Loading local produce listings…" : error ? "Local Markets listings couldn’t load." : "No Local Markets listings are available right now."}</p>
+        <p>{loading ? "Loading local produce listings…" : error ? "Fresh market listings couldn’t load." : "No fresh market listings are available right now."}</p>
         {!loading && <button type="button" onClick={error ? onRetry : () => setIsOpen(true)}>{error ? "Try again" : "View all"}</button>}
       </div>}
-    {isOpen && <section className="cm-local-market-overlay" role="dialog" aria-modal="true" aria-label="All Local Markets listings">
+    {isOpen && <section className="cm-local-market-overlay" role="dialog" aria-modal="true" aria-label="All fresh market listings">
       <header className="cm-local-market-overlay-header">
         <button type="button" onClick={() => setIsOpen(false)} aria-label="Back to Browse">←</button>
-        <div><h2>Local Markets</h2><p>{items.length} produce listings</p></div>
-        <button type="button" onClick={() => setIsOpen(false)} aria-label="Close Local Markets">×</button>
+        <div><h2>Fresh from local markets</h2><p>{items.length} produce listings</p></div>
+        <button type="button" onClick={() => setIsOpen(false)} aria-label="Close fresh market listings">×</button>
       </header>
       <div className="cm-local-market-all-listings">
         {items.length > 0
           ? items.map(({ product, vendor }) => <LocalMarketProductCard key={product.id} product={product} vendor={vendor} />)
-          : <p className="cm-local-market-empty-copy">No Local Markets listings are available right now.</p>}
+          : <p className="cm-local-market-empty-copy">No fresh market listings are available right now.</p>}
       </div>
     </section>}
   </section>;
@@ -593,11 +593,11 @@ function SearchSheet({
   closing: boolean;
 }) {
   const cart = useCart();
-  return <section className={`cm-search-overlay ${closing ? "is-closing" : ""}`} role="dialog" aria-modal="true" aria-label={localMarketMode ? "Search Local Markets produce" : "Search local menus"}>
+  return <section className={`cm-search-overlay ${closing ? "is-closing" : ""}`} role="dialog" aria-modal="true" aria-label={localMarketMode ? "Search fresh market produce" : "Search local menus"}>
     <div className="cm-search-toolbar">
       <label className="cm-search-field">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
-        <input autoFocus type="search" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder={localMarketMode ? "Search fruit, vegetables or bundles" : "Search food, shops or categories"} aria-label={localMarketMode ? "Search Local Markets produce" : "Search food, shops or categories"} />
+        <input autoFocus type="search" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder={localMarketMode ? "Search fruit, vegetables or bundles" : "Search food, shops or categories"} aria-label={localMarketMode ? "Search fresh market produce" : "Search food, shops or categories"} />
         {query && <button type="button" aria-label="Clear search" onClick={() => onQueryChange("")}>×</button>}
       </label>
       <button className="cm-search-cancel" type="button" onClick={onClose}>Cancel</button>
@@ -615,7 +615,7 @@ function SearchSheet({
       </section>
       <section className="cm-search-popular">
         <div className="cm-search-heading">
-          <div><h2>{query ? "Search results" : localMarketMode ? "Local Markets produce" : popularItemsAvailable ? "Popular right now" : catalogueMode ? "Shop products" : "Menu items"}</h2><p>{query ? localMarketMode ? "Matching fruit, vegetables and bundles" : catalogueMode ? "Matching products from local shops" : "Matching dishes from local menus" : localMarketMode ? "Produce listings from local market sellers" : popularItemsAvailable ? "Top sellers from completed orders" : "Popularity data could not load; showing menu items."}</p></div>
+          <div><h2>{query ? "Search results" : localMarketMode ? "Fresh from local markets" : popularItemsAvailable ? "Popular right now" : catalogueMode ? "Shop products" : "Menu items"}</h2><p>{query ? localMarketMode ? "Matching fruit, vegetables and bundles" : catalogueMode ? "Matching products from local shops" : "Matching dishes from local menus" : localMarketMode ? "Produce listings from local market sellers" : popularItemsAvailable ? "Top sellers from completed orders" : "Popularity data could not load; showing menu items."}</p></div>
           <span>{items.length}</span>
         </div>
         {items.length ? <div className="cm-search-results">
@@ -654,7 +654,7 @@ function SearchSheet({
               >{content}</button>
               : <Link className="cm-search-product" href={`/v/${vendor.slug}/i/${product.id}`} key={product.id}>{content}</Link>;
           })}
-        </div> : <div className="cm-search-empty"><CategoryIcon name="All" className="h-7 w-7" /><p>{localMarketMode ? "No Local Markets listings match this search." : query ? catalogueMode ? "No matching shop products. Try another search or category." : "No matching menu items. Try another search or category." : "No completed menu sales to rank yet."}</p></div>}
+        </div> : <div className="cm-search-empty"><CategoryIcon name="All" className="h-7 w-7" /><p>{localMarketMode ? "No fresh market listings match this search." : query ? catalogueMode ? "No matching shop products. Try another search or category." : "No matching menu items. Try another search or category." : "No completed menu sales to rank yet."}</p></div>}
       </section>
     </div>
   </section>;
@@ -1375,10 +1375,10 @@ export function MarketHome({
     <main className={`cm-page ${browseMode ? "cm-browse-content" : "cm-home-page"}${catalogueMode ? " cm-shop-catalogue-page" : ""}`}>
       {browseMode ? <>
         <div className="cm-browse-heading">
-          <h1>{catalogueMode ? "Shop local stores" : isBrowseScoped ? browseTitle : "Shop local stores"}</h1>
+          <h1>{catalogueMode ? "Shop" : isBrowseScoped ? browseTitle : "Shop local stores"}</h1>
           <p>{browseService?.id === "local-markets"
             ? "Fresh fruit and vegetable bundles from nearby street-market sellers."
-            : catalogueMode ? "Explore shops and menus from every local group." : isBrowseScoped ? `${browseTitle} shops and menus near ${area}` : "Explore shops and menus from every local group."}</p>
+            : catalogueMode ? "Browse products from local shops and fresh produce sellers." : isBrowseScoped ? `${browseTitle} shops and menus near ${area}` : "Explore shops and menus from every local group."}</p>
           <div className="cm-shoplist-search-row">
             <button className="cm-multi-search" type="button" onClick={openSearch}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
@@ -1425,7 +1425,7 @@ export function MarketHome({
                 <MarketCategoryIllustration name={service.image} /><span>{service.label}</span>
               </Link>)}
         </nav>
-        {browseCategoryOptions.length > 0 && browseDepartmentOptions.length === 0 && <section className="cm-quick-picks" aria-label="Shop categories">
+        {!catalogueMode && browseCategoryOptions.length > 0 && browseDepartmentOptions.length === 0 && <section className="cm-quick-picks" aria-label="Shop categories">
           <div className="cm-section-heading"><h2>{browseService ? `${browseService.label} categories` : "Shop by category"}</h2></div>
           <div className="cm-browse-subcategory-tabs">
             {browseCategoryOptions.map((category) => <button
@@ -1440,7 +1440,7 @@ export function MarketHome({
             </button>)}
           </div>
         </section>}
-        {browseDepartmentOptions.length > 0 && <section className="cm-browse-hierarchy" aria-label="Shop departments">
+        {!catalogueMode && browseDepartmentOptions.length > 0 && <section className="cm-browse-hierarchy" aria-label="Shop departments">
           <div className={`cm-quick-picks-rail cm-browse-department-rail${selectedMasterDepartment ? " is-expanded" : ""}`}>
             {browseDepartmentOptions.map((department, departmentIndex) => {
               const isSelected = selectedMasterDepartment?.id === department.id;
@@ -1567,32 +1567,24 @@ export function MarketHome({
         </div>
       </>}
 
-      <div className="cm-filter-rail" role="group" aria-label={catalogueMode ? "Shop products" : "Filter shops"}>
-        {catalogueMode
-          ? <button type="button" className="is-active" aria-pressed="true" onClick={() => {
-            setCatalogueCategory("All items");
+      {!catalogueMode && <div className="cm-filter-rail" role="group" aria-label="Filter shops">
+        <button type="button" className={filter === "all" ? "is-active" : ""} aria-pressed={filter === "all"} onClick={() => { setFilter("all"); setSelectedCategories([]); }}>All local shops</button>
+        <button type="button" className={filter === "offers" ? "is-active" : ""} aria-pressed={filter === "offers"} onClick={() => setFilter("offers")}>Current offers</button>
+      </div>}
+      {catalogueMode
+        ? <ShopCataloguePage
+          selectedCategory={catalogueCategory}
+          searchQuery={query}
+          onSelectedCategory={(category) => {
+            setCatalogueCategory(category);
             setActiveBrowseCategory(undefined);
             setActiveBrowseService(undefined);
             setActiveBrowseDepartment(null);
-          }}>All items</button>
-          : <>
-            <button type="button" className={filter === "all" ? "is-active" : ""} aria-pressed={filter === "all"} onClick={() => { setFilter("all"); setSelectedCategories([]); }}>All local shops</button>
-            <button type="button" className={filter === "offers" ? "is-active" : ""} aria-pressed={filter === "offers"} onClick={() => setFilter("offers")}>Current offers</button>
-          </>}
-      </div>
-      {catalogueMode
-        ? <>
-          {!isBrowseScoped && <LocalMarketBrowseSection
-            items={localMarketItems}
-            loading={loading}
-            error={loadError}
-            onRetry={() => { setLoading(true); setReloadCount((count) => count + 1); }}
-          />}
-          <ShopCataloguePage selectedCategory={catalogueCategory} searchQuery={query} />
-        </>
+          }}
+        />
         : browseMode && browseService?.id === "local-markets" ? <div id="market-results">
-          {loading ? <Loader size={88} label="Loading Local Markets listings…" className="fm-loader--block" /> : loadError ? <section className="cm-empty-state" role="alert">
-            <h2>Local Markets couldn’t load</h2><p>{loadError}</p><button type="button" className="cm-button cm-button--small" onClick={() => { setLoading(true); setReloadCount((count) => count + 1); }}>Try again</button>
+          {loading ? <Loader size={88} label="Loading fresh market listings…" className="fm-loader--block" /> : loadError ? <section className="cm-empty-state" role="alert">
+            <h2>Fresh from local markets couldn’t load</h2><p>{loadError}</p><button type="button" className="cm-button cm-button--small" onClick={() => { setLoading(true); setReloadCount((count) => count + 1); }}>Try again</button>
           </section> : <LocalMarketBrowseSection items={localMarketBrowseItems} loading={false} />}
         </div>
         : <div id="market-results">

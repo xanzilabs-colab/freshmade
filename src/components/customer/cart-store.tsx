@@ -18,6 +18,11 @@ export type CartLine = {
   qty: number;
   image?: string | null;
   department?: string;
+  isFreshMarketListing?: boolean;
+  freshMarketAmount?: string;
+  freshMarketUnit?: string | null;
+  freshMarketQtyScale?: number;
+  freshMarketMaxQty?: number;
   scheduleWhenClosed?: boolean;
   scheduledReleaseAt?: string | null;
   estimatedDeliveryAt?: string | null;
@@ -71,6 +76,13 @@ function storedCartLines(): CartLine[] {
         qty: Math.min(line.qty, 50),
         ...(typeof line.image === "string" || line.image === null ? { image: line.image } : {}),
         ...(line.department === "shop" ? { department: "shop" } : {}),
+        ...(line.isFreshMarketListing === true ? { isFreshMarketListing: true } : {}),
+        ...(typeof line.freshMarketAmount === "string" ? { freshMarketAmount: line.freshMarketAmount } : {}),
+        ...(typeof line.freshMarketUnit === "string" || line.freshMarketUnit === null ? { freshMarketUnit: line.freshMarketUnit } : {}),
+        ...(line.freshMarketQtyScale === 0.5 || line.freshMarketQtyScale === 1 ? { freshMarketQtyScale: line.freshMarketQtyScale } : {}),
+        ...(typeof line.freshMarketMaxQty === "number" && Number.isSafeInteger(line.freshMarketMaxQty) && line.freshMarketMaxQty >= 0
+          ? { freshMarketMaxQty: line.freshMarketMaxQty }
+          : {}),
         ...(typeof line.scheduleWhenClosed === "boolean" ? { scheduleWhenClosed: line.scheduleWhenClosed } : {}),
         ...(typeof line.scheduledReleaseAt === "string" || line.scheduledReleaseAt === null ? { scheduledReleaseAt: line.scheduledReleaseAt } : {}),
         ...(typeof line.estimatedDeliveryAt === "string" || line.estimatedDeliveryAt === null ? { estimatedDeliveryAt: line.estimatedDeliveryAt } : {}),
@@ -104,12 +116,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     add: (line) => setLines((current) => {
       const lineKey = cartLineKey(line.productId, line.optionIds);
       const existing = current.find((item) => item.lineKey === lineKey);
+      const maxQty = Math.min(50, line.freshMarketMaxQty ?? 50);
       if (existing) {
         return current.map((item) => item.lineKey === lineKey
-          ? { ...item, ...line, lineKey, qty: Math.min(50, item.qty + (line.qty ?? 1)) }
+          ? { ...item, ...line, lineKey, qty: Math.min(maxQty, item.qty + (line.qty ?? 1)) }
           : item);
       }
-      return [...current, { ...line, lineKey, qty: Math.min(50, line.qty ?? 1) }];
+      return [...current, { ...line, lineKey, qty: Math.min(maxQty, line.qty ?? 1) }];
     }),
     replace: (lineKey, line) => setLines((current) => {
       const targetIndex = current.findIndex((item) => item.lineKey === lineKey);

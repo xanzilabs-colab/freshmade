@@ -12,6 +12,7 @@ import { VendorOrdersBoard, type VendorDemoOrder } from "./orders-board";
 type Vendor = {
   business_name: string;
   status: string;
+  department?: string;
   status_reason?: string | null;
   is_checked_in: boolean;
   is_demo?: boolean;
@@ -461,6 +462,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
 
     {!readOnly && <div className="vendor-qa">
       <Link href={checklist?.canManageManualMenu === false ? "/vendor/menu/catalogue" : "/vendor/menu/new"}><span className="qi">+</span>{checklist?.canManageManualMenu === false ? "Add catalogue product" : "Add item"}</Link>
+      {vendor.department === "gardens_local_market" && <Link href="/vendor/fresh-market"><span className="qi">🥬</span>Fresh market listings</Link>}
       <Link href="/vendor/promotions"><span className="qi">%</span>New promo</Link>
       <Link href="/vendor/share"><span className="qi">↗</span>Share shop</Link>
     </div>}

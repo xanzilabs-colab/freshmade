@@ -50,7 +50,7 @@ const browseCategoryDefinitions = [
   },
   {
     slug: "local-markets",
-    name: "Local Markets",
+    name: "Fresh from local markets",
     categorySlugs: ["local-markets"],
   },
   {

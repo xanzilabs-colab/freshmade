@@ -21,6 +21,14 @@ describe("matchesShopCatalogueCategory", () => {
     expect(matchesShopCatalogueCategory(kota, "All items")).toBe(true);
   });
 
+  it("uses the renamed fresh-market label for produce", () => {
+    const produce = { name: "Tomatoes", departmentName: "Fresh Produce", categoryName: "Vegetables" };
+    const groceries = { name: "Tomato sauce", departmentName: "Pantry & Dry Goods", categoryName: "Sauces" };
+
+    expect(matchesShopCatalogueCategory(produce, "Fresh from local markets")).toBe(true);
+    expect(matchesShopCatalogueCategory(groceries, "Fresh from local markets")).toBe(false);
+  });
+
   it("keeps maize meal in Maize rather than imported bakery and bread categories", () => {
     const maize = {
       name: "White maize meal 5kg",
