@@ -97,6 +97,8 @@ export function ShopCataloguePage({
   const [categories, setCategories] = useState<CataloguePayload["categories"]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [marketLoadError, setMarketLoadError] = useState("");
+  const [marketRetry, setMarketRetry] = useState(0);
   const [sectionGrid, setSectionGrid] = useState<Section | null>(null);
   const [aisleFilter, setAisleFilter] = useState("All aisles");
   const [density, setDensity] = useState<Density>("standard");
@@ -126,29 +128,38 @@ export function ShopCataloguePage({
       } catch { /* Nearby listings can load without an optional saved location. */ }
       return "";
     })();
-    void Promise.all([
+    void Promise.allSettled([
       fetch("/api/shop/catalogue", { cache: "no-store" }),
       fetch(`/api/fresh-market/listings${savedLocation}`, { cache: "no-store" }),
-    ]).then(async ([catalogueResponse, marketResponse]) => {
+    ]).then(async ([catalogueResult, marketResult]) => {
+      if (catalogueResult.status === "rejected") throw catalogueResult.reason;
+      const catalogueResponse = catalogueResult.value;
       const catalogueBody = await catalogueResponse.json() as CataloguePayload & { error?: string };
-      const marketBody = await marketResponse.json() as { listings?: FreshListing[]; error?: string };
       if (!catalogueResponse.ok) throw new Error(catalogueBody.error ?? "Could not load shop products. Please try again.");
-      if (!marketResponse.ok) throw new Error(marketBody.error ?? "Could not load fresh market listings.");
       if (!active) return;
       setProducts(Array.isArray(catalogueBody.products) ? catalogueBody.products : []);
       setDepartments(catalogueBody.departments ?? []);
       setCategories(catalogueBody.categories ?? []);
-      setFreshListings(Array.isArray(marketBody.listings) ? marketBody.listings : []);
+      try {
+        if (marketResult.status === "rejected") throw marketResult.reason;
+        const marketResponse = marketResult.value;
+        const marketBody = await marketResponse.json() as { listings?: FreshListing[]; error?: string };
+        if (!marketResponse.ok) throw new Error(marketBody.error ?? "Could not load fresh market listings.");
+        setFreshListings(Array.isArray(marketBody.listings) ? marketBody.listings : []);
+        setMarketLoadError("");
+      } catch (reason) {
+        setFreshListings([]);
+        setMarketLoadError(reason instanceof Error ? reason.message : "Could not load fresh market listings.");
+      }
     }).catch((reason: unknown) => {
       if (!active) return;
       setProducts([]);
-      setFreshListings([]);
       setLoadError(reason instanceof Error ? reason.message : "Could not load Shop products.");
     }).finally(() => {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, []);
+  }, [marketRetry]);
 
   const search = searchQuery.trim().toLowerCase();
   const visibleProducts = useMemo(() => products.filter((product) =>
@@ -478,6 +489,13 @@ export function ShopCataloguePage({
     </section>;
   };
 
+  const MarketLoadNotice = () => marketLoadError
+    ? <section className="cm-shop-catalogue-status" role="alert">
+      <p>Fresh from local markets could not load: {marketLoadError}</p>
+      <button className="cm-button cm-button--small" type="button" onClick={() => setMarketRetry((count) => count + 1)}>Try again</button>
+    </section>
+    : null;
+
   const SearchResults = () => {
     const listingResults = marketResults;
     return <section className="cm-shop-search-results">
@@ -550,7 +568,7 @@ export function ShopCataloguePage({
     </main>;
   }
 
-  if (search) return <div className="cm-shop-catalogue-content"><SearchResults /></div>;
+  if (search) return <div className="cm-shop-catalogue-content"><MarketLoadNotice /><SearchResults /></div>;
 
   if (selectedCategory !== "All items") return <div className="cm-shop-catalogue-content cm-shop-category-view">
     <header className="cm-shop-category-header">
@@ -561,7 +579,7 @@ export function ShopCataloguePage({
     <nav className="cm-shop-aisle-filters" aria-label="Shop aisles">
       {categoryAisles.map((aisle) => <a key={aisle} href={`#aisle-${normalized(aisle)}`}>{aisle}</a>)}
     </nav>
-    {categoryIsGardens && <FreshMarketBand asGrid />}
+    {categoryIsGardens && <><MarketLoadNotice /><FreshMarketBand asGrid /></>}
     <button className="cm-shop-category-back" type="button" onClick={() => onSelectedCategory("All items")}>Back to all Shop sections</button>
     <Carousel section={{ id: "best-sellers", title: "Best sellers", subtitle: `Popular ${selectedCategory.toLowerCase()} products`, products: bestSellers, variant: "standard" }} />
     {groupedAisles.map((aisle) => {
@@ -578,6 +596,7 @@ export function ShopCataloguePage({
   </div>;
 
   return <div className="cm-shop-catalogue-content">
+    <MarketLoadNotice />
     {showMarketBand && <FreshMarketBand />}
     {sections.map((section) => <div key={section.id}><Carousel section={section} /></div>)}
     {!sections.length && visibleProducts.length > 0 && <section className="cm-shop-category-grid" aria-label="All Shop products">
