@@ -26,6 +26,7 @@ type Props = {
     logo: string | null;
     cover: string | null;
     category: string | null;
+    categoryId: string | null;
     isOpen: boolean;
     isCheckedIn: boolean;
     prepMinutes: number | null;
@@ -38,6 +39,7 @@ type Props = {
     highVolume: boolean;
     capacityReached: boolean;
   };
+  categories: { id: string; slug: string; name: string; parent_id: string | null }[];
   products: MenuProduct[];
   reviewStats: {
     averageRating: number;
@@ -66,7 +68,7 @@ function LocationIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></svg>;
 }
 
-export function StorefrontExperience({ vendor, products, reviewStats, promotions }: Props) {
+export function StorefrontExperience({ vendor, categories, products, reviewStats, promotions }: Props) {
   const router = useRouter();
   const [compact, setCompact] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -357,7 +359,13 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
         </section>}
       </section>
 
-      <ProductList products={products} isOpen={vendor.isOpen} highVolume={vendor.highVolume} vendorSlug={vendor.slug} />
+      <ProductList
+        products={products}
+        isOpen={vendor.isOpen}
+        highVolume={vendor.highVolume}
+        vendorSlug={vendor.slug}
+        categoryHierarchy={{ categories, vendorCategoryId: vendor.categoryId }}
+      />
     </main>
 
     {notice && <div className="cm-store-notice" role="status" aria-live="polite">{notice}</div>}

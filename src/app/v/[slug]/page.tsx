@@ -32,7 +32,7 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
     admin.from("orders").select("id").eq("vendor_id", vendor.id).in("status", ["pending_payment", "awaiting_vendor", "preparing"]),
     getReviewStats(admin, "shop", vendor.id),
     getSettings(),
-    admin.from("categories").select("id,slug,parent_id"),
+    admin.from("categories").select("id,slug,name,parent_id"),
   ]);
   if (openError) throw openError;
   if (activeOrdersError) throw activeOrdersError;
@@ -89,6 +89,7 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
         logo,
         cover,
         category: vendor.categories?.[0]?.name ?? null,
+        categoryId: vendor.category_id,
         isOpen: Boolean(isOpen),
         isCheckedIn: vendor.is_checked_in,
         prepMinutes: vendor.default_prep_minutes,
@@ -102,6 +103,7 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
         capacityReached: orderLoad.capacityReached,
       }}
       products={products}
+      categories={(categories ?? []).map((category) => ({ id: category.id, slug: category.slug, name: category.name, parent_id: category.parent_id }))}
       reviewStats={reviewStats}
       promotions={[
         ...promotions.map((promotion) => ({

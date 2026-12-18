@@ -4194,6 +4194,71 @@ html body .fp .fp-submit .fp-btn:disabled{background:#e4e5e0;color:#a2a79f;curso
 .cm-tgl.is-on{border-color:var(--fm-teal-hover);background:var(--fm-teal-hover)}
 .cm-menu-tabs a.is-active:after{background:var(--fm-teal)}
 .cm-menu-tabs a.is-active{border-bottom-color:var(--fm-teal)}
+
+/* Shop menu departments/subcategories: Eats sticky-category pill treatment */
+.cm-menu-tabs--departments{
+  width:calc(100% + 32px);
+  max-width:none;
+  gap:8px;
+  align-items:center;
+  margin:0 -16px;
+  padding:10px 16px;
+  overflow:hidden;
+  border:0;
+  border-radius:0;
+  background:rgba(255,255,255,.97);
+  box-shadow:0 5px 14px rgba(7,43,27,.08);
+}
+.cm-menu-department{
+  position:relative;
+  isolation:isolate;
+  display:inline-flex;
+  height:44px;
+  flex:none;
+  align-items:center;
+  padding:0 18px;
+  overflow:hidden;
+  border:0;
+  border-radius:999px;
+  background:var(--fm-teal-dark);
+  color:#fff;
+  font:700 14px var(--fm-body);
+  white-space:nowrap;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 3px 8px rgba(0,0,0,.16);
+  transition:width .45s cubic-bezier(.2,.8,.2,1),opacity .25s,transform .35s cubic-bezier(.2,.8,.2,1);
+  animation:cm-department-in .32s cubic-bezier(.2,.8,.2,1) both;
+}
+.cm-menu-department.is-expanded{
+  max-width:none;
+  margin-right:8px;
+}
+.cm-menu-subcategories{
+  display:flex;
+  min-width:0;
+  flex:1 1 auto;
+  gap:8px;
+  overflow-x:auto;
+  animation:cm-subcategories-in .48s cubic-bezier(.2,.8,.2,1) both;
+  scrollbar-width:none;
+}
+.cm-menu-subcategories::-webkit-scrollbar{display:none}
+.cm-menu-subcategories button{
+  height:44px;
+  flex:none;
+  padding:0 16px;
+  border:0;
+  border-radius:999px;
+  background:var(--fm-soft);
+  color:var(--fm-ink);
+  font:600 13px var(--fm-body);
+  white-space:nowrap;
+  box-shadow:0 2px 7px rgba(7,43,27,.08);
+  transition:background .2s,color .2s,transform .2s;
+}
+.cm-menu-subcategories button.is-active{background:var(--fm-teal);color:#fff}
+.cm-menu-subcategories button:active{transform:scale(.96)}
+@keyframes cm-department-in{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes cm-subcategories-in{from{opacity:0;transform:translateX(-42px)}to{opacity:1;transform:none}}
 .cm-browse-category-tile.is-selected{outline-color:var(--fm-teal);background:var(--fm-teal-bg)}
 .cm-order-timeline .is-current i,.cm-tl .n i{box-shadow:0 0 0 4px var(--fm-teal-bg)}
 

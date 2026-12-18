@@ -29,7 +29,7 @@ export type MenuProduct = {
   order_count: number;
 };
 
-export function ProductList({ products, isOpen, highVolume, vendorSlug }: { products: MenuProduct[]; isOpen: boolean; highVolume: boolean; vendorSlug: string }) {
+export function ProductList({ products, isOpen, highVolume, vendorSlug, categoryHierarchy }: { products: MenuProduct[]; isOpen: boolean; highVolume: boolean; vendorSlug: string; categoryHierarchy?: { categories: { id: string; slug: string; name: string; parent_id: string | null }[]; vendorCategoryId: string | null } }) {
   const cart = useCart();
   const router = useRouter();
   const groups = groupByMenuCategory(products);
@@ -37,11 +37,20 @@ export function ProductList({ products, isOpen, highVolume, vendorSlug }: { prod
   const hasPopular = popularProducts.length > 0;
   const groupCount = groups.length + Number(hasPopular);
   const [active, setActive] = useState(0);
+  const [expandedDepartment, setExpandedDepartment] = useState<string | null>(null);
+  const [selectedSubcategory, setSelectedSubcategory] = useState<string | null>(null);
   const menuTabsRef = useRef<HTMLElement | null>(null);
   const pendingActiveRef = useRef<number | null>(null);
   const pendingScrollTimerRef = useRef<number | null>(null);
   const quantity = cart.lines.reduce((sum, line) => sum + line.qty, 0);
   const unavailable = (product: MenuProduct) => !product.is_available || (product.track_stock && (product.stock_count ?? 0) <= 0);
+  const hierarchyCategories = categoryHierarchy?.categories ?? [];
+  const hierarchyDepartments = hierarchyCategories.filter((category) => category.parent_id === null);
+  const selectedDepartmentCategory = hierarchyDepartments.find((category) => category.id === expandedDepartment) ?? null;
+  const departmentSubcategories = selectedDepartmentCategory
+    ? hierarchyCategories.filter((category) => category.parent_id === selectedDepartmentCategory.id)
+    : [];
+  const usesHierarchy = hierarchyDepartments.length > 0;
 
   const finishPendingNavigation = useCallback(() => {
     const pending = pendingActiveRef.current;
@@ -99,7 +108,34 @@ export function ProductList({ products, isOpen, highVolume, vendorSlug }: { prod
 
   return <div className="cm-menu">
     {products.length ? <>
-      <nav ref={menuTabsRef} className="cm-menu-tabs" aria-label="Menu sections">
+      {usesHierarchy ? <nav ref={menuTabsRef} className="cm-menu-tabs cm-menu-tabs--departments" aria-label="Menu departments">
+        {expandedDepartment ? <>
+          <button type="button" className="cm-menu-department is-expanded" onClick={() => { setExpandedDepartment(null); setSelectedSubcategory(null); }}>{selectedDepartmentCategory?.name ?? "Department"}</button>
+          <div className="cm-menu-subcategories" aria-label={`${selectedDepartmentCategory?.name ?? ""} subcategories`}>
+            {departmentSubcategories.map((subcategory) => <button
+              type="button"
+              key={subcategory.id}
+              className={selectedSubcategory === subcategory.id ? "is-active" : ""}
+              onClick={() => {
+                setSelectedSubcategory(subcategory.id);
+                const target = groups.findIndex((group) => {
+                  const value = group.category.toLowerCase();
+                  return value.includes(subcategory.name.toLowerCase()) || value.includes(subcategory.slug.toLowerCase());
+                });
+                if (target >= 0) {
+                  const section = document.getElementById(`menu-section-${target + Number(hasPopular)}`);
+                  section?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }
+              }}
+            >{subcategory.name}</button>)}
+          </div>
+        </> : hierarchyDepartments.map((department) => <button
+          type="button"
+          key={department.id}
+          className="cm-menu-department"
+          onClick={() => { setExpandedDepartment(department.id); setSelectedSubcategory(null); }}
+        >{department.name}</button>)}
+      </nav> : <nav ref={menuTabsRef} className="cm-menu-tabs" aria-label="Menu sections">
         {[...(hasPopular ? [{ category: "Popular" }] : []), ...groups.map((group) => ({ category: group.category }))].map((group, index) => <a
           key={group.category}
           data-menu-index={index}
@@ -125,7 +161,7 @@ export function ProductList({ products, isOpen, highVolume, vendorSlug }: { prod
             window.history.replaceState(null, "", `#menu-section-${index}`);
           }}
         >{group.category}</a>)}
-      </nav>
+      </nav>}
       <div className="cm-menu-sections">
         {hasPopular && <section id="menu-section-0" className="cm-menu-section cm-popular-section">
           <div className="cm-section-heading"><h2>Popular</h2><span>Most ordered</span></div>
