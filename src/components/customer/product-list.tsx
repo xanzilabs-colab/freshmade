@@ -10,6 +10,7 @@ import { useCart } from "./cart-store";
 import { PromotionTag } from "./promotion-tag";
 import { HighVolumeNotice } from "./high-volume-notice";
 import { StockCount } from "./stock-count";
+import { MarketCategoryIllustration } from "@/components/category-icon";
 
 export type MenuProduct = {
   id: string;
@@ -110,7 +111,20 @@ export function ProductList({ products, isOpen, highVolume, vendorSlug, category
     {products.length ? <>
       {usesHierarchy ? <nav ref={menuTabsRef} className="cm-menu-tabs cm-menu-tabs--departments" aria-label="Menu departments">
         {expandedDepartment ? <>
-          <button type="button" className="cm-menu-department is-expanded" onClick={() => { setExpandedDepartment(null); setSelectedSubcategory(null); }}>{selectedDepartmentCategory?.name ?? "Department"}</button>
+          {hierarchyDepartments.filter((department) => department.id !== expandedDepartment).map((department) => <button
+            type="button"
+            key={department.id}
+            className="cm-menu-department cm-menu-department--leaving"
+            onClick={() => { setExpandedDepartment(department.id); setSelectedSubcategory(null); }}
+            tabIndex={-1}
+          >
+            <MarketCategoryIllustration name={department.name} className="cm-menu-department-image" />
+            <span>{department.name}</span>
+          </button>)}
+          <button type="button" className="cm-menu-department cm-menu-department--active is-expanded" onClick={() => { setExpandedDepartment(null); setSelectedSubcategory(null); }}>
+            <MarketCategoryIllustration name={selectedDepartmentCategory?.name} className="cm-menu-department-image" />
+            <span>{selectedDepartmentCategory?.name ?? "Department"}</span>
+          </button>
           <div className="cm-menu-subcategories" aria-label={`${selectedDepartmentCategory?.name ?? ""} subcategories`}>
             {departmentSubcategories.map((subcategory) => <button
               type="button"
@@ -127,14 +141,20 @@ export function ProductList({ products, isOpen, highVolume, vendorSlug, category
                   section?.scrollIntoView({ behavior: "smooth", block: "start" });
                 }
               }}
-            >{subcategory.name}</button>)}
+            >
+              <MarketCategoryIllustration name={subcategory.name} className="cm-menu-department-image" />
+              <span>{subcategory.name}</span>
+            </button>)}
           </div>
         </> : hierarchyDepartments.map((department) => <button
           type="button"
           key={department.id}
           className="cm-menu-department"
           onClick={() => { setExpandedDepartment(department.id); setSelectedSubcategory(null); }}
-        >{department.name}</button>)}
+        >
+          <MarketCategoryIllustration name={department.name} className="cm-menu-department-image" />
+          <span>{department.name}</span>
+        </button>)}
       </nav> : <nav ref={menuTabsRef} className="cm-menu-tabs" aria-label="Menu sections">
         {[...(hasPopular ? [{ category: "Popular" }] : []), ...groups.map((group) => ({ category: group.category }))].map((group, index) => <a
           key={group.category}
