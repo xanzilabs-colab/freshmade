@@ -1280,48 +1280,52 @@ export function MarketHome({
           </div>
         </section>}
         {browseDepartmentOptions.length > 0 && <section className="cm-browse-hierarchy" aria-label="Shop departments">
-          <div className="cm-quick-picks-rail">
-            {browseDepartmentOptions.map((department) => <button
-              key={department.id}
-              type="button"
-              className={`cm-quick-pick${selectedMasterDepartment?.id === department.id ? " is-selected" : ""}`}
-              aria-pressed={selectedMasterDepartment?.id === department.id}
-              onClick={() => {
-                setActiveBrowseDepartment(selectedMasterDepartment?.id === department.id ? null : department);
-                if (catalogueMode) setCatalogueCategory(selectedMasterDepartment?.id === department.id ? "All items" : department.name);
-                const params = new URLSearchParams(window.location.search);
-                if (selectedMasterDepartment?.id === department.id) params.delete("department");
-                else params.set("department", department.slug);
-                window.history.replaceState({}, "", `/browse?${params.toString()}`);
-                const results = document.getElementById("market-results");
-                if (results) window.scrollTo({ top: results.getBoundingClientRect().top + window.scrollY - 120, behavior: "smooth" });
-              }}
-            >
-              <i aria-hidden="true"><CategoryIcon name={department.name} className="h-8 w-8" /></i>
-              <span title={department.name}>{shortBrowseLabel(department.name)}</span>
-            </button>)}
+          <div className="cm-quick-picks-rail cm-browse-department-rail">
+            {browseDepartmentOptions.map((department) => {
+              const isSelected = selectedMasterDepartment?.id === department.id;
+              return <Fragment key={department.id}>
+                <button
+                  type="button"
+                  className={`cm-quick-pick cm-home-category-pill cm-browse-department-pill${isSelected ? " is-active" : selectedMasterDepartment ? " cm-browse-department-pill--leaving" : ""}`}
+                  aria-pressed={isSelected}
+                  aria-hidden={Boolean(selectedMasterDepartment && !isSelected)}
+                  tabIndex={selectedMasterDepartment && !isSelected ? -1 : 0}
+                  onClick={() => {
+                    setActiveBrowseDepartment(isSelected ? null : department);
+                    if (catalogueMode) setCatalogueCategory(isSelected ? "All items" : department.name);
+                    const params = new URLSearchParams(window.location.search);
+                    if (isSelected) params.delete("department");
+                    else params.set("department", department.slug);
+                    window.history.replaceState({}, "", `/browse?${params.toString()}`);
+                    const results = document.getElementById("market-results");
+                    if (results) window.scrollTo({ top: results.getBoundingClientRect().top + window.scrollY - 120, behavior: "smooth" });
+                  }}
+                >
+                  <MarketCategoryIllustration name={department.name} className="cm-home-category-pill-image" />
+                  <span title={department.name}>{shortBrowseLabel(department.name)}</span>
+                </button>
+                {isSelected && browseSubcategoryOptions.length > 0 && <div className="cm-browse-inline-subcategories" aria-label={`${department.name} subcategories`}>
+                  {browseSubcategoryOptions.map((subcategory) => <button
+                    key={subcategory.id}
+                    type="button"
+                    className={`cm-home-category-pill cm-browse-inline-subcategory${activeBrowseDepartment?.id === subcategory.id ? " is-active" : ""}`}
+                    aria-pressed={activeBrowseDepartment?.id === subcategory.id}
+                    onClick={() => {
+                      setActiveBrowseDepartment(activeBrowseDepartment?.id === subcategory.id ? null : subcategory);
+                      if (catalogueMode) setCatalogueCategory(activeBrowseDepartment?.id === subcategory.id ? "All items" : subcategory.name);
+                      const params = new URLSearchParams(window.location.search);
+                      if (activeBrowseDepartment?.id === subcategory.id) params.delete("department");
+                      else params.set("department", subcategory.slug);
+                      window.history.replaceState({}, "", `/browse?${params.toString()}`);
+                    }}
+                  >
+                    <MarketCategoryIllustration name={subcategory.name} className="cm-home-category-pill-image" />
+                    <span title={subcategory.name}>{shortBrowseLabel(subcategory.name)}</span>
+                  </button>)}
+                </div>}
+              </Fragment>;
+            })}
           </div>
-          {browseSubcategoryOptions.length > 0 && <div className="cm-browse-hierarchy-level">
-            <div className="cm-browse-subcategory-tabs">
-              {browseSubcategoryOptions.map((subcategory) => <button
-                key={subcategory.id}
-                type="button"
-                className={`cm-browse-subcategory-tab${activeBrowseDepartment?.id === subcategory.id ? " is-active" : ""}`}
-                aria-pressed={activeBrowseDepartment?.id === subcategory.id}
-                onClick={() => {
-                  setActiveBrowseDepartment(activeBrowseDepartment?.id === subcategory.id ? null : subcategory);
-                  if (catalogueMode) setCatalogueCategory(activeBrowseDepartment?.id === subcategory.id ? "All items" : subcategory.name);
-                  const params = new URLSearchParams(window.location.search);
-                  if (activeBrowseDepartment?.id === subcategory.id) params.delete("department");
-                  else params.set("department", subcategory.slug);
-                  window.history.replaceState({}, "", `/browse?${params.toString()}`);
-                }}
-              >
-                <MarketCategoryIllustration name={subcategory.name} />
-                <span title={subcategory.name}>{shortBrowseLabel(subcategory.name)}</span>
-              </button>)}
-            </div>
-          </div>}
           {browseSpiritOptions.length > 0 && <div className="cm-browse-hierarchy-level">
             <div className="cm-browse-subcategory-tabs">
               {browseSpiritOptions.map((spirit) => <button
