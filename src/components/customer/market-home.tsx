@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { zar } from "@/lib/money";
 import { CustomerHeader } from "./customer-header";
 import { PromotionBanners } from "./promotion-banners";
@@ -152,6 +153,19 @@ function shortBrowseLabel(name: string) {
   if (name.length <= 16) return name;
   const compact = name.replace(/\b(and|&)\b/gi, "").replace(/\s+/g, " ").trim();
   return compact.length <= 16 ? compact : `${compact.slice(0, 15).trim()}…`;
+}
+
+function browseDepartmentPillStyle(index: number, count: number): CSSProperties & {
+  "--cm-service-light": string;
+  "--cm-service-mid": string;
+  "--cm-service-dark": string;
+} {
+  const hue = Math.round(index * 360 / Math.max(count, 1));
+  return {
+    "--cm-service-light": `hsl(${hue} 68% 60%)`,
+    "--cm-service-mid": `hsl(${hue} 70% 44%)`,
+    "--cm-service-dark": `hsl(${hue} 72% 31%)`,
+  };
 }
 
 function insertSponsored<T>(organic: readonly T[], sponsored: readonly T[], interval: number, cap: number) {
@@ -1280,12 +1294,14 @@ export function MarketHome({
           </div>
         </section>}
         {browseDepartmentOptions.length > 0 && <section className="cm-browse-hierarchy" aria-label="Shop departments">
-          <div className="cm-quick-picks-rail cm-browse-department-rail">
-            {browseDepartmentOptions.map((department) => {
+          <div className={`cm-quick-picks-rail cm-browse-department-rail${selectedMasterDepartment ? " is-expanded" : ""}`}>
+            {browseDepartmentOptions.map((department, departmentIndex) => {
               const isSelected = selectedMasterDepartment?.id === department.id;
+              const pillStyle = browseDepartmentPillStyle(departmentIndex, browseDepartmentOptions.length);
               return <Fragment key={department.id}>
                 <button
                   type="button"
+                  style={pillStyle}
                   className={`cm-quick-pick cm-home-category-pill cm-browse-department-pill${isSelected ? " is-active" : selectedMasterDepartment ? " cm-browse-department-pill--leaving" : ""}`}
                   aria-pressed={isSelected}
                   aria-hidden={Boolean(selectedMasterDepartment && !isSelected)}
@@ -1308,6 +1324,7 @@ export function MarketHome({
                   {browseSubcategoryOptions.map((subcategory) => <button
                     key={subcategory.id}
                     type="button"
+                    style={pillStyle}
                     className={`cm-home-category-pill cm-browse-inline-subcategory${activeBrowseDepartment?.id === subcategory.id ? " is-active" : ""}`}
                     aria-pressed={activeBrowseDepartment?.id === subcategory.id}
                     onClick={() => {
