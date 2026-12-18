@@ -540,7 +540,7 @@ button[aria-busy="true"]{cursor:progress}
 .cm-dish-closed-overlay{position:absolute;inset:0;z-index:2;display:grid;place-items:center;background:rgba(20,20,20,.38);color:#fff;font-size:14px;font-weight:800;text-shadow:0 1px 3px rgba(0,0,0,.4)}
 .cm-dish-image img,.cm-product-image img,.cm-cart-thumb img,.cm-item-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cm-dish-image>.cm-promotion-tag,.cm-vendor-photo>.cm-promotion-tag{position:absolute;top:9px;left:8px;z-index:1}
-.cm-dish-card>strong{display:block;margin-top:9px;font-size:15px;font-weight:400;line-height:1.25}
+.cm-dish-card>strong{display:block;margin-top:9px;color:#111;font-size:15px;font-weight:400;line-height:1.25}
 .cm-dish-shop-logo{position:absolute;z-index:3;bottom:8px;left:8px;width:52px!important;height:52px!important;padding:5px;border:2px solid #fff;border-radius:10px;background:#fff;object-fit:contain;box-shadow:0 2px 8px rgba(15,23,42,.18)}
 .cm-market-popular-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;margin:0;padding:0}
 .cm-market-popular-heading h2{margin:0;font:800 24px/1.1 var(--fm-head);letter-spacing:-.02em}
@@ -671,8 +671,10 @@ button[aria-busy="true"]{cursor:progress}
 .cm-menu-tabs a.is-active,.cm-menu-tabs a:hover{background:#fff;color:var(--fm-ink)}
 .cm-menu-section{padding-top:22px;scroll-margin-top:125px}
 .cm-product-grid{display:grid;gap:10px}
-.cm-product-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:14px;align-items:center;min-width:0;padding:14px;border:1px solid var(--fm-line);border-radius:16px;background:#fff;transition:box-shadow .15s,border-color .15s}
-.cm-product-row:hover{border-color:#d6d3c4;box-shadow:0 4px 18px rgba(30,40,15,.08)}
+.cm-product-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:14px;align-items:center;min-width:0;padding:14px 0;border:0;border-bottom:1px solid #e9ebe9;border-radius:0;background:#fff;transition:background .15s}
+.cm-product-row:hover{background:#fff}
+.cm-product-grid>.cm-product-row:last-child{border-bottom:0}
+.cm-product-grid>.cm-product-row:first-child{padding-top:8px}
 .cm-product-copy{display:flex;min-width:0;flex-direction:column;align-items:flex-start;padding:0;border:0;background:transparent;text-align:left}
 .cm-product-name{font-size:15px;font-weight:400;letter-spacing:-.015em}
 .cm-product-price{margin-top:3px;font-size:14px;font-weight:700}
@@ -2341,7 +2343,7 @@ html,body{background:#fff}
 .cm-popular-details strong{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:14px;font-weight:700;line-height:1.25}
 .cm-popular-details span{font-size:13px}
 .cm-product-grid{display:grid;gap:8px}
-.cm-product-row{position:relative;display:grid;grid-template-columns:clamp(72px,28vw,100px) minmax(0,1fr) 48px;align-items:stretch;gap:clamp(8px,3vw,12px);min-height:120px;padding:12px;border:1px solid #e2e5e9;border-radius:18px;background:#fff;box-shadow:0 2px 8px rgba(30,40,15,.04)}
+.cm-product-row{position:relative;display:grid;grid-template-columns:clamp(72px,28vw,100px) minmax(0,1fr) 48px;align-items:stretch;gap:clamp(8px,3vw,12px);min-height:120px;padding:12px 0;border:0;border-bottom:1px solid #e9ebe9;border-radius:0;background:#fff;box-shadow:none}
 .cm-product-row:active{background:#fff}
 .cm-product-image{position:relative;display:block;grid-column:1;grid-row:1;align-self:center;width:100%;height:auto;aspect-ratio:1;padding:0;border:0;border-radius:18px;overflow:hidden;background:#fff}
 .cm-product-image img{object-fit:cover}
@@ -3119,9 +3121,9 @@ body:has(.cm-checkout-app){background:#fff}
 .cm-tab-indicator{display:block;top:6px;bottom:calc(6px + env(safe-area-inset-bottom));border-radius:14px;background:#111}
 .cm-tab,.cm-tab.is-active,.cm-tab.is-active:hover{flex:1;flex-direction:column;gap:4px;padding:0 2px;border-radius:14px;background:transparent!important;color:#6b7280!important;font-size:10px;font-weight:700;box-shadow:none}
 .cm-tab.is-active,.cm-tab.is-active:hover{background:transparent!important;color:#fff!important}
-.cm-tab-icon{width:24px;height:24px}
-.cm-tab-icon svg,.cm-tab-icon img{width:22px;height:22px}
-.cm-tab-label,.cm-tab.is-active .cm-tab-label{width:auto;max-width:none;overflow:visible;opacity:1;transform:none;visibility:visible}
+.cm-tab-icon{width:28px;height:28px}
+.cm-tab-icon svg,.cm-tab-icon img{width:27px;height:27px}
+.cm-tab-label,.cm-tab.is-active .cm-tab-label{width:auto;max-width:none;overflow:visible;opacity:1;transform:none;visibility:visible;font-size:11.5px;line-height:1.1}
 .cm-home,.cm-browse-page,.cm-parcel-page{font-family:"IBM Plex Sans",var(--fm-body)}
 .cm-home button,.cm-home input,.cm-browse-page button,.cm-browse-page input,.cm-parcel-page button,.cm-parcel-page input{font-family:inherit}
 @media(min-width:640px){
@@ -5068,6 +5070,11 @@ html body .cm-address-options-backdrop{background:rgba(0,20,19,.45)}
 .ar .ar-big{display:flex;align-items:baseline;gap:6px;font-size:44px;font-weight:800;letter-spacing:-.03em;margin:14px 0 0}
 .ar .ar-big input{border:0;outline:0;font-size:44px;font-weight:800;width:100%;letter-spacing:-.03em;background:none;min-width:0;padding:0}
 @media(min-width:720px){.ar .ar-ov{align-items:center}.ar .ar-sheet{border-radius:24px;max-height:86vh}.ar .ar-sheet:before{display:none}.ar .ar-favgrid{grid-template-columns:1fr 1fr}.ar .ar-pgrid{grid-template-columns:repeat(3,1fr)}}
+
+/* Customer bottom navigation: larger icons and labels on every screen size. */
+.cm-tabbar .cm-tab-icon{width:30px;height:30px}
+.cm-tabbar .cm-tab-icon svg,.cm-tabbar .cm-tab-icon img{width:29px;height:29px}
+.cm-tabbar .cm-tab-label,.cm-tabbar .cm-tab.is-active .cm-tab-label{font-size:13px;line-height:1.1}
 
 /* Landing final shape rules: ticker removed, neighbourhood cards rounded,
    and the manifesto sign remains square. */
