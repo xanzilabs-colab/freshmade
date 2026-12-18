@@ -541,7 +541,7 @@ button[aria-busy="true"]{cursor:progress}
 .cm-dish-image img,.cm-product-image img,.cm-cart-thumb img,.cm-item-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cm-dish-image>.cm-promotion-tag,.cm-vendor-photo>.cm-promotion-tag{position:absolute;top:9px;left:8px;z-index:1}
 .cm-dish-card>strong{display:block;margin-top:9px;color:#111;font-size:15px;font-weight:400;line-height:1.25}
-.cm-dish-shop-logo{position:absolute;z-index:3;bottom:8px;left:8px;width:52px!important;height:52px!important;padding:5px;border:2px solid #fff;border-radius:10px;background:#fff;object-fit:contain;box-shadow:0 2px 8px rgba(15,23,42,.18)}
+.cm-dish-shop-logo{position:absolute;z-index:3;bottom:10px;left:14px;width:52px!important;height:52px!important;padding:5px;border:2px solid #fff;border-radius:10px;background:#fff;object-fit:contain;box-shadow:0 2px 8px rgba(15,23,42,.18)}
 .cm-market-popular-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;margin:0;padding:0}
 .cm-market-popular-heading h2{margin:0;font:800 24px/1.1 var(--fm-head);letter-spacing:-.02em}
 .cm-market-popular-heading button{flex:none;padding:0;border:0;background:transparent;color:var(--fm-teal-dark);font-size:14px;font-weight:700}
