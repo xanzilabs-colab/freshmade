@@ -47,11 +47,19 @@ export function ProductList({ products, isOpen, highVolume, vendorSlug, category
   const unavailable = (product: MenuProduct) => !product.is_available || (product.track_stock && (product.stock_count ?? 0) <= 0);
   const hierarchyCategories = categoryHierarchy?.categories ?? [];
   const hierarchyDepartments = hierarchyCategories.filter((category) => category.parent_id === null);
-  const selectedDepartmentCategory = hierarchyDepartments.find((category) => category.id === expandedDepartment) ?? null;
+  const fallbackDepartments = groups.map((group) => ({
+    id: `menu:${group.category}`,
+    slug: group.category,
+    name: group.category,
+    parent_id: null,
+  }));
+  const departmentOptions = hierarchyDepartments.length > 0 ? hierarchyDepartments : fallbackDepartments;
+  const selectedDepartmentCategory = departmentOptions.find((category) => category.id === expandedDepartment) ?? null;
   const departmentSubcategories = selectedDepartmentCategory
-    ? hierarchyCategories.filter((category) => category.parent_id === selectedDepartmentCategory.id)
+    ? hierarchyDepartments.length > 0
+      ? hierarchyCategories.filter((category) => category.parent_id === selectedDepartmentCategory.id)
+      : []
     : [];
-  const usesHierarchy = hierarchyDepartments.length > 0;
 
   const finishPendingNavigation = useCallback(() => {
     const pending = pendingActiveRef.current;
@@ -109,9 +117,9 @@ export function ProductList({ products, isOpen, highVolume, vendorSlug, category
 
   return <div className="cm-menu">
     {products.length ? <>
-      {usesHierarchy ? <nav ref={menuTabsRef} className="cm-menu-tabs cm-menu-tabs--departments" aria-label="Menu departments">
+      <nav ref={menuTabsRef} className="cm-menu-tabs cm-menu-tabs--departments" aria-label="Menu departments">
         {expandedDepartment ? <>
-          {hierarchyDepartments.filter((department) => department.id !== expandedDepartment).map((department) => <button
+          {departmentOptions.filter((department) => department.id !== expandedDepartment).map((department) => <button
             type="button"
             key={department.id}
             className="cm-menu-department cm-menu-department--leaving"
@@ -146,7 +154,7 @@ export function ProductList({ products, isOpen, highVolume, vendorSlug, category
               <span>{subcategory.name}</span>
             </button>)}
           </div>
-        </> : hierarchyDepartments.map((department) => <button
+        </> : departmentOptions.map((department) => <button
           type="button"
           key={department.id}
           className="cm-menu-department"
@@ -155,33 +163,7 @@ export function ProductList({ products, isOpen, highVolume, vendorSlug, category
           <MarketCategoryIllustration name={department.name} className="cm-menu-department-image" />
           <span>{department.name}</span>
         </button>)}
-      </nav> : <nav ref={menuTabsRef} className="cm-menu-tabs" aria-label="Menu sections">
-        {[...(hasPopular ? [{ category: "Popular" }] : []), ...groups.map((group) => ({ category: group.category }))].map((group, index) => <a
-          key={group.category}
-          data-menu-index={index}
-          className={index === active ? "is-active" : ""}
-          href={`#menu-section-${index}`}
-          aria-current={index === active ? "true" : undefined}
-          onClick={(event) => {
-            event.preventDefault();
-            const section = document.getElementById(`menu-section-${index}`);
-            if (!section) return;
-            if (pendingScrollTimerRef.current !== null) window.clearTimeout(pendingScrollTimerRef.current);
-            pendingActiveRef.current = index;
-            setActive(index);
-            const nav = menuTabsRef.current;
-            if (nav) {
-              const navBounds = nav.getBoundingClientRect();
-              const tabBounds = event.currentTarget.getBoundingClientRect();
-              const centeredLeft = nav.scrollLeft + tabBounds.left - navBounds.left - (nav.clientWidth - tabBounds.width) / 2;
-              nav.scrollTo({ left: centeredLeft, behavior: "smooth" });
-            }
-            pendingScrollTimerRef.current = window.setTimeout(finishPendingNavigation, 180);
-            section.scrollIntoView({ behavior: "smooth", block: "start" });
-            window.history.replaceState(null, "", `#menu-section-${index}`);
-          }}
-        >{group.category}</a>)}
-      </nav>}
+      </nav>
       <div className="cm-menu-sections">
         {hasPopular && <section id="menu-section-0" className="cm-menu-section cm-popular-section">
           <div className="cm-section-heading"><h2>Popular</h2><span>Most ordered</span></div>
