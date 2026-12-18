@@ -125,9 +125,34 @@ const SHOP_SERVICE_TABS = [
   { label: "Drinks", filter: "Drinks", category: "drinks", image: "Drinks" },
   { label: "Liquor (18+)", filter: "Liquor (18+)", category: "alcohol", image: "Alcohol" },
   { label: "Hubbly", filter: "Hubbly", category: "hubbly", image: "Hubbly" },
-  { label: "Gardens and local market", filter: "Gardens and local market", category: "garden", image: "Garden" },
+  { label: "Markets", filter: "Gardens and local market", category: "garden", image: "Garden" },
   { label: "Live chickens", filter: "Live chickens", category: "livestock", image: "Live chickens" },
 ] as const;
+
+const SHORT_BROWSE_LABELS: Record<string, string> = {
+  "gardens and local market": "Markets",
+  "garden fresh": "Markets",
+  "fresh produce": "Produce",
+  "home & garden": "Garden",
+  "household & cleaning": "Household",
+  "personal care": "Personal",
+  "snacks & sweets": "Snacks",
+  "coffee, tea & hot drinks": "Hot drinks",
+  "beverages, juices & cordials": "Drinks",
+  "dairy & eggs": "Dairy",
+  "meat & seafood": "Meat",
+  "pantry & dry goods": "Pantry",
+  "frozen foods": "Frozen",
+  "liquor, beer & wine": "Liquor",
+};
+
+function shortBrowseLabel(name: string) {
+  const normalized = name.trim().toLocaleLowerCase();
+  if (SHORT_BROWSE_LABELS[normalized]) return SHORT_BROWSE_LABELS[normalized];
+  if (name.length <= 16) return name;
+  const compact = name.replace(/\b(and|&)\b/gi, "").replace(/\s+/g, " ").trim();
+  return compact.length <= 16 ? compact : `${compact.slice(0, 15).trim()}…`;
+}
 
 function insertSponsored<T>(organic: readonly T[], sponsored: readonly T[], interval: number, cap: number) {
   const result: (T & { sponsored?: boolean })[] = [];
@@ -1154,8 +1179,8 @@ export function MarketHome({
     </section>;
     if (sectionId === "gardens_local_market") {
       const products = productCardsForSection("gardens_local_market", gardenItems, 10);
-      return products.length > 0 ? <section className="cm-section" aria-label="Gardens and local market">
-      <div className="cm-section-heading"><h2>Gardens and local market</h2><span>Fresh produce and plants</span></div>
+      return products.length > 0 ? <section className="cm-section" aria-label="Markets">
+      <div className="cm-section-heading"><h2>Markets</h2><span>Fresh produce and plants</span></div>
       <div className="cm-dish-rail">{products.map(({ product, vendor, sponsored }, index) => <ProductCard key={`${product.id}:${index}`} product={product} vendor={vendor} sponsored={sponsored} />)}</div>
     </section> : null;
     }
@@ -1272,7 +1297,7 @@ export function MarketHome({
               }}
             >
               <i aria-hidden="true"><CategoryIcon name={department.name} className="h-8 w-8" /></i>
-              <span>{department.name}</span>
+              <span title={department.name}>{shortBrowseLabel(department.name)}</span>
             </button>)}
           </div>
           {browseSubcategoryOptions.length > 0 && <div className="cm-browse-hierarchy-level">
@@ -1292,7 +1317,7 @@ export function MarketHome({
                 }}
               >
                 <MarketCategoryIllustration name={subcategory.name} />
-                <span>{subcategory.name}</span>
+                <span title={subcategory.name}>{shortBrowseLabel(subcategory.name)}</span>
               </button>)}
             </div>
           </div>}
@@ -1313,7 +1338,7 @@ export function MarketHome({
                 }}
               >
                 <MarketCategoryIllustration name={spirit.name} />
-                <span>{spirit.name}</span>
+                <span title={spirit.name}>{shortBrowseLabel(spirit.name)}</span>
               </button>)}
             </div>
           </div>}
@@ -1441,7 +1466,7 @@ export function MarketHome({
             <div className="cm-dish-rail">{freshBakeItems.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
           </section>}
           {gardenItems.length > 0 && <section className="cm-section">
-            <div className="cm-section-heading"><h2>Garden Fresh</h2><span>Fresh produce & plants</span></div>
+            <div className="cm-section-heading"><h2>Markets</h2><span>Fresh produce & plants</span></div>
             <div className="cm-dish-rail">{gardenItems.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
           </section>}
           {drinkItems.length > 0 && <section className="cm-section">

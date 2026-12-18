@@ -104,7 +104,7 @@ export function CustomerBottomNav() {
         ? path === "/order" || path.startsWith("/v/")
         : path === item.href || path.startsWith(`${item.href}/`);
       return <Link ref={(element) => { itemRefs.current[index] = element; }} key={item.href} href={item.href} prefetch={item.href === "/browse" || item.href === "/orders" ? true : undefined} aria-label={item.label} aria-current={active ? "page" : undefined} className={`cm-tab ${active ? "is-active" : ""}`}>
-<span className="cm-tab-icon"><NavIcon name={item.icon} active={active} />{item.href === "/orders" && hasLiveOrder && !active && <span className="cm-tab-live" aria-label="Order in progress" />}</span>
+<span className="cm-tab-icon"><NavIcon name={item.icon} active={active} />{item.href === "/orders" && hasLiveOrder && <span className="cm-tab-live" aria-label="Order in progress" />}</span>
         <span className="cm-tab-label" aria-hidden="true">{item.label}</span>
       </Link>;
     })}

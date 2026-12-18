@@ -2855,7 +2855,7 @@ body:has(.cm-checkout-app){background:#fff}
 .cm-od-act .cm-button--secondary:hover{background:#ebebea}
 
 /* ===== Orders tab live dot ===== */
-.cm-tab-live{position:absolute;top:-3px;right:-5px;width:10px;height:10px;border:2px solid #fff;border-radius:50%;background:var(--fm-green);box-sizing:content-box}
+.cm-tab-live{position:absolute;z-index:5;top:-3px;right:-5px;width:10px;height:10px;border:2px solid #fff;border-radius:50%;background:var(--fm-green);box-sizing:content-box}
 .cm-tab-live::after{content:"";position:absolute;inset:-4px;border:2px solid var(--fm-green);border-radius:50%;opacity:0;animation:cm-live-ping 1.8s infinite}
 @keyframes cm-live-ping{0%{transform:scale(.6);opacity:.7}100%{transform:scale(1.5);opacity:0}}
 @media(prefers-reduced-motion:reduce){.cm-tab-live::after{animation:none}}
