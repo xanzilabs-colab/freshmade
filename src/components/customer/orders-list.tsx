@@ -23,7 +23,7 @@ function orderDate(value: string) {
 
 function activeHeading(order: CustomerOrder) {
   if (order.status === "pending_payment") return "Complete your payment";
-  if (order.status === "scheduled") return "Your Shop order is scheduled";
+  if (order.status === "scheduled") return "Your order is scheduled";
   if (order.status === "awaiting_vendor") return "Your order was sent";
   if (order.status === "preparing") return "Your food is being prepared";
   if (order.status === "ready") return order.fulfilment === "collection" ? "Ready to collect" : "Ready for pickup";
@@ -32,7 +32,7 @@ function activeHeading(order: CustomerOrder) {
 }
 
 function orderSourceLabel(order: CustomerOrder) {
-  return order.vendors?.department === "shop" ? "Unified Shop" : order.vendors?.business_name ?? "Local shop";
+  return order.vendors?.department === "shop" ? "Your order" : order.vendors?.business_name ?? "Local shop";
 }
 
 function summary(order: CustomerOrder) {

@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       ordersPaused: vendors.some((vendor) => vendor.orders_paused),
       capacityReached: vendors.some((vendor) => vendorOrderLoad(activeCountByVendor.get(vendor.id) ?? 0, vendor.auto_accept_volume_limit, vendor.max_active_orders).capacityReached),
       shopDetails: unifiedShopOrder
-        ? [{ id: "unified-shop", businessName: "Unified Shop", logo: null, prepMinutes: Math.max(...shopDetails.map((shop) => shop.prepMinutes)) }]
+        ? [{ id: "shop", businessName: "Shop", logo: null, prepMinutes: Math.max(...shopDetails.map((shop) => shop.prepMinutes)) }]
         : shopDetails,
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {

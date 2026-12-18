@@ -118,7 +118,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const replacement = currentLine.department === "shop"
         ? {
           ...line,
-          vendorName: "Unified Shop",
+          vendorName: "Shop",
           department: "shop",
           scheduleWhenClosed: currentLine.scheduleWhenClosed,
           scheduledReleaseAt: currentLine.scheduledReleaseAt,

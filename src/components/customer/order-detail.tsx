@@ -151,7 +151,7 @@ export function OrderDetail({ id }: { id: string }) {
         productId: item.product_id,
         vendorId: order.vendor_id,
         vendorSlug: order.vendors.slug,
-        vendorName: order.vendors.department === "shop" ? "Unified Shop" : order.vendors.business_name,
+        vendorName: order.vendors.department === "shop" ? "Shop" : order.vendors.business_name,
         name: item.name_snapshot,
         priceCents: item.unit_price_cents,
         qty: item.quantity,
@@ -223,7 +223,7 @@ export function OrderDetail({ id }: { id: string }) {
   const subtotal = order.subtotal_cents;
   const serviceFee = data.group?.service_fee_cents ?? 0;
   const total = subtotal - order.discount_cents + order.delivery_fee_cents + serviceFee;
-  const orderSourceLabel = order.vendors?.department === "shop" ? "Unified Shop" : order.vendors?.business_name ?? "Local shop";
+  const orderSourceLabel = order.vendors?.department === "shop" ? "Your order" : order.vendors?.business_name ?? "Local shop";
   const tick = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>;
   return <div className="customer-app cm-order-detail-page cm-odpage">
     <CustomerHeader />
@@ -266,7 +266,7 @@ export function OrderDetail({ id }: { id: string }) {
 
       {canRate && <section className="cm-od cm-od-review">
         <div className="cm-od-review-heading">
-          <div><h2>{data.review ? "Your review" : "How was your food?"}</h2><p>{orderSourceLabel}</p></div>
+          <div><h2>{data.review ? "Your review" : "How was your food?"}</h2>{!isUnifiedShopOrder && <p>{orderSourceLabel}</p>}</div>
           {data.review && <span aria-label={`${data.review.rating} out of 5 stars`}>{"★".repeat(data.review.rating)}{"☆".repeat(5 - data.review.rating)}</span>}
         </div>
         {data.review
@@ -292,7 +292,7 @@ export function OrderDetail({ id }: { id: string }) {
       <section className="cm-od cm-od-items">
         {order.vendors?.slug && order.vendors.department !== "shop"
           ? <Link className="cm-od-store" href={`/v/${order.vendors.slug}`}><span className="cm-od-store-icon" aria-hidden>⌂</span><span><b>{order.vendors.business_name}</b><small>View store</small></span><span aria-hidden>›</span></Link>
-          : <div className="cm-od-store"><span className="cm-od-store-icon" aria-hidden>⌂</span><span><b>{orderSourceLabel}</b><small>{order.vendors?.department === "shop" ? "Unified Shop order" : "Store"}</small></span></div>}
+          : <div className="cm-od-store"><span className="cm-od-store-icon" aria-hidden>⌂</span><span><b>{orderSourceLabel}</b><small>{isUnifiedShopOrder ? "Order details" : "Store"}</small></span></div>}
         <h2>Your items</h2>
         {order.order_items.map((item, index) => <div key={`${item.name_snapshot}-${index}`} className="cm-od-i">
           <span className="cm-od-qty">{item.quantity}</span>

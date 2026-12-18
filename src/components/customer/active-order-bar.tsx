@@ -70,7 +70,7 @@ export function ActiveOrderBar() {
   const top = orders[0];
   if (orders.length === 1 && path === `/orders/${top.id}`) return null;
   const href = orders.length === 1 ? `/orders/${top.id}` : "/orders";
-  const orderSourceLabel = top.vendors?.department === "shop" ? "Unified Shop" : top.vendors?.business_name ?? `Order #${top.number}`;
+  const orderSourceLabel = top.vendors?.department === "shop" ? `Order #${top.number}` : top.vendors?.business_name ?? `Order #${top.number}`;
   return <Link href={href} className="cm-active-order">
     <span className="cm-active-order-icon" aria-hidden>🛵</span>
     <span className="min-w-0 flex-1">

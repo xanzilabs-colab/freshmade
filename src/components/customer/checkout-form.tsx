@@ -136,7 +136,7 @@ export function CheckoutForm() {
   }, [paymentOption, scheduledShop]);
   const subtotalCents = cart.lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0);
   const itemCount = cart.lines.reduce((sum, line) => sum + line.qty, 0);
-  const orderSourceLabel = unifiedShopOrder ? "Unified Shop" : cart.lines[0]?.vendorName ?? "the shop";
+  const orderSourceLabel = cart.lines[0]?.vendorName ?? "the shop";
 
   const updateMapPin = useCallback((point: { lat: number; lng: number }) => {
     setLocation((current) => current ? { ...current, ...point, label: "Pin set on map" } : null);
@@ -490,7 +490,7 @@ export function CheckoutForm() {
               <p>{fulfilment === "delivery"
                 ? <><b>Delivered to your door</b>{scheduledShop ? "Your delivery is scheduled for the next available delivery window." : "Timing is confirmed after your order is accepted."}</>
                 : unifiedShopOrder
-                  ? <><b>Collect your Unified Shop order</b>Collection details are confirmed after checkout.</>
+                  ? <><b>Collect your order</b>Collection details are confirmed after checkout.</>
                   : <><b>Collect from {orderSourceLabel}</b>Pick up once your order is ready.</>}</p>
             </div>
             {fulfilmentOptionsError && <p className="cm-cart-warning" role="alert">{fulfilmentOptionsError}</p>}
@@ -499,7 +499,7 @@ export function CheckoutForm() {
           {/* Your order + cutlery */}
           <section className="cm-co-sec">
             <button type="button" className="cm-co-row" aria-expanded={orderOpen} onClick={() => setOrderOpen((open) => !open)}>
-              <span className="cm-co-row-copy"><b>Your order</b><small>{itemCount} {itemCount === 1 ? "product" : "products"} from <strong>{orderSourceLabel}</strong></small></span>
+              <span className="cm-co-row-copy"><b>Your order</b><small>{itemCount} {itemCount === 1 ? "product" : "products"}{!unifiedShopOrder && <> from <strong>{orderSourceLabel}</strong></>}</small></span>
               <span className={`cm-co-chev ${orderOpen ? "is-up" : ""}`}>{Icon.chev}</span>
             </button>
             {orderOpen && <div className="cm-co-orderlist">
@@ -546,7 +546,11 @@ export function CheckoutForm() {
   <h2>Collection point</h2>
   <div className="cm-co-row">
     <span className="cm-co-icon">{Icon.pin}</span>
-    <span className="cm-co-row-copy"><b>{orderSourceLabel}</b><small>{unifiedShopOrder ? "Collection point" : "In store"}</small></span>
+    <span className="cm-co-row-copy">
+      {unifiedShopOrder
+        ? <><b>Collection point</b><small>Confirmed after checkout</small></>
+        : <><b>{orderSourceLabel}</b><small>In store</small></>}
+    </span>
   </div>
 </section>}
 
@@ -554,7 +558,7 @@ export function CheckoutForm() {
             <h2>Order unavailable. Outside delivery hours.</h2>
             {scheduledShop
               ? <p className="cm-checkout-hint">{quote?.scheduledDeliveryAt
-                ? `Schedule and pay now to reserve unified stock. The order will be released when delivery hours begin; estimated delivery is from ${scheduleTime(quote.scheduledDeliveryAt)}. Other scheduled Shop orders are included in this estimate.`
+                ? `Schedule and pay now to reserve your items. The order will be released when delivery hours begin; estimated delivery is from ${scheduleTime(quote.scheduledDeliveryAt)}. Other scheduled orders are included in this estimate.`
                 : "Checking the next delivery window and order queue…"}
               </p>
               : <p className="cm-checkout-hint">Separate Shop items from food items to schedule a Shop delivery.</p>}

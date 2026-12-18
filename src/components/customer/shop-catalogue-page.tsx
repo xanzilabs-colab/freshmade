@@ -80,7 +80,7 @@ export function ShopCataloguePage({
       productId: product.menuProductId,
       vendorId: product.vendorId,
       vendorSlug: product.vendorSlug,
-      vendorName: "Unified Shop",
+      vendorName: "Shop",
       name: product.name,
       priceCents: product.priceCents,
       qty: 1,

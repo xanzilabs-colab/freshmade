@@ -27,7 +27,7 @@ type OrderReviewData = {
 type ItemReview = { rating: number; body: string };
 
 function orderSourceLabel(vendor: OrderReviewData["order"]["vendor"]) {
-  return vendor?.department === "shop" ? "Unified Shop" : vendor?.business_name ?? "Local shop";
+  return vendor?.department === "shop" ? "Your order" : vendor?.business_name ?? "Local shop";
 }
 
 const RATING_WORDS = ["", "Poor", "Fair", "Good", "Great", "Excellent"];
@@ -53,14 +53,16 @@ function snapshot(
 
 function StarRating({
   group,
+  label,
   rating,
   onChange,
 }: {
   group: string;
+  label?: string;
   rating: number;
   onChange: (value: number) => void;
 }) {
-  return <div className="cm-rstars" role="group" aria-label={`Rate ${group === "shop" ? "the store" : "this item"} from 1 to 5 stars`}>
+  return <div className="cm-rstars" role="group" aria-label={`Rate ${label ?? (group === "shop" ? "the store" : "this item")} from 1 to 5 stars`}>
     {[1, 2, 3, 4, 5].map((value) => <button
       key={value}
       type="button"
@@ -285,10 +287,10 @@ export function ReviewOrderForm({
           <form className="cm-rform" onSubmit={(event) => void save(event)}>
             <section className="cm-rsection" id="cm-rshop-card">
               <div className="cm-rsection-heading">
-                <h2>Rate the store</h2>
+                <h2>{data.order.vendor?.department === "shop" ? "Rate your order" : "Rate the store"}</h2>
                 <strong aria-live="polite">{RATING_WORDS[rating]}</strong>
               </div>
-              <StarRating group="shop" rating={rating} onChange={(value) => {
+              <StarRating group="shop" label={data.order.vendor?.department === "shop" ? "your order" : "the store"} rating={rating} onChange={(value) => {
                 setRating(value);
                 setError("");
               }} />
@@ -413,7 +415,7 @@ export function ReviewOrderForm({
           {showPrivacy && <div className="cm-rmodal-backdrop" role="presentation">
             <section className="cm-rmodal" role="dialog" aria-labelledby="cm-rprivacy-title" aria-describedby="cm-rprivacy-copy">
               <h2 id="cm-rprivacy-title">Reviews and privacy</h2>
-              <p id="cm-rprivacy-copy">Your order rating, comment and photos are shown publicly under your first name on {orderSourceLabel(data.order.vendor)}. Item ratings and notes appear on each item’s page.</p>
+              <p id="cm-rprivacy-copy">Your order rating, comment and photos are shown publicly under your first name {data.order.vendor?.department === "shop" ? "with your review" : `on ${orderSourceLabel(data.order.vendor)}`}. Item ratings and notes appear on each item’s page.</p>
               <button className="cm-rsubmit" type="button" onClick={() => setShowPrivacy(false)}>Got it</button>
             </section>
           </div>}

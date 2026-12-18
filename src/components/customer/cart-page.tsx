@@ -142,8 +142,8 @@ export function CartPage() {
 
   const vendors = [...new Set(lines.map((line) => line.vendorName))];
   const representativeShop = shopDetails.find((shop) => shop.businessName === vendors[0]) ?? shopDetails[0];
-  const orderSourceLabel = unifiedShopOrder ? "Unified Shop" : vendors.length === 1 ? vendors[0] : `${vendors.length} local shops`;
-  const shopInitial = unifiedShopOrder ? "F" : vendors.length === 1 ? vendors[0]?.trim().charAt(0).toUpperCase() || "F" : String(vendors.length);
+  const orderSourceLabel = vendors.length === 1 ? vendors[0] : `${vendors.length} local shops`;
+  const shopInitial = vendors.length === 1 ? vendors[0]?.trim().charAt(0).toUpperCase() || "F" : String(vendors.length);
   const prepMinutes = shopDetails.length ? Math.max(...shopDetails.map((shop) => shop.prepMinutes)) : null;
   const prepLabel = prepMinutes === null
     ? "At checkout"
@@ -165,22 +165,22 @@ export function CartPage() {
         <p>Add something delicious from a local shop.</p>
         <Link className="cm-button" href="/order">Shop local food</Link>
       </section> : <section className="cm-cart-panel" aria-label="Your cart">
-        <header className="cm-cart-heading">
+        {!unifiedShopOrder && <header className="cm-cart-heading">
           <div className="cm-cart-store">
             <span className="cm-cart-mark" aria-hidden>
-              {!unifiedShopOrder && representativeShop?.logo && representativeShop.logo !== failedShopLogo
+              {representativeShop?.logo && representativeShop.logo !== failedShopLogo
                 ? <Image src={representativeShop.logo} alt="" width={56} height={56} unoptimized onError={() => setFailedShopLogo(representativeShop.logo)} />
                 : shopInitial}
             </span>
             <span><small>Your order from</small><h2>{orderSourceLabel}</h2></span>
           </div>
-          {!unifiedShopOrder && vendors.length > 1 && <p className="cm-cart-multi-warning">Delivery fees may include an extra stop.</p>}
-        </header>
+          {vendors.length > 1 && <p className="cm-cart-multi-warning">Delivery fees may include an extra stop.</p>}
+        </header>}
         {scheduledShopOrder && <div className="cm-cart-warning" role="status">
           <strong>Order unavailable. Outside delivery hours.</strong>
           <p>{quote?.scheduledDeliveryAt
-            ? `Schedule and pay to reserve unified stock. Estimated delivery from ${scheduleTime(quote.scheduledDeliveryAt)}.`
-            : "Schedule and pay to reserve unified stock. Add your delivery address to see the estimated time."}</p>
+            ? `Schedule and pay to reserve your items. Estimated delivery from ${scheduleTime(quote.scheduledDeliveryAt)}.`
+            : "Schedule and pay to reserve your items. Add your delivery address to see the estimated time."}</p>
         </div>}
         <div className="cm-cart-stats">
           <div>
