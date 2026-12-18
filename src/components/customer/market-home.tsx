@@ -1142,8 +1142,14 @@ export function MarketHome({
     if (sectionId === "service_cards") return <section className="cm-section" aria-label="More services">
       <div className="cm-section-heading"><h2>More services</h2></div>
       <div className="cm-vendor-rail">
-        <Link className="cm-service-tile cm-service-tile--chicks" href="/browse?category=livestock&service=food"><MarketCategoryIllustration name="Live chickens" /><span className="cm-service-copy"><strong>Live chickens</strong><small>Shop local livestock sellers</small></span></Link>
-        <Link className="cm-service-tile cm-service-tile--parcel" href="/parcels"><MarketplaceServiceIcon serviceId="parcel" /><span className="cm-service-copy"><strong>Parcels</strong><small>Send or receive a local delivery</small></span></Link>
+        <Link className="cm-service-tile cm-service-tile--chicks cm-service-tile--more-service" href="/browse?category=livestock&service=food">
+          <span className="cm-service-copy"><strong>Live chickens</strong><small>Shop local livestock sellers</small></span>
+          <MarketCategoryIllustration name="Live chickens" className="cm-service-art cm-service-art--chicks" />
+        </Link>
+        <Link className="cm-service-tile cm-service-tile--parcel cm-service-tile--more-service" href="/parcels">
+          <span className="cm-service-copy"><strong>Parcels</strong><small>Send or receive a local delivery</small></span>
+          <MarketCategoryIllustration name="Parcel" className="cm-service-art cm-service-art--parcel" />
+        </Link>
       </div>
     </section>;
     if (sectionId === "gardens_local_market") {
