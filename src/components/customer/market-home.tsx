@@ -202,12 +202,12 @@ function ProductCard({ product, vendor, sponsored = false }: { product: Product;
       {product.image
         ? <Image src={product.image} alt="" fill sizes="(max-width: 639px) 42vw, (max-width: 1023px) 25vw, 220px" unoptimized />
         : <CategoryIcon name={vendor.category?.name} className="h-10 w-10" />}
+      {vendor.logo && <Image className="cm-dish-shop-logo" src={vendor.logo} alt="" width={42} height={42} unoptimized />}
       {sponsored ? <PromotionTag label="Sponsored" /> : product.promotionLabel && <PromotionTag label={product.promotionLabel} />}
       {!vendor.is_open && <span className="cm-dish-closed-overlay">{closedStatusLabel(vendor)}</span>}
     </div>
-    <strong>{product.name}</strong>
+    <strong className="cm-dish-name">{product.name}</strong>
     <span className="cm-dish-meta"><b>{zar(product.price_cents)}</b> · {vendor.business_name}</span>
-    <span className="cm-dish-location">{!product.is_available ? "Currently unavailable" : vendor.public_area_label ?? "Lebowakgomo"}</span>
     {stockCount !== null && <StockCount count={stockCount} nearby={product.nearby_stock_count !== null} />}
     {vendor.high_volume && <HighVolumeNotice />}
   </>;
@@ -374,6 +374,7 @@ function PopularNearCarousel({
                 {product.image
                   ? <Image src={product.image} alt="" width={600} height={600} sizes="(max-width: 480px) 42vw, 160px" unoptimized loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = "none"; }} />
                   : null}
+                {vendor.logo && <Image className="cm-market-popular-shop-logo" src={vendor.logo} alt="" width={42} height={42} unoptimized />}
                 <span className="cm-promotion-tag cm-market-popular-prep">{product.ready_now ? "Ready now" : `${product.prep_minutes} min`}</span>
                 {sponsored && <PromotionTag label="Sponsored" />}
                 <span className="cm-market-popular-price">{zar(product.price_cents)}</span>
@@ -384,7 +385,7 @@ function PopularNearCarousel({
               if (!vendor.is_open) window.location.assign(`/v/${vendor.slug}`);
               else openProduct(index, product.id);
             }} disabled={vendor.is_open && !product.is_available} tabIndex={index === activeIndex ? 0 : -1}>
-              <strong>{product.name}</strong>
+              <strong className="cm-market-popular-name">{product.name}</strong>
               <span>{product.description || vendor.business_name}</span>
               {product.track_stock && <StockCount
                 count={product.nearby_stock_count ?? product.stock_count ?? 0}

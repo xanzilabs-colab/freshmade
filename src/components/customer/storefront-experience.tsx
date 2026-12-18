@@ -62,6 +62,10 @@ function BackIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>;
 }
 
+function LocationIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></svg>;
+}
+
 export function StorefrontExperience({ vendor, products, reviewStats, promotions }: Props) {
   const router = useRouter();
   const [compact, setCompact] = useState(false);
@@ -290,6 +294,7 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
           <p className="cm-eyebrow">{vendor.category ?? "Local shop"}</p>
           <h1>{vendor.name}</h1>
           <p className="cm-store-description">{vendor.description || "Locally made, ready to order."}</p>
+          {vendor.area && <p className="cm-store-location"><LocationIcon />{vendor.area}</p>}
           <div className="cm-store-heading-actions">
             <Link className="cm-store-rating" href={`/v/${vendor.slug}/reviews`}>
               <strong>★ {reviewStats.reviewCount ? reviewStats.averageRating.toFixed(1) : "New"}</strong>
