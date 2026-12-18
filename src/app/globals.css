@@ -4835,7 +4835,9 @@ html body .cm-address-options-backdrop{background:rgba(0,20,19,.45)}
 .ar .ar-idc b{font-size:17px;letter-spacing:.04em;word-break:break-all}
 .ar .ar-cpb{width:40px;height:40px;border-radius:12px;border:1px solid var(--a-line);display:grid;place-items:center;color:var(--a-teal-d);flex:none}
 .ar .ar-cp{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.12);display:grid;place-items:center;color:#fff;flex:none}
-.ar .ar-wal{background:var(--a-teal);color:#fff;border-radius:20px;padding:18px;position:relative;overflow:hidden}
+.ar .ar-wal{background:linear-gradient(140deg,var(--a-teal) 0%,var(--a-teal-d) 100%);color:#fff;border-radius:20px;padding:18px;position:relative;overflow:hidden}
+.ar .ar-wal::after{content:"";position:absolute;right:-50px;top:-50px;width:170px;height:170px;border-radius:50%;background:rgba(255,255,255,.1);pointer-events:none}
+.ar .ar-wal>*{position:relative;z-index:1}
 .ar .ar-wal small{font-size:13px;font-weight:600;opacity:.9;display:flex;align-items:center;gap:6px}
 .ar .ar-wal .ar-bal{font-size:40px;font-weight:800;letter-spacing:-.03em;margin:4px 0 14px;line-height:1;min-height:40px;display:flex;align-items:center}
 .ar .ar-bt{display:flex;gap:8px;position:relative;z-index:1}
