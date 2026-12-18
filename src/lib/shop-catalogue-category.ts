@@ -14,9 +14,12 @@ export function matchesShopCatalogueCategory(
   const department = normalize(product.departmentName ?? "");
   const category = normalize(product.categoryName ?? "");
   const name = normalize(product.name);
+  const isMaizeProduct = /\b(?:maize|maizemeal|mealie|mielie)\b/.test(name);
 
   if (!label || label === "all items" || label === "all") return true;
   if (/^(food|kotas?|wings|desserts?|frozen treats|chips|shisanyama|plates|burgers?|baked)$/.test(label)) return false;
+  if (/^(maize|maize meal|mealie meal|mielie meal)$/.test(label)) return isMaizeProduct || department === "maize" || category === "maize";
+  if (/^(bakery|bread|bread rolls wraps bagels)$/.test(label) && isMaizeProduct) return false;
   if (label === "groceries" || label.includes("spaza")) {
     return /bakery|pantry|fresh produce|grocer|household|personal care|snack|maize|meat|dairy|frozen/.test(`${department} ${category}`);
   }

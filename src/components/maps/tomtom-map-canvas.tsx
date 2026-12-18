@@ -68,6 +68,10 @@ export function TomTomMapCanvas({
       removeMoveEnd = map.onMoveEnd((point) => callbackRef.current.onMoveEnd?.(point));
       removeClick = map.onClick((point) => callbackRef.current.onClick?.(point));
       callbackRef.current.onReady?.(map);
+    }).catch((error: unknown) => {
+      if (!active) return;
+      console.error("Could not initialize the TomTom map.", error);
+      callbackRef.current.onError?.("TomTom map failed to load.");
     });
 
     return () => {

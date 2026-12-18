@@ -20,4 +20,27 @@ describe("matchesShopCatalogueCategory", () => {
     expect(matchesShopCatalogueCategory(kota, "Food")).toBe(false);
     expect(matchesShopCatalogueCategory(kota, "All items")).toBe(true);
   });
+
+  it("keeps maize meal in Maize rather than imported bakery and bread categories", () => {
+    const maize = {
+      name: "White maize meal 5kg",
+      departmentName: "Bakery",
+      categoryName: "Bread, Rolls, Wraps & Bagels",
+    };
+
+    expect(matchesShopCatalogueCategory(maize, "Maize")).toBe(true);
+    expect(matchesShopCatalogueCategory(maize, "Bread")).toBe(false);
+    expect(matchesShopCatalogueCategory(maize, "Bakery")).toBe(false);
+  });
+
+  it("does not mistake actual bread for maize", () => {
+    const bread = {
+      name: "White bread loaf",
+      departmentName: "Bakery",
+      categoryName: "Bread, Rolls, Wraps & Bagels",
+    };
+
+    expect(matchesShopCatalogueCategory(bread, "Bread")).toBe(true);
+    expect(matchesShopCatalogueCategory(bread, "Maize")).toBe(false);
+  });
 });

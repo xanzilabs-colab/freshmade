@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TomTomMapCanvas } from "@/components/maps/tomtom-map-canvas";
+import { OpenStreetMapCanvas } from "@/components/maps/openstreetmap-canvas";
 import { isTomTomAvailable, reverseGeocode, type TomTomMapHandle } from "@/lib/maps/tomtom";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 import styles from "./DeliveryLocationPicker.module.css";
@@ -49,7 +50,7 @@ export default function DeliveryLocationPicker({
   const accuracyRef = useRef<number | null>(initialAccuracy);
   const { locate, loading: locating, error: locationError } = useAccurateLocation();
   const [mapError, setMapError] = useState("");
-  const hasMap = isTomTomAvailable() && !mapError;
+  const hasTomTomMap = isTomTomAvailable() && !mapError;
   const onMapReady = useCallback((map: TomTomMapHandle) => { mapRef.current = map; }, []);
 
   useEffect(() => { accuracyRef.current = accuracy; }, [accuracy]);
@@ -111,7 +112,7 @@ export default function DeliveryLocationPicker({
       gpsPoint.current = fix.accuracy > 30 ? next : null;
       setPinAdjustedAfterPoorFix(fix.accuracy <= 30);
       setPinPositioned(true);
-      if (fix.accuracy > 30) setTileStyle("satellite");
+      if (fix.accuracy > 30 && hasTomTomMap) setTileStyle("satellite");
       mapRef.current?.setCenter(next);
       mapRef.current?.setZoom(18);
     } catch (reason) {
@@ -124,7 +125,7 @@ export default function DeliveryLocationPicker({
       setError("Use your location, move the map, or enter coordinates before confirming the pin.");
       return;
     }
-    if (poorGpsNeedsPinAdjustment && (!pinAdjustedAfterPoorFix || (hasMap && tileStyle !== "satellite"))) {
+    if (poorGpsNeedsPinAdjustment && (!pinAdjustedAfterPoorFix || (hasTomTomMap && tileStyle !== "satellite"))) {
       setError("GPS accuracy is over 30 m. Check and adjust the pin before confirming.");
       return;
     }
@@ -134,18 +135,26 @@ export default function DeliveryLocationPicker({
   const poorGpsNeedsPinAdjustment = accuracy !== null && accuracy > 30 && gpsPoint.current !== null;
 
   return <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="delivery-location-title">
-    {hasMap
+    {hasTomTomMap
       ? <TomTomMapCanvas
         className={styles.map}
         center={initialCenter}
         zoom={17}
         style={tileStyle === "satellite" ? "streetSatellite" : "streetLight"}
         onReady={onMapReady}
-        onError={setMapError}
+        onError={(message) => {
+          console.error("TomTom map failed; falling back to OpenStreetMap for pin placement.", message);
+          setMapError(message);
+        }}
         onMoveEnd={updateCenter}
       />
-      : <div className={styles.mapError} role="status">{mapError || "Map display is unavailable. Use your location or enter the pin coordinates below."}</div>}
-    {hasMap && <div className={styles.crosshair} aria-hidden="true"><span /></div>}
+      : <OpenStreetMapCanvas
+        className={styles.map}
+        center={point ?? initialCenter}
+        zoom={16}
+        onMoveEnd={updateCenter}
+      />}
+    <div className={styles.crosshair} aria-hidden="true"><span /></div>
 
     <header className={styles.header}>
       <div>
@@ -156,7 +165,7 @@ export default function DeliveryLocationPicker({
     </header>
 
     <div className={styles.mapTools} role="group" aria-label="Location controls">
-      {hasMap && <>
+      {hasTomTomMap && <>
         <button
           type="button"
           className={styles.mapTool}
@@ -201,7 +210,7 @@ export default function DeliveryLocationPicker({
       {(error || locationError || poorGpsNeedsPinAdjustment) && <p className={styles.error} role="status">
         {error || locationError || "GPS accuracy is over 30 m. Check and adjust the pin before confirming."}
       </p>}
-      {!hasMap && <div className="grid grid-cols-2 gap-2 text-left">
+      {!hasTomTomMap && <div className="grid grid-cols-2 gap-2 text-left">
         <label className="text-xs font-semibold">Latitude
           <input className="field mt-1" type="number" step="any" min="-90" max="90" value={manualLat} onChange={(event) => {
             const value = event.target.value;

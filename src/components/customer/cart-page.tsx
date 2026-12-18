@@ -185,7 +185,7 @@ export function CartPage() {
         <div className="cm-cart-stats">
           <div>
             <i aria-hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></i>
-            <b>{prepLabel}</b><small>{unifiedShopOrder ? "Order preparation" : "Shop preparation"}</small>
+            <b>{prepLabel}</b><small>Order preparation</small>
           </div>
           <div>
             <i aria-hidden><svg viewBox="0 0 24 24"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7z" /><circle cx="7.5" cy="18" r="1.5" /><circle cx="17.5" cy="18" r="1.5" /></svg></i>
@@ -218,7 +218,7 @@ export function CartPage() {
           </article>)}
 <Link className="cm-continue-shopping" href="/order">
   <span className="cm-cart-circle-icon" aria-hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></span>
-  <span className="cm-continue-label">{unifiedShopOrder ? "Add more Shop products" : "Add more local food"}</span>
+  <span className="cm-continue-label">{unifiedShopOrder ? "Add more products" : "Add more local food"}</span>
   <svg className="cm-continue-chevron" viewBox="0 0 24 24" aria-hidden><path d="M9 5l7 7-7 7" /></svg>
 </Link>
         </div>

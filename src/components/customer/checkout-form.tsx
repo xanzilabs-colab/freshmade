@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TomTomMapCanvas } from "@/components/maps/tomtom-map-canvas";
+import { OpenStreetMapCanvas } from "@/components/maps/openstreetmap-canvas";
 import { isTomTomAvailable } from "@/lib/maps/tomtom";
 import { useCart } from "./cart-store";
 import { zar } from "@/lib/money";
@@ -62,17 +63,25 @@ function CheckoutMap({ location, editable, onEdit, onCenterChange }: {
       <button type="button" className="cm-button cm-button--secondary cm-button--small" onClick={onEdit}>Choose pin</button>
     </div>;
   }
-  const showMap = isTomTomAvailable() && !mapError;
+  const showTomTomMap = isTomTomAvailable() && !mapError;
   return <div className="cm-co-map">
-    {showMap
+    {showTomTomMap
       ? <TomTomMapCanvas
         className="cm-co-map-canvas"
         center={{ lat: location.lat, lng: location.lng }}
         zoom={16}
-        onError={setMapError}
+        onError={(message) => {
+          console.error("TomTom checkout map failed; falling back to OpenStreetMap pin placement.", message);
+          setMapError(message);
+        }}
         onMoveEnd={onCenterChange}
       />
-      : <div className="cm-co-map-canvas grid place-items-center text-sm font-semibold text-[var(--text-2)]">Pin set on map</div>}
+      : <OpenStreetMapCanvas
+        className="cm-co-map-canvas"
+        center={{ lat: location.lat, lng: location.lng }}
+        zoom={16}
+        onMoveEnd={onCenterChange}
+      />}
     <span className="cm-co-map-location-status">Pin set on map</span>
     <span className="cm-co-map-pin" aria-hidden>
       <svg viewBox="0 0 44 56"><ellipse cx="22" cy="53" rx="8" ry="2.5" fill="rgba(0,0,0,.18)" /><path d="M22 1C10.4 1 1 10.1 1 21.7c0 14.6 17.2 28.6 19.8 30.8a1.7 1.7 0 0 0 2.4 0C25.8 50.3 43 36.3 43 21.7 43 10.1 33.6 1 22 1z" fill="#037f7b" /><circle cx="22" cy="21.5" r="12.5" fill="#dcf6f4" /><circle cx="22" cy="21.5" r="5" fill="#037f7b" /></svg>
@@ -561,7 +570,7 @@ export function CheckoutForm() {
                 ? `Schedule and pay now to reserve your items. The order will be released when delivery hours begin; estimated delivery is from ${scheduleTime(quote.scheduledDeliveryAt)}. Other scheduled orders are included in this estimate.`
                 : "Checking the next delivery window and order queue…"}
               </p>
-              : <p className="cm-checkout-hint">Separate Shop items from food items to schedule a Shop delivery.</p>}
+              : <p className="cm-checkout-hint">Remove any food items from this order to schedule delivery.</p>}
           </section>}
 
           {/* Payment */}
