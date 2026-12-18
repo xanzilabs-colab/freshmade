@@ -3362,6 +3362,7 @@ body.is-landing .m-story p{color:#fff!important}
     background:var(--fm-teal-hover)!important;
     box-shadow:0 8px 16px -8px rgba(5,60,58,.55);
   }
+
   body.is-landing .mhead .burger i{
     position:absolute;
     left:13px;
@@ -3390,6 +3391,15 @@ body.is-landing .m-story p{color:#fff!important}
   body.is-landing .mclose i{background:var(--fm-ink)!important}
   body.is-landing .mmenu .m-btn{background:var(--fm-yellow)!important;color:var(--fm-ink)!important}
 }
+
+/* Customer bottom nav: active treatment uses dark teal, not white. */
+.cm-tabbar .cm-tab-indicator{background:var(--fm-teal-dark)!important}
+.cm-tabbar .cm-tab.is-active,
+.cm-tabbar .cm-tab.is-active:hover{color:#fff!important}
+.cm-tabbar .cm-tab.is-active .cm-tab-icon{color:#fff!important}
+.cm-tabbar .cm-tab.is-active .cm-tab-icon img:not(.cm-runner-static-icon){filter:brightness(0) invert(1)!important}
+.cm-tabbar .cm-tab.is-active .cm-tab-icon img.cm-runner-static-icon{filter:none!important}
+.cm-tabbar .cm-tab.is-active .cm-tab-label{color:#fff!important}
 
   /* Landing typography: Baloo 2 for display/headings, Varela for body text. */
   body.is-landing{
