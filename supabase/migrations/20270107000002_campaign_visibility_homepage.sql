@@ -363,7 +363,7 @@ security definer
 set search_path = public, pg_temp
 as $$
   with local_clock as (
-    select now() as current_time,
+    select now() as reference_instant,
            now() at time zone 'Africa/Johannesburg' as local_time
   ), openings as (
     select (
@@ -371,12 +371,12 @@ as $$
       + ((hours.dow - extract(dow from clock.local_time)::integer + 7) % 7)
       + hours.open_time
     ) at time zone 'Africa/Johannesburg' as opens_at,
-    clock.current_time
+    clock.reference_instant
     from public.vendor_hours hours
     cross join local_clock clock
     where hours.vendor_id = p_vendor
   )
-  select min(opens_at) from openings where opens_at > current_time;
+  select min(opens_at) from openings where opens_at > reference_instant;
 $$;
 revoke all on function public.vendor_next_open_at(uuid) from public, anon, authenticated;
 grant execute on function public.vendor_next_open_at(uuid) to service_role;
