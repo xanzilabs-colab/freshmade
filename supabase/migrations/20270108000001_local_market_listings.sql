@@ -1,62 +1,65 @@
-insert into public.categories (slug, name, emoji, sort_order, is_active, parent_id)
-values ('local-markets', 'Local Markets', '🥬', 8, true, null)
+insert into public.categories (slug, name, emoji, sort_order, is_active, parent_id, department)
+values ('local-markets', 'Local Markets', '🥬', 8, true, null, 'gardens_local_market'::department)
 on conflict (slug) do update
 set name = excluded.name,
     emoji = excluded.emoji,
     sort_order = excluded.sort_order,
     is_active = true,
-    parent_id = null;
+    parent_id = null,
+    department = excluded.department;
 
-with child_categories(parent_slug, slug, name, sort_order) as (
+with child_categories(parent_slug, slug, name, sort_order, department) as (
   values
-    ('local-markets', 'local-market-vegetables', 'Vegetables', 1),
-    ('local-markets', 'local-market-fruit', 'Fruit', 2)
+    ('local-markets', 'local-market-vegetables', 'Vegetables', 1, 'gardens_local_market'::department),
+    ('local-markets', 'local-market-fruit', 'Fruit', 2, 'gardens_local_market'::department)
 )
-insert into public.categories (slug, name, sort_order, is_active, parent_id)
-select child.slug, child.name, child.sort_order, true, parent.id
+insert into public.categories (slug, name, sort_order, is_active, parent_id, department)
+select child.slug, child.name, child.sort_order, true, parent.id, child.department
 from child_categories child
 join public.categories parent on parent.slug = child.parent_slug
 on conflict (slug) do update
 set name = excluded.name,
     sort_order = excluded.sort_order,
     is_active = true,
-    parent_id = excluded.parent_id;
+    parent_id = excluded.parent_id,
+    department = excluded.department;
 
-with product_categories(parent_slug, slug, name, sort_order) as (
+with product_categories(parent_slug, slug, name, sort_order, department) as (
   values
-    ('local-market-vegetables', 'local-market-tomatoes', 'Tomatoes', 1),
-    ('local-market-vegetables', 'local-market-potatoes', 'Potatoes', 2),
-    ('local-market-vegetables', 'local-market-onions', 'Onions', 3),
-    ('local-market-vegetables', 'local-market-cabbage', 'Cabbage', 4),
-    ('local-market-vegetables', 'local-market-spinach', 'Spinach', 5),
-    ('local-market-vegetables', 'local-market-carrots', 'Carrots', 6),
-    ('local-market-vegetables', 'local-market-beetroot', 'Beetroot', 7),
-    ('local-market-vegetables', 'local-market-pumpkin', 'Pumpkin', 8),
-    ('local-market-vegetables', 'local-market-butternut', 'Butternut', 9),
-    ('local-market-vegetables', 'local-market-green-peppers', 'Green Peppers', 10),
-    ('local-market-vegetables', 'local-market-chillies', 'Chillies', 11),
-    ('local-market-vegetables', 'local-market-lettuce', 'Lettuce', 12),
-    ('local-market-vegetables', 'local-market-cucumber', 'Cucumber', 13),
-    ('local-market-vegetables', 'local-market-sweet-potatoes', 'Sweet Potatoes', 14),
-    ('local-market-fruit', 'local-market-apples', 'Apples', 1),
-    ('local-market-fruit', 'local-market-bananas', 'Bananas', 2),
-    ('local-market-fruit', 'local-market-oranges', 'Oranges', 3),
-    ('local-market-fruit', 'local-market-mangoes', 'Mangoes', 4),
-    ('local-market-fruit', 'local-market-grapes', 'Grapes', 5),
-    ('local-market-fruit', 'local-market-lemons', 'Lemons', 6),
-    ('local-market-fruit', 'local-market-pawpaw', 'Pawpaw', 7),
-    ('local-market-fruit', 'local-market-pears', 'Pears', 8),
-    ('local-market-fruit', 'local-market-avocados', 'Avocados', 9)
+    ('local-market-vegetables', 'local-market-tomatoes', 'Tomatoes', 1, 'gardens_local_market'::department),
+    ('local-market-vegetables', 'local-market-potatoes', 'Potatoes', 2, 'gardens_local_market'::department),
+    ('local-market-vegetables', 'local-market-onions', 'Onions', 3, 'gardens_local_market'::department),
+    ('local-market-vegetables', 'local-market-cabbage', 'Cabbage', 4, 'gardens_local_market'::department),
+    ('local-market-vegetables', 'local-market-spinach', 'Spinach', 5, 'gardens_local_market'::department),
+    ('local-market-vegetables', 'local-market-carrots', 'Carrots', 6, 'gardens_local_market'::department),
+    ('local-market-vegetables', 'local-market-beetroot', 'Beetroot', 7, 'gardens_local_market'::department),
+    ('local-market-vegetables', 'local-market-pumpkin', 'Pumpkin', 8, 'gardens_local_market'::department),
+    ('local-market-vegetables', 'local-market-butternut', 'Butternut', 9, 'gardens_local_market'::department),
+    ('local-market-vegetables', 'local-market-green-peppers', 'Green Peppers', 10, 'gardens_local_market'::department),
+    ('local-market-vegetables', 'local-market-chillies', 'Chillies', 11, 'gardens_local_market'::department),
+    ('local-market-vegetables', 'local-market-lettuce', 'Lettuce', 12, 'gardens_local_market'::department),
+    ('local-market-vegetables', 'local-market-cucumber', 'Cucumber', 13, 'gardens_local_market'::department),
+    ('local-market-vegetables', 'local-market-sweet-potatoes', 'Sweet Potatoes', 14, 'gardens_local_market'::department),
+    ('local-market-fruit', 'local-market-apples', 'Apples', 1, 'gardens_local_market'::department),
+    ('local-market-fruit', 'local-market-bananas', 'Bananas', 2, 'gardens_local_market'::department),
+    ('local-market-fruit', 'local-market-oranges', 'Oranges', 3, 'gardens_local_market'::department),
+    ('local-market-fruit', 'local-market-mangoes', 'Mangoes', 4, 'gardens_local_market'::department),
+    ('local-market-fruit', 'local-market-grapes', 'Grapes', 5, 'gardens_local_market'::department),
+    ('local-market-fruit', 'local-market-lemons', 'Lemons', 6, 'gardens_local_market'::department),
+    ('local-market-fruit', 'local-market-pawpaw', 'Pawpaw', 7, 'gardens_local_market'::department),
+    ('local-market-fruit', 'local-market-pears', 'Pears', 8, 'gardens_local_market'::department),
+    ('local-market-fruit', 'local-market-avocados', 'Avocados', 9, 'gardens_local_market'::department)
 )
-insert into public.categories (slug, name, sort_order, is_active, parent_id)
-select child.slug, child.name, child.sort_order, true, parent.id
+insert into public.categories (slug, name, sort_order, is_active, parent_id, department)
+select child.slug, child.name, child.sort_order, true, parent.id, child.department
 from product_categories child
 join public.categories parent on parent.slug = child.parent_slug
 on conflict (slug) do update
 set name = excluded.name,
     sort_order = excluded.sort_order,
     is_active = true,
-    parent_id = excluded.parent_id;
+    parent_id = excluded.parent_id,
+    department = excluded.department;
 
 alter table public.products
   add column if not exists local_market_category_id uuid references public.categories(id),
