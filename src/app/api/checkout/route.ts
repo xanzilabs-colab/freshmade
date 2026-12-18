@@ -179,7 +179,9 @@ export async function POST(request: Request) {
       }
       const { data: open, error } = await admin.rpc("vendor_is_open_now", { p_vendor: vendor.id });
       if (error) throw error;
-      if (!body.scheduledShop && !open) throw new HttpError(409, "A shop has just closed. Please update your cart.", "vendor_closed");
+      if (!body.scheduledShop && !open) {
+        throw new HttpError(409, vendor.department === "shop" ? "Order unavailable. Outside delivery hours." : "A shop has just closed. Please update your cart.", "vendor_closed");
+      }
       if (body.fulfilment === "delivery" && !vendor.accepts_delivery) throw new HttpError(409, "A shop does not offer delivery.", "no_delivery");
       if (body.fulfilment === "collection" && !vendor.accepts_collection) throw new HttpError(409, "A shop does not offer collection.", "no_collection");
     }

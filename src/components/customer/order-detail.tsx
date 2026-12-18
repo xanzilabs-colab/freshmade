@@ -40,7 +40,7 @@ type Order = {
   driver_arrived_at: string | null;
   cancel_reason: string | null;
   vendor_id: string;
-  vendors?: { business_name: string; slug: string } | null;
+  vendors?: { business_name: string; slug: string; department?: string | null } | null;
   order_items: OrderLine[];
 };
 type Details = {
@@ -151,10 +151,11 @@ export function OrderDetail({ id }: { id: string }) {
         productId: item.product_id,
         vendorId: order.vendor_id,
         vendorSlug: order.vendors.slug,
-        vendorName: order.vendors.business_name,
+        vendorName: order.vendors.department === "shop" ? "Unified Shop" : order.vendors.business_name,
         name: item.name_snapshot,
         priceCents: item.unit_price_cents,
         qty: item.quantity,
+        ...(order.vendors.department === "shop" ? { department: "shop" } : {}),
         optionIds: optionSnapshot.flatMap((group) => group.options.flatMap((option) => option.option_id ? [option.option_id] : [])),
         optionSnapshot,
       });
@@ -187,10 +188,14 @@ export function OrderDetail({ id }: { id: string }) {
   const collection = order.fulfilment === "collection";
   const canRate = done && !order.is_demo;
   const showTracking = !["cancelled", "declined", "expired", "refunded", "no_show"].includes(order.status);
-  const scheduledMessage = "Paid and reserved; the shop will be notified when it opens.";
+  const isUnifiedShopOrder = order.vendors?.department === "shop";
+  const scheduledMessage = isUnifiedShopOrder
+    ? "Paid and reserved; your order will be released when delivery hours begin."
+    : "Paid and reserved; the shop will be notified when it opens.";
+  const preparationMessage = isUnifiedShopOrder ? "Your order is being prepared." : "The shop is preparing your food.";
   const trackingMessages = collection
-    ? [order.status === "scheduled" ? scheduledMessage : "Your order was received.", "The shop is preparing your food.", "Your order is ready to collect.", "Your order was collected."]
-    : [order.status === "scheduled" ? scheduledMessage : "Your order was received.", "The shop is preparing your food.", "Your order is ready for driver pickup.", "Your driver has picked up your order.", driverOutside ? "Your driver has arrived outside. Please meet them now." : "Your driver is heading to you.", "Your order has been delivered."];
+    ? [order.status === "scheduled" ? scheduledMessage : "Your order was received.", preparationMessage, "Your order is ready to collect.", "Your order was collected."]
+    : [order.status === "scheduled" ? scheduledMessage : "Your order was received.", preparationMessage, "Your order is ready for driver pickup.", "Your driver has picked up your order.", driverOutside ? "Your driver has arrived outside. Please meet them now." : "Your driver is heading to you.", "Your order has been delivered."];
   const eventStatuses = collection
     ? [[], ["awaiting_vendor", "preparing"], ["ready"], ["collected"]]
     : [[], ["awaiting_vendor", "preparing"], ["ready"], ["picked_up"], ["out_for_delivery"], ["delivered"]];
@@ -218,6 +223,7 @@ export function OrderDetail({ id }: { id: string }) {
   const subtotal = order.subtotal_cents;
   const serviceFee = data.group?.service_fee_cents ?? 0;
   const total = subtotal - order.discount_cents + order.delivery_fee_cents + serviceFee;
+  const orderSourceLabel = order.vendors?.department === "shop" ? "Unified Shop" : order.vendors?.business_name ?? "Local shop";
   const tick = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>;
   return <div className="customer-app cm-order-detail-page cm-odpage">
     <CustomerHeader />
@@ -260,7 +266,7 @@ export function OrderDetail({ id }: { id: string }) {
 
       {canRate && <section className="cm-od cm-od-review">
         <div className="cm-od-review-heading">
-          <div><h2>{data.review ? "Your review" : "How was your food?"}</h2><p>{order.vendors?.business_name ?? "Local shop"}</p></div>
+          <div><h2>{data.review ? "Your review" : "How was your food?"}</h2><p>{orderSourceLabel}</p></div>
           {data.review && <span aria-label={`${data.review.rating} out of 5 stars`}>{"★".repeat(data.review.rating)}{"☆".repeat(5 - data.review.rating)}</span>}
         </div>
         {data.review
@@ -284,9 +290,9 @@ export function OrderDetail({ id }: { id: string }) {
       </section>}
 
       <section className="cm-od cm-od-items">
-        {order.vendors?.slug
+        {order.vendors?.slug && order.vendors.department !== "shop"
           ? <Link className="cm-od-store" href={`/v/${order.vendors.slug}`}><span className="cm-od-store-icon" aria-hidden>⌂</span><span><b>{order.vendors.business_name}</b><small>View store</small></span><span aria-hidden>›</span></Link>
-          : <div className="cm-od-store"><span className="cm-od-store-icon" aria-hidden>⌂</span><span><b>{order.vendors?.business_name ?? "Your shop"}</b><small>Store</small></span></div>}
+          : <div className="cm-od-store"><span className="cm-od-store-icon" aria-hidden>⌂</span><span><b>{orderSourceLabel}</b><small>{order.vendors?.department === "shop" ? "Unified Shop order" : "Store"}</small></span></div>}
         <h2>Your items</h2>
         {order.order_items.map((item, index) => <div key={`${item.name_snapshot}-${index}`} className="cm-od-i">
           <span className="cm-od-qty">{item.quantity}</span>

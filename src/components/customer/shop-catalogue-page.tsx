@@ -17,13 +17,11 @@ type ShopProduct = {
   categoryName: string | null;
   combinedStock: number;
   selectedVendorStock: number;
-  partnerCount: number;
   availableNow: boolean;
   scheduledReleaseAt: string | null;
   estimatedDeliveryAt: string | null;
   vendorId: string;
   vendorSlug: string;
-  vendorName: string;
   menuProductId: string;
 };
 
@@ -82,7 +80,7 @@ export function ShopCataloguePage({
       productId: product.menuProductId,
       vendorId: product.vendorId,
       vendorSlug: product.vendorSlug,
-      vendorName: product.vendorName,
+      vendorName: "Unified Shop",
       name: product.name,
       priceCents: product.priceCents,
       qty: 1,
@@ -133,19 +131,29 @@ export function ShopCataloguePage({
                   <span>{quantity}</span>
                   <button type="button" aria-label={`Add one ${product.name}`} disabled={quantity >= maxVendorQuantity} onClick={() => setQuantity(product, quantity + 1)}>+</button>
                 </div>
-                : <button type="button" className="cm-shop-product-add" aria-label={product.availableNow ? `Add ${product.name}` : `Schedule ${product.name}`} disabled={!product.availableNow && !canSchedule} onClick={() => addProduct(product)}>+</button>}
+                : product.availableNow || !canSchedule
+                  ? <button type="button" className="cm-shop-product-add" aria-label={`Add ${product.name}`} disabled={!product.availableNow} onClick={() => addProduct(product)}>+</button>
+                  : null}
             </div>
             <strong>{product.name}</strong>
             <small>{product.sizeLabel ?? "Standard"}</small>
             <b>{zar(product.priceCents)}</b>
             {stock > 10
-              ? <span className="cm-shop-product-stock">{stock} in stock nearby</span>
+              ? <span className="cm-shop-product-stock">{stock} in stock</span>
               : <span className="cm-shop-product-stock">Only {stock} left</span>}
-            <small className="cm-shop-product-availability">{product.availableNow
-              ? `Available from ${product.partnerCount} nearby partners`
+            {product.availableNow
+              ? <small className="cm-shop-product-availability">Available now</small>
               : canSchedule
-                ? `Shop closed · Schedule delivery from ${scheduleTime(product.estimatedDeliveryAt!)}`
-                : "Shop closed · Scheduling is unavailable"}</small>
+                ? quantity > 0
+                  ? <small className="cm-shop-product-availability">Scheduled delivery from {scheduleTime(product.estimatedDeliveryAt!)}</small>
+                  : <>
+                    <small className="cm-shop-product-availability">Order unavailable. Outside delivery hours.</small>
+                    <button type="button" className="cm-shop-product-schedule" onClick={() => addProduct(product)}>
+                      <strong>Schedule delivery</strong>
+                      <small>From {scheduleTime(product.estimatedDeliveryAt!)}</small>
+                    </button>
+                  </>
+                : <small className="cm-shop-product-availability">Order unavailable. Outside delivery hours.</small>}
           </article>;
         })}
         </div>

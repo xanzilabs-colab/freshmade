@@ -12,7 +12,7 @@ type ActiveOrder = {
   fulfilment: string;
   ready_eta: string | null;
   scheduled_delivery_at?: string | null;
-  vendors?: { business_name: string } | null;
+  vendors?: { business_name: string; department?: string | null } | null;
 };
 
 const ACTIVE = new Set(["pending_payment", "scheduled", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"]);
@@ -21,8 +21,10 @@ function statusLine(order: ActiveOrder) {
   if (order.status === "pending_payment") return "Finish your payment";
   if (order.status === "scheduled") return order.scheduled_delivery_at
     ? `Scheduled · delivery from ${new Intl.DateTimeFormat("en-ZA", { timeZone: "Africa/Johannesburg", hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }).format(new Date(order.scheduled_delivery_at))}`
-    : "Scheduled for the next shop opening";
-  if (order.status === "awaiting_vendor") return `Waiting for ${order.vendors?.business_name ?? "the shop"} to accept`;
+    : "Scheduled for the next delivery window";
+  if (order.status === "awaiting_vendor") return order.vendors?.department === "shop"
+    ? "Waiting for your order to be accepted"
+    : `Waiting for ${order.vendors?.business_name ?? "the shop"} to accept`;
   if (order.status === "preparing" && order.ready_eta) {
     const minutes = Math.max(1, Math.round((new Date(order.ready_eta).getTime() - Date.now()) / 60_000));
     return `Preparing · ready in about ${minutes} min`;
@@ -68,10 +70,11 @@ export function ActiveOrderBar() {
   const top = orders[0];
   if (orders.length === 1 && path === `/orders/${top.id}`) return null;
   const href = orders.length === 1 ? `/orders/${top.id}` : "/orders";
+  const orderSourceLabel = top.vendors?.department === "shop" ? "Unified Shop" : top.vendors?.business_name ?? `Order #${top.number}`;
   return <Link href={href} className="cm-active-order">
     <span className="cm-active-order-icon" aria-hidden>🛵</span>
     <span className="min-w-0 flex-1">
-      <span className="block truncate text-sm font-semibold">{orders.length === 1 ? top.vendors?.business_name ?? `Order #${top.number}` : `${orders.length} active orders`}</span>
+      <span className="block truncate text-sm font-semibold">{orders.length === 1 ? orderSourceLabel : `${orders.length} active orders`}</span>
       <span className="block truncate text-xs opacity-90">{statusLine(top)}</span>
     </span>
     {top.status === "ready" && <span className="cm-active-order-badge">Code ready</span>}

@@ -105,24 +105,37 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const lineKey = cartLineKey(line.productId, line.optionIds);
       const existing = current.find((item) => item.lineKey === lineKey);
       if (existing) {
-        return current.map((item) => item.lineKey === lineKey ? { ...item, qty: Math.min(50, item.qty + (line.qty ?? 1)) } : item);
+        return current.map((item) => item.lineKey === lineKey
+          ? { ...item, ...line, lineKey, qty: Math.min(50, item.qty + (line.qty ?? 1)) }
+          : item);
       }
       return [...current, { ...line, lineKey, qty: Math.min(50, line.qty ?? 1) }];
     }),
     replace: (lineKey, line) => setLines((current) => {
       const targetIndex = current.findIndex((item) => item.lineKey === lineKey);
       if (targetIndex < 0) return current;
+      const currentLine = current[targetIndex];
+      const replacement = currentLine.department === "shop"
+        ? {
+          ...line,
+          vendorName: "Unified Shop",
+          department: "shop",
+          scheduleWhenClosed: currentLine.scheduleWhenClosed,
+          scheduledReleaseAt: currentLine.scheduledReleaseAt,
+          estimatedDeliveryAt: currentLine.estimatedDeliveryAt,
+        }
+        : line;
       const next = [...current];
       next.splice(targetIndex, 1);
-      const replacementKey = cartLineKey(line.productId, line.optionIds);
+      const replacementKey = cartLineKey(replacement.productId, replacement.optionIds);
       const duplicateIndex = next.findIndex((item) => item.lineKey === replacementKey);
       if (duplicateIndex >= 0) {
-        next[duplicateIndex] = { ...next[duplicateIndex], qty: Math.min(50, next[duplicateIndex].qty + (line.qty ?? 1)) };
+        next[duplicateIndex] = { ...next[duplicateIndex], qty: Math.min(50, next[duplicateIndex].qty + (replacement.qty ?? 1)) };
       } else {
         next.splice(Math.min(targetIndex, next.length), 0, {
-          ...line,
+          ...replacement,
           lineKey: replacementKey,
-          qty: Math.min(50, line.qty ?? 1),
+          qty: Math.min(50, replacement.qty ?? 1),
         });
       }
       return next;

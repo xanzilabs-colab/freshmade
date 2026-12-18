@@ -39,6 +39,15 @@ export async function POST(request: Request) {
     const activeCountByVendor = new Map<string, number>();
     for (const order of activeOrderRows ?? []) activeCountByVendor.set(order.vendor_id, (activeCountByVendor.get(order.vendor_id) ?? 0) + 1);
     const vendorById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
+    const shopDetails = vendors.map((vendor) => ({
+      id: vendor.id,
+      businessName: vendor.business_name,
+      logo: catalogImageUrl(vendor.logo_path, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
+      prepMinutes: Math.max(...products
+        .filter((product) => product.vendor_id === vendor.id)
+        .map((product) => product.ready_now ? 0 : product.prep_minutes ?? vendor.default_prep_minutes)),
+    }));
+    const unifiedShopOrder = vendors.every((vendor) => vendor.department === "shop");
     const vendorCanTakeOrders = vendors.every((vendor) => !vendor.orders_paused
       && (scheduledShop || !vendorOrderLoad(activeCountByVendor.get(vendor.id) ?? 0, vendor.auto_accept_volume_limit, vendor.max_active_orders).capacityReached));
     return Response.json({
@@ -52,14 +61,9 @@ export async function POST(request: Request) {
       }),
       ordersPaused: vendors.some((vendor) => vendor.orders_paused),
       capacityReached: vendors.some((vendor) => vendorOrderLoad(activeCountByVendor.get(vendor.id) ?? 0, vendor.auto_accept_volume_limit, vendor.max_active_orders).capacityReached),
-      shopDetails: vendors.map((vendor) => ({
-        id: vendor.id,
-        businessName: vendor.business_name,
-        logo: catalogImageUrl(vendor.logo_path, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
-        prepMinutes: Math.max(...products
-          .filter((product) => product.vendor_id === vendor.id)
-          .map((product) => product.ready_now ? 0 : product.prep_minutes ?? vendor.default_prep_minutes)),
-      })),
+      shopDetails: unifiedShopOrder
+        ? [{ id: "unified-shop", businessName: "Unified Shop", logo: null, prepMinutes: Math.max(...shopDetails.map((shop) => shop.prepMinutes)) }]
+        : shopDetails,
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return toResponse(error);

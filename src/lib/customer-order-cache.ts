@@ -14,7 +14,7 @@ export type CustomerOrder = {
   is_demo: boolean;
   has_review: boolean;
   vendor_logo_url?: string | null;
-  vendors?: { business_name: string; slug: string; logo_path?: string | null } | null;
+  vendors?: { business_name: string; slug: string; department?: string | null; logo_path?: string | null } | null;
   order_items: { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; options_snapshot: OptionSnapshot[]; image_url?: string | null }[];
   review_rating: number | null;
 };

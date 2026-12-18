@@ -31,6 +31,10 @@ function activeHeading(order: CustomerOrder) {
   return "Your driver is heading to you";
 }
 
+function orderSourceLabel(order: CustomerOrder) {
+  return order.vendors?.department === "shop" ? "Unified Shop" : order.vendors?.business_name ?? "Local shop";
+}
+
 function summary(order: CustomerOrder) {
   return order.order_items.map((item) => {
     const opts = optionSummary(item.options_snapshot ?? []);
@@ -149,10 +153,11 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
         productId: item.product_id,
         vendorId: order.vendor_id,
         vendorSlug: slug,
-        vendorName: order.vendors?.business_name ?? "Local shop",
+        vendorName: orderSourceLabel(order),
         name: item.name_snapshot,
         priceCents: item.unit_price_cents,
         qty: item.quantity,
+        ...(order.vendors?.department === "shop" ? { department: "shop" } : {}),
         optionIds: optionSnapshot.flatMap((group) => group.options.flatMap((option) => option.option_id ? [option.option_id] : [])),
         optionSnapshot,
       });
@@ -199,11 +204,11 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
                 <span className="cm-oa-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg></span>
                 <div className="cm-oa-h">
                   <OrderThumb
-                    name={featuredItem?.image_url ? featuredItem.name_snapshot : order.vendors?.business_name}
-                    imageUrl={featuredItem?.image_url ?? order.vendor_logo_url}
+                    name={featuredItem?.image_url ? featuredItem.name_snapshot : orderSourceLabel(order)}
+                    imageUrl={featuredItem?.image_url ?? (order.vendors?.department === "shop" ? null : order.vendor_logo_url)}
                     className={featuredItem?.image_url ? "cm-oa-product-thumb" : undefined}
                   />
-                  <div><b>{order.vendors?.business_name ?? "Local shop"}</b><small>Order #{order.number} · {orderDate(order.created_at)}</small></div>
+                  <div><b>{orderSourceLabel(order)}</b><small>Order #{order.number} · {orderDate(order.created_at)}</small></div>
                   <span className="cm-chv">{chev}</span>
                 </div>
                 <div className="cm-ostat">{activeHeading(order)}</div>
@@ -225,7 +230,7 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
                 <OrderThumb name={featuredItem?.name_snapshot} imageUrl={featuredItem?.image_url} />
                 <div className="cm-ob">
                   <button className="cm-order-open" type="button" onClick={() => open(order.id)}>
-                    <b>{order.vendors?.business_name ?? "Local shop"}</b>
+                    <b>{orderSourceLabel(order)}</b>
                     <small>{summary(order) || "Order details"}</small>
                     <small>{zar(order.total_cents)} · {itemCount(order)} {itemCount(order) === 1 ? "item" : "items"}</small>
                     {order.completed_at && <small className="cm-order-done">✓ {order.status === "collected" ? "Collected" : "Delivered"} {orderDate(order.completed_at)}</small>}

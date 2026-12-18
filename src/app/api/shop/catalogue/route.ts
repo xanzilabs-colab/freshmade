@@ -252,14 +252,12 @@ export async function GET() {
       categoryId: product.category_id,
       categoryName: category?.name ?? null,
       combinedStock: aggregate.combinedStock,
-      partnerCount: aggregate.partnerCount,
       selectedVendorStock: aggregate.selectedVendorStock,
       availableNow: availability?.openNow ?? false,
       scheduledReleaseAt: availability?.scheduledReleaseAt ?? null,
       estimatedDeliveryAt: availability?.estimatedDeliveryAt ?? null,
       vendorId: vendor.id,
       vendorSlug: vendor.slug,
-      vendorName: vendor.business_name,
       menuProductId: aggregate.menuProductId,
     }];
   });

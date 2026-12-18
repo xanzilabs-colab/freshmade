@@ -13,6 +13,7 @@ import { ensureCustomerSession } from "@/lib/customer-session";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 import { canPayWithWallet } from "@/lib/customer-wallet";
+import { isScheduledShopCart, isUnifiedShopCart } from "@/lib/shop-cart";
 
 const DeliveryLocationPicker = dynamic(() => import("@/components/DeliveryLocationPicker"), { ssr: false });
 
@@ -85,7 +86,8 @@ export function CheckoutForm() {
   const router = useRouter();
   const { locate } = useAccurateLocation();
   const hasClosedShopProducts = cart.lines.some((line) => line.scheduleWhenClosed);
-  const scheduledShop = hasClosedShopProducts && cart.lines.every((line) => line.department === "shop");
+  const unifiedShopOrder = isUnifiedShopCart(cart.lines);
+  const scheduledShop = isScheduledShopCart(cart.lines);
   const [fulfilment, setFulfilment] = useState<"delivery" | "collection">("delivery");
   const [fulfilmentOptions, setFulfilmentOptions] = useState<{ delivery: boolean; collection: boolean } | null>(null);
   const [fulfilmentOptionsError, setFulfilmentOptionsError] = useState("");
@@ -134,7 +136,7 @@ export function CheckoutForm() {
   }, [paymentOption, scheduledShop]);
   const subtotalCents = cart.lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0);
   const itemCount = cart.lines.reduce((sum, line) => sum + line.qty, 0);
-  const vendorName = cart.lines[0]?.vendorName ?? "the shop";
+  const orderSourceLabel = unifiedShopOrder ? "Unified Shop" : cart.lines[0]?.vendorName ?? "the shop";
 
   const updateMapPin = useCallback((point: { lat: number; lng: number }) => {
     setLocation((current) => current ? { ...current, ...point, label: "Pin set on map" } : null);
@@ -486,8 +488,10 @@ export function CheckoutForm() {
             <div className="cm-co-banner">
               {fulfilment === "delivery" ? Icon.bike : Icon.pin}
               <p>{fulfilment === "delivery"
-                ? <><b>Delivered to your door</b>Timing is confirmed by the shop after your order is accepted.</>
-                : <><b>Collect from {vendorName}</b>Pick up from the shop once it is ready.</>}</p>
+                ? <><b>Delivered to your door</b>{scheduledShop ? "Your delivery is scheduled for the next available delivery window." : "Timing is confirmed after your order is accepted."}</>
+                : unifiedShopOrder
+                  ? <><b>Collect your Unified Shop order</b>Collection details are confirmed after checkout.</>
+                  : <><b>Collect from {orderSourceLabel}</b>Pick up once your order is ready.</>}</p>
             </div>
             {fulfilmentOptionsError && <p className="cm-cart-warning" role="alert">{fulfilmentOptionsError}</p>}
           </section>
@@ -495,7 +499,7 @@ export function CheckoutForm() {
           {/* Your order + cutlery */}
           <section className="cm-co-sec">
             <button type="button" className="cm-co-row" aria-expanded={orderOpen} onClick={() => setOrderOpen((open) => !open)}>
-              <span className="cm-co-row-copy"><b>Your order</b><small>{itemCount} {itemCount === 1 ? "product" : "products"} from <strong>{vendorName}</strong></small></span>
+              <span className="cm-co-row-copy"><b>Your order</b><small>{itemCount} {itemCount === 1 ? "product" : "products"} from <strong>{orderSourceLabel}</strong></small></span>
               <span className={`cm-co-chev ${orderOpen ? "is-up" : ""}`}>{Icon.chev}</span>
             </button>
             {orderOpen && <div className="cm-co-orderlist">
@@ -542,16 +546,16 @@ export function CheckoutForm() {
   <h2>Collection point</h2>
   <div className="cm-co-row">
     <span className="cm-co-icon">{Icon.pin}</span>
-    <span className="cm-co-row-copy"><b>{vendorName}</b><small>In store</small></span>
+    <span className="cm-co-row-copy"><b>{orderSourceLabel}</b><small>{unifiedShopOrder ? "Collection point" : "In store"}</small></span>
   </div>
 </section>}
 
           {hasClosedShopProducts && <section className="cm-co-sec">
-            <h2>Shop closed · scheduled order</h2>
+            <h2>Order unavailable. Outside delivery hours.</h2>
             {scheduledShop
               ? <p className="cm-checkout-hint">{quote?.scheduledDeliveryAt
-                ? `Pay now to reserve your items. The order will be released when the shop can fulfil it; delivery is estimated from ${scheduleTime(quote.scheduledDeliveryAt)}. Current shop orders are included in this estimate.`
-                : "Checking the shop's next opening and current order queue…"}
+                ? `Schedule and pay now to reserve unified stock. The order will be released when delivery hours begin; estimated delivery is from ${scheduleTime(quote.scheduledDeliveryAt)}. Other scheduled Shop orders are included in this estimate.`
+                : "Checking the next delivery window and order queue…"}
               </p>
               : <p className="cm-checkout-hint">Separate Shop items from food items to schedule a Shop delivery.</p>}
           </section>}
@@ -650,15 +654,15 @@ export function CheckoutForm() {
           {error && <p role="alert" className="cm-form-error">{error}</p>}
           <button aria-busy={busy} disabled={blocked} className="cm-button cm-checkout-button cm-checkout-desktop-submit">
             {busy ? "Processing…" : walletLabel
-              ? <span className="cm-co-btn-label">{paymentOption === "apple_pay" ? Icon.applePay : Icon.googlePay}Pay with {walletLabel}</span>
-              : online ? <span className="cm-co-btn-label">{Icon.lock}{scheduledShop ? "Reserve & pay" : `Pay ${total ?? ""}`}</span>
+              ? <span className="cm-co-btn-label">{paymentOption === "apple_pay" ? Icon.applePay : Icon.googlePay}{scheduledShop ? "Schedule & pay with" : "Pay with"} {walletLabel}</span>
+              : online ? <span className="cm-co-btn-label">{Icon.lock}{scheduledShop ? "Schedule & pay" : `Pay ${total ?? ""}`}</span>
                 : <span>Place order{total ? ` · ${total}` : ""}</span>}
           </button>
         </aside>
       </div>
       <div className="cm-checkout-mobile-bar"><button type="submit" className="cm-button" aria-busy={busy} disabled={blocked}><span className="cm-co-btn-label">{busy ? "Processing…" : walletLabel
-        ? <>{paymentOption === "apple_pay" ? Icon.applePay : Icon.googlePay}Pay with {walletLabel}</>
-        : online ? <>{Icon.lock}{scheduledShop ? "Reserve & pay" : "Pay now"}</> : "Place order"}</span><strong>{total ?? "Price at checkout"}</strong></button></div>
+        ? <>{paymentOption === "apple_pay" ? Icon.applePay : Icon.googlePay}{scheduledShop ? "Schedule & pay with" : "Pay with"} {walletLabel}</>
+        : online ? <>{Icon.lock}{scheduledShop ? "Schedule & pay" : "Pay now"}</> : "Place order"}</span><strong>{total ?? "Price at checkout"}</strong></button></div>
     </form>
     {mapOpen && <DeliveryLocationPicker
       initialPoint={location}

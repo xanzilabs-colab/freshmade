@@ -9,11 +9,23 @@ import { useCart } from "./cart-store";
 import { CustomerHeader } from "./customer-header";
 import { Loader } from "@/components/ui/loader";
 import { optionSummary } from "@/lib/product-options";
+import { isScheduledShopCart, isUnifiedShopCart } from "@/lib/shop-cart";
 
 type MinimumOrderViolation = { vendorId: string; businessName: string; subtotalCents: number; minimumOrderCents: number; shortfallCents: number };
-type Quote = { subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number; minimumOrderViolations: MinimumOrderViolation[] };
+type Quote = { subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number; minimumOrderViolations: MinimumOrderViolation[]; scheduledDeliveryAt?: string | null };
 type CartFulfilment = "delivery" | "collection";
 type ShopDetail = { id: string; businessName: string; logo: string | null; prepMinutes: number };
+
+function scheduleTime(value: string) {
+  return new Intl.DateTimeFormat("en-ZA", {
+    timeZone: "Africa/Johannesburg",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
 
 export function CartPage() {
   const { lines, ready, setQty, remove, openOptions } = useCart();
@@ -29,6 +41,8 @@ export function CartPage() {
   const [promoCode, setPromoCode] = useState("");
   const [promoMessage, setPromoMessage] = useState("");
   const subtotal = lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0);
+  const unifiedShopOrder = isUnifiedShopCart(lines);
+  const scheduledShopOrder = isScheduledShopCart(lines);
 
   useEffect(() => {
     const onLocationUpdated = () => setLocationRevision((revision) => revision + 1);
@@ -63,7 +77,7 @@ export function CartPage() {
         const response = await fetch("/api/cart/quote", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ lines: lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })), fulfilment, ...(promoCode ? { promoCode } : {}), ...(lat === undefined ? {} : { lat, lng }) }),
+  body: JSON.stringify({ lines: lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })), fulfilment, scheduledShop: scheduledShopOrder, ...(promoCode ? { promoCode } : {}), ...(lat === undefined ? {} : { lat, lng }) }),
 });
         const result = await response.json() as Quote & { minimumOrderViolations?: MinimumOrderViolation[]; discountCode?: string | null; error?: string };
         if (!response.ok) throw new Error(result.error ?? "Could not confirm your cart.");
@@ -85,7 +99,7 @@ export function CartPage() {
     void fetch("/api/cart/fulfilment-options", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ productIds: [...new Set(lines.map((line) => line.productId))] }),
+      body: JSON.stringify({ productIds: [...new Set(lines.map((line) => line.productId))], scheduledShop: scheduledShopOrder }),
     }).then(async (response) => {
       const options = await response.json() as {
         supportsDelivery?: boolean;
@@ -124,11 +138,12 @@ export function CartPage() {
       setQuoteError(reason instanceof Error ? reason.message : "Could not confirm your cart.");
     });
     return () => { active = false; };
-  }, [lines, locationRevision, promoCode]);
+  }, [lines, locationRevision, promoCode, scheduledShopOrder]);
 
   const vendors = [...new Set(lines.map((line) => line.vendorName))];
   const representativeShop = shopDetails.find((shop) => shop.businessName === vendors[0]) ?? shopDetails[0];
-  const shopInitial = vendors.length === 1 ? vendors[0]?.trim().charAt(0).toUpperCase() || "F" : String(vendors.length);
+  const orderSourceLabel = unifiedShopOrder ? "Unified Shop" : vendors.length === 1 ? vendors[0] : `${vendors.length} local shops`;
+  const shopInitial = unifiedShopOrder ? "F" : vendors.length === 1 ? vendors[0]?.trim().charAt(0).toUpperCase() || "F" : String(vendors.length);
   const prepMinutes = shopDetails.length ? Math.max(...shopDetails.map((shop) => shop.prepMinutes)) : null;
   const prepLabel = prepMinutes === null
     ? "At checkout"
@@ -153,18 +168,24 @@ export function CartPage() {
         <header className="cm-cart-heading">
           <div className="cm-cart-store">
             <span className="cm-cart-mark" aria-hidden>
-              {representativeShop?.logo && representativeShop.logo !== failedShopLogo
+              {!unifiedShopOrder && representativeShop?.logo && representativeShop.logo !== failedShopLogo
                 ? <Image src={representativeShop.logo} alt="" width={56} height={56} unoptimized onError={() => setFailedShopLogo(representativeShop.logo)} />
                 : shopInitial}
             </span>
-            <span><small>Your order from</small><h2>{vendors.length === 1 ? vendors[0] : `${vendors.length} local shops`}</h2></span>
+            <span><small>Your order from</small><h2>{orderSourceLabel}</h2></span>
           </div>
-          {vendors.length > 1 && <p className="cm-cart-multi-warning">Delivery fees may include an extra stop.</p>}
+          {!unifiedShopOrder && vendors.length > 1 && <p className="cm-cart-multi-warning">Delivery fees may include an extra stop.</p>}
         </header>
+        {scheduledShopOrder && <div className="cm-cart-warning" role="status">
+          <strong>Order unavailable. Outside delivery hours.</strong>
+          <p>{quote?.scheduledDeliveryAt
+            ? `Schedule and pay to reserve unified stock. Estimated delivery from ${scheduleTime(quote.scheduledDeliveryAt)}.`
+            : "Schedule and pay to reserve unified stock. Add your delivery address to see the estimated time."}</p>
+        </div>}
         <div className="cm-cart-stats">
           <div>
             <i aria-hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></i>
-            <b>{prepLabel}</b><small>Shop preparation</small>
+            <b>{prepLabel}</b><small>{unifiedShopOrder ? "Order preparation" : "Shop preparation"}</small>
           </div>
           <div>
             <i aria-hidden><svg viewBox="0 0 24 24"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7z" /><circle cx="7.5" cy="18" r="1.5" /><circle cx="17.5" cy="18" r="1.5" /></svg></i>
@@ -178,7 +199,7 @@ export function CartPage() {
                 {line.image ? <Image src={line.image} alt="" fill sizes="76px" unoptimized /> : <span aria-hidden>🍲</span>}
               </span>
               <span className="cm-cart-line-copy">
-                {vendors.length > 1 && <span className="cm-cart-vendor">{line.vendorName}</span>}<span className="cm-cart-line-name">{line.name}</span>
+                {!unifiedShopOrder && vendors.length > 1 && <span className="cm-cart-vendor">{line.vendorName}</span>}<span className="cm-cart-line-name">{line.name}</span>
                 {optionSummary(line.optionSnapshot) && <span className="cm-cart-options">{optionSummary(line.optionSnapshot)}</span>}
                 <span className="cm-cart-unit">{zar(line.priceCents)} each</span>
                 <strong className="cm-cart-line-total">{zar(line.qty * line.priceCents)}</strong>
@@ -197,7 +218,7 @@ export function CartPage() {
           </article>)}
 <Link className="cm-continue-shopping" href="/order">
   <span className="cm-cart-circle-icon" aria-hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></span>
-  <span className="cm-continue-label">Add more local food</span>
+  <span className="cm-continue-label">{unifiedShopOrder ? "Add more Shop products" : "Add more local food"}</span>
   <svg className="cm-continue-chevron" viewBox="0 0 24 24" aria-hidden><path d="M9 5l7 7-7 7" /></svg>
 </Link>
         </div>
@@ -206,8 +227,8 @@ export function CartPage() {
           <div>
             <b>{quoteFulfilment === "collection" ? "Collection details" : "Delivery address"}</b>
             <p>{quoteFulfilment === "collection"
-              ? "Collection information is confirmed with the shop at checkout."
-              : "Delivery fees are calculated from your saved address and the shops in this order."}</p>
+              ? unifiedShopOrder ? "Collection details are confirmed at checkout." : "Collection information is confirmed with the shop at checkout."
+              : unifiedShopOrder ? "Delivery fees are calculated from your saved address." : "Delivery fees are calculated from your saved address and the shops in this order."}</p>
             {quoteError.toLowerCase().includes("address") && <Link className="cm-cart-address-link" href="/account/addresses">Add or choose an address</Link>}
           </div>
         </div>
@@ -254,7 +275,9 @@ export function CartPage() {
           <div className="cm-summary-row cm-summary-total"><span>Total to pay</span><strong>{quote ? zar(quote.totalCents) : "—"}</strong></div>
           {quote && quote.discountCents > 0 && <div className="cm-cart-saved"><span className="cm-cart-info-icon" aria-hidden><svg viewBox="0 0 24 24"><path d="M20 13 13 20l-9-9V4h7l9 9Z" /><circle cx="8" cy="8" r="1" /></svg></span><span>You&apos;re saving <b>{zar(quote.discountCents)}</b> on this order</span></div>}
           {quote && quote.minimumOrderViolations.length > 0 && <div className="cm-cart-warning" role="alert">
-            {quote.minimumOrderViolations.map((violation) => <p key={violation.vendorId}>Add {zar(violation.shortfallCents)} more to {violation.businessName} to reach its {zar(violation.minimumOrderCents)} minimum order.</p>)}
+            {quote.minimumOrderViolations.map((violation) => <p key={violation.vendorId}>{unifiedShopOrder
+              ? `Add ${zar(violation.shortfallCents)} more to reach the ${zar(violation.minimumOrderCents)} minimum order.`
+              : `Add ${zar(violation.shortfallCents)} more to ${violation.businessName} to reach its ${zar(violation.minimumOrderCents)} minimum order.`}</p>)}
           </div>}
           {quoting && <p className="cm-summary-note" role="status">Checking prices, stock and fulfilment options…</p>}
           {quoteError && <p role="alert" className="cm-cart-warning">{quoteError}</p>}

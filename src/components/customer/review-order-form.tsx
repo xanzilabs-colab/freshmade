@@ -11,7 +11,7 @@ type OrderReviewData = {
   order: {
     id: string;
     number: number;
-    vendor: { business_name: string; slug: string } | null;
+    vendor: { business_name: string; slug: string; department?: string | null } | null;
     items: { product_id: string; name_snapshot: string; quantity: number; image_url?: string | null }[];
   };
   review: {
@@ -25,6 +25,10 @@ type OrderReviewData = {
 };
 
 type ItemReview = { rating: number; body: string };
+
+function orderSourceLabel(vendor: OrderReviewData["order"]["vendor"]) {
+  return vendor?.department === "shop" ? "Unified Shop" : vendor?.business_name ?? "Local shop";
+}
 
 const RATING_WORDS = ["", "Poor", "Fair", "Good", "Great", "Excellent"];
 const REVIEW_TAGS: OrderReviewTag[] = [
@@ -276,7 +280,7 @@ export function ReviewOrderForm({
             />}
             <p>Order #{data.order.number}</p>
             <h1 id="cm-rsheet-title">How was your order?</h1>
-            <span>{data.order.vendor?.business_name ?? "Local shop"} · {itemCount} {itemCount === 1 ? "item" : "items"}</span>
+            <span>{orderSourceLabel(data.order.vendor)} · {itemCount} {itemCount === 1 ? "item" : "items"}</span>
           </div>
           <form className="cm-rform" onSubmit={(event) => void save(event)}>
             <section className="cm-rsection" id="cm-rshop-card">
@@ -409,7 +413,7 @@ export function ReviewOrderForm({
           {showPrivacy && <div className="cm-rmodal-backdrop" role="presentation">
             <section className="cm-rmodal" role="dialog" aria-labelledby="cm-rprivacy-title" aria-describedby="cm-rprivacy-copy">
               <h2 id="cm-rprivacy-title">Reviews and privacy</h2>
-              <p id="cm-rprivacy-copy">Your store rating, comment and photos are shown publicly under your first name on {data.order.vendor?.business_name ?? "this shop"}. Item ratings and notes appear on each item’s page.</p>
+              <p id="cm-rprivacy-copy">Your order rating, comment and photos are shown publicly under your first name on {orderSourceLabel(data.order.vendor)}. Item ratings and notes appear on each item’s page.</p>
               <button className="cm-rsubmit" type="button" onClick={() => setShowPrivacy(false)}>Got it</button>
             </section>
           </div>}
