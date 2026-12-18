@@ -39,6 +39,7 @@ export function VendorMenuCatalogue() {
   const [search, setSearch] = useState("");
   const [addingId, setAddingId] = useState("");
   const [addedIds, setAddedIds] = useState<Set<string>>(() => new Set());
+  const [quickStockAdd, setQuickStockAdd] = useState(false);
   const [pendingProduct, setPendingProduct] = useState<CatalogueProduct | null>(null);
   const [stockCount, setStockCount] = useState("");
   const [loading, setLoading] = useState(true);
@@ -84,10 +85,7 @@ export function VendorMenuCatalogue() {
     categories,
   );
 
-  async function addProduct(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const product = pendingProduct;
-    if (!product) return;
+  async function addCatalogueProduct(product: CatalogueProduct, count: number) {
     if (addingId) return;
     setAddingId(product.id);
     setError("");
@@ -96,12 +94,12 @@ export function VendorMenuCatalogue() {
       const response = await fetch("/api/vendor/menu/catalogue", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ catalogueProductId: product.id, stockCount: Number(stockCount) }),
+        body: JSON.stringify({ catalogueProductId: product.id, stockCount: count }),
       });
       const body = await response.json() as { productId?: string; error?: string };
       if (!response.ok || !body.productId) throw new Error(body.error ?? "Could not add this catalogue item.");
       setAddedIds((current) => new Set(current).add(product.id));
-      setMessage(`${product.name} added with ${stockCount} in stock.`);
+      setMessage(`${product.name} added with ${count} in stock.`);
       setPendingProduct(null);
       setStockCount("");
       clearClientReadCache();
@@ -110,6 +108,11 @@ export function VendorMenuCatalogue() {
     } finally {
       setAddingId("");
     }
+  }
+
+  async function addProduct(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pendingProduct) await addCatalogueProduct(pendingProduct, Number(stockCount));
   }
 
   const selectedDepartment = departments.find((department) => department.id === departmentId);
@@ -173,6 +176,18 @@ export function VendorMenuCatalogue() {
             </div>
             <span aria-live="polite">{visibleProducts.length} {visibleProducts.length === 1 ? "product" : "products"}</span>
           </header>
+          <label className="mb-4 flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
+            <input
+              type="checkbox"
+              className="h-5 w-5 accent-[var(--primary-700)]"
+              checked={quickStockAdd}
+              onChange={(event) => setQuickStockAdd(event.target.checked)}
+            />
+            <span>
+              <strong className="block text-sm">Quick add with 50 in stock</strong>
+              <small className="text-[var(--text-2)]">Skip the stock prompt; you can edit each item’s stock later.</small>
+            </span>
+          </label>
           {visibleProducts.length ? <div className="vendor-catalogue-products">
             {visibleProducts.map((product) => {
               const added = addedIds.has(product.id);
@@ -188,8 +203,15 @@ export function VendorMenuCatalogue() {
                   {product.description && <p className="vendor-catalogue-product-description">{product.description}</p>}
                   <div className="vendor-catalogue-product-footer">
                     <strong>{product.price_cents > 0 ? zar(product.price_cents) : "Price unavailable"}</strong>
-                    <button type="button" className="btn btn-primary" disabled={added || Boolean(addingId) || product.price_cents < 1} onClick={() => { setPendingProduct(product); setStockCount(""); }}>
-                      {added ? "On your menu" : "Add item"}
+                    <button type="button" className="btn btn-primary" disabled={added || Boolean(addingId) || product.price_cents < 1} onClick={() => {
+                      if (quickStockAdd) {
+                        void addCatalogueProduct(product, 50);
+                      } else {
+                        setPendingProduct(product);
+                        setStockCount("");
+                      }
+                    }}>
+                      {addingId === product.id ? "Adding…" : added ? "On your menu" : "Add item"}
                     </button>
                   </div>
                 </div>
