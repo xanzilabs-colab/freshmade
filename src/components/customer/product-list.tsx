@@ -134,7 +134,7 @@ export function ProductList({ products, isOpen, highVolume, vendorSlug }: { prod
               {product.image && <Image src={product.image} alt="" fill sizes="156px" unoptimized loading="lazy" decoding="async" />}
               <span>Popular</span>
             </button>
-            <button type="button" className="cm-popular-add" disabled={!isOpen || !product.is_available || (product.track_stock && (product.stock_count ?? 0) <= 0) || (!product.available_for_delivery && !product.available_for_collection)} aria-label={`Choose options for ${product.name}`} onClick={() => router.push(`/v/${vendorSlug}/i/${product.id}`)}>+</button>
+            <button type="button" className="cm-popular-add" disabled={!isOpen || !product.is_available || (product.track_stock && (product.stock_count ?? 0) <= 0) || (!product.available_for_delivery && !product.available_for_collection)} aria-label={`Choose options for ${product.name}`} onClick={() => router.push(`/v/${vendorSlug}/i/${product.id}`)}><Image src="/assets/icons-more/plus.png" alt="" width={28} height={28} unoptimized /></button>
             <button type="button" className="cm-popular-details" onClick={() => router.push(`/v/${vendorSlug}/i/${product.id}`)}>
               <strong>{product.name}</strong><span>{zar(product.price_cents)}</span>
               {product.track_stock && product.stock_count !== null && <StockCount count={product.stock_count} />}
@@ -169,7 +169,7 @@ export function ProductList({ products, isOpen, highVolume, vendorSlug }: { prod
                     : null}
               </span>
             </button>
-            <button type="button" className="cm-add-button" disabled={addDisabled} aria-label={`Choose options for ${product.name}`} onClick={() => router.push(`/v/${vendorSlug}/i/${product.id}`)}>+</button>
+            <button type="button" className="cm-add-button" disabled={addDisabled} aria-label={`Choose options for ${product.name}`} onClick={() => router.push(`/v/${vendorSlug}/i/${product.id}`)}><Image src="/assets/icons-more/plus.png" alt="" width={32} height={32} unoptimized /></button>
           </article>;
         })}</div>
       </section>;
