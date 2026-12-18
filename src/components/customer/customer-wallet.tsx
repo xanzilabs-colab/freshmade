@@ -247,7 +247,7 @@ export function CustomerWallet() {
     <CustomerHeader />
     <main className="cm-page cm-wallet-main">
       <CustomerPageBack />
-      <div className="cm-page-heading"><p className="cm-eyebrow">YOUR FETCHA BALANCE</p><h1>Fetcha wallet</h1></div>
+      <div className="cm-page-heading"><h1>Fetcha wallet</h1></div>
       {error && <p className="cm-form-error" role="alert">{error}</p>}
       {message && <p className="cm-form-success" role="status">{message}</p>}
       {!savedAccount && !loading && <section className="cm-wallet-notice">

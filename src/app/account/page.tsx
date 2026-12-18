@@ -143,7 +143,7 @@ export default function Account() {
       <h2 className="cm-account-section-title">Account</h2>
       <section className="cm-account-menu" aria-label="Account settings">
         <Link className="cm-account-row" href="/account/profile"><AccountIcon name="profile" /><span>Profile<small>Name, WhatsApp and sign-in methods</small></span><ChevronIcon /></Link>
-        <Link className="cm-account-row" href="/account/payments"><AccountIcon name="payments" /><span>Payments<small>Saved cards and wallet</small></span><ChevronIcon /></Link>
+        <Link className="cm-account-row" href="/account/payments"><AccountIcon name="payments" /><span>Payment methods<small>Saved cards and wallet</small></span><ChevronIcon /></Link>
         <Link className="cm-account-row" href="/account/notifications"><AccountIcon name="notifications" /><span>Notifications and location<small>WhatsApp, push and location</small></span>{hasUnreadMessages && <i className="cm-account-unread" aria-label="Unread notification" />}<ChevronIcon /></Link>
       </section>
 

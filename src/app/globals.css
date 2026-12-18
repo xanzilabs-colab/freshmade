@@ -3844,6 +3844,9 @@ html body .cm-active-order{background:var(--fm-teal-dark)!important}
 .cm-profile-detail>span>b{font-size:15px;letter-spacing:.04em}
 .cm-profile-verified{padding:4px 9px;border-radius:999px;background:var(--fm-teal-bg);color:var(--fm-teal-dark);font-size:11px;font-weight:800}
 .cm-profile-sticky{position:sticky;bottom:calc(68px + env(safe-area-inset-bottom));z-index:4;display:grid;gap:9px;margin:12px -16px -16px;padding:20px 16px 14px;background:linear-gradient(#fff0,#fff 22%)}
+.cm-account-profile-page{max-width:560px;overflow-x:hidden}
+.cm-account-profile-page .cm-profile-sticky{position:static;margin:12px 0 0;padding:16px 0 8px;background:#fff}
+.cm-account-profile-page>.card{width:100%;max-width:100%;box-sizing:border-box}
 .cm-profile-sticky .cm-button{min-height:52px}
 .cm-profile-sticky .cm-settings-inline{text-align:center}
 .cm-account-profile-page>.card{margin-top:18px;padding:16px;border:1px solid var(--fm-line);border-radius:16px;background:#fff}
@@ -4183,12 +4186,17 @@ html body .cm-active-order{background:var(--fm-teal-dark)!important}
 html body .cm-account-hub .cm-account-shortcuts>a small{color:#566462}
 html body .cm-account-hub .cm-account-shortcuts>a .cm-account-row-icon{color:#566462}
 html body .cm-favourites-heading{margin-top:8px}
-html body .cm-address-toolbar{display:flex;flex-direction:column-reverse;align-items:stretch;gap:10px}
+html body .cm-address-toolbar{display:flex;flex-direction:column;align-items:stretch;gap:10px}
 html body .cm-address-toolbar h2{margin:0;color:#8b9896;font-size:13px}
 html body .cm-address-add{width:100%;min-height:48px}
 html body .cm-address-card-heading .cm-address-row-icon{background:#f3f7f6;color:#566462}
-html body .cm-address-options{width:auto;height:40px;border:0;border-radius:0;background:transparent!important;color:#566462}
+html body .cm-address-options{width:34px;height:40px;padding:0;border:0;border-radius:0;background:transparent!important;color:#566462}
 html body .cm-address-options svg{width:22px;height:22px}
+html body .cm-address-options-sheet h2{margin:0 0 4px;font-size:22px;letter-spacing:-.02em}
+html body .cm-address-options-sheet .cm-address-text{margin:0 0 14px}
+html body .cm-address-options-sheet .cm-address-option-list{border:1px solid #e4eae9;border-radius:16px;overflow:hidden}
+html body .cm-address-options-sheet .cm-address-option-list button{width:100%;min-height:56px;padding:0 16px;border:0;border-bottom:1px solid #e4eae9}
+html body .cm-address-options-sheet .cm-address-option-list button:last-child{border-bottom:0}
 html body .cm-address-modal-panel,
 html body .cm-address-options-sheet,
 html body .cm-wallet-sheet,
@@ -4205,6 +4213,14 @@ html body .cm-payment-methods-page .cm-account-section-title,
 html body .cm-account-profile-page .cm-account-section-title,
 html body .cm-account-notifications-page .cm-account-section-title,
 html body .cm-account-privacy-page .cm-account-section-title{color:#8b9896}
+html body .cm-payment-add-button{margin-top:12px}
+html body .cm-payment-add-sheet{display:grid;gap:14px}
+html body .cm-payment-add-sheet h2{margin:0}
+html body .cm-payment-add-note{display:flex;align-items:flex-start;gap:10px;margin:0;padding:12px 14px;border-radius:12px;background:#dff6f4;color:#023f3d;font-size:13.5px;line-height:1.45}
+html body .cm-payment-add-note svg{width:18px;height:18px;flex:none}
+html body .cm-payment-add-fields{overflow:hidden;border:1px solid #e4eae9;border-radius:16px}
+html body .cm-payment-add-fields .cm-form-field{margin:0;padding:11px 16px}
+html body .cm-payment-add-fields .cm-form-field+.cm-form-field{border-top:1px solid #e4eae9}
 html body .cm-account-support-page,
 html body .support-center.cm-account-support-page{background:#fff}
 html body .cm-account-support-page .support-choice-card,
@@ -4219,7 +4235,7 @@ html body .cm-address-options-backdrop{background:rgba(0,20,19,.45)}
   .cm-account-page .cm-page-heading{margin-bottom:16px}
   .cm-account-hub .cm-account-who strong{font-size:22px}
   .cm-account-hub .cm-account-wallet-balance{font-size:40px}
-  .cm-address-toolbar{align-items:flex-start;flex-direction:column}
+  .cm-address-toolbar{align-items:stretch;flex-direction:column}
   .cm-address-add{width:100%;min-height:48px}
   .cm-account-profile-page .cm-page-heading{margin-bottom:10px}
 }

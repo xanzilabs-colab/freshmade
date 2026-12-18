@@ -313,8 +313,8 @@ export function CustomerAddresses() {
         <p>Choose where your orders go. Your default is used first at checkout.</p>
       </div>
       <div className="cm-address-toolbar">
-        <h2>{!loading ? `${addresses.length} saved` : "Saved addresses"}</h2>
         <button className="cm-address-add" type="button" onClick={() => { resetForm(); setFormOpen(true); }}>+ Add a new address</button>
+        <h2>{!loading ? `${addresses.length} saved` : "Saved addresses"}</h2>
       </div>
       {loading ? <Loader size={48} label="Loading saved addresses…" className="fm-loader--block" /> : addresses.length === 0
         ? recoverableLocation
@@ -388,7 +388,7 @@ export function CustomerAddresses() {
     {menuAddress && <div className="cm-address-modal cm-address-options-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMenuAddress(null); }}>
       <section className="cm-address-options-sheet" role="dialog" aria-modal="true" aria-labelledby="cm-address-options-title">
         <div className="cm-modal-grab" />
-        <div className="cm-modal-heading"><h2 id="cm-address-options-title">{menuAddress.label}</h2><button className="cm-modal-close" type="button" aria-label="Close address options" onClick={() => setMenuAddress(null)}>×</button></div>
+        <h2 id="cm-address-options-title">{menuAddress.label}</h2>
         <p className="cm-address-text">{[menuAddress.typed_address_line || menuAddress.landmark, menuAddress.formatted_address].filter(Boolean).join(", ")}</p>
         <div className="cm-address-option-list">
           {!menuAddress.is_default && <button type="button" onClick={() => { const selected = menuAddress; setMenuAddress(null); void setDefault(selected); }}><AddressCheckIcon />Set as default</button>}

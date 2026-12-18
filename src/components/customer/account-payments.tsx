@@ -23,6 +23,7 @@ export function AccountPayments() {
   const [busy, setBusy] = useState("");
   const [nickname, setNickname] = useState("");
   const [email, setEmail] = useState("");
+  const [addCardOpen, setAddCardOpen] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -108,17 +109,23 @@ export function AccountPayments() {
             }}><PaymentTrashIcon /></button>
           </div>
         </article>)}</section>}
-      <section className="cm-settings-card cm-payment-add">
-        <h2>Add a card</h2>
-        <p>A R5.00 Paystack verification charge confirms the card and is automatically refunded. It is not an order.</p>
-        <label className="cm-form-field">Email<input required type="email" maxLength={254} className="cm-input" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>
-        <label className="cm-form-field">Nickname (optional)<input className="cm-input" maxLength={40} value={nickname} onChange={(event) => setNickname(event.target.value)} placeholder="e.g. My FNB card" /></label>
-        <button type="button" className="cm-button w-full" disabled={Boolean(busy)} aria-busy={busy === "add"} onClick={() => void addCard()}>{busy === "add" ? "Opening Paystack…" : "Add card"}</button>
-      </section>
+      <button type="button" className="cm-button w-full cm-payment-add-button" onClick={() => setAddCardOpen(true)}>Add a card</button>
       <p className="cm-payment-security-note"><PaymentLockIcon />Fetcha never stores your card number or CVV. Paystack keeps the reusable authorization for future payments.</p>
       {error && <p className="cm-form-error" role="alert">{error}</p>}
       {message && <p className="cm-form-success" role="status">{message}</p>}
     </main>
+    {addCardOpen && <div className="cm-address-modal cm-payment-add-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAddCardOpen(false); }}>
+      <section className="cm-address-options-sheet cm-payment-add-sheet" role="dialog" aria-modal="true" aria-labelledby="cm-add-card-title">
+        <div className="cm-modal-grab" />
+        <h2 id="cm-add-card-title">Add a card</h2>
+        <p className="cm-payment-add-note"><PaymentLockIcon />A R5.00 Paystack verification charge confirms the card and is automatically refunded. It is not an order.</p>
+        <div className="cm-payment-add-fields">
+          <label className="cm-form-field">Email<input required type="email" maxLength={254} className="cm-input" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>
+          <label className="cm-form-field">Nickname (optional)<input className="cm-input" maxLength={40} value={nickname} onChange={(event) => setNickname(event.target.value)} placeholder="e.g. My FNB card" /></label>
+        </div>
+        <button type="button" className="cm-button w-full" disabled={Boolean(busy)} aria-busy={busy === "add"} onClick={() => void addCard()}>{busy === "add" ? "Opening Paystack…" : "Continue to Paystack"}</button>
+      </section>
+    </div>}
   </div>;
 }
 
