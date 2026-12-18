@@ -1148,7 +1148,7 @@ export function MarketHome({
         </Link>
         <Link className="cm-service-tile cm-service-tile--parcel cm-service-tile--more-service" href="/parcels">
           <span className="cm-service-copy"><strong>Parcels</strong><small>Send or receive a local delivery</small></span>
-          <MarketCategoryIllustration name="Parcel" className="cm-service-art cm-service-art--parcel" />
+          <Image src="/assets/loader/fetcha-runner-static.svg" alt="" width={200} height={181} className="cm-service-art cm-service-art--parcel" />
         </Link>
       </div>
     </section>;
@@ -1326,7 +1326,7 @@ export function MarketHome({
             <span aria-hidden="true">◉</span><strong>Stokvel</strong><small>One organiser shops the list</small>
           </Link>
           <Link href="/shop-lists/new?kind=errands" className="cm-shoplist-card">
-            <span aria-hidden="true">↗</span><strong>Errands</strong><small>Items outside the catalogue</small>
+            <span className="cm-shoplist-card-icon--runner" aria-hidden="true"><Image src="/assets/loader/fetcha-runner-static.svg" alt="" width={40} height={36} /></span><strong>Errands</strong><small>Items outside the catalogue</small>
           </Link>
         </section>
       </> : <>
@@ -1343,7 +1343,9 @@ export function MarketHome({
           >
             <MarketplaceServiceIcon serviceId={service.id} />
             <span className="cm-service-copy"><strong>{service.label}</strong><small>{service.detail}</small></span>
-            <MarketCategoryIllustration name={service.image} className={`cm-service-art cm-service-art--${service.id}`} />
+            {service.id === "parcel"
+              ? <Image src="/assets/loader/fetcha-runner-static.svg" alt="" width={200} height={181} className="cm-service-art cm-service-art--parcel" />
+              : <MarketCategoryIllustration name={service.image} className={`cm-service-art cm-service-art--${service.id}`} />}
           </Link>)}
         </section>
         <div className={`cm-home-category-sticky${homeStickyVisible ? " is-visible" : ""}`}>

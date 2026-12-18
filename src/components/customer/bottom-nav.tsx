@@ -25,7 +25,7 @@ const navIconAssets = {
 } as const;
 
 function NavIcon({ name, active }: { name: (typeof items)[number]["icon"]; active: boolean }) {
-  if (name === "parcel") return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10M7.5 5l9 4" /></svg>;
+  if (name === "parcel") return <Image src="/assets/loader/fetcha-runner-static.svg" alt="" width={24} height={24} className="cm-runner-static-icon" />;
   const [unselected, selected] = navIconAssets[name];
   return <Image src={active ? selected : unselected} alt="" width={24} height={24} />;
 }
