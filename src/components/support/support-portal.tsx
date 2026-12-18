@@ -600,3 +600,30 @@ export function CustomerSupportThread({ ticketId }: { ticketId: string }) {
     </main>
   </div>;
 }
+
+/* Compatibility exports used by vendor, driver and order support routes. */
+export function SupportCenter({ role, basePath }: { role: "customer" | "vendor" | "driver"; basePath: string }) {
+  if (role === "customer") return <CustomerSupportCenter />;
+
+  return <main className="support-page">
+    <Link className="support-back" href={role === "vendor" ? "/vendor" : "/driver/account"}>{"<"} Back</Link>
+    <p className="support-kicker">{role === "vendor" ? "Vendor support" : "Driver support"}</p>
+    <h1>Help</h1>
+    <div className="support-choice-grid">
+      <Link className="support-choice-card" href={`${basePath}/new`}>
+        <span aria-hidden="true">💬</span><strong>Start a request</strong><small>Tell us what happened and attach evidence if needed.</small>
+      </Link>
+    </div>
+  </main>;
+}
+
+export function SupportRequestForm({ basePath, orderId }: { basePath: string; orderId?: string }) {
+  void basePath;
+  return <CustomerSupportForm orderId={orderId} />;
+}
+
+export function SupportThread({ role, basePath, ticketId }: { role: "customer" | "vendor" | "driver"; basePath: string; ticketId: string }) {
+  void role;
+  void basePath;
+  return <CustomerSupportThread ticketId={ticketId} />;
+}
