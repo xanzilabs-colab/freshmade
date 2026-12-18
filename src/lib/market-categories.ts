@@ -18,6 +18,23 @@ export type CatalogueCategoryRecord = {
   sort_order?: number;
 };
 
+export type MarketBrowseDepartment = {
+  id: string;
+  slug: string;
+  name: string;
+  parent_id: string | null;
+  subcategories?: MarketBrowseDepartment[];
+};
+
+export type MarketBrowseCategory = {
+  id: string;
+  slug: string;
+  name: string;
+  parent_id: string | null;
+  categoryIds: string[];
+  departments: MarketBrowseDepartment[];
+};
+
 const browseCategoryDefinitions = [
   {
     slug: "food",
@@ -30,6 +47,11 @@ const browseCategoryDefinitions = [
       "muffins-cupcakes", "whole-cakes-slices", "dessert-cups",
       "burgers-fast-food-mains", "fries-chips",
     ],
+  },
+  {
+    slug: "local-markets",
+    name: "Local Markets",
+    categorySlugs: ["local-markets"],
   },
   {
     slug: "desserts",
@@ -112,7 +134,7 @@ export function marketBrowseCategories(
   categories: CategoryRecord[],
   catalogueDepartments: CatalogueDepartmentRecord[] = [],
   catalogueCategories: CatalogueCategoryRecord[] = [],
-) {
+): MarketBrowseCategory[] {
   const categoriesBySlug = new Map(categories.map((category) => [category.slug, category]));
   const catalogueCategoriesByDepartment = new Map<string, CatalogueCategoryRecord[]>();
   for (const catalogueCategory of catalogueCategories) {
@@ -147,6 +169,24 @@ export function marketBrowseCategories(
       parent_id: null,
       categoryIds: [...categoryIds],
       departments: (() => {
+        if (definition.slug === "local-markets") {
+          const root = categoriesBySlug.get("local-markets");
+          if (!root) return [];
+          return categories.filter((category) => category.parent_id === root.id).map((group) => ({
+            id: group.id,
+            slug: group.slug,
+            name: group.name ?? group.slug,
+            parent_id: root.id,
+            subcategories: categories
+              .filter((category) => category.parent_id === group.id)
+              .map((category) => ({
+                id: category.id,
+                slug: category.slug,
+                name: category.name ?? category.slug,
+                parent_id: group.id,
+              })),
+          }));
+        }
         const masterDepartmentNamesByBrowseSlug: Record<string, string[]> = {
           alcohol: ["Liquor, Beer & Wine"],
           hubbly: ["Hubbly"],

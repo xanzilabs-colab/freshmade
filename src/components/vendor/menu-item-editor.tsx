@@ -11,9 +11,11 @@ import { CUSTOM_MENU_CATEGORY, MENU_CATEGORY_OPTIONS, menuCategoryOptions } from
 import { cachedFetch, clearClientReadCache } from "@/lib/client-read-cache";
 import type { VendorOptionGroupInput } from "@/lib/vendor-menu-options";
 import { VendorMenuCatalogue } from "@/components/vendor/vendor-menu-catalogue";
+import type { LocalMarketBundleType } from "@/lib/local-markets";
 
 type EditorOption = VendorOptionGroupInput["options"][number] & { key: string };
 type EditorOptionGroup = Omit<VendorOptionGroupInput, "options"> & { key: string; options: EditorOption[] };
+type LocalMarketCategory = { id: string; slug: string; name: string; parentCategoryId: string; parentCategoryName: string };
 
 type Product = {
   id: string;
@@ -26,6 +28,11 @@ type Product = {
   stock_count: number | null;
   low_stock_threshold: number | null;
   catalogue_product_id?: string | null;
+  local_market_category_id: string | null;
+  local_market_category_name?: string | null;
+  market_bundle_type: LocalMarketBundleType | null;
+  market_bundle_value: number | string | null;
+  market_bundle_unit: string | null;
   ready_now: boolean;
   prep_minutes: number | null;
   available_for_delivery: boolean;
@@ -82,11 +89,17 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   const [stockCount, setStockCount] = useState(0);
   const [lowStock, setLowStock] = useState(5);
   const [optionGroups, setOptionGroups] = useState<EditorOptionGroup[]>([]);
+  const [localMarketMode, setLocalMarketMode] = useState(false);
+  const [localMarketCategories, setLocalMarketCategories] = useState<LocalMarketCategory[]>([]);
+  const [localMarketCategoryId, setLocalMarketCategoryId] = useState("");
+  const [bundleType, setBundleType] = useState<LocalMarketBundleType>("single");
+  const [bundleValue, setBundleValue] = useState("");
+  const [bundleUnit, setBundleUnit] = useState("kg");
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [deletingImageId, setDeletingImageId] = useState("");
   const [loading, setLoading] = useState(!isNew);
-  const [menuModeLoaded, setMenuModeLoaded] = useState(!isNew);
+  const [menuModeLoaded, setMenuModeLoaded] = useState(false);
   const [manualMenuAllowed, setManualMenuAllowed] = useState(false);
   const [menuModeError, setMenuModeError] = useState("");
   const [error, setError] = useState("");
@@ -95,19 +108,28 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   useEffect(() => {
     let cancelled = false;
     void cachedFetch("/api/vendor/menu").then(async (response) => {
-      const body = await response.json() as { menuCategories?: string[]; defaultPrepMinutes?: number; canManageManualMenu?: boolean; error?: string };
+      const body = await response.json() as {
+        menuCategories?: string[];
+        defaultPrepMinutes?: number;
+        canManageManualMenu?: boolean;
+        localMarketMode?: boolean;
+        localMarketCategories?: LocalMarketCategory[];
+        error?: string;
+      };
       if (!response.ok) throw new Error(body.error ?? "Could not load menu categories.");
       if (typeof body.canManageManualMenu !== "boolean") throw new Error("Could not determine your menu options.");
       if (!cancelled) {
         setMenuCategories(body.menuCategories ?? []);
         setDefaultPrepMinutes(body.defaultPrepMinutes ?? 20);
         setManualMenuAllowed(body.canManageManualMenu);
+        setLocalMarketMode(body.localMarketMode === true);
+        setLocalMarketCategories(body.localMarketCategories ?? []);
       }
     }).catch((reason: unknown) => {
       if (!cancelled) {
         const message = reason instanceof Error ? reason.message : "Could not load menu categories.";
         setError(message);
-        if (isNew) setMenuModeError(message);
+        setMenuModeError(message);
       }
     }).finally(() => {
       if (!cancelled) setMenuModeLoaded(true);
@@ -124,6 +146,10 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       setProduct(row);
       setName(row.name);
       setDescription(row.description ?? "");
+      setLocalMarketCategoryId(row.local_market_category_id ?? "");
+      setBundleType(row.market_bundle_type ?? "single");
+      setBundleValue(row.market_bundle_value === null ? "" : String(row.market_bundle_value));
+      setBundleUnit(row.market_bundle_unit ?? (row.market_bundle_type === "count" ? "pieces" : "kg"));
       if (MENU_CATEGORY_OPTIONS.includes(row.menu_category as typeof MENU_CATEGORY_OPTIONS[number])) {
         setCategoryChoice(row.menu_category);
         setCustomCategory("");
@@ -177,52 +203,88 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
     try {
       const priceCents = Math.round(Number(price.replace(",", ".")) * 100);
       if (!Number.isSafeInteger(priceCents) || priceCents < 1) throw new Error("Enter a valid price greater than zero.");
-      const payload = {
-        name, description, menuCategory: categoryChoice === CUSTOM_MENU_CATEGORY ? customCategory.trim() : categoryChoice,
-        priceCents, isAvailable: available, readyNow, prepMinutes,
-        availableForDelivery, availableForCollection,
-        trackStock, stockCount: trackStock ? stockCount : null,
-        lowStockThreshold: trackStock ? lowStock : null,
-        optionGroups: optionGroups.map((group) => ({
-          name: group.name,
-          selectionType: group.selectionType,
-          required: group.required,
-          maxSelections: group.maxSelections,
-          options: group.options.map((option) => ({
-            name: option.name,
-            priceDeltaCents: option.priceDeltaCents,
-          })),
-        })),
-      };
       let productId = itemId;
-      if (isNew) {
-        const response = await fetch("/api/vendor/menu", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name, description, menuCategory: payload.menuCategory, priceCents, readyNow, prepMinutes,
-            availableForDelivery, availableForCollection, trackStock,
-            stockCount: trackStock ? stockCount : null,
-            lowStockThreshold: trackStock ? lowStock : null,
-            isAvailable: available,
-            optionGroups: payload.optionGroups,
-          }),
-        });
-        const result = await response.json() as { productId?: string; error?: string };
-        if (!response.ok || !result.productId) throw new Error(result.error ?? "Could not create this item.");
-        productId = result.productId;
-      } else {
-        const response = await fetch(`/api/vendor/menu/${itemId}`, {
-          method: "PATCH",
+      if (localMarketMode) {
+        if (!localMarketCategoryId) throw new Error("Choose a produce category.");
+        const numericBundleValue = bundleType === "single" ? null : Number(bundleValue);
+        if (bundleType !== "single" && (!Number.isFinite(numericBundleValue) || numericBundleValue === null || numericBundleValue <= 0)) {
+          throw new Error("Enter a valid bundle quantity.");
+        }
+        if (bundleType === "count" && numericBundleValue !== null && !Number.isInteger(numericBundleValue)) {
+          throw new Error("Enter a whole number for a counted bundle.");
+        }
+        const payload = {
+          localMarketCategoryId,
+          bundleType,
+          bundleValue: numericBundleValue,
+          bundleUnit: bundleType === "single" ? null : bundleUnit,
+          priceCents,
+          isAvailable: available,
+          availableForDelivery,
+          availableForCollection,
+        };
+        const response = await fetch(isNew ? "/api/vendor/menu" : `/api/vendor/menu/${itemId}`, {
+          method: isNew ? "POST" : "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        const result = await response.json() as { error?: string };
-        if (!response.ok) throw new Error(result.error ?? "Could not save this item.");
+        const result = await response.json() as { productId?: string; error?: string };
+        if (!response.ok || (isNew && !result.productId)) throw new Error(result.error ?? "Could not save this Local Markets listing.");
+        if (isNew) productId = result.productId as string;
+      } else {
+        const payload = {
+          name,
+          description,
+          menuCategory: categoryChoice === CUSTOM_MENU_CATEGORY ? customCategory.trim() : categoryChoice,
+          priceCents,
+          isAvailable: available,
+          readyNow,
+          prepMinutes,
+          availableForDelivery,
+          availableForCollection,
+          trackStock,
+          stockCount: trackStock ? stockCount : null,
+          lowStockThreshold: trackStock ? lowStock : null,
+          optionGroups: optionGroups.map((group) => ({
+            name: group.name,
+            selectionType: group.selectionType,
+            required: group.required,
+            maxSelections: group.maxSelections,
+            options: group.options.map((option) => ({
+              name: option.name,
+              priceDeltaCents: option.priceDeltaCents,
+            })),
+          })),
+        };
+        if (isNew) {
+          const response = await fetch("/api/vendor/menu", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name, description, menuCategory: payload.menuCategory, priceCents, readyNow, prepMinutes,
+              availableForDelivery, availableForCollection, trackStock,
+              stockCount: trackStock ? stockCount : null,
+              lowStockThreshold: trackStock ? lowStock : null,
+              isAvailable: available,
+              optionGroups: payload.optionGroups,
+            }),
+          });
+          const result = await response.json() as { productId?: string; error?: string };
+          if (!response.ok || !result.productId) throw new Error(result.error ?? "Could not create this item.");
+          productId = result.productId;
+        } else {
+          const response = await fetch(`/api/vendor/menu/${itemId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const result = await response.json() as { error?: string };
+          if (!response.ok) throw new Error(result.error ?? "Could not save this item.");
+        }
       }
       if (files.length) await uploadImages(productId);
       clearClientReadCache();
-      setMessage("Menu item saved.");
+      setMessage(localMarketMode ? "Produce listing saved." : "Menu item saved.");
       if (isNew) router.replace(`/vendor/menu/${productId}`);
       else {
         setFiles([]);
@@ -264,8 +326,8 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
     }
   }
 
-  if (isNew && !menuModeLoaded) return <div className="card p-5"><Loader size={48} label="Loading menu options…" className="fm-loader--block" /></div>;
-  if (isNew && menuModeError) return <main className="vendor-page mx-auto max-w-xl px-4 py-6">
+  if (!menuModeLoaded) return <div className="card p-5"><Loader size={48} label="Loading menu options…" className="fm-loader--block" /></div>;
+  if (menuModeError) return <main className="vendor-page mx-auto max-w-xl px-4 py-6">
     <Link href="/vendor/menu" className="font-bold text-[var(--primary-700)]">{"<"} Menu</Link>
     <p className="mt-5 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{menuModeError}</p>
   </main>;
@@ -278,7 +340,9 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   return <main className="vendor-page mx-auto min-h-screen max-w-xl px-4 py-6 pb-32">
     <Link href="/vendor/menu" className="font-bold text-[var(--primary-700)]">{"<"} Menu</Link>
     <p className="vendor-page-kicker">Your storefront</p>
-    <h1 className="my-5 text-3xl font-black">{isNew ? "Add menu item" : "Edit menu item"}</h1>
+    <h1 className="my-5 text-3xl font-black">{localMarketMode
+      ? isNew ? "Add produce listing" : "Edit produce listing"
+      : isNew ? "Add menu item" : "Edit menu item"}</h1>
     {error && <p className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}
     {message && <p className="mb-4 rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]" role="status">{message}</p>}
     <form className="space-y-4" onSubmit={(event) => void save(event)}>
@@ -299,7 +363,51 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         <p className="mt-2 text-xs text-[var(--muted)]">Images are compressed to WebP and 1200 px before upload. Up to eight photos.</p>
         {files.length > 0 && <p className="mt-2 text-sm">{files.length} photo(s) selected</p>}
       </section>}
-      <section className="card space-y-4 p-4">
+      {localMarketMode ? <section className="card space-y-4 p-4">
+        <p className="text-sm text-[var(--text-2)]">Choose the produce type, set how much is in each item or bundle, and enter its price. The produce category becomes the listing name.</p>
+        <label className="block text-sm font-semibold">Produce category
+          <select className="field mt-1" required value={localMarketCategoryId} onChange={(event) => setLocalMarketCategoryId(event.target.value)}>
+            <option value="" disabled>Choose produce</option>
+            {localMarketCategories.map((category) => <option key={category.id} value={category.id}>{category.name} · {category.parentCategoryName}</option>)}
+          </select>
+        </label>
+        {localMarketCategories.length === 0 && <p className="text-sm text-[var(--danger)]" role="alert">No Local Markets produce categories are available.</p>}
+        <label className="block text-sm font-semibold">Selling unit
+          <select className="field mt-1" value={bundleType} onChange={(event) => {
+            const nextType = event.target.value as LocalMarketBundleType;
+            setBundleType(nextType);
+            setBundleValue("");
+            setBundleUnit(nextType === "weight" ? "kg" : "pieces");
+          }}>
+            <option value="single">Single item</option>
+            <option value="weight">By weight</option>
+            <option value="count">Set / bundle</option>
+          </select>
+        </label>
+        {bundleType !== "single" && <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
+          <label className="block text-sm font-semibold">{bundleType === "weight" ? "Weight" : "Quantity"}
+            <input
+              className="field mt-1"
+              type="number"
+              min="0.001"
+              max="9999"
+              step={bundleType === "weight" ? "0.001" : "1"}
+              required
+              value={bundleValue}
+              onChange={(event) => setBundleValue(event.target.value)}
+            />
+          </label>
+          <label className="block text-sm font-semibold">Unit
+            <select className="field mt-1" value={bundleUnit} onChange={(event) => setBundleUnit(event.target.value)}>
+              {bundleType === "weight"
+                ? <><option value="kg">Kilograms</option><option value="g">Grams</option></>
+                : <><option value="pieces">Pieces</option><option value="bunches">Bunches</option><option value="bags">Bags</option><option value="bundles">Bundles</option></>}
+            </select>
+          </label>
+        </div>}
+        <label className="block text-sm font-semibold">Price in Rand<div className="relative mt-1"><span className="absolute left-3 top-3 text-[var(--muted)]">R</span><input className="field pl-8" required inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} /></div></label>
+        {price && Number(price.replace(",", ".")) > 0 && <p className="text-sm text-[var(--muted)]">Customer price: {zar(Math.round(Number(price.replace(",", ".")) * 100))}</p>}
+      </section> : <section className="card space-y-4 p-4">
         <label className="block text-sm font-semibold">Item name<input className="field mt-1" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
         <label className="block text-sm font-semibold">Description<textarea className="field mt-1" rows={3} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
         <label className="block text-sm font-semibold">Menu category
@@ -313,8 +421,8 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         </label>}
         <label className="block text-sm font-semibold">Price in Rand<div className="relative mt-1"><span className="absolute left-3 top-3 text-[var(--muted)]">R</span><input className="field pl-8" required inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} /></div></label>
         {price && Number(price.replace(",", ".")) > 0 && <p className="text-sm text-[var(--muted)]">Customer price: {zar(Math.round(Number(price.replace(",", ".")) * 100))}</p>}
-      </section>
-      <section className="card space-y-4 p-4">
+      </section>}
+      {!localMarketMode && <section className="card space-y-4 p-4">
         <div>
           <h2 className="font-bold">Required choices and extras</h2>
           <p className="mt-1 text-sm text-[var(--muted)]">Customers choose required options before adding this item. Optional extras are multi-select.</p>
@@ -368,32 +476,34 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
           maxSelections: null,
           options: [{ key: editorKey(), name: "", priceDeltaCents: 0 }],
         }])}>+ Add choices or extras group</button>
-      </section>
+      </section>}
       <section className="vendor-item-settings card">
         <div className="vendor-item-settings-heading">
-          <h2>Ordering &amp; preparation</h2>
-          <p>{cataloguePreparationFixed ? "Catalogue products are ready to dispatch and do not require preparation." : "Control whether customers can order this item and how quickly it is prepared."}</p>
+          <h2>{localMarketMode ? "Listing availability" : "Ordering &amp; preparation"}</h2>
+          <p>{localMarketMode
+            ? "Choose whether this produce listing is visible and which order methods you accept."
+            : cataloguePreparationFixed ? "Catalogue products are ready to dispatch and do not require preparation." : "Control whether customers can order this item and how quickly it is prepared."}</p>
         </div>
         <div className="vendor-item-setting-list">
           <label className="vendor-item-setting">
             <span className="vendor-item-setting-copy"><strong>Available to order</strong><small>{available ? "Visible on your customer menu and open for orders." : "Hidden from the customer menu."}</small></span>
             <span className="vendor-item-setting-control"><span className={`vendor-item-setting-status ${available ? "is-on" : ""}`}>{available ? "On menu" : "Hidden"}</span><input type="checkbox" aria-label="Available to order" checked={available} onChange={(event) => setAvailable(event.target.checked)} /></span>
           </label>
-          {cataloguePreparationFixed
+          {!localMarketMode && (cataloguePreparationFixed
             ? <div className="vendor-item-setting"><span className="vendor-item-setting-copy"><strong>Ready now</strong><small>Catalogue products are available immediately.</small></span><span className="vendor-item-setting-control"><span className="vendor-item-setting-status is-on">Ready now</span></span></div>
             : <label className="vendor-item-setting">
               <span className="vendor-item-setting-copy"><strong>Ready now</strong><small>{readyNow ? "Skip the usual preparation wait for this item." : "Use the shop's normal preparation time."}</small></span>
               <span className="vendor-item-setting-control"><span className={`vendor-item-setting-status ${readyNow ? "is-on" : ""}`}>{readyNow ? "Ready now" : "Prep time"}</span><input type="checkbox" aria-label="Ready now" checked={readyNow} onChange={(event) => setReadyNow(event.target.checked)} /></span>
-            </label>}
+            </label>)}
         </div>
-        {cataloguePreparationFixed
+        {!localMarketMode && (cataloguePreparationFixed
           ? <p className="text-sm text-[var(--text-2)]">No preparation time applies to catalogue items.</p>
           : <label className="block text-sm font-semibold">Item preparation time
             <select className="field mt-1" value={prepMinutes ?? ""} onChange={(event) => setPrepMinutes(event.target.value ? Number(event.target.value) : null)}>
               <option value="">Use shop default ({defaultPrepMinutes === 0 ? "Ready now" : `${defaultPrepMinutes} min`})</option>
               {[5, 10, 15, 20, 25, 30, 45, 60, 90, 120, 180, 240].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
             </select>
-          </label>}
+          </label>)}
         <fieldset className="vendor-fulfilment-control">
           <legend>Available order methods</legend>
           <p>These item settings are limited by the delivery and collection options enabled for your shop.</p>
@@ -419,7 +529,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
           </div>
         </fieldset>
       </section>
-      {manualMenuAllowed && !product?.catalogue_product_id ? <section className="vendor-item-settings card">
+      {!localMarketMode && (manualMenuAllowed && !product?.catalogue_product_id ? <section className="vendor-item-settings card">
         <div className="vendor-item-settings-heading">
           <h2>Stock management</h2>
           <p>Keep item availability in sync with what you have on hand.</p>
@@ -437,8 +547,8 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         <h2>Stock management</h2>
         <p>Update this item’s stock from the daily stock tracker on your vendor dashboard. Orders automatically reduce its available count.</p>
         </div>
-      </section>}
-      <button className="btn btn-primary w-full" aria-busy={busy} disabled={busy || Boolean(deletingImageId)}>{busy ? "Saving..." : "Save item"}</button>
+      </section>)}
+      <button className="btn btn-primary w-full" aria-busy={busy} disabled={busy || Boolean(deletingImageId)}>{busy ? "Saving..." : localMarketMode ? "Save listing" : "Save item"}</button>
       {!isNew && <button className="vendor-danger-action w-full" type="button" aria-busy={busy} disabled={busy || Boolean(deletingImageId)} onClick={() => void deleteItem()}>Delete item</button>}
     </form>
   </main>;

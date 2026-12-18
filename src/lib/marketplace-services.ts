@@ -9,6 +9,15 @@ export const MARKETPLACE_SERVICES = [
     categorySlugs: ["kotas", "wings", "shisanyama", "plates", "burgers", "baked", "desserts", "drinks", "chips", "frozen-treats"],
   },
   {
+    id: "local-markets",
+    label: "Local Markets",
+    title: "Local Markets",
+    detail: "Fresh fruit and vegetable bundles from street vendors",
+    categorySlug: "local-markets",
+    image: "Garden",
+    categorySlugs: ["local-markets"],
+  },
+  {
     id: "liquor",
     label: "Liquor",
     title: "Liquor",

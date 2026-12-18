@@ -6,6 +6,9 @@ import { optionGroupsForRpc, VendorOptionGroupsSchema } from "@/lib/vendor-menu-
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { canManageManualMenu } from "@/lib/vendor-menu-policy";
 import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
+import { localMarketOrderName } from "@/lib/local-markets";
+import { localMarketProductCategories } from "@/lib/local-markets-server";
+import { LocalMarketMenuSchema } from "@/lib/vendor-menu-schema";
 
 const Id = z.string().uuid();
 const Update = z.object({
@@ -31,9 +34,13 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const { vendor } = await requireVendor();
     const id = Id.parse((await context.params).id);
     const { data, error } = await supabaseAdmin().from("products")
-      .select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,available_for_delivery,available_for_collection,catalogue_product_id,product_images(id,path,sort_order),product_option_groups(id,name,selection_type,is_required,max_selections,sort_order,product_options(id,name,price_delta_cents,sort_order))")
+      .select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,available_for_delivery,available_for_collection,catalogue_product_id,local_market_category_id,market_bundle_type,market_bundle_value,market_bundle_unit,product_images(id,path,sort_order),product_option_groups(id,name,selection_type,is_required,max_selections,sort_order,product_options(id,name,price_delta_cents,sort_order))")
       .eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).single();
     if (error || !data) throw new HttpError(404, "Menu item not found.");
+    const localMarketCategory = data.local_market_category_id
+      ? (await localMarketProductCategories(supabaseAdmin()))
+        .find((category) => category.id === data.local_market_category_id) ?? null
+      : null;
     const images = (data.product_images ?? []).map((image) => ({
       ...image,
       url: catalogImageUrl(image.path, (path) => supabaseAdmin().storage.from("product-images").getPublicUrl(path).data.publicUrl),
@@ -48,7 +55,15 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         priceDeltaCents: option.price_delta_cents,
       })),
     }));
-    return Response.json({ product: { ...data, product_images: images, optionGroups } });
+    return Response.json({
+      product: {
+        ...data,
+        local_market_category_name: localMarketCategory?.name ?? null,
+        local_market_parent_category_name: localMarketCategory?.parentCategoryName ?? null,
+        product_images: images,
+        optionGroups,
+      },
+    });
   } catch (error) { return toResponse(error); }
 }
 
@@ -56,12 +71,54 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   try {
     const { vendor } = await requireVendor();
     const id = Id.parse((await context.params).id);
-    const input = Update.parse(await request.json());
     const admin = supabaseAdmin();
-    const [{ data: existingProduct, error: productError }, categorySlugs] = await Promise.all([
-      admin.from("products").select("track_stock,stock_count").eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).maybeSingle(),
-      vendorCategorySlugs(admin, vendor.id, vendor.category_id),
-    ]);
+    const body = await request.json();
+    const categorySlugs = await vendorCategorySlugs(admin, vendor.id, vendor.category_id);
+    if (categorySlugs.includes("local-markets")) {
+      const input = LocalMarketMenuSchema.parse(body);
+      const category = (await localMarketProductCategories(admin))
+        .find((item) => item.id === input.localMarketCategoryId);
+      if (!category) throw new HttpError(400, "Choose an active Local Markets product category.");
+      const productName = localMarketOrderName(category.name, {
+        market_bundle_type: input.bundleType,
+        market_bundle_value: input.bundleValue,
+        market_bundle_unit: input.bundleUnit,
+      });
+      const { data: existingProduct, error: productError } = await admin.from("products")
+        .select("id").eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).maybeSingle();
+      if (productError) throw productError;
+      if (!existingProduct) throw new HttpError(404, "Menu item not found.");
+      const { error } = await admin.rpc("save_vendor_menu_item", {
+        p_product_id: id,
+        p_vendor_id: vendor.id,
+        p_product: {
+          name: productName,
+          description: "",
+          menu_category: "Local Markets",
+          price_cents: input.priceCents,
+          is_available: input.isAvailable,
+          ready_now: true,
+          prep_minutes: null,
+          available_for_delivery: input.availableForDelivery,
+          available_for_collection: input.availableForCollection,
+          track_stock: false,
+          stock_count: null,
+          low_stock_threshold: null,
+          local_market_category_id: input.localMarketCategoryId,
+          market_bundle_type: input.bundleType,
+          market_bundle_value: input.bundleValue,
+          market_bundle_unit: input.bundleUnit,
+        },
+        p_groups: optionGroupsForRpc([]),
+      });
+      if (error?.message.includes("product_not_found")) throw new HttpError(404, "Menu item not found.");
+      if (error) throw error;
+      return Response.json({ saved: true });
+    }
+
+    const input = Update.parse(body);
+    const { data: existingProduct, error: productError } = await admin.from("products")
+      .select("track_stock,stock_count").eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).maybeSingle();
     if (productError) throw productError;
     if (!existingProduct) throw new HttpError(404, "Menu item not found.");
     const catalogueVendor = !canManageManualMenu(categorySlugs);

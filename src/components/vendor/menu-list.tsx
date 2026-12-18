@@ -11,9 +11,10 @@ import { cachedFetch, clearClientReadCache, peekCachedJson } from "@/lib/client-
 
 type Product = { id: string; name: string; description: string | null; menu_category: string; price_cents: number; is_available: boolean; track_stock: boolean; stock_count: number | null; ready_now: boolean; prep_minutes: number | null; catalogue_product_id: string | null; available_for_delivery: boolean; available_for_collection: boolean; product_images: { url: string }[] };
 export function MenuList() {
-  const cachedMenu = peekCachedJson<{ products?: Product[]; canManageManualMenu?: boolean }>("/api/vendor/menu");
+  const cachedMenu = peekCachedJson<{ products?: Product[]; canManageManualMenu?: boolean; localMarketMode?: boolean }>("/api/vendor/menu");
   const [products, setProducts] = useState<Product[]>(cachedMenu?.products ?? []);
   const [canManageManualMenu, setCanManageManualMenu] = useState(cachedMenu?.canManageManualMenu);
+  const [localMarketMode, setLocalMarketMode] = useState(cachedMenu?.localMarketMode ?? false);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [updatingAll, setUpdatingAll] = useState(false);
@@ -24,10 +25,11 @@ export function MenuList() {
   const [importError, setImportError] = useState("");
   const [loading, setLoading] = useState(!cachedMenu);
   const reload = () => cachedFetch("/api/vendor/menu").then(async (response) => {
-    const body = await response.json() as { products?: Product[]; canManageManualMenu?: boolean; error?: string };
+    const body = await response.json() as { products?: Product[]; canManageManualMenu?: boolean; localMarketMode?: boolean; error?: string };
     if (!response.ok) throw new Error(body.error ?? "Could not load menu.");
     setProducts(body.products ?? []);
     setCanManageManualMenu(body.canManageManualMenu);
+    setLocalMarketMode(body.localMarketMode === true);
   }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load menu.")).finally(() => setLoading(false));
   useEffect(() => { void reload(); }, []);
   async function importMenuJson(file?: File) {
@@ -126,8 +128,10 @@ export function MenuList() {
   return <section className="vendor-menu-list">
     <div className="vendor-menu-toolbar mb-4 flex flex-wrap items-center justify-between gap-3">
       <input className="field min-w-48 flex-1" aria-label="Search menu" placeholder="Search menu" value={query} onChange={(event) => setQuery(event.target.value)} />
-      <Link className="btn btn-primary" href="/vendor/menu/new">{canManageManualMenu === false ? "Add from catalogue" : "+ Add item"}</Link>
-      {canManageManualMenu === true && <label className="btn btn-primary cursor-pointer">
+      <Link className="btn btn-primary" href="/vendor/menu/new">{canManageManualMenu === false
+        ? "Add from catalogue"
+        : localMarketMode ? "Add produce listing" : "+ Add item"}</Link>
+      {canManageManualMenu === true && !localMarketMode && <label className="btn btn-primary cursor-pointer">
         {importing ? "Importing…" : "Upload JSON"}
         <input
           className="sr-only"
@@ -143,7 +147,7 @@ export function MenuList() {
       </label>}
     </div>
     {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
-    {canManageManualMenu === true && <details className="mb-4 rounded-xl border border-[var(--line)] p-3 text-sm">
+    {canManageManualMenu === true && !localMarketMode && <details className="mb-4 rounded-xl border border-[var(--line)] p-3 text-sm">
       <summary className="cursor-pointer font-bold">JSON format and import behavior</summary>
       <p className="mt-2 text-[var(--text-2)]">Upload a JSON array or an object with an <code>items</code> array. Price is in Rand. This adds items without replacing your existing menu. Add photos after import.</p>
       <pre className="mt-2 overflow-auto rounded-lg bg-[var(--surface-2)] p-3 text-xs">{`{
@@ -180,7 +184,9 @@ export function MenuList() {
               <span className="vendor-menu-control-copy"><strong>Ordering</strong><small>{updatingProducts.has(product.id) ? "Updating…" : product.is_available ? "Customers can order this item" : "Hidden from the menu"}</small></span>
               <input type="checkbox" aria-busy={updatingProducts.has(product.id)} aria-label={`Allow customers to order ${product.name}`} disabled={updatingAll || updatingProducts.has(product.id)} checked={product.is_available} onChange={(event) => void toggle(product, { is_available: event.target.checked })} />
             </label>
-            {canManageManualMenu === false || product.catalogue_product_id
+            {localMarketMode
+              ? <div className="vendor-menu-control"><span className="vendor-menu-control-copy"><strong>Produce listing</strong><small>Category and bundle are shown to customers</small></span></div>
+              : canManageManualMenu === false || product.catalogue_product_id
               ? <div className="vendor-menu-control"><span className="vendor-menu-control-copy"><strong>Ready now</strong><small>Catalogue items are ready immediately</small></span></div>
               : <label className="vendor-menu-control">
                 <span className="vendor-menu-control-copy"><strong>Ready now</strong><small>{updatingProducts.has(product.id) ? "Updating…" : product.ready_now ? "Available immediately" : "Preparation time applies"}</small></span>
@@ -199,6 +205,7 @@ export function MenuList() {
       </div>
     </> : <p className="card p-5 text-[var(--text-2)]">{canManageManualMenu === false
       ? "Your menu is empty. Add products from the catalogue using the button above; catalogue products include their details and photos."
-      : "No menu items yet. Add your first item and its photo."}</p>}
+      : localMarketMode ? "No produce listings yet. Add your first category, bundle size, price and photo."
+        : "No menu items yet. Add your first item and its photo."}</p>}
   </section>;
 }

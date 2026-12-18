@@ -58,13 +58,20 @@ export async function GET(request: Request) {
     categoryError = legacyCategories.error;
   }
   if (categoryError) return Response.json({ error: "Could not load food categories." }, { status: 500 });
+  const categoriesById = new Map((categories ?? []).map((category) => [category.id, category]));
+  const localMarketRoot = (categories ?? []).find((category) => category.slug === "local-markets");
+  const isLocalMarketVendor = (vendor: { category_id: string | null }) => {
+    if (!localMarketRoot || !vendor.category_id) return false;
+    const category = categoriesById.get(vendor.category_id);
+    return category?.id === localMarketRoot.id || category?.parent_id === localMarketRoot.id;
+  };
   const [{ data: catalogueDepartments }, { data: catalogueCategories }, catalogueProducts] = await Promise.all([
     admin.from("shop_catalogue_departments").select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
     admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
     fetchAllCatalogueProducts(admin),
   ]);
   let query = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,is_checked_in,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,zone_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,catalogue_product_id,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
+    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,is_checked_in,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,zone_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,catalogue_product_id,local_market_category_id,market_bundle_type,market_bundle_value,market_bundle_unit,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
     .in("status", ["active", "proxy_approved"])
     .eq("is_store_active", true)
     .is("products.deleted_at", null)
@@ -108,7 +115,10 @@ export async function GET(request: Request) {
   if (snapshotError) return Response.json({ error: "Could not load the last open shop snapshot." }, { status: 500 });
   const snapshotVendorIds = new Set((lastOpenSnapshots ?? []).flatMap((snapshot) => snapshot.card_ids.map(String)));
   const isOpenByVendor = new Map(visibleRows.map((vendor, index) => [vendor.id, statuses[index].data === true]));
-  visibleRows = visibleRows.filter((vendor) => isOpenByVendor.get(vendor.id) || !vendor.zone_id || snapshotVendorIds.has(vendor.id));
+  visibleRows = visibleRows.filter((vendor) => isOpenByVendor.get(vendor.id)
+    || !vendor.zone_id
+    || snapshotVendorIds.has(vendor.id)
+    || isLocalMarketVendor(vendor));
   const nextOpenResults = await Promise.all(visibleRows.map((vendor) => {
     return isOpenByVendor.get(vendor.id)
     ? Promise.resolve({ data: null, error: null })
@@ -228,28 +238,61 @@ export async function GET(request: Request) {
       promotionLabel: discountByVendor.get(vendor.id) ?? promotion?.name ?? null,
       high_volume: orderLoadByVendor.get(vendor.id)?.highVolume ?? false,
       capacity_reached: orderLoadByVendor.get(vendor.id)?.capacityReached ?? false,
-      products: ((vendor.products as { id: string; name: string; description: string | null; menu_category: string | null; price_cents: number; is_available: boolean; track_stock: boolean; stock_count: number | null; catalogue_product_id: string | null; ready_now: boolean; prep_minutes: number | null; deleted_at: string | null; product_images?: { path: string; sort_order: number }[] }[] | null) ?? []).filter((product) => !product.deleted_at).map((product) => ({
-        id: product.id,
-        name: product.name,
-        description: product.description,
-        menu_category: product.menu_category ?? "Other",
-        catalogue_department_id: product.catalogue_product_id ? catalogueClassificationById.get(product.catalogue_product_id)?.departmentId ?? null : null,
-        catalogue_department_name: product.catalogue_product_id ? catalogueClassificationById.get(product.catalogue_product_id)?.departmentName ?? null : null,
-        catalogue_category_id: product.catalogue_product_id ? catalogueClassificationById.get(product.catalogue_product_id)?.categoryId ?? null : null,
-        catalogue_category_name: product.catalogue_product_id ? catalogueClassificationById.get(product.catalogue_product_id)?.categoryName ?? null : null,
-        price_cents: product.price_cents,
-        track_stock: product.track_stock,
-        stock_count: product.track_stock ? product.stock_count : null,
-        nearby_stock_count: hasLocation && product.catalogue_product_id
-          ? nearbyStockByCatalogue.get(product.catalogue_product_id) ?? 0
-          : null,
-        prep_minutes: product.prep_minutes ?? vendor.default_prep_minutes,
-        ready_now: product.ready_now,
-        is_available: product.is_available,
-        order_count: popularity.get(product.id) ?? 0,
-        image: catalogImageUrl(product.product_images?.sort((a, b) => a.sort_order - b.sort_order)[0]?.path ?? null, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl),
-        promotionLabel: discountByProduct.get(product.id) ?? promotionByProduct.get(product.id) ?? null,
-      })),
+      products: ((vendor.products as {
+        id: string;
+        name: string;
+        description: string | null;
+        menu_category: string | null;
+        price_cents: number;
+        is_available: boolean;
+        track_stock: boolean;
+        stock_count: number | null;
+        catalogue_product_id: string | null;
+        local_market_category_id: string | null;
+        market_bundle_type: string | null;
+        market_bundle_value: number | string | null;
+        market_bundle_unit: string | null;
+        ready_now: boolean;
+        prep_minutes: number | null;
+        deleted_at: string | null;
+        product_images?: { path: string; sort_order: number }[];
+      }[] | null) ?? []).filter((product) => !product.deleted_at).map((product) => {
+        const localMarketCategory = product.local_market_category_id
+          ? categoriesById.get(product.local_market_category_id)
+          : null;
+        const localMarketParentCategory = localMarketCategory?.parent_id
+          ? categoriesById.get(localMarketCategory.parent_id)
+          : null;
+        return {
+          id: product.id,
+          name: product.name,
+          description: product.description,
+          menu_category: product.menu_category ?? "Other",
+          catalogue_department_id: product.catalogue_product_id ? catalogueClassificationById.get(product.catalogue_product_id)?.departmentId ?? null : null,
+          catalogue_department_name: product.catalogue_product_id ? catalogueClassificationById.get(product.catalogue_product_id)?.departmentName ?? null : null,
+          catalogue_category_id: product.catalogue_product_id ? catalogueClassificationById.get(product.catalogue_product_id)?.categoryId ?? null : null,
+          catalogue_category_name: product.catalogue_product_id ? catalogueClassificationById.get(product.catalogue_product_id)?.categoryName ?? null : null,
+          local_market_category_id: product.local_market_category_id,
+          local_market_category_name: localMarketCategory?.name ?? null,
+          local_market_parent_category_id: localMarketParentCategory?.id ?? null,
+          local_market_parent_category_name: localMarketParentCategory?.name ?? null,
+          market_bundle_type: product.market_bundle_type,
+          market_bundle_value: product.market_bundle_value,
+          market_bundle_unit: product.market_bundle_unit,
+          price_cents: product.price_cents,
+          track_stock: product.track_stock,
+          stock_count: product.track_stock ? product.stock_count : null,
+          nearby_stock_count: hasLocation && product.catalogue_product_id
+            ? nearbyStockByCatalogue.get(product.catalogue_product_id) ?? 0
+            : null,
+          prep_minutes: product.prep_minutes ?? vendor.default_prep_minutes,
+          ready_now: product.ready_now,
+          is_available: product.is_available,
+          order_count: popularity.get(product.id) ?? 0,
+          image: catalogImageUrl(product.product_images?.sort((a, b) => a.sort_order - b.sort_order)[0]?.path ?? null, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl),
+          promotionLabel: discountByProduct.get(product.id) ?? promotionByProduct.get(product.id) ?? null,
+        };
+      }),
     };
   });
   const vendorById = new Map(vendors.map((vendor) => [vendor.id, vendor]));

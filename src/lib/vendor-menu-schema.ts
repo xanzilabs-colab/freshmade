@@ -18,3 +18,51 @@ export const VendorMenuCreateSchema = z.object({
 }).refine((value) => value.availableForDelivery || value.availableForCollection, {
   message: "Choose delivery, collection, or both for this item.",
 });
+
+export const LocalMarketMenuSchema = z.object({
+  localMarketCategoryId: z.string().uuid(),
+  bundleType: z.enum(["single", "weight", "count"]),
+  bundleValue: z.number().positive().max(9999).nullable(),
+  bundleUnit: z.enum(["g", "kg", "pieces", "bunches", "bags", "bundles"]).nullable(),
+  priceCents: z.number().int().min(1).max(1_000_000),
+  isAvailable: z.boolean().default(true),
+  availableForDelivery: z.boolean().default(true),
+  availableForCollection: z.boolean().default(true),
+}).superRefine((value, context) => {
+  if (!value.availableForDelivery && !value.availableForCollection) {
+    context.addIssue({
+      code: "custom",
+      message: "Choose delivery, collection, or both for this item.",
+      path: ["availableForDelivery"],
+    });
+  }
+  if (value.bundleType === "single") {
+    if (value.bundleValue !== null || value.bundleUnit !== null) {
+      context.addIssue({
+        code: "custom",
+        message: "Single items do not need a quantity or unit.",
+        path: ["bundleValue"],
+      });
+    }
+    return;
+  }
+  if (value.bundleType === "weight") {
+    if (value.bundleValue === null || Math.round(value.bundleValue * 1000) !== value.bundleValue * 1000
+      || (value.bundleUnit !== "g" && value.bundleUnit !== "kg")) {
+      context.addIssue({
+        code: "custom",
+        message: "Enter a weight and choose grams or kilograms.",
+        path: ["bundleValue"],
+      });
+    }
+    return;
+  }
+  if (value.bundleValue === null || !Number.isInteger(value.bundleValue)
+    || !["pieces", "bunches", "bags", "bundles"].includes(value.bundleUnit ?? "")) {
+    context.addIssue({
+      code: "custom",
+      message: "Enter a whole quantity and choose a bundle unit.",
+      path: ["bundleValue"],
+    });
+  }
+});
