@@ -59,11 +59,15 @@ export function CustomerBottomNav() {
   const navRef = useRef<HTMLElement | null>(null);
   const itemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
-  const activeIndex = Math.max(0, items.findIndex((item) => item.href === "/order"
+  const activeIndex = items.findIndex((item) => item.href === "/order"
     ? path === "/order" || path.startsWith("/v/")
-    : path === item.href || path.startsWith(`${item.href}/`)));
+    : path === item.href || path.startsWith(`${item.href}/`));
 
   useLayoutEffect(() => {
+    if (activeIndex < 0) {
+      setIndicator(null);
+      return;
+    }
     let frame = 0;
     const updateIndicator = () => {
       window.cancelAnimationFrame(frame);

@@ -229,6 +229,7 @@ select.fm-field,.vendor-shell select.field,.driver-shell select.field{padding-ri
 .cm-tab{z-index:1}
 .cm-tab-icon{position:relative;display:grid;place-items:center;width:26px;height:26px;flex:none;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 .cm-tab-icon svg,.cm-tab-icon img{width:25px;height:25px;object-fit:contain}
+.cm-tab-icon img{opacity:1}
 .cm-tab.is-active .cm-tab-icon img{filter:brightness(0) invert(1)}
 .cm-tab.is-active .cm-tab-icon img.cm-runner-static-icon{filter:none}
 .cm-tab.is-active .cm-tab-icon{animation:cm-tab-bounce .5s cubic-bezier(.2,.8,.2,1)}
@@ -2526,6 +2527,8 @@ html,body{background:#fff}
 
 /* ===== Customer cart: very light grey cards, circle icons, promo redesign ===== */
 .cm-cart-page{--cm-card:#f3f3f2;--cm-card-hover:#ebebea}
+.cm-cart-page{animation:cm-cart-slide-in .38s cubic-bezier(.22,.78,.22,1) both}
+@keyframes cm-cart-slide-in{from{transform:translateX(100%)}to{transform:translateX(0)}}
 
 /* cards -> very light grey */
 .cm-cart-page .cm-cart-fulfilment,
