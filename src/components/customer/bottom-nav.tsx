@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -7,21 +8,26 @@ import { requireSavedCustomerSession } from "@/lib/customer-session";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 
 const items = [
-  { href: "/order", label: "Eats", icon: "home" },
-  { href: "/browse", label: "Shop", icon: "shop" },
+  { href: "/order", label: "Eats", icon: "eats" },
+  { href: "/browse", label: "Shop", icon: "shops" },
   { href: "/orders", label: "Orders", icon: "orders" },
-  { href: "/account", label: "Profile", icon: "account" },
+  { href: "/account", label: "Profile", icon: "profile" },
   { href: "/parcels", label: "Parcel", icon: "parcel" },
 ] as const;
 
 const LIVE_STATUSES = ["pending_payment", "scheduled", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
 
-function NavIcon({ name }: { name: (typeof items)[number]["icon"] }) {
-  if (name === "home") return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></svg>;
-  if (name === "shop") return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>;
+const navIconAssets = {
+  eats: ["/assets/icons-more/eats.svg", "/assets/icons-more/eats-selected.svg"],
+  shops: ["/assets/icons-more/shops.svg", "/assets/icons-more/shops-selected.svg"],
+  orders: ["/assets/icons-more/orders.svg", "/assets/icons-more/orders-selected.svg"],
+  profile: ["/assets/icons-more/profile.png", "/assets/icons-more/profile-selected.svg"],
+} as const;
+
+function NavIcon({ name, active }: { name: (typeof items)[number]["icon"]; active: boolean }) {
   if (name === "parcel") return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10M7.5 5l9 4" /></svg>;
-  if (name === "orders") return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6M9 16h4" /></svg>;
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></svg>;
+  const [unselected, selected] = navIconAssets[name];
+  return <Image src={active ? selected : unselected} alt="" width={24} height={24} />;
 }
 
 export function CustomerBottomNav() {
@@ -94,7 +100,7 @@ export function CustomerBottomNav() {
         ? path === "/order" || path.startsWith("/v/")
         : path === item.href || path.startsWith(`${item.href}/`);
       return <Link ref={(element) => { itemRefs.current[index] = element; }} key={item.href} href={item.href} prefetch={item.href === "/browse" || item.href === "/orders" ? true : undefined} aria-label={item.label} aria-current={active ? "page" : undefined} className={`cm-tab ${active ? "is-active" : ""}`}>
-<span className="cm-tab-icon"><NavIcon name={item.icon} />{item.href === "/orders" && hasLiveOrder && !active && <span className="cm-tab-live" aria-label="Order in progress" />}</span>
+<span className="cm-tab-icon"><NavIcon name={item.icon} active={active} />{item.href === "/orders" && hasLiveOrder && !active && <span className="cm-tab-live" aria-label="Order in progress" />}</span>
         <span className="cm-tab-label" aria-hidden="true">{item.label}</span>
       </Link>;
     })}

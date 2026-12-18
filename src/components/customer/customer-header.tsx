@@ -24,10 +24,6 @@ function isUnresolvedLocationLabel(label: string) {
   return /address not found|address unavailable|finding address|pin set on map|^-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?$/i.test(label.trim());
 }
 
-function CartIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.5 11h10L20 7H6" /><circle cx="9" cy="20" r="1.3" /><circle cx="17" cy="20" r="1.3" /></svg>;
-}
-
 function PinIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
 }
@@ -176,7 +172,7 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
       </button>
       <span className="cm-header-spacer" aria-hidden="true" />
       <Link className="cm-cart-open" href="/cart" aria-label={ready && cartCount > 0 ? `Cart, ${cartCount} items` : "Cart"}>
-        <CartIcon />
+        <Image src="/assets/icons-more/cart.svg" alt="" width={20} height={20} />
         {ready && cartCount > 0 && <span className="cm-cart-count" aria-hidden="true">{cartCount > 99 ? "99+" : cartCount}</span>}
       </Link>
       <nav className="cm-desktop-nav" aria-label="Customer navigation">
