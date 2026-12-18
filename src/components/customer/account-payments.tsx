@@ -88,7 +88,7 @@ export function AccountPayments() {
     <CustomerHeader />
     <main className="cm-page cm-settings-page cm-payment-methods-page">
       <CustomerPageBack href="/account" label="Account" />
-      <div className="cm-page-heading"><p className="cm-eyebrow">PAYMENTS</p><h1>Payment methods</h1><p>Choose how you pay at checkout.</p></div>
+      <div className="cm-page-heading"><h1>Payment methods</h1><p>Choose how you pay at checkout.</p></div>
       <h2 className="cm-account-section-title">Wallet</h2>
       <Link className="cm-payment-wallet-link" href="/account/wallet">
         <span className="cm-payment-wallet-icon"><PaymentWalletIcon /></span>

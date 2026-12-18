@@ -309,7 +309,6 @@ export function CustomerAddresses() {
     <main className="cm-page cm-addresses-page">
       <CustomerPageBack />
       <div className="cm-page-heading">
-        <p className="cm-eyebrow">DELIVERY DETAILS</p>
         <h1>Saved addresses</h1>
         <p>Choose where your orders go. Your default is used first at checkout.</p>
       </div>

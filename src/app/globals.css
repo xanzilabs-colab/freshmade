@@ -4175,6 +4175,42 @@ html body .cm-active-order{background:var(--fm-teal-dark)!important}
 .cm-account-support-page .support-section h2{font-size:16px}
 .cm-account-support-page .support-empty{border-radius:16px;background:#fff}
 .cm-account-support-page .support-faq details{border-radius:14px}
+
+/* Account redesign alignment */
+html body .cm-account-hub .cm-account-shortcuts>a small{color:#566462}
+html body .cm-account-hub .cm-account-shortcuts>a .cm-account-row-icon{color:#566462}
+html body .cm-favourites-heading{margin-top:8px}
+html body .cm-address-toolbar{display:flex;flex-direction:column-reverse;align-items:stretch;gap:10px}
+html body .cm-address-toolbar h2{margin:0;color:#8b9896;font-size:13px}
+html body .cm-address-add{width:100%;min-height:48px}
+html body .cm-address-card-heading .cm-address-row-icon{background:#f3f7f6;color:#566462}
+html body .cm-address-options{width:auto;height:40px;border:0;border-radius:0;background:transparent!important;color:#566462}
+html body .cm-address-options svg{width:22px;height:22px}
+html body .cm-address-modal-panel,
+html body .cm-address-options-sheet,
+html body .cm-wallet-sheet,
+html body .cm-account-confirm-sheet{border-radius:24px 24px 0 0}
+html body .cm-modal-grab,
+html body .cm-wallet-sheet-grab{background:#d2dcda}
+html body .cm-profile-detail>strong,
+html body .cm-profile-detail>span>strong,
+html body .cm-profile-fields .cm-form-field{color:#8b9896}
+html body .cm-profile-detail p,
+html body .cm-profile-detail>span>b{color:var(--fm-ink)}
+html body .cm-profile-detail .cm-profile-verified{color:#047a76}
+html body .cm-payment-methods-page .cm-account-section-title,
+html body .cm-account-profile-page .cm-account-section-title,
+html body .cm-account-notifications-page .cm-account-section-title,
+html body .cm-account-privacy-page .cm-account-section-title{color:#8b9896}
+html body .cm-account-support-page,
+html body .support-center.cm-account-support-page{background:#fff}
+html body .cm-account-support-page .support-choice-card,
+html body .cm-account-support-page .support-empty,
+html body .cm-account-support-page .support-faq details{border-color:#e4eae9;border-radius:16px;box-shadow:none}
+html body .cm-wallet-page .cm-wallet-balance{background:#112f2e;border-radius:20px}
+html body .cm-wallet-sheet-backdrop,
+html body .cm-address-modal,
+html body .cm-address-options-backdrop{background:rgba(0,20,19,.45)}
 .cm-account-support-page .support-compose{bottom:calc(72px + env(safe-area-inset-bottom))}
 @media(max-width:639px){
   .cm-account-page .cm-page-heading{margin-bottom:16px}

@@ -132,7 +132,6 @@ export function CustomerFavourites() {
     <main className="cm-page cm-favourites-page">
       <CustomerPageBack />
       <header className="cm-favourites-heading">
-        <p className="cm-eyebrow">YOUR SAVED SHOPS</p>
         <div><h1>Favourites</h1>{vendors && <span>{count}</span>}</div>
         <p>All the local places you love, together in one place.</p>
       </header>
