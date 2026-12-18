@@ -1,5 +1,4 @@
 "use client";
-import Image from "next/image";
 import { useEffect, useState } from "react";
 import { LandingDocument, landingDocumentTitle, resolveLandingRoute, type LandingRoute } from "@/components/landing-documents";
 import MobileLanding, { MobileLandingHeader } from "@/components/landing-mobile";
@@ -243,7 +242,7 @@ export default function Page() {
       {/* ===== DESKTOP ===== */}
       <header id="header">
         <div className="wrap nav">
-          <a className="brand" href="#/" aria-label="Fetcha home"><Image src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} /></a>
+          <a className="brand" href="#/" aria-label="Fetcha home"><span className="brand-mark" />Fetcha</a>
           <nav className="navlinks">
             <a href="#market">The neighbourhood</a>
             <a href="#how">How it works</a>
@@ -286,7 +285,6 @@ export default function Page() {
           <section className="hero">
             <div className="wrap hero-grid">
               <div className="hero-copy">
-                <Image className="hero-logo-runner" src="/fetcha-assets/logo-runner-teal.png" alt="Fetcha" width={2738} height={654} priority />
                 <span className="eyebrow reveal">A little closer to home</span>
                 <h1 className="reveal" data-delay="1">Good food<br />lives <em>closer.</em></h1>
                 <p className="hero-intro reveal" data-delay="2">The best thing on your plate might be coming from just around the corner. Meet the home cooks, independent bakers and local growers making your neighbourhood taste better.</p>
@@ -490,7 +488,7 @@ export default function Page() {
         <div className="wrap">
           <div className="footer-top">
             <div className="footer-brand">
-              <a className="brand" href="#/" aria-label="Fetcha"><Image src="/fetcha-assets/logo-white.png" alt="Fetcha" width={2314} height={584} /></a>
+              <a className="brand" href="#/" aria-label="Fetcha"><span className="brand-mark" />Fetcha</a>
               <p>Real food from real people, close to home.</p>
             </div>
             <div className="footer-links">
@@ -509,15 +507,13 @@ export default function Page() {
 
       {/* MOBILE FOOTER */}
       <footer className="mfoot">
-        <a className="brand" href="#/" aria-label="Fetcha"><Image src="/fetcha-assets/logo-white.png" alt="Fetcha" width={2314} height={584} /></a>
+        <a className="brand" href="#/" aria-label="Fetcha"><span className="brand-mark" />Fetcha</a>
         <p className="tag">Real food from real people, close to home.</p>
         <a className="m-btn" href="#m-download">Get the app</a>
-        <div className="mf-grid">
-          <div><h4>Get the app</h4><a href="/order">Customer app</a><a href="/vendor/login">Vendor app</a><a href="/driver/login">Driver app</a><a href="#m-download">iPhone · Soon</a></div>
-          <div><h4>Support</h4><a href="#/support/customers">Customers</a><a href="#/support/vendors">Vendors</a><a href="#/support/riders">Drivers</a></div>
-          <div><h4>Privacy</h4><a href="#/privacy/customers">Customers</a><a href="#/privacy/vendors">Vendors</a><a href="#/privacy/riders">Drivers</a><a href="#/data-rights">Your data rights</a></div>
-          <div><h4>Company</h4><a href="#/terms">Terms of service</a><a href="#/compliance">Trust &amp; compliance</a><a href="mailto:support@freshamade.app">Contact us</a></div>
-        </div>
+        <details><summary>Get the app</summary><a href="/order">Customer app</a><a href="/vendor/login">Vendor app</a><a href="/driver/login">Driver app</a><a href="#m-download">iPhone · Soon</a></details>
+        <details><summary>Support</summary><a href="#/support/customers">Customers</a><a href="#/support/vendors">Vendors</a><a href="#/support/riders">Drivers</a></details>
+        <details><summary>Privacy</summary><a href="#/privacy/customers">Customers</a><a href="#/privacy/vendors">Vendors</a><a href="#/privacy/riders">Drivers</a><a href="#/data-rights">Your data rights</a></details>
+        <details><summary>Company</summary><a href="#/terms">Terms of service</a><a href="#/compliance">Trust &amp; compliance</a><a href="mailto:support@freshamade.app">Contact us</a></details>
         <div className="mf-bot">
           <small>© 2026 Fetcha (Pty) Ltd. Made in South Africa.</small>
           <small>Registered in South Africa · Company no. [add registration number]</small>

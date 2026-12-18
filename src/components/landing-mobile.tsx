@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import type { CSSProperties } from "react";
 
 type Props = { img: Record<string, string> };
@@ -16,7 +15,7 @@ export function MobileLandingHeader() {
     <>
       <header className="mhead" id="mHead">
         <a className="brand" href="#/" aria-label="Fetcha home">
-          <Image src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} priority />
+          <span className="brand-mark" />Fetcha
         </a>
         <button className="burger" id="mBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mMenu">
           <i /><i /><i />
@@ -28,7 +27,7 @@ export function MobileLandingHeader() {
         <aside className="mpanel" role="dialog" aria-modal="true" aria-label="Mobile navigation">
           <div className="mmenu-top">
             <a className="brand" href="#/" aria-label="Fetcha home">
-              <Image src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} />
+              <span className="brand-mark" />Fetcha
             </a>
             <button className="mclose" id="mClose" type="button" aria-label="Close menu"><i /><i /></button>
           </div>
@@ -171,22 +170,13 @@ export default function MobileLanding({ img }: Props) {
 
       {/* DOWNLOAD */}
       <section className="m-dl" id="m-download">
-        <div className="m-dl-img">
-          <img
-            src={img.dl}
-            alt="A kota on paper at a spaza shop, with a menu board behind"
-            style={{ objectPosition: "50% 55%" }}
-            loading="lazy"
-          />
-          <div className="m-dl-tag">GOOD FOOD,<br />GOOD NEIGHBOURS</div>
-        </div>
         <div className="m-dl-body">
           <h2>Come hungry. Leave happy.</h2>
           <p>Find the good food being made around you. Fetcha is on Android now, with iPhone coming soon.</p>
           <div className="m-apps">
             <a href="/order">Customer app<span>Open</span></a>
             <a href="/vendor/login">Vendor app<span>Open</span></a>
-            <a href="/driver/login">Driver app<span>Open</span></a>
+            <a href="/driver/login">Rider app<span>Open</span></a>
             <a className="off" href="#m-download">iPhone<span>Coming soon</span></a>
           </div>
         </div>
