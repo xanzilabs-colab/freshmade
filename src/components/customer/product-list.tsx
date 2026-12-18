@@ -122,22 +122,22 @@ export function ProductList({ products, isOpen, highVolume, vendorSlug, category
           {departmentOptions.filter((department) => department.id !== expandedDepartment).map((department) => <button
             type="button"
             key={department.id}
-            className="cm-menu-department cm-menu-department--leaving"
+            className="cm-menu-department cm-home-category-pill cm-menu-department--leaving"
             onClick={() => { setExpandedDepartment(department.id); setSelectedSubcategory(null); }}
             tabIndex={-1}
           >
-            <MarketCategoryIllustration name={department.name} className="cm-menu-department-image" />
+            <MarketCategoryIllustration name={department.name} className="cm-menu-department-image cm-home-category-pill-image" />
             <span>{department.name}</span>
           </button>)}
-          <button type="button" className="cm-menu-department cm-menu-department--active is-expanded" onClick={() => { setExpandedDepartment(null); setSelectedSubcategory(null); }}>
-            <MarketCategoryIllustration name={selectedDepartmentCategory?.name} className="cm-menu-department-image" />
+          <button type="button" className="cm-menu-department cm-home-category-pill cm-menu-department--active is-expanded" onClick={() => { setExpandedDepartment(null); setSelectedSubcategory(null); }}>
+            <MarketCategoryIllustration name={selectedDepartmentCategory?.name} className="cm-menu-department-image cm-home-category-pill-image" />
             <span>{selectedDepartmentCategory?.name ?? "Department"}</span>
           </button>
           <div className="cm-menu-subcategories" aria-label={`${selectedDepartmentCategory?.name ?? ""} subcategories`}>
             {departmentSubcategories.map((subcategory) => <button
               type="button"
               key={subcategory.id}
-              className={selectedSubcategory === subcategory.id ? "is-active" : ""}
+              className={`cm-home-category-pill${selectedSubcategory === subcategory.id ? " is-active" : ""}`}
               onClick={() => {
                 setSelectedSubcategory(subcategory.id);
                 const target = groups.findIndex((group) => {
@@ -150,17 +150,17 @@ export function ProductList({ products, isOpen, highVolume, vendorSlug, category
                 }
               }}
             >
-              <MarketCategoryIllustration name={subcategory.name} className="cm-menu-department-image" />
+              <MarketCategoryIllustration name={subcategory.name} className="cm-menu-department-image cm-home-category-pill-image" />
               <span>{subcategory.name}</span>
             </button>)}
           </div>
         </> : departmentOptions.map((department) => <button
           type="button"
           key={department.id}
-          className="cm-menu-department"
+          className="cm-menu-department cm-home-category-pill"
           onClick={() => { setExpandedDepartment(department.id); setSelectedSubcategory(null); }}
         >
-          <MarketCategoryIllustration name={department.name} className="cm-menu-department-image" />
+          <MarketCategoryIllustration name={department.name} className="cm-menu-department-image cm-home-category-pill-image" />
           <span>{department.name}</span>
         </button>)}
       </nav>

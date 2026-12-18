@@ -5211,8 +5211,8 @@ nav.cm-menu-tabs.cm-menu-tabs--departments .cm-menu-department{
   overflow:hidden!important;
   border:0!important;
   border-radius:999px!important;
-  background-color:var(--fm-teal-dark)!important;
-  background-image:radial-gradient(90% 150% at 14% -30%,rgba(255,255,255,.2),transparent 62%),radial-gradient(70% 130% at 22% 50%,var(--fm-teal),transparent 80%),linear-gradient(115deg,var(--fm-teal-dark),#173d3b)!important;
+  background-color:var(--cm-service-mid,#2d5a25)!important;
+  background-image:radial-gradient(90% 150% at 14% -30%,rgba(255,255,255,.2),transparent 62%),radial-gradient(70% 130% at 22% 50%,var(--cm-service-light,#4f8a3a),transparent 80%),linear-gradient(115deg,var(--cm-service-mid,#2d5a25),var(--cm-service-dark,#1c3f19))!important;
   color:#fff!important;
   font:700 14px var(--fm-body)!important;
   text-align:left!important;
@@ -5221,7 +5221,6 @@ nav.cm-menu-tabs.cm-menu-tabs--departments .cm-menu-department{
   transform:none!important;
   animation:cm-department-in .32s cubic-bezier(.2,.8,.2,1) both;
 }
-nav.cm-menu-tabs.cm-menu-tabs--departments .cm-menu-department::after{display:none!important}
 nav.cm-menu-tabs.cm-menu-tabs--departments .cm-menu-department-image{width:auto!important;height:40px!important;max-width:54px!important;margin-right:-4px!important;object-fit:contain!important;filter:drop-shadow(1px 1.5px 1px rgba(0,0,0,.5)) drop-shadow(4px 5px 5px rgba(0,0,0,.3))!important}
 nav.cm-menu-tabs.cm-menu-tabs--departments .cm-menu-department>span{position:relative;z-index:3;color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.45)}
 nav.cm-menu-tabs.cm-menu-tabs--departments .cm-menu-department--active.is-expanded{margin-right:8px!important}
@@ -5250,15 +5249,13 @@ nav.cm-menu-tabs.cm-menu-tabs--departments .cm-menu-subcategories button{
   padding:0 18px 0 9px!important;
   border:0!important;
   border-radius:999px!important;
-  background-color:var(--fm-teal-dark)!important;
-  background-image:radial-gradient(90% 150% at 14% -30%,rgba(255,255,255,.2),transparent 62%),radial-gradient(70% 130% at 22% 50%,var(--fm-teal),transparent 80%),linear-gradient(115deg,var(--fm-teal-dark),#173d3b)!important;
+  background-color:var(--cm-service-mid,#2d5a25)!important;
+  background-image:radial-gradient(90% 150% at 14% -30%,rgba(255,255,255,.2),transparent 62%),radial-gradient(70% 130% at 22% 50%,var(--cm-service-light,#4f8a3a),transparent 80%),linear-gradient(115deg,var(--cm-service-mid,#2d5a25),var(--cm-service-dark,#1c3f19))!important;
   color:#fff!important;
-  font:700 13px var(--fm-body)!important;
+  font:700 14px var(--fm-body)!important;
   white-space:nowrap!important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 3px 8px rgba(0,0,0,.16)!important;
 }
-nav.cm-menu-tabs.cm-menu-tabs--departments .cm-menu-subcategories button::after{display:none!important}
-
 /* Customer bottom navigation: larger icons and labels on every screen size. */
 .cm-tabbar .cm-tab-icon{width:30px;height:30px}
 .cm-tabbar .cm-tab-icon svg,.cm-tabbar .cm-tab-icon img{width:29px;height:29px}
