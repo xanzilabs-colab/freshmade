@@ -180,7 +180,7 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
         {ready && cartCount > 0 && <span className="cm-cart-count" aria-hidden="true">{cartCount > 99 ? "99+" : cartCount}</span>}
       </Link>
       <nav className="cm-desktop-nav" aria-label="Customer navigation">
-        <Link className={path === "/order" ? "is-active" : ""} href="/order">Home</Link>
+        <Link className={path === "/order" ? "is-active" : ""} href="/order">Eats</Link>
         <Link className={path.startsWith("/browse") ? "is-active" : ""} href="/browse">Shop</Link>
         <Link href="/order?search=1" onClick={(event) => {
           if (path === "/order" && onOpenSearch) {

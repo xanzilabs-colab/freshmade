@@ -7,7 +7,7 @@ import { requireSavedCustomerSession } from "@/lib/customer-session";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 
 const items = [
-  { href: "/order", label: "Home", icon: "home" },
+  { href: "/order", label: "Eats", icon: "home" },
   { href: "/browse", label: "Shop", icon: "shop" },
   { href: "/orders", label: "Orders", icon: "orders" },
   { href: "/account", label: "Profile", icon: "account" },

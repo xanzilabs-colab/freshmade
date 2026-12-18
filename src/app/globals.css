@@ -527,6 +527,7 @@ button[aria-busy="true"]{cursor:progress}
 .cm-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 .cm-section-heading h2{margin:0;font-size:22px;font-weight:800}
 .cm-section-heading>span{color:var(--fm-mute);font-size:13px}
+.cm-home-page .cm-section-heading{margin-bottom:14px}
 .cm-dish-rail{display:flex;gap:12px;overflow-x:auto;margin:0 -16px;padding:0 16px 6px;scroll-padding-left:24px;scroll-snap-type:x mandatory;scrollbar-width:none}
 .cm-home .cm-dish-rail{padding-left:16px}
 .cm-dish-card{position:relative;display:block;flex:none;width:156px;padding:0;border:0;background:transparent;text-align:left;scroll-snap-align:start}
