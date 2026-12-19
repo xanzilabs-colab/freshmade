@@ -98,8 +98,6 @@ export function ShopCataloguePage({
   const [categories, setCategories] = useState<CataloguePayload["categories"]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [marketLoadError, setMarketLoadError] = useState("");
-  const [marketRetry, setMarketRetry] = useState(0);
   const [sectionGrid, setSectionGrid] = useState<Section | null>(null);
   const [aisleFilter, setAisleFilter] = useState("All aisles");
   const [density, setDensity] = useState<Density>("standard");
@@ -147,10 +145,10 @@ export function ShopCataloguePage({
         const marketBody = await marketResponse.json() as { listings?: FreshListing[]; error?: string };
         if (!marketResponse.ok) throw new Error(marketBody.error ?? "Could not load fresh market listings.");
         setFreshListings(Array.isArray(marketBody.listings) ? marketBody.listings : []);
-        setMarketLoadError("");
       } catch (reason) {
+        if (!active) return;
         setFreshListings([]);
-        setMarketLoadError(reason instanceof Error ? reason.message : "Could not load fresh market listings.");
+        console.error("Could not load Fresh Market listings.", reason);
       }
     }).catch((reason: unknown) => {
       if (!active) return;
@@ -160,7 +158,7 @@ export function ShopCataloguePage({
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [marketRetry]);
+  }, []);
 
   const search = searchQuery.trim().toLowerCase();
   const visibleProducts = useMemo(() => products.filter((product) =>
@@ -177,14 +175,15 @@ export function ShopCataloguePage({
   const snacks = useMemo(() => visibleProducts.filter(isSnacks), [visibleProducts]);
   const wholesale = useMemo(() => visibleProducts.filter(isWholesale), [visibleProducts]);
   const quickGrab = useMemo(() => visibleProducts.filter((product) => !snacks.includes(product)).slice(0, maxCarouselItems), [snacks, visibleProducts]);
-  const popular = useMemo(() => visibleProducts.filter((product) => product.orderCount > 0).sort((a, b) =>
+  const popular = useMemo(() => visibleProducts.slice().sort((a, b) =>
     b.orderCount - a.orderCount || b.combinedStock - a.combinedStock || a.name.localeCompare(b.name),
   ).slice(0, maxCarouselItems), [visibleProducts]);
+  const hasPopularityData = popular.some((product) => product.orderCount > 0);
 
   const sections = useMemo<Section[]>(() => {
     if (selectedCategory !== "All items" || search) return [];
     const candidates: Section[] = [
-      { id: "popular", title: "Most bought items", subtitle: "Top sellers from completed orders", products: popular, variant: "standard" },
+      { id: "popular", title: "Most bought items", subtitle: hasPopularityData ? "Top sellers from completed orders" : "Popular products from nearby shops", products: popular, variant: "standard" },
       { id: "groceries", title: "Groceries essentials", products: groceries, variant: "standard" },
       { id: "quick-grab", title: "Quick grab", products: quickGrab, variant: "compact" },
       { id: "drinks", title: "Drinks", products: drinks, variant: "standard" },
@@ -202,12 +201,12 @@ export function ShopCataloguePage({
         variant: "standard" as const,
       }));
     return [...candidates.slice(0, 7), ...wholesaleSections, ...candidates.slice(7)]
-      .filter((section) => section.id === "popular" ? section.products.length > 0 : section.products.length >= 6)
+      .filter((section) => section.products.length >= 6)
       .map((section) => ({
         ...section,
         products: section.id === "all-products" ? section.products : section.products.slice(0, maxCarouselItems),
       }));
-  }, [drinks, groceries, hubbly, liquor, liveChickens, popular, quickGrab, snacks, wholesale, visibleProducts, selectedCategory, search]);
+  }, [drinks, groceries, hasPopularityData, hubbly, liquor, liveChickens, popular, quickGrab, snacks, wholesale, visibleProducts, selectedCategory, search]);
 
   const marketResults = useMemo(() => freshListings.filter((listing) =>
     listing.stockQty > 0 && (!search || listingSearchText(listing).includes(search)),
@@ -445,7 +444,7 @@ export function ShopCataloguePage({
 
   const Carousel = ({ section }: { section: Section }) => {
     const rail = useRef<HTMLDivElement>(null);
-    if (section.products.length < (section.id === "popular" ? 1 : 6)) return null;
+    if (section.products.length < 6) return null;
     const scrollRail = (direction: -1 | 1) => {
       const element = rail.current;
       if (element) element.scrollBy({ left: direction * Math.max(240, element.clientWidth * 0.8), behavior: "smooth" });
@@ -493,13 +492,6 @@ export function ShopCataloguePage({
         </div>}
     </section>;
   };
-
-  const MarketLoadNotice = () => marketLoadError
-    ? <section className="cm-shop-catalogue-status" role="alert">
-      <p>Fresh from local markets could not load: {marketLoadError}</p>
-      <button className="cm-button cm-button--small" type="button" onClick={() => setMarketRetry((count) => count + 1)}>Try again</button>
-    </section>
-    : null;
 
   const SearchResults = () => {
     const listingResults = marketResults;
@@ -574,7 +566,7 @@ export function ShopCataloguePage({
     </main>;
   }
 
-  if (search) return <div className="cm-shop-catalogue-content"><MarketLoadNotice /><SearchResults /></div>;
+  if (search) return <div className="cm-shop-catalogue-content"><SearchResults /></div>;
 
   if (selectedCategory !== "All items") return <div className="cm-shop-catalogue-content cm-shop-category-view">
     <header className="cm-shop-category-header">
@@ -585,7 +577,7 @@ export function ShopCataloguePage({
     <nav className="cm-shop-aisle-filters" aria-label="Shop aisles">
       {categoryAisles.map((aisle) => <a key={aisle} href={`#aisle-${normalized(aisle)}`}>{aisle}</a>)}
     </nav>
-    {categoryIsGardens && <><MarketLoadNotice /><FreshMarketBand asGrid /></>}
+    {categoryIsGardens && <FreshMarketBand asGrid />}
     <button className="cm-shop-category-back" type="button" onClick={() => onSelectedCategory("All items")}>Back to all Shop sections</button>
     <Carousel section={{ id: "best-sellers", title: "Best sellers", subtitle: `Popular ${selectedCategory.toLowerCase()} products`, products: bestSellers, variant: "standard" }} />
     {groupedAisles.map((aisle) => {
@@ -602,7 +594,6 @@ export function ShopCataloguePage({
   </div>;
 
   return <div className="cm-shop-catalogue-content">
-    <MarketLoadNotice />
     {showMarketBand && <FreshMarketBand />}
     {sections.map((section) => <div key={section.id}><Carousel section={section} /></div>)}
     {!sections.length && visibleProducts.length > 0 && <section className="cm-shop-category-grid" aria-label="All Shop products">
