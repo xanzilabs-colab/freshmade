@@ -29,7 +29,6 @@ export function ShopFallbackImage({ src, fallbackSrc, style, alt, ...imageProps 
         backgroundImage: `url("${fallbackSrc}")`,
         backgroundPosition: "center",
         backgroundSize: "cover",
-        opacity: 0,
       } : {}),
     }}
     onLoad={() => setLoaded(true)}

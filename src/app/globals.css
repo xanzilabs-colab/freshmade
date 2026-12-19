@@ -545,8 +545,8 @@ button[aria-busy="true"]{cursor:progress}
 .cm-dish-card>strong{display:block;margin-top:9px;color:#111;font-size:15px;font-weight:400;line-height:1.25}
 .cm-dish-image img.cm-dish-shop-logo{inset:auto!important;bottom:12px!important;left:14px!important;width:52px!important;height:52px!important;padding:0!important;border:2px solid #fff;border-radius:10px;background:#fff;object-fit:cover;box-shadow:0 2px 8px rgba(15,23,42,.18)}
 .cm-ready-now-image{border-radius:16px}
-.cm-dish-image img.cm-ready-now-logo{top:10px!important;right:10px!important;bottom:auto!important;left:auto!important;width:34px!important;height:34px!important;padding:4px!important;border:1px solid rgba(255,255,255,.9)!important;border-radius:50%!important;background:#fff;object-fit:cover;box-shadow:0 2px 8px rgba(15,23,42,.2)}
-.cm-ready-now-price{position:absolute;bottom:10px;left:10px;z-index:2;padding:5px 9px;border-radius:999px;background:var(--fm-teal);color:#fff;font-size:12px;font-weight:850;line-height:1.1;box-shadow:0 2px 7px rgba(0,0,0,.2)}
+.cm-dish-image img.cm-ready-now-logo{top:10px!important;right:10px!important;bottom:auto!important;left:auto!important;width:28px!important;height:28px!important;padding:3px!important;border:1px solid rgba(255,255,255,.9)!important;border-radius:50%!important;background:#fff;object-fit:cover;box-shadow:0 2px 8px rgba(15,23,42,.2)}
+.cm-ready-now-price{position:absolute;bottom:10px;left:10px;z-index:2;padding:4px 7px;border-radius:999px;background:var(--fm-teal);color:#fff;font-size:10px;font-weight:850;line-height:1.1;box-shadow:0 2px 7px rgba(0,0,0,.2)}
 .cm-dish-rail--three-up .cm-dish-card{width:calc((100vw - 56px)/3)}
 .cm-market-popular-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;margin:0;padding:0}
 .cm-market-popular-heading h2{margin:0;font:800 24px/1.1 var(--fm-head);letter-spacing:-.02em}
@@ -5481,6 +5481,7 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shop-compact-stepper button:disabled{opacity:.4}
 .cm-shop-compact-stepper span{min-width:12px;text-align:center}
 .cm-shop-section--quick-grab .cm-shop-redesign-carousel{display:grid;grid-auto-columns:84px;grid-auto-flow:column;grid-template-rows:repeat(2,84px);gap:8px}
+.cm-shop-section--quick-grab .cm-shop-redesign-carousel>:nth-child(2){margin-left:var(--cm-shop-rail-inset)}
 .cm-shop-low-stock-dot{position:absolute;top:7px;left:7px;z-index:3;width:9px;height:9px;border-radius:50%;background:#ffb833;box-shadow:0 0 0 2px #fff}
 .cm-shop-redesign-card--list{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;width:100%;padding:8px;border:1px solid #e6eeee;border-radius:12px}
 .cm-shop-redesign-card--list .cm-shop-redesign-media{grid-row:1;width:64px;height:64px;aspect-ratio:1}

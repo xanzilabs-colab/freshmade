@@ -200,7 +200,7 @@ function ProductCard({ product, vendor, sponsored = false, readyNow = false }: {
       {product.image
         ? <Image src={product.image} alt="" fill sizes="(max-width: 639px) 42vw, (max-width: 1023px) 25vw, 220px" unoptimized />
         : <CategoryIcon name={vendor.category?.name} className="h-10 w-10" />}
-      <ShopFallbackImage className={`cm-dish-shop-logo${readyNow ? " cm-ready-now-logo" : ""}`} src={vendor.logo} fallbackSrc={SHOP_LOGO_PLACEHOLDER} alt="" width={readyNow ? 34 : 42} height={readyNow ? 34 : 42} unoptimized />
+      <ShopFallbackImage className={`cm-dish-shop-logo${readyNow ? " cm-ready-now-logo" : ""}`} src={vendor.logo} fallbackSrc={SHOP_LOGO_PLACEHOLDER} alt="" width={readyNow ? 28 : 42} height={readyNow ? 28 : 42} unoptimized />
       {readyNow
         ? <span className="cm-ready-now-price">{zar(product.price_cents)}</span>
         : sponsored ? <PromotionTag label="Sponsored" /> : product.promotionLabel && <PromotionTag label={product.promotionLabel} />}
