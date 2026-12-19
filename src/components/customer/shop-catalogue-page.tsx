@@ -524,11 +524,14 @@ export function ShopCataloguePage({
         <h1>{sectionGrid.title}</h1>
       </header>
       <div className="cm-shop-grid-toolbar">
-        <div className="cm-shop-density-toggle" role="group" aria-label="Product density">
-          {(["standard", "compact", "list"] as const).map((value) => <button key={value} type="button" aria-pressed={density === value} className={density === value ? "is-active" : ""} onClick={() => setDensity(value)}>{value}</button>)}
+        <div className="cm-shop-grid-toolbar-view">
+          <span className="cm-shop-grid-toolbar-caption">View</span>
+          <div className="cm-shop-density-toggle" role="group" aria-label="Product density">
+            {(["standard", "compact", "list"] as const).map((value) => <button key={value} type="button" aria-pressed={density === value} className={density === value ? "is-active" : ""} onClick={() => setDensity(value)}>{value === "standard" ? "Standard" : value === "compact" ? "Compact" : "List"}</button>)}
+          </div>
         </div>
-        <label>Sort
-          <select value={sort} onChange={(event) => setSort(event.target.value as GridSort)}>
+        <label className="cm-shop-grid-sort"><span>Sort by</span>
+          <select aria-label="Sort products" value={sort} onChange={(event) => setSort(event.target.value as GridSort)}>
             {sectionGrid.id === "popular" && <option value="popular">Most bought</option>}
             <option value="nearest">Nearest</option><option value="price_low">Price: low to high</option>
             <option value="price_high">Price: high to low</option><option value="stock">Most in stock</option>

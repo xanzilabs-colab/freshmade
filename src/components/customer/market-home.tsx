@@ -1421,7 +1421,7 @@ export function MarketHome({
                 <MarketCategoryIllustration name={service.image} /><span>{service.label}</span>
               </Link>)}
         </nav>
-        {browseCategoryOptions.length > 0 && browseDepartmentOptions.length === 0 && <section className="cm-quick-picks" aria-label="Shop categories">
+        {!catalogueMode && browseCategoryOptions.length > 0 && browseDepartmentOptions.length === 0 && <section className="cm-quick-picks" aria-label="Shop categories">
           <div className="cm-section-heading"><h2>{browseService ? `${browseService.label} categories` : "Shop by category"}</h2></div>
           <div className="cm-browse-subcategory-tabs">
             {browseCategoryOptions.map((category) => <button
