@@ -18,14 +18,17 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const user = await requireCustomer();
     const { id } = await params;
     const { data, error } = await supabaseAdmin().from("shop_lists")
-      .select("id,owner_id,name,kind,budget_cents,status,source,upload_path,delivery_lat,delivery_lng,delivery_address_text,holding_cents,matched_subtotal_cents,subtotal_cents,fee_cents,total_cents,refunded_cents,payment_status,payment_option,paid_at,created_at,updated_at,shop_list_groups(id,name,sort_order,is_priority),shop_list_items(id,group_id,name,quantity,brand_first,brand_second,note,is_priority,sort_order,parse_confidence,catalogue_product_id,match_method,match_confidence,image_path,status,found_qty,found_price_cents,found_brand,shopper_note,alternative_status,alternative_text,alternative_image_path,alternative_price_cents,skipped_at,shop_catalogue_products(id,name,brand,size_label,price_cents,image_path)),shop_runs(id,driver_id,mode,status,partner_id,bag_count,claimed_at,started_at,completed_at,shop_run_receipts(id,shop_name,total_cents,photo_path,uploaded_at),shop_run_events(id,event_type,list_item_id,payload,created_at))")
+      .select("id,owner_id,name,kind,budget_cents,status,source,upload_path,delivery_lat,delivery_lng,delivery_address_text,holding_cents,matched_subtotal_cents,subtotal_cents,fee_cents,total_cents,refunded_cents,payment_status,payment_option,paid_at,created_at,updated_at,shop_list_groups(id,name,sort_order,is_priority),shop_list_items(id,group_id,name,quantity,brand_first,brand_second,note,is_priority,sort_order,parse_confidence,catalogue_product_id,match_method,match_confidence,image_path,status,found_qty,found_price_cents,found_brand,shopper_note,alternative_status,alternative_text,alternative_image_path,alternative_price_cents,skipped_at,shop_catalogue_products(id,name,brand,size_label,price_cents,image_path)),shop_runs(id,driver_id,mode,status,partner_id,bag_count,claimed_at,claim_expires_at,started_at,completed_at,shop_run_receipts(id,shop_name,total_cents,photo_path,uploaded_at),shop_run_events(id,event_type,list_item_id,payload,created_at))")
       .eq("id", id).eq("owner_id", user.id).maybeSingle();
     if (error) throw error;
     if (!data) throw new HttpError(404, "Shop List not found.");
     const admin = supabaseAdmin();
-    const { data: cashSetting, error: cashSettingError } = await admin.from("platform_settings")
-      .select("value").eq("key", "shop_list_cash_enabled").maybeSingle();
+    const [{ data: cashSetting, error: cashSettingError }, { data: wallet, error: walletError }] = await Promise.all([
+      admin.from("platform_settings").select("value").eq("key", "shop_list_cash_enabled").maybeSingle(),
+      admin.from("customer_wallets").select("balance_cents").eq("customer_id", user.id).maybeSingle(),
+    ]);
     if (cashSettingError) throw cashSettingError;
+    if (walletError) throw walletError;
     const itemRows = data.shop_list_items ?? [];
     const photoPaths = [
       ...itemRows.flatMap((item) => [item.image_path, item.alternative_image_path].filter((path): path is string => Boolean(path))),
@@ -44,6 +47,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       list: {
         ...data,
         cash_enabled: cashSetting?.value === true || cashSetting?.value === "true",
+        wallet_balance_cents: wallet?.balance_cents ?? 0,
         shop_list_items: itemRows.map((item) => ({
           ...item,
           shop_catalogue_products: Array.isArray(item.shop_catalogue_products)

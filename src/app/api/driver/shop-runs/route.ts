@@ -1,17 +1,20 @@
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
+import { dispatchOutbox } from "@/lib/notify";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const Claim = z.object({ runId: z.string().uuid() });
 
-const selectRun = "id,list_id,driver_id,mode,status,partner_id,bag_count,claimed_at,started_at,completed_at,shop_run_carts(id,status,shop_run_cart_lines(id,list_item_id,catalogue_product_id,qty,unit_price_cents,barcode)),shop_lists!inner(id,name,kind,budget_cents,status,delivery_address_text,delivery_lat,delivery_lng,subtotal_cents,holding_cents,total_cents,shop_list_groups(id,name,sort_order,is_priority),shop_list_items(id,group_id,name,quantity,note,is_priority,sort_order,status,found_qty,found_price_cents,alternative_status,alternative_text,alternative_price_cents,skipped_at,catalogue_product_id,image_path,shop_catalogue_products(name,brand,size_label,price_cents,image_path)))";
+const selectRun = "id,list_id,driver_id,mode,status,partner_id,bag_count,claimed_at,claim_expires_at,started_at,completed_at,shop_run_carts(id,status,shop_run_cart_lines(id,list_item_id,catalogue_product_id,qty,unit_price_cents,barcode)),shop_lists!inner(id,name,kind,budget_cents,status,payment_status,payment_option,delivery_address_text,delivery_lat,delivery_lng,subtotal_cents,holding_cents,total_cents,shop_list_groups(id,name,sort_order,is_priority),shop_list_items(id,group_id,name,quantity,note,is_priority,sort_order,status,found_qty,found_price_cents,alternative_status,alternative_text,alternative_price_cents,skipped_at,catalogue_product_id,image_path,shop_catalogue_products(name,brand,size_label,price_cents,image_path)))";
 type RunList = {
   id: string;
   name: string;
   kind: string;
   budget_cents: number | null;
   status: string;
+  payment_status: string;
+  payment_option: string | null;
   delivery_address_text: string | null;
   shop_list_groups: { id: string; name: string; sort_order: number; is_priority: boolean }[];
   shop_list_items: {
@@ -106,9 +109,20 @@ export async function POST(request: Request) {
     });
     if (error) {
       if (error.message === "shop_run_unavailable") throw new HttpError(409, "Already claimed. Refresh the Shop Runs tab.");
-      if (error.message === "shop_list_not_paid") throw new HttpError(409, "This Shop Run is not ready to be claimed.");
+      if (error.message === "shop_list_not_claimable") throw new HttpError(409, "This Shop Run is no longer available to claim.");
       if (error.message === "shop_run_driver_required") throw new HttpError(403, "An approved shopper account is required.");
       throw error;
+    }
+    if (data?.list_id) {
+      try {
+        await dispatchOutbox(2, { channel: "push", shopListId: data.list_id });
+        await dispatchOutbox(2, { channel: "whatsapp", shopListId: data.list_id });
+      } catch (reason) {
+        console.error("Could not immediately dispatch the Shop List claim notification; the outbox will retry it.", {
+          shopListId: data.list_id,
+          error: reason,
+        });
+      }
     }
     return Response.json({ run: data });
   } catch (error) {

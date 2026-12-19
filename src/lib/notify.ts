@@ -443,7 +443,7 @@ export async function recoverVendorOrderNotifications() {
   return recovered?.length ?? 0;
 }
 
-export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "whatsapp"; vendorOrdersOnly?: boolean; orderId?: string; parcelId?: string; walletTransferId?: string; walletPinChangeId?: string } = {}) {
+export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "whatsapp"; vendorOrdersOnly?: boolean; orderId?: string; parcelId?: string; shopListId?: string; walletTransferId?: string; walletPinChangeId?: string } = {}) {
   const admin = supabaseAdmin();
   let query = admin.from("notification_outbox").select("*").eq("status", "pending")
     .lte("next_attempt_at", new Date().toISOString()).order("created_at");
@@ -451,6 +451,7 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
   if (options.vendorOrdersOnly) query = query.contains("payload", { kind: "vendor_new_order" });
   if (options.orderId) query = query.contains("payload", { orderId: options.orderId });
   if (options.parcelId) query = query.contains("payload", { parcelId: options.parcelId });
+  if (options.shopListId) query = query.contains("payload", { shopListId: options.shopListId });
   if (options.walletTransferId) query = query.contains("payload", { transferId: options.walletTransferId });
   if (options.walletPinChangeId) query = query.contains("payload", { changeId: options.walletPinChangeId });
   const { data: messages, error } = await query.limit(limit);

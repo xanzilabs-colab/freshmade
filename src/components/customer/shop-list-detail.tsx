@@ -39,6 +39,8 @@ type List = {
   payment_status: string;
   payment_option: string | null;
   cash_enabled: boolean;
+  wallet_balance_cents: number;
+  shop_runs: { id: string; status: string; driver_id: string | null; claim_expires_at: string | null }[];
   shop_list_groups: Group[];
   shop_list_items: Item[];
 };
@@ -56,7 +58,7 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(initialWarning || paymentMessage);
-  const [paymentOption, setPaymentOption] = useState<"wallet" | "card" | "pay_online" | "cash_delivery">("wallet");
+  const [paymentOption, setPaymentOption] = useState<"wallet" | "card" | "pay_online">("wallet");
   const [busy, setBusy] = useState(false);
   const idempotencyKey = useRef<string | null>(null);
 
@@ -64,7 +66,9 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
     const response = await fetch(`/api/shop-lists/${listId}`, { cache: "no-store" });
     const body = await response.json() as { list?: List; error?: string };
     if (!response.ok || !body.list) throw new Error(body.error ?? "Could not load this Shop List.");
-    setList(body.list);
+    const loadedList = body.list;
+    setList(loadedList);
+    setPaymentOption((current) => current === "wallet" && loadedList.wallet_balance_cents < loadedList.total_cents ? "card" : current);
   }, [listId]);
 
   useEffect(() => {
@@ -113,7 +117,7 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
     }
   }
 
-  async function continueToPayment() {
+  async function submitRequest() {
     setBusy(true);
     setError("");
     idempotencyKey.current ??= crypto.randomUUID();
@@ -121,18 +125,43 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
       const response = await fetch(`/api/shop-lists/${listId}/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idempotencyKey: idempotencyKey.current }),
+      });
+      const body = await response.json() as { error?: string; status?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not submit your request.");
+      setNotice("Request submitted. We’ll notify you when a shopper accepts it.");
+      await load();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not submit your request.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function payAfterClaim() {
+    setBusy(true);
+    setError("");
+    idempotencyKey.current ??= crypto.randomUUID();
+    let shouldResetKey = false;
+    try {
+      const response = await fetch(`/api/shop-lists/${listId}/submit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ paymentOption, idempotencyKey: idempotencyKey.current }),
       });
-      const body = await response.json() as { error?: string; redirectUrl?: string; status?: string };
-      if (!response.ok) throw new Error(body.error ?? "Could not continue to payment.");
+      shouldResetKey = !response.ok;
+      const body = await response.json() as { error?: string; redirectUrl?: string; status?: string; code?: string };
+      if (body.code === "wallet_insufficient") setPaymentOption("card");
+      if (!response.ok) throw new Error(body.error ?? "Could not start payment.");
       if (body.redirectUrl) {
         window.location.assign(body.redirectUrl);
         return;
       }
-      setNotice(body.status === "submitted" ? "Shop Run requested. Cash is due when your shopper delivers it." : "Payment received. Your Shop Run is ready.");
+      setNotice(body.status === "paid" ? "Payment received. Your shopper can now start." : "Payment is processing. We’ll update your Shop List when it clears.");
       await load();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not continue to payment.");
+      if (shouldResetKey) idempotencyKey.current = null;
+      setError(reason instanceof Error ? reason.message : "Could not start payment.");
     } finally {
       setBusy(false);
     }
@@ -164,6 +193,9 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
   }
 
   const groups = list?.shop_list_groups.slice().sort((a, b) => a.sort_order - b.sort_order) ?? [];
+  const claimExpiry = list?.shop_runs.find((run) => run.status === "claimed")?.claim_expires_at ?? null;
+  const claimExpired = Boolean(claimExpiry && Date.parse(claimExpiry) <= Date.now());
+  const walletCanPay = Boolean(list && list.wallet_balance_cents >= list.total_cents);
   return <div className="customer-app cm-shoplist-app">
     <CustomerHeader />
     <main className="cm-page">
@@ -177,9 +209,18 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
           <h1>{list.name}</h1>
           <p className="cm-account-subtitle">Status: <strong>{statusCopy(list.status)}</strong>{list.delivery_address_text ? ` · Deliver to ${list.delivery_address_text}` : ""}</p>
           {list.status === "submitted" && <p className="cm-account-subtitle">
-            {list.payment_option === "cash_delivery"
-              ? "Cash is due at delivery. This request is available to approved shoppers."
-              : `Payment ${statusCopy(list.payment_status)}. It appears on the driver board after payment is confirmed.`}
+            Waiting for a shopper to accept. You’ll be asked to pay before shopping starts.
+          </p>}
+          {list.status === "claimed" && list.payment_status !== "paid" && <p className="cm-account-subtitle" role="status">
+            {claimExpired
+              ? "The shopper’s payment window has ended. Your request will reopen for another shopper."
+              : `A shopper accepted your request${claimExpiry ? ` · pay by ${new Date(claimExpiry).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}. The shopper can start only after payment is confirmed.`}
+          </p>}
+          {list.status === "claimed" && list.payment_status === "paid" && <p className="cm-account-subtitle" role="status">
+            Payment received. Your shopper can now start shopping.
+          </p>}
+          {list.status === "paid" && <p className="cm-account-subtitle" role="status">
+            Payment received. Waiting for a shopper to accept your request.
           </p>}
           {list.status === "draft" && <div className="cm-shoplist-summary">
             <p>{list.shop_list_items.length} items · {list.budget_cents === null ? "No budget set" : `Budget ${zar(list.budget_cents)}`}</p>
@@ -234,21 +275,29 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
             <h2>Items</h2>
             {list.shop_list_items.map((item) => <p key={item.id}>{item.name} × {item.quantity}</p>)}
           </section>}
-          {list.status === "draft" && <>
+          {(list.status === "draft" || (list.status === "claimed" && list.payment_status !== "paid" && !claimExpired)) && <>
             <section className="cm-shoplist-summary">
-              <label className="cm-shoplist-field">Payment
-                <select value={paymentOption} onChange={(event) => setPaymentOption(event.target.value as typeof paymentOption)}>
-                  <option value="wallet">Fetcha wallet</option>
-                  <option value="card">Card / online</option>
-                  <option value="pay_online">EFT</option>
-                  {list.cash_enabled && <option value="cash_delivery">Cash on delivery</option>}
-                </select>
-              </label>
               <p>Matched items {zar(list.subtotal_cents)} · Holding amount {zar(list.holding_cents)} · Fees {zar(list.fee_cents)}</p>
               <strong>Total {zar(list.total_cents)}</strong>
-              <button type="button" className="cm-button cm-button--block" disabled={busy || list.shop_list_items.length === 0} onClick={() => void continueToPayment()}>
-                {busy ? "Preparing checkout…" : "Continue"}
-              </button>
+              {list.status === "draft"
+                ? <button type="button" className="cm-button cm-button--block" disabled={busy || list.shop_list_items.length === 0} onClick={() => void submitRequest()}>
+                  {busy ? "Submitting…" : "Submit request"}
+                </button>
+                : <>
+                  <label className="cm-shoplist-field">Payment method
+                    <select value={paymentOption} onChange={(event) => setPaymentOption(event.target.value as typeof paymentOption)}>
+                      <option value="wallet" disabled={!walletCanPay}>Fetcha wallet · {zar(list.wallet_balance_cents)} available</option>
+                      <option value="card">Card</option>
+                      <option value="pay_online">EFT</option>
+                    </select>
+                  </label>
+                  {!walletCanPay && <p className="cm-account-subtitle" role="status">
+                    Your wallet has {zar(list.wallet_balance_cents)}; this request costs {zar(list.total_cents)}. <Link href="/account/wallet">Add funds</Link> or choose another payment method.
+                  </p>}
+                  <button type="button" className="cm-button cm-button--block" disabled={busy} onClick={() => void payAfterClaim()}>
+                    {busy ? "Preparing payment…" : "Pay and start shopping"}
+                  </button>
+                </>}
             </section>
           </>}
           {list.status !== "draft" && <section className="cm-shoplist-summary">

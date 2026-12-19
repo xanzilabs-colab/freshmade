@@ -606,7 +606,7 @@ button[aria-busy="true"]{cursor:progress}
 .cm-demo-note{display:inline-block;margin-top:8px;color:var(--fm-faint);font-size:10px;font-weight:600}
 .cm-vendor-rail .cm-vendor-card--featured{position:relative;flex-basis:288px;min-height:0;border-radius:16px;border-color:#ebebeb;box-shadow:none}
 .cm-vendor-card--featured>a{display:block;color:var(--fm-ink);text-decoration:none}
-.cm-featured-cover{height:176px;flex:none;border-radius:0;font-size:42px}
+.cm-featured-cover{height:auto;aspect-ratio:16/9;flex:none;border-radius:0;font-size:42px}
 .cm-featured-cover>img{object-fit:cover}
 .cm-featured-scrim{position:absolute;inset:0;z-index:1;background:linear-gradient(to top,rgba(0,0,0,.78) 0%,rgba(0,0,0,.45) 42%,rgba(0,0,0,0) 78%)}
 .cm-featured-status{position:absolute;top:12px;left:12px;z-index:3;display:inline-flex;height:28px;align-items:center;gap:6px;padding:0 12px;border-radius:999px;background:#fff;color:#191919;font-size:12px;font-weight:700}

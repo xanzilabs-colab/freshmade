@@ -7,7 +7,7 @@ import { assertPaymentProviderReady, getPayments } from "@/lib/payments";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const Input = z.object({
-  paymentOption: z.enum(["wallet", "card", "pay_online", "cash_delivery"]),
+  paymentOption: z.enum(["wallet", "card", "pay_online"]).default("wallet"),
   idempotencyKey: z.string().uuid(),
 });
 
@@ -27,30 +27,41 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       throw new HttpError(400, "Choose a delivery address before continuing.");
     }
 
-    const { data: submitted, error: submitError } = await admin.rpc("submit_shop_list", {
-      p_list_id: id,
-      p_idempotency_key: input.idempotencyKey,
-      p_cash_payment: input.paymentOption === "cash_delivery",
-    });
-    if (submitError) {
-      const messages: Record<string, string> = {
-        shop_list_items_required: "Add at least one item before continuing.",
-        shop_list_not_submittable: "This Shop List is no longer ready for checkout.",
-        shop_list_hold_not_configured: "A Shop List holding amount has not been configured yet.",
-        shop_list_total_exceeds_payment_limit: "This Shop List total is too high to pay online.",
-        shop_list_cash_disabled: "Cash on delivery is not enabled for Shop Lists.",
-        shop_list_cash_limit_exceeded: "Cash on delivery Shop Lists are limited to R250.00.",
-        shop_list_cash_phone_unverified: "Verify your phone number before choosing cash on delivery.",
-      };
-      throw new HttpError(409, messages[submitError.message] ?? "Could not prepare your Shop List checkout.");
-    }
-    if (!submitted) throw new Error("The Shop List checkout did not return a total.");
-
-    if (input.paymentOption === "cash_delivery") {
-      const { error: runError } = await admin.from("shop_runs").upsert({ list_id: id, status: "open" }, { onConflict: "list_id", ignoreDuplicates: true });
-      if (runError) throw runError;
+    if (list.status === "draft") {
+      const { error: submitError } = await admin.rpc("submit_shop_list", {
+        p_list_id: id,
+        p_idempotency_key: input.idempotencyKey,
+        p_cash_payment: false,
+      });
+      if (submitError) {
+        const messages: Record<string, string> = {
+          shop_list_items_required: "Add at least one item before submitting.",
+          shop_list_not_submittable: "This Shop List is no longer ready to submit.",
+          shop_list_hold_not_configured: "A Shop List holding amount has not been configured yet.",
+          shop_list_total_exceeds_payment_limit: "This Shop List total is too high to submit.",
+        };
+        throw new HttpError(409, messages[submitError.message] ?? "Could not submit your Shop List.");
+      }
       return Response.json({ status: "submitted", listId: id });
     }
+
+    if (list.status === "submitted") {
+      return Response.json({ status: "submitted", listId: id });
+    }
+    if (list.status === "claimed" && list.payment_status === "paid") {
+      return Response.json({ status: "paid", listId: id });
+    }
+    if (list.status !== "claimed" || !["unpaid", "failed"].includes(list.payment_status)) {
+      throw new HttpError(409, "A shopper must accept this request before payment can begin.");
+    }
+    const { data: run, error: runError } = await admin.from("shop_runs")
+      .select("status,driver_id,claim_expires_at").eq("list_id", id).maybeSingle();
+    if (runError) throw runError;
+    if (!run || run.status !== "claimed" || !run.driver_id
+      || !run.claim_expires_at || Date.parse(run.claim_expires_at) <= Date.now()) {
+      throw new HttpError(409, "This shopper's 15-minute payment window has expired. Wait for another shopper to accept the request.");
+    }
+    const submitted = { total_cents: list.total_cents };
 
     if (input.paymentOption === "wallet") {
       const { data: payment, error: paymentError } = await admin.rpc("pay_shop_list_with_wallet", {
@@ -67,7 +78,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         throw new HttpError(409, messages[paymentError.message] ?? "Could not complete the wallet payment.");
       }
       if (payment?.status === "insufficient_balance") {
-        throw new HttpError(409, "Your Fetcha wallet balance is not enough for this Shop List.", "wallet_insufficient");
+        throw new HttpError(409, "Your Fetcha wallet balance is too low. Add funds or choose another payment method.", "wallet_insufficient");
       }
       return Response.json({ status: payment?.status ?? "paid", listId: id });
     }
@@ -91,7 +102,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const phone = normalizePhone(profile.phone_e164 ?? "");
     if (!phone) throw new HttpError(400, "Add a valid phone number to your account before paying.");
     const { error: optionError } = await admin.from("shop_lists")
-      .update({ payment_option: input.paymentOption }).eq("id", id).eq("owner_id", user.id).eq("status", "submitted");
+      .update({ payment_option: input.paymentOption }).eq("id", id).eq("owner_id", user.id).eq("status", "claimed");
     if (optionError) throw optionError;
 
     const reference = randomUUID();

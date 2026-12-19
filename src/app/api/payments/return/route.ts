@@ -37,11 +37,10 @@ export async function GET(request: Request) {
     if (transactionError) throw transactionError;
     if (transaction?.payment_type === "shop_list" && transaction.shop_list_id) {
       const { data: list, error: listError } = await admin.from("shop_lists")
-        .select("id,total_cents,status").eq("id", transaction.shop_list_id).eq("owner_id", user.id).maybeSingle();
+        .select("id,total_cents,status,payment_status").eq("id", transaction.shop_list_id).eq("owner_id", user.id).maybeSingle();
       if (listError) throw listError;
       if (!list) throw new HttpError(404, "This Shop List payment could not be found.");
-      if (list.status === "paid" || list.status === "claimed" || list.status === "shopping"
-        || list.status === "packed" || list.status === "out_for_delivery" || list.status === "delivered" || list.status === "closed") {
+      if (list.payment_status === "paid") {
         return Response.redirect(new URL(`/shop-lists/${list.id}?payment=paid`, request.url));
       }
       const provider = getPayments();

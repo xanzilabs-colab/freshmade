@@ -32,6 +32,10 @@ export async function POST(request: Request) {
   if (visibilityError) throw visibilityError;
   summary.shopVisibilityBookingsExpired = Number(expiredVisibilityBookings ?? 0);
 
+  const { data: releasedShopRunClaims, error: shopRunClaimError } = await admin.rpc("release_expired_shop_run_claims");
+  if (shopRunClaimError) throw shopRunClaimError;
+  summary.shopRunClaimsReleased = Number(releasedShopRunClaims ?? 0);
+
   const settings = await getSettings();
   const timeout = Number(settings.vendor_accept_timeout_s ?? 180);
   const { data: waiting, error } = await admin.from("orders")

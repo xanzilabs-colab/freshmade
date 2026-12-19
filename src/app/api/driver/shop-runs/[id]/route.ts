@@ -32,6 +32,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       });
       if (error) {
         if (error.message === "shop_run_not_startable") throw new HttpError(409, "This Shop Run cannot be started yet.");
+        if (error.message === "shop_run_payment_required") throw new HttpError(409, "The customer must pay before shopping can start.");
         if (error.message === "shop_run_partner_unavailable") throw new HttpError(409, "Choose an enabled partner with signed terms.");
         throw error;
       }

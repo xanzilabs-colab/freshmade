@@ -23,6 +23,7 @@ type ShopList = {
   id: string;
   name: string;
   budget_cents: number | null;
+  payment_status: string;
   delivery_address_text: string | null;
   shop_list_groups: Group[];
   shop_list_items: RunItem[];
@@ -31,6 +32,7 @@ export type DriverShopRun = {
   id: string;
   mode: string | null;
   status: string;
+  claim_expires_at: string | null;
   bag_count: number | null;
   shop_list: ShopList;
   suggestedPartners: Partner[];
@@ -133,6 +135,7 @@ export function DriverShopRuns({ board, active, onReload }: {
     const items = list.shop_list_items.slice().sort((a, b) => Number(b.is_priority) - Number(a.is_priority));
     const done = items.filter((item) => ["found", "not_found", "substituted", "skipped"].includes(item.status)).length;
     const groupById = new Map(list.shop_list_groups.map((group) => [group.id, group.name]));
+    const paymentWindowExpired = Boolean(run.claim_expires_at && Date.parse(run.claim_expires_at) <= Date.now());
     return <article className={`driver-card driver-shop-run${fullscreen === run.id ? " driver-shop-run-fullscreen" : ""}`} key={run.id}>
       <header className="driver-shop-run-head">
         <div><h3>{list.name}</h3><span>{items.length} items · {list.budget_cents === null ? "No budget" : `Budget ${money(list.budget_cents)}`}</span></div>
@@ -143,7 +146,13 @@ export function DriverShopRuns({ board, active, onReload }: {
         <span style={{ width: `${items.length ? done / items.length * 100 : 0}%` }} />
       </div>
       <p className="driver-sub">{done} of {items.length} items updated · {items.filter((item) => item.status === "found").length} found · {items.filter((item) => item.status === "not_found").length} not found · {items.filter((item) => item.status === "skipped").length} skipped</p>
-      {!isActive && <div className="driver-shop-run-controls">
+      {!isActive && <p className="driver-sub">The customer will pay after you accept. Shopping stays locked until payment clears; unpaid claims expire after 15 minutes.</p>}
+      {isActive && run.status === "claimed" && list.payment_status !== "paid" && <p className="driver-sub" role="status">
+        {paymentWindowExpired
+          ? "The 15-minute payment window has expired. This request will reopen shortly."
+          : `Waiting for customer payment${run.claim_expires_at ? ` by ${new Date(run.claim_expires_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}. You cannot start shopping until payment clears.`}
+      </p>}
+      {isActive && run.status === "claimed" && list.payment_status === "paid" && <div className="driver-shop-run-controls">
         <label>Shopping mode
           <select value={mode} onChange={(event) => setMode(event.target.value as typeof mode)}>
             <option value="in_store">In-store</option>
@@ -159,7 +168,7 @@ export function DriverShopRuns({ board, active, onReload }: {
         {run.suggestedPartners.length > 1 && <small>Split across 2 shops if one partner does not cover enough items.</small>}
         <button className="driver-button" type="button" disabled={busy !== "" || (mode === "partner_pickup" && !partnerId)} onClick={() => void send(run.id, { action: "start", mode, partnerId: mode === "partner_pickup" ? partnerId : null })}>Start shopping</button>
       </div>}
-      {isActive && <div className="driver-shop-run-items">
+      {isActive && run.status === "shopping" && <div className="driver-shop-run-items">
         {run.mode === "partner_pickup" && <div className="driver-shop-run-cart">
           <strong>Partner cart · {run.shop_run_carts?.[0]?.shop_run_cart_lines.length ?? 0} items</strong>
           {(run.shop_run_carts?.[0]?.shop_run_cart_lines ?? []).map((line) => {
@@ -248,8 +257,8 @@ export function DriverShopRuns({ board, active, onReload }: {
     {active.length > 0 && active.map((run) => runCard(run, true))}
     {!active.length && board.map((run) => <div key={run.id}>
       {runCard(run, false)}
-      <button type="button" className="driver-button" disabled={busy !== ""} onClick={() => void claim(run.id)}>Claim Shop Run</button>
+      <button type="button" className="driver-button" disabled={busy !== ""} onClick={() => void claim(run.id)}>Accept request</button>
     </div>)}
-    {!active.length && !board.length && <div className="driver-card driver-empty"><h3>No Shop Runs available</h3><p>Paid Shop Lists and eligible cash-on-delivery requests appear here after checkout is complete.</p></div>}
+    {!active.length && !board.length && <div className="driver-card driver-empty"><h3>No Shop Runs available</h3><p>Submitted Shop Lists appear here for shoppers to accept.</p></div>}
   </section>;
 }
