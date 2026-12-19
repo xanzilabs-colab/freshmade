@@ -3,6 +3,7 @@ import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { catalogImageUrl, isExternalImageUrl } from "@/lib/catalog-images";
+import { normalizeRelation } from "@/lib/normalize-relation";
 
 const UpdateList = z.object({
   name: z.string().trim().min(1).max(60).optional(),
@@ -29,10 +30,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     ]);
     if (cashSettingError) throw cashSettingError;
     if (walletError) throw walletError;
-    const itemRows = data.shop_list_items ?? [];
+    const itemRows = normalizeRelation(data.shop_list_items);
+    const shopRuns = normalizeRelation(data.shop_runs);
     const photoPaths = [
       ...itemRows.flatMap((item) => [item.image_path, item.alternative_image_path].filter((path): path is string => Boolean(path))),
-      ...(data.shop_runs ?? []).flatMap((run) => (run.shop_run_receipts ?? []).map((receipt) => receipt.photo_path)),
+      ...shopRuns.flatMap((run) => normalizeRelation(run.shop_run_receipts).map((receipt) => receipt.photo_path)),
     ].filter((path): path is string => Boolean(path) && !isExternalImageUrl(path));
     const signedUrls = new Map<string, string>();
     for (const path of [...new Set(photoPaths)]) {
@@ -58,9 +60,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
             : null,
           alternative_image_url: item.alternative_image_path ? signedUrls.get(item.alternative_image_path) ?? null : null,
         })),
-        shop_runs: (data.shop_runs ?? []).map((run) => ({
+        shop_runs: shopRuns.map((run) => ({
           ...run,
-          shop_run_receipts: (run.shop_run_receipts ?? []).map((receipt) => ({
+          shop_run_receipts: normalizeRelation(run.shop_run_receipts).map((receipt) => ({
             ...receipt,
             photo_url: signedUrls.get(receipt.photo_path) ?? null,
           })),

@@ -56,7 +56,7 @@ export function DriverShopRuns({ board, active, onReload }: {
   const [mode, setMode] = useState<"partner_pickup" | "in_store">("in_store");
   const [partnerId, setPartnerId] = useState("");
   const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
+  const [runErrors, setRunErrors] = useState<Record<string, string>>({});
   const [fullscreen, setFullscreen] = useState<string | null>(null);
   const [bagCounts, setBagCounts] = useState<Record<string, number>>({});
   const [alternative, setAlternative] = useState<Record<string, { text: string; price: string }>>({});
@@ -81,7 +81,7 @@ export function DriverShopRuns({ board, active, onReload }: {
 
   async function send(runId: string, body: Record<string, unknown>, endpoint = `/api/driver/shop-runs/${runId}`) {
     setBusy(`${runId}:${String(body.action ?? "claim")}`);
-    setError("");
+    setRunErrors((current) => ({ ...current, [runId]: "" }));
     try {
       const response = await fetch(endpoint, {
         method: "PATCH",
@@ -92,7 +92,7 @@ export function DriverShopRuns({ board, active, onReload }: {
       if (!response.ok) throw new Error(result.error ?? "Could not update this Shop Run.");
       await onReload();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not update this Shop Run.");
+      setRunErrors((current) => ({ ...current, [runId]: reason instanceof Error ? reason.message : "Could not update this Shop Run." }));
     } finally {
       setBusy("");
     }
@@ -100,7 +100,7 @@ export function DriverShopRuns({ board, active, onReload }: {
 
   async function claim(runId: string) {
     setBusy(`${runId}:claim`);
-    setError("");
+    setRunErrors((current) => ({ ...current, [runId]: "" }));
     try {
       const response = await fetch("/api/driver/shop-runs", {
         method: "POST",
@@ -111,7 +111,7 @@ export function DriverShopRuns({ board, active, onReload }: {
       if (!response.ok) throw new Error(result.error ?? "Could not claim this Shop Run.");
       await onReload();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not claim this Shop Run.");
+      setRunErrors((current) => ({ ...current, [runId]: reason instanceof Error ? reason.message : "Could not claim this Shop Run." }));
     } finally {
       setBusy("");
     }
@@ -119,8 +119,13 @@ export function DriverShopRuns({ board, active, onReload }: {
 
   async function uploadReceipt(runId: string, file: File) {
     const values = receipt[runId] ?? { shop: "", total: "" };
+    const total = Number(values.total);
+    if (!values.shop.trim() || !values.total.trim() || !Number.isFinite(total) || total < 0) {
+      setRunErrors((current) => ({ ...current, [runId]: "Enter the shop name and a valid till total before uploading the receipt." }));
+      return;
+    }
     setBusy(`${runId}:receipt`);
-    setError("");
+    setRunErrors((current) => ({ ...current, [runId]: "" }));
     try {
       const response = await fetch(`/api/driver/shop-runs/${runId}/receipts`, {
         method: "POST",
@@ -131,17 +136,17 @@ export function DriverShopRuns({ board, active, onReload }: {
       if (!response.ok || !upload.path || !upload.token || !upload.mimeType) throw new Error(upload.error ?? "Could not prepare receipt upload.");
       const { error: uploadError } = await supabaseBrowser().storage.from("shop-run-photos")
         .uploadToSignedUrl(upload.path, upload.token, file, { contentType: upload.mimeType, upsert: false });
-      if (uploadError) throw uploadError;
+      if (uploadError) throw new Error(`Till-slip photo upload failed: ${uploadError.message}`);
       const saveResponse = await fetch(`/api/driver/shop-runs/${runId}/receipts`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path: upload.path, shopName: values.shop, totalCents: Math.round(Number(values.total) * 100) }),
+        body: JSON.stringify({ path: upload.path, shopName: values.shop.trim(), totalCents: Math.round(total * 100) }),
       });
       const saved = await saveResponse.json() as { error?: string };
       if (!saveResponse.ok) throw new Error(saved.error ?? "Could not save this receipt.");
       await onReload();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not upload this receipt.");
+      setRunErrors((current) => ({ ...current, [runId]: reason instanceof Error ? reason.message : "Could not upload this receipt." }));
     } finally {
       setBusy("");
     }
@@ -168,6 +173,7 @@ export function DriverShopRuns({ board, active, onReload }: {
         <div><span className="driver-shop-run-eyebrow">{list.kind === "stokvel" ? "Stokvel list" : list.kind === "errands" ? "Errands" : "Shopping list"}</span><h3>{list.name}</h3><span>{items.length} items · {list.budget_cents === null ? "No budget" : `Budget ${money(list.budget_cents)}`}</span></div>
         <button type="button" className="driver-button driver-button-small driver-button-green" aria-expanded={isExpanded} aria-controls={hasListContent ? `driver-shop-run-list-${run.id}` : undefined} onClick={() => setFullscreen(isExpanded ? null : run.id)}>{isExpanded ? "Close list" : "View full list"}</button>
       </header>
+      {runErrors[run.id] && <p role="alert" className="driver-notice driver-notice-error">{runErrors[run.id]}</p>}
       {isExpanded && <section className="driver-shop-run-summary" aria-label="Shop List details">
         <div><span>Estimated items</span><strong>{money(list.subtotal_cents)}</strong></div>
         <div><span>Budget</span><strong>{list.budget_cents === null ? "Not set" : money(list.budget_cents)}</strong></div>
@@ -309,7 +315,9 @@ export function DriverShopRuns({ board, active, onReload }: {
         <label>Brown bags
           <input type="number" min="0" max="100" value={bagCounts[run.id] ?? 0} onChange={(event) => setBagCounts((current) => ({ ...current, [run.id]: Number(event.target.value) }))} />
         </label>
-        <button type="button" className="driver-button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "complete", bagCount: bagCounts[run.id] ?? 0 })}>Pack and complete shopping</button>
+        <button type="button" className="driver-button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "complete", bagCount: bagCounts[run.id] ?? 0 })}>
+          {busy === `${run.id}:complete` ? "Packing and completing…" : "Pack and complete shopping"}
+        </button>
       </div>}
       {isActive && run.status === "packed" && <button className="driver-button" type="button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "transition", status: "out_for_delivery" })}>Start delivery</button>}
       {isActive && run.status === "out_for_delivery" && <button className="driver-button" type="button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "transition", status: "delivered" })}>Mark delivered</button>}
@@ -323,7 +331,6 @@ export function DriverShopRuns({ board, active, onReload }: {
 
   return <section className="driver-section">
     <div className="driver-section-heading"><h2>{active.length ? "Your Shop Runs" : "Available Shop Runs"}</h2><span>{active.length} active</span></div>
-    {error && <p role="alert" className="driver-notice driver-notice-error">{error}</p>}
     {active.length > 0 && active.map((run) => runCard(run, true))}
     {!active.length && board.map((run) => runCard(run, false))}
     {!active.length && !board.length && <div className="driver-card driver-empty"><h3>No Shop Runs available</h3><p>Submitted Shop Lists appear here for shoppers to accept.</p></div>}
