@@ -1375,8 +1375,10 @@ export function MarketHome({
     <main className={`cm-page ${browseMode ? "cm-browse-content" : "cm-home-page"}${catalogueMode ? " cm-shop-catalogue-page" : ""}`}>
       {browseMode ? <>
         <div className="cm-browse-heading">
-          <h1>{catalogueMode ? "Shop local stores" : isBrowseScoped ? browseTitle : "Shop local stores"}</h1>
-          <p>{catalogueMode ? "Explore shops and menus from every local group." : isBrowseScoped ? `${browseTitle} shops and menus near ${area}` : "Explore shops and menus from every local group."}</p>
+          <h1>{catalogueMode ? "Shop" : isBrowseScoped ? browseTitle : "Shop local stores"}</h1>
+          <p>{browseService?.id === "local-markets"
+            ? "Fresh fruit and vegetable bundles from nearby street-market sellers."
+            : catalogueMode ? "Browse products from local shops and fresh produce sellers." : isBrowseScoped ? `${browseTitle} shops and menus near ${area}` : "Explore shops and menus from every local group."}</p>
           <div className="cm-shoplist-search-row">
             <button className="cm-multi-search" type="button" onClick={openSearch}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
@@ -1561,23 +1563,20 @@ export function MarketHome({
         </div>
       </>}
 
-      <div className="cm-filter-rail" role="group" aria-label={catalogueMode ? "Shop products" : "Filter shops"}>
-        {catalogueMode
-          ? <button type="button" className="is-active" aria-pressed="true" onClick={() => {
-            setCatalogueCategory("All items");
-            setActiveBrowseCategory(undefined);
-            setActiveBrowseService(undefined);
-            setActiveBrowseDepartment(null);
-          }}>All items</button>
-          : <>
-            <button type="button" className={filter === "all" ? "is-active" : ""} aria-pressed={filter === "all"} onClick={() => { setFilter("all"); setSelectedCategories([]); }}>All local shops</button>
-            <button type="button" className={filter === "offers" ? "is-active" : ""} aria-pressed={filter === "offers"} onClick={() => setFilter("offers")}>Current offers</button>
-          </>}
-      </div>
+      {!catalogueMode && <div className="cm-filter-rail" role="group" aria-label="Filter shops">
+        <button type="button" className={filter === "all" ? "is-active" : ""} aria-pressed={filter === "all"} onClick={() => { setFilter("all"); setSelectedCategories([]); }}>All local shops</button>
+        <button type="button" className={filter === "offers" ? "is-active" : ""} aria-pressed={filter === "offers"} onClick={() => setFilter("offers")}>Current offers</button>
+      </div>}
       {catalogueMode
         ? <ShopCataloguePage
           selectedCategory={catalogueCategory}
           searchQuery={query}
+          onSelectedCategory={(category) => {
+            setCatalogueCategory(category);
+            setActiveBrowseCategory(undefined);
+            setActiveBrowseService(undefined);
+            setActiveBrowseDepartment(null);
+          }}
         />
         : browseMode && browseService?.id === "local-markets" ? <div id="market-results">
           {loading ? <Loader size={88} label="Loading fresh market listings…" className="fm-loader--block" /> : loadError ? <section className="cm-empty-state" role="alert">
