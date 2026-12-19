@@ -5162,6 +5162,7 @@ html body .cm-address-options-backdrop{background:rgba(0,20,19,.45)}
 /* Customer bottom navigation: larger icons and labels on every screen size. */
 .cm-tabbar .cm-tab-icon{width:30px;height:30px}
 .cm-tabbar .cm-tab-icon svg,.cm-tabbar .cm-tab-icon img{width:29px;height:29px}
+.cm-tabbar .cm-tab-icon img.cm-shops-icon{width:34px;height:34px}
 .cm-tabbar .cm-tab-label,.cm-tabbar .cm-tab.is-active .cm-tab-label{font-size:13px;line-height:1.1}
 
 /* Landing final shape rules: ticker removed, neighbourhood cards rounded,
