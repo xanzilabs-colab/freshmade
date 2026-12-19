@@ -97,6 +97,28 @@ export async function GET(request: Request) {
     ]);
   }
   const now = Date.now();
+  const visibilityTimestamp = new Date(now).toISOString();
+  const [
+    { data: activeVisibilityBookings, error: visibilityBookingError },
+    { data: visibilityPlacements, error: visibilityPlacementError },
+  ] = await Promise.all([
+    admin.from("shop_visibility_bookings")
+      .select("id,vendor_id,type,created_at")
+      .eq("status", "active")
+      .lte("starts_at", visibilityTimestamp)
+      .gt("ends_at", visibilityTimestamp)
+      .order("created_at", { ascending: true })
+      .limit(200),
+    admin.from("campaign_placements")
+      .select("placement_type,anchor_section_id,max_advertisers,is_enabled")
+      .eq("booking_tab", "shop_visibility")
+      .eq("is_enabled", true),
+  ]);
+  if (visibilityBookingError) return Response.json({ error: "Could not load sponsored shop visibility." }, { status: 500 });
+  if (visibilityPlacementError) return Response.json({ error: "Could not load shop visibility placements." }, { status: 500 });
+  const paidVisibilityVendorIds = new Set((activeVisibilityBookings ?? [])
+    .filter((booking) => (visibilityPlacements ?? []).some((placement) => placement.placement_type === booking.type))
+    .map((booking) => booking.vendor_id));
   let visibleRows = (data ?? []).filter((vendor) => !vendor.compliance_documents_due_at || Date.parse(vendor.compliance_documents_due_at) > now);
   const [statuses, { data: activeOrders, error: activeOrdersError }] = await Promise.all([
     Promise.all(visibleRows.map((vendor) => admin.rpc("vendor_is_open_now", { p_vendor: vendor.id }))),
@@ -116,6 +138,7 @@ export async function GET(request: Request) {
   const snapshotVendorIds = new Set((lastOpenSnapshots ?? []).flatMap((snapshot) => snapshot.card_ids.map(String)));
   const isOpenByVendor = new Map(visibleRows.map((vendor, index) => [vendor.id, statuses[index].data === true]));
   visibleRows = visibleRows.filter((vendor) => isOpenByVendor.get(vendor.id)
+    || paidVisibilityVendorIds.has(vendor.id)
     || !vendor.zone_id
     || snapshotVendorIds.has(vendor.id)
     || isLocalMarketVendor(vendor));
@@ -296,21 +319,6 @@ export async function GET(request: Request) {
     };
   });
   const vendorById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
-  const [{ data: activeVisibilityBookings, error: visibilityBookingError }, { data: visibilityPlacements, error: visibilityPlacementError }] = await Promise.all([
-    admin.from("shop_visibility_bookings")
-      .select("id,vendor_id,type,created_at")
-      .eq("status", "active")
-      .lte("starts_at", new Date().toISOString())
-      .gt("ends_at", new Date().toISOString())
-      .order("created_at", { ascending: true })
-      .limit(200),
-    admin.from("campaign_placements")
-      .select("placement_type,anchor_section_id,max_advertisers,is_enabled")
-      .eq("booking_tab", "shop_visibility")
-      .eq("is_enabled", true),
-  ]);
-  if (visibilityBookingError) return Response.json({ error: "Could not load sponsored shop visibility." }, { status: 500 });
-  if (visibilityPlacementError) return Response.json({ error: "Could not load shop visibility placements." }, { status: 500 });
   const visibilitySlots: {
     id: string;
     type: string;
@@ -367,7 +375,7 @@ export async function GET(request: Request) {
         && /braai|grill|meat|wings|kota/i.test(`${product.name} ${product.menu_category}`))
       .map((product) => ({ vendorId, product }));
   }).sort((a, b) => b.product.order_count - a.product.order_count).slice(0, 5);
-  if (collectionProducts.length >= 3) {
+  if (collectionProducts.length > 0) {
     const collectionLimit = (visibilityPlacements ?? []).find((placement) => placement.anchor_section_id === "sponsored_collection_anchor")?.max_advertisers ?? 5;
     for (const { vendorId, product } of collectionProducts) visibilitySlots.push({
       id: `collection:${product.id}`,

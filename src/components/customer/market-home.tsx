@@ -18,6 +18,7 @@ import { StockCount } from "./stock-count";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { matchesShopCatalogueCategory } from "@/lib/shop-catalogue-category";
+import { insertSponsored } from "@/lib/marketplace-sponsored";
 import { ShopCataloguePage } from "./shop-catalogue-page";
 import { localMarketBundleLabel } from "@/lib/local-markets";
 import { shopCoverPlaceholder, SHOP_LOGO_PLACEHOLDER } from "@/lib/shop-image-placeholders";
@@ -178,18 +179,6 @@ function browseDepartmentPillStyle(index: number, count: number): CSSProperties 
   };
 }
 
-function insertSponsored<T>(organic: readonly T[], sponsored: readonly T[], interval: number, cap: number) {
-  const result: (T & { sponsored?: boolean })[] = [];
-  let sponsorIndex = 0;
-  organic.forEach((item, index) => {
-    result.push({ ...item, sponsored: false });
-    if ((index + 1) % interval !== 0 || sponsorIndex >= cap || sponsorIndex >= sponsored.length) return;
-    result.push({ ...sponsored[sponsorIndex], sponsored: true });
-    sponsorIndex += 1;
-  });
-  return result;
-}
-
 function closedStatusLabel(vendor: Pick<Vendor, "is_checked_in" | "next_open_at">) {
   if (!vendor.is_checked_in) return "Not checked in";
   if (!vendor.next_open_at) return "Closed";
@@ -201,7 +190,7 @@ function closedStatusLabel(vendor: Pick<Vendor, "is_checked_in" | "next_open_at"
   return `Closed · Opens at ${time}`;
 }
 
-function ProductCard({ product, vendor, sponsored = false }: { product: Product; vendor: Vendor; sponsored?: boolean }) {
+function ProductCard({ product, vendor, sponsored = false, readyNow = false }: { product: Product; vendor: Vendor; sponsored?: boolean; readyNow?: boolean }) {
   const cart = useCart();
   const stockCount = product.track_stock
     ? product.nearby_stock_count ?? product.stock_count
@@ -220,10 +209,10 @@ function ProductCard({ product, vendor, sponsored = false }: { product: Product;
     {stockCount !== null && <StockCount count={stockCount} nearby={product.nearby_stock_count !== null} />}
     {vendor.high_volume && <HighVolumeNotice />}
   </>;
-  if (!vendor.is_open) return <Link className="cm-dish-card" href={`/v/${vendor.slug}`} aria-label={`${product.name} from closed shop ${vendor.business_name}. Browse shop`}>
+  if (!vendor.is_open) return <Link className={`cm-dish-card${readyNow ? " cm-ready-now-card" : ""}`} href={`/v/${vendor.slug}`} aria-label={`${product.name} from closed shop ${vendor.business_name}. Browse shop`}>
     {content}
   </Link>;
-  return <button type="button" className="cm-dish-card" onClick={() => cart.openOptions(product.id)} disabled={!product.is_available}>
+  return <button type="button" className={`cm-dish-card${readyNow ? " cm-ready-now-card" : ""}`} onClick={() => cart.openOptions(product.id)} disabled={!product.is_available}>
     {content}
   </button>;
 };
@@ -1174,6 +1163,8 @@ export function MarketHome({
     .map((slug) => categories.find((category) => category.slug === slug))
     .filter((category): category is Category => Boolean(category));
   const homeOrder = useMemo(() => resolveHomepageSectionOrder(homeSections), [homeSections]);
+  const homeOrderWithReadyNow: (HomepageSectionId | "ready_now")[] = [...homeOrder];
+  homeOrderWithReadyNow.splice(Math.max(0, homeOrderWithReadyNow.indexOf("popular_near_you") + 1), 0, "ready_now");
   const visibleHomePlacements = useMemo(() => homepageCampaignPlacements(homePlacements), [homePlacements]);
   const missingPlacementAnchors = useMemo(() => missingHomepagePlacementAnchors(visibleHomePlacements, homeOrder), [homeOrder, visibleHomePlacements]);
   useEffect(() => {
@@ -1194,9 +1185,9 @@ export function MarketHome({
       && slot.anchor_section_id === sectionId)
       .flatMap((slot) => {
         if (!slot.product_id || seen.has(slot.product_id)) return [];
-        const vendor = visible.find((item) => item.id === slot.vendor_id);
+        const vendor = vendors.find((item) => item.id === slot.vendor_id);
         const product = vendor?.products.find((item) => item.id === slot.product_id);
-        if (!vendor || !product) return [];
+        if (!vendor || !product || !product.is_available || !productInStock(product)) return [];
         seen.add(product.id);
         return [{ product, vendor }];
       });
@@ -1206,7 +1197,7 @@ export function MarketHome({
     return shopVisibility.filter((slot) => slot.type === "featured_store_card" && slot.anchor_section_id === sectionId)
       .flatMap((slot) => {
         if (seen.has(slot.vendor_id)) return [];
-        const vendor = visible.find((item) => item.id === slot.vendor_id);
+        const vendor = vendors.find((item) => item.id === slot.vendor_id);
         if (!vendor) return [];
         seen.add(vendor.id);
         return [{ vendor }];
@@ -1215,25 +1206,36 @@ export function MarketHome({
   function productCardsForSection(sectionId: HomepageSectionId, organic: SponsoredProductItem[], maxCards = 20) {
     const sponsored = sponsoredProductsAt(sectionId);
     if (!sponsored.length) return organic.slice(0, maxCards);
-    const paidCount = Math.min(2, sponsored.length, Math.max(0, Math.floor(organic.length / 5)));
-    if (!paidCount) return organic.slice(0, maxCards);
+    const paidCount = Math.min(2, sponsored.length, maxCards);
     const organicCount = Math.max(0, maxCards - paidCount);
-    return insertSponsored(organic.slice(0, organicCount), sponsored, 5, paidCount);
+    return insertSponsored(organic.slice(0, organicCount), sponsored.slice(0, paidCount), 5, paidCount);
   }
   function vendorCardsForSection(sectionId: HomepageSectionId, organic: Vendor[], maxCards: number, organicInterval: number) {
     const sponsored = sponsoredVendorsAt(sectionId);
     if (!sponsored.length) return organic.slice(0, maxCards).map((vendor) => ({ vendor, sponsored: false }));
-    const paidCount = Math.min(2, sponsored.length, Math.max(0, Math.floor(organic.length / organicInterval)));
-    if (!paidCount) return organic.slice(0, maxCards).map((vendor) => ({ vendor, sponsored: false }));
+    const paidCount = Math.min(2, sponsored.length, maxCards);
     const organicCount = Math.max(0, maxCards - paidCount);
     return insertSponsored(
       organic.slice(0, organicCount).map((vendor) => ({ vendor, sponsored: false })),
-      sponsored.slice(0, paidCount),
+      sponsored.slice(0, paidCount).map(({ vendor }) => ({ vendor, sponsored: true })),
       organicInterval,
       paidCount,
     );
   }
-  function homeSectionContent(sectionId: HomepageSectionId) {
+  const readyNowItems = useMemo(() => visible.flatMap((vendor) => {
+    if (!vendor.is_open) return [];
+    const product = vendor.products
+      .filter((item) => item.ready_now && item.is_available && productInStock(item))
+      .sort((a, b) => b.order_count - a.order_count)[0];
+    return product ? [{ product, vendor }] : [];
+  }).sort((a, b) => b.product.order_count - a.product.order_count).slice(0, 15), [visible]);
+  function homeSectionContent(sectionId: HomepageSectionId | "ready_now") {
+    if (sectionId === "ready_now") return readyNowItems.length > 0 ? <section className="cm-section" aria-label="Ready now">
+      <div className="cm-section-heading"><h2>Ready now</h2><span>One item from each shop</span></div>
+      <div className="cm-dish-rail cm-ready-now-rail">
+        {readyNowItems.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} readyNow />)}
+      </div>
+    </section> : null;
     if (sectionId === "hero") return <PromotionBanners />;
     if (sectionId === "quick_picks") return null;
     if (sectionId === "popular_near_you") {
@@ -1255,11 +1257,13 @@ export function MarketHome({
     }
     if (sectionId === "food_near_you") {
       const section = serviceSections.find((item) => item.service.id === "food");
-      if (!section) return null;
-      const cards = vendorCardsForSection("food_near_you", section.vendors, 10, 5);
-      const products = productCardsForSection("food_near_you", section.items, 10);
+      const organicVendors = section?.vendors ?? [];
+      const organicItems = section?.items ?? [];
+      const cards = vendorCardsForSection("food_near_you", organicVendors, 10, 5);
+      const products = productCardsForSection("food_near_you", organicItems, 10);
+      if (!cards.length && !products.length) return null;
       return <section className="cm-section" aria-label="Food near you">
-        <div className="cm-section-heading"><h2>Food near you</h2><span>{section.vendors.length} local shops</span></div>
+        <div className="cm-section-heading"><h2>Food near you</h2><span>{organicVendors.length} local shops</span></div>
         <div className="cm-dish-rail">{products.map(({ product, vendor, sponsored }, index) => <ProductCard key={`${product.id}:${index}`} product={product} vendor={vendor} sponsored={sponsored} />)}</div>
         <div className="cm-vendor-rail">{cards.map(({ vendor, sponsored }, index) => <VendorCard key={`${vendor.id}:${index}`} vendor={vendor} sponsored={sponsored} />)}</div>
       </section>;
@@ -1284,7 +1288,7 @@ export function MarketHome({
     }
     if (sectionId === "sponsored_collection_anchor") {
       const products = sponsoredProductsAt("sponsored_collection_anchor").slice(0, 5);
-      return products.length >= 3 ? <section className="cm-section" aria-label="Sponsored collection">
+      return products.length > 0 ? <section className="cm-section" aria-label="Sponsored collection">
         <div className="cm-section-heading"><h2>Weekend braai picks</h2><span>Sponsored collection</span></div>
         <div className="cm-dish-rail">{products.map(({ product, vendor, sponsored }, index) => <ProductCard key={`${product.id}:${index}`} product={product} vendor={vendor} sponsored={sponsored} />)}</div>
       </section> : null;
@@ -1572,11 +1576,13 @@ export function MarketHome({
           <p>Promoted shops and discounted items will appear here when available.</p>
           <button type="button" className="cm-button cm-button--small" onClick={() => setFilter("all")}>Show all shops</button>
         </section> : !browseMode ? <>
-          {homeOrder.map((sectionId) => <Fragment key={sectionId}>
-            {placementsAt(sectionId, "inside")}
-            {homeSectionContent(sectionId)}
-            {placementsAt(sectionId, "after")}
-          </Fragment>)}
+          {homeOrderWithReadyNow.map((sectionId) => sectionId === "ready_now"
+            ? <Fragment key={sectionId}>{homeSectionContent(sectionId)}</Fragment>
+            : <Fragment key={sectionId}>
+              {placementsAt(sectionId, "inside")}
+              {homeSectionContent(sectionId)}
+              {placementsAt(sectionId, "after")}
+            </Fragment>)}
           {!visible.length && <section className="cm-empty-state">
             <span className="cm-empty-icon"><CategoryIcon name="Hot Plates" className="h-8 w-8" /></span>
             <h2>No shops here yet. We’ll let you know when they open.</h2>

@@ -98,7 +98,7 @@ export function CustomerBottomNav() {
 
   if (path === "/checkout" || path.startsWith("/dev/")) return null;
   return <nav ref={navRef} aria-label="Customer navigation" className="cm-tabbar" style={{ position: "fixed", left: 0, right: 0, bottom: 0, transform: "none" }}>
-    <span className="cm-tab-indicator" aria-hidden="true" style={indicator ? { left: indicator.left, width: indicator.width } : { left: 5, width: 0 }} />
+    {activeIndex >= 0 && indicator && <span className="cm-tab-indicator" aria-hidden="true" style={{ left: indicator.left, width: indicator.width }} />}
     {items.map((item, index) => {
       const active = item.href === "/order"
         ? path === "/order" || path.startsWith("/v/")

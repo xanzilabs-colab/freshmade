@@ -5436,6 +5436,7 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shop-redesign-section-heading p{margin:5px 0 0;color:#647078;font-size:13px}
 .cm-shop-redesign-section-heading>button{flex:none;border:0;background:transparent;color:#008c86;font-weight:800;cursor:pointer}
 .cm-shop-redesign-carousel,.cm-fresh-market-carousel{display:flex;gap:16px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding:2px 1px 12px}
+.cm-shop-redesign-carousel,.cm-fresh-market-carousel{box-sizing:border-box;width:100vw;max-width:none;margin-left:calc(50% - 50vw);padding-right:max(16px,calc((100vw - 1240px)/2 + 16px));padding-left:max(16px,calc((100vw - 1240px)/2 + 16px))}
 .cm-shop-redesign-carousel:focus-visible,.cm-fresh-market-carousel:focus-visible{outline:2px solid #00bdb6;outline-offset:3px}
 .cm-shop-redesign-card{position:relative;display:grid;flex:0 0 168px;min-width:0;align-content:start;scroll-snap-align:start;border-radius:14px;background:#fff}
 .cm-shop-redesign-carousel--most-bought .cm-shop-redesign-card{flex-basis:min(220px,calc((100% - 32px)/3))}
@@ -5520,6 +5521,8 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shop-search-list .cm-fresh-market-card>.cm-shop-redesign-copy{grid-column:2;grid-row:1;padding:0}
 .cm-shop-search-list .cm-fresh-market-card>.cm-shop-redesign-actions{grid-column:3;grid-row:1;margin:0}
 .cm-shop-redesign-footer{padding:24px 0 10px;color:#68747c;font-size:12px;text-align:center}
+.cm-ready-now-rail{gap:8px}
+.cm-ready-now-rail .cm-ready-now-card{width:calc((100vw - 56px)/4)}
 .cm-shop-skeleton{display:block;overflow:hidden;border-radius:10px;background:linear-gradient(90deg,#edf2f1 25%,#f8fbfa 40%,#edf2f1 60%);background-size:300% 100%;animation:cm-shop-skeleton 1.4s ease infinite}
 .cm-shop-skeleton-heading{width:220px;height:24px}
 .cm-shop-redesign-carousel .cm-shop-skeleton-card{display:grid;flex:0 0 168px;gap:9px}
@@ -5527,6 +5530,7 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shop-skeleton-card>i{height:12px}
 @keyframes cm-shop-skeleton{to{background-position:-150% 0}}
 @media(min-width:640px){
+  .cm-ready-now-rail .cm-ready-now-card{width:calc((100vw - 84px)/4)}
   .cm-shop-redesign-card{flex-basis:200px}
   .cm-shop-section--hero .cm-shop-redesign-card{flex-basis:340px}
   .cm-shop-section--compact .cm-shop-redesign-card,.cm-shop-redesign-card--compact{flex-basis:112px;width:112px;height:112px}
