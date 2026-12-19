@@ -3048,18 +3048,16 @@ body:has(.cm-checkout-app){background:#fff}
 .cm-shop-entry-cards strong{font-size:13px}.cm-shop-entry-cards small{color:var(--fm-mute);font-size:11px;line-height:1.25}
 .cm-shop-catalogue-status{padding:32px 0;color:var(--fm-mute);text-align:center}
 .cm-shop-catalogue-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;margin-top:18px}
-.cm-shop-product-card{display:grid;gap:4px;min-width:0;padding:8px;border:1px solid var(--fm-teal);border-radius:18px;background:#fff}
+.cm-shop-product-card{display:grid;gap:4px;min-width:0}
 .cm-shop-product-image{position:relative;aspect-ratio:1;overflow:hidden;border-radius:16px;background:#fff}
 .cm-shop-product-image>img{object-fit:contain}
 .cm-shop-product-card>strong{overflow:hidden;font-size:14px;text-overflow:ellipsis;white-space:nowrap}
 .cm-shop-product-card>small{color:var(--fm-mute);font-size:11px}
 .cm-shop-product-card>b{color:var(--fm-teal-dark);font-size:15px}
 .cm-shop-product-add,.cm-shop-product-stepper{position:absolute;right:8px;bottom:8px}
-.cm-shop-product-add{display:grid;width:40px;height:40px;place-items:center;border:0;border-radius:50%;background:var(--fm-teal);color:#fff;font-size:24px;line-height:1}
-.cm-shop-product-add img{display:block;width:24px;height:24px;object-fit:contain}
+.cm-shop-product-add{width:40px;height:40px;border:0;border-radius:50%;background:var(--fm-teal);color:#fff;font-size:24px;line-height:1}
 .cm-shop-product-stepper{display:grid;grid-template-columns:32px 24px 32px;align-items:center;height:40px;border-radius:999px;background:#fff;box-shadow:0 2px 8px rgba(15,23,42,.18)}
 .cm-shop-product-stepper button{height:40px;border:0;background:transparent;font-size:20px}
-.cm-shop-product-stepper button:last-child img{display:block;width:18px;height:18px;object-fit:contain}
 .cm-shop-product-stepper span{text-align:center;font-size:13px;font-weight:800}
 .cm-shop-product-stock{justify-self:start;padding:3px 7px;border-radius:999px;background:var(--fm-teal-bg);color:var(--fm-teal-dark);font-size:10px;font-weight:800}
 .cm-shop-product-availability{font-size:10px!important}
