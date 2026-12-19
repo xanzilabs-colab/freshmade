@@ -544,6 +544,10 @@ button[aria-busy="true"]{cursor:progress}
 .cm-dish-image>.cm-promotion-tag,.cm-vendor-photo>.cm-promotion-tag{position:absolute;top:9px;left:8px;z-index:1}
 .cm-dish-card>strong{display:block;margin-top:9px;color:#111;font-size:15px;font-weight:400;line-height:1.25}
 .cm-dish-image img.cm-dish-shop-logo{inset:auto!important;bottom:12px!important;left:14px!important;width:52px!important;height:52px!important;padding:0!important;border:2px solid #fff;border-radius:10px;background:#fff;object-fit:cover;box-shadow:0 2px 8px rgba(15,23,42,.18)}
+.cm-ready-now-image{border-radius:16px}
+.cm-dish-image img.cm-ready-now-logo{top:10px!important;right:10px!important;bottom:auto!important;left:auto!important;width:34px!important;height:34px!important;padding:4px!important;border:1px solid rgba(255,255,255,.9)!important;border-radius:50%!important;background:#fff;object-fit:cover;box-shadow:0 2px 8px rgba(15,23,42,.2)}
+.cm-ready-now-price{position:absolute;bottom:10px;left:10px;z-index:2;padding:5px 9px;border-radius:999px;background:#008c86;color:#fff;font-size:12px;font-weight:850;line-height:1.1;box-shadow:0 2px 7px rgba(0,0,0,.2)}
+.cm-dish-rail--three-up .cm-dish-card{width:calc((100vw - 56px)/3)}
 .cm-market-popular-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;margin:0;padding:0}
 .cm-market-popular-heading h2{margin:0;font:800 24px/1.1 var(--fm-head);letter-spacing:-.02em}
 .cm-market-popular-heading button{flex:none;padding:0;border:0;background:transparent;color:var(--fm-teal-dark);font-size:14px;font-weight:700}
@@ -5436,7 +5440,7 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shop-redesign-section-heading p{margin:5px 0 0;color:#647078;font-size:13px}
 .cm-shop-redesign-section-heading>button{flex:none;border:0;background:transparent;color:#008c86;font-weight:800;cursor:pointer}
 .cm-shop-redesign-carousel,.cm-fresh-market-carousel{display:flex;gap:16px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding:2px 1px 12px}
-.cm-shop-redesign-carousel,.cm-fresh-market-carousel{box-sizing:border-box;width:100vw;max-width:none;margin-left:calc(50% - 50vw);padding-right:max(16px,calc((100vw - 1240px)/2 + 16px));padding-left:max(16px,calc((100vw - 1240px)/2 + 16px))}
+.cm-shop-redesign-carousel,.cm-fresh-market-carousel{box-sizing:border-box;width:100vw;max-width:none;margin-left:calc(50% - 50vw);padding-right:max(16px,calc((100vw - 1240px)/2 + 16px));padding-left:max(24px,calc((100vw - 1240px)/2 + 24px))}
 .cm-shop-redesign-carousel:focus-visible,.cm-fresh-market-carousel:focus-visible{outline:2px solid #00bdb6;outline-offset:3px}
 .cm-shop-redesign-card{position:relative;display:grid;flex:0 0 168px;min-width:0;align-content:start;scroll-snap-align:start;border-radius:14px;background:#fff}
 .cm-shop-redesign-carousel--most-bought .cm-shop-redesign-card{flex-basis:min(220px,calc((100% - 32px)/3))}
@@ -5482,6 +5486,8 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shop-redesign-card--list .cm-shop-redesign-copy>strong{white-space:normal}
 .cm-shop-redesign-card--list .cm-shop-redesign-stock,.cm-shop-redesign-card--list .cm-shop-partners{display:none}
 .cm-shop-redesign-card--list .cm-shop-redesign-add,.cm-shop-redesign-card--list .cm-shop-redesign-stepper{right:10px;bottom:auto;top:50%;transform:translateY(-50%)}
+.cm-shop-redesign-card--list .cm-shop-redesign-add{top:5px;right:5px;transform:none;width:24px;min-width:24px;height:24px;padding:4px}
+.cm-shop-redesign-card--list .cm-shop-redesign-add img{width:14px;height:14px}
 .cm-fresh-market-band{margin:30px 0;padding:24px;border-radius:20px;background:#f1faf9}
 .cm-fresh-market-carousel{align-items:stretch}
 .cm-fresh-market-card{position:relative;display:grid;flex:0 0 220px;align-content:start;scroll-snap-align:start}
@@ -5530,6 +5536,7 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shop-skeleton-card>i{height:12px}
 @keyframes cm-shop-skeleton{to{background-position:-150% 0}}
 @media(min-width:640px){
+  .cm-dish-rail--three-up .cm-dish-card{width:calc((100% - 36px)/3)}
   .cm-ready-now-rail .cm-ready-now-card{width:calc((100vw - 84px)/4)}
   .cm-shop-redesign-card{flex-basis:200px}
   .cm-shop-section--hero .cm-shop-redesign-card{flex-basis:340px}

@@ -196,18 +196,22 @@ function ProductCard({ product, vendor, sponsored = false, readyNow = false }: {
     ? product.nearby_stock_count ?? product.stock_count
     : null;
   const content = <>
-    <div className="cm-dish-image">
+    <div className={`cm-dish-image${readyNow ? " cm-ready-now-image" : ""}`}>
       {product.image
         ? <Image src={product.image} alt="" fill sizes="(max-width: 639px) 42vw, (max-width: 1023px) 25vw, 220px" unoptimized />
         : <CategoryIcon name={vendor.category?.name} className="h-10 w-10" />}
-      <ShopFallbackImage className="cm-dish-shop-logo" src={vendor.logo} fallbackSrc={SHOP_LOGO_PLACEHOLDER} alt="" width={42} height={42} unoptimized />
-      {sponsored ? <PromotionTag label="Sponsored" /> : product.promotionLabel && <PromotionTag label={product.promotionLabel} />}
+      <ShopFallbackImage className={`cm-dish-shop-logo${readyNow ? " cm-ready-now-logo" : ""}`} src={vendor.logo} fallbackSrc={SHOP_LOGO_PLACEHOLDER} alt="" width={readyNow ? 34 : 42} height={readyNow ? 34 : 42} unoptimized />
+      {readyNow
+        ? <span className="cm-ready-now-price">{zar(product.price_cents)}</span>
+        : sponsored ? <PromotionTag label="Sponsored" /> : product.promotionLabel && <PromotionTag label={product.promotionLabel} />}
       {!vendor.is_open && <span className="cm-dish-closed-overlay">{closedStatusLabel(vendor)}</span>}
     </div>
-    <strong className="cm-dish-name">{product.name}</strong>
-    <span className="cm-dish-meta"><b>{zar(product.price_cents)}</b> · {vendor.business_name}</span>
-    {stockCount !== null && <StockCount count={stockCount} nearby={product.nearby_stock_count !== null} />}
-    {vendor.high_volume && <HighVolumeNotice />}
+    {!readyNow && <>
+      <strong className="cm-dish-name">{product.name}</strong>
+      <span className="cm-dish-meta"><b>{zar(product.price_cents)}</b> · {vendor.business_name}</span>
+      {stockCount !== null && <StockCount count={stockCount} nearby={product.nearby_stock_count !== null} />}
+      {vendor.high_volume && <HighVolumeNotice />}
+    </>}
   </>;
   if (!vendor.is_open) return <Link className={`cm-dish-card${readyNow ? " cm-ready-now-card" : ""}`} href={`/v/${vendor.slug}`} aria-label={`${product.name} from closed shop ${vendor.business_name}. Browse shop`}>
     {content}
@@ -1264,7 +1268,7 @@ export function MarketHome({
       if (!cards.length && !products.length) return null;
       return <section className="cm-section" aria-label="Food near you">
         <div className="cm-section-heading"><h2>Food near you</h2><span>{organicVendors.length} local shops</span></div>
-        <div className="cm-dish-rail">{products.map(({ product, vendor, sponsored }, index) => <ProductCard key={`${product.id}:${index}`} product={product} vendor={vendor} sponsored={sponsored} />)}</div>
+        <div className="cm-dish-rail cm-dish-rail--three-up">{products.map(({ product, vendor, sponsored }, index) => <ProductCard key={`${product.id}:${index}`} product={product} vendor={vendor} sponsored={sponsored} />)}</div>
         <div className="cm-vendor-rail">{cards.map(({ vendor, sponsored }, index) => <VendorCard key={`${vendor.id}:${index}`} vendor={vendor} sponsored={sponsored} />)}</div>
       </section>;
     }
@@ -1272,7 +1276,7 @@ export function MarketHome({
       const products = productCardsForSection("kotas_near_you", kotaItems, 20);
       return products.length > 0 ? <section className="cm-section" aria-label="Kotas near you">
       <div className="cm-section-heading"><h2>Kotas near you</h2><span>{kotaItems.length} local favourites</span></div>
-      <div className="cm-dish-rail">{products.map(({ product, vendor, sponsored }, index) => <ProductCard key={`${product.id}:${index}`} product={product} vendor={vendor} sponsored={sponsored} />)}</div>
+      <div className="cm-dish-rail cm-dish-rail--three-up">{products.map(({ product, vendor, sponsored }, index) => <ProductCard key={`${product.id}:${index}`} product={product} vendor={vendor} sponsored={sponsored} />)}</div>
     </section> : null;
     }
     if (sectionId === "from_local_menus") return dishes.length > 0 ? <section className="cm-section" aria-label="From local menus">
