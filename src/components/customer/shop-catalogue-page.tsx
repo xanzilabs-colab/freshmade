@@ -50,11 +50,7 @@ type FreshListing = {
   distanceMeters?: number | null;
 };
 
-type CataloguePayload = {
-  products?: ShopProduct[];
-  departments?: { id: string; name: string; sort_order?: number }[];
-  categories?: { id: string; department_id: string; name: string; sort_order?: number }[];
-};
+type CataloguePayload = { products?: ShopProduct[] };
 type Density = "standard" | "compact" | "list";
 type GridSort = "nearest" | "popular" | "price_low" | "price_high" | "stock";
 type Section = { id: string; title: string; subtitle?: string; products: ShopProduct[]; variant: "hero" | "standard" | "compact" };
@@ -65,10 +61,6 @@ const cardText = (product: ShopProduct) =>
   `${product.name} ${product.brand ?? ""} ${product.sizeLabel ?? ""} ${product.departmentName ?? ""} ${product.categoryName ?? ""}`.toLowerCase();
 const normalized = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const freshMarketPageSize = 10;
-
-function gridAisle(item: ShopProduct | FreshListing) {
-  return item.categoryName ?? ("departmentName" in item ? item.departmentName : null) ?? "Other";
-}
 
 function isSnacks(product: ShopProduct) {
   return /snack|sweet|confection|chip|crisp/.test(`${product.departmentName ?? ""} ${product.categoryName ?? ""}`);
@@ -94,12 +86,9 @@ export function ShopCataloguePage({
   const cart = useCart();
   const [products, setProducts] = useState<ShopProduct[]>([]);
   const [freshListings, setFreshListings] = useState<FreshListing[]>([]);
-  const [departments, setDepartments] = useState<CataloguePayload["departments"]>([]);
-  const [categories, setCategories] = useState<CataloguePayload["categories"]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [sectionGrid, setSectionGrid] = useState<Section | null>(null);
-  const [aisleFilter, setAisleFilter] = useState("All aisles");
   const [density, setDensity] = useState<Density>("standard");
   const [sort, setSort] = useState<GridSort>("nearest");
   const [visibleCount, setVisibleCount] = useState(pageSize);
@@ -137,8 +126,6 @@ export function ShopCataloguePage({
       if (!catalogueResponse.ok) throw new Error(catalogueBody.error ?? "Could not load shop products. Please try again.");
       if (!active) return;
       setProducts(Array.isArray(catalogueBody.products) ? catalogueBody.products : []);
-      setDepartments(catalogueBody.departments ?? []);
-      setCategories(catalogueBody.categories ?? []);
       try {
         if (marketResult.status === "rejected") throw marketResult.reason;
         const marketResponse = marketResult.value;
@@ -215,8 +202,7 @@ export function ShopCataloguePage({
 
   const filteredGrid = useMemo(() => {
     const source = sectionGrid?.id === "fresh-market" ? marketResults : sectionGrid?.products ?? visibleProducts;
-    const aisleFiltered = aisleFilter === "All aisles" ? source : source.filter((item) => gridAisle(item) === aisleFilter);
-    return aisleFiltered.slice().sort((a, b) => {
+    return source.slice().sort((a, b) => {
       if (sort === "price_low") return a.priceCents - b.priceCents;
       if (sort === "price_high") return b.priceCents - a.priceCents;
       if (sort === "stock" && "combinedStock" in a && "combinedStock" in b) return b.combinedStock - a.combinedStock;
@@ -231,11 +217,10 @@ export function ShopCataloguePage({
       if ("stockQty" in a && "stockQty" in b) return a.categoryName.localeCompare(b.categoryName) || a.priceCents - b.priceCents;
       return 0;
     });
-  }, [aisleFilter, marketResults, sectionGrid, sort, visibleProducts]);
+  }, [marketResults, sectionGrid, sort, visibleProducts]);
 
   useEffect(() => {
     setVisibleCount(pageSize);
-    setAisleFilter("All aisles");
   }, [sectionGrid, selectedCategory, search, sort]);
 
   useEffect(() => {
@@ -333,23 +318,17 @@ export function ShopCataloguePage({
   };
 
   const categoryIsGardens = /gardens and local market|fresh from local markets/.test(normalized(selectedCategory));
-  const categoryDepartments = categoryIsGardens
-    ? departments?.filter((department) => /fresh produce|garden/i.test(department.name)) ?? []
-    : departments ?? [];
-  const categoryAisles = categories?.filter((category) => categoryDepartments.some((department) => department.id === category.department_id))
-    .map((category) => category.name) ?? [];
   const categoryProducts = selectedCategory === "All items"
     ? visibleProducts
     : visibleProducts.filter((product) => matchesShopCatalogueCategory(product, selectedCategory));
-  const groupedAisles = [...new Set(categoryProducts.map((product) => product.categoryName ?? product.departmentName ?? "Other"))];
   const bestSellers = categoryProducts.slice().sort((a, b) => b.combinedStock - a.combinedStock || a.name.localeCompare(b.name)).slice(0, 10);
 
   const gridItems = filteredGrid.slice(0, visibleCount);
-  const cols = density === "list" ? 1 : density === "compact" ? (viewport.width < 640 ? 4 : 8) : (viewport.width < 640 ? 2 : 6);
+  const cols = density === "list" ? 1 : density === "compact" ? (viewport.width < 640 ? 3 : 6) : (viewport.width < 640 ? 2 : 6);
   const gridTop = gridRef.current
     ? gridRef.current.getBoundingClientRect().top + window.scrollY
     : 0;
-  const rowHeight = density === "list" ? 96 : density === "compact" ? 150 : 330;
+  const rowHeight = density === "list" ? 112 : density === "compact" ? 260 : 330;
   const rowCount = Math.ceil(gridItems.length / cols);
   const firstRow = Math.min(rowCount, Math.max(0, Math.floor((viewport.top - gridTop) / rowHeight) - 2));
   const lastRow = Math.max(firstRow, Math.min(rowCount, Math.ceil((viewport.top + viewport.height - gridTop) / rowHeight) + 2));
@@ -357,52 +336,41 @@ export function ShopCataloguePage({
   const lastIndex = Math.min(gridItems.length, lastRow * cols);
   const virtualItems = gridItems.slice(firstIndex, lastIndex);
   const featureProduct = sectionGrid?.products.find((product) => product.featured);
-  const gridGroups = new Set(gridItems.map((product) => product.categoryName
-    ?? ("departmentName" in product ? product.departmentName : null)
-    ?? "Other"));
-  const hasAisleDividers = sectionGrid?.id !== "fresh-market" && gridGroups.size > 1;
-
   // Keep these as render helpers so cart updates do not remount scroll-snap rails.
   const renderProductCard = ({ product, variant }: { product: ShopProduct; variant: Density | "hero" }) => {
     const quantity = quantityFor(product.menuProductId);
     const stock = product.combinedStock;
     const maxQuantity = Math.min(50, product.selectedVendorStock);
     const canSchedule = Boolean(product.scheduledReleaseAt && product.estimatedDeliveryAt);
-    return <article className={`cm-shop-redesign-card cm-shop-redesign-card--${variant}`} key={product.id}>
+    const compactGridCard = variant === "compact" && Boolean(sectionGrid);
+    return <article className={`cm-shop-redesign-card cm-shop-redesign-card--${variant}${compactGridCard ? " cm-shop-redesign-card--compact-grid" : ""}`} key={product.id}>
       <div className="cm-shop-redesign-media">
         {product.image
           ? <Image src={product.image} alt={product.name} fill sizes="(max-width: 639px) 42vw, 220px" unoptimized loading="lazy" decoding="async" />
           : <span aria-hidden="true">🛒</span>}
         {product.sponsored && <span className="cm-shop-sponsored">Sponsored</span>}
-        {variant !== "compact" && variant !== "hero" && (quantity > 0
-          ? <div className="cm-shop-redesign-stepper">
-            <button type="button" aria-label={`Remove one ${product.name}`} onClick={() => setQuantity(product.menuProductId, quantity - 1, maxQuantity, () => addProduct(product))}>−</button>
-            <span>{quantity}</span>
-            <button type="button" aria-label={`Add one ${product.name}`} disabled={quantity >= maxQuantity} onClick={() => setQuantity(product.menuProductId, quantity + 1, maxQuantity, () => addProduct(product))}>+</button>
-          </div>
-          : <button className="cm-shop-redesign-add" type="button" aria-label={`Add ${product.name}`} disabled={!product.availableNow && !canSchedule} onClick={() => addProduct(product)}>
-            <Image src="/assets/icons-more/plus.png" alt="" width={24} height={24} unoptimized />
-          </button>)}
-        {variant === "compact" && <>
-          <span className="cm-shop-compact-price">{zar(product.priceCents)}</span>
-          {stock <= 10 && <i className="cm-shop-low-stock-dot" aria-label="Low stock" />}
-          {quantity > 0
-            ? <div className="cm-shop-compact-stepper" role="group" aria-label={`Quantity of ${product.name}`}>
-              <button type="button" aria-label={`Remove one ${product.name}`} onClick={() => setQuantity(product.menuProductId, quantity - 1, maxQuantity, () => addProduct(product))}>−</button>
-              <span aria-live="polite">{quantity}</span>
-              <button type="button" aria-label={`Add one ${product.name}`} disabled={quantity >= maxQuantity} onClick={() => setQuantity(product.menuProductId, quantity + 1, maxQuantity, () => addProduct(product))}>+</button>
-            </div>
-            : <button className="cm-shop-compact-add" type="button" aria-label={`Add ${product.name}`} disabled={(!product.availableNow && !canSchedule) || maxQuantity === 0} onClick={() => addProduct(product)}>+</button>}
-        </>}
+        {variant === "compact" && !compactGridCard && <span className="cm-shop-compact-price">{zar(product.priceCents)}</span>}
+        {variant === "compact" && stock <= 10 && <i className="cm-shop-low-stock-dot" aria-label="Low stock" />}
       </div>
-      {variant !== "compact" && <div className="cm-shop-redesign-copy">
+      {variant !== "hero" && (variant !== "compact" || compactGridCard) && <div className="cm-shop-redesign-copy">
         <strong title={product.name}>{product.name}</strong>
-        <small>{product.sizeLabel ?? "Standard"}</small>
+        {variant !== "compact" && <small>{product.sizeLabel ?? "Standard"}</small>}
         <b>{zar(product.priceCents)}</b>
-        {stock > 0 && <span className={stock <= 10 ? "cm-shop-redesign-stock is-low" : "cm-shop-redesign-stock"}>
+        {variant !== "compact" && stock > 0 && <span className={stock <= 10 ? "cm-shop-redesign-stock is-low" : "cm-shop-redesign-stock"}>
           {stock > 10 ? `${stock} in stock` : `Only ${stock} left`}
         </span>}
-        <small className="cm-shop-partners">Available from {product.partnerCount} nearby {product.partnerCount === 1 ? "partner" : "partners"}</small>
+        {variant !== "compact" && <small className="cm-shop-partners">Available from {product.partnerCount} nearby {product.partnerCount === 1 ? "partner" : "partners"}</small>}
+      </div>}
+      {variant !== "hero" && <div className={variant === "compact" ? "cm-shop-compact-actions" : "cm-shop-redesign-actions"}>
+        {quantity > 0
+          ? <div className="cm-shop-redesign-stepper" role="group" aria-label={`Quantity of ${product.name}`}>
+            <button type="button" aria-label={`Remove one ${product.name}`} onClick={() => setQuantity(product.menuProductId, quantity - 1, maxQuantity, () => addProduct(product))}>−</button>
+            <span aria-live="polite">{quantity}</span>
+            <button type="button" aria-label={`Add one ${product.name}`} disabled={quantity >= maxQuantity} onClick={() => setQuantity(product.menuProductId, quantity + 1, maxQuantity, () => addProduct(product))}>+</button>
+          </div>
+          : <button className="cm-shop-redesign-add" type="button" aria-label={`Add ${product.name}`} disabled={(!product.availableNow && !canSchedule) || maxQuantity === 0} onClick={() => addProduct(product)}>
+            <Image src="/assets/icons-more/plus.png" alt="" width={18} height={18} unoptimized />
+          </button>}
       </div>}
       {variant === "hero" && <button className="cm-shop-hero-action" type="button" onClick={() => openGrid({
         id: "popular", title: "Popular near you", products: popular, variant: "hero",
@@ -421,15 +389,6 @@ export function ShopCataloguePage({
       <div className="cm-fresh-market-image">
         <Image src={listing.image} alt={`${listing.categoryName}, ${listing.amountLabel}`} fill sizes="(max-width: 639px) 42vw, 200px" unoptimized loading="lazy" decoding="async" />
         {listing.stockQty <= 10 && <i className="cm-shop-low-stock-dot" aria-label="Low stock" />}
-        {quantity > 0
-          ? <div className="cm-shop-redesign-stepper">
-            <button type="button" aria-label={`Remove one ${listing.categoryName}`} onClick={() => setQuantity(listing.id, quantity - 1, maximum, () => addMarketListing(listing))}>−</button>
-            <span>{perKg ? `${(quantity * 0.5).toFixed(1)} kg` : quantity}</span>
-            <button type="button" aria-label={`Add one ${listing.categoryName}`} disabled={quantity >= maximum} onClick={() => setQuantity(listing.id, quantity + 1, maximum, () => addMarketListing(listing))}>+</button>
-          </div>
-          : <button className="cm-shop-redesign-add" type="button" aria-label={`Add ${listing.categoryName}`} onClick={() => addMarketListing(listing)}>
-            <Image src="/assets/icons-more/plus.png" alt="" width={24} height={24} unoptimized />
-          </button>}
       </div>
       <div className="cm-shop-redesign-copy">
         <strong>{listing.categoryName}</strong>
@@ -442,6 +401,17 @@ export function ShopCataloguePage({
             ? `${(listing.stockQty * 0.5).toFixed(1)} kg available`
             : listing.stockQty > 10 ? `${listing.stockQty} available` : `Only ${listing.stockQty} left`}
         </span>}
+      </div>
+      <div className="cm-shop-redesign-actions">
+        {quantity > 0
+          ? <div className="cm-shop-redesign-stepper" role="group" aria-label={`Quantity of ${listing.categoryName}`}>
+            <button type="button" aria-label={`Remove one ${listing.categoryName}`} onClick={() => setQuantity(listing.id, quantity - 1, maximum, () => addMarketListing(listing))}>−</button>
+            <span aria-live="polite">{perKg ? `${(quantity * 0.5).toFixed(1)} kg` : quantity}</span>
+            <button type="button" aria-label={`Add one ${listing.categoryName}`} disabled={quantity >= maximum} onClick={() => setQuantity(listing.id, quantity + 1, maximum, () => addMarketListing(listing))}>+</button>
+          </div>
+          : <button className="cm-shop-redesign-add" type="button" aria-label={`Add ${listing.categoryName}`} onClick={() => addMarketListing(listing)}>
+            <Image src="/assets/icons-more/plus.png" alt="" width={18} height={18} unoptimized />
+          </button>}
       </div>
       {line?.freshMarketAmount && <span className="sr-only">Added to cart</span>}
     </article>;
@@ -514,10 +484,6 @@ export function ShopCataloguePage({
   if (loadError) return <div className="cm-shop-catalogue-status" role="alert">{loadError}</div>;
 
   if (sectionGrid) {
-    const gridSourceIsMarket = sectionGrid.id === "fresh-market";
-    const aisleNames = gridSourceIsMarket
-      ? [...new Set(marketResults.map((item) => item.categoryName))]
-      : [...new Set(sectionGrid.products.map((product) => product.categoryName ?? product.departmentName ?? "Other"))];
     return <main className="cm-shop-section-grid-view" ref={gridRef} aria-label={`${sectionGrid.title} products`}>
       <header className="cm-shop-grid-title">
         <button type="button" onClick={closeGrid} aria-label="Back to Shop sections">← Back to Shop</button>
@@ -538,25 +504,14 @@ export function ShopCataloguePage({
           </select>
         </label>
       </div>
-      <nav className="cm-shop-aisle-filters" aria-label="Filter by aisle">
-        {["All aisles", ...aisleNames].map((aisle) => <button key={aisle} type="button" aria-pressed={aisleFilter === aisle} className={aisleFilter === aisle ? "is-active" : ""} onClick={() => setAisleFilter(aisle)}>{aisle}</button>)}
-      </nav>
       {!filteredGrid.length ? <section className="cm-shop-catalogue-status">
-        <p>No items match. Clear filters.</p>
-        <button className="cm-button cm-button--small" type="button" onClick={() => { setAisleFilter("All aisles"); setSort("nearest"); }}>Clear filters</button>
+        <p>No products are available in this section.</p>
       </section> : <div className={`cm-shop-virtual-grid is-${density}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         <div aria-hidden="true" style={{ gridColumn: "1 / -1", height: firstRow * rowHeight }} />
         {virtualItems.map((item, index) => {
           const absoluteIndex = firstIndex + index;
-          const currentAisle = item.categoryName ?? ("departmentName" in item ? item.departmentName : null) ?? "Other";
-          const previous = gridItems[absoluteIndex - 1];
-          const previousAisle = absoluteIndex > 0 && previous
-            ? previous.categoryName ?? ("departmentName" in previous ? previous.departmentName : null) ?? "Other"
-            : null;
-          const divider = hasAisleDividers && currentAisle !== previousAisle;
           const isFeature = "combinedStock" in item && item.id === featureProduct?.id && absoluteIndex % 12 === 11;
-          return <div className={`${divider ? "has-aisle-divider " : ""}${isFeature ? "is-featured " : ""}cm-shop-grid-cell`} key={item.id}>
-            {divider && <h2 className="cm-shop-grid-aisle-heading">{currentAisle}</h2>}
+          return <div className={`${isFeature ? "is-featured " : ""}cm-shop-grid-cell`} key={item.id}>
             {"stockQty" in item
               ? renderFreshMarketCard({ listing: item })
               : renderProductCard({ product: item, variant: isFeature ? "hero" : density })}
@@ -573,25 +528,15 @@ export function ShopCataloguePage({
   if (selectedCategory !== "All items") return <div className="cm-shop-catalogue-content cm-shop-category-view">
     <header className="cm-shop-category-header">
       <h1>{selectedCategory}</h1>
-      <p>Browse {selectedCategory.toLowerCase()} products by aisle.</p>
+      <p>Browse products in {selectedCategory.toLowerCase()}.</p>
       <div className="cm-shop-category-banner" aria-hidden="true"><span>{selectedCategory}</span></div>
     </header>
-    <nav className="cm-shop-aisle-filters" aria-label="Shop aisles">
-      {categoryAisles.map((aisle) => <a key={aisle} href={`#aisle-${normalized(aisle)}`}>{aisle}</a>)}
-    </nav>
     {categoryIsGardens && renderFreshMarketBand(true)}
     <button className="cm-shop-category-back" type="button" onClick={() => onSelectedCategory("All items")}>Back to all Shop sections</button>
     {renderCarousel({ id: "best-sellers", title: "Best sellers", subtitle: `Popular ${selectedCategory.toLowerCase()} products`, products: bestSellers, variant: "standard" })}
-    {groupedAisles.map((aisle) => {
-      const aisleProducts = categoryProducts.filter((product) => (product.categoryName ?? product.departmentName ?? "Other") === aisle);
-      return <section id={`aisle-${normalized(aisle)}`} className="cm-shop-category-aisle" key={aisle}>
-        {aisleProducts.length >= 6
-          ? renderCarousel({ id: `aisle-${normalized(aisle)}`, title: aisle, products: aisleProducts, variant: "standard" })
-          : <><h2>{aisle}</h2><div className="cm-shop-category-grid">
-            {aisleProducts.map((product) => renderProductCard({ product, variant: "standard" }))}
-          </div></>}
-      </section>;
-    })}
+    {!!categoryProducts.length && <section className="cm-shop-category-grid" aria-label={`${selectedCategory} products`}>
+      {categoryProducts.map((product) => renderProductCard({ product, variant: "standard" }))}
+    </section>}
     {!bestSellers.length && <p className="cm-shop-catalogue-status">No products are available for this category yet.</p>}
   </div>;
 
