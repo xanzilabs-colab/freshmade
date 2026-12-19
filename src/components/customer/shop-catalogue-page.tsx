@@ -52,8 +52,6 @@ type FreshListing = {
 
 type CataloguePayload = {
   products?: ShopProduct[];
-  departments?: { id: string; name: string; sort_order?: number }[];
-  categories?: { id: string; department_id: string; name: string; sort_order?: number }[];
 };
 type Density = "standard" | "compact" | "list";
 type GridSort = "nearest" | "popular" | "price_low" | "price_high" | "stock";
@@ -65,10 +63,6 @@ const cardText = (product: ShopProduct) =>
   `${product.name} ${product.brand ?? ""} ${product.sizeLabel ?? ""} ${product.departmentName ?? ""} ${product.categoryName ?? ""}`.toLowerCase();
 const normalized = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const freshMarketPageSize = 10;
-
-function gridAisle(item: ShopProduct | FreshListing) {
-  return item.categoryName ?? ("departmentName" in item ? item.departmentName : null) ?? "Other";
-}
 
 function isSnacks(product: ShopProduct) {
   return /snack|sweet|confection|chip|crisp/.test(`${product.departmentName ?? ""} ${product.categoryName ?? ""}`);
@@ -94,12 +88,9 @@ export function ShopCataloguePage({
   const cart = useCart();
   const [products, setProducts] = useState<ShopProduct[]>([]);
   const [freshListings, setFreshListings] = useState<FreshListing[]>([]);
-  const [departments, setDepartments] = useState<CataloguePayload["departments"]>([]);
-  const [categories, setCategories] = useState<CataloguePayload["categories"]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [sectionGrid, setSectionGrid] = useState<Section | null>(null);
-  const [aisleFilter, setAisleFilter] = useState("All aisles");
   const [density, setDensity] = useState<Density>("standard");
   const [sort, setSort] = useState<GridSort>("nearest");
   const [visibleCount, setVisibleCount] = useState(pageSize);
@@ -137,8 +128,6 @@ export function ShopCataloguePage({
       if (!catalogueResponse.ok) throw new Error(catalogueBody.error ?? "Could not load shop products. Please try again.");
       if (!active) return;
       setProducts(Array.isArray(catalogueBody.products) ? catalogueBody.products : []);
-      setDepartments(catalogueBody.departments ?? []);
-      setCategories(catalogueBody.categories ?? []);
       try {
         if (marketResult.status === "rejected") throw marketResult.reason;
         const marketResponse = marketResult.value;
@@ -215,8 +204,7 @@ export function ShopCataloguePage({
 
   const filteredGrid = useMemo(() => {
     const source = sectionGrid?.id === "fresh-market" ? marketResults : sectionGrid?.products ?? visibleProducts;
-    const aisleFiltered = aisleFilter === "All aisles" ? source : source.filter((item) => gridAisle(item) === aisleFilter);
-    return aisleFiltered.slice().sort((a, b) => {
+    return source.slice().sort((a, b) => {
       if (sort === "price_low") return a.priceCents - b.priceCents;
       if (sort === "price_high") return b.priceCents - a.priceCents;
       if (sort === "stock" && "combinedStock" in a && "combinedStock" in b) return b.combinedStock - a.combinedStock;
@@ -231,11 +219,10 @@ export function ShopCataloguePage({
       if ("stockQty" in a && "stockQty" in b) return a.categoryName.localeCompare(b.categoryName) || a.priceCents - b.priceCents;
       return 0;
     });
-  }, [aisleFilter, marketResults, sectionGrid, sort, visibleProducts]);
+  }, [marketResults, sectionGrid, sort, visibleProducts]);
 
   useEffect(() => {
     setVisibleCount(pageSize);
-    setAisleFilter("All aisles");
   }, [sectionGrid, selectedCategory, search, sort]);
 
   useEffect(() => {
@@ -333,11 +320,6 @@ export function ShopCataloguePage({
   };
 
   const categoryIsGardens = /gardens and local market|fresh from local markets/.test(normalized(selectedCategory));
-  const categoryDepartments = categoryIsGardens
-    ? departments?.filter((department) => /fresh produce|garden/i.test(department.name)) ?? []
-    : departments ?? [];
-  const categoryAisles = categories?.filter((category) => categoryDepartments.some((department) => department.id === category.department_id))
-    .map((category) => category.name) ?? [];
   const categoryProducts = selectedCategory === "All items"
     ? visibleProducts
     : visibleProducts.filter((product) => matchesShopCatalogueCategory(product, selectedCategory));
@@ -357,10 +339,6 @@ export function ShopCataloguePage({
   const lastIndex = Math.min(gridItems.length, lastRow * cols);
   const virtualItems = gridItems.slice(firstIndex, lastIndex);
   const featureProduct = sectionGrid?.products.find((product) => product.featured);
-  const gridGroups = new Set(gridItems.map((product) => product.categoryName
-    ?? ("departmentName" in product ? product.departmentName : null)
-    ?? "Other"));
-  const hasAisleDividers = sectionGrid?.id !== "fresh-market" && gridGroups.size > 1;
 
   // Keep these as render helpers so cart updates do not remount scroll-snap rails.
   const renderProductCard = ({ product, variant }: { product: ShopProduct; variant: Density | "hero" }) => {
@@ -514,46 +492,34 @@ export function ShopCataloguePage({
   if (loadError) return <div className="cm-shop-catalogue-status" role="alert">{loadError}</div>;
 
   if (sectionGrid) {
-    const gridSourceIsMarket = sectionGrid.id === "fresh-market";
-    const aisleNames = gridSourceIsMarket
-      ? [...new Set(marketResults.map((item) => item.categoryName))]
-      : [...new Set(sectionGrid.products.map((product) => product.categoryName ?? product.departmentName ?? "Other"))];
     return <main className="cm-shop-section-grid-view" ref={gridRef} aria-label={`${sectionGrid.title} products`}>
       <header className="cm-shop-grid-title">
         <button type="button" onClick={closeGrid} aria-label="Back to Shop sections">← Back to Shop</button>
         <h1>{sectionGrid.title}</h1>
       </header>
       <div className="cm-shop-grid-toolbar">
-        <div className="cm-shop-density-toggle" role="group" aria-label="Product density">
-          {(["standard", "compact", "list"] as const).map((value) => <button key={value} type="button" aria-pressed={density === value} className={density === value ? "is-active" : ""} onClick={() => setDensity(value)}>{value}</button>)}
+        <div className="cm-shop-grid-toolbar-view">
+          <span className="cm-shop-grid-toolbar-caption">View</span>
+          <div className="cm-shop-density-toggle" role="group" aria-label="Product density">
+            {(["standard", "compact", "list"] as const).map((value) => <button key={value} type="button" aria-pressed={density === value} className={density === value ? "is-active" : ""} onClick={() => setDensity(value)}>{value === "standard" ? "Standard" : value === "compact" ? "Compact" : "List"}</button>)}
+          </div>
         </div>
-        <label>Sort
-          <select value={sort} onChange={(event) => setSort(event.target.value as GridSort)}>
+        <label className="cm-shop-grid-sort"><span>Sort by</span>
+          <select aria-label="Sort products" value={sort} onChange={(event) => setSort(event.target.value as GridSort)}>
             {sectionGrid.id === "popular" && <option value="popular">Most bought</option>}
             <option value="nearest">Nearest</option><option value="price_low">Price: low to high</option>
             <option value="price_high">Price: high to low</option><option value="stock">Most in stock</option>
           </select>
         </label>
       </div>
-      <nav className="cm-shop-aisle-filters" aria-label="Filter by aisle">
-        {["All aisles", ...aisleNames].map((aisle) => <button key={aisle} type="button" aria-pressed={aisleFilter === aisle} className={aisleFilter === aisle ? "is-active" : ""} onClick={() => setAisleFilter(aisle)}>{aisle}</button>)}
-      </nav>
       {!filteredGrid.length ? <section className="cm-shop-catalogue-status">
-        <p>No items match. Clear filters.</p>
-        <button className="cm-button cm-button--small" type="button" onClick={() => { setAisleFilter("All aisles"); setSort("nearest"); }}>Clear filters</button>
+        <p>No products are available in this section.</p>
       </section> : <div className={`cm-shop-virtual-grid is-${density}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         <div aria-hidden="true" style={{ gridColumn: "1 / -1", height: firstRow * rowHeight }} />
         {virtualItems.map((item, index) => {
           const absoluteIndex = firstIndex + index;
-          const currentAisle = item.categoryName ?? ("departmentName" in item ? item.departmentName : null) ?? "Other";
-          const previous = gridItems[absoluteIndex - 1];
-          const previousAisle = absoluteIndex > 0 && previous
-            ? previous.categoryName ?? ("departmentName" in previous ? previous.departmentName : null) ?? "Other"
-            : null;
-          const divider = hasAisleDividers && currentAisle !== previousAisle;
           const isFeature = "combinedStock" in item && item.id === featureProduct?.id && absoluteIndex % 12 === 11;
-          return <div className={`${divider ? "has-aisle-divider " : ""}${isFeature ? "is-featured " : ""}cm-shop-grid-cell`} key={item.id}>
-            {divider && <h2 className="cm-shop-grid-aisle-heading">{currentAisle}</h2>}
+          return <div className={`${isFeature ? "is-featured " : ""}cm-shop-grid-cell`} key={item.id}>
             {"stockQty" in item
               ? renderFreshMarketCard({ listing: item })
               : renderProductCard({ product: item, variant: isFeature ? "hero" : density })}
@@ -573,9 +539,6 @@ export function ShopCataloguePage({
       <p>Browse {selectedCategory.toLowerCase()} products by aisle.</p>
       <div className="cm-shop-category-banner" aria-hidden="true"><span>{selectedCategory}</span></div>
     </header>
-    <nav className="cm-shop-aisle-filters" aria-label="Shop aisles">
-      {categoryAisles.map((aisle) => <a key={aisle} href={`#aisle-${normalized(aisle)}`}>{aisle}</a>)}
-    </nav>
     {categoryIsGardens && renderFreshMarketBand(true)}
     <button className="cm-shop-category-back" type="button" onClick={() => onSelectedCategory("All items")}>Back to all Shop sections</button>
     {renderCarousel({ id: "best-sellers", title: "Best sellers", subtitle: `Popular ${selectedCategory.toLowerCase()} products`, products: bestSellers, variant: "standard" })}

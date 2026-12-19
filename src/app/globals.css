@@ -5511,8 +5511,6 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shop-density-toggle button.is-active{background:#00bdb6;color:#fff}
 .cm-shop-virtual-grid{display:grid;gap:14px 12px}
 .cm-shop-grid-cell{min-width:0}
-.cm-shop-grid-cell.has-aisle-divider{padding-top:15px;border-top:1px solid #dfe9e8}
-.cm-shop-grid-aisle-heading{grid-column:1/-1;margin:0 0 10px;font-size:15px;font-weight:850}
 .cm-shop-grid-cell.is-featured{grid-column:span 2}
 .cm-shop-virtual-grid.is-list .cm-shop-grid-cell{grid-column:1/-1}
 .cm-shop-grid-loading,.cm-shop-catalogue-status{padding:28px;text-align:center;color:#68747c}
