@@ -19,6 +19,7 @@ begin
 end;
 $$;
 
+drop trigger if exists shop_lists_create_run_after_submission on public.shop_lists;
 create trigger shop_lists_create_run_after_submission
   after update of status on public.shop_lists
   for each row
@@ -91,6 +92,7 @@ begin
 end;
 $$;
 
+drop trigger if exists shop_runs_notify_customer_on_claim on public.shop_runs;
 create trigger shop_runs_notify_customer_on_claim
   after update of status on public.shop_runs
   for each row
