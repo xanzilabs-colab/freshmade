@@ -1,9 +1,11 @@
-import { generateContentWithKey } from "./gemini-client.ts";
+import { generateContentWithFallback } from "./gemini-client.ts";
 
 export async function generateContent(parts: Array<Record<string, unknown>>, repair?: string) {
-  const apiKey = Deno.env.get("GEMINI_API_KEY");
-  if (!apiKey) throw new Error("GEMINI_API_KEY is not configured for Supabase Edge Functions.");
-  return generateContentWithKey(parts, apiKey, repair);
+  return generateContentWithFallback(parts, {
+    gemini: Deno.env.get("GEMINI_API_KEY"),
+    openRouter: Deno.env.get("OPENROUTER_API_KEY"),
+    groq: Deno.env.get("GROQ_API_KEY"),
+  }, repair);
 }
 
 export function parseJson<T>(text: string, validate: (value: unknown) => T): T {

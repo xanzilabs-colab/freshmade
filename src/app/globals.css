@@ -230,7 +230,7 @@ select.fm-field,.vendor-shell select.field,.driver-shell select.field{padding-ri
 .cm-tab-icon{position:relative;display:grid;place-items:center;width:26px;height:26px;flex:none;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 .cm-tab-icon svg,.cm-tab-icon img{width:25px;height:25px;object-fit:contain}
 .cm-tab-icon img{opacity:1}
-.cm-tab.is-active .cm-tab-icon img{filter:brightness(0) invert(1)}
+.cm-tab.is-active .cm-tab-icon img:not(.cm-shops-icon){filter:brightness(0) invert(1)}
 .cm-tab.is-active .cm-tab-icon img.cm-runner-static-icon{filter:none}
 .cm-tab.is-active .cm-tab-icon{animation:cm-tab-bounce .5s cubic-bezier(.2,.8,.2,1)}
 .cm-tab-label{width:0;max-width:0;overflow:hidden;opacity:0;transform:translateX(-8px);visibility:hidden;white-space:nowrap;transition:max-width .35s cubic-bezier(.2,.8,.2,1),opacity .2s ease,transform .35s cubic-bezier(.2,.8,.2,1),visibility .2s}
@@ -541,7 +541,7 @@ button[aria-busy="true"]{cursor:progress}
 .cm-dish-image img,.cm-product-image img,.cm-cart-thumb img,.cm-item-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cm-dish-image>.cm-promotion-tag,.cm-vendor-photo>.cm-promotion-tag{position:absolute;top:9px;left:8px;z-index:1}
 .cm-dish-card>strong{display:block;margin-top:9px;color:#111;font-size:15px;font-weight:400;line-height:1.25}
-.cm-dish-image img.cm-dish-shop-logo{inset:auto!important;bottom:12px!important;left:14px!important;width:52px!important;height:52px!important;padding:0!important;border:2px solid #fff;border-radius:10px;background:#fff;object-fit:cover;box-shadow:0 2px 8px rgba(15,23,42,.18)}
+.cm-dish-image img.cm-dish-shop-logo{inset:auto!important;bottom:12px!important;left:14px!important;width:52px!important;height:52px!important;padding:5px!important;border:2px solid #fff;border-radius:10px;background:#fff;object-fit:contain;box-shadow:0 2px 8px rgba(15,23,42,.18)}
 .cm-market-popular-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;margin:0;padding:0}
 .cm-market-popular-heading h2{margin:0;font:800 24px/1.1 var(--fm-head);letter-spacing:-.02em}
 .cm-market-popular-heading button{flex:none;padding:0;border:0;background:transparent;color:var(--fm-teal-dark);font-size:14px;font-weight:700}
@@ -568,7 +568,7 @@ button[aria-busy="true"]{cursor:progress}
 .cm-market-popular-info{display:grid;width:100%;gap:3px;padding:10px 6px 0;border:0;background:transparent;color:var(--fm-ink);text-align:left}
 .cm-market-popular-info strong,.cm-market-popular-info>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cm-market-popular-info strong{font-size:17px;font-weight:400;letter-spacing:-.01em}
-.cm-market-popular-photo img.cm-market-popular-shop-logo{inset:auto!important;top:12px!important;left:12px!important;width:42px!important;height:42px!important;padding:0!important;border:2px solid #fff;border-radius:10px;background:#fff;object-fit:cover;box-shadow:0 2px 8px rgba(15,23,42,.18)}
+.cm-market-popular-photo img.cm-market-popular-shop-logo{inset:auto!important;top:12px!important;left:12px!important;width:42px!important;height:42px!important;padding:4px!important;border:2px solid #fff;border-radius:10px;background:#fff;object-fit:contain;box-shadow:0 2px 8px rgba(15,23,42,.18)}
 .cm-market-popular-info>span{color:var(--fm-mute);font-size:14px}
 .cm-market-popular-qty button:focus-visible,.cm-market-popular-info:focus-visible,.cm-market-popular-photo:focus-visible,.cm-market-popular-heading button:focus-visible{outline:2px solid var(--fm-green);outline-offset:2px}
 .cm-market-popular-dots{display:flex;justify-content:center;gap:6px;margin-top:-10px}
@@ -606,8 +606,9 @@ button[aria-busy="true"]{cursor:progress}
 .cm-demo-note{display:inline-block;margin-top:8px;color:var(--fm-faint);font-size:10px;font-weight:600}
 .cm-vendor-rail .cm-vendor-card--featured{position:relative;flex-basis:288px;min-height:0;border-radius:16px;border-color:#ebebeb;box-shadow:none}
 .cm-vendor-card--featured>a{display:block;color:var(--fm-ink);text-decoration:none}
-.cm-featured-cover{height:auto;aspect-ratio:16/9;flex:none;border-radius:0;font-size:42px}
+.cm-featured-cover{height:176px;flex:none;border-radius:0;font-size:42px}
 .cm-featured-cover>img{object-fit:cover}
+.cm-vendor-grid .cm-featured-cover>img{object-fit:contain}
 .cm-featured-scrim{position:absolute;inset:0;z-index:1;background:linear-gradient(to top,rgba(0,0,0,.78) 0%,rgba(0,0,0,.45) 42%,rgba(0,0,0,0) 78%)}
 .cm-featured-status{position:absolute;top:12px;left:12px;z-index:3;display:inline-flex;height:28px;align-items:center;gap:6px;padding:0 12px;border-radius:999px;background:#fff;color:#191919;font-size:12px;font-weight:700}
 .cm-featured-status i{width:6px;height:6px;border-radius:50%}
@@ -3005,11 +3006,11 @@ body:has(.cm-checkout-app){background:#fff}
 .cm-browse-hierarchy-heading h2,.cm-browse-hierarchy-heading h3{margin:0;color:var(--fm-ink);font:800 16px/1.2 var(--fm-head)}
 .cm-browse-hierarchy>.cm-quick-picks-rail{padding:0}
 .cm-browse-department-rail{align-items:center;gap:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.cm-browse-department-rail.is-expanded{gap:8px}
-.cm-browse-department-rail.is-expanded .cm-browse-department-pill.is-active{margin-right:0}
+.cm-browse-department-rail.is-expanded{gap:0}
+.cm-browse-department-rail.is-expanded .cm-browse-department-pill.is-active{margin-right:8px}
 .cm-browse-department-rail::-webkit-scrollbar,.cm-browse-inline-subcategories::-webkit-scrollbar{display:none}
 .cm-browse-hierarchy .cm-home-category-pill{position:relative;isolation:isolate;display:inline-flex;width:max-content;max-width:none;min-width:max-content;height:44px;flex:none;align-items:center;justify-content:flex-start;gap:0;margin:0;padding:0 18px 0 9px;overflow:hidden;border:0;border-radius:999px;color:#fff;font:700 14px var(--fm-body);text-align:left;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 3px 8px rgba(0,0,0,.16)}
-.cm-browse-hierarchy .cm-home-category-pill>span{position:relative;z-index:3;display:block;color:#fff}
+.cm-browse-hierarchy .cm-home-category-pill>span{position:relative;z-index:3;display:block;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45)}
 .cm-browse-hierarchy .cm-home-category-pill>span::before{display:none}
 .cm-browse-hierarchy .cm-home-category-pill-image{position:relative;z-index:1;width:auto;height:40px;max-width:54px;margin-right:-4px;flex:none;object-fit:contain;filter:drop-shadow(1px 1.5px 1px rgba(0,0,0,.5)) drop-shadow(4px 5px 5px rgba(0,0,0,.3))}
 .cm-browse-department-pill{animation:cm-browse-pill-in .32s cubic-bezier(.2,.8,.2,1) both}
@@ -3416,6 +3417,7 @@ body.is-landing .m-story p{color:#fff!important}
 .cm-tabbar .cm-tab.is-active:hover{color:#fff!important}
 .cm-tabbar .cm-tab.is-active .cm-tab-icon{color:#fff!important}
 .cm-tabbar .cm-tab.is-active .cm-tab-icon img:not(.cm-runner-static-icon):not(.cm-shops-icon){filter:brightness(0) invert(1)!important}
+.cm-tabbar .cm-tab.is-active .cm-tab-icon img.cm-shops-icon{filter:none!important}
 .cm-tabbar .cm-tab.is-active .cm-tab-icon img.cm-runner-static-icon{filter:none!important}
 .cm-tabbar .cm-tab.is-active .cm-tab-label{color:#fff!important}
 
@@ -5358,7 +5360,6 @@ body.is-landing .m-sign{border-radius:0!important}
   .cm-local-market-overlay{animation:none}
 }
 .cm-shop-catalogue-page{max-width:1280px;width:100%;margin-inline:auto;padding-bottom:96px}
-.cm-shop-catalogue-page .cm-browse-service-nav{position:sticky;top:64px;z-index:18;background:#fff;padding-block:8px}
 .cm-shoplist-cards{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory}
 .cm-shoplist-cards::-webkit-scrollbar,.cm-shop-redesign-carousel::-webkit-scrollbar,.cm-fresh-market-carousel::-webkit-scrollbar{display:none}
 .cm-shoplist-card{flex:0 0 200px;scroll-snap-align:start}
@@ -5479,7 +5480,6 @@ body.is-landing .m-sign{border-radius:0!important}
 }
 @media(max-width:639px){
   .cm-shop-catalogue-page{padding-inline:16px}
-  .cm-shop-catalogue-page .cm-browse-service-nav{top:56px}
   .cm-shoplist-cards{margin-inline:-16px;padding-inline:16px}
   .cm-shop-redesign-section{margin:22px 0 30px}
   .cm-shop-redesign-section-heading h2{font-size:19px}
