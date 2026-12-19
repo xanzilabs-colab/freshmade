@@ -1,74 +1,253 @@
 "use client";
 
-import Link from "next/link";
-import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { getRatingDisplay } from "@/lib/vendor-share-rating";
+import { generateVendorShareQr } from "@/lib/vendor-share-qr";
+import { SHARE_CARDS, ShareCard, type ShareCardFormat } from "./vendor-share-card";
 
-export function VendorShare({ slug, businessName }: { slug: string; businessName: string }) {
-  const [format, setFormat] = useState<"portrait" | "landscape">("portrait");
-  const [message, setMessage] = useState("");
-  const [copying, setCopying] = useState(false);
-  const [origin, setOrigin] = useState(process.env.NEXT_PUBLIC_APP_URL ?? "");
-  useEffect(() => setOrigin(window.location.origin), []);
-  const link = `${origin}/v/${slug}?ref=poster`;
-  const image = `/api/vendors/${slug}/poster?format=${format}&output=png`;
-  const qr = `/api/vendors/${slug}/poster?format=${format}&output=qr`;
-  const encoded = encodeURIComponent(`🍽 ${businessName} is on Fetcha! Order for delivery or collection 👉 ${link}`);
+type Props = {
+  slug: string;
+  businessName: string;
+  storeUrl: string;
+  logoSrc: string | null;
+  ratingAverage: number | null;
+  reviewCount: number | null;
+};
+
+type ExportSelection = { cardId: string; format: ShareCardFormat } | null;
+
+const FORMATS: ShareCardFormat[] = ["r34", "r916"];
+
+function nextPaint() {
+  return new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  });
+}
+
+function waitForImageLoad(image: HTMLImageElement) {
+  if (image.complete) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      cleanUp();
+      reject(new Error("An image took too long to load."));
+    }, 30_000);
+    const cleanUp = () => {
+      window.clearTimeout(timer);
+      image.removeEventListener("load", finish);
+      image.removeEventListener("error", finish);
+    };
+    const finish = () => {
+      cleanUp();
+      resolve();
+    };
+    image.addEventListener("load", finish, { once: true });
+    image.addEventListener("error", finish, { once: true });
+  });
+}
+
+async function waitForCardImages(card: HTMLElement) {
+  await Promise.all(Array.from(card.querySelectorAll("img"), waitForImageLoad));
+  await nextPaint();
+  const images = Array.from(card.querySelectorAll("img"));
+  await Promise.all(images.map((image) => image.decode()));
+  if (images.some((image) => image.naturalWidth === 0 || image.naturalHeight === 0)) {
+    throw new Error("A card image could not be decoded.");
+  }
+}
+
+function pngSize(dataUrl: string) {
+  const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+  const binary = atob(base64);
+  if (binary.length < 24) throw new Error("The card renderer returned an invalid PNG.");
+  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  const view = new DataView(bytes.buffer);
+  return { width: view.getUint32(16), height: view.getUint32(20), base64 };
+}
+
+function safeSlug(slug: string) {
+  return slug.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "shop";
+}
+
+export function VendorShare({ slug, businessName, storeUrl, logoSrc, ratingAverage, reviewCount }: Props) {
+  const [format, setFormat] = useState<ShareCardFormat>("r34");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [qrError, setQrError] = useState("");
+  const [exportSelection, setExportSelection] = useState<ExportSelection>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [progress, setProgress] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [copyMessage, setCopyMessage] = useState("");
+  const exportHostRef = useRef<HTMLDivElement>(null);
+  const rating = getRatingDisplay({ average: ratingAverage, count: reviewCount });
+  const selectedCards = SHARE_CARDS.filter((card) => selectedIds.includes(card.id));
+  const message = `🍽 ${businessName} is on Fetcha! Order for delivery or collection 👉 ${storeUrl}`;
+  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+
+  useEffect(() => {
+    let active = true;
+    setQrDataUrl(null);
+    setQrError("");
+    void generateVendorShareQr(storeUrl).then((dataUrl) => {
+      if (active) setQrDataUrl(dataUrl);
+    }).catch((error: unknown) => {
+      console.error("Could not generate the vendor share-card QR code.", error);
+      if (active) setQrError("Could not generate the store QR code. Please refresh and try again.");
+    });
+    return () => { active = false; };
+  }, [storeUrl]);
+
+  function toggleCard(cardId: string) {
+    setSelectedIds((current) => current.includes(cardId)
+      ? current.filter((id) => id !== cardId)
+      : [...current, cardId]);
+  }
 
   async function copyLink() {
-    if (copying) return;
-    setCopying(true);
     try {
-      await navigator.clipboard.writeText(link);
-      setMessage("Link copied.");
-    } catch { setMessage("Could not copy the link. Select and copy it below."); }
-    finally { setCopying(false); }
+      await navigator.clipboard.writeText(storeUrl);
+      setCopyMessage("Store link copied.");
+    } catch (error) {
+      console.error("Could not copy the vendor storefront link.", error);
+      setCopyMessage("Could not copy the link. Select and copy it below.");
+    }
   }
 
-  function download() {
-    const anchor = document.createElement("a");
-    anchor.href = image;
-    anchor.download = `${slug}-fetcha-poster.png`;
-    anchor.click();
+  async function downloadCards() {
+    if (!selectedCards.length || !qrDataUrl || downloading) return;
+    setDownloading(true);
+    setErrorMessage("");
+    setProgress("Preparing selected cards…");
+
+    try {
+      const [{ toPng }, { default: JSZip }] = await Promise.all([
+        import("html-to-image"),
+        import("jszip"),
+      ]);
+      const zip = new JSZip();
+      const total = selectedCards.length * FORMATS.length;
+      let completed = 0;
+      await document.fonts.ready;
+
+      for (const card of selectedCards) {
+        for (const exportFormat of FORMATS) {
+          setProgress(`Rendering ${card.style} · ${exportFormat === "r34" ? "3:4" : "9:16"} (${completed + 1} of ${total})…`);
+          setExportSelection({ cardId: card.id, format: exportFormat });
+          await nextPaint();
+
+          const element = exportHostRef.current?.querySelector<HTMLElement>(`[data-card-id="${card.id}"]`);
+          if (!element) throw new Error(`Could not prepare the ${card.style} card for export.`);
+          const width = 1080;
+          const height = exportFormat === "r34" ? 1440 : 1920;
+          const bounds = element.getBoundingClientRect();
+          if (Math.round(bounds.width) !== width || Math.round(bounds.height) !== height) {
+            throw new Error(`The ${card.style} card rendered at an unexpected size (${Math.round(bounds.width)}×${Math.round(bounds.height)}).`);
+          }
+
+          await waitForCardImages(element);
+          const dataUrl = await toPng(element, {
+            width,
+            height,
+            canvasWidth: width,
+            canvasHeight: height,
+            pixelRatio: 1,
+            cacheBust: true,
+            backgroundColor: "#ffffff",
+          });
+          const image = pngSize(dataUrl);
+          if (image.width !== width || image.height !== height) {
+            throw new Error(`The ${card.style} export has the wrong pixel size (${image.width}×${image.height}).`);
+          }
+          const ratioName = exportFormat === "r34" ? "3x4" : "9x16";
+          zip.file(`${safeSlug(slug)}-${card.id}-${ratioName}.png`, image.base64, { base64: true });
+          completed += 1;
+          setProgress(`Rendered ${completed} of ${total} card images.`);
+        }
+      }
+
+      setProgress("Creating ZIP…");
+      const archive = await zip.generateAsync({ type: "blob" }, ({ percent }) => {
+        setProgress(`Creating ZIP… ${Math.round(percent)}%`);
+      });
+      const objectUrl = URL.createObjectURL(archive);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = `${safeSlug(slug)}-share-cards.zip`;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
+      setProgress(`Downloaded ${selectedCards.length} card${selectedCards.length === 1 ? "" : "s"} in both formats.`);
+    } catch (error) {
+      console.error("Could not export vendor share cards.", error);
+      setErrorMessage(error instanceof Error ? error.message : "The share-card ZIP could not be created.");
+      setProgress("");
+    } finally {
+      setExportSelection(null);
+      setDownloading(false);
+    }
   }
 
-  return <main className="vendor-page mx-auto max-w-xl px-4 py-6 pb-32">
-    <Link href="/vendor" className="font-bold text-[var(--primary-700)]">{"<"} Vendor home</Link>
-    <p className="vendor-page-kicker">Tell your neighbours</p>
-    <h1 className="my-5 text-3xl font-black">Share your business</h1>
-    <div className="mb-4 grid grid-cols-2 gap-2">{(["portrait", "landscape"] as const).map((value) => <button key={value} className={`btn ${format === value ? "btn-primary" : "btn-secondary"}`} onClick={() => setFormat(value)}>{value === "portrait" ? "Portrait" : "Landscape"}</button>)}</div>
-    <figure className={`vendor-share-poster vendor-share-poster--${format}`} aria-label={`${businessName} shop poster`}>
-      <div className="vendor-share-brand">
-        <Image className="vendor-share-logo" src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} />
-        <span><small>LOCAL FOOD, MADE CLOSE</small></span>
-      </div>
-      <div className="vendor-share-copy">
-        <span className="vendor-share-eyebrow">YOUR NEIGHBOURHOOD FAVOURITE</span>
-        <h2>{businessName}</h2>
-        <p>Good food, made with care and found close to home.</p>
-        <div className="vendor-share-tags"><span>LOCAL SHOP</span><span>ON FETCHA</span></div>
-      </div>
-      <div className="vendor-share-illustration" aria-hidden>
-        <svg viewBox="0 0 180 140">
-          <circle cx="92" cy="73" r="61" fill="#92DCCF" />
-          <ellipse cx="92" cy="81" rx="47" ry="34" fill="#FFF4DC" />
-          <ellipse cx="92" cy="81" rx="34" ry="23" fill="#FFC149" />
-          <path d="M67 82c10-18 25-18 35-2 8-11 17-11 25-2-2 16-14 26-35 26-12 0-21-7-25-22Z" fill="#439891" />
-          <circle cx="81" cy="76" r="5" fill="#2D6762" />
-          <circle cx="105" cy="89" r="4" fill="#2D6762" />
-          <path d="M65 36c12 7 19 17 20 29M122 37c-9 8-14 18-13 29" fill="none" stroke="#2D6762" strokeWidth="5" strokeLinecap="round" />
-        </svg>
-      </div>
-      <div className="vendor-share-qr-card">
-        <div className="vendor-share-qr">
-          <Image src={qr} alt={`QR code to open ${businessName}'s Fetcha menu`} fill sizes="(max-width: 480px) 108px, 132px" unoptimized />
+  return <main className="vendor-share-cards-page">
+    <div className="wrap">
+      <header className="bar">
+        <div className="grow">
+          <h1>Share My Shop</h1>
+          <p className="sub">Choose the cards you want. Each selected card downloads in both formats.</p>
         </div>
-        <span><strong>SCAN TO OPEN THE MENU</strong><small>Order on Fetcha</small></span>
+        <div className="seg" role="group" aria-label="Preview format">
+          <button type="button" aria-pressed={format === "r34"} onClick={() => setFormat("r34")}>3:4</button>
+          <button type="button" aria-pressed={format === "r916"} onClick={() => setFormat("r916")}>9:16</button>
+        </div>
+      </header>
+
+      <div className="selection-toolbar">
+        <button type="button" className="btn" onClick={() => setSelectedIds(SHARE_CARDS.map((card) => card.id))}>Select all</button>
+        <button type="button" className="btn" onClick={() => setSelectedIds([])} disabled={!selectedIds.length}>Clear</button>
+        <span className="grow" />
+        <span className="selection-count" aria-live="polite">{selectedCards.length} selected</span>
+        <button type="button" className="btn btn-primary" onClick={() => void downloadCards()} disabled={!selectedCards.length || !qrDataUrl || downloading}>
+          {downloading ? "Preparing…" : `Download ${selectedCards.length} card${selectedCards.length === 1 ? "" : "s"}`}
+        </button>
       </div>
-      <figcaption className="vendor-share-footer">{link.replace(/^https?:\/\//, "")}</figcaption>
-    </figure>
-    <div className="mt-4 grid grid-cols-2 gap-3"><a className="btn btn-secondary" href={`https://wa.me/?text=${encoded}`} target="_blank" rel="noreferrer">Share on WhatsApp</a><button type="button" className="btn btn-primary" onClick={download}>Download image</button><button type="button" className="btn btn-secondary" aria-busy={copying} disabled={copying} onClick={() => void copyLink()}>{copying ? "Copying…" : "Copy link"}</button><a className="btn btn-secondary" href={`/api/vendors/${slug}/poster/pdf`} download>Print A5 PDF</a></div>
-    <label className="mt-4 block text-sm font-semibold">Your storefront link<input className="field mt-1" readOnly value={link} onFocus={(event) => event.currentTarget.select()} /></label>
-    {message && <p className="mt-3 text-sm text-[var(--primary-700)]" role="status">{message}</p>}
+
+      {qrError && <p className="export-status export-error" role="alert">{qrError}</p>}
+      {errorMessage && <p className="export-status export-error" role="alert">{errorMessage}</p>}
+      {(progress || copyMessage) && <p className="export-status" role="status">{progress || copyMessage}</p>}
+
+      <section className="grid" aria-label="Share card templates">
+        {SHARE_CARDS.map((card) => {
+          const selected = selectedIds.includes(card.id);
+          return <button
+            key={card.id}
+            type="button"
+            className="thumb"
+            aria-label={`${selected ? "Deselect" : "Select"} ${businessName} ${card.style} share card`}
+            aria-pressed={selected}
+            onClick={() => toggleCard(card.id)}
+          >
+            <ShareCard card={card} format={format} vendorName={businessName} logoSrc={logoSrc} rating={rating} qrDataUrl={qrDataUrl} />
+            <div className="cap"><b>{businessName}</b><span>{selected ? "✓ Selected" : card.style}</span></div>
+          </button>;
+        })}
+      </section>
+
+      <div className="share-link-actions">
+        <a className="btn" href={whatsappUrl} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
+        <button className="btn" type="button" onClick={() => void copyLink()}>Copy store link</button>
+      </div>
+      <label className="storefront-link">Your storefront link
+        <input readOnly value={storeUrl} onFocus={(event) => event.currentTarget.select()} />
+      </label>
+
+      <div className="export-host" ref={exportHostRef} aria-hidden="true">
+        {exportSelection && <ShareCard
+          card={SHARE_CARDS.find((card) => card.id === exportSelection.cardId) ?? SHARE_CARDS[0]}
+          format={exportSelection.format}
+          vendorName={businessName}
+          logoSrc={logoSrc}
+          rating={rating}
+          qrDataUrl={qrDataUrl}
+        />}
+      </div>
+    </div>
   </main>;
 }
