@@ -18,10 +18,10 @@ const items = [
 const LIVE_STATUSES = ["pending_payment", "scheduled", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
 
 const navIconAssets = {
-  eats: ["/assets/icons-more/eats.svg", "/assets/icons-more/eats-selected.svg"],
+  eats: ["/assets/icons-more/eats-unselected.svg", "/assets/icons-more/eats-selected.svg"],
   shops: ["/assets/icons-more/Shops.svg", "/assets/icons-more/Shops-selected.svg"],
   orders: ["/assets/icons-more/orders.svg", "/assets/icons-more/orders-selected.svg"],
-  profile: ["/assets/icons-more/profile.png", "/assets/icons-more/profile-selected.svg"],
+  profile: ["/assets/icons-more/profile.svg", "/assets/icons-more/profile-selected.svg"],
 } as const;
 
 function NavIcon({ name, active }: { name: (typeof items)[number]["icon"]; active: boolean }) {
