@@ -25,10 +25,12 @@ export function ShopFallbackImage({ src, fallbackSrc, style, alt, ...imageProps 
     style={{
       ...style,
       backgroundColor: "#eaf8f6",
-      backgroundImage: `url("${fallbackSrc}")`,
-      backgroundPosition: "center",
-      backgroundSize: "cover",
-      ...(remoteImageLoading ? { opacity: 0 } : {}),
+      ...(remoteImageLoading ? {
+        backgroundImage: `url("${fallbackSrc}")`,
+        backgroundPosition: "center",
+        backgroundSize: "cover",
+        opacity: 0,
+      } : {}),
     }}
     onLoad={() => setLoaded(true)}
     onError={() => {
