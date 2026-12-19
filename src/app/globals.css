@@ -3415,7 +3415,7 @@ body.is-landing .m-story p{color:#fff!important}
 .cm-tabbar .cm-tab.is-active,
 .cm-tabbar .cm-tab.is-active:hover{color:#fff!important}
 .cm-tabbar .cm-tab.is-active .cm-tab-icon{color:#fff!important}
-.cm-tabbar .cm-tab.is-active .cm-tab-icon img:not(.cm-runner-static-icon){filter:brightness(0) invert(1)!important}
+.cm-tabbar .cm-tab.is-active .cm-tab-icon img:not(.cm-runner-static-icon):not(.cm-shops-icon){filter:brightness(0) invert(1)!important}
 .cm-tabbar .cm-tab.is-active .cm-tab-icon img.cm-runner-static-icon{filter:none!important}
 .cm-tabbar .cm-tab.is-active .cm-tab-label{color:#fff!important}
 
