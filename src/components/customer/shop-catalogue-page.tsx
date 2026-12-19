@@ -362,7 +362,8 @@ export function ShopCataloguePage({
     ?? "Other"));
   const hasAisleDividers = sectionGrid?.id !== "fresh-market" && gridGroups.size > 1;
 
-  const ProductCard = ({ product, variant }: { product: ShopProduct; variant: Density | "hero" }) => {
+  // Keep these as render helpers so cart updates do not remount scroll-snap rails.
+  const renderProductCard = ({ product, variant }: { product: ShopProduct; variant: Density | "hero" }) => {
     const quantity = quantityFor(product.menuProductId);
     const stock = product.combinedStock;
     const maxQuantity = Math.min(50, product.selectedVendorStock);
@@ -411,12 +412,12 @@ export function ShopCataloguePage({
     </article>;
   };
 
-  const FreshMarketCard = ({ listing, compact = false }: { listing: FreshListing; compact?: boolean }) => {
+  const renderFreshMarketCard = ({ listing, compact = false }: { listing: FreshListing; compact?: boolean }) => {
     const perKg = listing.listingType === "single" && listing.unit === "per kg";
     const quantity = quantityFor(listing.id);
     const line = cart.lines.find((item) => item.productId === listing.id);
     const maximum = Math.min(50, listing.stockQty);
-    return <article className={`cm-fresh-market-card${compact ? " is-compact" : ""}`}>
+    return <article key={`fresh-market-${listing.id}`} className={`cm-fresh-market-card${compact ? " is-compact" : ""}`}>
       <div className="cm-fresh-market-image">
         <Image src={listing.image} alt={`${listing.categoryName}, ${listing.amountLabel}`} fill sizes="(max-width: 639px) 42vw, 200px" unoptimized loading="lazy" decoding="async" />
         {listing.stockQty <= 10 && <i className="cm-shop-low-stock-dot" aria-label="Low stock" />}
@@ -446,66 +447,60 @@ export function ShopCataloguePage({
     </article>;
   };
 
-  const Carousel = ({ section }: { section: Section }) => {
-    const rail = useRef<HTMLDivElement>(null);
+  const scrollCarousel = (rail: HTMLDivElement | null, direction: -1 | 1) => {
+    if (rail) rail.scrollBy({ left: direction * Math.max(240, rail.clientWidth * 0.8), behavior: "smooth" });
+  };
+
+  const renderCarousel = (section: Section) => {
     if (!section.products.length) return null;
-    const scrollRail = (direction: -1 | 1) => {
-      const element = rail.current;
-      if (element) element.scrollBy({ left: direction * Math.max(240, element.clientWidth * 0.8), behavior: "smooth" });
-    };
     return <section className={`cm-shop-redesign-section cm-shop-section--${section.variant}${section.id === "quick-grab" ? " cm-shop-section--quick-grab" : ""}`} aria-label={section.title}>
       <header className="cm-shop-redesign-section-heading">
         <div><h2>{section.title}</h2>{section.subtitle && <p>{section.subtitle}</p>}</div>
         <button type="button" onClick={() => openGrid(section)}>See all</button>
       </header>
-      <button className="cm-shop-carousel-arrow cm-shop-carousel-arrow--left" type="button" aria-label={`Scroll ${section.title} left`} onClick={() => scrollRail(-1)}>‹</button>
-      <div ref={rail} className={`cm-shop-redesign-carousel cm-shop-redesign-carousel--${section.variant}${section.id === "popular" ? " cm-shop-redesign-carousel--most-bought" : ""}`} aria-label={`${section.title} products`} tabIndex={0} onKeyDown={(event) => {
-        if (event.key === "ArrowRight") { event.preventDefault(); scrollRail(1); }
-        if (event.key === "ArrowLeft") { event.preventDefault(); scrollRail(-1); }
+      <button className="cm-shop-carousel-arrow cm-shop-carousel-arrow--left" type="button" aria-label={`Scroll ${section.title} left`} onClick={(event) => scrollCarousel(event.currentTarget.parentElement?.querySelector<HTMLDivElement>(".cm-shop-redesign-carousel") ?? null, -1)}>‹</button>
+      <div className={`cm-shop-redesign-carousel cm-shop-redesign-carousel--${section.variant}${section.id === "popular" ? " cm-shop-redesign-carousel--most-bought" : ""}`} aria-label={`${section.title} products`} tabIndex={0} onKeyDown={(event) => {
+        if (event.key === "ArrowRight") { event.preventDefault(); scrollCarousel(event.currentTarget, 1); }
+        if (event.key === "ArrowLeft") { event.preventDefault(); scrollCarousel(event.currentTarget, -1); }
       }}>
-        {section.products.slice(0, maxCarouselItems).map((product) => <ProductCard key={product.id} product={product} variant={section.variant === "hero" ? "hero" : section.variant} />)}
+        {section.products.slice(0, maxCarouselItems).map((product) => renderProductCard({ product, variant: section.variant === "hero" ? "hero" : section.variant }))}
       </div>
-      <button className="cm-shop-carousel-arrow cm-shop-carousel-arrow--right" type="button" aria-label={`Scroll ${section.title} right`} onClick={() => scrollRail(1)}>›</button>
+      <button className="cm-shop-carousel-arrow cm-shop-carousel-arrow--right" type="button" aria-label={`Scroll ${section.title} right`} onClick={(event) => scrollCarousel(event.currentTarget.parentElement?.querySelector<HTMLDivElement>(".cm-shop-redesign-carousel") ?? null, 1)}>›</button>
     </section>;
   };
 
-  const FreshMarketBand = ({ asGrid = false }: { asGrid?: boolean }) => {
-    const rail = useRef<HTMLDivElement>(null);
+  const renderFreshMarketBand = (asGrid = false) => {
     if (!showMarketBand) return null;
     const section: Section = { id: "fresh-market", title: "Fresh from local markets", subtitle: "Fresh produce from local markets near you. Choose the pack and price that suits you.", products: [], variant: "standard" };
-    const scrollRail = (direction: -1 | 1) => {
-      const element = rail.current;
-      if (element) element.scrollBy({ left: direction * Math.max(240, element.clientWidth * 0.8), behavior: "smooth" });
-    };
     return <section className="cm-fresh-market-band" aria-label="Fresh from local markets">
       <header className="cm-shop-redesign-section-heading">
         <div><h2>Fresh from local markets</h2><p>Fresh produce from local markets near you. Choose the pack and price that suits you.</p></div>
         {marketResults.length > freshMarketPageSize && <button type="button" onClick={() => openGrid({ ...section, products: [] })}>See all</button>}
       </header>
       {asGrid
-        ? <div className="cm-fresh-market-grid">{marketResults.map((listing) => <FreshMarketCard key={listing.id} listing={listing} />)}</div>
+        ? <div className="cm-fresh-market-grid">{marketResults.map((listing) => renderFreshMarketCard({ listing }))}</div>
         : <div className="cm-fresh-market-carousel-wrap">
-          <button className="cm-shop-carousel-arrow cm-shop-carousel-arrow--left" type="button" aria-label="Scroll fresh produce left" onClick={() => scrollRail(-1)}>‹</button>
-          <div ref={rail} className="cm-fresh-market-carousel" aria-label="Fresh market produce" tabIndex={0} onKeyDown={(event) => {
-            if (event.key === "ArrowRight") { event.preventDefault(); scrollRail(1); }
-            if (event.key === "ArrowLeft") { event.preventDefault(); scrollRail(-1); }
+          <button className="cm-shop-carousel-arrow cm-shop-carousel-arrow--left" type="button" aria-label="Scroll fresh produce left" onClick={(event) => scrollCarousel(event.currentTarget.parentElement?.querySelector<HTMLDivElement>(".cm-fresh-market-carousel") ?? null, -1)}>‹</button>
+          <div className="cm-fresh-market-carousel" aria-label="Fresh market produce" tabIndex={0} onKeyDown={(event) => {
+            if (event.key === "ArrowRight") { event.preventDefault(); scrollCarousel(event.currentTarget, 1); }
+            if (event.key === "ArrowLeft") { event.preventDefault(); scrollCarousel(event.currentTarget, -1); }
           }}>
-            {marketResults.slice(0, freshMarketPageSize).map((listing) => <FreshMarketCard key={listing.id} listing={listing} />)}
+            {marketResults.slice(0, freshMarketPageSize).map((listing) => renderFreshMarketCard({ listing }))}
           </div>
-          <button className="cm-shop-carousel-arrow cm-shop-carousel-arrow--right" type="button" aria-label="Scroll fresh produce right" onClick={() => scrollRail(1)}>›</button>
+          <button className="cm-shop-carousel-arrow cm-shop-carousel-arrow--right" type="button" aria-label="Scroll fresh produce right" onClick={(event) => scrollCarousel(event.currentTarget.parentElement?.querySelector<HTMLDivElement>(".cm-fresh-market-carousel") ?? null, 1)}>›</button>
         </div>}
     </section>;
   };
 
-  const SearchResults = () => {
+  const renderSearchResults = () => {
     const listingResults = marketResults;
     return <section className="cm-shop-search-results">
       <h2>Search results</h2>
       {!visibleProducts.length && !listingResults.length
         ? <p className="cm-shop-catalogue-status">No items match. Try another search or clear the search field.</p>
         : <div className="cm-shop-search-list">
-          {visibleProducts.map((product) => <ProductCard key={product.id} product={product} variant="list" />)}
-          {listingResults.map((listing) => <FreshMarketCard key={listing.id} listing={listing} />)}
+          {visibleProducts.map((product) => renderProductCard({ product, variant: "list" }))}
+          {listingResults.map((listing) => renderFreshMarketCard({ listing }))}
         </div>}
     </section>;
   };
@@ -560,8 +555,8 @@ export function ShopCataloguePage({
           return <div className={`${divider ? "has-aisle-divider " : ""}${isFeature ? "is-featured " : ""}cm-shop-grid-cell`} key={item.id}>
             {divider && <h2 className="cm-shop-grid-aisle-heading">{currentAisle}</h2>}
             {"stockQty" in item
-              ? <FreshMarketCard listing={item} />
-              : <ProductCard product={item} variant={isFeature ? "hero" : density} />}
+              ? renderFreshMarketCard({ listing: item })
+              : renderProductCard({ product: item, variant: isFeature ? "hero" : density })}
           </div>;
         })}
         <div aria-hidden="true" style={{ gridColumn: "1 / -1", height: Math.max(0, (rowCount - lastRow) * rowHeight) }} />
@@ -570,7 +565,7 @@ export function ShopCataloguePage({
     </main>;
   }
 
-  if (search) return <div className="cm-shop-catalogue-content"><SearchResults /></div>;
+  if (search) return <div className="cm-shop-catalogue-content">{renderSearchResults()}</div>;
 
   if (selectedCategory !== "All items") return <div className="cm-shop-catalogue-content cm-shop-category-view">
     <header className="cm-shop-category-header">
@@ -581,16 +576,16 @@ export function ShopCataloguePage({
     <nav className="cm-shop-aisle-filters" aria-label="Shop aisles">
       {categoryAisles.map((aisle) => <a key={aisle} href={`#aisle-${normalized(aisle)}`}>{aisle}</a>)}
     </nav>
-    {categoryIsGardens && <FreshMarketBand asGrid />}
+    {categoryIsGardens && renderFreshMarketBand(true)}
     <button className="cm-shop-category-back" type="button" onClick={() => onSelectedCategory("All items")}>Back to all Shop sections</button>
-    <Carousel section={{ id: "best-sellers", title: "Best sellers", subtitle: `Popular ${selectedCategory.toLowerCase()} products`, products: bestSellers, variant: "standard" }} />
+    {renderCarousel({ id: "best-sellers", title: "Best sellers", subtitle: `Popular ${selectedCategory.toLowerCase()} products`, products: bestSellers, variant: "standard" })}
     {groupedAisles.map((aisle) => {
       const aisleProducts = categoryProducts.filter((product) => (product.categoryName ?? product.departmentName ?? "Other") === aisle);
       return <section id={`aisle-${normalized(aisle)}`} className="cm-shop-category-aisle" key={aisle}>
         {aisleProducts.length >= 6
-          ? <Carousel section={{ id: `aisle-${normalized(aisle)}`, title: aisle, products: aisleProducts, variant: "standard" }} />
+          ? renderCarousel({ id: `aisle-${normalized(aisle)}`, title: aisle, products: aisleProducts, variant: "standard" })
           : <><h2>{aisle}</h2><div className="cm-shop-category-grid">
-            {aisleProducts.map((product) => <ProductCard key={product.id} product={product} variant="standard" />)}
+            {aisleProducts.map((product) => renderProductCard({ product, variant: "standard" }))}
           </div></>}
       </section>;
     })}
@@ -598,10 +593,10 @@ export function ShopCataloguePage({
   </div>;
 
   return <div className="cm-shop-catalogue-content">
-    {showMarketBand && <FreshMarketBand />}
-    {sections.map((section) => <div key={section.id}><Carousel section={section} /></div>)}
+    {showMarketBand && renderFreshMarketBand()}
+    {sections.map((section) => <div key={section.id}>{renderCarousel(section)}</div>)}
     {!sections.length && visibleProducts.length > 0 && <section className="cm-shop-category-grid" aria-label="All Shop products">
-      {visibleProducts.map((product) => <ProductCard key={product.id} product={product} variant="standard" />)}
+      {visibleProducts.map((product) => renderProductCard({ product, variant: "standard" }))}
     </section>}
     {!sections.length && !visibleProducts.length && !showMarketBand && <section className="cm-shop-catalogue-status">
       <p>No products are available in your area yet.</p>
