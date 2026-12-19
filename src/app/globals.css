@@ -4365,7 +4365,7 @@ html body .cm-active-order{background:var(--fm-teal-dark)!important}
 .cm-shoplist-search-row{display:flex;align-items:center;gap:10px;margin-top:12px}
 .cm-shoplist-search-row>.cm-multi-search{flex:1;min-width:0;margin:0}
 .cm-shoplist-search-button{position:relative;display:grid;width:44px;height:44px;flex:0 0 44px;place-items:center;border-radius:50%;background:#13231a;color:#fff}
-.cm-shoplist-search-button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cm-shoplist-search-button svg{width:20px;height:20px;fill:none;color:#fff;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .cm-shoplist-badge{position:absolute;top:-3px;right:-3px;display:grid;min-width:18px;height:18px;place-items:center;padding:0 4px;border:2px solid #fff;border-radius:9px;background:#c9552b;color:#fff;font-size:10px;font-weight:800;line-height:1}
 .cm-shoplist-summary-error{margin:8px 0 0;color:#9e332b;font-size:12px}
 .cm-shoplist-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 10px}
