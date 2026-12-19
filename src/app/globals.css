@@ -3,7 +3,7 @@
    One design profile for Customer, Vendor, Driver and the marketing site.
 
    DESIGN RULES
-   - Page backgrounds: warm beige (--fm-bg); cards and controls stay white.
+   - Backgrounds: white / near-white only (--fm-bg, --fm-surface).
    - Fonts: Bricolage Grotesque (headings) + DM Sans (everything else).
    - Teal    = primary actions, brand surfaces and selected states.
    - Yellow  = promo and highlight accents.
@@ -28,7 +28,7 @@
    ===================================================================== */
 :root{
   /* surfaces */
-  --fm-bg:#f6f1eb;
+  --fm-bg:#fff;
   --fm-surface:#fff;
   --fm-soft:#f2f6f6;
   --fm-soft2:#f8fbfb;
@@ -2143,8 +2143,8 @@ textarea.cm-input{min-height:80px}
 .cm-item-sheet-footer .cm-button>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cm-item-sheet-footer .cm-button strong{flex:none;padding:6px clamp(6px,2.5vw,12px);border-radius:999px;background:rgba(255,255,255,.2);font-size:clamp(13px,4vw,15px)}
 
-html,body{background:var(--fm-bg)}
-.customer-app,.vendor-shell,.driver-shell{background:var(--fm-bg)}
+html,body{background:#fff}
+.customer-app,.vendor-shell,.driver-shell{background:#fff}
 .cm-topbar,.vendor-header,.driver-header{background:rgba(255,255,255,.97)}
 .market,.steps{background:#fff}
 
@@ -2697,8 +2697,8 @@ html,body{background:var(--fm-bg)}
 }
 
 /* ===== CHECKOUT v22 MATCH (keep last) ===== */
-.customer-app.cm-checkout-app{--fm-bg:#f6f1eb;--fm-soft:#f3f3f2;--fm-soft2:#f3f3f2;--fm-line:#e5e5e2;background:var(--fm-bg)}
-body:has(.cm-checkout-app){background:var(--fm-bg)}
+.customer-app.cm-checkout-app{--fm-bg:#fff;--fm-soft:#f3f3f2;--fm-soft2:#f3f3f2;--fm-line:#e5e5e2;background:#fff}
+body:has(.cm-checkout-app){background:#fff}
 .cm-checkout-app .cm-topbar{background:rgba(251,250,245,.94);border-bottom:1px solid #e9e6da}
 
 .cm-checkout-app .cm-checkout-page{width:100%;max-width:752px;padding:4px 16px 30px}
@@ -3012,6 +3012,7 @@ body:has(.cm-checkout-app){background:var(--fm-bg)}
 .cm-quick-picks .cm-section-heading h2{margin:0;font:800 20px/1.15 var(--fm-head)}
 .cm-quick-picks-rail{display:flex;gap:8px;margin:0;padding:0;overflow-x:auto;scrollbar-width:none}
 .cm-quick-picks-rail::-webkit-scrollbar{display:none}
+.cm-home-eats-menu{margin-top:12px;padding:4px 0}
 .cm-browse-hierarchy{position:sticky;top:calc(var(--cm-header-height,54px) + 68px);z-index:40;max-height:calc(100dvh - var(--cm-header-height,54px) - 68px - 68px);margin:12px 0 0;padding:8px 0 10px;overflow-y:auto;border-bottom:1px solid var(--fm-line);background:#fff;overscroll-behavior:contain}
 .cm-browse-hierarchy-heading{display:flex;align-items:center;margin:0 0 8px}
 .cm-browse-hierarchy-heading h2,.cm-browse-hierarchy-heading h3{margin:0;color:var(--fm-ink);font:800 16px/1.2 var(--fm-head)}
@@ -3635,6 +3636,7 @@ body.is-landing .dfoot .brand{color:#fff}
 .cm-home-category-pill--parcel{--cm-service-light:#356a47;--cm-service-mid:#1f442d;--cm-service-dark:#132e1f}
 .cm-home-category-pill-image{position:relative;z-index:1;width:auto;height:40px;max-width:54px;margin-right:-4px;flex:none;border-radius:0;background:none;object-fit:contain;padding:0;filter:drop-shadow(1px 1.5px 1px rgba(0,0,0,.5)) drop-shadow(4px 5px 5px rgba(0,0,0,.3))}
 .cm-home-category-pill-image.is-round{padding:0}
+.cm-home-category-pill.is-active{outline:2px solid #fff;outline-offset:-4px}
 .cm-home-category-pill>span{position:relative;z-index:3;display:block;text-shadow:0 1px 3px rgba(0,0,0,.45)}
 .cm-home-category-pill>span::before{position:absolute;inset:-16px -22px -16px -20px;z-index:-1;background:linear-gradient(90deg,transparent 0,rgba(0,0,0,.34) 26%,rgba(0,0,0,.46));content:"";pointer-events:none}
 .cm-home-category-search:active,.cm-home-category-pill:active{transform:scale(.96)}

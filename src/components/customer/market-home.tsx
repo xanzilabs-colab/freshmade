@@ -33,7 +33,6 @@ import {
 } from "@/lib/homepage-layout";
 import {
   MARKETPLACE_SERVICES,
-  type MarketplaceService,
   marketplaceCategoryIdsForSelection,
   marketplaceServiceById,
   marketplaceServiceCategoryIds,
@@ -128,6 +127,7 @@ type ShopVisibilitySlot = {
 type SponsoredProductItem = { product: Product; vendor: Vendor; sponsored?: boolean };
 type SponsoredVendorItem = { vendor: Vendor; sponsored?: boolean };
 const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 120_000 };
+const FOOD_CATEGORY_SLUGS = MARKETPLACE_SERVICES.find((service) => service.id === "food")?.categorySlugs ?? [];
 const MARKET_REALTIME_TABLES = ["vendors", "products", "product_images"] as const;
 const SHOP_BROWSE_CATEGORIES = new Set(["drinks", "alcohol", "garden", "livestock", "spaza", "hubbly", "local-markets"]);
 const SHOP_SERVICE_TABS: { label: string; filter: string; image: string; category?: string; href?: string }[] = [
@@ -199,22 +199,6 @@ function closedStatusLabel(vendor: Pick<Vendor, "is_checked_in" | "next_open_at"
     timeZone: "Africa/Johannesburg",
   });
   return `Closed · Opens at ${time}`;
-}
-
-function MarketplaceServiceIcon({ serviceId }: { serviceId: MarketplaceService["id"] }) {
-  const paths = {
-    food: <><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3" /><path d="M17 21V3c-2.5 1.5-4 4.5-4 9h4" /></>,
-    liquor: <><path d="M14 3h3v4l2 3v11h-7V10l2-3z" /><path d="M12 14h7M4 12h5l-.6 9H4.6z" /></>,
-    hubbly: <><path d="M8 21h8M10 21c-4-2-3-7 0-8V9h4v4c3 1 4 6 0 8M8 9h8M10 5h4l-1 4h-2z" /><path d="M14 13c6-2 6 6 6 6" /></>,
-    spaza: <><path d="M3 10h18l-2 10H5z" /><path d="M8 10l3-6M16 10l-3-6M9 14v2M12 14v2M15 14v2" /></>,
-    "local-markets": <><path d="M4 10h16l-1.5 10h-13z" /><path d="M6 10l2-6h8l2 6" /><path d="M8 14v3M12 14v3M16 14v3" /><path d="M3 10a2 2 0 0 0 4 0M7 10a2 2 0 0 0 4 0M11 10a2 2 0 0 0 4 0M15 10a2 2 0 0 0 4 0" /></>,
-    chicks: <><path d="M4 9c1 2 2 3 4 3 1-1 3-2 4-2 0-4 2-6 4-6 1.5 0 2.5 1 2.5 2.5l2 1-2 1c0 7-3 10-7 10s-8-3-7.5-9.5z" /><path d="M10 19v3M14 19v3" /></>,
-    parcel: <><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9M8 5.2l8 4.6" /></>,
-  };
-
-  return <svg className="cm-service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {paths[serviceId]}
-  </svg>;
 }
 
 function ProductCard({ product, vendor, sponsored = false }: { product: Product; vendor: Vendor; sponsored?: boolean }) {
@@ -1186,7 +1170,7 @@ export function MarketHome({
       return { service, vendors: sectionVendors, items };
     })
     .filter((section) => section.items.length > 0), [browseMode, browseService, categories, visible]);
-  const quickPickCategories = ["kotas", "wings", "desserts", "drinks", "chips", "frozen-treats"]
+  const quickPickCategories = FOOD_CATEGORY_SLUGS
     .map((slug) => categories.find((category) => category.slug === slug))
     .filter((category): category is Category => Boolean(category));
   const homeOrder = useMemo(() => resolveHomepageSectionOrder(homeSections), [homeSections]);
@@ -1251,15 +1235,7 @@ export function MarketHome({
   }
   function homeSectionContent(sectionId: HomepageSectionId) {
     if (sectionId === "hero") return <PromotionBanners />;
-    if (sectionId === "quick_picks") return <section className="cm-quick-picks" aria-label="Quick picks">
-      <div className="cm-section-heading"><h2>Quick picks</h2></div>
-      <div className="cm-quick-picks-rail">
-        {quickPickCategories.map((category) => <button key={category.slug} type="button" className={`cm-quick-pick${selectedCategories.includes(category.name) ? " is-selected" : ""}`} aria-pressed={selectedCategories.includes(category.name)} onClick={() => toggleMenuCategory(category.name)}>
-          <i aria-hidden="true"><MarketCategoryIllustration name={category.name} /></i>
-          <span>{category.name}</span>
-        </button>)}
-      </div>
-    </section>;
+    if (sectionId === "quick_picks") return null;
     if (sectionId === "popular_near_you") {
       const items = productCardsForSection("popular_near_you", popularItems, 10);
       return items.length > 0 ? <PopularNearCarousel items={items} onSeeAll={openSearch} /> : null;
@@ -1525,33 +1501,34 @@ export function MarketHome({
           <span>Search food, drinks, groceries…</span>
         </button>
         <h1 className="cm-greeting">{greeting}</h1>
-        <section ref={serviceTilesRef} className="cm-service-tiles" aria-label="Explore marketplace services">
-          {MARKETPLACE_SERVICES.map((service) => <Link
-            href={service.id === "parcel" ? "/parcels" : `/browse?category=${service.categorySlug}&service=${service.id}`}
-            key={service.id}
-            className={`cm-service-tile cm-service-tile--${service.id}`}
+        <nav ref={serviceTilesRef} className="cm-quick-picks-rail cm-home-eats-menu" aria-label="Food categories">
+          {quickPickCategories.map((category) => <button
+            key={category.slug}
+            type="button"
+            className={`cm-quick-pick${selectedCategories.includes(category.name) ? " is-selected" : ""}`}
+            aria-pressed={selectedCategories.includes(category.name)}
+            onClick={() => toggleMenuCategory(category.name)}
           >
-            <MarketplaceServiceIcon serviceId={service.id} />
-            <span className="cm-service-copy"><strong>{service.label}</strong><small>{service.detail}</small></span>
-            {service.id === "parcel"
-              ? <Image src="/assets/loader/fetcha-runner-static.svg" alt="" width={200} height={181} className="cm-service-art cm-service-art--parcel" />
-              : <MarketCategoryIllustration name={service.image} className={`cm-service-art cm-service-art--${service.id}`} />}
-          </Link>)}
-        </section>
+            <i aria-hidden="true"><MarketCategoryIllustration name={category.name} /></i>
+            <span>{category.name}</span>
+          </button>)}
+        </nav>
         <div className={`cm-home-category-sticky${homeStickyVisible ? " is-visible" : ""}`}>
           <div className="cm-home-category-sticky-inner">
-            <nav className="cm-home-category-sticky-rail" aria-label="Marketplace categories">
+            <nav className="cm-home-category-sticky-rail" aria-label="Food categories">
               <button className="cm-home-category-search" type="button" aria-label="Search" onClick={openSearch}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
               </button>
-              {MARKETPLACE_SERVICES.map((service) => <Link
-                href={service.id === "parcel" ? "/parcels" : `/browse?category=${service.categorySlug}&service=${service.id}`}
-                key={service.id}
-                className={`cm-home-category-pill cm-home-category-pill--${service.id}`}
+              {quickPickCategories.map((category) => <button
+                key={category.slug}
+                type="button"
+                aria-pressed={selectedCategories.includes(category.name)}
+                className={`cm-home-category-pill cm-home-category-pill--food${selectedCategories.includes(category.name) ? " is-active" : ""}`}
+                onClick={() => toggleMenuCategory(category.name)}
               >
-                <MarketCategoryIllustration name={service.image} className={`cm-home-category-pill-image cm-home-category-pill-image--${service.id}${service.id === "food" ? " is-round" : ""}`} />
-                <span>{service.label}</span>
-              </Link>)}
+                <MarketCategoryIllustration name={category.name} className="cm-home-category-pill-image" />
+                <span>{category.name}</span>
+              </button>)}
               <button className="cm-home-more-button" type="button" aria-label="More customer services" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>+</button>
             </nav>
             {moreOpen && <div className="cm-home-more-sheet" role="menu" aria-label="More customer services">
