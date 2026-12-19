@@ -431,7 +431,8 @@ export function ShopCataloguePage({
 
   const renderCarousel = (section: Section) => {
     if (!section.products.length) return null;
-    return <section className={`cm-shop-redesign-section cm-shop-section--${section.variant}${section.id === "quick-grab" ? " cm-shop-section--quick-grab" : ""}`} aria-label={section.title}>
+    const threeUp = section.id === "groceries" || section.id === "drinks" || section.id === "liquor" || section.id === "all-products";
+    return <section className={`cm-shop-redesign-section cm-shop-section--${section.variant}${section.id === "quick-grab" ? " cm-shop-section--quick-grab" : ""}${threeUp ? " cm-shop-section--three-up" : ""}`} aria-label={section.title}>
       <header className="cm-shop-redesign-section-heading">
         <div><h2>{section.title}</h2>{section.subtitle && <p>{section.subtitle}</p>}</div>
         <button type="button" onClick={() => openGrid(section)}>See all</button>
