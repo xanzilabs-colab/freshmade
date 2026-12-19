@@ -3,7 +3,7 @@
    One design profile for Customer, Vendor, Driver and the marketing site.
 
    DESIGN RULES
-   - Backgrounds: white / near-white only (--fm-bg, --fm-surface).
+   - Page backgrounds: warm beige (--fm-bg); cards and controls stay white.
    - Fonts: Bricolage Grotesque (headings) + DM Sans (everything else).
    - Teal    = primary actions, brand surfaces and selected states.
    - Yellow  = promo and highlight accents.
@@ -28,7 +28,7 @@
    ===================================================================== */
 :root{
   /* surfaces */
-  --fm-bg:#fff;
+  --fm-bg:#f6f1eb;
   --fm-surface:#fff;
   --fm-soft:#f2f6f6;
   --fm-soft2:#f8fbfb;
@@ -230,7 +230,7 @@ select.fm-field,.vendor-shell select.field,.driver-shell select.field{padding-ri
 .cm-tab-icon{position:relative;display:grid;place-items:center;width:26px;height:26px;flex:none;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 .cm-tab-icon svg,.cm-tab-icon img{width:25px;height:25px;object-fit:contain}
 .cm-tab-icon img{opacity:1}
-.cm-tab.is-active .cm-tab-icon img:not(.cm-shops-icon){filter:brightness(0) invert(1)}
+.cm-tab.is-active .cm-tab-icon img:not(.cm-shops-icon){filter:none}
 .cm-tab.is-active .cm-tab-icon img.cm-runner-static-icon{filter:none}
 .cm-tab.is-active .cm-tab-icon{animation:cm-tab-bounce .5s cubic-bezier(.2,.8,.2,1)}
 .cm-tab-label{width:0;max-width:0;overflow:hidden;opacity:0;transform:translateX(-8px);visibility:hidden;white-space:nowrap;transition:max-width .35s cubic-bezier(.2,.8,.2,1),opacity .2s ease,transform .35s cubic-bezier(.2,.8,.2,1),visibility .2s}
@@ -2143,8 +2143,8 @@ textarea.cm-input{min-height:80px}
 .cm-item-sheet-footer .cm-button>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cm-item-sheet-footer .cm-button strong{flex:none;padding:6px clamp(6px,2.5vw,12px);border-radius:999px;background:rgba(255,255,255,.2);font-size:clamp(13px,4vw,15px)}
 
-html,body{background:#fff}
-.customer-app,.vendor-shell,.driver-shell{background:#fff}
+html,body{background:var(--fm-bg)}
+.customer-app,.vendor-shell,.driver-shell{background:var(--fm-bg)}
 .cm-topbar,.vendor-header,.driver-header{background:rgba(255,255,255,.97)}
 .market,.steps{background:#fff}
 
@@ -2697,8 +2697,8 @@ html,body{background:#fff}
 }
 
 /* ===== CHECKOUT v22 MATCH (keep last) ===== */
-.customer-app.cm-checkout-app{--fm-bg:#fff;--fm-soft:#f3f3f2;--fm-soft2:#f3f3f2;--fm-line:#e5e5e2;background:#fff}
-body:has(.cm-checkout-app){background:#fff}
+.customer-app.cm-checkout-app{--fm-bg:#f6f1eb;--fm-soft:#f3f3f2;--fm-soft2:#f3f3f2;--fm-line:#e5e5e2;background:var(--fm-bg)}
+body:has(.cm-checkout-app){background:var(--fm-bg)}
 .cm-checkout-app .cm-topbar{background:rgba(251,250,245,.94);border-bottom:1px solid #e9e6da}
 
 .cm-checkout-app .cm-checkout-page{width:100%;max-width:752px;padding:4px 16px 30px}
@@ -3427,7 +3427,7 @@ body.is-landing .m-story p{color:#fff!important}
 .cm-tabbar .cm-tab.is-active,
 .cm-tabbar .cm-tab.is-active:hover{color:#fff!important}
 .cm-tabbar .cm-tab.is-active .cm-tab-icon{color:#fff!important}
-.cm-tabbar .cm-tab.is-active .cm-tab-icon img:not(.cm-runner-static-icon):not(.cm-shops-icon){filter:brightness(0) invert(1)!important}
+.cm-tabbar .cm-tab.is-active .cm-tab-icon img:not(.cm-runner-static-icon){filter:none!important}
 .cm-tabbar .cm-tab.is-active .cm-tab-icon img.cm-shops-icon{filter:none!important}
 .cm-tabbar .cm-tab.is-active .cm-tab-icon img.cm-runner-static-icon{filter:none!important}
 .cm-tabbar .cm-tab.is-active .cm-tab-label{color:#fff!important}

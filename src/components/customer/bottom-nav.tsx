@@ -27,7 +27,7 @@ const navIconAssets = {
 function NavIcon({ name, active }: { name: (typeof items)[number]["icon"]; active: boolean }) {
   if (name === "parcel") return <Image src="/assets/loader/fetcha-runner-static.svg" alt="" width={24} height={24} className="cm-runner-static-icon" />;
   const [unselected, selected] = navIconAssets[name];
-  return <Image src={active ? selected : unselected} alt="" width={24} height={24} className={name === "shops" ? "cm-shops-icon" : undefined} />;
+  return <Image key={active ? selected : unselected} src={active ? selected : unselected} alt="" width={24} height={24} className={name === "shops" ? "cm-shops-icon" : undefined} />;
 }
 
 export function CustomerBottomNav() {
