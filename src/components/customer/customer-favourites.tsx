@@ -6,8 +6,10 @@ import { useEffect, useState } from "react";
 import { Loader } from "@/components/ui/loader";
 import { CustomerHeader } from "./customer-header";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { shopCoverPlaceholder } from "@/lib/shop-image-placeholders";
 import { zar } from "@/lib/money";
 import { AccountBack, Icon } from "./account-ui";
+import { ShopFallbackImage } from "./shop-fallback-image";
 
 type FavoriteVendor = {
   id: string;
@@ -149,9 +151,7 @@ export function CustomerFavourites() {
         {vendors?.map((vendor) => <article className="ar-fav" key={vendor.id}>
           <Link className="ar-fav-link" href={`/v/${vendor.slug}`}>
             <div className="ar-cover">
-              {vendor.cover
-                ? <Image src={vendor.cover} alt="" fill sizes="(max-width: 719px) 100vw, 360px" unoptimized />
-                : <Icon name="store" size={56} strokeWidth={1.2} style={{ opacity: 0.85 }} />}
+              <ShopFallbackImage src={vendor.cover} fallbackSrc={shopCoverPlaceholder(vendor.id)} alt="" fill sizes="(max-width: 719px) 100vw, 360px" unoptimized />
               <span className="ar-pill">{vendor.is_open ? "Open now" : vendor.is_checked_in ? "Closed now" : "Not checked in"}</span>
             </div>
             <div className="ar-fav-body">

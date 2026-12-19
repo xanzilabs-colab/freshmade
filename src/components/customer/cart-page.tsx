@@ -10,6 +10,8 @@ import { CustomerHeader } from "./customer-header";
 import { Loader } from "@/components/ui/loader";
 import { optionSummary } from "@/lib/product-options";
 import { isScheduledShopCart, isUnifiedShopCart } from "@/lib/shop-cart";
+import { ShopFallbackImage } from "./shop-fallback-image";
+import { SHOP_LOGO_PLACEHOLDER } from "@/lib/shop-image-placeholders";
 
 type MinimumOrderViolation = { vendorId: string; businessName: string; subtotalCents: number; minimumOrderCents: number; shortfallCents: number };
 type Quote = { subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number; minimumOrderViolations: MinimumOrderViolation[]; scheduledDeliveryAt?: string | null };
@@ -32,7 +34,6 @@ export function CartPage() {
   const router = useRouter();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [shopDetails, setShopDetails] = useState<ShopDetail[]>([]);
-  const [failedShopLogo, setFailedShopLogo] = useState<string | null>(null);
   const [quoteFulfilment, setQuoteFulfilment] = useState<CartFulfilment>("delivery");
   const [quoteError, setQuoteError] = useState("");
   const [quoting, setQuoting] = useState(false);
@@ -143,7 +144,6 @@ export function CartPage() {
   const vendors = [...new Set(lines.map((line) => line.vendorName))];
   const representativeShop = shopDetails.find((shop) => shop.businessName === vendors[0]) ?? shopDetails[0];
   const orderSourceLabel = vendors.length === 1 ? vendors[0] : `${vendors.length} local shops`;
-  const shopInitial = vendors.length === 1 ? vendors[0]?.trim().charAt(0).toUpperCase() || "F" : String(vendors.length);
   const prepMinutes = shopDetails.length ? Math.max(...shopDetails.map((shop) => shop.prepMinutes)) : null;
   const prepLabel = prepMinutes === null
     ? "At checkout"
@@ -168,9 +168,7 @@ export function CartPage() {
         {!unifiedShopOrder && <header className="cm-cart-heading">
           <div className="cm-cart-store">
             <span className="cm-cart-mark" aria-hidden>
-              {representativeShop?.logo && representativeShop.logo !== failedShopLogo
-                ? <Image src={representativeShop.logo} alt="" width={56} height={56} unoptimized onError={() => setFailedShopLogo(representativeShop.logo)} />
-                : shopInitial}
+              <ShopFallbackImage src={representativeShop?.logo} fallbackSrc={SHOP_LOGO_PLACEHOLDER} alt="" width={56} height={56} unoptimized />
             </span>
             <span><small>Your order from</small><h2>{orderSourceLabel}</h2></span>
           </div>

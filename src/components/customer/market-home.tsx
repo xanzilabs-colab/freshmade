@@ -20,6 +20,8 @@ import { ensureCustomerSession } from "@/lib/customer-session";
 import { matchesShopCatalogueCategory } from "@/lib/shop-catalogue-category";
 import { ShopCataloguePage } from "./shop-catalogue-page";
 import { localMarketBundleLabel } from "@/lib/local-markets";
+import { shopCoverPlaceholder, SHOP_LOGO_PLACEHOLDER } from "@/lib/shop-image-placeholders";
+import { ShopFallbackImage } from "./shop-fallback-image";
 import {
   homepageCampaignPlacements,
   missingHomepagePlacementAnchors,
@@ -225,7 +227,7 @@ function ProductCard({ product, vendor, sponsored = false }: { product: Product;
       {product.image
         ? <Image src={product.image} alt="" fill sizes="(max-width: 639px) 42vw, (max-width: 1023px) 25vw, 220px" unoptimized />
         : <CategoryIcon name={vendor.category?.name} className="h-10 w-10" />}
-      {vendor.logo && <Image className="cm-dish-shop-logo" src={vendor.logo} alt="" width={42} height={42} unoptimized />}
+      <ShopFallbackImage className="cm-dish-shop-logo" src={vendor.logo} fallbackSrc={SHOP_LOGO_PLACEHOLDER} alt="" width={42} height={42} unoptimized />
       {sponsored ? <PromotionTag label="Sponsored" /> : product.promotionLabel && <PromotionTag label={product.promotionLabel} />}
       {!vendor.is_open && <span className="cm-dish-closed-overlay">{closedStatusLabel(vendor)}</span>}
     </div>
@@ -485,7 +487,7 @@ function PopularNearCarousel({
                 {product.image
                   ? <Image src={product.image} alt="" width={600} height={600} sizes="(max-width: 480px) 42vw, 160px" unoptimized loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = "none"; }} />
                   : null}
-                {vendor.logo && <Image className="cm-market-popular-shop-logo" src={vendor.logo} alt="" width={42} height={42} unoptimized />}
+                <ShopFallbackImage className="cm-market-popular-shop-logo" src={vendor.logo} fallbackSrc={SHOP_LOGO_PLACEHOLDER} alt="" width={42} height={42} unoptimized />
                 <span className="cm-promotion-tag cm-market-popular-prep">{product.ready_now ? "Ready now" : `${product.prep_minutes} min`}</span>
                 {sponsored && <PromotionTag label="Sponsored" />}
                 <span className="cm-market-popular-price">{zar(product.price_cents)}</span>
@@ -520,18 +522,15 @@ function PopularNearCarousel({
 }
 
 function VendorCard({ vendor, sponsored = false }: { vendor: Vendor; sponsored?: boolean }) {
-  const initials = vendor.business_name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   return <article className="cm-vendor-card cm-vendor-card--featured">
     <Link href={`/v/${vendor.slug}`} aria-label={`Open ${vendor.business_name}`}>
       <div className="cm-vendor-photo cm-featured-cover">
-        {vendor.cover ? <Image src={vendor.cover} alt="" fill sizes="(max-width: 639px) 300px, 320px" unoptimized /> : <CategoryIcon name={vendor.category?.name} className="h-14 w-14" />}
+        <ShopFallbackImage src={vendor.cover} fallbackSrc={shopCoverPlaceholder(vendor.id)} alt="" fill sizes="(max-width: 639px) 300px, 320px" unoptimized />
         {sponsored ? <PromotionTag label="Sponsored" /> : vendor.promotionLabel && <PromotionTag label={vendor.promotionLabel} />}
         <span className="cm-featured-scrim" aria-hidden="true" />
         {!vendor.is_open && <span className="cm-featured-status"><i className="is-closed" />{closedStatusLabel(vendor)}</span>}
         <span className="cm-featured-identity">
-          {vendor.logo
-            ? <Image src={vendor.logo} alt="" width={40} height={40} unoptimized className="cm-featured-logo" />
-            : <span className="cm-featured-logo cm-featured-initials">{initials}</span>}
+          <ShopFallbackImage src={vendor.logo} fallbackSrc={SHOP_LOGO_PLACEHOLDER} alt="" width={40} height={40} unoptimized className="cm-featured-logo" />
           <div className="cm-featured-title">
             <h3>{vendor.business_name}</h3>
             <p>{vendor.category?.name ?? "Local favourite"} · {vendor.public_area_label ?? "Lebowakgomo"} · {zar(vendor.minimum_order_cents)} min.</p>

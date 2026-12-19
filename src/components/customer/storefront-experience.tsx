@@ -7,8 +7,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CustomerHeader } from "@/components/customer/customer-header";
 import { HighVolumeNotice } from "@/components/customer/high-volume-notice";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { shopCoverPlaceholder, SHOP_LOGO_PLACEHOLDER } from "@/lib/shop-image-placeholders";
 import { zar } from "@/lib/money";
 import { ProductList, type MenuProduct } from "./product-list";
+import { ShopFallbackImage } from "./shop-fallback-image";
 
 type StorefrontPromotion = {
   id: string;
@@ -257,7 +259,7 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
 
       <section className="cm-store-cover" aria-label={`${vendor.name} cover`}>
         <div className="cm-store-cover-media">
-          {vendor.cover && <Image src={vendor.cover} alt="" fill sizes="(min-width: 1024px) 1280px, 100vw" unoptimized priority />}
+          <ShopFallbackImage src={vendor.cover} fallbackSrc={shopCoverPlaceholder(vendor.id)} alt="" fill sizes="(min-width: 1024px) 1280px, 100vw" unoptimized priority />
           <div className="cm-store-cover-shade" />
         </div>
         <div className="cm-store-cover-actions">
@@ -276,9 +278,7 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
           </div>
         </div>
         <div className="cm-store-cover-copy">
-          {vendor.logo
-            ? <Image src={vendor.logo} alt="" width={76} height={76} unoptimized className="cm-store-cover-logo" />
-            : <span className="cm-store-cover-logo cm-store-cover-logo--empty" aria-hidden="true">{vendor.name.slice(0, 1).toUpperCase()}</span>}
+          <ShopFallbackImage src={vendor.logo} fallbackSrc={SHOP_LOGO_PLACEHOLDER} alt="" width={76} height={76} unoptimized className="cm-store-cover-logo" />
           <div className="cm-store-cover-copy-text">
             <h1>{vendor.name}</h1>
             <span className="cm-store-cover-rating">★ {reviewStats.reviewCount ? reviewStats.averageRating.toFixed(1) : "New"} · {reviewStats.reviewCount} {reviewStats.reviewCount === 1 ? "review" : "reviews"}</span>
@@ -288,9 +288,7 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
 
       <section className="cm-store-info">
         <div className="cm-store-heading">
-          {vendor.logo
-            ? <Image src={vendor.logo} alt="" width={76} height={76} unoptimized className="cm-store-logo" />
-            : <span className="cm-store-logo cm-store-logo--empty" aria-hidden="true">{vendor.name.slice(0, 1).toUpperCase()}</span>}
+          <ShopFallbackImage src={vendor.logo} fallbackSrc={SHOP_LOGO_PLACEHOLDER} alt="" width={76} height={76} unoptimized className="cm-store-logo" />
           <p className="cm-eyebrow">{vendor.category ?? "Local shop"}</p>
           <h1>{vendor.name}</h1>
           <p className="cm-store-description">{vendor.description || "Locally made, ready to order."}</p>

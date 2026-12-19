@@ -12,6 +12,8 @@ import { cachedFetch } from "@/lib/client-read-cache";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import type { AddCartLine, CartLine } from "./cart-store";
 import { HighVolumeNotice } from "./high-volume-notice";
+import { ShopFallbackImage } from "./shop-fallback-image";
+import { SHOP_LOGO_PLACEHOLDER } from "@/lib/shop-image-placeholders";
 
 type ItemDetails = {
   product: {
@@ -94,7 +96,6 @@ export function CustomerItemOptionsSheet({
   const [error, setError] = useState("");
   const [galleryIndex, setGalleryIndex] = useState(0);
   const [showReviews, setShowReviews] = useState(false);
-  const [failedVendorLogo, setFailedVendorLogo] = useState<string | null>(null);
   const [deliveryFeeLabel, setDeliveryFeeLabel] = useState("Add address");
   const [favorite, setFavorite] = useState(false);
   const [favoriteLoading, setFavoriteLoading] = useState(true);
@@ -114,7 +115,6 @@ export function CustomerItemOptionsSheet({
     setQuantity(editingLine?.qty ?? 1);
     setGalleryIndex(0);
     setShowReviews(false);
-    setFailedVendorLogo(null);
     setDeliveryFeeLabel("Add address");
     setItemNotice("");
     deliveryFeeRequestKey.current = "";
@@ -498,9 +498,7 @@ export function CustomerItemOptionsSheet({
                   <p className="cm-item-sheet-description">{details.product.description}</p>
                 </section>}
                 <div className="cm-item-sheet-vendor">
-                  {details.vendor.logo && details.vendor.logo !== failedVendorLogo
-                    ? <Image src={details.vendor.logo} alt="" width={22} height={22} unoptimized onError={() => setFailedVendorLogo(details.vendor.logo)} />
-                    : <span aria-hidden="true">{details.vendor.businessName.trim().charAt(0).toUpperCase() || "F"}</span>}
+                  <ShopFallbackImage src={details.vendor.logo} fallbackSrc={SHOP_LOGO_PLACEHOLDER} alt="" width={22} height={22} unoptimized />
                   <span>From <b>{details.vendor.businessName}</b></span>
                 </div>
                 {details.warnings?.map((warning) => <p className="cm-item-sheet-notice is-unavailable" key={warning} role="status">{warning}</p>)}
