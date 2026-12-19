@@ -3427,15 +3427,15 @@ body.is-landing .m-story p{color:#fff!important}
   body.is-landing .mmenu .m-btn{background:var(--fm-yellow)!important;color:var(--fm-ink)!important}
 }
 
-/* Customer bottom nav: active treatment uses dark teal, not white. */
-.cm-tabbar .cm-tab-indicator{background:var(--fm-teal-dark)!important}
+/* Keep the selected customer tab clear without a filled indicator. */
+.cm-tabbar .cm-tab-indicator{display:none!important}
 .cm-tabbar .cm-tab.is-active,
-.cm-tabbar .cm-tab.is-active:hover{color:#fff!important}
-.cm-tabbar .cm-tab.is-active .cm-tab-icon{color:#fff!important}
+.cm-tabbar .cm-tab.is-active:hover{background:transparent!important;color:var(--fm-teal-dark)!important}
+.cm-tabbar .cm-tab.is-active .cm-tab-icon{color:var(--fm-teal-dark)!important}
 .cm-tabbar .cm-tab.is-active .cm-tab-icon img:not(.cm-runner-static-icon){filter:none!important}
 .cm-tabbar .cm-tab.is-active .cm-tab-icon img.cm-shops-icon{filter:none!important}
 .cm-tabbar .cm-tab.is-active .cm-tab-icon img.cm-runner-static-icon{filter:none!important}
-.cm-tabbar .cm-tab.is-active .cm-tab-label{color:#fff!important}
+.cm-tabbar .cm-tab.is-active .cm-tab-label{color:var(--fm-teal-dark)!important}
 
   /* Landing typography: Baloo 2 for display/headings, Varela for body text. */
   body.is-landing{
@@ -5440,7 +5440,8 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shop-redesign-section-heading p{margin:5px 0 0;color:#647078;font-size:13px}
 .cm-shop-redesign-section-heading>button{flex:none;border:0;background:transparent;color:#008c86;font-weight:800;cursor:pointer}
 .cm-shop-redesign-carousel,.cm-fresh-market-carousel{display:flex;gap:16px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding:2px 1px 12px}
-.cm-shop-redesign-carousel,.cm-fresh-market-carousel{box-sizing:border-box;width:100vw;max-width:none;margin-left:calc(50% - 50vw);padding-right:max(16px,calc((100vw - 1240px)/2 + 16px));padding-left:max(24px,calc((100vw - 1240px)/2 + 24px))}
+.cm-shop-redesign-carousel,.cm-fresh-market-carousel{box-sizing:border-box;width:100vw;max-width:none;margin-left:calc(50% - 50vw);padding-right:max(16px,calc((100vw - 1240px)/2 + 16px));padding-left:0;scroll-padding-left:max(24px,calc((100vw - 1240px)/2 + 24px))}
+.cm-shop-redesign-carousel>:first-child,.cm-fresh-market-carousel>:first-child{margin-left:max(24px,calc((100vw - 1240px)/2 + 24px))}
 .cm-shop-redesign-carousel:focus-visible,.cm-fresh-market-carousel:focus-visible{outline:2px solid #00bdb6;outline-offset:3px}
 .cm-shop-redesign-card{position:relative;display:grid;flex:0 0 168px;min-width:0;align-content:start;scroll-snap-align:start;border-radius:14px;background:#fff}
 .cm-shop-redesign-carousel--most-bought .cm-shop-redesign-card{flex-basis:min(220px,calc((100% - 32px)/3))}
