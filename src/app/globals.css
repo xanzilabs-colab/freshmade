@@ -5645,6 +5645,11 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shoplist-cta>div{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px;color:var(--sl-muted);font-size:13px;font-weight:600}
 .cm-shoplist-cta .cm-button{width:100%;min-height:52px;border-radius:999px;background:var(--sl-teal);font-size:16px;font-weight:700}
 .cm-shoplist-cta .cm-button:disabled{background:#d5dcdb;color:#fff}
+.cm-shoplist-submit-error{display:grid;gap:6px;margin:0 0 10px;color:#a52c21;font-size:13px;line-height:1.4}
+.cm-shoplist-submit-error a,.cm-shoplist-submit-error button{justify-self:start;color:var(--sl-teal-dark);font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.cm-shoplist-submit-confirmation{display:grid;gap:4px;margin:0 0 10px;padding:12px 14px;border:1px solid #b9ddc9;border-radius:12px;background:#eff9f2;color:#173c28}
+.cm-shoplist-submit-confirmation strong{font-size:15px}
+.cm-shoplist-submit-confirmation span{font-size:13px;line-height:1.4}
 .cm-cart-vendor-change-backdrop{position:fixed;inset:0;z-index:220;display:grid;place-items:center;padding:20px;background:rgba(17,22,15,.52);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 .cm-cart-vendor-change{width:min(100%,440px);padding:24px;border:1px solid var(--fm-line);border-radius:22px;background:#fff;box-shadow:0 20px 70px rgba(0,0,0,.24)}
 .cm-cart-vendor-change h2{margin:0;font:800 24px/1.15 var(--fm-head);letter-spacing:-.03em}

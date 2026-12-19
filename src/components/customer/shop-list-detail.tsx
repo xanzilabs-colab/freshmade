@@ -31,6 +31,8 @@ type List = {
   kind: string;
   status: string;
   budget_cents: number | null;
+  delivery_lat: number | null;
+  delivery_lng: number | null;
   holding_cents: number;
   subtotal_cents: number;
   fee_cents: number;
@@ -59,19 +61,25 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
   const [loading, setLoading] = useState(true);
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const [notice, setNotice] = useState(initialWarning || paymentMessage);
   const [paymentOption, setPaymentOption] = useState<"wallet" | "card" | "pay_online">("wallet");
   const [busy, setBusy] = useState(false);
   const idempotencyKey = useRef<string | null>(null);
+  const loadVersion = useRef(0);
 
   const load = useCallback(async () => {
+    const requestVersion = ++loadVersion.current;
     const response = await fetch(`/api/shop-lists/${listId}`, { cache: "no-store" });
     const body = await response.json() as { list?: List; error?: string };
     if (!response.ok || !body.list) throw new Error(body.error ?? "Could not load this Shop List.");
+    if (requestVersion !== loadVersion.current) return;
     const loadedList = body.list;
     setList(loadedList);
     setPaymentOption((current) => current === "wallet" && loadedList.wallet_balance_cents < loadedList.total_cents ? "card" : current);
   }, [listId]);
+
+  const canEditList = list?.status === "draft";
 
   useEffect(() => {
     let active = true;
@@ -90,6 +98,38 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
     const interval = window.setInterval(() => { void refresh(); }, 10_000);
     return () => { active = false; window.clearInterval(interval); };
   }, [load]);
+
+  useEffect(() => {
+    if (!canEditList) return;
+    let active = true;
+    async function saveSelectedAddress(event: Event) {
+      const detail = (event as CustomEvent<{ lat?: number; lng?: number; label?: string }>).detail;
+      if (!detail || !Number.isFinite(detail.lat) || !Number.isFinite(detail.lng)) return;
+      try {
+        const response = await fetch(`/api/shop-lists/${listId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            deliveryLat: detail.lat,
+            deliveryLng: detail.lng,
+            deliveryAddressText: detail.label?.trim() || "Selected delivery address",
+          }),
+        });
+        const body = await response.json() as { error?: string };
+        if (!response.ok) throw new Error(body.error ?? "Could not save your delivery address.");
+        if (!active) return;
+        setSubmitError("");
+        await load();
+      } catch (reason) {
+        if (active) setSubmitError(reason instanceof Error ? reason.message : "Could not save your delivery address.");
+      }
+    }
+    window.addEventListener("freshmade:location-updated", saveSelectedAddress);
+    return () => {
+      active = false;
+      window.removeEventListener("freshmade:location-updated", saveSelectedAddress);
+    };
+  }, [canEditList, listId, load]);
 
   async function retryLoad() {
     setRetrying(true);
@@ -133,8 +173,16 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
   }
 
   async function submitRequest() {
+    if (!list) return;
+    if (!list.delivery_address_text || list.delivery_lat === null || list.delivery_lng === null) {
+      setSubmitError("Choose a delivery address before submitting your list.");
+      window.dispatchEvent(new CustomEvent("freshmade:open-addresses"));
+      return;
+    }
     setBusy(true);
     setError("");
+    setSubmitError("");
+    setNotice("");
     idempotencyKey.current ??= crypto.randomUUID();
     try {
       const response = await fetch(`/api/shop-lists/${listId}/submit`, {
@@ -144,10 +192,17 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
       });
       const body = await response.json() as { error?: string; status?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not submit your request.");
-      setNotice("Request submitted. We’ll notify you when a shopper accepts it.");
-      await load();
+      loadVersion.current += 1;
+      setList((current) => current ? { ...current, status: "submitted" } : current);
+      setNotice("Your list was submitted. We’ll notify you when a shopper accepts it.");
+      idempotencyKey.current = null;
+      try {
+        await load();
+      } catch (reason) {
+        setSubmitError(`Your list was submitted, but we couldn’t refresh its status. ${reason instanceof Error ? reason.message : "Try refreshing the page."}`);
+      }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not submit your request.");
+      setSubmitError(reason instanceof Error ? reason.message : "Could not submit your request.");
     } finally {
       setBusy(false);
     }
@@ -358,9 +413,21 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
           </section>}
           {list.status === "draft" && <div className="cm-shoplist-cta">
             <div><span>{list.shop_list_items.length} item{list.shop_list_items.length === 1 ? "" : "s"}</span><span>Items {zar(list.subtotal_cents)}</span></div>
+            {submitError && <p className="cm-shoplist-submit-error" role="alert">
+              {submitError}
+              {submitError.toLowerCase().includes("address") && <button type="button" className="cm-link-button" onClick={() => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"))}>Choose delivery address</button>}
+              {submitError.toLowerCase().includes("account") && <Link href="/account/sign-up">Save your customer account</Link>}
+            </p>}
             <button type="button" className="cm-button cm-button--block" disabled={busy || list.shop_list_items.length === 0} onClick={() => void submitRequest()}>
               {busy ? "Submitting…" : "Submit list"}
             </button>
+          </div>}
+          {list.status === "submitted" && <div className="cm-shoplist-cta">
+            <p className="cm-shoplist-submit-confirmation" role="status">
+              <strong>List submitted</strong>
+              <span>Waiting for a shopper to accept. We’ll notify you when they do.</span>
+            </p>
+            <Link href="/shop-lists" className="cm-button cm-button--block">View my lists</Link>
           </div>}
           {list.status === "claimed" && list.payment_status !== "paid" && !claimExpired && <div className="cm-shoplist-cta">
             <div><span>Total</span><span>{zar(list.total_cents)}</span></div>
