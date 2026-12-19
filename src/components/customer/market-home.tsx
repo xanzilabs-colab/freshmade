@@ -1548,6 +1548,12 @@ export function MarketHome({
         ? <ShopCataloguePage
           selectedCategory={catalogueCategory}
           searchQuery={query}
+          onSelectedCategory={(category) => {
+            setCatalogueCategory(category);
+            setActiveBrowseCategory(undefined);
+            setActiveBrowseService(undefined);
+            setActiveBrowseDepartment(null);
+          }}
         />
         : browseMode && browseService?.id === "local-markets" ? <div id="market-results">
           {loading ? <Loader size={88} label="Loading fresh market listings…" className="fm-loader--block" /> : loadError ? <section className="cm-empty-state" role="alert">
