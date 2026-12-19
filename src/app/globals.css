@@ -3005,11 +3005,11 @@ body:has(.cm-checkout-app){background:#fff}
 .cm-browse-hierarchy-heading h2,.cm-browse-hierarchy-heading h3{margin:0;color:var(--fm-ink);font:800 16px/1.2 var(--fm-head)}
 .cm-browse-hierarchy>.cm-quick-picks-rail{padding:0}
 .cm-browse-department-rail{align-items:center;gap:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.cm-browse-department-rail.is-expanded{gap:0}
-.cm-browse-department-rail.is-expanded .cm-browse-department-pill.is-active{margin-right:8px}
+.cm-browse-department-rail.is-expanded{gap:8px}
+.cm-browse-department-rail.is-expanded .cm-browse-department-pill.is-active{margin-right:0}
 .cm-browse-department-rail::-webkit-scrollbar,.cm-browse-inline-subcategories::-webkit-scrollbar{display:none}
 .cm-browse-hierarchy .cm-home-category-pill{position:relative;isolation:isolate;display:inline-flex;width:max-content;max-width:none;min-width:max-content;height:44px;flex:none;align-items:center;justify-content:flex-start;gap:0;margin:0;padding:0 18px 0 9px;overflow:hidden;border:0;border-radius:999px;color:#fff;font:700 14px var(--fm-body);text-align:left;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 3px 8px rgba(0,0,0,.16)}
-.cm-browse-hierarchy .cm-home-category-pill>span{position:relative;z-index:3;display:block;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.cm-browse-hierarchy .cm-home-category-pill>span{position:relative;z-index:3;display:block;color:#fff}
 .cm-browse-hierarchy .cm-home-category-pill>span::before{display:none}
 .cm-browse-hierarchy .cm-home-category-pill-image{position:relative;z-index:1;width:auto;height:40px;max-width:54px;margin-right:-4px;flex:none;object-fit:contain;filter:drop-shadow(1px 1.5px 1px rgba(0,0,0,.5)) drop-shadow(4px 5px 5px rgba(0,0,0,.3))}
 .cm-browse-department-pill{animation:cm-browse-pill-in .32s cubic-bezier(.2,.8,.2,1) both}
@@ -4226,7 +4226,7 @@ html body .fp .fp-submit .fp-btn:disabled{background:#e4e5e0;color:#a2a79f;curso
 /* ---------- Marketing site brand mark: use the real logo file instead ---------- */
 .brand,.cm-brand,.vendor-brand,.driver-brand{color:var(--fm-teal-dark)}
 .footer-links h4,.mf-grid h4{color:var(--fm-teal-2)}
-footer,.mfoot{background:#06201f}
+body.is-landing footer,body.is-landing .mfoot{background:#06201f}
 .footer-links a:hover,.mf-grid a:active{color:var(--fm-yellow)}
 
 /* ---------- Parcel pages ---------- */
@@ -5377,7 +5377,8 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shop-redesign-carousel,.cm-fresh-market-carousel{display:flex;gap:16px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding:2px 1px 12px}
 .cm-shop-redesign-carousel:focus-visible,.cm-fresh-market-carousel:focus-visible{outline:2px solid #00bdb6;outline-offset:3px}
 .cm-shop-redesign-card{position:relative;display:grid;flex:0 0 168px;min-width:0;align-content:start;scroll-snap-align:start;border-radius:14px;background:#fff}
-.cm-shop-redesign-media,.cm-fresh-market-image{position:relative;aspect-ratio:1/1;overflow:hidden;border:1px solid #00bdb6;border-radius:14px;background:#f7fbfa}
+.cm-shop-redesign-carousel--most-bought .cm-shop-redesign-card{flex-basis:min(220px,calc((100% - 32px)/3))}
+.cm-shop-redesign-media,.cm-fresh-market-image{position:relative;aspect-ratio:1/1;overflow:hidden;border:0;border-radius:14px;background:#edf7f6}
 .cm-shop-redesign-media>img,.cm-fresh-market-image>img{object-fit:cover}
 .cm-shop-redesign-media>span[aria-hidden=true]{display:grid;height:100%;place-items:center;font-size:42px}
 .cm-shop-redesign-copy{display:grid;gap:4px;padding:8px 2px 0;min-width:0}

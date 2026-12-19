@@ -159,9 +159,8 @@ const SHORT_BROWSE_LABELS: Record<string, string> = {
 function shortBrowseLabel(name: string) {
   const normalized = name.trim().toLocaleLowerCase();
   if (SHORT_BROWSE_LABELS[normalized]) return SHORT_BROWSE_LABELS[normalized];
-  if (name.length <= 16) return name;
-  const compact = name.replace(/\b(and|&)\b/gi, "").replace(/\s+/g, " ").trim();
-  return compact.length <= 16 ? compact : `${compact.slice(0, 15).trim()}…`;
+  const compact = name.replace(/\band\b|&/gi, " ").replace(/\s+/g, " ").trim();
+  return compact.length <= 12 ? compact : `${compact.slice(0, 11).trim()}…`;
 }
 
 function browseDepartmentPillStyle(index: number, count: number): CSSProperties & {

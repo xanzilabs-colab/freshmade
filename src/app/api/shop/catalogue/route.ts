@@ -207,6 +207,22 @@ export async function GET() {
       estimatedDeliveryAt: schedule?.deliveryAt.toISOString() ?? null,
     }];
   }));
+  const popularity = new Map<string, number>();
+  const eligibleMenuProductIds = menuProducts
+    .filter((menuProduct) => vendorsById.has(menuProduct.vendor_id))
+    .map((menuProduct) => menuProduct.id);
+  if (eligibleMenuProductIds.length) {
+    const { data: popularProducts, error: popularityError } = await admin.rpc("market_popular_products", {
+      p_product_ids: eligibleMenuProductIds,
+    });
+    if (popularityError) {
+      console.error("Could not load Shop catalogue popularity.", popularityError);
+    } else {
+      for (const product of popularProducts ?? []) {
+        popularity.set(product.product_id, Number(product.order_count));
+      }
+    }
+  }
   const sortedMenuProducts = menuProducts.slice().sort((a, b) => {
     const aAvailability = availabilityByVendor.get(a.vendor_id);
     const bAvailability = availabilityByVendor.get(b.vendor_id);
@@ -229,6 +245,7 @@ export async function GET() {
       vendorId: vendor.id,
       menuProductId: menuProduct.id,
       stockCount: menuProduct.stock_count,
+      orderCount: popularity.get(menuProduct.id) ?? 0,
     }];
   });
   const products = aggregateShopCatalogueStock(stockEntries).flatMap((aggregate) => {
@@ -252,6 +269,7 @@ export async function GET() {
       categoryId: product.category_id,
       categoryName: category?.name ?? null,
       combinedStock: aggregate.combinedStock,
+      orderCount: aggregate.orderCount,
       partnerCount: aggregate.partnerCount,
       selectedVendorStock: aggregate.selectedVendorStock,
       availableNow: availability?.openNow ?? false,

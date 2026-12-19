@@ -16,8 +16,8 @@ const product = {
 describe("aggregateShopCatalogueStock", () => {
   it("combines in-stock listings while excluding each vendor's two-unit buffer", () => {
     const results = aggregateShopCatalogueStock([
-      { product, vendorId: "vendor-1", menuProductId: "menu-1", stockCount: 8 },
-      { product: { ...product, id: "catalogue-duplicate" }, vendorId: "vendor-2", menuProductId: "menu-2", stockCount: 3 },
+      { product, vendorId: "vendor-1", menuProductId: "menu-1", stockCount: 8, orderCount: 4 },
+      { product: { ...product, id: "catalogue-duplicate" }, vendorId: "vendor-2", menuProductId: "menu-2", stockCount: 3, orderCount: 5 },
       { product, vendorId: "vendor-3", menuProductId: "menu-3", stockCount: 2 },
     ]);
 
@@ -27,6 +27,7 @@ describe("aggregateShopCatalogueStock", () => {
       vendorId: "vendor-1",
       menuProductId: "menu-1",
       combinedStock: 11,
+      orderCount: 9,
       partnerCount: 2,
     });
   });

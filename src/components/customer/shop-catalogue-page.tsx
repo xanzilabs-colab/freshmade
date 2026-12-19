@@ -18,6 +18,7 @@ type ShopProduct = {
   categoryId: string | null;
   categoryName: string | null;
   combinedStock: number;
+  orderCount: number;
   partnerCount: number;
   selectedVendorStock: number;
   availableNow: boolean;
@@ -55,7 +56,7 @@ type CataloguePayload = {
   categories?: { id: string; department_id: string; name: string; sort_order?: number }[];
 };
 type Density = "standard" | "compact" | "list";
-type GridSort = "nearest" | "price_low" | "price_high" | "stock";
+type GridSort = "nearest" | "popular" | "price_low" | "price_high" | "stock";
 type Section = { id: string; title: string; subtitle?: string; products: ShopProduct[]; variant: "hero" | "standard" | "compact" };
 
 const maxCarouselItems = 15;
@@ -176,14 +177,14 @@ export function ShopCataloguePage({
   const snacks = useMemo(() => visibleProducts.filter(isSnacks), [visibleProducts]);
   const wholesale = useMemo(() => visibleProducts.filter(isWholesale), [visibleProducts]);
   const quickGrab = useMemo(() => visibleProducts.filter((product) => !snacks.includes(product)).slice(0, maxCarouselItems), [snacks, visibleProducts]);
-  const popular = useMemo(() => visibleProducts.slice().sort((a, b) =>
-    b.combinedStock - a.combinedStock || a.name.localeCompare(b.name),
+  const popular = useMemo(() => visibleProducts.filter((product) => product.orderCount > 0).sort((a, b) =>
+    b.orderCount - a.orderCount || b.combinedStock - a.combinedStock || a.name.localeCompare(b.name),
   ).slice(0, maxCarouselItems), [visibleProducts]);
 
   const sections = useMemo<Section[]>(() => {
     if (selectedCategory !== "All items" || search) return [];
     const candidates: Section[] = [
-      { id: "popular", title: "Popular near you", subtitle: "Popular products from nearby partners", products: popular, variant: "hero" },
+      { id: "popular", title: "Most bought items", subtitle: "Top sellers from completed orders", products: popular, variant: "standard" },
       { id: "groceries", title: "Groceries essentials", products: groceries, variant: "standard" },
       { id: "quick-grab", title: "Quick grab", products: quickGrab, variant: "compact" },
       { id: "drinks", title: "Drinks", products: drinks, variant: "standard" },
@@ -201,7 +202,7 @@ export function ShopCataloguePage({
         variant: "standard" as const,
       }));
     return [...candidates.slice(0, 7), ...wholesaleSections, ...candidates.slice(7)]
-      .filter((section) => section.products.length >= 6)
+      .filter((section) => section.id === "popular" ? section.products.length > 0 : section.products.length >= 6)
       .map((section) => ({
         ...section,
         products: section.id === "all-products" ? section.products : section.products.slice(0, maxCarouselItems),
@@ -221,6 +222,9 @@ export function ShopCataloguePage({
       if (sort === "price_high") return b.priceCents - a.priceCents;
       if (sort === "stock" && "combinedStock" in a && "combinedStock" in b) return b.combinedStock - a.combinedStock;
       if (sort === "stock" && "stockQty" in a && "stockQty" in b) return b.stockQty - a.stockQty;
+      if (sort === "popular" && "orderCount" in a && "orderCount" in b) {
+        return b.orderCount - a.orderCount || b.combinedStock - a.combinedStock;
+      }
       if (sort === "nearest" && "distanceMeters" in a && "distanceMeters" in b) {
         return (a.distanceMeters ?? Number.POSITIVE_INFINITY) - (b.distanceMeters ?? Number.POSITIVE_INFINITY);
       }
@@ -267,6 +271,7 @@ export function ShopCataloguePage({
 
   const openGrid = (section: Section) => {
     setSectionGrid(section);
+    setSort(section.id === "popular" ? "popular" : "nearest");
     window.setTimeout(() => gridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
   };
   const closeGrid = () => {
@@ -440,7 +445,7 @@ export function ShopCataloguePage({
 
   const Carousel = ({ section }: { section: Section }) => {
     const rail = useRef<HTMLDivElement>(null);
-    if (section.products.length < 6) return null;
+    if (section.products.length < (section.id === "popular" ? 1 : 6)) return null;
     const scrollRail = (direction: -1 | 1) => {
       const element = rail.current;
       if (element) element.scrollBy({ left: direction * Math.max(240, element.clientWidth * 0.8), behavior: "smooth" });
@@ -451,7 +456,7 @@ export function ShopCataloguePage({
         <button type="button" onClick={() => openGrid(section)}>See all</button>
       </header>
       <button className="cm-shop-carousel-arrow cm-shop-carousel-arrow--left" type="button" aria-label={`Scroll ${section.title} left`} onClick={() => scrollRail(-1)}>‹</button>
-      <div ref={rail} className={`cm-shop-redesign-carousel cm-shop-redesign-carousel--${section.variant}`} aria-label={`${section.title} products`} tabIndex={0} onKeyDown={(event) => {
+      <div ref={rail} className={`cm-shop-redesign-carousel cm-shop-redesign-carousel--${section.variant}${section.id === "popular" ? " cm-shop-redesign-carousel--most-bought" : ""}`} aria-label={`${section.title} products`} tabIndex={0} onKeyDown={(event) => {
         if (event.key === "ArrowRight") { event.preventDefault(); scrollRail(1); }
         if (event.key === "ArrowLeft") { event.preventDefault(); scrollRail(-1); }
       }}>
@@ -533,6 +538,7 @@ export function ShopCataloguePage({
         </div>
         <label>Sort
           <select value={sort} onChange={(event) => setSort(event.target.value as GridSort)}>
+            {sectionGrid.id === "popular" && <option value="popular">Most bought</option>}
             <option value="nearest">Nearest</option><option value="price_low">Price: low to high</option>
             <option value="price_high">Price: high to low</option><option value="stock">Most in stock</option>
           </select>

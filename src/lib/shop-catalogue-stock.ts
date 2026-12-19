@@ -15,6 +15,7 @@ export type ShopCatalogueStockEntry = {
   vendorId: string;
   menuProductId: string;
   stockCount: number;
+  orderCount?: number;
 };
 
 export function aggregateShopCatalogueStock(entries: readonly ShopCatalogueStockEntry[]) {
@@ -24,6 +25,7 @@ export function aggregateShopCatalogueStock(entries: readonly ShopCatalogueStock
     menuProductId: string;
     selectedVendorStock: number;
     combinedStock: number;
+    orderCount: number;
     partnerIds: Set<string>;
   }>();
 
@@ -42,6 +44,7 @@ export function aggregateShopCatalogueStock(entries: readonly ShopCatalogueStock
       menuProductId: current?.menuProductId ?? entry.menuProductId,
       selectedVendorStock: current?.selectedVendorStock ?? entry.stockCount,
       combinedStock: (current?.combinedStock ?? 0) + entry.stockCount,
+      orderCount: (current?.orderCount ?? 0) + (entry.orderCount ?? 0),
       partnerIds,
     });
   }
