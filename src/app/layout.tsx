@@ -7,8 +7,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Fetcha – Order from local cooks, bakers and growers",
-  description: "Discover local cooks, bakers, and growers around Lebowakgomo. Order for delivery or collection.",
+  title: "Fetcha — Food, groceries, errands and parcels, delivered",
+  description: "Fetcha brings you fast food, groceries, alcohol and more. Send a list and a rider will find it, buy it and deliver it. Send parcels too.",
   manifest: "/manifest.webmanifest?v=2",
   applicationName: "Fetcha",
   icons: {
