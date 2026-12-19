@@ -6,6 +6,7 @@ import { CustomerHeader } from "./customer-header";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { zar } from "@/lib/money";
 import { Loader } from "@/components/ui/loader";
+import { ShopListStepper } from "./shop-list-stepper";
 
 type Item = {
   id: string;
@@ -196,8 +197,14 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
   const claimExpiry = list?.shop_runs.find((run) => run.status === "claimed")?.claim_expires_at ?? null;
   const claimExpired = Boolean(claimExpiry && Date.parse(claimExpiry) <= Date.now());
   const walletCanPay = Boolean(list && list.wallet_balance_cents >= list.total_cents);
+  const currentStep = !list ? 0 : list.status === "draft" ? 2
+    : list.status === "submitted" || (list.status === "claimed" && list.payment_status !== "paid") ? 3
+      : 4;
+  const budgetEstimate = (list?.subtotal_cents ?? 0) + (list?.fee_cents ?? 0);
+  const budgetProgress = list?.budget_cents ? Math.min(100, budgetEstimate / list.budget_cents * 100) : 0;
   return <div className="customer-app cm-shoplist-app">
     <CustomerHeader />
+    <ShopListStepper currentStep={currentStep} />
     <main className="cm-page">
       <div className="cm-shoplist-page">
         <Link className="cm-page-back" href="/shop-lists"><span aria-hidden>{"<"}</span> Shop Lists</Link>
@@ -206,25 +213,32 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
         {notice && <p className="fm-snackbar fm-snackbar--info" role="status">{notice}</p>}
         {list && <>
           <p className="cm-profile-eyebrow">{list.kind === "stokvel" ? "Stokvel list" : list.kind === "errands" ? "Errands" : "Shop List"}</p>
-          <h1>{list.name}</h1>
-          <p className="cm-account-subtitle">Status: <strong>{statusCopy(list.status)}</strong>{list.delivery_address_text ? ` · Deliver to ${list.delivery_address_text}` : ""}</p>
-          {list.status === "submitted" && <p className="cm-account-subtitle">
-            Waiting for a shopper to accept. You’ll be asked to pay before shopping starts.
-          </p>}
-          {list.status === "claimed" && list.payment_status !== "paid" && <p className="cm-account-subtitle" role="status">
-            {claimExpired
+          <h1>{list.status === "draft" ? "Matched & grouped" : list.name}</h1>
+          <p className="cm-account-subtitle">{list.status === "draft" ? `${list.name} · Matched items are grouped by aisle. Reorder sections or move items to suit how you shop.` : `Status: ${statusCopy(list.status)}${list.delivery_address_text ? ` · Deliver to ${list.delivery_address_text}` : ""}`}</p>
+          {list.status === "submitted" && <section className="cm-shoplist-status-card" role="status">
+            <strong>Waiting for a shopper</strong>
+            <span>We’ll notify you when someone accepts your request. Payment will be available after they accept.</span>
+            <div className="cm-shoplist-timeline" aria-label="Waiting for shopper"><i className="is-on" /><i /><i /><i /></div>
+          </section>}
+          {list.status === "claimed" && list.payment_status !== "paid" && <section className="cm-shoplist-status-card" role="status">
+            <strong>{claimExpired ? "Payment window ended" : "A shopper accepted your request"}</strong>
+            <span>{claimExpired
               ? "The shopper’s payment window has ended. Your request will reopen for another shopper."
-              : `A shopper accepted your request${claimExpiry ? ` · pay by ${new Date(claimExpiry).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}. The shopper can start only after payment is confirmed.`}
-          </p>}
-          {list.status === "claimed" && list.payment_status === "paid" && <p className="cm-account-subtitle" role="status">
-            Payment received. Your shopper can now start shopping.
-          </p>}
-          {list.status === "paid" && <p className="cm-account-subtitle" role="status">
-            Payment received. Waiting for a shopper to accept your request.
-          </p>}
-          {list.status === "draft" && <div className="cm-shoplist-summary">
-            <p>{list.shop_list_items.length} items · {list.budget_cents === null ? "No budget set" : `Budget ${zar(list.budget_cents)}`}</p>
-          </div>}
+              : `Pay within 15 minutes${claimExpiry ? ` · by ${new Date(claimExpiry).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}. The shopper can start only after payment is confirmed.`}</span>
+            <div className="cm-shoplist-timeline" aria-label="Shopper accepted"><i className="is-on" /><i className="is-on" /><i /><i /></div>
+          </section>}
+          {list.payment_status === "paid" && <section className="cm-shoplist-status-card" role="status">
+            <strong>{list.status === "claimed" ? "Payment received" : "Waiting for a shopper"}</strong>
+            <span>{list.status === "claimed" ? "Your shopper can now start shopping." : "Payment received. We’ll notify you when a shopper accepts your request."}</span>
+            <div className="cm-shoplist-timeline" aria-label="Payment received"><i className="is-on" /><i className="is-on" /><i className="is-on" /><i /></div>
+          </section>}
+          {list.status === "draft" && <section className="cm-shoplist-budget">
+            <div><h2>Budget</h2><strong>{list.budget_cents === null ? "Not set" : `${zar(budgetEstimate)} of ${zar(list.budget_cents)}`}</strong></div>
+            {list.budget_cents !== null && <div className={`cm-shoplist-meter${budgetEstimate > list.budget_cents ? " is-over" : ""}`}><i style={{ width: `${budgetProgress}%` }} /></div>}
+            <p>{list.budget_cents === null ? "Set a budget when creating another list." : budgetEstimate > list.budget_cents
+              ? `Estimated items and fees exceed your budget by ${zar(budgetEstimate - list.budget_cents)}.`
+              : `${zar(list.budget_cents - budgetEstimate)} left within budget (items + fees).`}</p>
+          </section>}
           {list.shop_list_items.some((item) => item.is_priority) && <section className="cm-shoplist-section">
             <h2>Priority</h2>
             {list.shop_list_items.filter((item) => item.is_priority).map((item) => <p key={`priority-${item.id}`}><strong>Priority</strong> · {item.name} × {item.quantity}</p>)}
@@ -275,36 +289,68 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
             <h2>Items</h2>
             {list.shop_list_items.map((item) => <p key={item.id}>{item.name} × {item.quantity}</p>)}
           </section>}
-          {(list.status === "draft" || (list.status === "claimed" && list.payment_status !== "paid" && !claimExpired)) && <>
-            <section className="cm-shoplist-summary">
-              <p>Matched items {zar(list.subtotal_cents)} · Holding amount {zar(list.holding_cents)} · Fees {zar(list.fee_cents)}</p>
-              <strong>Total {zar(list.total_cents)}</strong>
-              {list.status === "draft"
-                ? <button type="button" className="cm-button cm-button--block" disabled={busy || list.shop_list_items.length === 0} onClick={() => void submitRequest()}>
-                  {busy ? "Submitting…" : "Submit request"}
-                </button>
-                : <>
-                  <label className="cm-shoplist-field">Payment method
-                    <select value={paymentOption} onChange={(event) => setPaymentOption(event.target.value as typeof paymentOption)}>
-                      <option value="wallet" disabled={!walletCanPay}>Fetcha wallet · {zar(list.wallet_balance_cents)} available</option>
-                      <option value="card">Card</option>
-                      <option value="pay_online">EFT</option>
-                    </select>
-                  </label>
-                  {!walletCanPay && <p className="cm-account-subtitle" role="status">
-                    Your wallet has {zar(list.wallet_balance_cents)}; this request costs {zar(list.total_cents)}. <Link href="/account/wallet">Add funds</Link> or choose another payment method.
-                  </p>}
-                  <button type="button" className="cm-button cm-button--block" disabled={busy} onClick={() => void payAfterClaim()}>
-                    {busy ? "Preparing payment…" : "Pay and start shopping"}
-                  </button>
-                </>}
-            </section>
-          </>}
-          {list.status !== "draft" && <section className="cm-shoplist-summary">
-            <p>Items {zar(list.subtotal_cents)} · Fees {zar(list.fee_cents)}</p>
-            <strong>Total {zar(list.total_cents)}</strong>
-            {list.refunded_cents > 0 && <p>Wallet refunds {zar(list.refunded_cents)}</p>}
+          {list.status === "draft" && <section className="cm-shoplist-summary">
+            <div className="cm-shoplist-sumline"><span>Matched items</span><strong>{zar(list.subtotal_cents)}</strong></div>
+            <div className="cm-shoplist-sumline"><span>Holding amount</span><strong>{zar(list.holding_cents)}</strong></div>
+            <div className="cm-shoplist-sumline"><span>Delivery &amp; service fees</span><strong>{zar(list.fee_cents)}</strong></div>
+            <div className="cm-shoplist-sumline is-total"><span>Total</span><strong>{zar(list.total_cents)}</strong></div>
+            <p className="cm-shoplist-fine">Item prices and the holding amount are confirmed at checkout after a shopper accepts.</p>
           </section>}
+          {list.status === "claimed" && list.payment_status !== "paid" && !claimExpired && <section className="cm-shoplist-payment">
+            <h1>Payment</h1>
+            <p className="cm-account-subtitle">Your shopper has accepted. Pay now so they can start shopping.</p>
+            <div className="cm-shoplist-budget">
+              <div><h2>Budget</h2><strong>{list.budget_cents === null ? "No budget set" : `${zar(budgetEstimate)} of ${zar(list.budget_cents)}`}</strong></div>
+              {list.budget_cents !== null && <div className={`cm-shoplist-meter${budgetEstimate > list.budget_cents ? " is-over" : ""}`}><i style={{ width: `${budgetProgress}%` }} /></div>}
+              <p>{list.budget_cents === null ? "Your total includes items, the holding amount and fees." : budgetEstimate > list.budget_cents
+                ? `Estimated items and fees exceed your budget by ${zar(budgetEstimate - list.budget_cents)}.`
+                : `${zar(list.budget_cents - budgetEstimate)} left within budget (items + fees).`}</p>
+            </div>
+            <h2>Pay with</h2>
+            <div className="cm-shoplist-pay-options">
+              <label className={paymentOption === "wallet" ? "is-selected" : ""}>
+                <input type="radio" name="shop-list-payment" value="wallet" checked={paymentOption === "wallet"} disabled={!walletCanPay} onChange={() => setPaymentOption("wallet")} />
+                <span><strong>Fetcha wallet</strong><small>Instant · {zar(list.wallet_balance_cents)} available</small></span>
+              </label>
+              <label className={paymentOption === "card" ? "is-selected" : ""}>
+                <input type="radio" name="shop-list-payment" value="card" checked={paymentOption === "card"} onChange={() => setPaymentOption("card")} />
+                <span><strong>Card</strong><small>Pay online by card</small></span>
+              </label>
+              <label className={paymentOption === "pay_online" ? "is-selected" : ""}>
+                <input type="radio" name="shop-list-payment" value="pay_online" checked={paymentOption === "pay_online"} onChange={() => setPaymentOption("pay_online")} />
+                <span><strong>EFT</strong><small>Electronic funds transfer</small></span>
+              </label>
+            </div>
+            {!walletCanPay && <p className="cm-shoplist-wallet-note" role="status">
+              Your wallet has {zar(list.wallet_balance_cents)}; this request costs {zar(list.total_cents)}. <Link href="/account/wallet">Add funds</Link> or choose another payment method.
+            </p>}
+            <h2>Summary</h2>
+            <div className="cm-shoplist-summary">
+              <div className="cm-shoplist-sumline"><span>Items</span><strong>{zar(list.subtotal_cents)}</strong></div>
+              <div className="cm-shoplist-sumline"><span>Holding amount</span><strong>{zar(list.holding_cents)}</strong></div>
+              <div className="cm-shoplist-sumline"><span>Delivery &amp; service fees</span><strong>{zar(list.fee_cents)}</strong></div>
+              <div className="cm-shoplist-sumline is-total"><span>Total</span><strong>{zar(list.total_cents)}</strong></div>
+              <p className="cm-shoplist-fine">The holding amount is released after your shopper confirms final prices.</p>
+            </div>
+          </section>}
+          {list.status !== "draft" && !(list.status === "claimed" && list.payment_status !== "paid" && !claimExpired) && <section className="cm-shoplist-summary">
+            <div className="cm-shoplist-sumline"><span>Items</span><strong>{zar(list.subtotal_cents)}</strong></div>
+            <div className="cm-shoplist-sumline"><span>Fees</span><strong>{zar(list.fee_cents)}</strong></div>
+            <div className="cm-shoplist-sumline is-total"><span>Total</span><strong>{zar(list.total_cents)}</strong></div>
+            {list.refunded_cents > 0 && <div className="cm-shoplist-sumline"><span>Wallet refunds</span><strong>{zar(list.refunded_cents)}</strong></div>}
+          </section>}
+          {list.status === "draft" && <div className="cm-shoplist-cta">
+            <div><span>{list.shop_list_items.length} item{list.shop_list_items.length === 1 ? "" : "s"}</span><span>Items {zar(list.subtotal_cents)}</span></div>
+            <button type="button" className="cm-button cm-button--block" disabled={busy || list.shop_list_items.length === 0} onClick={() => void submitRequest()}>
+              {busy ? "Submitting…" : "Submit list"}
+            </button>
+          </div>}
+          {list.status === "claimed" && list.payment_status !== "paid" && !claimExpired && <div className="cm-shoplist-cta">
+            <div><span>Total</span><span>{zar(list.total_cents)}</span></div>
+            <button type="button" className="cm-button cm-button--block" disabled={busy} onClick={() => void payAfterClaim()}>
+              {busy ? "Preparing payment…" : "Pay and start shopping"}
+            </button>
+          </div>}
         </>}
       </div>
     </main>

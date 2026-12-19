@@ -8,6 +8,7 @@ import { CustomerHeader } from "./customer-header";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { parseShopListBudget, type ShopListKind } from "@/lib/shop-lists";
+import { ShopListStepper } from "./shop-list-stepper";
 
 type DraftItem = {
   key: string;
@@ -69,6 +70,7 @@ export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [pastedText, setPastedText] = useState("");
   const [items, setItems] = useState<DraftItem[]>([]);
+  const [step, setStep] = useState<0 | 1>(0);
   const [listId, setListId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -123,6 +125,7 @@ export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
       const parsed = await parseWithGemini({ listId: id, text: pastedText });
       if (!parsed.items) throw new Error(parsed.error ?? "Could not read this list. You can enter the items manually.");
       setItems(draftItems(parsed.items));
+      setStep(1);
       setNotice(`Found ${parsed.items.length} items. Review them before continuing.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not read this list. You can enter the items manually.");
@@ -153,6 +156,7 @@ export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
       const parsed = await parseWithGemini({ listId: id, uploadPath: upload.path, mimeType: file.type });
       if (!parsed.items) throw new Error(parsed.error ?? "Could not read this list. You can enter the items manually.");
       setItems(draftItems(parsed.items));
+      setStep(1);
       setNotice(`Found ${parsed.items.length} items. Review them before continuing.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not upload this list. You can still type it manually.");
@@ -166,6 +170,7 @@ export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
     setItems((current) => [...current, {
       key: crypto.randomUUID(), name: "", quantity: 1, brandFirst: "", brandSecond: "", note: "", isPriority: false, parseConfidence: null,
     }]);
+    setStep(1);
   }
 
   function updateItem(key: string, changes: Partial<DraftItem>) {
@@ -256,75 +261,97 @@ export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
 
   return <div className="customer-app cm-shoplist-app">
     <CustomerHeader />
+    <ShopListStepper currentStep={step} />
     <main className="cm-page">
       <div className="cm-shoplist-page">
-        <Link className="cm-page-back" href="/shop-lists"><span aria-hidden>{"<"}</span> Shop Lists</Link>
-        <p className="cm-profile-eyebrow">{typeCopy[kind].label}</p>
-        <h1>Create a Shop List</h1>
-        <p className="cm-account-subtitle">{typeCopy[kind].intro}</p>
-        <section className="cm-shoplist-editor">
-          <label className="cm-shoplist-field">List name
-            <input maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />
-          </label>
-          <label className="cm-shoplist-field">Budget (optional, rand)
-            <input inputMode="decimal" placeholder="e.g. 500.00" value={budget} onChange={(event) => setBudget(event.target.value)} />
-          </label>
-          <div className="cm-shoplist-field">Delivery address
-            <button type="button" className="cm-button cm-button--secondary" onClick={() => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"))}>{address || "Choose saved address or current location"}</button>
-          </div>
-          <div className="cm-shoplist-note">You will confirm item prices at checkout. Prices are not captured while building the list.</div>
-          {kind !== "errands" && <section className="cm-shoplist-editor">
-            <h2>Start your list</h2>
-            <label className="cm-shoplist-field">Paste a text list
-              <textarea value={pastedText} onChange={(event) => setPastedText(event.target.value)} placeholder={"Milk 2L x2\nSasko brown bread x2\n2 kg rice\nOr paste a WhatsApp message or handwritten list"} />
-            </label>
-            <div className="cm-shoplist-action-row">
-              <button type="button" className="cm-button cm-button--small" aria-busy={busy} data-loader={busy ? "true" : undefined} disabled={busy || !pastedText.trim()} onClick={() => void parseText()}>{busy ? <Loader size={22} label="Reading…" className="fm-loader--button" /> : "Read pasted list"}</button>
-              <button type="button" className="cm-button cm-button--secondary cm-button--small" aria-busy={busy} data-loader={busy ? "true" : undefined} disabled={busy} onClick={() => fileInput.current?.click()}>{busy ? <Loader size={22} label="Working…" className="fm-loader--button" /> : "Upload photo or PDF"}</button>
-              <input ref={fileInput} hidden type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void uploadFile(file);
-                event.currentTarget.value = "";
-              }} />
-            </div>
-            <p className="text-sm text-[var(--fm-mute)]">Photos, screenshots, PDFs and pasted text are parsed privately. You can edit every suggestion.</p>
-          </section>}
+        {step === 0 ? <>
+          <Link className="cm-page-back" href="/shop-lists"><span aria-hidden>{"<"}</span> Shop Lists</Link>
+          <p className="cm-profile-eyebrow">{typeCopy[kind].label}</p>
+          <h1>Create a shop list</h1>
+          <p className="cm-account-subtitle">{typeCopy[kind].intro}</p>
           <section className="cm-shoplist-editor">
-            <div className="cm-shoplist-group-heading"><h2>Items</h2><button className="cm-button cm-button--secondary cm-button--small" type="button" onClick={addItem}>Add item</button></div>
+            <label className="cm-shoplist-field">List name
+              <input maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />
+            </label>
+            <label className="cm-shoplist-field">Budget <small>(optional, rand)</small>
+              <span className="cm-shoplist-money"><b>R</b><input inputMode="decimal" placeholder="e.g. 500.00" value={budget} onChange={(event) => setBudget(event.target.value)} /></span>
+            </label>
+            <div className="cm-shoplist-field">Delivery address
+              <button type="button" className="cm-shoplist-address" onClick={() => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"))}>
+                <span aria-hidden="true">⌖</span><span>{address || "Choose saved address or current location"}</span>
+              </button>
+            </div>
+            <div className="cm-shoplist-note">You’ll confirm item prices at checkout. Prices aren’t captured while building the list.</div>
+            {kind !== "errands" && <>
+              <section className="cm-shoplist-start">
+                <h2>Start your list</h2>
+                <label className="cm-shoplist-field">Paste a text list
+                  <textarea value={pastedText} onChange={(event) => setPastedText(event.target.value)} placeholder={"One item per line\nMilk 2L x2\nSasko brown bread x2"} />
+                </label>
+                <div className="cm-shoplist-action-row">
+                  <button type="button" className="cm-button cm-button--small" aria-busy={busy} data-loader={busy ? "true" : undefined} disabled={busy || !pastedText.trim()} onClick={() => void parseText()}>{busy ? <Loader size={22} label="Reading…" className="fm-loader--button" /> : "Read pasted list"}</button>
+                  <button type="button" className="cm-button cm-button--secondary cm-button--small" aria-busy={busy} data-loader={busy ? "true" : undefined} disabled={busy} onClick={() => fileInput.current?.click()}>{busy ? <Loader size={22} label="Working…" className="fm-loader--button" /> : "Upload photo or PDF"}</button>
+                  <input ref={fileInput} hidden type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) void uploadFile(file);
+                    event.currentTarget.value = "";
+                  }} />
+                </div>
+                <p className="cm-shoplist-fine">Photos, screenshots, PDFs and pasted text are parsed privately. You can edit every suggestion.</p>
+              </section>
+            </>}
+            {kind === "errands" && <button type="button" className="cm-button cm-button--secondary" onClick={addItem}>Add your first request</button>}
+            {notice && <p className="fm-snackbar fm-snackbar--info" role="status">{notice}</p>}
+            {error && <p className="fm-snackbar fm-snackbar--error" role="alert">{error}</p>}
+            {kind !== "errands" && <button type="button" className="cm-shoplist-manual-link" onClick={addItem}>Add items manually</button>}
+          </section>
+        </> : <>
+          <button className="cm-page-back" type="button" onClick={() => setStep(0)}><span aria-hidden>{"<"}</span> Edit list details</button>
+          <h1>Review your items</h1>
+          <p className="cm-account-subtitle">Found {items.length} items. Check names, quantities and brands, then continue. You can edit every suggestion.</p>
+          <section className="cm-shoplist-editor cm-shoplist-review">
+            <div className="cm-shoplist-group-heading"><h2>Items</h2><button className="cm-button cm-button--secondary cm-button--small" type="button" onClick={addItem}>+ Add item</button></div>
             {items.map((item, index) => <article className={`cm-shoplist-item-editor${item.parseConfidence !== null && item.parseConfidence < 0.5 ? " cm-shoplist-low-confidence" : ""}`} key={item.key}>
               <div className="cm-shoplist-item-editor-main">
-                <label className="cm-shoplist-field">Item name
-                  <input value={item.name} maxLength={120} onChange={(event) => updateItem(item.key, { name: event.target.value })} />
-                </label>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <label className="cm-shoplist-field">Quantity
-                    <input type="number" min={1} max={999} value={item.quantity} onChange={(event) => updateItem(item.key, { quantity: Math.max(1, Number(event.target.value) || 1) })} />
+                <div className="cm-shoplist-edit-top">
+                  <span className="cm-shoplist-item-number">{index + 1}</span>
+                  <label className="cm-shoplist-field">Item name
+                    <input value={item.name} maxLength={120} onChange={(event) => updateItem(item.key, { name: event.target.value })} />
                   </label>
+                  <button type="button" className="cm-link-button" aria-label={`Remove ${item.name || "item"}`} onClick={() => setItems((current) => current.filter((entry) => entry.key !== item.key))}>Remove</button>
+                </div>
+                <div className="cm-shoplist-edit-grid">
+                  <div className="cm-shoplist-field">Quantity
+                    <span className="cm-shoplist-qty">
+                      <button type="button" aria-label={`Decrease ${item.name || "item"} quantity`} disabled={item.quantity <= 1} onClick={() => updateItem(item.key, { quantity: Math.max(1, item.quantity - 1) })}>−</button>
+                      <input aria-label={`${item.name || "Item"} quantity`} type="number" min={1} max={999} value={item.quantity} onChange={(event) => updateItem(item.key, { quantity: Math.max(1, Number(event.target.value) || 1) })} />
+                      <button type="button" aria-label={`Increase ${item.name || "item"} quantity`} disabled={item.quantity >= 999} onClick={() => updateItem(item.key, { quantity: Math.min(999, item.quantity + 1) })}>+</button>
+                    </span>
+                  </div>
                   {kind !== "errands" && <>
-                    <label className="cm-shoplist-field">First brand choice (optional)
-                      <input maxLength={80} value={item.brandFirst} onChange={(event) => updateItem(item.key, { brandFirst: event.target.value })} />
+                    <label className="cm-shoplist-field">First brand
+                      <input maxLength={80} placeholder="Optional" value={item.brandFirst} onChange={(event) => updateItem(item.key, { brandFirst: event.target.value })} />
                     </label>
-                    <label className="cm-shoplist-field">Second brand choice (optional)
-                      <input maxLength={80} value={item.brandSecond} onChange={(event) => updateItem(item.key, { brandSecond: event.target.value })} />
+                    <label className="cm-shoplist-field">Second brand
+                      <input maxLength={80} placeholder="Optional" value={item.brandSecond} onChange={(event) => updateItem(item.key, { brandSecond: event.target.value })} />
                     </label>
                   </>}
-                  <label className="cm-shoplist-field">Note (optional)
-                    <input maxLength={300} value={item.note} onChange={(event) => updateItem(item.key, { note: event.target.value })} />
+                  <label className="cm-shoplist-field">Note
+                    <input maxLength={300} placeholder="Optional" value={item.note} onChange={(event) => updateItem(item.key, { note: event.target.value })} />
                   </label>
                 </div>
                 {item.parseConfidence !== null && item.parseConfidence < 0.5 && <small role="status">Low confidence — please check this item.</small>}
-                <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={item.isPriority} onChange={(event) => updateItem(item.key, { isPriority: event.target.checked })} /> Priority</label>
-              </div>
-              <div className="cm-shoplist-item-editor-actions">
-                <span className="text-xs text-[var(--fm-mute)]">{index + 1}</span>
-                <button type="button" className="cm-link-button" aria-label={`Remove ${item.name || "item"}`} onClick={() => setItems((current) => current.filter((entry) => entry.key !== item.key))}>Remove</button>
+                <label className="cm-shoplist-priority-toggle"><input type="checkbox" checked={item.isPriority} onChange={(event) => updateItem(item.key, { isPriority: event.target.checked })} /> Priority item</label>
               </div>
             </article>)}
+            {notice && <p className="fm-snackbar fm-snackbar--info" role="status">{notice}</p>}
+            {error && <p className="fm-snackbar fm-snackbar--error" role="alert">{error}</p>}
           </section>
-          {notice && <p className="fm-snackbar fm-snackbar--info" role="status">{notice}</p>}
-          {error && <p className="fm-snackbar fm-snackbar--error" role="alert">{error}</p>}
-          <button type="button" className="cm-button cm-button--block" disabled={busy || items.length === 0} onClick={() => void finishEditing()}>{busy ? "Saving…" : "Done — group and match items"}</button>
-        </section>
+          <div className="cm-shoplist-cta">
+            <div><span>{items.length} item{items.length === 1 ? "" : "s"}</span><span>Budget {budget ? `R ${budget}` : "not set"}</span></div>
+            <button type="button" className="cm-button cm-button--block" disabled={busy || items.length === 0} onClick={() => void finishEditing()}>{busy ? "Saving…" : "Done — group and match items"}</button>
+          </div>
+        </>}
       </div>
     </main>
   </div>;
