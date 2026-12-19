@@ -521,8 +521,8 @@ function PopularNearCarousel({
   </section>;
 }
 
-function VendorCard({ vendor, sponsored = false }: { vendor: Vendor; sponsored?: boolean }) {
-  return <article className="cm-vendor-card cm-vendor-card--featured">
+function VendorCard({ vendor, sponsored = false, offersOnly = false }: { vendor: Vendor; sponsored?: boolean; offersOnly?: boolean }) {
+  return <article className={`cm-vendor-card cm-vendor-card--featured${offersOnly ? " cm-vendor-card--offers" : ""}`}>
     <Link href={`/v/${vendor.slug}`} aria-label={`Open ${vendor.business_name}`}>
       <div className="cm-vendor-photo cm-featured-cover">
         <ShopFallbackImage src={vendor.cover} fallbackSrc={shopCoverPlaceholder(vendor.id)} alt="" fill sizes="(max-width: 639px) 300px, 320px" unoptimized />
@@ -546,6 +546,7 @@ function VendorCard({ vendor, sponsored = false }: { vendor: Vendor; sponsored?:
           </span>
           <b>{product.name}</b>
           <strong>{zar(product.price_cents)}</strong>
+          {offersOnly && product.promotionLabel && <small className="cm-featured-item-offer">{product.promotionLabel}</small>}
           {product.track_stock && <StockCount
             count={product.nearby_stock_count ?? product.stock_count ?? 0}
             nearby={product.nearby_stock_count !== null}
@@ -1069,10 +1070,16 @@ export function MarketHome({
 
   const visible = useMemo(() => scopedVendors.filter((vendor) => {
     const matchesCategory = matchesSelectedCategories(vendor);
-    const matchesOffer = filter === "all" || Boolean(vendor.promotionLabel);
-    const text = `${vendor.business_name} ${vendor.description ?? ""} ${vendor.products.map((item) => `${item.name} ${item.description ?? ""}`).join(" ")} ${vendor.category?.name ?? ""} ${vendor.promotionLabel ?? ""}`.toLowerCase();
+    const matchesOffer = filter === "all" || Boolean(vendor.promotionLabel) || vendor.products.some((product) => Boolean(product.promotionLabel));
+    const text = `${vendor.business_name} ${vendor.description ?? ""} ${vendor.products.map((item) => `${item.name} ${item.description ?? ""} ${item.promotionLabel ?? ""}`).join(" ")} ${vendor.category?.name ?? ""} ${vendor.promotionLabel ?? ""}`.toLowerCase();
     return matchesCategory && matchesOffer && text.includes(query.trim().toLowerCase());
   }), [filter, matchesSelectedCategories, query, scopedVendors]);
+  const currentOfferVendors = useMemo(() => visible.flatMap((vendor) => {
+    const promotedProducts = vendor.products.filter((product) => Boolean(product.promotionLabel));
+    if (!vendor.promotionLabel && promotedProducts.length === 0) return [];
+    return [{ ...vendor, products: promotedProducts }];
+  }), [visible]);
+  const currentOfferItemCount = currentOfferVendors.reduce((count, vendor) => count + vendor.products.length, 0);
   const browseScopeHasMatchingItems = browseMode && isBrowseScoped && scopedVendorsIgnoringStock.length > 0;
   const browseScopeHasStock = browseMode && isBrowseScoped && scopedVendors.length > 0;
 
@@ -1265,10 +1272,9 @@ export function MarketHome({
     </section> : null;
     }
     if (sectionId === "current_offers") {
-      const offerVendors = visible.filter((vendor) => Boolean(vendor.promotionLabel));
-      return offerVendors.length > 0 ? <section className="cm-section" aria-label="Current offers">
-        <div className="cm-section-heading"><h2>Current offers</h2><span>{offerVendors.length} local offers</span></div>
-        <div className="cm-vendor-rail">{offerVendors.slice(0, 10).map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}</div>
+      return currentOfferVendors.length > 0 ? <section className="cm-section" aria-label="Current offers">
+        <div className="cm-section-heading"><h2>Current offers</h2><span>{currentOfferVendors.length} shops · {currentOfferItemCount} items</span></div>
+        <div className="cm-vendor-grid">{currentOfferVendors.slice(0, 10).map((vendor) => <VendorCard key={vendor.id} vendor={vendor} offersOnly />)}</div>
       </section> : null;
     }
     if (sectionId === "food_near_you") {
@@ -1588,6 +1594,14 @@ export function MarketHome({
         : <div id="market-results">
         {loading ? <Loader size={88} label="Loading local shops…" className="fm-loader--block" /> : loadError ? <section className="cm-empty-state" role="alert">
           <h2>Shops couldn’t load</h2><p>{loadError}</p><button type="button" className="cm-button cm-button--small" onClick={() => { setLoading(true); setReloadCount((count) => count + 1); }}>Try again</button>
+        </section> : !browseMode && filter === "offers" ? currentOfferVendors.length > 0 ? <section className="cm-section" aria-label="Current offers">
+          <div className="cm-section-heading"><h2>Current offers</h2><span>{currentOfferVendors.length} shops · {currentOfferItemCount} items</span></div>
+          <div className="cm-vendor-grid">{currentOfferVendors.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} offersOnly />)}</div>
+        </section> : <section className="cm-empty-state">
+          <span className="cm-empty-icon"><CategoryIcon name="Hot Plates" className="h-8 w-8" /></span>
+          <h2>No current offers</h2>
+          <p>Promoted shops and discounted items will appear here when available.</p>
+          <button type="button" className="cm-button cm-button--small" onClick={() => setFilter("all")}>Show all shops</button>
         </section> : !browseMode ? <>
           {homeOrder.map((sectionId) => <Fragment key={sectionId}>
             {placementsAt(sectionId, "inside")}

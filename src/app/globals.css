@@ -630,6 +630,7 @@ button[aria-busy="true"]{cursor:progress}
 .cm-featured-item-image img{object-fit:cover}
 .cm-featured-item>b{display:block;overflow:hidden;margin-top:6px;font-size:12px;font-weight:700;line-height:1.1;text-overflow:ellipsis;white-space:nowrap}
 .cm-featured-item>strong{display:block;margin-top:2px;color:var(--fm-green-dark);font-size:12px;font-weight:800}
+.cm-featured-item-offer{display:inline-block;max-width:100%;overflow:hidden;margin-top:3px;padding:2px 5px;border-radius:5px;background:#fff2dc;color:#8f4b00;font-size:9px;font-weight:800;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
 .cm-empty-state{display:grid;justify-items:center;gap:8px;max-width:480px;margin:25px auto 0;padding:44px 20px;border:1px solid var(--fm-line);border-radius:22px;background:#fff;text-align:center}
 .cm-empty-icon{display:grid;place-items:center;width:68px;height:68px;margin-bottom:4px;border-radius:50%;background:var(--fm-soft) url("/fetcha-assets/runner-teal.png") center/contain no-repeat;font-size:0}
 .cm-empty-icon>*{display:none}
