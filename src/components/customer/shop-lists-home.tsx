@@ -12,10 +12,12 @@ type ShopList = {
   name: string;
   kind: "shopping" | "stokvel" | "errands";
   status: string;
+  payment_status: string;
   budget_cents: number | null;
   total_cents: number;
   created_at: string;
   shop_list_items: { id: string }[];
+  shop_runs: { claim_expires_at: string | null }[];
 };
 type Tab = "active" | "drafts" | "completed";
 
@@ -31,8 +33,14 @@ function tabForStatus(status: string): Tab {
   return "active";
 }
 
-function statusLabel(status: string) {
-  return status.replaceAll("_", " ");
+function statusLabel(list: ShopList) {
+  if (list.status === "claimed" && list.payment_status !== "paid") {
+    const claimExpiry = list.shop_runs?.[0]?.claim_expires_at;
+    if (claimExpiry && Date.parse(claimExpiry) <= Date.now()) return "Payment window ended";
+    return "Payment due · tap to pay";
+  }
+  if (list.status === "claimed" && list.payment_status === "paid") return "Paid · shopper starting";
+  return list.status.replaceAll("_", " ");
 }
 
 export function ShopListsHome() {
@@ -86,7 +94,7 @@ export function ShopListsHome() {
               <small>{kindLabel[list.kind]} · {list.shop_list_items?.length ?? 0} items · {new Date(list.created_at).toLocaleDateString()}</small>
               {list.total_cents > 0 && <small>{zar(list.total_cents)}</small>}
             </span>
-            <span className="cm-shoplist-status">{statusLabel(list.status)}</span>
+            <span className="cm-shoplist-status">{statusLabel(list)}</span>
           </Link>)}
         </div> : <section className="cm-shoplist-empty">
           <span className="cm-cart-circle-icon" aria-hidden="true">☷</span>

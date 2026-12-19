@@ -212,22 +212,24 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
         </section>}
         <section className="driver-section">
           <div className="driver-section-heading"><h2>Available {deliveryType}</h2><span>{selectedBoard.length} nearby</span></div>
-          {selectedBoard.length ? selectedBoard.map((order) => <article key={order.id} className="driver-card driver-job">
-            <div className="driver-job-head">
-              <div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>{order.isParcel ? "Parcel delivery" : `Order #${order.number}`} · {order.status === "ready" ? "Ready for pickup" : "Preparing"}{order.is_livestock_order ? " · Direct Live Stock delivery" : ""}</small></div>
-              <span className={`driver-chip ${order.status === "ready" ? "driver-chip-green" : "driver-chip-yellow"}`}>{order.status === "ready" ? "Ready" : "Preparing"}</span>
-            </div>
-            {order.pickup && <div className="driver-route"><div className="driver-stop">
-              <span className="driver-pin driver-pin-pickup">P</span><div><b>Pickup location</b><small>{order.pickup.landmark_note ?? "Vendor pickup point"}</small></div>
-            </div></div>}
-            {order.isParcel && <p className="driver-sub">Pickup, destination and contact details appear after you claim this parcel.</p>}
-            <div className="driver-items">{order.order_items.map((item, index) => { const options = optionSummary(item.options_snapshot ?? []); return <div key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}{options && <small>{options}</small>}</div>; })}</div>
-            {order.isParcel && order.imageUrls?.length ? <div className="driver-parcel-photos" aria-label="Parcel photos">
-              {order.imageUrls.map((url, index) => <Image key={url} src={url} alt={`Parcel photo ${index + 1}`} width={180} height={135} unoptimized />)}
-            </div> : null}
-            <div className="driver-facts"><span className="driver-chip">{deliveryEarning(order)}</span></div>
+          {selectedBoard.length ? selectedBoard.map((order) => <div key={order.id} className="driver-offer">
+            <article className="driver-card driver-job">
+              <div className="driver-job-head">
+                <div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>{order.isParcel ? "Parcel delivery" : `Order #${order.number}`} · {order.status === "ready" ? "Ready for pickup" : "Preparing"}{order.is_livestock_order ? " · Direct Live Stock delivery" : ""}</small></div>
+                <span className={`driver-chip ${order.status === "ready" ? "driver-chip-green" : "driver-chip-yellow"}`}>{order.status === "ready" ? "Ready" : "Preparing"}</span>
+              </div>
+              {order.pickup && <div className="driver-route"><div className="driver-stop">
+                <span className="driver-pin driver-pin-pickup">P</span><div><b>Pickup location</b><small>{order.pickup.landmark_note ?? "Vendor pickup point"}</small></div>
+              </div></div>}
+              {order.isParcel && <p className="driver-sub">Pickup, destination and contact details appear after you claim this parcel.</p>}
+              <div className="driver-items">{order.order_items.map((item, index) => { const options = optionSummary(item.options_snapshot ?? []); return <div key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}{options && <small>{options}</small>}</div>; })}</div>
+              {order.isParcel && order.imageUrls?.length ? <div className="driver-parcel-photos" aria-label="Parcel photos">
+                {order.imageUrls.map((url, index) => <Image key={url} src={url} alt={`Parcel photo ${index + 1}`} width={180} height={135} unoptimized />)}
+              </div> : null}
+              <div className="driver-facts"><span className="driver-chip">{deliveryEarning(order)}</span></div>
+            </article>
             <button type="button" className="driver-button" aria-busy={claiming.has(order.id)} disabled={claiming.has(order.id)} onClick={() => void claim(order.id)}>{claiming.has(order.id) ? "Claiming…" : "Claim delivery"}</button>
-          </article>) : <div className="driver-card driver-empty">
+          </div>) : <div className="driver-card driver-empty">
             <span className="driver-empty-icon" aria-hidden="true"><BikeIcon /></span>
             <h3>No available {deliveryType}</h3>
             <p>There are no unassigned {deliveryType} right now. Check back soon.</p>

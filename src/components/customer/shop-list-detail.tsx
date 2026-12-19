@@ -57,6 +57,7 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
 }) {
   const [list, setList] = useState<List | null>(null);
   const [loading, setLoading] = useState(true);
+  const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(initialWarning || paymentMessage);
   const [paymentOption, setPaymentOption] = useState<"wallet" | "card" | "pay_online">("wallet");
@@ -89,6 +90,19 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
     const interval = window.setInterval(() => { void refresh(); }, 10_000);
     return () => { active = false; window.clearInterval(interval); };
   }, [load]);
+
+  async function retryLoad() {
+    setRetrying(true);
+    try {
+      await ensureCustomerSession();
+      await load();
+      setError("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load this Shop List.");
+    } finally {
+      setRetrying(false);
+    }
+  }
 
   async function rejectMatch(itemId: string) {
     setError("");
@@ -209,7 +223,10 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
       <div className="cm-shoplist-page">
         <Link className="cm-page-back" href="/shop-lists"><span aria-hidden>{"<"}</span> Shop Lists</Link>
         {loading && <Loader size={48} label="Loading your Shop List…" className="fm-loader--block" />}
-        {error && <p className="fm-snackbar fm-snackbar--error" role="alert">{error}</p>}
+        {error && <div className="fm-snackbar fm-snackbar--error" role="alert">
+          <span>{error}</span>
+          {!list && <button type="button" className="cm-link-button" disabled={retrying} onClick={() => void retryLoad()}>{retrying ? "Retrying…" : "Try again"}</button>}
+        </div>}
         {notice && <p className="fm-snackbar fm-snackbar--info" role="status">{notice}</p>}
         {list && <>
           <p className="cm-profile-eyebrow">{list.kind === "stokvel" ? "Stokvel list" : list.kind === "errands" ? "Errands" : "Shop List"}</p>

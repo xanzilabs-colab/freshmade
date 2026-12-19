@@ -14,7 +14,7 @@ export async function GET() {
   try {
     const user = await requireCustomer();
     const { data, error } = await supabaseAdmin().from("shop_lists")
-      .select("id,name,kind,status,budget_cents,subtotal_cents,fee_cents,total_cents,created_at,updated_at,shop_list_items(id),shop_runs(id,status,mode)")
+      .select("id,name,kind,status,payment_status,budget_cents,subtotal_cents,fee_cents,total_cents,created_at,updated_at,shop_list_items(id),shop_runs(id,status,mode,claim_expires_at)")
       .eq("owner_id", user.id)
       .order("updated_at", { ascending: false });
     if (error) throw error;

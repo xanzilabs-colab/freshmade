@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { customerSessionErrorMessage } from "@/lib/customer-session-error";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { cartLineKey, type OptionSnapshot } from "@/lib/product-options";
@@ -41,6 +41,20 @@ type CartContextValue = {
   openOptions: (productId: string, lineKey?: string) => void;
 };
 const CartContext = createContext<CartContextValue | null>(null);
+
+type PendingVendorChange = { vendorId: string; vendorName: string; lines: AddCartLine[] };
+
+function addLineToCart(current: CartLine[], line: AddCartLine) {
+  const lineKey = cartLineKey(line.productId, line.optionIds);
+  const existing = current.find((item) => item.lineKey === lineKey);
+  const maxQty = Math.min(50, line.freshMarketMaxQty ?? 50);
+  if (existing) {
+    return current.map((item) => item.lineKey === lineKey
+      ? { ...item, ...line, lineKey, qty: Math.min(maxQty, item.qty + (line.qty ?? 1)) }
+      : item);
+  }
+  return [...current, { ...line, lineKey, qty: Math.min(maxQty, line.qty ?? 1) }];
+}
 
 function storedCartLines(): CartLine[] {
   try {
@@ -99,6 +113,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [ready, setReady] = useState(false);
   const [selectedItem, setSelectedItem] = useState<{ productId: string; lineKey?: string } | null>(null);
+  const [pendingVendorChange, setPendingVendorChange] = useState<PendingVendorChange | null>(null);
+  const pendingVendorChangeRef = useRef<PendingVendorChange | null>(null);
 
   useEffect(() => {
     setLines(storedCartLines());
@@ -113,17 +129,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<CartContextValue>(() => ({
     lines,
     ready,
-    add: (line) => setLines((current) => {
-      const lineKey = cartLineKey(line.productId, line.optionIds);
-      const existing = current.find((item) => item.lineKey === lineKey);
-      const maxQty = Math.min(50, line.freshMarketMaxQty ?? 50);
-      if (existing) {
-        return current.map((item) => item.lineKey === lineKey
-          ? { ...item, ...line, lineKey, qty: Math.min(maxQty, item.qty + (line.qty ?? 1)) }
-          : item);
+    add: (line) => {
+      const hasEatsLines = lines.some((item) => item.department !== "shop");
+      const hasDifferentVendor = lines.some((item) => item.vendorId !== line.vendorId);
+      if (hasDifferentVendor && (line.department !== "shop" || hasEatsLines)) {
+        const previous = pendingVendorChangeRef.current;
+        const pending = previous?.vendorId === line.vendorId
+          ? { ...previous, lines: [...previous.lines, line] }
+          : { vendorId: line.vendorId, vendorName: line.vendorName, lines: [line] };
+        pendingVendorChangeRef.current = pending;
+        setPendingVendorChange(pending);
+        return;
       }
-      return [...current, { ...line, lineKey, qty: Math.min(maxQty, line.qty ?? 1) }];
-    }),
+      setLines((current) => addLineToCart(current, line));
+    },
     replace: (lineKey, line) => setLines((current) => {
       const targetIndex = current.findIndex((item) => item.lineKey === lineKey);
       if (targetIndex < 0) return current;
@@ -160,6 +179,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     clear: () => setLines([]),
     openOptions: (productId, lineKey) => setSelectedItem({ productId, ...(lineKey ? { lineKey } : {}) }),
   }), [lines, ready]);
+  function cancelVendorChange() {
+    pendingVendorChangeRef.current = null;
+    setPendingVendorChange(null);
+  }
+  function confirmVendorChange() {
+    const pending = pendingVendorChangeRef.current;
+    if (!pending) return;
+    pendingVendorChangeRef.current = null;
+    setPendingVendorChange(null);
+    setLines(pending.lines.reduce<CartLine[]>((current, line) => addLineToCart(current, line), []));
+  }
   const editingLine = selectedItem?.lineKey ? lines.find((line) => line.lineKey === selectedItem.lineKey) : undefined;
 
   return <CartContext.Provider value={value}>
@@ -172,6 +202,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       replace={value.replace}
       onClose={() => setSelectedItem(null)}
     />}
+    {pendingVendorChange && <div className="cm-cart-vendor-change-backdrop" onMouseDown={(event) => {
+      if (event.target === event.currentTarget) cancelVendorChange();
+    }}>
+      <section className="cm-cart-vendor-change" role="dialog" aria-modal="true" aria-labelledby="cm-cart-vendor-change-title">
+        <h2 id="cm-cart-vendor-change-title">Start a new order?</h2>
+        <p>Orders from different Eats shops must be placed separately. Starting an order from <strong>{pendingVendorChange.vendorName}</strong> will replace the items currently in your cart.</p>
+        <div>
+          <button type="button" className="cm-button cm-button--secondary" onClick={cancelVendorChange}>Keep current order</button>
+          <button type="button" className="cm-button" onClick={confirmVendorChange}>Start new order</button>
+        </div>
+      </section>
+    </div>}
   </CartContext.Provider>;
 }
 

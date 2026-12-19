@@ -15,6 +15,7 @@ import { vendorOrderLoad } from "@/lib/vendor-order-load";
 import { effectiveMinimumOrderCents, getMinimumOrderViolations } from "@/lib/minimum-order";
 import { createAutomaticMenuOptionLoader } from "@/lib/automatic-menu-options";
 import { estimateShopOrderSchedule } from "@/lib/shop-schedule-service";
+import { isSingleVendorEatsOrderAllowed } from "@/lib/order-vendor-rules";
 
 const Input = z.object({
   lines: z.array(z.object({
@@ -93,6 +94,9 @@ export async function POST(request: Request) {
     if (vendorError) throw vendorError;
     if (categoryError) throw categoryError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A vendor is no longer available.", "vendor_closed");
+    if (!isSingleVendorEatsOrderAllowed(vendors)) {
+      throw new HttpError(409, "Place an Eats order from one shop at a time. Remove items from other shops to continue.", "single_eats_vendor_required");
+    }
     const vendorsWithMinimums = vendors.map((vendor) => ({
       ...vendor,
       minimum_order_cents: products.some((product) => product.vendor_id === vendor.id && product.local_market_listing_id)

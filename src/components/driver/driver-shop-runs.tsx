@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
 type RunItem = {
@@ -8,6 +8,7 @@ type RunItem = {
   group_id: string | null;
   name: string;
   quantity: number;
+  note: string | null;
   is_priority: boolean;
   status: string;
   found_qty: number | null;
@@ -15,14 +16,16 @@ type RunItem = {
   skipped_at: string | null;
   alternative_status: string;
   catalogue_product_id: string | null;
-  shop_catalogue_products: { price_cents: number } | null;
+  shop_catalogue_products: { name: string; brand: string | null; size_label: string | null; price_cents: number } | null;
 };
 type Group = { id: string; name: string; sort_order: number };
 type Partner = { id: string; name: string; coveredCount: number; estimatedTotal: number };
 type ShopList = {
   id: string;
   name: string;
+  kind: string;
   budget_cents: number | null;
+  subtotal_cents: number;
   payment_status: string;
   delivery_address_text: string | null;
   shop_list_groups: Group[];
@@ -61,6 +64,20 @@ export function DriverShopRuns({ board, active, onReload }: {
   const [foundPrices, setFoundPrices] = useState<Record<string, string>>({});
   const [foundQuantities, setFoundQuantities] = useState<Record<string, number>>({});
   const [barcodes, setBarcodes] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFullscreen(null);
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [fullscreen]);
 
   async function send(runId: string, body: Record<string, unknown>, endpoint = `/api/driver/shop-runs/${runId}`) {
     setBusy(`${runId}:${String(body.action ?? "claim")}`);
@@ -135,17 +152,65 @@ export function DriverShopRuns({ board, active, onReload }: {
     const items = list.shop_list_items.slice().sort((a, b) => Number(b.is_priority) - Number(a.is_priority));
     const done = items.filter((item) => ["found", "not_found", "substituted", "skipped"].includes(item.status)).length;
     const groupById = new Map(list.shop_list_groups.map((group) => [group.id, group.name]));
+    const orderedGroups = list.shop_list_groups.slice().sort((a, b) => a.sort_order - b.sort_order);
+    const itemGroups = orderedGroups.map((group) => ({
+      id: group.id,
+      name: group.name,
+      items: items.filter((item) => item.group_id === group.id),
+    })).filter((group) => group.items.length > 0);
+    const groupedItemIds = new Set(itemGroups.flatMap((group) => group.items.map((item) => item.id)));
+    const ungroupedItems = items.filter((item) => !groupedItemIds.has(item.id));
     const paymentWindowExpired = Boolean(run.claim_expires_at && Date.parse(run.claim_expires_at) <= Date.now());
+    const isExpanded = fullscreen === run.id;
+    const hasListContent = run.status === "shopping" ? isActive : !isActive || isExpanded;
     return <article className={`driver-card driver-shop-run${fullscreen === run.id ? " driver-shop-run-fullscreen" : ""}`} key={run.id}>
       <header className="driver-shop-run-head">
-        <div><h3>{list.name}</h3><span>{items.length} items · {list.budget_cents === null ? "No budget" : `Budget ${money(list.budget_cents)}`}</span></div>
-        <button type="button" className="driver-button driver-button-small driver-button-green" onClick={() => setFullscreen(fullscreen === run.id ? null : run.id)}>{fullscreen === run.id ? "Close full screen" : "Expand list"}</button>
+        <div><span className="driver-shop-run-eyebrow">{list.kind === "stokvel" ? "Stokvel list" : list.kind === "errands" ? "Errands" : "Shopping list"}</span><h3>{list.name}</h3><span>{items.length} items · {list.budget_cents === null ? "No budget" : `Budget ${money(list.budget_cents)}`}</span></div>
+        <button type="button" className="driver-button driver-button-small driver-button-green" aria-expanded={isExpanded} aria-controls={hasListContent ? `driver-shop-run-list-${run.id}` : undefined} onClick={() => setFullscreen(isExpanded ? null : run.id)}>{isExpanded ? "Close list" : "View full list"}</button>
       </header>
+      {isExpanded && <section className="driver-shop-run-summary" aria-label="Shop List details">
+        <div><span>Estimated items</span><strong>{money(list.subtotal_cents)}</strong></div>
+        <div><span>Budget</span><strong>{list.budget_cents === null ? "Not set" : money(list.budget_cents)}</strong></div>
+        <div><span>Progress</span><strong>{done} / {items.length}</strong></div>
+      </section>}
       {list.delivery_address_text && <p className="driver-sub">Deliver to {list.delivery_address_text}</p>}
       <div className="driver-shop-run-progress" aria-label={`${done} of ${items.length} items updated`}>
         <span style={{ width: `${items.length ? done / items.length * 100 : 0}%` }} />
       </div>
       <p className="driver-sub">{done} of {items.length} items updated · {items.filter((item) => item.status === "found").length} found · {items.filter((item) => item.status === "not_found").length} not found · {items.filter((item) => item.status === "skipped").length} skipped</p>
+      {run.status !== "shopping" && (!isActive || isExpanded) && <section className="driver-shop-run-request" id={`driver-shop-run-list-${run.id}`} aria-label="Requested Shop List items">
+        <div className="driver-shop-run-request-heading"><h4>Requested items</h4><span>{items.length} total</span></div>
+        {itemGroups.map((group) => <div className="driver-shop-run-request-group" key={group.id}>
+          <h5>{group.name}</h5>
+          {group.items.map((item) => <article className="driver-shop-run-request-item" key={item.id}>
+            <div className="driver-shop-run-request-copy">
+              <strong>{item.name}{item.is_priority && <span className="driver-shop-run-priority">Priority</span>}</strong>
+              <span>Requested quantity: {item.quantity}</span>
+              {item.note && <small>Note: {item.note}</small>}
+              {item.shop_catalogue_products && <small>
+                {[item.shop_catalogue_products.brand, item.shop_catalogue_products.size_label].filter(Boolean).join(" · ") || item.shop_catalogue_products.name}
+                {item.shop_catalogue_products.price_cents > 0 ? ` · Est. ${money(item.shop_catalogue_products.price_cents)} each` : ""}
+              </small>}
+            </div>
+            <span className="driver-shop-run-item-status">{item.status.replaceAll("_", " ")}</span>
+          </article>)}
+        </div>)}
+        {ungroupedItems.length > 0 && <div className="driver-shop-run-request-group">
+          <h5>{itemGroups.length ? "Other items" : "Items"}</h5>
+          {ungroupedItems.map((item) => <article className="driver-shop-run-request-item" key={item.id}>
+            <div className="driver-shop-run-request-copy">
+              <strong>{item.name}{item.is_priority && <span className="driver-shop-run-priority">Priority</span>}</strong>
+              <span>Requested quantity: {item.quantity}</span>
+              {item.note && <small>Note: {item.note}</small>}
+              {item.shop_catalogue_products && <small>
+                {[item.shop_catalogue_products.brand, item.shop_catalogue_products.size_label].filter(Boolean).join(" · ") || item.shop_catalogue_products.name}
+                {item.shop_catalogue_products.price_cents > 0 ? ` · Est. ${money(item.shop_catalogue_products.price_cents)} each` : ""}
+              </small>}
+            </div>
+            <span className="driver-shop-run-item-status">{item.status.replaceAll("_", " ")}</span>
+          </article>)}
+        </div>}
+      </section>}
       {!isActive && <p className="driver-sub">The customer will pay after you accept. Shopping stays locked until payment clears; unpaid claims expire after 15 minutes.</p>}
       {isActive && run.status === "claimed" && list.payment_status !== "paid" && <p className="driver-sub" role="status">
         {paymentWindowExpired
@@ -168,7 +233,7 @@ export function DriverShopRuns({ board, active, onReload }: {
         {run.suggestedPartners.length > 1 && <small>Split across 2 shops if one partner does not cover enough items.</small>}
         <button className="driver-button" type="button" disabled={busy !== "" || (mode === "partner_pickup" && !partnerId)} onClick={() => void send(run.id, { action: "start", mode, partnerId: mode === "partner_pickup" ? partnerId : null })}>Start shopping</button>
       </div>}
-      {isActive && run.status === "shopping" && <div className="driver-shop-run-items">
+      {isActive && run.status === "shopping" && <div className="driver-shop-run-items" id={`driver-shop-run-list-${run.id}`}>
         {run.mode === "partner_pickup" && <div className="driver-shop-run-cart">
           <strong>Partner cart · {run.shop_run_carts?.[0]?.shop_run_cart_lines.length ?? 0} items</strong>
           {(run.shop_run_carts?.[0]?.shop_run_cart_lines ?? []).map((line) => {
@@ -181,12 +246,10 @@ export function DriverShopRuns({ board, active, onReload }: {
             {run.shop_run_carts?.[0]?.status === "confirmed" ? "Cart confirmed" : "Confirm partner cart"}
           </button>
         </div>}
-        {list.shop_list_groups.slice().sort((a, b) => a.sort_order - b.sort_order).map((group) => {
-          const groupItems = items.filter((item) => item.group_id === group.id);
-          if (!groupItems.length) return null;
+        {itemGroups.map((group) => {
           return <section key={group.id}>
             <h4>{group.name}</h4>
-            {groupItems.map((item) => {
+            {group.items.map((item) => {
               const quantity = item.found_qty ?? 0;
               const quantityState = ["found", "substituted"].includes(item.status) && quantity >= item.quantity ? "met"
                 : ["found", "substituted"].includes(item.status) ? "partial"
@@ -228,6 +291,10 @@ export function DriverShopRuns({ board, active, onReload }: {
             })}
           </section>;
         })}
+        {ungroupedItems.length > 0 && <section>
+          <h4>{itemGroups.length ? "Other items" : "Items"}</h4>
+          {ungroupedItems.map((item) => <p key={item.id}><b>{item.name}</b> · Requested {item.quantity}</p>)}
+        </section>}
       </div>}
       {isActive && run.status === "shopping" && <div className="driver-shop-run-complete">
         {run.mode === "in_store" && <div className="driver-shop-run-controls">
@@ -247,6 +314,9 @@ export function DriverShopRuns({ board, active, onReload }: {
       {isActive && run.status === "packed" && <button className="driver-button" type="button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "transition", status: "out_for_delivery" })}>Start delivery</button>}
       {isActive && run.status === "out_for_delivery" && <button className="driver-button" type="button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "transition", status: "delivered" })}>Mark delivered</button>}
       {isActive && run.status === "delivered" && <button className="driver-button" type="button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "transition", status: "closed" })}>Close Shop Run</button>}
+      {!isActive && <button type="button" className="driver-button driver-shop-run-accept" disabled={busy !== ""} onClick={() => void claim(run.id)}>
+        {busy === `${run.id}:claim` ? "Accepting…" : "Accept request"}
+      </button>}
       {busy.startsWith(`${run.id}:`) && <p role="status">Saving Shop Run…</p>}
     </article>;
   }
@@ -255,10 +325,7 @@ export function DriverShopRuns({ board, active, onReload }: {
     <div className="driver-section-heading"><h2>{active.length ? "Your Shop Runs" : "Available Shop Runs"}</h2><span>{active.length} active</span></div>
     {error && <p role="alert" className="driver-notice driver-notice-error">{error}</p>}
     {active.length > 0 && active.map((run) => runCard(run, true))}
-    {!active.length && board.map((run) => <div key={run.id}>
-      {runCard(run, false)}
-      <button type="button" className="driver-button" disabled={busy !== ""} onClick={() => void claim(run.id)}>Accept request</button>
-    </div>)}
+    {!active.length && board.map((run) => runCard(run, false))}
     {!active.length && !board.length && <div className="driver-card driver-empty"><h3>No Shop Runs available</h3><p>Submitted Shop Lists appear here for shoppers to accept.</p></div>}
   </section>;
 }

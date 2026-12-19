@@ -21,6 +21,7 @@ import { decryptBankAccount } from "@/lib/crypto";
 import { paymentOptionMatchesFulfilment, paymentOptionRoute, type PaymentOption } from "@/lib/payments/options";
 import { createAutomaticMenuOptionLoader } from "@/lib/automatic-menu-options";
 import { estimateShopOrderSchedule } from "@/lib/shop-schedule-service";
+import { isSingleVendorEatsOrderAllowed } from "@/lib/order-vendor-rules";
 
 const PaymentOptionSchema = z.enum([
   "apple_pay", "google_pay", "card", "saved_card", "pay_online",
@@ -151,6 +152,9 @@ export async function POST(request: Request) {
     if (vendorError) throw vendorError;
     if (categoryError) throw categoryError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A shop is no longer accepting orders.", "vendor_closed");
+    if (!isSingleVendorEatsOrderAllowed(vendors)) {
+      throw new HttpError(409, "Place an Eats order from one shop at a time. Remove items from other shops to continue.", "single_eats_vendor_required");
+    }
     const vendorsWithMinimums = vendors.map((vendor) => ({
       ...vendor,
       minimum_order_cents: products.some((product) => product.vendor_id === vendor.id && product.local_market_listing_id)
