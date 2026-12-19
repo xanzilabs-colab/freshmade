@@ -147,7 +147,7 @@ export function AdminSupportInbox() {
         {roles.map((item) => {
           const count = openCounts[item.value];
           return <button key={item.value} type="button" role="tab" aria-selected={role === item.value}
-            className={`rounded-xl border px-4 py-2 text-sm font-bold ${role === item.value ? "border-[#3158c9] bg-[#edf2ff] text-[#24449f]" : "border-[var(--border)] bg-white text-[var(--text-2)]"}`}
+            className={`rounded-xl border px-4 py-2 text-sm font-bold ${role === item.value ? "border-[#439891] bg-[#92DCCF] text-[#2D6762]" : "border-[var(--border)] bg-white text-[var(--text-2)]"}`}
             onClick={() => { setRole(item.value); setCategory("all"); }}>
             {item.label}{typeof count === "number" ? <span className="ml-2 rounded-full bg-white px-2 py-0.5 text-xs">{count}</span> : null}
           </button>;
@@ -201,7 +201,7 @@ export function AdminSupportInbox() {
           className="card grid gap-3 p-4 transition hover:-translate-y-px hover:shadow-md sm:grid-cols-[1fr_auto] sm:items-center">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              {isUnread(ticket) && <span aria-label="Unread" title="Unread" className="h-2.5 w-2.5 rounded-full bg-[#3158c9]" />}
+              {isUnread(ticket) && <span aria-label="Unread" title="Unread" className="h-2.5 w-2.5 rounded-full bg-[#439891]" />}
               <h2 className={`truncate ${isUnread(ticket) ? "font-extrabold" : "font-bold"}`}>{ticket.subject || ticket.title || "Support request"}</h2>
               {ticket.status && <span className="rounded-full bg-[var(--bg)] px-2.5 py-1 text-xs font-bold">{label(ticket.status)}</span>}
               {ticket.priority && <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${ticket.priority === "urgent" || ticket.priority === "high" ? "bg-[#fff0ef] text-[#b5363a]" : "bg-[var(--bg)] text-[var(--text-2)]"}`}>{label(ticket.priority)}</span>}

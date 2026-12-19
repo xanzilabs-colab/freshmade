@@ -98,7 +98,7 @@ export function AdminPayouts() {
     {loading ? <div className="card p-5"><Loader size={48} label="Loading payouts…" className="fm-loader--block" /></div> : visible.length ? <div className="grid gap-3">
       {visible.map((payout) => <article key={payout.id} className="card p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><div className="flex items-center gap-2"><h2 className="text-lg font-extrabold">{payout.recipientName}</h2><span className="rounded-full bg-[#edf2ff] px-3 py-1 text-xs font-bold capitalize text-[#24449f]">{payout.user_role}</span></div><p className="mt-1 text-2xl font-black">{zar(Math.round(Number(payout.amount) * 100))}</p></div>
+          <div><div className="flex items-center gap-2"><h2 className="text-lg font-extrabold">{payout.recipientName}</h2><span className="rounded-full bg-[#92DCCF] px-3 py-1 text-xs font-bold capitalize text-[#2D6762]">{payout.user_role}</span></div><p className="mt-1 text-2xl font-black">{zar(Math.round(Number(payout.amount) * 100))}</p></div>
           <label className="text-xs font-bold text-[var(--text-2)]">Status<select className="field mt-1 min-w-36" value={payout.status} disabled={actingId === payout.id} onChange={(event) => void updateStatus(payout, event.target.value as Payout["status"])}>{statuses.slice(1).map((item) => <option key={item} value={item}>{item[0].toUpperCase() + item.slice(1)}</option>)}</select></label>
         </div>
         <dl className="mt-4 grid gap-3 rounded-xl bg-[var(--bg)] p-3 text-sm sm:grid-cols-2 lg:grid-cols-4">

@@ -52,7 +52,7 @@ export const AD_TEMPLATES = [
 ] satisfies AdTemplate[];
 
 export const AD_CAMPAIGN_ACCENT_COLORS = [
-  ...new Set([...AD_TEMPLATES.map((template) => template.accentColor), "#04BDB7", "#FFC149"]),
+  ...new Set([...AD_TEMPLATES.map((template) => template.accentColor), "#439891", "#FFC149"]),
 ];
 export const DEFAULT_AD_CAMPAIGN_ACCENT_COLOR = AD_CAMPAIGN_ACCENT_COLORS[0];
 

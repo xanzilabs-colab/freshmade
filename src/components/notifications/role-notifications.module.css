@@ -50,7 +50,7 @@
 .back {
   display: inline-flex;
   margin-bottom: 20px;
-  color: var(--fm-teal-dark, #08776f);
+  color: var(--fm-teal-dark, #2D6762);
   font-size: 14px;
   font-weight: 700;
 }
@@ -72,7 +72,7 @@
 
 .eyebrow {
   margin: 0 0 4px;
-  color: var(--fm-teal-dark, #08776f);
+  color: var(--fm-teal-dark, #2D6762);
   font-size: 11px;
   font-weight: 900;
   letter-spacing: .12em;
@@ -89,7 +89,7 @@
   border: 1px solid var(--fm-line, #e9e6da);
   border-radius: 999px;
   background: #fff;
-  color: var(--fm-teal-dark, #08776f);
+  color: var(--fm-teal-dark, #2D6762);
   font-size: 12px;
   font-weight: 800;
   white-space: nowrap;
@@ -131,7 +131,7 @@
 }
 
 .unread .dot {
-  background: var(--fm-teal, #008f83);
+  background: var(--fm-teal, #439891);
 }
 
 .copy h2 {
