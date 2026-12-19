@@ -9,6 +9,7 @@ import {
 } from "@/lib/ad-templates";
 import { getPayments } from "@/lib/payments";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { vendorCanManageAdCampaigns } from "@/lib/vendor-menu-access";
 
 const Campaign = z.object({
   placement: z.enum(["hero_carousel", "mid_banner", "thin_strip", "sponsored_listing", "featured_partner_spotlight"]),
@@ -46,6 +47,9 @@ export async function GET() {
   try {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
+    if (!await vendorCanManageAdCampaigns(admin, vendor.id, vendor.category_id)) {
+      throw new HttpError(403, "Ad campaigns are only available to vendors with a manual menu. Use Shop visibility instead.");
+    }
     const [{ data: campaigns, error }, { data: wallet, error: walletError }, { data: placements, error: placementsError }] = await Promise.all([
       admin.from("ad_campaigns").select("*").eq("merchant_id", vendor.id).order("created_at", { ascending: false }).limit(100),
       admin.rpc("payout_summary", { p_user_id: vendor.owner_id, p_user_role: "vendor" }).single(),
@@ -69,8 +73,11 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const { user, vendor } = await requireVendor();
-    const input = Campaign.parse(await request.json());
     const admin = supabaseAdmin();
+    if (!await vendorCanManageAdCampaigns(admin, vendor.id, vendor.category_id)) {
+      throw new HttpError(403, "Ad campaigns are only available to vendors with a manual menu. Use Shop visibility instead.");
+    }
+    const input = Campaign.parse(await request.json());
     const { data: placement, error: placementError } = await admin.from("campaign_placements")
       .select("price_per_day_cents,is_enabled")
       .eq("booking_tab", "campaigns")

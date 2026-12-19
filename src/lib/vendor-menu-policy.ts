@@ -56,6 +56,10 @@ export function canManageManualMenu(categorySlugs: Iterable<string>): boolean {
   return MANUAL_MENU_CATEGORY_SLUGS.some((slug) => slugs.has(slug));
 }
 
+export function canManageAdCampaigns(categorySlugs: Iterable<string>): boolean {
+  return canManageManualMenu(categorySlugs);
+}
+
 export function vendorMenuSetupStep(hasProducts: boolean, manualMenuAllowed: boolean): { label: string; href: string } {
   if (manualMenuAllowed) {
     return {

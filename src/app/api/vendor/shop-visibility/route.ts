@@ -26,6 +26,7 @@ export async function GET() {
       { data: discounts, error: discountError },
       { data: bookings, error: bookingError },
       { data: products, error: productsError },
+      { data: wallet, error: walletError },
     ] = await Promise.all([
       admin.from("shop_visibility_pricing").select("type,duration_days,price_cents,is_active").eq("is_active", true),
       admin.from("shop_visibility_discount_tiers").select("type,discount_from_days,discount_percent,is_active").eq("is_active", true),
@@ -33,11 +34,13 @@ export async function GET() {
         .eq("vendor_id", vendor.id).order("created_at", { ascending: false }).limit(50),
       admin.from("products").select("id,name,price_cents,menu_category,sort_order,product_images(path,sort_order)")
         .eq("vendor_id", vendor.id).is("deleted_at", null).eq("is_available", true).order("sort_order").limit(100),
+      admin.rpc("payout_summary", { p_user_id: vendor.owner_id, p_user_role: "vendor" }).single(),
     ]);
     if (pricingError) throw pricingError;
     if (discountError) throw discountError;
     if (bookingError) throw bookingError;
     if (productsError) throw productsError;
+    if (walletError) throw walletError;
     const productRows = (products ?? []).map((product) => {
       const image = [...(product.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0]?.path ?? null;
       return {
@@ -60,6 +63,7 @@ export async function GET() {
       pricing: pricing ?? [],
       discounts: discounts ?? [],
       bookings: bookings ?? [],
+      availableForRequest: Number((wallet as { available_for_request: number }).available_for_request),
       preview: {
         businessName: vendor.business_name,
         category: vendor.category_id,

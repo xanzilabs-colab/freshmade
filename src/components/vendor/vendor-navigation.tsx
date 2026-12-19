@@ -34,12 +34,39 @@ function isActive(path: string, href: string) {
 
 export function VendorNavigation() {
   const pathname = usePathname() ?? "/vendor";
+  const skipCampaignCapabilityLookup = pathname.startsWith("/vendor/login")
+    || pathname.startsWith("/vendor/google-signup")
+    || pathname.startsWith("/vendor/claim/")
+    || pathname.startsWith("/vendor/demo/");
   const [more, setMore] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationError, setNotificationError] = useState("");
   const [subscriptionStatus, setSubscriptionStatus] = useState<"Trial" | "Active" | "Expired" | null>(null);
+  const [canManageAdCampaigns, setCanManageAdCampaigns] = useState<boolean | null>(null);
+  const [capabilityError, setCapabilityError] = useState("");
 
   useEffect(() => { setMore(false); }, [pathname]);
+  useEffect(() => {
+    if (skipCampaignCapabilityLookup) {
+      setCanManageAdCampaigns(null);
+      return;
+    }
+    let active = true;
+    setCanManageAdCampaigns(null);
+    setCapabilityError("");
+    void fetch("/api/vendor/capabilities", { cache: "no-store" })
+      .then(async (response) => {
+        const body = await response.json() as { canManageAdCampaigns?: boolean; error?: string };
+        if (!response.ok) throw new Error(body.error ?? "Could not verify promotions access.");
+        if (typeof body.canManageAdCampaigns !== "boolean") throw new Error("Could not verify promotions access.");
+        if (active) setCanManageAdCampaigns(body.canManageAdCampaigns);
+      })
+      .catch((reason) => {
+        if (!active) return;
+        setCapabilityError(reason instanceof Error ? reason.message : "Could not verify promotions access.");
+      });
+    return () => { active = false; };
+  }, [skipCampaignCapabilityLookup]);
   useEffect(() => {
     if (pathname.startsWith("/vendor/login") || pathname.startsWith("/vendor/google-signup") || pathname.startsWith("/vendor/claim/")) return;
     let active = true;
@@ -126,17 +153,23 @@ export function VendorNavigation() {
             <div className="grab" />
             <h2 style={{ fontFamily: '"Bricolage Grotesque",sans-serif', fontWeight: 800, fontSize: 23, letterSpacing: "-.03em" }}>More</h2>
             {notificationError && <p className="vendor-notification-error" role="alert">{notificationError}</p>}
+            {capabilityError && <p className="vendor-notification-error" role="alert">{capabilityError}</p>}
             {moreGroups.map((g) => (
               <div key={g.title}>
                 <div className="vendor-grp">{g.title}</div>
-                {g.links.map(([href, label]) => (
-                  <Link key={href} href={href} className="vendor-lr">
-                    {label}
-                    {href === "/vendor/subscriptions" && subscriptionStatus && <span className="vendor-notification-count">{subscriptionStatus}</span>}
-                    {href === "/vendor/help" && unreadCount > 0 && <span className="vendor-notification-count" aria-label={`${unreadCount} unread`}>{unreadCount > 99 ? "99+" : unreadCount}</span>}
-                    <span className="ch">›</span>
-                  </Link>
-                ))}
+                {g.links.filter(([href]) => href !== "/vendor/promotions" || canManageAdCampaigns !== null).map(([href, defaultLabel]) => {
+                  const label = href === "/vendor/promotions" && canManageAdCampaigns === false
+                    ? "Shop visibility"
+                    : defaultLabel;
+                  return (
+                    <Link key={href} href={href} className="vendor-lr">
+                      {label}
+                      {href === "/vendor/subscriptions" && subscriptionStatus && <span className="vendor-notification-count">{subscriptionStatus}</span>}
+                      {href === "/vendor/help" && unreadCount > 0 && <span className="vendor-notification-count" aria-label={`${unreadCount} unread`}>{unreadCount > 99 ? "99+" : unreadCount}</span>}
+                      <span className="ch">›</span>
+                    </Link>
+                  );
+                })}
               </div>
             ))}
           </div>

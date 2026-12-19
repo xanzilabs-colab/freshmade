@@ -33,7 +33,7 @@ export async function GET() {
     const localMarketMode = categorySlugs.includes("local-markets") || vendor.department === "gardens_local_market";
     const products = (data ?? []).map((product) => ({
       ...product,
-      product_images: product.product_images.map((image) => ({
+      product_images: (product.product_images ?? []).map((image) => ({
         ...image,
         url: catalogImageUrl(image.path, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl),
       })).sort((a, b) => a.sort_order - b.sort_order),

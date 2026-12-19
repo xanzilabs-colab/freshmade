@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { canManageAdCampaigns } from "@/lib/vendor-menu-policy";
 
 type AdminClient = ReturnType<typeof supabaseAdmin>;
 
@@ -30,4 +31,12 @@ export async function vendorCategorySlugs(
     }
   }
   return [...slugs];
+}
+
+export async function vendorCanManageAdCampaigns(
+  admin: AdminClient,
+  vendorId: string,
+  primaryCategoryId: string | null,
+): Promise<boolean> {
+  return canManageAdCampaigns(await vendorCategorySlugs(admin, vendorId, primaryCategoryId));
 }

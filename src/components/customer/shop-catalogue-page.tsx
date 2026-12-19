@@ -386,8 +386,12 @@ export function ShopCataloguePage({
           <span className="cm-shop-compact-price">{zar(product.priceCents)}</span>
           {stock <= 10 && <i className="cm-shop-low-stock-dot" aria-label="Low stock" />}
           {quantity > 0
-            ? <button className="cm-shop-compact-stepper" type="button" aria-label={`Remove one ${product.name}`} onClick={() => setQuantity(product.menuProductId, quantity - 1, maxQuantity, () => addProduct(product))}>{quantity} −</button>
-            : <button className="cm-shop-compact-add" type="button" aria-label={`Add ${product.name}`} disabled={!product.availableNow && !canSchedule} onClick={() => addProduct(product)}>+</button>}
+            ? <div className="cm-shop-compact-stepper" role="group" aria-label={`Quantity of ${product.name}`}>
+              <button type="button" aria-label={`Remove one ${product.name}`} onClick={() => setQuantity(product.menuProductId, quantity - 1, maxQuantity, () => addProduct(product))}>−</button>
+              <span aria-live="polite">{quantity}</span>
+              <button type="button" aria-label={`Add one ${product.name}`} disabled={quantity >= maxQuantity} onClick={() => setQuantity(product.menuProductId, quantity + 1, maxQuantity, () => addProduct(product))}>+</button>
+            </div>
+            : <button className="cm-shop-compact-add" type="button" aria-label={`Add ${product.name}`} disabled={(!product.availableNow && !canSchedule) || maxQuantity === 0} onClick={() => addProduct(product)}>+</button>}
         </>}
       </div>
       {variant !== "compact" && <div className="cm-shop-redesign-copy">
@@ -449,7 +453,7 @@ export function ShopCataloguePage({
       const element = rail.current;
       if (element) element.scrollBy({ left: direction * Math.max(240, element.clientWidth * 0.8), behavior: "smooth" });
     };
-    return <section className={`cm-shop-redesign-section cm-shop-section--${section.variant}`} aria-label={section.title}>
+    return <section className={`cm-shop-redesign-section cm-shop-section--${section.variant}${section.id === "quick-grab" ? " cm-shop-section--quick-grab" : ""}`} aria-label={section.title}>
       <header className="cm-shop-redesign-section-heading">
         <div><h2>{section.title}</h2>{section.subtitle && <p>{section.subtitle}</p>}</div>
         <button type="button" onClick={() => openGrid(section)}>See all</button>

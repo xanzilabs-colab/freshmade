@@ -176,6 +176,7 @@ function PlacementIcon({ placement }: { placement: AdPlacement }) {
 export function AdCampaignBuilder() {
   const [view, setView] = useState<View>("home");
   const [tab, setTab] = useState<Tab>("campaigns");
+  const [canManageCampaigns, setCanManageCampaigns] = useState<boolean | null>(null);
   const [step, setStep] = useState(0);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [items, setItems] = useState<MenuItem[]>([]);
@@ -189,6 +190,17 @@ export function AdCampaignBuilder() {
   const wizardMainRef = useRef<HTMLElement>(null);
 
   async function load() {
+    const capabilityResponse = await fetch("/api/vendor/capabilities", { cache: "no-store" });
+    const capabilityBody = await capabilityResponse.json() as { canManageAdCampaigns?: boolean; error?: string };
+    if (!capabilityResponse.ok) throw new Error(capabilityBody.error ?? "Could not verify campaign access.");
+    if (typeof capabilityBody.canManageAdCampaigns !== "boolean") {
+      throw new Error("Could not verify campaign access.");
+    }
+    setCanManageCampaigns(capabilityBody.canManageAdCampaigns);
+    if (!capabilityBody.canManageAdCampaigns) {
+      setTab("shop_visibility");
+      return;
+    }
     const [campaignResponse, menuResponse] = await Promise.all([
       fetch("/api/vendor/ad-campaigns", { cache: "no-store" }),
       fetch("/api/vendor/menu", { cache: "no-store" }),
@@ -298,6 +310,7 @@ export function AdCampaignBuilder() {
   }
 
   function startCampaign() {
+    if (!canManageCampaigns) return;
     setDraft(blankDraft());
     setStep(0);
     setError("");
@@ -540,6 +553,17 @@ export function AdCampaignBuilder() {
   if (view === "promotions") return <section className="ad-campaign-home">
     <button type="button" className="ad-wizard-secondary" onClick={() => setView("home")}>← Back to campaigns</button>
     <PromotionsManager />
+  </section>;
+
+  if (canManageCampaigns === null) return <section className="ad-campaign-home">
+    <h1>Ads and promotions</h1>
+    {error ? <p className="ad-wizard-error" role="alert">{error}</p> : <p role="status">Loading vendor access…</p>}
+  </section>;
+
+  if (!canManageCampaigns) return <section className="ad-campaign-home">
+    <h1>Shop visibility</h1>
+    <p className="ad-campaign-intro">Promote your shop or products to nearby customers.</p>
+    <ShopVisibilityBuilder />
   </section>;
 
   return <section className="ad-campaign-home">

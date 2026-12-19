@@ -46,6 +46,9 @@ function formatPrice(cents: number) {
 }
 
 function bookingStatus(status: string) {
+  if (status === "pending_review") return "Awaiting admin approval";
+  if (status === "pending_payment") return "Payment pending";
+  if (status === "active") return "Live";
   return status.replaceAll("_", " ");
 }
 
@@ -64,26 +67,21 @@ export function ShopVisibilityBuilder() {
   const [message, setMessage] = useState("");
 
   async function load() {
-    const [visibilityResponse, campaignResponse] = await Promise.all([
-      fetch("/api/vendor/shop-visibility", { cache: "no-store" }),
-      fetch("/api/vendor/ad-campaigns", { cache: "no-store" }),
-    ]);
+    const visibilityResponse = await fetch("/api/vendor/shop-visibility", { cache: "no-store" });
     const visibilityBody = await visibilityResponse.json() as {
       pricing?: Pricing[];
       discounts?: Discount[];
       bookings?: Booking[];
       preview?: Preview;
+      availableForRequest?: number;
       error?: string;
     };
-    const campaignBody = await campaignResponse.json() as { availableForRequest?: number; error?: string };
-    if (!visibilityResponse.ok || !campaignResponse.ok) {
-      throw new Error(visibilityBody.error ?? campaignBody.error ?? "Could not load shop visibility.");
-    }
+    if (!visibilityResponse.ok) throw new Error(visibilityBody.error ?? "Could not load shop visibility.");
     setPricing(visibilityBody.pricing ?? []);
     setDiscounts(visibilityBody.discounts ?? []);
     setBookings(visibilityBody.bookings ?? []);
     setPreview(visibilityBody.preview ?? null);
-    setAvailable(Number(campaignBody.availableForRequest ?? 0));
+    setAvailable(Number(visibilityBody.availableForRequest ?? 0));
   }
 
   useEffect(() => {
@@ -217,6 +215,7 @@ export function ShopVisibilityBuilder() {
 
     <div>
       <h3 className="mb-3 text-lg font-black">Your visibility bookings</h3>
+      <p className="mb-3 text-sm text-[var(--text-2)]">Paid bookings appear to customers after admin approval. The booking period starts when approved.</p>
       {bookings.length ? <div className="grid gap-3">{bookings.map((booking) => <article key={booking.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
         <div><strong>{TYPES.find((item) => item.value === booking.type)?.label ?? booking.type}</strong><p className="text-sm text-[var(--text-2)]">{booking.duration_days} days · {formatPrice(booking.price_cents)} · {bookingStatus(booking.status)}</p></div>
         {booking.starts_at && <small>Ends {booking.ends_at ? new Date(booking.ends_at).toLocaleString() : "when approved"}</small>}

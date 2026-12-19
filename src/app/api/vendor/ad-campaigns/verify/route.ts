@@ -3,14 +3,18 @@ import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { getPayments } from "@/lib/payments";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { vendorCanManageAdCampaigns } from "@/lib/vendor-menu-access";
 
 const Input = z.object({ reference: z.string().uuid() });
 
 export async function POST(request: Request) {
   try {
     const { vendor } = await requireVendor();
-    const { reference } = Input.parse(await request.json());
     const admin = supabaseAdmin();
+    if (!await vendorCanManageAdCampaigns(admin, vendor.id, vendor.category_id)) {
+      throw new HttpError(403, "Ad campaigns are only available to vendors with a manual menu. Use Shop visibility instead.");
+    }
+    const { reference } = Input.parse(await request.json());
     const { data: campaign, error } = await admin.from("ad_campaigns")
       .select("id,merchant_id,price,payment_status,status")
       .eq("merchant_id", vendor.id)
