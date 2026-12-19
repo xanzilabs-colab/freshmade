@@ -201,7 +201,7 @@ export function ShopCataloguePage({
         variant: "standard" as const,
       }));
     return [...candidates.slice(0, 7), ...wholesaleSections, ...candidates.slice(7)]
-      .filter((section) => section.products.length >= 6)
+      .filter((section) => section.products.length > 0)
       .map((section) => ({
         ...section,
         products: section.id === "all-products" ? section.products : section.products.slice(0, maxCarouselItems),
@@ -444,7 +444,7 @@ export function ShopCataloguePage({
 
   const Carousel = ({ section }: { section: Section }) => {
     const rail = useRef<HTMLDivElement>(null);
-    if (section.products.length < 6) return null;
+    if (!section.products.length) return null;
     const scrollRail = (direction: -1 | 1) => {
       const element = rail.current;
       if (element) element.scrollBy({ left: direction * Math.max(240, element.clientWidth * 0.8), behavior: "smooth" });
