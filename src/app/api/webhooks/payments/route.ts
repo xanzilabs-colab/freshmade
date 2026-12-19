@@ -1,7 +1,7 @@
 import { getPayments, paymentAccountingProvider } from "@/lib/payments";
 import { toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { dispatchOutbox, processNewVendorOrder } from "@/lib/notify";
+import { dispatchOutbox, dispatchShopListNotifications, processNewVendorOrder } from "@/lib/notify";
 import { encryptBankAccount } from "@/lib/crypto";
 import { saveReusableCard } from "@/lib/payments/saved-cards";
 import { markParcelOnlinePaymentFailed, markParcelOnlinePaymentPaid } from "@/lib/payments/parcel";
@@ -152,6 +152,9 @@ export async function POST(request: Request) {
         .update({ status: "failed", provider_reference: event.providerRef ?? event.reference })
         .eq("id", transaction.id).in("status", ["initialized", "pending"]);
       if (transactionFailedError) throw transactionFailedError;
+    }
+    if (transaction?.payment_type === "shop_list" && shopList && ["paid", "failed"].includes(event.status)) {
+      await dispatchShopListNotifications(shopList.id);
     }
 
     if (group && event.status === "paid") {

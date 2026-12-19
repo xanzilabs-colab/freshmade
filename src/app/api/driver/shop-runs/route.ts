@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
-import { dispatchOutbox } from "@/lib/notify";
+import { dispatchShopListNotifications } from "@/lib/notify";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const Claim = z.object({ runId: z.string().uuid() });
@@ -114,15 +114,7 @@ export async function POST(request: Request) {
       throw error;
     }
     if (data?.list_id) {
-      try {
-        await dispatchOutbox(2, { channel: "push", shopListId: data.list_id });
-        await dispatchOutbox(2, { channel: "whatsapp", shopListId: data.list_id });
-      } catch (reason) {
-        console.error("Could not immediately dispatch the Shop List claim notification; the outbox will retry it.", {
-          shopListId: data.list_id,
-          error: reason,
-        });
-      }
+      await dispatchShopListNotifications(data.list_id);
     }
     return Response.json({ run: data });
   } catch (error) {

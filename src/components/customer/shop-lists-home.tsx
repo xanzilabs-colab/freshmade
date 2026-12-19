@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CustomerHeader } from "./customer-header";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { zar } from "@/lib/money";
 import { Loader } from "@/components/ui/loader";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { shopListTracking } from "@/lib/shop-list-tracking";
 
 type ShopList = {
   id: string;
@@ -13,11 +15,12 @@ type ShopList = {
   kind: "shopping" | "stokvel" | "errands";
   status: string;
   payment_status: string;
+  paid_at: string | null;
   budget_cents: number | null;
   total_cents: number;
   created_at: string;
   shop_list_items: { id: string }[];
-  shop_runs: { claim_expires_at: string | null }[];
+  shop_runs: { status: string; claim_expires_at: string | null }[];
 };
 type Tab = "active" | "drafts" | "completed";
 
@@ -34,13 +37,13 @@ function tabForStatus(status: string): Tab {
 }
 
 function statusLabel(list: ShopList) {
-  if (list.status === "claimed" && list.payment_status !== "paid") {
-    const claimExpiry = list.shop_runs?.[0]?.claim_expires_at;
-    if (claimExpiry && Date.parse(claimExpiry) <= Date.now()) return "Payment window ended";
-    return "Payment due · tap to pay";
-  }
-  if (list.status === "claimed" && list.payment_status === "paid") return "Paid · shopper starting";
-  return list.status.replaceAll("_", " ");
+  const run = list.shop_runs?.find((item) => item.status !== "open") ?? list.shop_runs?.[0];
+  return shopListTracking({
+    listStatus: list.status,
+    paymentStatus: list.payment_status,
+    runStatus: run?.status,
+    claimExpiresAt: run?.claim_expires_at,
+  }).label;
 }
 
 export function ShopListsHome() {
@@ -49,20 +52,27 @@ export function ShopListsHome() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let active = true;
-    void ensureCustomerSession().then(() => fetch("/api/shop-lists", { cache: "no-store" }))
-      .then(async (response) => {
-        const body = await response.json() as { lists?: ShopList[]; error?: string };
-        if (!response.ok) throw new Error(body.error ?? "Could not load your Shop Lists.");
-        if (active) setLists(body.lists ?? []);
-      })
-      .catch((reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : "Could not load your Shop Lists.");
-      })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+  const reload = useCallback(async () => {
+    try {
+      await ensureCustomerSession();
+      const response = await fetch("/api/shop-lists", { cache: "no-store" });
+      const body = await response.json() as { lists?: ShopList[]; error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not load your Shop Lists.");
+      setLists(body.lists ?? []);
+      setError("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load your Shop Lists.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+  useEffect(() => { void reload(); }, [reload]);
+  useRealtimeRefresh({
+    channelName: "customer-shop-lists",
+    table: ["shop_lists", "shop_runs"],
+    onChange: reload,
+    pollIntervalMs: 10000,
+  });
 
   const visibleLists = useMemo(() => lists.filter((list) => tabForStatus(list.status) === tab), [lists, tab]);
 

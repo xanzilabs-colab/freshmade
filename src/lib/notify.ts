@@ -443,6 +443,20 @@ export async function recoverVendorOrderNotifications() {
   return recovered?.length ?? 0;
 }
 
+export async function dispatchShopListNotifications(shopListId: string) {
+  try {
+    await Promise.all([
+      dispatchOutbox(20, { channel: "push", shopListId }),
+      dispatchOutbox(20, { channel: "whatsapp", shopListId }),
+    ]);
+  } catch (error) {
+    console.error("Could not immediately dispatch Shop List notifications; the outbox will retry them.", {
+      shopListId,
+      error,
+    });
+  }
+}
+
 export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "whatsapp"; vendorOrdersOnly?: boolean; orderId?: string; parcelId?: string; shopListId?: string; walletTransferId?: string; walletPinChangeId?: string } = {}) {
   const admin = supabaseAdmin();
   let query = admin.from("notification_outbox").select("*").eq("status", "pending")

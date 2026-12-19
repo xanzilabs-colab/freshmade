@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
+import { dispatchShopListNotifications } from "@/lib/notify";
+import { oneRelation } from "@/lib/supabase/relations";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const Action = z.discriminatedUnion("action", [
@@ -19,11 +21,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const input = Action.parse(await request.json());
     const admin = supabaseAdmin();
     const { data: run, error: runError } = await admin.from("shop_runs")
-      .select("id,list_id,driver_id,status,mode,partner_id,shop_lists(payment_option)").eq("id", id).eq("driver_id", user.id).maybeSingle();
+      .select("id,list_id,driver_id,status,mode,partner_id,shop_lists(payment_option,status,payment_status)").eq("id", id).eq("driver_id", user.id).maybeSingle();
     if (runError) throw runError;
     if (!run) throw new HttpError(404, "Shop Run not found.");
 
     if (input.action === "start") {
+      const list = oneRelation(run.shop_lists);
+      if (list?.status !== "claimed" || list.payment_status !== "paid") {
+        throw new HttpError(409, "Shopping can start only after the customer’s payment is confirmed.");
+      }
       const { data, error } = await admin.rpc("start_shop_run", {
         p_run_id: id,
         p_driver_id: user.id,
@@ -36,6 +42,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         if (error.message === "shop_run_partner_unavailable") throw new HttpError(409, "Choose an enabled partner with signed terms.");
         throw error;
       }
+      await dispatchShopListNotifications(run.list_id);
       return Response.json({ run: data });
     }
 
@@ -52,6 +59,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         if (error.message === "shop_run_cart_not_confirmed") throw new HttpError(409, "Confirm the partner cart before completing this Shop Run.");
         throw error;
       }
+      await dispatchShopListNotifications(run.list_id);
       return Response.json(data);
     }
 
@@ -131,6 +139,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         }
         throw error;
       }
+      await dispatchShopListNotifications(run.list_id);
       return Response.json({ run: data });
     }
 

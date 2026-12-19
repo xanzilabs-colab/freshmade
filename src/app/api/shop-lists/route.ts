@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { normalizeRelation } from "@/lib/normalize-relation";
 
 const CreateList = z.object({
   name: z.string().trim().min(1).max(60).default("My list"),
@@ -14,11 +15,13 @@ export async function GET() {
   try {
     const user = await requireCustomer();
     const { data, error } = await supabaseAdmin().from("shop_lists")
-      .select("id,name,kind,status,payment_status,budget_cents,subtotal_cents,fee_cents,total_cents,created_at,updated_at,shop_list_items(id),shop_runs(id,status,mode,claim_expires_at)")
+      .select("id,name,kind,status,payment_status,paid_at,budget_cents,subtotal_cents,fee_cents,total_cents,created_at,updated_at,shop_list_items(id),shop_runs(id,status,mode,claim_expires_at)")
       .eq("owner_id", user.id)
       .order("updated_at", { ascending: false });
     if (error) throw error;
-    return Response.json({ lists: data ?? [] }, { headers: { "Cache-Control": "private, no-store" } });
+    return Response.json({
+      lists: (data ?? []).map((list) => ({ ...list, shop_runs: normalizeRelation(list.shop_runs) })),
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return toResponse(error);
   }

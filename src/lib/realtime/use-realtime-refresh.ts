@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
-type RealtimeTable = "marketplace_promotion_banners" | "ad_campaigns" | "orders" | "parcel_deliveries" | "tickets" | "ticket_messages" | "vendors" | "products" | "product_images" | "shop_runs" | "shop_list_items";
+type RealtimeTable = "marketplace_promotion_banners" | "ad_campaigns" | "orders" | "parcel_deliveries" | "tickets" | "ticket_messages" | "vendors" | "products" | "product_images" | "shop_lists" | "shop_runs" | "shop_list_items";
 
 export function useRealtimeRefresh({
   channelName,
@@ -16,7 +16,7 @@ export function useRealtimeRefresh({
   channelName: string;
   table: RealtimeTable | readonly RealtimeTable[];
   onChange: () => void;
-  filter?: string;
+  filter?: string | Partial<Record<RealtimeTable, string>>;
   enabled?: boolean;
   pollIntervalMs?: number;
 }) {
@@ -44,12 +44,14 @@ export function useRealtimeRefresh({
       refreshTimer = window.setTimeout(refresh, 150);
     };
     let channel = client.channel(`live:${channelName}`);
-    for (const subscribedTable of Array.isArray(table) ? table : [table]) {
+    const subscribedTables: readonly RealtimeTable[] = typeof table === "string" ? [table] : table;
+    for (const subscribedTable of subscribedTables) {
+      const tableFilter = typeof filter === "string" ? filter : filter?.[subscribedTable];
       channel = channel.on("postgres_changes", {
         event: "*",
         schema: "public",
         table: subscribedTable,
-        ...(filter ? { filter } : {}),
+        ...(tableFilter ? { filter: tableFilter } : {}),
       }, queueRefresh);
     }
     channel = channel.subscribe((status) => {

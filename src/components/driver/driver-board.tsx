@@ -108,7 +108,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
       setError(reason instanceof Error ? reason.message : "Could not load the board.");
     }
   }, [setActiveCount]);
-  useRealtimeRefresh({ channelName: "driver-deliveries", table: ["orders", "parcel_deliveries", "shop_runs", "shop_list_items"], onChange: reload, pollIntervalMs: 5000 });
+  useRealtimeRefresh({ channelName: "driver-deliveries", table: ["orders", "parcel_deliveries", "shop_lists", "shop_runs", "shop_list_items"], onChange: reload, pollIntervalMs: 5000 });
 
   useEffect(() => {
     void reload();

@@ -1,6 +1,6 @@
-const steps = ["List", "Review", "Match", "Pay", "Track"];
+const defaultSteps = ["List", "Review", "Match", "Pay", "Track"];
 
-export function ShopListStepper({ currentStep }: { currentStep: number }) {
+export function ShopListStepper({ currentStep, steps = defaultSteps }: { currentStep: number; steps?: readonly string[] }) {
   return <nav className="cm-shoplist-steps" aria-label="Shop List progress">
     {steps.map((step, index) => <span
       className={`cm-shoplist-step${index < currentStep ? " is-done" : ""}${index === currentStep ? " is-current" : ""}`}

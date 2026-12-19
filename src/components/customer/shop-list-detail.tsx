@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CustomerHeader } from "./customer-header";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { zar } from "@/lib/money";
 import { Loader } from "@/components/ui/loader";
 import { ShopListStepper } from "./shop-list-stepper";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { shopListTracking } from "@/lib/shop-list-tracking";
 
 type Item = {
   id: string;
@@ -40,6 +42,7 @@ type List = {
   refunded_cents: number;
   delivery_address_text: string | null;
   payment_status: string;
+  paid_at: string | null;
   payment_option: string | null;
   cash_enabled: boolean;
   wallet_balance_cents: number;
@@ -47,10 +50,6 @@ type List = {
   shop_list_groups: Group[];
   shop_list_items: Item[];
 };
-
-function statusCopy(status: string) {
-  return status.replaceAll("_", " ");
-}
 
 export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "" }: {
   listId: string;
@@ -78,6 +77,19 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
     setList(loadedList);
     setPaymentOption((current) => current === "wallet" && loadedList.wallet_balance_cents < loadedList.total_cents ? "card" : current);
   }, [listId]);
+
+  const realtimeFilter = useMemo(() => ({
+    shop_lists: `id=eq.${listId}`,
+    shop_runs: `list_id=eq.${listId}`,
+    shop_list_items: `list_id=eq.${listId}`,
+  }), [listId]);
+  useRealtimeRefresh({
+    channelName: `customer-shop-list-${listId}`,
+    table: ["shop_lists", "shop_runs", "shop_list_items"],
+    filter: realtimeFilter,
+    onChange: load,
+    pollIntervalMs: 10000,
+  });
 
   const canEditList = list?.status === "draft";
 
@@ -263,17 +275,22 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
   }
 
   const groups = list?.shop_list_groups.slice().sort((a, b) => a.sort_order - b.sort_order) ?? [];
-  const claimExpiry = list?.shop_runs.find((run) => run.status === "claimed")?.claim_expires_at ?? null;
-  const claimExpired = Boolean(claimExpiry && Date.parse(claimExpiry) <= Date.now());
+  const activeRun = list?.shop_runs.find((run) => run.status !== "open") ?? list?.shop_runs[0];
+  const claimExpiry = activeRun?.claim_expires_at ?? null;
+  const tracking = list ? shopListTracking({
+    listStatus: list.status,
+    paymentStatus: list.payment_status,
+    runStatus: activeRun?.status,
+    claimExpiresAt: claimExpiry,
+  }) : null;
   const walletCanPay = Boolean(list && list.wallet_balance_cents >= list.total_cents);
-  const currentStep = !list ? 0 : list.status === "draft" ? 2
-    : list.status === "submitted" || (list.status === "claimed" && list.payment_status !== "paid") ? 3
-      : 4;
+  const currentStep = tracking?.step ?? 0;
+  const trackingSteps = ["List", "Submitted", "Shopper accepted", "Payment", "Shopping", "Delivery"];
   const budgetEstimate = (list?.subtotal_cents ?? 0) + (list?.fee_cents ?? 0);
   const budgetProgress = list?.budget_cents ? Math.min(100, budgetEstimate / list.budget_cents * 100) : 0;
   return <div className="customer-app cm-shoplist-app">
     <CustomerHeader />
-    <ShopListStepper currentStep={currentStep} />
+    <ShopListStepper currentStep={currentStep} steps={trackingSteps} />
     <main className="cm-page">
       <div className="cm-shoplist-page">
         <Link className="cm-page-back" href="/shop-lists"><span aria-hidden>{"<"}</span> Shop Lists</Link>
@@ -286,23 +303,15 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
         {list && <>
           <p className="cm-profile-eyebrow">{list.kind === "stokvel" ? "Stokvel list" : list.kind === "errands" ? "Errands" : "Shop List"}</p>
           <h1>{list.status === "draft" ? "Matched & grouped" : list.name}</h1>
-          <p className="cm-account-subtitle">{list.status === "draft" ? `${list.name} · Matched items are grouped by aisle. Reorder sections or move items to suit how you shop.` : `Status: ${statusCopy(list.status)}${list.delivery_address_text ? ` · Deliver to ${list.delivery_address_text}` : ""}`}</p>
-          {list.status === "submitted" && <section className="cm-shoplist-status-card" role="status">
-            <strong>Waiting for a shopper</strong>
-            <span>We’ll notify you when someone accepts your request. Payment will be available after they accept.</span>
-            <div className="cm-shoplist-timeline" aria-label="Waiting for shopper"><i className="is-on" /><i /><i /><i /></div>
-          </section>}
-          {list.status === "claimed" && list.payment_status !== "paid" && <section className="cm-shoplist-status-card" role="status">
-            <strong>{claimExpired ? "Payment window ended" : "A shopper accepted your request"}</strong>
-            <span>{claimExpired
-              ? "The shopper’s payment window has ended. Your request will reopen for another shopper."
-              : `Pay within 15 minutes${claimExpiry ? ` · by ${new Date(claimExpiry).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}. The shopper can start only after payment is confirmed.`}</span>
-            <div className="cm-shoplist-timeline" aria-label="Shopper accepted"><i className="is-on" /><i className="is-on" /><i /><i /></div>
-          </section>}
-          {list.payment_status === "paid" && <section className="cm-shoplist-status-card" role="status">
-            <strong>{list.status === "claimed" ? "Payment received" : "Waiting for a shopper"}</strong>
-            <span>{list.status === "claimed" ? "Your shopper can now start shopping." : "Payment received. We’ll notify you when a shopper accepts your request."}</span>
-            <div className="cm-shoplist-timeline" aria-label="Payment received"><i className="is-on" /><i className="is-on" /><i className="is-on" /><i /></div>
+          <p className="cm-account-subtitle">{list.status === "draft" ? `${list.name} · Matched items are grouped by aisle. Reorder sections or move items to suit how you shop.` : `Status: ${tracking?.label ?? list.status}${list.delivery_address_text ? ` · Deliver to ${list.delivery_address_text}` : ""}`}</p>
+          {list.status !== "draft" && tracking && <section className="cm-shoplist-status-card" role="status" aria-live="polite">
+            <strong>{tracking.label}</strong>
+            <span>{tracking.detail}{claimExpiry && !tracking.claimExpired && tracking.status === "claimed"
+              ? ` Pay by ${new Date(claimExpiry).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
+              : ""}</span>
+            <div className="cm-shoplist-timeline" aria-label={tracking.label}>
+              {trackingSteps.map((step, index) => <i key={step} className={index <= tracking.step ? "is-on" : ""} />)}
+            </div>
           </section>}
           {list.status === "draft" && <section className="cm-shoplist-budget">
             <div><h2>Budget</h2><strong>{list.budget_cents === null ? "Not set" : `${zar(budgetEstimate)} of ${zar(list.budget_cents)}`}</strong></div>
@@ -337,7 +346,7 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
                 <small>Requested × {item.quantity}{item.note ? ` · ${item.note}` : ""}</small>
                 {item.shop_catalogue_products && <small>{item.shop_catalogue_products.brand ?? ""} {item.shop_catalogue_products.size_label ?? ""} · {zar(item.shop_catalogue_products.price_cents)}</small>}
                 {!item.shop_catalogue_products && list.status === "draft" && <small>Not in catalogue · price confirmed from receipt</small>}
-                {list.status !== "draft" && <small>Status: {statusCopy(item.status)}{item.found_qty !== null ? ` · found ${item.found_qty} of ${item.quantity}` : ""}</small>}
+                {list.status !== "draft" && <small>Status: {item.status.replaceAll("_", " ")}{item.found_qty !== null ? ` · found ${item.found_qty} of ${item.quantity}` : ""}</small>}
                 {item.alternative_status === "requested" && <>
                   <small>Alternative: {item.alternative_text ?? "A shopper suggested an alternative"}{item.alternative_price_cents ? ` · ${zar(item.alternative_price_cents)}` : ""}</small>
                   <span className="cm-shoplist-action-row">
@@ -368,7 +377,7 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
             <div className="cm-shoplist-sumline is-total"><span>Total</span><strong>{zar(list.total_cents)}</strong></div>
             <p className="cm-shoplist-fine">Item prices and the holding amount are confirmed at checkout after a shopper accepts.</p>
           </section>}
-          {list.status === "claimed" && list.payment_status !== "paid" && !claimExpired && <section className="cm-shoplist-payment">
+          {tracking?.status === "claimed" && list.payment_status !== "paid" && !tracking.claimExpired && <section className="cm-shoplist-payment">
             <h1>Payment</h1>
             <p className="cm-account-subtitle">Your shopper has accepted. Pay now so they can start shopping.</p>
             <div className="cm-shoplist-budget">
@@ -405,7 +414,7 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
               <p className="cm-shoplist-fine">The holding amount is released after your shopper confirms final prices.</p>
             </div>
           </section>}
-          {list.status !== "draft" && !(list.status === "claimed" && list.payment_status !== "paid" && !claimExpired) && <section className="cm-shoplist-summary">
+          {list.status !== "draft" && !(tracking?.status === "claimed" && list.payment_status !== "paid" && !tracking.claimExpired) && <section className="cm-shoplist-summary">
             <div className="cm-shoplist-sumline"><span>Items</span><strong>{zar(list.subtotal_cents)}</strong></div>
             <div className="cm-shoplist-sumline"><span>Fees</span><strong>{zar(list.fee_cents)}</strong></div>
             <div className="cm-shoplist-sumline is-total"><span>Total</span><strong>{zar(list.total_cents)}</strong></div>
@@ -422,14 +431,14 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
               {busy ? "Submitting…" : "Submit list"}
             </button>
           </div>}
-          {list.status === "submitted" && <div className="cm-shoplist-cta">
+          {tracking?.status === "submitted" && <div className="cm-shoplist-cta">
             <p className="cm-shoplist-submit-confirmation" role="status">
               <strong>List submitted</strong>
               <span>Waiting for a shopper to accept. We’ll notify you when they do.</span>
             </p>
             <Link href="/shop-lists" className="cm-button cm-button--block">View my lists</Link>
           </div>}
-          {list.status === "claimed" && list.payment_status !== "paid" && !claimExpired && <div className="cm-shoplist-cta">
+          {tracking?.status === "claimed" && list.payment_status !== "paid" && !tracking.claimExpired && <div className="cm-shoplist-cta">
             <div><span>Total</span><span>{zar(list.total_cents)}</span></div>
             <button type="button" className="cm-button cm-button--block" disabled={busy} onClick={() => void payAfterClaim()}>
               {busy ? "Preparing payment…" : "Pay and start shopping"}

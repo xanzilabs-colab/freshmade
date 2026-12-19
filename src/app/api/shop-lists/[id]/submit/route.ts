@@ -4,6 +4,7 @@ import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { normalizePhone } from "@/lib/phone";
 import { assertPaymentProviderReady, getPayments } from "@/lib/payments";
+import { dispatchShopListNotifications } from "@/lib/notify";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const Input = z.object({
@@ -80,6 +81,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (payment?.status === "insufficient_balance") {
         throw new HttpError(409, "Your Fetcha wallet balance is too low. Add funds or choose another payment method.", "wallet_insufficient");
       }
+      if (payment?.status === "paid") await dispatchShopListNotifications(id);
       return Response.json({ status: payment?.status ?? "paid", listId: id });
     }
 
