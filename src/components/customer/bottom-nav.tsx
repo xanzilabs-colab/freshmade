@@ -19,7 +19,7 @@ const LIVE_STATUSES = ["pending_payment", "scheduled", "awaiting_vendor", "prepa
 
 const navIconAssets = {
   eats: ["/assets/icons-more/eats.svg", "/assets/icons-more/eats-selected.svg"],
-  shops: ["/assets/icons-more/shops.svg", "/assets/icons-more/shops-selected.svg"],
+  shops: ["/assets/icons-more/Shops.svg", "/assets/icons-more/Shops-selected.svg"],
   orders: ["/assets/icons-more/orders.svg", "/assets/icons-more/orders-selected.svg"],
   profile: ["/assets/icons-more/profile.png", "/assets/icons-more/profile-selected.svg"],
 } as const;

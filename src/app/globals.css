@@ -5625,6 +5625,9 @@ body.is-landing .m-sign{border-radius:0!important}
   .cm-shoplist-app>.cm-page{box-shadow:0 20px 60px rgba(16,33,31,.18)}
   .cm-shoplist-cta{bottom:2dvh;border-radius:0 0 20px 20px}
 }
+@media(max-width:1023px){
+  .cm-shoplist-cta{bottom:calc(68px + env(safe-area-inset-bottom))}
+}
 @media(max-width:380px){
   .cm-shoplist-page{padding-inline:16px}
   .cm-shoplist-edit-grid{grid-template-columns:84px minmax(0,1fr);gap:8px}
