@@ -20,21 +20,52 @@ export async function GET() {
     await requireRole("admin");
     const admin = supabaseAdmin();
     const [{ data: products, error: productError }, { data: partners, error: partnerError },
-      { data: vendors, error: vendorError }, { data: settings, error: settingsError }] = await Promise.all([
+      { data: vendors, error: vendorError }, { data: settings, error: settingsError },
+      { data: submissions, error: submissionsError }] = await Promise.all([
       admin.from("shop_catalogue_products").select("id,name,brand,size_label,barcode,price_cents,image_path,category,is_active").order("name").limit(500),
       admin.from("shop_run_partners").select("id,vendor_id,display_name,is_enabled,agreement_signed_at,shop_catalogue_partner_products(id,catalogue_product_id,partner_sku,barcode,price_cents,stock_qty,is_available)").order("display_name"),
       admin.from("vendors").select("id,business_name").order("business_name").limit(500),
       admin.from("platform_settings").select("key,value").in("key", ["shop_list_cash_enabled", "shop_list_fixed_hold_cents", "shop_list_delivery_fee_cents"]),
+      admin.from("shop_lists")
+        .select("id,owner_id,kind,name,status,payment_status,payment_option,total_cents,delivery_address_text,submitted_at,created_at")
+        .in("status", ["submitted", "paid", "claimed", "shopping", "packed", "out_for_delivery", "delivered"])
+        .order("submitted_at", { ascending: false }).limit(100),
     ]);
     if (productError) throw productError;
     if (partnerError) throw partnerError;
     if (vendorError) throw vendorError;
     if (settingsError) throw settingsError;
+    if (submissionsError) throw submissionsError;
+    const listIds = (submissions ?? []).map((submission) => submission.id);
+    const ownerIds = [...new Set((submissions ?? []).map((submission) => submission.owner_id))];
+    let items: { id: string; list_id: string; name: string; quantity: number }[] = [];
+    let runs: { id: string; list_id: string; status: string; driver_id: string | null }[] = [];
+    let customers: { id: string; full_name: string | null }[] = [];
+    if (listIds.length) {
+      const [{ data: itemRows, error: itemsError }, { data: runRows, error: runsError },
+        { data: customerRows, error: customersError }] = await Promise.all([
+        admin.from("shop_list_items").select("id,list_id,name,quantity").in("list_id", listIds).order("sort_order").limit(1000),
+        admin.from("shop_runs").select("id,list_id,status,driver_id").in("list_id", listIds),
+        admin.from("profiles").select("id,full_name").in("id", ownerIds),
+      ]);
+      if (itemsError) throw itemsError;
+      if (runsError) throw runsError;
+      if (customersError) throw customersError;
+      items = itemRows ?? [];
+      runs = runRows ?? [];
+      customers = customerRows ?? [];
+    }
     const values = Object.fromEntries((settings ?? []).map((setting) => [setting.key, setting.value]));
     return Response.json({
       products: products ?? [],
       partners: partners ?? [],
       vendors: vendors ?? [],
+      submissions: (submissions ?? []).map((submission) => ({
+        ...submission,
+        customer_name: customers?.find((customer) => customer.id === submission.owner_id)?.full_name ?? "Customer",
+        shop_list_items: items.filter((item) => item.list_id === submission.id),
+        shop_runs: runs.find((run) => run.list_id === submission.id) ?? null,
+      })),
       settings: {
         cashEnabled: values.shop_list_cash_enabled === true || values.shop_list_cash_enabled === "true",
         fixedHoldCents: Number(values.shop_list_fixed_hold_cents ?? 0),

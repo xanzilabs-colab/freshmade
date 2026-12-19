@@ -37,6 +37,7 @@ type List = {
   refunded_cents: number;
   delivery_address_text: string | null;
   payment_status: string;
+  payment_option: string | null;
   cash_enabled: boolean;
   shop_list_groups: Group[];
   shop_list_items: Item[];
@@ -55,7 +56,7 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(initialWarning || paymentMessage);
-  const [paymentOption, setPaymentOption] = useState<"wallet" | "card" | "pay_online">("wallet");
+  const [paymentOption, setPaymentOption] = useState<"wallet" | "card" | "pay_online" | "cash_delivery">("wallet");
   const [busy, setBusy] = useState(false);
   const idempotencyKey = useRef<string | null>(null);
 
@@ -175,6 +176,11 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
           <p className="cm-profile-eyebrow">{list.kind === "stokvel" ? "Stokvel list" : list.kind === "errands" ? "Errands" : "Shop List"}</p>
           <h1>{list.name}</h1>
           <p className="cm-account-subtitle">Status: <strong>{statusCopy(list.status)}</strong>{list.delivery_address_text ? ` · Deliver to ${list.delivery_address_text}` : ""}</p>
+          {list.status === "submitted" && <p className="cm-account-subtitle">
+            {list.payment_option === "cash_delivery"
+              ? "Cash is due at delivery. This request is available to approved shoppers."
+              : `Payment ${statusCopy(list.payment_status)}. It appears on the driver board after payment is confirmed.`}
+          </p>}
           {list.status === "draft" && <div className="cm-shoplist-summary">
             <p>{list.shop_list_items.length} items · {list.budget_cents === null ? "No budget set" : `Budget ${zar(list.budget_cents)}`}</p>
           </div>}

@@ -250,6 +250,6 @@ export function DriverShopRuns({ board, active, onReload }: {
       {runCard(run, false)}
       <button type="button" className="driver-button" disabled={busy !== ""} onClick={() => void claim(run.id)}>Claim Shop Run</button>
     </div>)}
-    {!active.length && !board.length && <div className="driver-card driver-empty"><h3>No Shop Runs available</h3><p>New paid Shop Runs appear here.</p></div>}
+    {!active.length && !board.length && <div className="driver-card driver-empty"><h3>No Shop Runs available</h3><p>Paid Shop Lists and eligible cash-on-delivery requests appear here after checkout is complete.</p></div>}
   </section>;
 }

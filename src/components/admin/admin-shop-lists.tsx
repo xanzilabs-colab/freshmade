@@ -1,11 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { zar } from "@/lib/money";
 
 type Product = { id: string; name: string };
 type Partner = { id: string; vendor_id: string; display_name: string; is_enabled: boolean; agreement_signed_at: string | null; shop_catalogue_partner_products: { id: string; catalogue_product_id: string; price_cents: number; is_available: boolean }[] };
 type Vendor = { id: string; business_name: string };
-type State = { products: Product[]; partners: Partner[]; vendors: Vendor[]; settings: { cashEnabled: boolean; fixedHoldCents: number; deliveryFeeCents: number } };
+type Submission = {
+  id: string;
+  customer_name: string;
+  kind: "shopping" | "stokvel" | "errands";
+  name: string;
+  status: string;
+  payment_status: string;
+  payment_option: string | null;
+  total_cents: number;
+  delivery_address_text: string | null;
+  submitted_at: string | null;
+  shop_list_items: { id: string; name: string; quantity: number }[];
+  shop_runs: { id: string; status: string; driver_id: string | null } | null;
+};
+type State = { products: Product[]; partners: Partner[]; vendors: Vendor[]; submissions: Submission[]; settings: { cashEnabled: boolean; fixedHoldCents: number; deliveryFeeCents: number } };
 
 export function AdminShopLists() {
   const [data, setData] = useState<State | null>(null);
@@ -54,6 +69,26 @@ export function AdminShopLists() {
     <div className="admin-page-heading"><p className="admin-eyebrow">Shop Lists</p><h1 className="text-3xl font-black">Catalogue and Shop Run settings</h1><p className="mt-1 text-[var(--text-2)]">Manage catalogue pricing, partner pickup, holding amounts and payment options.</p></div>
     {error && <p className="card mt-4 p-4 text-red-700" role="alert">{error}</p>}
     {message && <p className="card mt-4 p-4 text-green-700" role="status">{message}</p>}
+    <section className="card mt-6 grid gap-3 p-5">
+      <h2 className="text-xl font-bold">Submitted errands and shopping requests</h2>
+      <p className="text-sm text-[var(--text-2)]">Requests waiting for payment are visible here but are not sent to drivers until payment clears. Cash-on-delivery requests can be claimed by an approved shopper.</p>
+      {data?.submissions.length
+        ? <div className="grid gap-3">
+          {data.submissions.map((submission) => <article key={submission.id} className="rounded-xl border border-slate-200 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="font-bold">{submission.name}</h3>
+                <p className="text-sm text-[var(--text-2)]">{submission.kind === "errands" ? "Errands" : submission.kind === "stokvel" ? "Stokvel" : "Shopping"} · {submission.customer_name} · {submission.submitted_at ? new Date(submission.submitted_at).toLocaleString("en-ZA") : "Submission time unavailable"}</p>
+              </div>
+              <strong>{zar(submission.total_cents)}</strong>
+            </div>
+            <p className="mt-2 text-sm">List: {submission.shop_list_items.map((item) => `${item.quantity} × ${item.name}`).join(", ") || "No items"}</p>
+            {submission.delivery_address_text && <p className="mt-1 text-sm text-[var(--text-2)]">Deliver to {submission.delivery_address_text}</p>}
+            <p className="mt-2 text-sm">Request: <b>{submission.status.replaceAll("_", " ")}</b> · Payment: <b>{submission.payment_status.replaceAll("_", " ")}</b> ({submission.payment_option?.replaceAll("_", " ") ?? "not selected"}) · Driver run: <b>{submission.shop_runs?.status.replaceAll("_", " ") ?? "not dispatched"}</b></p>
+          </article>)}
+        </div>
+        : <p className="text-sm text-[var(--text-2)]">No submitted requests are waiting or in progress.</p>}
+    </section>
     <section className="card mt-6 grid gap-3 p-5">
       <h2 className="text-xl font-bold">Shop List settings</h2>
       <label className="flex items-center gap-2"><input type="checkbox" checked={settings.cashEnabled} onChange={(event) => setSettings({ ...settings, cashEnabled: event.target.checked })} /> Enable cash on delivery</label>
