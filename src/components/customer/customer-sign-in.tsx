@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { clearClientReadCache } from "@/lib/client-read-cache";
@@ -9,7 +10,8 @@ import { whatsappAuthEnabled } from "@/lib/whatsapp-auth";
 import { isMissingLoginCodeTemplateError } from "@/lib/whatsapp-login-fallback";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
 
-export function CustomerSignIn() {
+export function CustomerSignIn({ mode = "sign_in" }: { mode?: "sign_in" | "sign_up" }) {
+  const isSignUp = mode === "sign_up";
   const [pendingLogin, setPendingLogin] = useState<{
     id: string;
     waLink: string;
@@ -212,10 +214,11 @@ export function CustomerSignIn() {
     <CustomerHeader />
     <main className="cm-page cm-settings-page">
       <CustomerPageBack />
-      <div className="cm-page-heading"><h1>{linkWhatsApp ? "Link WhatsApp" : "Sign in"}</h1></div>
+      <div className="cm-page-heading"><h1>{linkWhatsApp ? "Link WhatsApp" : isSignUp ? "Create your account" : "Sign in"}</h1></div>
+      {isSignUp && <p className="cm-account-subtitle">Create a customer account with Google or WhatsApp.</p>}
       <section className="cm-settings-card cm-settings-form">
         {needsSwitch && <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busyAction === "switch"} disabled={busy} onClick={() => void switchFromStaffAccount()}>{busyAction === "switch" ? "Switching…" : "Sign out of staff account and continue"}</button>}
-        {!linkWhatsApp && !pendingLogin && <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busyAction === "google"} disabled={busy} onClick={() => void google()}>{busyAction === "google" ? "Connecting…" : "Continue with Google"}</button>}
+        {!linkWhatsApp && !pendingLogin && <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busyAction === "google"} disabled={busy} onClick={() => void google()}>{busyAction === "google" ? "Connecting…" : isSignUp ? "Sign up with Google" : "Continue with Google"}</button>}
         {!linkWhatsApp && !pendingLogin && whatsappAuthEnabled && <div className="cm-settings-divider">OR</div>}
         {pendingLogin ? <div className="cm-settings-form">
           <h2 className="font-bold">{loginTimedOut ? "Code expired" : loginFailed ? "Could not sign in" : "Continue in WhatsApp"}</h2>
@@ -230,11 +233,17 @@ export function CustomerSignIn() {
             <label className="cm-form-field">6-digit code<input className="cm-input customer-sign-in-code" required disabled={busy} autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>
             {message && <p className="cm-settings-note" role="status">{message}</p>}
           </>}
-          <button aria-busy={busyAction === "whatsapp"} disabled={busy} className="cm-button">{busyAction === "whatsapp" ? "Please wait…" : sent ? "Verify and continue" : linkWhatsApp ? "Send WhatsApp code" : "Continue with WhatsApp"}</button>
+          <button aria-busy={busyAction === "whatsapp"} disabled={busy} className="cm-button">{busyAction === "whatsapp" ? "Please wait…" : sent ? "Verify and continue" : linkWhatsApp ? "Send WhatsApp code" : isSignUp ? "Sign up with WhatsApp" : "Continue with WhatsApp"}</button>
           {sent && <button type="button" className="cm-settings-inline" disabled={busy} onClick={() => { setSent(false); setCode(""); setMessage(""); setError(""); }}>Use another number</button>}
         </form> : null}
         {error && <p className="cm-form-error" role="alert">{error}</p>}
       </section>
+      {!linkWhatsApp && <p className="mt-4 text-center text-sm text-[var(--fm-mute)]">
+        {isSignUp ? "Already have an account?" : "New to Fetcha?"}{" "}
+        <Link className="font-bold text-[var(--fm-teal-dark)] underline" href={isSignUp ? "/account/sign-in" : "/account/sign-up"}>
+          {isSignUp ? "Sign in" : "Sign up as a customer"}
+        </Link>
+      </p>}
     </main>
   </div>;
 }

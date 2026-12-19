@@ -1541,6 +1541,16 @@ textarea.cm-input{min-height:76px}
 .vendor-consent{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--fm-mute)}.vendor-consent a{color:var(--fm-green-dark);text-decoration:underline}
 .vendor-auth-change{display:flex;width:100%;min-height:44px;align-items:center;justify-content:center;padding:10px 14px;border:1px solid var(--fm-line);border-radius:12px;background:var(--fm-soft2);color:var(--fm-green-dark);font-size:14px;font-weight:700}
 .vendor-auth-change:hover:not(:disabled){border-color:var(--fm-green);background:var(--fm-soft)}.vendor-auth-change:disabled{cursor:wait;opacity:.65}
+@media(max-width:480px){
+  .vendor-shell main.vendor-auth-page{min-height:100svh;align-content:start;width:100%;min-width:0;padding:16px 12px calc(24px + env(safe-area-inset-bottom));overflow-x:hidden}
+  .vendor-shell .vendor-auth-layout,.vendor-shell .vendor-auth-form-card{width:100%;min-width:0}
+  .vendor-shell .vendor-auth-form-card{padding:18px 14px}
+  .vendor-auth-modes[aria-label="Vendor account options"],.vendor-auth-modes[aria-label="Vendor sign-in method"]{width:100%;min-width:0;gap:4px;padding:4px;border-radius:12px}
+  .vendor-auth-modes[aria-label="Vendor account options"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:hidden}
+  .vendor-auth-modes[aria-label="Vendor sign-in method"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:hidden}
+  .vendor-auth-modes button{min-width:0;min-height:44px;padding:7px 4px;font-size:12px;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
+  .vendor-shell .vendor-auth-form-card :is(input,select){width:100%;max-width:100%;min-width:0}
+}
 body:has(.vendor-centered-page) .vendor-tabbar,body:has(.vendor-centered-page) .vendor-header{display:none}
 body:has(.vendor-centered-page) .vendor-shell{padding-bottom:0}
 

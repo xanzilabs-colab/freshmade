@@ -67,7 +67,7 @@ function Footer({ onLegalLink }: { onLegalLink: () => void }) {
         </div>
         <div>
           <h4>Get started</h4>
-          <Link href="/account/sign-in">Customer sign up (web)</Link>
+          <Link href="/account/sign-up">Customer sign up (web)</Link>
           <Link href="/vendor/login">Vendor sign up (web)</Link>
           <a href={APK.customer} download>Customer app</a>
           <a href={APK.vendor} download>Vendor app</a>
@@ -357,7 +357,7 @@ function Hero() {
               <div className="res" hidden={!result}>
                 <div className="stamp" aria-hidden="true">got it</div>
                 <div><small>Delivering to</small><strong>{result}</strong></div>
-                <Link className="btn" href="/account/sign-in">Create your account to order</Link>
+                <Link className="btn" href="/account/sign-up">Create your account to order</Link>
               </div>
             </div>
           </form>
@@ -382,7 +382,7 @@ function Sections() {
     </section>
     <section className="sec" id="join" style={{ paddingTop: 0 }}>
       <div className="w">
-        <div className="row"><h2 className="d">order</h2><p>Food, groceries, errands and parcels. Create your account on the web in minutes, no download needed.</p><Link className="go" href="/account/sign-in">Sign up as a customer</Link></div>
+        <div className="row"><h2 className="d">order</h2><p>Food, groceries, errands and parcels. Create your account on the web in minutes, no download needed.</p><Link className="go" href="/account/sign-up">Sign up as a customer</Link></div>
         <div className="row"><h2 className="d">sell</h2><p>Run your menu, orders and payouts. Register your shop on the web, no download needed.</p><Link className="go" href="/vendor/login">Sign up as a vendor</Link></div>
         <div className="row"><h2 className="d">ride</h2><p>Deliver on your schedule. See what a job pays before you accept.</p><a className="go" href="#apps">Get the rider app</a></div>
       </div>
@@ -394,7 +394,7 @@ function Sections() {
           <p className="lede">Create your account on the web, no download needed. Prefer an app? Android is ready now, iPhone coming soon.</p>
         </div>
         <div className="apps">
-          <Link href="/account/sign-in">Customer account<span>Sign up on web</span></Link>
+          <Link href="/account/sign-up">Customer account<span>Sign up on web</span></Link>
           <Link href="/vendor/login">Vendor account<span>Sign up on web</span></Link>
           <a href={APK.customer} download>Customer app<span>Download</span></a>
           <a href={APK.vendor} download>Vendor app<span>Download</span></a>
@@ -407,7 +407,7 @@ function Sections() {
       <div className="w">
         <h2 className="d">questions?</h2>
         <div>
-          <details><summary>Do I need to download the app?</summary><p>No. Customers can create an account at <Link href="/account/sign-in"><b>our web account page</b></Link> and vendors can register at <Link href="/vendor/login"><b>our vendor page</b></Link>. The Android apps are optional, and riders use the Rider app.</p></details>
+          <details><summary>Do I need to download the app?</summary><p>No. Customers can create an account at <Link href="/account/sign-up"><b>our web account page</b></Link> and vendors can register at <Link href="/vendor/login"><b>our vendor page</b></Link>. The Android apps are optional, and riders use the Rider app.</p></details>
           <details><summary>What can I order on Fetcha?</summary><p>Fast food and takeaways, groceries, alcohol (18+ only) and other things from local shops. You can also send an errand or a parcel.</p></details>
           <details><summary>What if it isn&apos;t on the app?</summary><p>Send an errand. Give us your list and a rider goes to find it, buys it and delivers it to you.</p></details>
           <details><summary>Which areas do you serve?</summary><p>We are growing area by area. Enter your address in the app to see what is available near you.</p></details>

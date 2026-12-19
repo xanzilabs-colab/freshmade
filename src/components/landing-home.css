@@ -171,8 +171,8 @@ html:has(.fl){scroll-behavior:smooth;scroll-padding-top:84px}
 .fl{--sk:7vw}
 html:has(.fl){scroll-padding-top:76px}
 .fl .bg{display:block}
-.fl #nav{position:fixed;left:0;right:0;top:68px;bottom:0;background:var(--t);color:var(--ink);flex-direction:column;align-items:stretch;gap:0;padding:6px 22px calc(40px + env(safe-area-inset-bottom));overflow-y:auto;transform:translateX(105%);transition:transform .5s var(--ease)}
-.fl.mo #nav{transform:none}
+.fl #nav{position:fixed;z-index:41;left:0;right:0;top:68px;bottom:0;background:var(--t);color:var(--ink);flex-direction:column;align-items:stretch;gap:0;padding:6px 22px calc(40px + env(safe-area-inset-bottom));overflow-y:auto;transform:translateX(105%);visibility:hidden;pointer-events:none;transition:transform .5s var(--ease),visibility 0s .5s}
+.fl.mo #nav{transform:none;visibility:visible;pointer-events:auto;transition:transform .5s var(--ease),visibility 0s}
 .fl.mo{overflow:hidden}
 .fl #nav :focus-visible{outline-color:var(--ink)}
 .fl #nav>a:not(.btn){font:400 40px/1 var(--fd);letter-spacing:.005em;padding:18px 0;border-bottom:1px solid rgba(8,48,47,.25);background:none}
