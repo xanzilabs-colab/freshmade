@@ -744,6 +744,7 @@ export function MarketHome({
     table: MARKET_REALTIME_TABLES,
     onChange: refreshMarket,
     enabled: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
+    pollIntervalMs: 30_000,
   });
   const toggleCategory = useCallback((name: string) => {
     setSelectedCategories((current) => current.includes(name)
@@ -837,7 +838,7 @@ export function MarketHome({
         const params = lat !== undefined && lng !== undefined
           ? `?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`
           : "";
-        const result = await cachedFetch(`/api/market${params}`, undefined, MARKET_CACHE_POLICY);
+        const result = await cachedFetch(`/api/market${params}`, { cache: "no-store" }, MARKET_CACHE_POLICY);
         if (!result.ok) {
           const errorBody = await result.json().catch(() => null) as { error?: string } | null;
           throw new Error(errorBody?.error ?? "Could not load local shops.");
