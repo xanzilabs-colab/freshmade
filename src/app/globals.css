@@ -6201,3 +6201,58 @@ body.is-landing .m-sign{border-radius:0!important}
   .cm-all-store-location{font-size:11px}
   .cm-all-store-favorite{top:9px;right:9px;width:32px;height:32px}
 }
+
+/* ===== Popular near you: carousel redesign ===== */
+.cm-market-popular{--cw:min(36.1vw,200px);--u:calc(var(--cw) / 390);--pop-panel:#fbf3ea;--pop-ink:var(--fm-ink);--pop-muted:#80827d}
+
+.cm-market-popular .cm-market-popular-heading h2{margin:0;font:800 22px/1.1 var(--fm-head);letter-spacing:-.025em}
+.cm-market-popular .cm-market-popular-heading button{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:transparent;color:var(--fm-teal-dark);font-size:15px;font-weight:700}
+.cm-market-popular .cm-market-popular-heading button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* rail + slots (slot padding = the gap between cards) */
+.cm-market-popular .cm-market-popular-rail{box-sizing:border-box;display:flex;align-items:center;padding:calc(var(--u)*30) 0 calc(var(--u)*40);overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.cm-market-popular .cm-market-popular-slot{flex:0 0 calc(var(--cw) + var(--u)*32);padding:0 calc(var(--u)*16);scroll-snap-align:center}
+
+/* card: centre card grows, side cards shrink (driven by --focus from your JS) */
+.cm-market-popular .cm-market-popular-card{--focus:0;display:flex;flex-direction:column;height:calc(var(--u)*520);padding:0;border-radius:calc(var(--u)*44);background:var(--pop-panel);overflow:hidden;opacity:1;transform:scale(calc(.968 + var(--focus)*.065));box-shadow:0 calc(var(--u)*14) calc(var(--u)*30) rgba(90,60,30,.12);cursor:pointer}
+
+/* photo area */
+.cm-market-popular .cm-market-popular-media{position:relative;flex:none;height:calc(var(--u)*345)}
+.cm-market-popular .cm-market-popular-photo{position:relative;isolation:isolate;display:grid;width:100%;height:100%;aspect-ratio:auto;place-items:center;padding:0;border:0;border-radius:0;overflow:hidden;background:#fff;color:#9a9d8d}
+.cm-market-popular .cm-market-popular-photo img{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;transform:none;pointer-events:none}
+.cm-market-popular .cm-pop-wave{position:absolute;z-index:2;right:0;bottom:-1px;left:0;display:block;width:100%;height:calc(var(--u)*56);pointer-events:none}
+.cm-market-popular .cm-pop-wave path{fill:var(--pop-panel)}
+
+.cm-market-popular .cm-pop-pill{position:absolute;z-index:3;top:calc(var(--u)*24);left:calc(var(--u)*24);display:inline-flex;align-items:center;gap:calc(var(--u)*10);height:max(20px,calc(var(--u)*54));padding:0 calc(var(--u)*22) 0 calc(var(--u)*16);border-radius:999px;background:rgba(252,246,238,.96);color:var(--pop-ink);font-size:max(10px,calc(var(--u)*27));font-weight:500;line-height:1;white-space:nowrap}
+.cm-market-popular .cm-pop-pill svg{width:max(12px,calc(var(--u)*30));height:max(12px,calc(var(--u)*30));flex:none}
+.cm-market-popular .cm-pop-pill.is-now svg{fill:var(--fm-teal-dark);stroke:none}
+.cm-market-popular .cm-pop-sponsored{position:absolute;z-index:3;top:calc(var(--u)*24);right:calc(var(--u)*24)}
+
+.cm-market-popular .cm-market-popular-unavailable{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:12px;background:rgba(20,20,20,.4);color:#fff;font-size:12px;font-weight:800;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+
+/* + button sits in the dip of the wave */
+.cm-market-popular .cm-pop-add{position:absolute;z-index:5;top:calc(var(--u)*296);right:calc(var(--u)*24);display:grid;width:max(24px,calc(var(--u)*66));height:max(24px,calc(var(--u)*66));place-items:center;padding:0;border:0;border-radius:50%;background:var(--pop-panel);color:var(--pop-ink);box-shadow:0 calc(var(--u)*4) calc(var(--u)*12) rgba(0,0,0,.1)}
+.cm-market-popular .cm-pop-add::before{position:absolute;inset:-8px;content:""}
+.cm-market-popular .cm-pop-add svg{width:55%;height:55%;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.cm-market-popular .cm-pop-add:active{transform:scale(.9)}
+.cm-market-popular .cm-pop-add:disabled{opacity:.45}
+
+/* info panel */
+.cm-market-popular .cm-market-popular-info{position:relative;z-index:1;display:flex;flex:1;flex-direction:column;gap:0;width:100%;padding:calc(var(--u)*18) calc(var(--u)*25) 0;border:0;background:var(--pop-panel);color:var(--pop-ink);text-align:left;overflow:hidden}
+.cm-market-popular .cm-market-popular-name{display:block;overflow:hidden;font-size:max(12px,calc(var(--u)*33));font-weight:800;letter-spacing:-.01em;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
+.cm-market-popular .cm-pop-cat{display:block;overflow:hidden;margin-top:calc(var(--u)*8);color:var(--pop-muted);font-size:max(10px,calc(var(--u)*24));font-weight:500;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
+.cm-market-popular .cm-pop-meta{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*8);margin-top:calc(var(--u)*22)}
+.cm-market-popular .cm-pop-rating{display:inline-flex;align-items:center;gap:calc(var(--u)*8);font-size:max(10.5px,calc(var(--u)*25));white-space:nowrap}
+.cm-market-popular .cm-pop-rating svg{width:max(11px,calc(var(--u)*28));height:max(11px,calc(var(--u)*28));flex:none;fill:var(--pop-ink)}
+.cm-market-popular .cm-pop-rating b{font-weight:500}
+.cm-market-popular .cm-pop-rating em{color:var(--pop-muted);font-style:normal}
+.cm-market-popular .cm-pop-price{font-size:max(12px,calc(var(--u)*30));font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+
+/* dots */
+.cm-market-popular .cm-market-popular-dots{display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*21);margin-top:0}
+.cm-market-popular .cm-market-popular-dots button{width:max(7px,calc(var(--u)*15));height:max(7px,calc(var(--u)*15));padding:0;border:0;border-radius:999px;background:#e9e1d3;transition:width .35s cubic-bezier(.2,.8,.2,1),background .3s}
+.cm-market-popular .cm-market-popular-dots button[aria-current="true"]{width:max(22px,calc(var(--u)*40));background:var(--fm-teal-dark)}
+
+.cm-market-popular .cm-pop-add:focus-visible,
+.cm-market-popular .cm-market-popular-info:focus-visible,
+.cm-market-popular .cm-market-popular-photo:focus-visible{outline:2px solid var(--fm-teal-dark);outline-offset:2px}

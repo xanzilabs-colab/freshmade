@@ -369,6 +369,19 @@ function LocalMarketBrowseSection({
   </section>;
 }
 
+function formatReviewCount(count: number) {
+  if (count < 1000) return String(count);
+  return `${(count / 1000).toFixed(count >= 10000 ? 0 : 1).replace(/\.0$/, "")}k`;
+}
+
+function popularCategoryLine(product: Product, vendor: Vendor) {
+  const parts = [product.menu_category, vendor.category?.name]
+    .map((part) => part?.trim())
+    .filter((part): part is string => Boolean(part) && part!.toLowerCase() !== "other");
+  const unique = parts.filter((part, i) => parts.findIndex((p) => p.toLowerCase() === part.toLowerCase()) === i);
+  return unique.length ? unique.join(" • ") : vendor.business_name;
+}
+
 function PopularNearCarousel({
   items,
   onSeeAll,
