@@ -4220,7 +4220,7 @@ html body .fp .fp-submit .fp-btn:disabled{background:#e4e5e0;color:#a2a79f;curso
 .cm-promo-vendor-template--flash-deal-strip{background:var(--fm-teal-dark)}
 .cm-promo-vendor-copy em,.cm-ad-hero em{color:var(--fm-yellow)}
 .cm-ad-hero,.cm-ad-split{background-color:var(--fm-teal-dark)}
-.cm-ad-hero{--scrim:2,40,38}.cm-ad-split,.cm-ad-strip{--scrim:2,40,38}
+.cm-ad-hero{--scrim:2,40,38}.cm-promo-ad .cm-ad-hero{--scrim:0,0,0}.cm-ad-split,.cm-ad-strip{--scrim:2,40,38}
 .cm-ad-strip{background:color-mix(in srgb,var(--ad-accent,#439891) 12%,#fff);border-color:color-mix(in srgb,var(--ad-accent,#439891) 28%,#fff)}
 .cm-ad-strip::before,.cm-ad-strip::after{display:none}
 .cm-ad-strip>strong{color:var(--fm-ink);text-shadow:none}

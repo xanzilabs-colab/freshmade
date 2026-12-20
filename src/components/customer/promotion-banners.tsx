@@ -12,7 +12,7 @@ import {
   type PromotionBannerCampaign,
   type PromotionBannerTemplateKey,
 } from "@/lib/promotion-banner-templates";
-import { promotionSlideIndex } from "@/lib/promotion-carousel";
+import { promotionCarouselTargetPosition, promotionSlideIndex } from "@/lib/promotion-carousel";
 
 type BannerContent = {
   id: string;
@@ -185,9 +185,9 @@ export function PromotionBanners() {
   }, [banners]);
 
   const move = useCallback((direction: -1 | 1) => {
-    if (slideCount < 2) return;
-    setPosition((current) => current + direction);
-  }, [slideCount]);
+    if (slideCount < 2 || repositioning) return;
+    setPosition((current) => promotionCarouselTargetPosition(current, slideCount, direction));
+  }, [repositioning, slideCount]);
 
   useEffect(() => {
     if (paused || slideCount < 2 || rotationSeconds <= 0) return;
