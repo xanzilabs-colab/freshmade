@@ -520,15 +520,25 @@ function PopularNearCarousel({
       cart.openOptions(item.product.id);
     }
   };
+
   return <section className="cm-section cm-market-popular" aria-labelledby="cm-market-popular-title">
     <div className="cm-market-popular-heading">
       <h2 id="cm-market-popular-title">Popular near you</h2>
-      <button type="button" onClick={onSeeAll}>See all</button>
+      <button type="button" onClick={onSeeAll}>
+        See all
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+      </button>
     </div>
     <div className="cm-market-popular-rail" ref={railRef} aria-label="Popular dishes" aria-roledescription="carousel">
       {Array.from({ length: items.length * 5 }, (_, index) => {
         const { product, vendor, sponsored } = items[index % items.length];
         const unavailable = !vendor.is_open || !product.is_available;
+        const rating = vendor.average_rating ?? 0;
+        const reviews = vendor.review_count ?? 0;
+        const prepMinutes = product.prep_minutes ?? vendor.default_prep_minutes ?? null;
+        const pill = product.ready_now ? "Ready now" : prepMinutes ? `${prepMinutes} min` : null;
+        const focusable = index === activeIndex ? 0 : -1;
+        const blocked = vendor.is_open && !product.is_available;
         return <div
           className="cm-market-popular-slot"
           key={`${index}-${product.id}`}
@@ -539,25 +549,38 @@ function PopularNearCarousel({
         >
           <article className="cm-market-popular-card">
             <div className="cm-market-popular-media">
-              <button type="button" className={`cm-market-popular-photo ${product.image ? "" : "is-empty"}`} onClick={() => openProduct(index)} disabled={vendor.is_open && !product.is_available} tabIndex={index === activeIndex ? 0 : -1} aria-label={vendor.is_open ? `Choose ${product.name}` : `Browse ${vendor.business_name}`}>
+              <button type="button" className={`cm-market-popular-photo ${product.image ? "" : "is-empty"}`} onClick={() => openProduct(index)} disabled={blocked} tabIndex={focusable} aria-label={vendor.is_open ? `Choose ${product.name}` : `Browse ${vendor.business_name}`}>
                 <CategoryIcon name={vendor.category?.name} className="h-14 w-14" />
                 {product.image
-                  ? <Image src={product.image} alt="" width={600} height={600} sizes="(max-width: 480px) 42vw, 160px" unoptimized loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                  ? <Image src={product.image} alt="" width={600} height={600} sizes="(max-width: 480px) 42vw, 200px" unoptimized loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = "none"; }} />
                   : null}
-                <ShopFallbackImage className="cm-market-popular-shop-logo" src={vendor.logo} fallbackSrc={SHOP_LOGO_PLACEHOLDER} alt="" width={42} height={42} unoptimized />
-                <span className="cm-promotion-tag cm-market-popular-prep">{product.ready_now ? "Ready now" : `${product.prep_minutes} min`}</span>
-                {sponsored && <PromotionTag label="Sponsored" />}
-                <span className="cm-market-popular-price">{zar(product.price_cents)}</span>
+                {pill && <span className={`cm-pop-pill${product.ready_now ? " is-now" : ""}`}>
+                  {product.ready_now
+                    ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2L4 13.5h6.5L9.5 22 20 9.5h-6.5z" /></svg>
+                    : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>}
+                  {pill}
+                </span>}
+                {sponsored && <span className="cm-pop-sponsored"><PromotionTag label="Sponsored" /></span>}
                 {unavailable && <span className="cm-market-popular-unavailable">{vendor.is_open ? "Currently unavailable" : closedStatusLabel(vendor)}</span>}
               </button>
+              <svg className="cm-pop-wave" viewBox="0 0 390 56" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0 56V26Q0 8 18 7C80 2 130 8 185 22C240 36 275 50 320 48C355 46 378 34 390 20V56Z" />
+              </svg>
+              <button type="button" className="cm-pop-add" aria-label={`Add ${product.name}`} onClick={() => openProduct(index)} disabled={blocked} tabIndex={focusable}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg>
+              </button>
             </div>
-            <button type="button" className="cm-market-popular-info" onClick={() => openProduct(index)} disabled={vendor.is_open && !product.is_available} tabIndex={index === activeIndex ? 0 : -1}>
+            <button type="button" className="cm-market-popular-info" onClick={() => openProduct(index)} disabled={blocked} tabIndex={focusable}>
               <strong className="cm-market-popular-name">{product.name}</strong>
-              <span>{product.description || vendor.business_name}</span>
-              {product.track_stock && <StockCount
-                count={product.nearby_stock_count ?? product.stock_count ?? 0}
-                nearby={product.nearby_stock_count !== null}
-              />}
+              <span className="cm-pop-cat">{popularCategoryLine(product, vendor)}</span>
+              <span className="cm-pop-meta">
+                <span className="cm-pop-rating">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" /></svg>
+                  <b>{rating > 0 ? rating.toFixed(1) : "New"}</b>
+                  {reviews > 0 && <em>({formatReviewCount(reviews)})</em>}
+                </span>
+                <span className="cm-pop-price">{zar(product.price_cents)}</span>
+              </span>
             </button>
           </article>
         </div>;
@@ -574,6 +597,7 @@ function PopularNearCarousel({
     </div>
   </section>;
 }
+
 
 function featuredStoreTopCategories(vendor: Vendor) {
   const categories = new Map<string, { label: string; orderCount: number }>();
