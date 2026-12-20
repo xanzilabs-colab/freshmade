@@ -69,6 +69,12 @@ function safeSlug(slug: string) {
   return slug.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "shop";
 }
 
+function CopyIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M8 8V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3M5 8h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Z" />
+  </svg>;
+}
+
 export function VendorShare({ slug, businessName, storeUrl, logoSrc, ratingAverage, reviewCount }: Props) {
   const [format, setFormat] = useState<ShareCardFormat>("r34");
   const [selectedIds, setSelectedIds] = useState<string[]>(() => SHARE_CARDS.map((card) => card.id));
@@ -205,7 +211,7 @@ export function VendorShare({ slug, businessName, storeUrl, logoSrc, ratingAvera
       <header className="bar">
         <div className="grow">
           <h1>Share My Shop</h1>
-          <p className="sub">Each selected card downloads in 3:4 and 9:16. Up to 4 cards download as separate PNGs; select more for one ZIP. Your browser may ask to allow multiple downloads.</p>
+          <p className="sub">Choose cards to share, then tap Download. More than four selected cards download as a ZIP.</p>
         </div>
         <div className="seg" role="group" aria-label="Preview format">
           <button type="button" aria-pressed={format === "r34"} onClick={() => setFormat("r34")}>3:4</button>
@@ -214,14 +220,13 @@ export function VendorShare({ slug, businessName, storeUrl, logoSrc, ratingAvera
       </header>
 
       <div className="selection-toolbar">
-        <button type="button" className="btn" onClick={() => setSelectedIds(SHARE_CARDS.map((card) => card.id))}>Select all</button>
-        <button type="button" className="btn" onClick={() => setSelectedIds([])} disabled={!selectedIds.length}>Clear</button>
-        <span className="grow" />
+        <div className="selection-actions">
+          <button type="button" className="btn btn-select-all" aria-pressed={selectedIds.length === SHARE_CARDS.length} onClick={() => setSelectedIds(SHARE_CARDS.map((card) => card.id))}>Select all</button>
+          <button type="button" className="btn btn-clear" onClick={() => setSelectedIds([])} disabled={!selectedIds.length}>Clear</button>
+        </div>
         <span className="selection-count" aria-live="polite">{selectedCards.length} selected</span>
         <button type="button" className="btn btn-primary" onClick={() => void downloadCards()} disabled={!selectedCards.length || !qrDataUrl || downloading}>
-          {downloading ? "Preparing…" : vendorShareCardDownloadMode(selectedCards.length) === "zip"
-            ? `Download ${selectedCards.length} cards as ZIP`
-            : `Download ${selectedCards.length * FORMATS.length} PNGs separately`}
+          {downloading ? "Preparing…" : "Download"}
         </button>
       </div>
 
@@ -231,11 +236,16 @@ export function VendorShare({ slug, businessName, storeUrl, logoSrc, ratingAvera
 
       <div className="share-link-actions">
         <a className="btn btn-whatsapp" href={whatsappUrl} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
-        <button className="btn btn-copy" type="button" onClick={() => void copyLink()}>Copy store link</button>
       </div>
-      <label className="storefront-link">Your storefront link
-        <input readOnly value={storeUrl} onFocus={(event) => event.currentTarget.select()} />
-      </label>
+      <div className="storefront-link">
+        <label htmlFor="vendor-storefront-url">Your storefront link</label>
+        <div className="storefront-link-field">
+          <input id="vendor-storefront-url" readOnly value={storeUrl} onFocus={(event) => event.currentTarget.select()} />
+          <button className="storefront-link-copy" type="button" aria-label="Copy store link" title="Copy store link" onClick={() => void copyLink()}>
+            <CopyIcon />
+          </button>
+        </div>
+      </div>
 
       <section className="grid" aria-label="Share card templates">
         {SHARE_CARDS.map((card) => {
