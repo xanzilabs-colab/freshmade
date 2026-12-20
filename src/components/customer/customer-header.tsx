@@ -134,7 +134,7 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
       </button>
       <span className="cm-header-spacer" aria-hidden="true" />
       <Link className="cm-cart-open" href="/cart" aria-label={ready && cartCount > 0 ? `Cart, ${cartCount} items` : "Cart"}>
-        <Image src="/assets/icons-more/cart.svg" alt="" width={20} height={20} />
+        <Image src="/assets/icons-more/cart.svg" alt="" width={24} height={24} />
         {ready && cartCount > 0 && <span className="cm-cart-count" aria-hidden="true">{cartCount > 99 ? "99+" : cartCount}</span>}
       </Link>
       <nav className="cm-desktop-nav" aria-label="Customer navigation">

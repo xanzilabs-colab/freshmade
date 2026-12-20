@@ -289,7 +289,7 @@ button[aria-busy="true"]{cursor:progress}
 .cm-desktop-nav a:hover,.cm-desktop-nav a.is-active{background:var(--fm-soft)}
 .cm-cart-open{position:relative;display:grid;place-items:center;flex:none;width:42px;height:42px;border:0;border-radius:50%;background:var(--fm-soft);color:var(--fm-ink);text-decoration:none}
 .cm-cart-open:hover{background:#eee}
-.cm-cart-open svg,.cm-cart-open img{width:20px;height:20px;object-fit:contain}
+.cm-cart-open svg,.cm-cart-open img{width:24px;height:24px;object-fit:contain}
 .cm-cart-count{position:absolute;top:-3px;right:-4px;display:grid;min-width:17px;height:17px;place-items:center;padding:0 4px;border:2px solid #fff;border-radius:99px;background:var(--fm-orange);color:#fff;font-size:10px;font-weight:800;line-height:1}
 .cm-back-link{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px;font-weight:700;color:var(--fm-green-dark)}
 .cm-back-link>span:first-child{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid var(--fm-line);font-size:20px}
