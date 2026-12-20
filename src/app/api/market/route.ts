@@ -427,6 +427,6 @@ export async function GET(request: Request) {
     })),
   );
   return Response.json({ vendors, categories: categoriesForBrowsing, popularItemsAvailable, shopVisibility: cappedVisibilitySlots }, {
-    headers: { "Cache-Control": "private, no-store" },
+    headers: { "Cache-Control": "private, max-age=60, stale-while-revalidate=300" },
   });
 }

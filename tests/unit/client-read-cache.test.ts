@@ -22,6 +22,26 @@ describe("client read cache", () => {
     expect(peekCachedJson("/api/vendor/menu")).toEqual({ value: 42 });
   });
 
+  it("reuses location-specific private market data on page revisits", async () => {
+    const url = "/api/market?lat=-23.8&lng=29.5";
+    const policy = { maxAgeMs: 60_000, staleWhileRevalidateMs: Number.POSITIVE_INFINITY };
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ vendors: ["shop"] }), {
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "private, max-age=60, stale-while-revalidate=300",
+      },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const first = await cachedFetch(url, undefined, policy);
+    const second = await cachedFetch(url, undefined, policy);
+
+    expect(await first.json()).toEqual({ vendors: ["shop"] });
+    expect(await second.json()).toEqual({ vendors: ["shop"] });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(peekCachedJson(url, policy)).toEqual({ vendors: ["shop"] });
+  });
+
   it("never caches explicit no-store reads or mutations", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ value: 1 }), {
       headers: { "Content-Type": "application/json" },

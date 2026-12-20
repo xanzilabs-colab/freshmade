@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { zar } from "@/lib/money";
@@ -150,7 +151,7 @@ type SponsoredVendorItem = {
   adHref?: string;
   onAdClick?: () => void;
 };
-const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 120_000 };
+const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: Number.POSITIVE_INFINITY };
 const FOOD_CATEGORY_SLUGS = MARKETPLACE_SERVICES.find((service) => service.id === "food")?.categorySlugs ?? [];
 const MARKET_REALTIME_TABLES = ["vendors", "products", "product_images"] as const;
 const SHOP_BROWSE_CATEGORIES = new Set(["drinks", "alcohol", "garden", "livestock", "spaza", "hubbly", "local-markets"]);
@@ -229,6 +230,10 @@ function ProductCard({
   onAdClick?: () => void;
 }) {
   const cart = useCart();
+  const prefetchDetails = () => {
+    void cachedFetch(`/api/catalog/products/${product.id}`, {}, { maxAgeMs: 30_000, staleWhileRevalidateMs: 60_000 })
+      .catch((error: unknown) => console.error("Could not prefetch menu item details.", error));
+  };
   const stockCount = product.track_stock
     ? product.nearby_stock_count ?? product.stock_count
     : null;
@@ -256,7 +261,14 @@ function ProductCard({
   if (!vendor.is_open) return <Link className={`cm-dish-card${readyNow ? " cm-ready-now-card" : ""}`} href={`/v/${vendor.slug}`} aria-label={`${product.name} from closed shop ${vendor.business_name}. Browse shop`}>
     {content}
   </Link>;
-  return <button type="button" className={`cm-dish-card${readyNow ? " cm-ready-now-card" : ""}`} onClick={() => cart.openOptions(product.id)} disabled={!product.is_available}>
+  return <button
+    type="button"
+    className={`cm-dish-card${readyNow ? " cm-ready-now-card" : ""}`}
+    onPointerEnter={prefetchDetails}
+    onFocus={prefetchDetails}
+    onClick={() => cart.openOptions(product.id)}
+    disabled={!product.is_available}
+  >
     {content}
   </button>;
 };
@@ -585,6 +597,11 @@ function VendorCard({
   adHref?: string;
   onAdClick?: () => void;
 }) {
+  const router = useRouter();
+  const destination = adHref ?? `/v/${vendor.slug}`;
+  const prefetchDestination = () => {
+    if (destination.startsWith("/")) router.prefetch(destination);
+  };
   const topCategories = featuredEats ? featuredStoreTopCategories(vendor) : [];
   const displayedTopCategories = topCategories.length > 2 && topCategories.join(" · ").length > 24
     ? topCategories.slice(0, 2)
@@ -593,7 +610,7 @@ function VendorCard({
   const averageRating = vendor.average_rating ?? 0;
   const reviewCount = vendor.review_count ?? 0;
   return <article className={`cm-vendor-card cm-vendor-card--featured${featuredEats ? " cm-vendor-card--eats-featured" : ""}${offersOnly ? " cm-vendor-card--offers" : ""}`}>
-    <Link href={adHref ?? `/v/${vendor.slug}`} aria-label={`Open ${vendor.business_name}`} onClick={onAdClick}>
+    <Link href={destination} aria-label={`Open ${vendor.business_name}`} onPointerEnter={prefetchDestination} onFocus={prefetchDestination} onClick={onAdClick}>
       <div className="cm-vendor-photo cm-featured-cover">
         <ShopFallbackImage src={vendor.cover} fallbackSrc={shopCoverPlaceholder(vendor.id)} alt="" fill sizes="(max-width: 639px) 300px, 320px" unoptimized />
         {featuredEats
@@ -985,7 +1002,7 @@ export function MarketHome({
         const params = lat !== undefined && lng !== undefined
           ? `?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`
           : "";
-        const result = await cachedFetch(`/api/market${params}`, { cache: "no-store" }, MARKET_CACHE_POLICY);
+        const result = await cachedFetch(`/api/market${params}`, undefined, MARKET_CACHE_POLICY);
         if (!result.ok) {
           const errorBody = await result.json().catch(() => null) as { error?: string } | null;
           throw new Error(errorBody?.error ?? "Could not load local shops.");
