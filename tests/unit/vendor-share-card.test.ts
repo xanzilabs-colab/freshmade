@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { getRatingDisplay } from "@/lib/vendor-share-rating";
+import { vendorShareCardDownloadMode } from "@/lib/vendor-share-card-download";
 import { SHARE_CARDS, ShareCard } from "@/components/vendor/vendor-share-card";
 
 function renderCard(index: number, input: {
@@ -21,6 +22,11 @@ function renderCard(index: number, input: {
 }
 
 describe("vendor share cards", () => {
+  it("downloads up to four selected cards individually and larger selections as a ZIP", () => {
+    expect(vendorShareCardDownloadMode(4)).toBe("individual");
+    expect(vendorShareCardDownloadMode(5)).toBe("zip");
+  });
+
   it("uses the card-specific fallback avatar and New state for a shop without a logo or reviews", () => {
     const markup = renderCard(0, { name: "Mo's" });
     expect(markup).toContain('src="/assets/share-cards-assets/logo-teal.webp"');

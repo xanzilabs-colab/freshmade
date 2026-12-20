@@ -11,9 +11,13 @@ export function AdminAdCampaignLink() {
     async function load() {
       try {
         const response = await fetch("/api/admin/ad-campaigns", { cache: "no-store" });
-        const body = await response.json() as { campaigns?: { status?: string }[] };
+        const body = await response.json() as {
+          campaigns?: { status?: string }[];
+          pendingVisibilityBookings?: { id: string }[];
+        };
         if (!response.ok || !active) return;
-        setPending(body.campaigns?.filter((campaign) => ["pending_review", "pending_payment"].includes(campaign.status ?? "")).length ?? 0);
+        const campaignCount = body.campaigns?.filter((campaign) => ["pending_review", "pending_payment"].includes(campaign.status ?? "")).length ?? 0;
+        setPending(campaignCount + (body.pendingVisibilityBookings?.length ?? 0));
       } catch {
         if (active) setPending(0);
       }

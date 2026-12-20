@@ -25,22 +25,51 @@ type Campaign = {
   created_at: string;
 };
 
+type VisibilityBooking = {
+  id: string;
+  vendor_id: string;
+  vendors?: { business_name?: string } | { business_name?: string }[];
+  type: string;
+  duration_days: number;
+  price_cents: number;
+  payment_method: string;
+  payment_status: string;
+  status: string;
+  created_at: string;
+  starts_at: string | null;
+  ends_at: string | null;
+};
+
 function vendorName(campaign: Campaign) {
   const vendor = Array.isArray(campaign.vendors) ? campaign.vendors[0] : campaign.vendors;
   return vendor?.business_name ?? "Vendor";
 }
 
+function visibilityVendorName(booking: VisibilityBooking) {
+  const vendor = Array.isArray(booking.vendors) ? booking.vendors[0] : booking.vendors;
+  return vendor?.business_name ?? "Vendor";
+}
+
 export function AdminAdCampaigns() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [visibilityBookings, setVisibilityBookings] = useState<VisibilityBooking[]>([]);
+  const [pendingVisibilityBookings, setPendingVisibilityBookings] = useState<VisibilityBooking[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
   async function load() {
     const response = await fetch("/api/admin/ad-campaigns", { cache: "no-store" });
-    const body = await response.json() as { campaigns?: Campaign[]; error?: string };
+    const body = await response.json() as {
+      campaigns?: Campaign[];
+      visibilityBookings?: VisibilityBooking[];
+      pendingVisibilityBookings?: VisibilityBooking[];
+      error?: string;
+    };
     if (!response.ok) throw new Error(body.error ?? "Could not load campaigns.");
     setCampaigns(body.campaigns ?? []);
+    setVisibilityBookings(body.visibilityBookings ?? []);
+    setPendingVisibilityBookings(body.pendingVisibilityBookings ?? []);
   }
 
   useEffect(() => { void load().catch((reason) => setError(reason instanceof Error ? reason.message : "Could not load campaigns.")); }, []);
@@ -106,6 +135,36 @@ export function AdminAdCampaigns() {
     }
   }
 
+  async function moderateVisibilityBooking(booking: VisibilityBooking, action: "approve_visibility" | "reject_visibility") {
+    const key = `visibility:${booking.id}`;
+    const reason = action === "reject_visibility" ? window.prompt("Rejection reason (optional)") : undefined;
+    if (reason === null) return;
+    setBusy(key);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/ad-campaigns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, bookingId: booking.id, ...(reason?.trim() ? { reason: reason.trim() } : {}) }),
+      });
+      const body = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not update shop visibility booking.");
+      setMessage(action === "approve_visibility"
+        ? "Shop visibility approved. Its booking period has started."
+        : "Shop visibility booking rejected.");
+      try {
+        await load();
+      } catch {
+        setMessage((current) => `${current} The update succeeded, but the approvals list could not be refreshed.`);
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not update shop visibility booking.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   function campaignCard(campaign: Campaign) {
     const awaiting = ["pending_review", "pending_payment"].includes(campaign.status);
     return <article key={campaign.id} className="card p-5">
@@ -134,6 +193,7 @@ export function AdminAdCampaigns() {
     </article>;
   }
 
+  const visibilityHistory = visibilityBookings.filter((booking) => booking.status !== "pending_review" || booking.payment_status !== "paid");
   const awaiting = campaigns.filter((campaign) => ["pending_review", "pending_payment"].includes(campaign.status));
   const live = campaigns.filter((campaign) => ["active", "paused"].includes(campaign.status));
   const history = campaigns.filter((campaign) => !["pending_review", "pending_payment", "active", "paused"].includes(campaign.status));
@@ -141,8 +201,34 @@ export function AdminAdCampaigns() {
   return <section className="grid gap-6">
     {error && <p role="alert" className="rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
     {message && <p role="status" className="rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]">{message}</p>}
+    <div>
+      <h2 className="mb-3 text-lg font-black">Shop visibility approvals ({pendingVisibilityBookings.length})</h2>
+      {pendingVisibilityBookings.length ? <div className="grid gap-4">{pendingVisibilityBookings.map((booking) => {
+        const key = `visibility:${booking.id}`;
+        return <article key={booking.id} className="card flex flex-wrap items-center justify-between gap-3 p-5">
+          <div>
+            <h3 className="text-xl font-black">{visibilityVendorName(booking)}</h3>
+            <p className="text-sm text-[var(--text-2)]">{booking.type.replaceAll("_", " ")} · {booking.duration_days} days · R{(booking.price_cents / 100).toFixed(2)}</p>
+            <p className="text-xs text-[var(--text-2)]">{booking.payment_method.replaceAll("_", " ")} · {booking.payment_status} · submitted {new Date(booking.created_at).toLocaleString()}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary" disabled={Boolean(busy)} onClick={() => void moderateVisibilityBooking(booking, "approve_visibility")}>
+              {busy === key ? "Saving…" : "Approve and start"}
+            </button>
+            <button type="button" className="btn btn-secondary" disabled={Boolean(busy)} onClick={() => void moderateVisibilityBooking(booking, "reject_visibility")}>Reject</button>
+          </div>
+        </article>;
+      })}</div> : <p className="card p-5 text-[var(--text-2)]">No paid shop visibility requests are waiting for approval.</p>}
+    </div>
     <div><h2 className="mb-3 text-lg font-black">Awaiting payment or review ({awaiting.length})</h2>{awaiting.length ? <div className="grid gap-4">{awaiting.map(campaignCard)}</div> : <p className="card p-5 text-[var(--text-2)]">No campaigns are waiting for payment confirmation.</p>}</div>
     <div><h2 className="mb-3 text-lg font-black">Live campaigns ({live.length})</h2>{live.length ? <div className="grid gap-4">{live.map(campaignCard)}</div> : <p className="card p-5 text-[var(--text-2)]">No live campaigns.</p>}</div>
+    <div>
+      <h2 className="mb-3 text-lg font-black">Recent shop visibility bookings</h2>
+      {visibilityHistory.length ? <div className="grid gap-2">{visibilityHistory.map((booking) => <p key={booking.id} className="card p-4 text-sm">
+        <strong>{visibilityVendorName(booking)}</strong> · {booking.type.replaceAll("_", " ")} · {booking.duration_days} days · R{(booking.price_cents / 100).toFixed(2)} · {booking.status.replaceAll("_", " ")} · {booking.payment_status}
+        {booking.ends_at && ` · ends ${new Date(booking.ends_at).toLocaleString()}`}
+      </p>)}</div> : <p className="card p-4 text-sm text-[var(--text-2)]">No other shop visibility bookings yet.</p>}
+    </div>
     {history.length > 0 && <div><h2 className="mb-3 text-lg font-black">Campaign history ({history.length})</h2><div className="grid gap-4">{history.map(campaignCard)}</div></div>}
   </section>;
 }

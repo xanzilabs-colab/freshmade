@@ -94,7 +94,7 @@ function blankDraft(): Draft {
 
 function statusLabel(status: string) {
   if (status === "pending_payment") return "Payment pending";
-  if (status === "pending_review") return "In review";
+  if (status === "pending_review") return "Awaiting admin approval";
   if (status === "active") return "Live";
   if (status === "paused") return "Paused";
   if (status === "expired") return "Expired";
@@ -272,7 +272,9 @@ export function AdCampaignBuilder() {
         window.history.replaceState({}, "", "/vendor/promotions");
         const successMessage = body.status === "active"
           ? "Payment confirmed. Your campaign is live now."
-          : "Payment confirmed. Your campaign status has been updated.";
+          : body.status === "pending_review"
+            ? "Payment confirmed. Your campaign is awaiting admin approval before it appears in Eats."
+            : "Payment confirmed. Your campaign status has been updated.";
         setMessage(successMessage);
         setError("");
         try {
@@ -568,7 +570,7 @@ export function AdCampaignBuilder() {
 
   return <section className="ad-campaign-home">
     <h1>Ads and promotions</h1>
-    <p className="ad-campaign-intro">Get more customers with paid placements and shop visibility.</p>
+    <p className="ad-campaign-intro">Paid campaigns appear in Eats after payment and admin approval. Discount promotions only change menu pricing; they do not create homepage banners.</p>
     {error && <p className="ad-wizard-error" role="alert">{error}</p>}
     {message && <p className="ad-wizard-success" role="status">{message}</p>}
     <div className="ad-campaign-balance"><span>Available earnings</span><strong>R{available.toFixed(2)}</strong></div>

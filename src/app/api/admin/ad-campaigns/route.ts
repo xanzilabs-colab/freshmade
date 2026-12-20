@@ -6,6 +6,8 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("approve"), campaignId: z.string().uuid(), confirmPayment: z.boolean().default(false) }),
   z.object({ action: z.literal("reject"), campaignId: z.string().uuid(), reason: z.string().trim().max(300).optional() }),
+  z.object({ action: z.literal("approve_visibility"), bookingId: z.string().uuid() }),
+  z.object({ action: z.literal("reject_visibility"), bookingId: z.string().uuid(), reason: z.string().trim().max(300).optional() }),
   z.object({ action: z.literal("pause"), campaignId: z.string().uuid() }),
   z.object({ action: z.literal("resume"), campaignId: z.string().uuid() }),
   z.object({ action: z.literal("remove"), campaignId: z.string().uuid() }),
@@ -16,11 +18,28 @@ export async function GET() {
   try {
     await requireRole("admin");
     const admin = supabaseAdmin();
-    const { data, error } = await admin.from("ad_campaigns")
-      .select("*,vendors(business_name)")
-      .order("created_at", { ascending: false }).limit(500);
+    const [
+      { data: campaigns, error },
+      { data: visibilityBookings, error: visibilityError },
+      { data: pendingVisibilityBookings, error: pendingVisibilityError },
+    ] = await Promise.all([
+      admin.from("ad_campaigns").select("*,vendors(business_name)").order("created_at", { ascending: false }).limit(500),
+      admin.from("shop_visibility_bookings")
+        .select("id,vendor_id,type,duration_days,price_cents,payment_method,payment_status,status,created_at,starts_at,ends_at,vendors(business_name)")
+        .order("created_at", { ascending: false }).limit(100),
+      admin.from("shop_visibility_bookings")
+        .select("id,vendor_id,type,duration_days,price_cents,payment_method,payment_status,status,created_at,starts_at,ends_at,vendors(business_name)")
+        .eq("status", "pending_review").eq("payment_status", "paid")
+        .order("created_at", { ascending: false }).limit(500),
+    ]);
     if (error) throw error;
-    return Response.json({ campaigns: data ?? [] });
+    if (visibilityError) throw visibilityError;
+    if (pendingVisibilityError) throw pendingVisibilityError;
+    return Response.json({
+      campaigns: campaigns ?? [],
+      visibilityBookings: visibilityBookings ?? [],
+      pendingVisibilityBookings: pendingVisibilityBookings ?? [],
+    });
   } catch (error) {
     return toResponse(error);
   }
@@ -31,6 +50,52 @@ export async function POST(request: Request) {
     const user = await requireRole("admin");
     const input = Action.parse(await request.json());
     const admin = supabaseAdmin();
+
+    if (input.action === "approve_visibility" || input.action === "reject_visibility") {
+      const { data: booking, error: readError } = await admin.from("shop_visibility_bookings")
+        .select("*").eq("id", input.bookingId).maybeSingle();
+      if (readError) throw readError;
+      if (!booking) throw new HttpError(404, "Shop visibility booking was not found.");
+
+      let updated: unknown;
+      if (input.action === "approve_visibility") {
+        if (booking.status !== "pending_review" || booking.payment_status !== "paid") {
+          throw new HttpError(409, "Only paid bookings awaiting review can be approved.");
+        }
+        const startsAt = new Date();
+        const endsAt = new Date(startsAt.getTime() + booking.duration_days * 24 * 60 * 60_000);
+        const { data, error } = await admin.from("shop_visibility_bookings").update({
+          status: "active",
+          starts_at: startsAt.toISOString(),
+          ends_at: endsAt.toISOString(),
+          approved_at: startsAt.toISOString(),
+        }).eq("id", booking.id).eq("status", "pending_review").select("id").maybeSingle();
+        if (error) throw error;
+        if (!data) throw new HttpError(409, "This booking changed before it could be approved.");
+        updated = data;
+      } else {
+        if (booking.status !== "pending_review") {
+          throw new HttpError(409, "Only bookings awaiting review can be rejected.");
+        }
+        const { data, error } = await admin.from("shop_visibility_bookings").update({
+          status: "rejected",
+          moderation_note: input.reason ?? null,
+        }).eq("id", booking.id).eq("status", "pending_review").select("id").maybeSingle();
+        if (error) throw error;
+        if (!data) throw new HttpError(409, "This booking changed before it could be rejected.");
+        updated = data;
+      }
+
+      const { error: auditError } = await admin.from("admin_audit").insert({
+        actor_id: user.id,
+        action: input.action === "approve_visibility" ? "shop_visibility_approve_booking" : "shop_visibility_reject_booking",
+        target: `shop_visibility_bookings:${booking.id}`,
+        details: { reason: input.action === "reject_visibility" ? input.reason ?? null : null, before: booking, after: updated },
+      });
+      if (auditError) throw auditError;
+      return Response.json({ saved: true });
+    }
+
     const { data: campaign, error: readError } = await admin.from("ad_campaigns")
       .select("id,status,payment_method,payment_status,duration_hours,starts_at,expires_at,moderation_note")
       .eq("id", input.campaignId).maybeSingle();

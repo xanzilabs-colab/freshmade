@@ -56,20 +56,8 @@ const DiscountInput = z.object({
   reason: z.string().trim().min(3).max(300),
 });
 
-const ApproveBookingInput = z.object({
-  action: z.literal("approve_booking"),
-  bookingId: z.string().uuid(),
-  reason: z.string().trim().min(3).max(300),
-});
-
-const RejectBookingInput = z.object({
-  action: z.literal("reject_booking"),
-  bookingId: z.string().uuid(),
-  reason: z.string().trim().min(3).max(300),
-});
-
 const Action = z.discriminatedUnion("action", [
-  PlacementInput, SectionsInput, SectionInput, PricingInput, DiscountInput, ApproveBookingInput, RejectBookingInput,
+  PlacementInput, SectionsInput, SectionInput, PricingInput, DiscountInput,
 ]);
 
 export async function GET() {
@@ -82,28 +70,24 @@ export async function GET() {
       { data: pricing, error: pricingError },
       { data: discounts, error: discountError },
       { data: snapshots, error: snapshotError },
-      { data: bookings, error: bookingError },
     ] = await Promise.all([
       admin.from("campaign_placements").select("*").order("booking_tab").order("id"),
       admin.from("homepage_sections").select("*").order("display_order"),
       admin.from("shop_visibility_pricing").select("*").order("type").order("duration_days"),
       admin.from("shop_visibility_discount_tiers").select("*").order("type").order("discount_from_days"),
       admin.from("section_snapshots").select("section_id,zone_id,card_ids,captured_at").order("captured_at", { ascending: false }).limit(200),
-      admin.from("shop_visibility_bookings").select("id,vendor_id,type,duration_days,price_cents,payment_method,payment_status,status,starts_at,ends_at,created_at,vendors(business_name)").order("created_at", { ascending: false }).limit(100),
     ]);
     if (placementError) throw placementError;
     if (sectionError) throw sectionError;
     if (pricingError) throw pricingError;
     if (discountError) throw discountError;
     if (snapshotError) throw snapshotError;
-    if (bookingError) throw bookingError;
     return Response.json({
       placements: placements ?? [],
       sections: sections ?? [],
       pricing: pricing ?? [],
       discounts: discounts ?? [],
       snapshots: snapshots ?? [],
-      bookings: bookings ?? [],
     });
   } catch (error) {
     return toResponse(error);
@@ -187,7 +171,7 @@ export async function POST(request: Request) {
       after = data;
       target = `shop_visibility_pricing:${input.id}`;
       action = "shop_visibility_pricing_updated";
-    } else if (input.action === "save_discount") {
+    } else {
       const { data: current, error: readError } = await admin.from("shop_visibility_discount_tiers").select("*").eq("id", input.id).maybeSingle();
       if (readError) throw readError;
       if (!current) throw new HttpError(404, "Shop visibility discount tier was not found.");
@@ -202,41 +186,6 @@ export async function POST(request: Request) {
       after = data;
       target = `shop_visibility_discount_tiers:${input.id}`;
       action = "shop_visibility_discount_updated";
-    } else {
-      const { data: current, error: readError } = await admin.from("shop_visibility_bookings")
-        .select("*").eq("id", input.bookingId).maybeSingle();
-      if (readError) throw readError;
-      if (!current) throw new HttpError(404, "Shop visibility booking was not found.");
-      before = current;
-      if (input.action === "approve_booking") {
-        if (current.status !== "pending_review" || current.payment_status !== "paid") {
-          throw new HttpError(409, "Only paid bookings awaiting review can be approved.");
-        }
-        const startsAt = new Date();
-        const endsAt = new Date(startsAt.getTime() + current.duration_days * 24 * 60 * 60_000);
-        const { data, error } = await admin.from("shop_visibility_bookings").update({
-          status: "active",
-          starts_at: startsAt.toISOString(),
-          ends_at: endsAt.toISOString(),
-          approved_at: startsAt.toISOString(),
-        }).eq("id", current.id).eq("status", "pending_review").select("*").maybeSingle();
-        if (error) throw error;
-        if (!data) throw new HttpError(409, "This booking changed before it could be approved.");
-        after = data;
-      } else {
-        if (!["pending_review", "pending_payment"].includes(current.status)) {
-          throw new HttpError(409, "Only pending bookings can be rejected.");
-        }
-        const { data, error } = await admin.from("shop_visibility_bookings").update({
-          status: "rejected",
-          moderation_note: input.reason ?? null,
-        }).eq("id", current.id).in("status", ["pending_review", "pending_payment"]).select("*").maybeSingle();
-        if (error) throw error;
-        if (!data) throw new HttpError(409, "This booking changed before it could be rejected.");
-        after = data;
-      }
-      target = `shop_visibility_bookings:${input.bookingId}`;
-      action = `shop_visibility_${input.action}`;
     }
 
     const { error: auditError } = await admin.from("admin_audit").insert({

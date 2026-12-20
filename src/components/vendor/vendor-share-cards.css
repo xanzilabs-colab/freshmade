@@ -26,9 +26,9 @@
 .vendor-share-cards-page .seg{display:inline-flex;background:var(--seg);border-radius:99px;padding:4px;gap:2px}
 .vendor-share-cards-page .seg button{border:0;background:transparent;padding:8px 16px;border-radius:99px;font-weight:700;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 .vendor-share-cards-page .seg button[aria-pressed="true"]{background:var(--teal);color:#fff}
-.vendor-share-cards-page .btn{border:1px solid var(--line);background:var(--panel);padding:9px 16px;border-radius:99px;font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:8px}
-.vendor-share-cards-page .btn:hover{border-color:var(--teal)}
-.vendor-share-cards-page .btn[disabled]{opacity:.4;cursor:default}
+.vendor-share-cards-page .btn{min-height:44px;border:1px solid #9aafac;background:var(--panel);color:var(--fg);padding:9px 16px;border-radius:10px;font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:background .15s,border-color .15s,transform .15s}
+.vendor-share-cards-page .btn:hover{border-color:var(--teal);background:#f2f8f7}
+.vendor-share-cards-page .btn[disabled]{opacity:.58;cursor:not-allowed}
 
 /* gallery */
 .vendor-share-cards-page .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:28px 22px;align-items:start}
@@ -264,8 +264,10 @@
 .vendor-share-cards-page .card{border:0;padding:0;box-shadow:none}
 .vendor-share-cards-page .selection-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 18px}
 .vendor-share-cards-page .selection-toolbar .grow{flex:1 1 120px}
-.vendor-share-cards-page .selection-toolbar .btn-primary{border-color:var(--teal);background:var(--teal);color:#fff}
-.vendor-share-cards-page .selection-toolbar .btn-primary:hover{background:#2D6762}
+.vendor-share-cards-page .selection-toolbar .btn-primary,.vendor-share-cards-page .btn-copy{border-color:var(--teal);background:var(--teal);color:#fff}
+.vendor-share-cards-page .selection-toolbar .btn-primary:hover,.vendor-share-cards-page .btn-copy:hover{border-color:#2D6762;background:#2D6762;color:#fff}
+.vendor-share-cards-page .btn-whatsapp{border-color:#159447;background:#159447;color:#fff}
+.vendor-share-cards-page .btn-whatsapp:hover{border-color:#0f7838;background:#0f7838;color:#fff}
 .vendor-share-cards-page .selection-toolbar .selection-count{color:var(--muted);font-size:13px}
 .vendor-share-cards-page .thumb{position:relative}
 .vendor-share-cards-page .thumb[aria-pressed="true"] .card{outline:3px solid var(--teal);outline-offset:4px}
@@ -273,7 +275,8 @@
 .vendor-share-cards-page .thumb .cap span{flex:none}
 .vendor-share-cards-page .export-status{min-height:1.5em;margin:12px 0;color:var(--muted);font-size:13px}
 .vendor-share-cards-page .export-error{color:#a12727}
-.vendor-share-cards-page .share-link-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:24px}
-.vendor-share-cards-page .storefront-link{display:block;margin-top:16px;font-size:13px;font-weight:700}
+.vendor-share-cards-page .share-link-actions{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.vendor-share-cards-page .share-link-actions .btn{flex:1 1 180px}
+.vendor-share-cards-page .storefront-link{display:block;margin:0 0 22px;font-size:13px;font-weight:700}
 .vendor-share-cards-page .storefront-link input{display:block;width:100%;margin-top:5px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg)}
 .vendor-share-cards-page .export-host{position:fixed;top:0;left:-100000px;width:1080px;max-width:none;overflow:visible;pointer-events:none;z-index:-1}

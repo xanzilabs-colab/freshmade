@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getRatingDisplay } from "@/lib/vendor-share-rating";
 import { generateVendorShareQr } from "@/lib/vendor-share-qr";
+import { vendorShareCardDownloadMode } from "@/lib/vendor-share-card-download";
 import { SHARE_CARDS, ShareCard, type ShareCardFormat } from "./vendor-share-card";
 
 type Props = {
@@ -115,16 +116,17 @@ export function VendorShare({ slug, businessName, storeUrl, logoSrc, ratingAvera
 
   async function downloadCards() {
     if (!selectedCards.length || !qrDataUrl || downloading) return;
+    const downloadMode = vendorShareCardDownloadMode(selectedCards.length);
     setDownloading(true);
     setErrorMessage("");
     setProgress("Preparing selected cards…");
 
     try {
-      const [{ toPng }, { default: JSZip }] = await Promise.all([
+      const [imageRenderer, zipModule] = await Promise.all([
         import("html-to-image"),
-        import("jszip"),
+        downloadMode === "zip" ? import("jszip") : Promise.resolve(null),
       ]);
-      const zip = new JSZip();
+      const zip = zipModule ? new zipModule.default() : null;
       const total = selectedCards.length * FORMATS.length;
       let completed = 0;
       await document.fonts.ready;
@@ -145,40 +147,52 @@ export function VendorShare({ slug, businessName, storeUrl, logoSrc, ratingAvera
           }
 
           await waitForCardImages(element);
-          const dataUrl = await toPng(element, {
+          const dataUrl = await imageRenderer.toPng(element, {
             width,
             height,
             canvasWidth: width,
             canvasHeight: height,
             pixelRatio: 1,
             cacheBust: true,
-            backgroundColor: "#ffffff",
           });
           const image = pngSize(dataUrl);
           if (image.width !== width || image.height !== height) {
             throw new Error(`The ${card.style} export has the wrong pixel size (${image.width}×${image.height}).`);
           }
           const ratioName = exportFormat === "r34" ? "3x4" : "9x16";
-          zip.file(`${safeSlug(slug)}-${card.id}-${ratioName}.png`, image.base64, { base64: true });
+          const filename = `${safeSlug(slug)}-${card.id}-${ratioName}.png`;
+          if (zip) {
+            zip.file(filename, image.base64, { base64: true });
+          } else {
+            const anchor = document.createElement("a");
+            anchor.href = dataUrl;
+            anchor.download = filename;
+            anchor.click();
+            await new Promise<void>((resolve) => window.setTimeout(resolve, 150));
+          }
           completed += 1;
           setProgress(`Rendered ${completed} of ${total} card images.`);
         }
       }
 
-      setProgress("Creating ZIP…");
-      const archive = await zip.generateAsync({ type: "blob" }, ({ percent }) => {
-        setProgress(`Creating ZIP… ${Math.round(percent)}%`);
-      });
-      const objectUrl = URL.createObjectURL(archive);
-      const anchor = document.createElement("a");
-      anchor.href = objectUrl;
-      anchor.download = `${safeSlug(slug)}-share-cards.zip`;
-      anchor.click();
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
-      setProgress(`Downloaded ${selectedCards.length} card${selectedCards.length === 1 ? "" : "s"} in both formats.`);
+      if (zip) {
+        setProgress("Creating ZIP…");
+        const archive = await zip.generateAsync({ type: "blob" }, ({ percent }) => {
+          setProgress(`Creating ZIP… ${Math.round(percent)}%`);
+        });
+        const objectUrl = URL.createObjectURL(archive);
+        const anchor = document.createElement("a");
+        anchor.href = objectUrl;
+        anchor.download = `${safeSlug(slug)}-share-cards.zip`;
+        anchor.click();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
+        setProgress(`Downloaded a ZIP with ${total} share card images.`);
+      } else {
+        setProgress(`Downloaded ${total} individual PNG images.`);
+      }
     } catch (error) {
       console.error("Could not export vendor share cards.", error);
-      setErrorMessage(error instanceof Error ? error.message : "The share-card ZIP could not be created.");
+      setErrorMessage(error instanceof Error ? error.message : "The share-card images could not be downloaded.");
       setProgress("");
     } finally {
       setExportSelection(null);
@@ -191,7 +205,7 @@ export function VendorShare({ slug, businessName, storeUrl, logoSrc, ratingAvera
       <header className="bar">
         <div className="grow">
           <h1>Share My Shop</h1>
-          <p className="sub">Choose the cards you want. Each selected card downloads in both formats.</p>
+          <p className="sub">Each selected card downloads in 3:4 and 9:16. Up to 4 cards download as separate PNGs; select more for one ZIP. Your browser may ask to allow multiple downloads.</p>
         </div>
         <div className="seg" role="group" aria-label="Preview format">
           <button type="button" aria-pressed={format === "r34"} onClick={() => setFormat("r34")}>3:4</button>
@@ -205,13 +219,23 @@ export function VendorShare({ slug, businessName, storeUrl, logoSrc, ratingAvera
         <span className="grow" />
         <span className="selection-count" aria-live="polite">{selectedCards.length} selected</span>
         <button type="button" className="btn btn-primary" onClick={() => void downloadCards()} disabled={!selectedCards.length || !qrDataUrl || downloading}>
-          {downloading ? "Preparing…" : `Download ${selectedCards.length} card${selectedCards.length === 1 ? "" : "s"} in both formats`}
+          {downloading ? "Preparing…" : vendorShareCardDownloadMode(selectedCards.length) === "zip"
+            ? `Download ${selectedCards.length} cards as ZIP`
+            : `Download ${selectedCards.length * FORMATS.length} PNGs separately`}
         </button>
       </div>
 
       {qrError && <p className="export-status export-error" role="alert">{qrError}</p>}
       {errorMessage && <p className="export-status export-error" role="alert">{errorMessage}</p>}
       {(progress || copyMessage) && <p className="export-status" role="status">{progress || copyMessage}</p>}
+
+      <div className="share-link-actions">
+        <a className="btn btn-whatsapp" href={whatsappUrl} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
+        <button className="btn btn-copy" type="button" onClick={() => void copyLink()}>Copy store link</button>
+      </div>
+      <label className="storefront-link">Your storefront link
+        <input readOnly value={storeUrl} onFocus={(event) => event.currentTarget.select()} />
+      </label>
 
       <section className="grid" aria-label="Share card templates">
         {SHARE_CARDS.map((card) => {
@@ -229,14 +253,6 @@ export function VendorShare({ slug, businessName, storeUrl, logoSrc, ratingAvera
           </button>;
         })}
       </section>
-
-      <div className="share-link-actions">
-        <a className="btn" href={whatsappUrl} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
-        <button className="btn" type="button" onClick={() => void copyLink()}>Copy store link</button>
-      </div>
-      <label className="storefront-link">Your storefront link
-        <input readOnly value={storeUrl} onFocus={(event) => event.currentTarget.select()} />
-      </label>
 
       <div className="export-host" ref={exportHostRef} aria-hidden="true">
         {exportSelection && <ShareCard

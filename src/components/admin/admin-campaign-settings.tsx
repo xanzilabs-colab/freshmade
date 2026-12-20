@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 type Placement = {
@@ -18,21 +19,7 @@ type Section = { id: string; display_order: number; is_enabled: boolean };
 type Price = { id: string; type: string; duration_days: number | null; price_cents: number; is_bundle: boolean; is_active: boolean };
 type Discount = { id: string; type: string; discount_from_days: number; discount_percent: number; is_active: boolean };
 type Snapshot = { section_id: string; zone_id: string; card_ids: string[]; captured_at: string };
-type Booking = {
-  id: string;
-  vendor_id: string;
-  type: string;
-  duration_days: number;
-  price_cents: number;
-  payment_method: string;
-  payment_status: string;
-  status: string;
-  starts_at: string | null;
-  ends_at: string | null;
-  created_at: string;
-  vendors?: { business_name?: string } | { business_name?: string }[] | null;
-};
-type Settings = { placements: Placement[]; sections: Section[]; pricing: Price[]; discounts: Discount[]; snapshots: Snapshot[]; bookings: Booking[] };
+type Settings = { placements: Placement[]; sections: Section[]; pricing: Price[]; discounts: Discount[]; snapshots: Snapshot[] };
 
 const SECTION_LABELS: Record<string, string> = {
   hero: "Hero carousel",
@@ -59,19 +46,6 @@ const TYPE_LABELS: Record<string, string> = {
   sponsored_product: "Sponsored product",
   sponsored_collection: "Sponsored collection",
 };
-
-function money(cents: number) {
-  return `R${(cents / 100).toFixed(2)}`;
-}
-
-function bookingStatus(status: string) {
-  return status.replaceAll("_", " ");
-}
-
-function vendorName(booking: Booking) {
-  const vendor = Array.isArray(booking.vendors) ? booking.vendors[0] : booking.vendors;
-  return vendor?.business_name ?? booking.vendor_id;
-}
 
 export function AdminCampaignSettings() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -144,21 +118,18 @@ export function AdminCampaignSettings() {
     });
   }
 
-  async function moderateBooking(booking: Booking, action: "approve_booking" | "reject_booking") {
-    const key = `booking:${booking.id}`;
-    if (action === "reject_booking" && !window.confirm(`Reject ${vendorName(booking)}'s ${TYPE_LABELS[booking.type] ?? booking.type} booking?`)) return;
-    await save({ action, bookingId: booking.id, reason: reasonFor(key) }, key);
-  }
-
   if (!settings) return <main className="admin-main"><p className="card p-5">Loading campaign settings…</p></main>;
   const latestSnapshotBySection = new Map<string, Snapshot>();
   for (const snapshot of settings.snapshots) {
     if (!latestSnapshotBySection.has(snapshot.section_id)) latestSnapshotBySection.set(snapshot.section_id, snapshot);
   }
-  const pendingBookings = settings.bookings.filter((booking) => booking.status === "pending_review");
 
   return <main className="admin-main grid gap-8">
-    <header><h1 className="text-3xl font-black">Campaign settings</h1><p className="mt-2 text-[var(--text-2)]">Control campaign slots, homepage order, shop visibility pricing, and snapshots.</p></header>
+    <header>
+      <h1 className="text-3xl font-black">Campaign settings</h1>
+      <p className="mt-2 text-[var(--text-2)]">Configure homepage placements, section order, shop visibility pricing and discounts, and section snapshots.</p>
+      <p className="mt-2 text-sm text-[var(--text-2)]">To approve vendor campaigns or paid shop visibility requests, go to <Link className="font-bold text-[var(--brand)] underline" href="/admin/ad-campaigns">Ad campaigns</Link>.</p>
+    </header>
     {error && <p role="alert" className="rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
     {message && <p role="status" className="rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]">{message}</p>}
 
@@ -233,16 +204,6 @@ export function AdminCampaignSettings() {
         <button type="button" className="btn btn-primary" disabled={Boolean(busy)} onClick={() => void save({ action: "save_discount", id: tier.id, discountPercent: tier.discount_percent, isActive: tier.is_active }, `discount:${tier.id}`)}>Save</button>
         <label className="grid gap-1 text-sm font-bold sm:col-span-4">Reason<input className="rounded-lg border p-2 font-normal" value={reasonFor(`discount:${tier.id}`)} onChange={(event) => setReasons((current) => ({ ...current, [`discount:${tier.id}`]: event.target.value }))} /></label>
       </article>)}
-    </section>
-
-    <section className="grid gap-4">
-      <div><h2 className="text-xl font-black">Shop visibility bookings</h2><p className="text-sm text-[var(--text-2)]">Paid bookings start only after approval.</p></div>
-      {pendingBookings.length ? pendingBookings.map((booking) => <article key={booking.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
-        <div><strong>{vendorName(booking)}</strong><p>{TYPE_LABELS[booking.type] ?? booking.type} · {booking.duration_days} days · {money(booking.price_cents)} · {booking.payment_method} paid</p></div>
-        <label className="grid min-w-64 flex-1 gap-1 text-xs font-bold">Reason for decision<input className="rounded-lg border p-2 font-normal" value={reasonFor(`booking:${booking.id}`)} onChange={(event) => setReasons((current) => ({ ...current, [`booking:${booking.id}`]: event.target.value }))} /></label>
-        <div className="flex gap-2"><button type="button" className="btn btn-primary" disabled={Boolean(busy)} onClick={() => void moderateBooking(booking, "approve_booking")}>Approve and start</button><button type="button" className="btn btn-secondary" disabled={Boolean(busy)} onClick={() => void moderateBooking(booking, "reject_booking")}>Reject</button></div>
-      </article>) : <p className="card p-4 text-[var(--text-2)]">No bookings are waiting for review.</p>}
-      {settings.bookings.filter((booking) => booking.status !== "pending_review").map((booking) => <p key={booking.id} className="text-sm text-[var(--text-2)]">{vendorName(booking)} · {TYPE_LABELS[booking.type] ?? booking.type} · {bookingStatus(booking.status)}{booking.ends_at ? ` · ends ${new Date(booking.ends_at).toLocaleString()}` : ""}</p>)}
     </section>
 
     <section className="grid gap-4">
