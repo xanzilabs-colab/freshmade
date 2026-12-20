@@ -4,8 +4,8 @@
   "start_url": "/driver/",
   "scope": "/driver/",
   "display": "standalone",
-  "background_color": "#439891",
-  "theme_color": "#439891",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     { "src": "/icons/driver/play-store-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icons/driver/app-store-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" }

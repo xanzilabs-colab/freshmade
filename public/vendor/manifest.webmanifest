@@ -4,8 +4,8 @@
   "start_url": "/vendor/",
   "scope": "/vendor/",
   "display": "standalone",
-  "background_color": "#439891",
-  "theme_color": "#439891",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     { "src": "/icons/vendor/play-store-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icons/vendor/app-store-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" }
