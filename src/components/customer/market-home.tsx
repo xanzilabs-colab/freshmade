@@ -156,6 +156,7 @@ type SponsoredVendorItem = {
 const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: Number.POSITIVE_INFINITY, browserCache: true };
 const MARKET_CONTENT_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 120_000, browserCache: true };
 const SPONSORED_LISTING_CACHE_POLICY = { maxAgeMs: 15_000, staleWhileRevalidateMs: 45_000, browserCache: true };
+const MARKET_REQUEST_TIMEOUT_MS = 20_000;
 const FOOD_CATEGORY_SLUGS = MARKETPLACE_SERVICES.find((service) => service.id === "food")?.categorySlugs ?? [];
 const MARKET_REALTIME_TABLES = ["vendors", "products", "product_images"] as const;
 const SHOP_BROWSE_CATEGORIES = new Set(["drinks", "alcohol", "garden", "livestock", "spaza", "hubbly", "local-markets"]);
@@ -1168,7 +1169,10 @@ export function MarketHome({
 
   useEffect(() => {
     let active = true;
+    let marketLoadId = 0;
     const load = async (lat?: number, lng?: number, savedLabel?: string, isCurrentLocation?: boolean, accuracy?: number) => {
+      const currentLoadId = ++marketLoadId;
+      let timeoutId: number | null = null;
       try {
         if (lat !== undefined && lng !== undefined) {
           try { localStorage.setItem("freshamade-location", JSON.stringify({ lat, lng, accuracy, label: savedLabel, isCurrentLocation })); } catch { /* Location storage is optional. */ }
@@ -1176,13 +1180,15 @@ export function MarketHome({
         const params = lat !== undefined && lng !== undefined
           ? `?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`
           : "";
-        const result = await cachedFetch(`/api/market${params}`, undefined, MARKET_CACHE_POLICY);
+        const controller = new AbortController();
+        timeoutId = window.setTimeout(() => controller.abort(), MARKET_REQUEST_TIMEOUT_MS);
+        const result = await cachedFetch(`/api/market${params}`, { signal: controller.signal }, MARKET_CACHE_POLICY);
         if (!result.ok) {
           const errorBody = await result.json().catch(() => null) as { error?: string } | null;
           throw new Error(errorBody?.error ?? "Could not load local shops.");
         }
         const body = await result.json() as { vendors: Vendor[]; categories?: Category[]; area?: string; popularItemsAvailable?: boolean; shopVisibility?: ShopVisibilitySlot[] };
-        if (active) {
+        if (active && currentLoadId === marketLoadId) {
           setLoadError("");
           setVendors(body.vendors);
           setShopVisibility(body.shopVisibility ?? []);
@@ -1191,17 +1197,23 @@ export function MarketHome({
           setArea(savedLabel ?? body.area ?? (lat !== undefined && lng !== undefined ? "Near you" : "Lebowakgomo"));
         }
       } catch (reason) {
-        if (active) {
+        if (active && currentLoadId === marketLoadId) {
           setVendors([]);
           setShopVisibility([]);
           setPopularItemsAvailable(false);
-          setLoadError(reason instanceof Error ? reason.message : "Could not load local shops. Check your connection and try again.");
+          const timedOut = reason instanceof Error && (reason.name === "AbortError" || reason.name === "TimeoutError");
+          setLoadError(timedOut
+            ? "Local shops are taking too long to load. Check your connection and try again."
+            : reason instanceof Error ? reason.message : "Could not load local shops. Check your connection and try again.");
         }
       } finally {
-        if (active) setLoading(false);
+        if (timeoutId !== null) window.clearTimeout(timeoutId);
+        if (active && currentLoadId === marketLoadId) setLoading(false);
       }
     };
+    let locationChanged = false;
     const onLocationUpdated = (event: Event) => {
+      locationChanged = true;
       const { lat, lng, accuracy, label, isCurrentLocation } = (event as CustomEvent<{ lat: number; lng: number; accuracy?: number; label?: string; isCurrentLocation?: boolean }>).detail;
       if (Number.isFinite(lat) && Number.isFinite(lng)) void load(lat, lng, label, isCurrentLocation, accuracy);
     };
@@ -1233,7 +1245,23 @@ export function MarketHome({
     }
     window.addEventListener("freshmade:location-updated", onLocationUpdated);
     if (savedLocation) void load(savedLocation.lat, savedLocation.lng, savedLocation.label, savedLocation.isCurrentLocation, savedLocation.accuracy);
-    else void load();
+    else {
+      void load();
+      if (navigator.geolocation) {
+        try {
+          navigator.geolocation.getCurrentPosition(({ coords }) => {
+            if (!active || locationChanged) return;
+            void load(coords.latitude, coords.longitude, "Near you", false, coords.accuracy);
+          }, (reason) => {
+            if (active && reason.code !== 1) {
+              console.warn("Could not determine the device location; showing the default market area.", reason);
+            }
+          }, { enableHighAccuracy: false, maximumAge: 300_000, timeout: 10_000 });
+        } catch (reason) {
+          console.warn("Could not request the device location; showing the default market area.", reason);
+        }
+      }
+    }
     return () => {
       active = false;
       window.removeEventListener("freshmade:location-updated", onLocationUpdated);

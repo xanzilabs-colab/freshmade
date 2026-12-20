@@ -104,6 +104,7 @@ export function CheckoutForm() {
   const [savedCards, setSavedCards] = useState<SavedCard[]>([]);
   const [checkoutWallet, setCheckoutWallet] = useState<CheckoutWallet | null>(null);
   const [walletLoading, setWalletLoading] = useState(true);
+  const [walletIsGuest, setWalletIsGuest] = useState(false);
   const [walletLoadError, setWalletLoadError] = useState("");
   const [savedPaymentMethodId, setSavedPaymentMethodId] = useState("");
   const [saveCard, setSaveCard] = useState(false);
@@ -229,19 +230,29 @@ export function CheckoutForm() {
 
   useEffect(() => {
     let active = true;
-    void ensureCustomerSession()
-      .then(() => fetch("/api/account/wallet", { cache: "no-store" }))
-      .then(async (response) => {
-        const result = await response.json() as { wallet?: CheckoutWallet; error?: string };
-        if (!response.ok || !result.wallet) throw new Error(result.error ?? "Could not load your Fetcha wallet.");
-        if (!active) return;
-        setCheckoutWallet(result.wallet);
+    const loadWallet = async () => {
+      const { data, error: sessionError } = await supabaseBrowser().auth.getSession();
+      if (sessionError) throw sessionError;
+      const guest = !data.session || Boolean(data.session.user.is_anonymous);
+      if (active) {
+        setWalletIsGuest(guest);
+        if (guest) {
+          setCheckoutWallet({ walletId: "", balanceCents: 0 });
+          setWalletLoading(false);
+        }
+      }
+      await ensureCustomerSession();
+      const response = await fetch("/api/account/wallet", { cache: "no-store" });
+      const result = await response.json() as { wallet?: CheckoutWallet; error?: string };
+      if (!response.ok || !result.wallet) throw new Error(result.error ?? "Could not load your Fetcha wallet.");
+      if (active) {
+        setCheckoutWallet(guest ? { ...result.wallet, balanceCents: 0 } : result.wallet);
         setWalletLoadError("");
-      })
-      .catch((reason: unknown) => {
-        if (active) setWalletLoadError(reason instanceof Error ? reason.message : "Could not load your Fetcha wallet.");
-      })
-      .finally(() => { if (active) setWalletLoading(false); });
+      }
+    };
+    void loadWallet().catch((reason: unknown) => {
+      if (active) setWalletLoadError(reason instanceof Error ? reason.message : "Could not load your Fetcha wallet.");
+    }).finally(() => { if (active) setWalletLoading(false); });
     return () => { active = false; };
   }, []);
 
@@ -601,8 +612,8 @@ export function CheckoutForm() {
                   : value === "pay_online"
                     ? "Opens Paystack to show all available payment options."
                     : value === "wallet"
-                      ? walletLoading ? "Checking your balance…" : checkoutWallet
-                        ? `Available balance ${zar(checkoutWallet.balanceCents)}${walletInsufficient ? " · Add funds to use wallet" : ""}`
+                      ? walletLoading && !walletIsGuest ? "Checking your balance…" : checkoutWallet
+                        ? `Available balance ${zar(walletIsGuest ? 0 : checkoutWallet.balanceCents)}${walletInsufficient ? " · Add funds to use wallet" : ""}`
                         : "Wallet balance is unavailable."
                     : value === "cash_delivery"
                       ? "Verified phone required. COD is limited to R250.00."

@@ -250,6 +250,10 @@ describe("customer session failures", () => {
   it("provides an actionable fallback for other session failures", () => {
     expect(customerSessionErrorMessage(new Error("Network error"))).toContain("sign in");
   });
+
+  it("explains when a stale customer session could not be verified", () => {
+    expect(customerSessionErrorMessage(new Error("Could not verify the customer session."))).toContain("Refresh the page");
+  });
 });
 
 describe("notification outbox retries", () => {

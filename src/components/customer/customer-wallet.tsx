@@ -5,6 +5,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { CustomerHeader } from "./customer-header";
 import { Loader } from "@/components/ui/loader";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { supabaseBrowser } from "@/lib/supabase/browser";
 import { zar } from "@/lib/money";
 import { walletAmountToCents } from "@/lib/customer-wallet";
 import { AccountBack, CopyBtn, Icon, Sheet, useToast } from "./account-ui";
@@ -76,6 +77,7 @@ export function CustomerWallet() {
   const [pinFeedback, setPinFeedback] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [guestSession, setGuestSession] = useState<boolean | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const pendingTransferKey = useRef<string | null>(null);
@@ -108,7 +110,14 @@ export function CustomerWallet() {
 
   useEffect(() => {
     let active = true;
-    void ensureCustomerSession().then(load).catch((reason: unknown) => {
+    const initialize = async () => {
+      const { data, error: sessionError } = await supabaseBrowser().auth.getSession();
+      if (sessionError) throw sessionError;
+      if (active) setGuestSession(!data.session || Boolean(data.session.user.is_anonymous));
+      await ensureCustomerSession();
+      await load();
+    };
+    void initialize().catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : "Could not load your Fetcha wallet.");
     }).finally(() => { if (active) setLoading(false); });
     const params = new URLSearchParams(window.location.search);
@@ -260,7 +269,9 @@ export function CustomerWallet() {
     }
   }
 
-  const balanceNode = loading ? <Loader size={32} label="Loading wallet balance…" /> : wallet ? zar(wallet.balanceCents) : "Unavailable";
+  const balanceNode = guestSession === true
+    ? zar(0)
+    : loading ? <Loader size={32} label="Loading wallet balance…" /> : wallet ? zar(wallet.balanceCents) : "Unavailable";
   const sheetError = error && walletSheet ? <p className="ar-msg err" role="alert">{error}</p> : null;
   const unsavedNote = !savedAccount && !loading
     ? <p className="ar-note warn">Save your account before using wallet funds. <Link href="/account/sign-in?preserve=guest">Save my account</Link></p>
