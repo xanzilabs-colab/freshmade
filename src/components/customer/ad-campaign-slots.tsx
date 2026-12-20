@@ -7,9 +7,7 @@ import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation
 import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
 import { adCampaignForegroundColor, MAX_AD_CAMPAIGNS_PER_PLACEMENT, normalizeAdCampaignAccentColor, type AdPlacement } from "@/lib/ad-templates";
 import { promotionCarouselTargetPosition, promotionSlideIndex } from "@/lib/promotion-carousel";
-import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
-
-const AD_CAMPAIGN_CACHE_POLICY = { maxAgeMs: 15_000, staleWhileRevalidateMs: 45_000, browserCache: true };
+import { MidBannerCarousel } from "./MidBannerCarousel";
 
 type Campaign = {
   id: string;
@@ -114,7 +112,7 @@ function renderCampaign(campaign: Campaign, tabIndex: number) {
   </Link>;
 }
 
-export function AdCampaignSlots({ placement }: { placement: AdPlacement }) {
+function AdCampaignSlotsClassic({ placement }: { placement: AdPlacement }) {
   const selectedLocation = useSelectedDeliveryLocation();
   const selectedLat = selectedLocation?.lat;
   const selectedLng = selectedLocation?.lng;
@@ -145,14 +143,7 @@ export function AdCampaignSlots({ placement }: { placement: AdPlacement }) {
       params.set("lat", String(selectedLat));
       params.set("lng", String(selectedLng));
     }
-    const url = `/api/ad-campaigns?${params}`;
-    const cached = peekCachedJson<{ campaigns?: Campaign[]; rotationSeconds?: number }>(url, AD_CAMPAIGN_CACHE_POLICY);
-    if (cached) {
-      setCampaigns((cached.campaigns ?? []).slice(0, MAX_AD_CAMPAIGNS_PER_PLACEMENT));
-      const configuredRotation = Number(cached.rotationSeconds);
-      setRotationSeconds(Number.isFinite(configuredRotation) && configuredRotation > 0 ? configuredRotation : 5);
-    }
-    void cachedFetch(url, { signal: controller.signal }, AD_CAMPAIGN_CACHE_POLICY)
+    void fetch(`/api/ad-campaigns?${params}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         const body = await response.json() as { campaigns?: Campaign[]; rotationSeconds?: number; error?: string };
         if (!response.ok) throw new Error(body.error ?? "Could not load sponsored campaigns.");
@@ -303,4 +294,10 @@ export function AdCampaignSlots({ placement }: { placement: AdPlacement }) {
       </div>
     </div>
   </section>;
+}
+
+/** mid_banner uses the new courier-route carousel (parcel slide always included); every other placement is unchanged. */
+export function AdCampaignSlots({ placement }: { placement: AdPlacement }) {
+  if (placement === "mid_banner") return <MidBannerCarousel />;
+  return <AdCampaignSlotsClassic placement={placement} />;
 }
