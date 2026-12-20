@@ -6164,23 +6164,23 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shoplist-app .cm-shoplist-action-row .cm-button svg{flex:none}
 
 .cm-vendor-grid--all-stores{grid-template-columns:minmax(0,1fr)}
-.cm-vendor-card--all-stores{position:relative;width:100%;border-color:#e8eeee;border-radius:16px;box-shadow:none;transition:none}
+.cm-vendor-card--all-stores{position:relative;width:100%;border:0;border-radius:16px;box-shadow:none;transition:none}
 .cm-vendor-card--all-stores:hover{transform:none;box-shadow:none}
 .cm-all-store-card-link{display:grid;grid-template-columns:clamp(120px,24vw,220px) minmax(0,1fr);height:118px;min-height:0;color:var(--fm-ink);text-decoration:none}
-.cm-all-store-cover{position:relative;min-width:0;height:100%;min-height:0;overflow:hidden;background:linear-gradient(135deg,#f3f1e6,#e8e5d4)}
+.cm-all-store-cover{position:relative;min-width:0;height:100%;min-height:0;overflow:hidden;border-radius:16px;background:linear-gradient(135deg,#f3f1e6,#e8e5d4)}
 .cm-all-store-cover>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cm-all-store-details{display:flex;min-width:0;flex-direction:column;align-items:flex-start;gap:3px;padding:6px 54px 6px 16px}
 .cm-all-store-details>h3{max-width:100%;overflow:hidden;margin:0;font-size:17px;font-weight:800;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
 .cm-all-store-description{width:100%;overflow:hidden;margin:0;color:var(--fm-mute);font-size:13px;line-height:1.35;text-overflow:ellipsis;white-space:nowrap}
 .cm-all-store-stats{display:flex;width:100%;min-width:0;align-items:center;gap:5px}
-.cm-all-store-rating{display:flex;min-width:0;flex:0 1 auto;align-items:center;gap:3px;color:var(--fm-mute);font-size:11px;line-height:1.2;white-space:nowrap}
-.cm-all-store-rating svg{width:13px;height:13px;flex:none;fill:#e2a62b}
-.cm-all-store-rating strong{color:var(--fm-ink);font-size:11px}
+.cm-all-store-rating{display:flex;min-width:0;flex:0 1 auto;align-items:center;gap:2px;color:var(--fm-mute);font-size:12px;line-height:1.2;white-space:nowrap}
+.cm-all-store-rating svg{width:14px;height:14px;flex:none;fill:#e2a62b}
+.cm-all-store-rating strong{color:var(--fm-ink);font-size:12px}
 .cm-all-store-rating span{max-width:38px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cm-all-store-meta{display:flex;min-width:0;flex:1 1 0;align-items:center;gap:5px;overflow:hidden;color:var(--fm-ink);font-size:10px;font-weight:700;line-height:1.25;white-space:nowrap}
+.cm-all-store-meta{display:flex;min-width:0;flex:1 1 0;align-items:center;gap:2px;overflow:hidden;color:var(--fm-ink);font-size:12px;font-weight:700;line-height:1.25;white-space:nowrap}
 .cm-all-store-meta>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cm-all-store-meta>span:first-child{flex:1 1 auto}
-.cm-all-store-meta>span+span{border-left:1px solid var(--fm-line);padding-left:5px}
+.cm-all-store-meta>span+span{border-left:1px solid var(--fm-line);padding-left:3px}
 .cm-all-store-location{display:flex;width:100%;min-width:0;align-items:center;gap:5px;color:#81898b;font-size:12px;line-height:1.25}
 .cm-all-store-location svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .cm-all-store-location span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -6192,15 +6192,12 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-all-store-favorite:disabled{opacity:.55}
 .cm-all-store-favorite-error{margin:0;color:#b42318;font-size:13px}
 @media(max-width:639px){
-  .cm-all-store-card-link{grid-template-columns:clamp(104px,30vw,150px) minmax(0,1fr);height:108px}
+  .cm-all-store-card-link{grid-template-columns:clamp(96px,28vw,140px) minmax(0,1fr);height:108px}
   .cm-all-store-details{gap:3px;padding:4px 48px 4px 12px}
   .cm-all-store-details>h3{font-size:15px}
   .cm-all-store-description{font-size:12px}
   .cm-all-store-stats{gap:4px}
-  .cm-all-store-rating{gap:3px;font-size:10px}
   .cm-all-store-rating svg{width:12px;height:12px}
-  .cm-all-store-rating strong{font-size:10px}
-  .cm-all-store-meta{gap:4px;font-size:9px}
   .cm-all-store-location{font-size:11px}
   .cm-all-store-favorite{top:9px;right:9px;width:32px;height:32px}
 }

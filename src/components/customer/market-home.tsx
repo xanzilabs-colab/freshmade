@@ -637,6 +637,7 @@ function VendorCard({
     const description = vendor.description?.trim() || categories.join(" · ") || vendor.category?.name || "Local shop";
     const prepTime = allStorePrepTime(vendor);
     const distance = formatDistanceMeters(vendor.distance_m) ?? "Distance unavailable";
+    const compactDistance = distance.replace(/ (m|km)$/, "$1");
     const reviewsLabel = reviewCount > 0 ? `${reviewCount.toLocaleString()} reviews` : "No reviews yet";
     return <article className="cm-vendor-card cm-vendor-card--all-stores">
       <Link className="cm-all-store-card-link" href={destination} aria-label={`Open ${vendor.business_name}`} onPointerEnter={prefetchDestination} onFocus={prefetchDestination} onClick={onAdClick}>
@@ -650,11 +651,11 @@ function VendorCard({
             <div className="cm-all-store-rating">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9z" /></svg>
               <strong>{averageRating > 0 ? averageRating.toFixed(1) : "New"}</strong>
-              <span title={reviewsLabel} aria-label={reviewsLabel}>{reviewCount > 0 ? `(${reviewCount.toLocaleString()})` : "(0)"}</span>
+              <span title={reviewsLabel} aria-label={reviewsLabel}>{reviewCount.toLocaleString()}</span>
             </div>
             <div className="cm-all-store-meta">
               <span title={`Preparation time: ${prepTime}`}>{prepTime}</span>
-              <span title={`Distance: ${distance}`}>{distance}</span>
+              <span title={`Distance: ${distance}`}>{compactDistance}</span>
             </div>
           </div>
           <div className="cm-all-store-location">
