@@ -6141,3 +6141,24 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-eats-featured-categories{display:inline-flex;max-width:100%;align-items:center;gap:5px;overflow:hidden;margin-top:8px;padding:5px 9px;border-radius:999px;background:#e8f5f3;color:#347a73;font-size:10px;font-weight:700;line-height:1.2}
 .cm-eats-featured-category{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cm-eats-featured-category-separator{flex:none;color:#6b9993}
+
+
+
+/* Shop Lists: icon tiles, row end, empty state, remove + low-confidence flags */
+.cm-shoplist-icon-tile{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:var(--sl-teal-light,#e5f7f5);color:var(--sl-teal-dark,#008c82)}
+.cm-shoplist-icon-tile svg{width:20px;height:20px}
+.cm-shoplist-app .cm-shoplist-list .cm-shoplist-card-row-total{margin-top:2px;color:var(--sl-ink,#10211f);font-weight:700}
+.cm-shoplist-row-end{display:flex;align-items:center;gap:8px}
+.cm-shoplist-row-chevron{display:grid;place-items:center;color:var(--sl-faint,#8a9996)}
+.cm-shoplist-row-chevron svg{width:18px;height:18px}
+.cm-shoplist-new-button{display:inline-flex;align-items:center;gap:6px}
+.cm-shoplist-new-button svg,.cm-shoplist-fab svg{flex:none}
+.cm-shoplist-empty-icon{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 12px;border-radius:50%;background:var(--sl-teal-light,#e5f7f5);color:var(--sl-teal-dark,#008c82)}
+.cm-shoplist-empty-icon svg{width:28px;height:28px}
+.cm-shoplist-empty{display:grid;justify-items:center;text-align:center}
+.cm-shoplist-remove{display:grid;place-items:center;width:36px;height:36px;align-self:end;border:0;border-radius:50%;background:#fdecea;color:#b42318;cursor:pointer}
+.cm-shoplist-remove:hover{background:#fbd9d5}
+.cm-shoplist-low-flag{display:flex;align-items:center;gap:6px;color:#8a5a00;font-size:12.5px;font-weight:700}
+.cm-shoplist-app .cm-shoplist-address span:first-child{font-size:inherit;line-height:normal}
+.cm-shoplist-app .cm-shoplist-address .cm-shoplist-icon-tile{width:40px;height:40px}
+.cm-shoplist-app .cm-shoplist-action-row .cm-button svg{flex:none}

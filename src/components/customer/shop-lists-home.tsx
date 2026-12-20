@@ -8,6 +8,7 @@ import { zar } from "@/lib/money";
 import { Loader } from "@/components/ui/loader";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { shopListTracking } from "@/lib/shop-list-tracking";
+import { ShopListIcon } from "./shop-list-icon";
 
 type ShopList = {
   id: string;
@@ -28,6 +29,21 @@ const kindLabel: Record<ShopList["kind"], string> = {
   shopping: "Shopping list",
   stokvel: "Stokvel list",
   errands: "Errands",
+};
+
+const tabs: { value: Tab; label: string }[] = [
+  { value: "active", label: "Active" },
+  { value: "drafts", label: "Drafts" },
+  { value: "completed", label: "Completed" },
+];
+
+const emptyCopy: Record<Tab, { title: string; body: string }> = {
+  active: {
+    title: "Start your first Shop List",
+    body: "Add the items you need, then choose when you are ready to place your Shop Run.",
+  },
+  drafts: { title: "No drafts yet", body: "Lists you have started but not finished will appear here." },
+  completed: { title: "No completed lists yet", body: "Your lists will appear here when they reach this stage." },
 };
 
 function tabForStatus(status: string): Tab {
@@ -66,6 +82,7 @@ export function ShopListsHome() {
       setLoading(false);
     }
   }, []);
+
   useEffect(() => { void reload(); }, [reload]);
   useRealtimeRefresh({
     channelName: "customer-shop-lists",
@@ -75,45 +92,85 @@ export function ShopListsHome() {
   });
 
   const visibleLists = useMemo(() => lists.filter((list) => tabForStatus(list.status) === tab), [lists, tab]);
+  const empty = emptyCopy[tab];
 
-  return <div className="customer-app cm-shoplist-app">
-    <CustomerHeader />
-    <main className="cm-page">
-      <div className="cm-shoplist-page">
-        <Link className="cm-page-back" href="/browse"><span aria-hidden>{"<"}</span> Shop</Link>
-        <p className="cm-profile-eyebrow">Plan, shop and track</p>
-        <h1>Shop Lists</h1>
-        <p className="cm-account-subtitle">Create a list, set your budget and follow your Shop Run from start to finish.</p>
-        <div className="cm-shoplist-toolbar">
-          <div className="cm-shoplist-tabs" role="group" aria-label="Filter Shop Lists">
-            {(["active", "drafts", "completed"] as const).map((value) => <button
-              key={value}
-              type="button"
-              aria-pressed={tab === value}
-              onClick={() => setTab(value)}
-            >{value[0].toUpperCase() + value.slice(1)}</button>)}
+  return (
+    <div className="customer-app cm-shoplist-app">
+      <CustomerHeader />
+      <main className="cm-page">
+        <div className="cm-shoplist-page">
+          <Link className="cm-page-back" href="/browse">
+            <ShopListIcon name="chevronLeft" size={18} /> Shop
+          </Link>
+
+          <p className="cm-profile-eyebrow">Plan, shop and track</p>
+          <h1>Shop Lists</h1>
+          <p className="cm-account-subtitle">Create a list, set your budget and follow your Shop Run from start to finish.</p>
+
+          <div className="cm-shoplist-toolbar">
+            <div className="cm-shoplist-tabs" role="group" aria-label="Filter Shop Lists">
+              {tabs.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  aria-pressed={tab === item.value}
+                  onClick={() => setTab(item.value)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <Link className="cm-button cm-button--small cm-shoplist-new-button" href="/shop-lists/new">
+              <ShopListIcon name="plus" size={16} /> New list
+            </Link>
           </div>
-          <Link className="cm-button cm-button--small" href="/shop-lists/new">New list</Link>
+
+          {error && <p className="fm-snackbar fm-snackbar--error" role="alert">{error}</p>}
+
+          {loading ? (
+            <Loader size={48} label="Loading your lists…" className="fm-loader--block" />
+          ) : visibleLists.length ? (
+            <div className="cm-shoplist-list">
+              {visibleLists.map((list) => (
+                <Link className="cm-shoplist-card-row" href={`/shop-lists/${list.id}`} key={list.id}>
+                  <span className="cm-shoplist-icon-tile" aria-hidden="true">
+                    <ShopListIcon name={list.kind === "errands" ? "pin" : "list"} />
+                  </span>
+                  <span className="cm-shoplist-card-row-copy">
+                    <strong>{list.name}</strong>
+                    <small>
+                      {kindLabel[list.kind]} · {list.shop_list_items?.length ?? 0} items · {new Date(list.created_at).toLocaleDateString()}
+                    </small>
+                    {list.total_cents > 0 && <small className="cm-shoplist-card-row-total">{zar(list.total_cents)}</small>}
+                  </span>
+                  <span className="cm-shoplist-row-end">
+                    <span className="cm-shoplist-status">{statusLabel(list)}</span>
+                    <span className="cm-shoplist-row-chevron" aria-hidden="true">
+                      <ShopListIcon name="chevronRight" size={18} />
+                    </span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <section className="cm-shoplist-empty">
+              <span className="cm-shoplist-empty-icon" aria-hidden="true">
+                <ShopListIcon name="list" size={28} />
+              </span>
+              <h2>{empty.title}</h2>
+              <p>{empty.body}</p>
+              {tab === "active" && (
+                <Link className="cm-button cm-button--small" href="/shop-lists/new">
+                  <ShopListIcon name="plus" size={16} /> Create a list
+                </Link>
+              )}
+            </section>
+          )}
         </div>
-        {error && <p className="fm-snackbar fm-snackbar--error" role="alert">{error}</p>}
-        {loading ? <Loader size={48} label="Loading your lists…" className="fm-loader--block" /> : visibleLists.length ? <div className="cm-shoplist-list">
-          {visibleLists.map((list) => <Link className="cm-shoplist-card-row" href={`/shop-lists/${list.id}`} key={list.id}>
-            <span className="cm-cart-circle-icon" aria-hidden="true">☷</span>
-            <span className="cm-shoplist-card-row-copy">
-              <strong>{list.name}</strong>
-              <small>{kindLabel[list.kind]} · {list.shop_list_items?.length ?? 0} items · {new Date(list.created_at).toLocaleDateString()}</small>
-              {list.total_cents > 0 && <small>{zar(list.total_cents)}</small>}
-            </span>
-            <span className="cm-shoplist-status">{statusLabel(list)}</span>
-          </Link>)}
-        </div> : <section className="cm-shoplist-empty">
-          <span className="cm-cart-circle-icon" aria-hidden="true">☷</span>
-          <h2>{tab === "drafts" ? "No drafts yet" : tab === "completed" ? "No completed lists yet" : "Start your first Shop List"}</h2>
-          <p>{tab === "active" ? "Add the items you need, then choose when you are ready to place your Shop Run." : "Your lists will appear here when they reach this stage."}</p>
-          {tab === "active" && <Link className="cm-button cm-button--small" href="/shop-lists/new">Create a list</Link>}
-        </section>}
-      </div>
-    </main>
-    <Link className="cm-shoplist-fab" href="/shop-lists/new"><span aria-hidden="true">+</span> New list</Link>
-  </div>;
+      </main>
+      <Link className="cm-shoplist-fab" href="/shop-lists/new">
+        <ShopListIcon name="plus" size={18} /> New list
+      </Link>
+    </div>
+  );
 }
