@@ -2,16 +2,26 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
-import { AD_TEMPLATES, normalizeAdCampaignAccentColor } from "@/lib/ad-templates";
+import { normalizeAdCampaignAccentColor } from "@/lib/ad-templates";
 import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation";
 import {
   type PromotionBannerCampaign,
   type PromotionBannerTemplateKey,
 } from "@/lib/promotion-banner-templates";
-import { promotionCarouselTargetPosition, promotionSlideIndex } from "@/lib/promotion-carousel";
+import {
+  derivePromoBadge,
+  derivePromoCode,
+  derivePromoIcon,
+  gradientFromAccent,
+  parseBadgeText,
+  splitHeadline,
+  type PromoBadge,
+  type PromoIcon,
+} from "@/lib/promotion-badge";
 
 type BannerContent = {
   id: string;
@@ -24,6 +34,8 @@ type BannerContent = {
   ctaLabel: string;
   adCampaignId?: string;
   accentColor?: string;
+  badgeText?: string | null;
+  promoCode?: string | null;
 };
 
 type AdCampaign = {
@@ -38,9 +50,27 @@ type AdCampaign = {
   vendors?: { slug?: string; business_name?: string; is_open?: boolean; next_open_at?: string | null } | { slug?: string; business_name?: string; is_open?: boolean; next_open_at?: string | null }[];
 };
 
+type Slide = BannerContent & {
+  lines: string[];
+  size: "lg" | "md" | "sm";
+  badge: PromoBadge | null;
+  code: string | null;
+  icon: PromoIcon;
+  g1: string;
+  g2: string;
+  dark: boolean;
+};
+
 const PROMOTION_TABLES = ["marketplace_promotion_banners", "ad_campaigns"] as const;
+const AUTO_MS = 5500;
+const TILT = 3; // degrees of fan per card
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+const wrap = (o: number, n: number) => ((((o + n / 2) % n) + n) % n) - n / 2;
+const mod = (v: number, n: number) => ((v % n) + n) % n;
 
 function toBanner(campaign: PromotionBannerCampaign): BannerContent {
+  const extra = campaign as unknown as { badgeText?: unknown; promoCode?: unknown };
   return {
     id: campaign.id,
     templateKey: campaign.templateKey,
@@ -50,6 +80,8 @@ function toBanner(campaign: PromotionBannerCampaign): BannerContent {
     imageUrl: campaign.imageUrl,
     href: campaign.href,
     ctaLabel: campaign.ctaLabel,
+    badgeText: typeof extra.badgeText === "string" ? extra.badgeText : null,
+    promoCode: typeof extra.promoCode === "string" ? extra.promoCode : null,
   };
 }
 
@@ -74,30 +106,64 @@ function toAdBanner(campaign: AdCampaign): BannerContent {
   };
 }
 
+function platformTheme(key: string) {
+  const k = String(key).toLowerCase();
+  if (/orange|payday|combo/.test(k)) return { g1: "#E27A12", g2: "#B8520A", dark: true };
+  if (/feast|red|hero/.test(k)) return { g1: "#B3243A", g2: "#6E1224", dark: false };
+  if (/flash|strip|dark|teal/.test(k)) return { g1: "#2D6762", g2: "#0B2A2A", dark: false };
+  return { g1: "#0F4A3A", g2: "#0B2A2A", dark: false };
+}
+
+function toSlide(banner: BannerContent): Slide {
+  const lines = splitHeadline(banner.title);
+  const longest = Math.max(...lines.map((line) => line.length));
+  const theme = banner.accentColor ? gradientFromAccent(banner.accentColor) : platformTheme(banner.templateKey);
+  return {
+    ...banner,
+    lines,
+    size: longest > 18 ? "sm" : longest > 15 ? "md" : "lg",
+    // Sticker + code come from the real promo copy (admin override wins)
+    badge: parseBadgeText(banner.badgeText) ?? derivePromoBadge(banner.title, banner.description),
+    code: banner.promoCode?.trim().toUpperCase() || derivePromoCode(`${banner.title} ${banner.description}`),
+    icon: derivePromoIcon(`${banner.title} ${banner.description}`),
+    ...theme,
+  };
+}
+
+function PromoIconSvg({ kind }: { kind: PromoIcon }) {
+  switch (kind) {
+    case "bird": return <path d="M16 7h.01M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20M20 7l2 .5-2 .5M10 18v3M14 17.75V21M7 18a6 6 0 0 0 3.84-10.61" />;
+    case "truck": return <><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></>;
+    case "basket": return <path d="m5 11 4-7M19 11l-4-7M2 11h20M4 11l1.7 8.1a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 2-1.6L20 11" />;
+    case "cup": return <path d="M5 8h14l-1.5 13h-11zM7 8l1-4h8l1 4M12 4V2h3" />;
+    default: return <path d="M3 2v7a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3Zm0 0v7" />;
+  }
+}
+
 export function PromotionBanners() {
   const selectedLocation = useSelectedDeliveryLocation();
   const selectedLat = selectedLocation?.lat;
   const selectedLng = selectedLocation?.lng;
   const [campaigns, setCampaigns] = useState<BannerContent[]>([]);
-  const [rotationSeconds, setRotationSeconds] = useState(5);
-  const [position, setPosition] = useState(0);
-  const [repositioning, setRepositioning] = useState(false);
-  const [paused, setPaused] = useState(false);
-  const [dragging, setDragging] = useState(false);
-  const [dragOffset, setDragOffset] = useState(0);
-  const pointerRef = useRef<{ id: number; x: number; y: number; width: number; offset: number; horizontal: boolean } | null>(null);
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [broken, setBroken] = useState<Set<string>>(() => new Set());
+  const [copied, setCopied] = useState<string | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
-  const suppressClick = useRef(false);
   const trackedAds = useRef(new Set<string>());
-  const banners = campaigns;
-  const slideCount = banners.length;
-  const carouselSlides = slideCount > 1
-    ? [banners[slideCount - 1], ...banners, banners[0]]
-    : banners;
-  const carouselKey = banners.map((banner) => banner.id).join("|");
-  const active = slideCount > 1 ? Math.min(Math.max(position - 1, 0), slideCount - 1) : 0;
-  const trackPercent = position * 100;
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const cardRefs = useRef<(HTMLElement | null)[]>([]);
+  const mediaRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const copyTimer = useRef<number | null>(null);
+  const motion = useRef({
+    target: 0, cur: -1.4, painted: Number.NaN, idx: -1, progress: 0, spacing: 340,
+    down: false, dragging: false, startX: 0, startY: 0, startT: 0, lastX: 0, lastTime: 0, dragV: 0, moved: 0,
+    paused: false, visible: true,
+  });
+
+  const slides = useMemo(() => campaigns.map(toSlide), [campaigns]);
+  const N = slides.length;
+  const carouselKey = slides.map((slide) => slide.id).join("|");
 
   const load = useCallback(async () => {
     requestRef.current?.abort();
@@ -132,12 +198,7 @@ export function PromotionBanners() {
       if (adResult.status === "rejected") console.error("Could not load sponsored banners.", adResult.reason);
       const platformBanners = bannerResult.status === "fulfilled" ? bannerResult.value : [];
       const paidBanners = adResult.status === "fulfilled" ? adResult.value.campaigns.map(toAdBanner) : [];
-      const nextCampaigns = [...platformBanners, ...paidBanners];
-      if (requestId === requestIdRef.current) {
-        const configuredRotation = Number(adResult.status === "fulfilled" ? adResult.value.rotationSeconds : 5);
-        setRotationSeconds(Number.isFinite(configuredRotation) && configuredRotation > 0 ? configuredRotation : 5);
-        if (bannerResult.status === "fulfilled" || adResult.status === "fulfilled") setCampaigns(nextCampaigns);
-      }
+      if (bannerResult.status === "fulfilled" || adResult.status === "fulfilled") setCampaigns([...platformBanners, ...paidBanners]);
     } finally {
       window.clearTimeout(timeout);
       if (requestRef.current === controller) requestRef.current = null;
@@ -159,197 +220,292 @@ export function PromotionBanners() {
     pollIntervalMs: 60_000,
   });
 
-  useLayoutEffect(() => {
-    setPosition(slideCount > 1 ? 1 : 0);
-    setDragOffset(0);
-  }, [carouselKey, slideCount]);
-
   useEffect(() => {
-    for (const banner of banners) {
-      if (!banner.adCampaignId || trackedAds.current.has(banner.adCampaignId)) continue;
-      trackedAds.current.add(banner.adCampaignId);
-      void fetch(`/api/ad-campaigns/${banner.adCampaignId}/track`, {
+    for (const slide of slides) {
+      if (!slide.adCampaignId || trackedAds.current.has(slide.adCampaignId)) continue;
+      trackedAds.current.add(slide.adCampaignId);
+      void fetch(`/api/ad-campaigns/${slide.adCampaignId}/track`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type: "impression" }),
       }).catch(() => undefined);
     }
-  }, [banners]);
+  }, [slides]);
 
-  const move = useCallback((direction: -1 | 1) => {
-    if (slideCount < 2 || repositioning) return;
-    setPosition((current) => promotionCarouselTargetPosition(current, slideCount, direction));
-  }, [repositioning, slideCount]);
+  /* ---------------- fan carousel engine ---------------- */
+  useIsoLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || N === 0) return;
+    const m = motion.current;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    m.target = 0;
+    m.cur = N > 1 ? -1.4 : 0; // intro swoosh into place
+    m.painted = Number.NaN;
+    m.idx = -1;
+    m.progress = 0;
 
-  useEffect(() => {
-    if (paused || slideCount < 2) return;
-    const interval = window.setInterval(() => move(1), rotationSeconds * 1000);
-    return () => window.clearInterval(interval);
-  }, [move, paused, rotationSeconds, slideCount]);
-
-  function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if (slideCount < 2 || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
-    pointerRef.current = {
-      id: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      width: event.currentTarget.clientWidth,
-      offset: 0,
-      horizontal: false,
-    };
-    setPaused(true);
-  }
-
-  function onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    const pointer = pointerRef.current;
-    if (!pointer || pointer.id !== event.pointerId) return;
-    const offset = event.clientX - pointer.x;
-    const verticalOffset = event.clientY - pointer.y;
-    if (!pointer.horizontal && Math.abs(offset) > 8 && Math.abs(offset) > Math.abs(verticalOffset)) {
-      pointer.horizontal = true;
-      event.currentTarget.setPointerCapture(event.pointerId);
-      setDragging(true);
-    }
-    if (!pointer.horizontal) return;
-    pointer.offset = offset;
-    event.preventDefault();
-    setDragOffset(offset);
-  }
-
-  function onPointerUp(event: React.PointerEvent<HTMLDivElement>, cancelled = false) {
-    const pointer = pointerRef.current;
-    if (!pointer || pointer.id !== event.pointerId) return;
-    pointerRef.current = null;
-    if (pointer.horizontal) {
-      const threshold = Math.max(42, pointer.width * 0.16);
-      if (!cancelled && Math.abs(pointer.offset) >= threshold) {
-        move(pointer.offset < 0 ? 1 : -1);
-        suppressClick.current = true;
-        window.setTimeout(() => { suppressClick.current = false; }, 350);
+    const paint = (force = false) => {
+      if (force || m.cur !== m.painted) {
+        m.painted = m.cur;
+        for (let i = 0; i < N; i += 1) {
+          const card = cardRefs.current[i];
+          if (!card) continue;
+          const o = wrap(i - m.cur, N);
+          const ao = Math.abs(o);
+          const scale = 1 - Math.min(ao, 1) * 0.06;
+          card.style.transform = `translate3d(calc(-50% + ${(o * m.spacing).toFixed(2)}px),0,0) rotate(${(o * TILT).toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+          card.style.zIndex = String(50 - Math.round(ao * 10));
+          card.style.visibility = ao > 2.2 ? "hidden" : "visible";
+          const media = mediaRefs.current[i];
+          if (media) media.style.transform = `translate3d(${(-o * 38).toFixed(1)}px,0,0)`;
+        }
       }
-      setDragOffset(0);
-      setDragging(false);
-    }
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    setPaused(false);
+      const idx = mod(Math.round(m.cur), N);
+      if (idx !== m.idx) {
+        m.idx = idx;
+        m.progress = 0;
+        setActiveIdx(idx);
+      }
+    };
+
+    const measure = () => {
+      const width = stage.clientWidth || 390;
+      const cw = Math.max(240, Math.min(340, width - 64));
+      stage.style.setProperty("--cw", `${cw}px`);
+      stage.style.setProperty("--ch", `${Math.round(cw * 0.65)}px`);
+      m.spacing = cw + 12;
+      paint(true);
+    };
+
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      if (m.visible) {
+        const ease = 1 - Math.pow(1 - (m.dragging ? 0.3 : 0.1), dt / 16.67);
+        m.cur += (m.target - m.cur) * ease;
+        if (Math.abs(m.target - m.cur) < 0.0004) m.cur = m.target;
+        paint();
+        if (N > 1 && !m.dragging && !m.paused && !reduce && !document.hidden && Math.abs(m.target - m.cur) < 0.02) {
+          m.progress += dt / AUTO_MS;
+          if (m.progress >= 1) {
+            m.target = Math.round(m.target) + 1;
+            m.progress = 0;
+          }
+        }
+      }
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    measure();
+    const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    resizeObserver?.observe(stage);
+    const visibilityObserver = typeof IntersectionObserver !== "undefined"
+      ? new IntersectionObserver(([entry]) => { m.visible = entry.isIntersecting; if (entry.isIntersecting) paint(true); })
+      : null;
+    visibilityObserver?.observe(stage);
+
+    let snapTimer = 0;
+    const onWheel = (event: WheelEvent) => {
+      if (N < 2 || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+      event.preventDefault();
+      m.target += event.deltaX / 360;
+      m.progress = 0;
+      window.clearTimeout(snapTimer);
+      snapTimer = window.setTimeout(() => { m.target = Math.round(m.target); }, 140);
+    };
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    raf = window.requestAnimationFrame(tick);
+
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(snapTimer);
+      resizeObserver?.disconnect();
+      visibilityObserver?.disconnect();
+      stage.removeEventListener("wheel", onWheel);
+    };
+  }, [carouselKey, N]);
+
+  useEffect(() => () => { if (copyTimer.current) window.clearTimeout(copyTimer.current); }, []);
+
+  const goTo = (index: number) => {
+    const m = motion.current;
+    const base = Math.round(m.target);
+    m.target = base + wrap(index - base, N);
+    m.progress = 0;
+  };
+
+  function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (N < 2 || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+    const m = motion.current;
+    m.down = true;
+    m.dragging = false;
+    m.moved = 0;
+    m.startX = m.lastX = event.clientX;
+    m.startY = event.clientY;
+    m.startT = m.target;
+    m.lastTime = performance.now();
+    m.dragV = 0;
   }
 
-  function onTransitionEnd(event: React.TransitionEvent<HTMLDivElement>) {
-    if (event.target !== event.currentTarget || event.propertyName !== "transform") return;
-    if (position === 0 || position === slideCount + 1) {
-      setRepositioning(true);
-      setPosition(position === 0 ? slideCount : 1);
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => setRepositioning(false));
-      });
+  function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const m = motion.current;
+    if (!m.down) return;
+    const dx = event.clientX - m.startX;
+    const dy = event.clientY - m.startY;
+    if (!m.dragging) {
+      if (Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) {
+        m.dragging = true;
+        // capture only once it is a real drag, so taps on the CTA still click
+        event.currentTarget.setPointerCapture(event.pointerId);
+        stageRef.current?.classList.add("is-drag");
+      } else if (Math.abs(dy) > 8) {
+        m.down = false;
+        return;
+      } else return;
+    }
+    m.moved = Math.max(m.moved, Math.abs(dx));
+    m.target = m.startT - dx / m.spacing;
+    const now = performance.now();
+    const dt = Math.max(1, now - m.lastTime);
+    m.dragV = 0.8 * m.dragV + 0.2 * ((event.clientX - m.lastX) / dt);
+    m.lastX = event.clientX;
+    m.lastTime = now;
+  }
+
+  function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    const m = motion.current;
+    if (!m.down) return;
+    m.down = false;
+    if (m.dragging) {
+      m.dragging = false;
+      stageRef.current?.classList.remove("is-drag");
+      m.target = Math.round(m.target - (m.dragV * 240) / m.spacing);
+      m.progress = 0;
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     }
   }
 
-  if (!banners.length) return null;
+  // a drag is not a tap; tapping a side card brings it to the centre
+  function onClickCapture(event: ReactMouseEvent<HTMLDivElement>) {
+    const m = motion.current;
+    if (m.moved > 6) {
+      event.preventDefault();
+      event.stopPropagation();
+      m.moved = 0;
+      return;
+    }
+    const card = (event.target as HTMLElement).closest<HTMLElement>("[data-slide]");
+    if (!card) return;
+    const index = Number(card.dataset.slide);
+    if (Math.abs(wrap(index - m.cur, N)) > 0.5) {
+      event.preventDefault();
+      event.stopPropagation();
+      goTo(index);
+    }
+  }
+
+  function onKeyDown(event: ReactKeyboardEvent<HTMLElement>) {
+    if (N < 2) return;
+    const m = motion.current;
+    if (event.key === "ArrowRight") { m.target = Math.round(m.target) + 1; m.progress = 0; }
+    if (event.key === "ArrowLeft") { m.target = Math.round(m.target) - 1; m.progress = 0; }
+  }
+
+  function copyCode(event: ReactMouseEvent<HTMLButtonElement>, code: string) {
+    event.preventDefault();
+    event.stopPropagation();
+    try { void navigator.clipboard?.writeText(code).catch(() => undefined); } catch { /* clipboard is optional */ }
+    setCopied(code);
+    if (copyTimer.current) window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopied(null), 1400);
+  }
+
+  if (!N) return null;
 
   return <section
-    className="cm-promo-section"
+    className="cm-hc"
+    aria-roledescription="carousel"
     aria-label="Fetcha highlights"
-    onMouseEnter={() => setPaused(true)}
-    onMouseLeave={() => setPaused(false)}
-    onFocusCapture={() => setPaused(true)}
+    onMouseEnter={() => { motion.current.paused = true; }}
+    onMouseLeave={() => { motion.current.paused = false; }}
+    onFocusCapture={() => { motion.current.paused = true; }}
     onBlurCapture={(event) => {
-      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false);
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) motion.current.paused = false;
     }}
+    onKeyDown={onKeyDown}
   >
     <div
-      className="cm-promo-stage"
-      aria-roledescription="carousel"
+      ref={stageRef}
+      className="cm-hc-stage"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={(event) => onPointerUp(event)}
-      onPointerCancel={(event) => onPointerUp(event, true)}
-      onClickCapture={(event) => {
-        if (!suppressClick.current) return;
-        event.preventDefault();
-        event.stopPropagation();
-        suppressClick.current = false;
-      }}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onClickCapture={onClickCapture}
     >
-      <div
-        className={`cm-promo-track${dragging ? " is-dragging" : ""}${repositioning ? " is-repositioning" : ""}`}
-        style={{ transform: `translate3d(calc(-${trackPercent}% + ${dragOffset}px), 0, 0)` }}
-        onTransitionEnd={onTransitionEnd}
-      >
-        {carouselSlides.map((banner, index) => {
-          const clone = slideCount > 1 && (index === 0 || index === carouselSlides.length - 1);
-          const logicalIndex = promotionSlideIndex(index, slideCount, clone);
-          const isActive = !clone && logicalIndex === active;
-          const adCampaignId = banner.adCampaignId;
-          if (adCampaignId) {
-            return <article
-              key={`${clone ? `clone-${index}` : "slide"}-${banner.id}`}
-              className="cm-promo-banner cm-promo-ad"
-              role="group"
-              aria-roledescription="slide"
-              aria-label={`${logicalIndex + 1} of ${slideCount}`}
-              aria-hidden={!isActive}
-            >
-              <Link
-                className="cm-ad-hero"
-                style={{ "--ad-accent": banner.accentColor ?? "#25400f" } as React.CSSProperties}
-                href={banner.href}
-                tabIndex={isActive ? 0 : -1}
-                draggable={false}
-                onClick={() => trackAdCampaignClick(adCampaignId)}
-              >
-                {banner.imageUrl && <Image src={banner.imageUrl} alt="" fill sizes="(max-width: 640px) 100vw, 700px" draggable={false} unoptimized />}
-                <span>
-                  <em>Sponsored</em>
-                  <strong>{banner.title}</strong>
-                  <small>{banner.description}</small>
-                  <b>{banner.ctaLabel}</b>
-                </span>
-              </Link>
-            </article>;
-          }
-          if (AD_TEMPLATES.some((template) => template.id === banner.templateKey)) {
-            return <article
-              key={`${clone ? `clone-${index}` : "slide"}-${banner.id}`}
-              className={`cm-promo-banner cm-promo-vendor-template cm-promo-vendor-template--${banner.templateKey}`}
-              role="group"
-              aria-roledescription="slide"
-              aria-label={`${logicalIndex + 1} of ${slideCount}`}
-              aria-hidden={!isActive}
-            >
-              <Link className="cm-promo-vendor-link" href={banner.href} tabIndex={isActive ? 0 : -1} draggable={false}>
-                <Image className="cm-promo-vendor-image" src={banner.imageUrl} alt="" width={1200} height={600} draggable={false} unoptimized />
-                <span className="cm-promo-vendor-copy">
-                  <em>{banner.eyebrow}</em>
-                  <strong>{banner.title}</strong>
-                  {banner.description && <small>{banner.description}</small>}
-                  <b>{banner.ctaLabel}</b>
-                </span>
-              </Link>
-            </article>;
-          }
-          return <article
-            key={`${clone ? `clone-${index}` : "slide"}-${banner.id}`}
-            className={`cm-promo-banner cm-promo-banner--${banner.templateKey}`}
-            role="group"
-            aria-roledescription="slide"
-            aria-label={`${logicalIndex + 1} of ${slideCount}`}
-            aria-hidden={!isActive}
-          >
-            <Link className="cm-promo-link" href={banner.href} tabIndex={isActive ? 0 : -1} draggable={false}>
-              <div className="cm-promo-copy">
-                <span className="cm-promo-eyebrow">{banner.eyebrow}</span>
-                <h2>{banner.title}</h2>
-                <p>{banner.description}</p>
-                <span className="cm-promo-cta">{banner.ctaLabel} <span aria-hidden>→</span></span>
+      {slides.map((slide, i) => {
+        const on = i === activeIdx;
+        const hasPhoto = Boolean(slide.imageUrl) && !broken.has(slide.id);
+        const onLink = () => { if (slide.adCampaignId) trackAdCampaignClick(slide.adCampaignId); };
+        const cta = slide.ctaLabel || "View deal";
+        return <article
+          key={slide.id}
+          ref={(el) => { cardRefs.current[i] = el; }}
+          data-slide={i}
+          className={`cm-hc-card${on ? " on" : ""}${hasPhoto ? "" : " nophoto"}`}
+          style={{ "--g1": slide.g1, "--g2": slide.g2 } as CSSProperties}
+          role="group"
+          aria-roledescription="slide"
+          aria-label={`${i + 1} of ${N}`}
+          aria-hidden={!on}
+        >
+          <div className="cm-hc-deco" />
+          {hasPhoto
+            ? <>
+              <div className="cm-hc-media" ref={(el) => { mediaRefs.current[i] = el; }}>
+                <Image
+                  src={slide.imageUrl}
+                  alt=""
+                  fill
+                  sizes="(max-width: 640px) 90vw, 340px"
+                  draggable={false}
+                  unoptimized
+                  onError={() => setBroken((current) => new Set(current).add(slide.id))}
+                />
               </div>
-              <Image className="cm-promo-image" src={banner.imageUrl} alt="" width={148} height={148} draggable={false} unoptimized />
-            </Link>
-          </article>;
-        })}
-      </div>
+              <div className="cm-hc-shade" />
+            </>
+            : <div className="cm-hc-wm"><svg viewBox="0 0 24 24" aria-hidden="true"><PromoIconSvg kind={slide.icon} /></svg></div>}
+
+          <Link className="cm-hc-cover" href={slide.href} tabIndex={-1} aria-hidden="true" draggable={false} onClick={onLink} />
+
+          <span className="cm-hc-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><PromoIconSvg kind={slide.icon} /></svg></span>
+          <span className="cm-hc-eyebrow">{slide.eyebrow || "Sponsored"}</span>
+          {slide.badge && <div className={`cm-hc-badge${slide.dark ? " dark" : ""}${Math.max(slide.badge.top.length, slide.badge.bottom.length) > 7 ? " sm" : Math.max(slide.badge.top.length, slide.badge.bottom.length) > 5 ? " md" : ""}`} aria-hidden="true">
+            <span>{slide.badge.top}{slide.badge.bottom && <><br />{slide.badge.bottom}</>}</span>
+          </div>}
+
+          <div className="cm-hc-txt">
+            <h2 className={`cm-hc-title cm-hc-title--${slide.size}`} aria-label={slide.title}>
+              {slide.lines.map((line, k) => <span className="cm-hc-ln" key={k}>
+                <span style={{ "--d": `${(0.08 + k * 0.09).toFixed(2)}s` } as CSSProperties}>{line}</span>
+              </span>)}
+            </h2>
+            {slide.description && <p className="cm-hc-sub">{slide.description}</p>}
+            <div className="cm-hc-acts">
+              <Link className="cm-hc-cta" href={slide.href} tabIndex={on ? 0 : -1} draggable={false} onClick={onLink}>
+                {cta}
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+              </Link>
+              {slide.code && <button type="button" className="cm-hc-code" tabIndex={on ? 0 : -1} onClick={(event) => copyCode(event, slide.code!)}>
+                {copied === slide.code ? "Copied ✓" : <>Code <b>{slide.code}</b></>}
+              </button>}
+            </div>
+          </div>
+        </article>;
+      })}
     </div>
   </section>;
 }
