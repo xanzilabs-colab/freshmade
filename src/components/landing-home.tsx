@@ -34,7 +34,8 @@ function Header({ open, setOpen, onLegalLink }: { open: boolean; setOpen: (value
   return <header>
     <div className="w">
       <a className="logo" href="#/" aria-label="Fetcha home" onClick={close}><i className="wm" aria-hidden="true" /></a>
-      <button className="bg" id="bg" type="button" aria-label="Menu" aria-expanded={open} aria-controls="nav" onClick={() => setOpen(!open)}><i /><i /></button>
+      <button className="bg" id="bg" type="button" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="nav" onClick={() => setOpen(!open)}><i /><i /></button>
+      <button className="nav-scrim" type="button" aria-label="Close menu" aria-hidden={!open} tabIndex={open ? 0 : -1} onClick={close} />
       <nav id="nav">
         <a href="#what" onClick={close}>food &amp; shop</a>
         <a href="#errands" onClick={close}>errands</a>

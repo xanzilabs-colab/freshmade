@@ -52,7 +52,7 @@ html:has(.fl){scroll-behavior:smooth;scroll-padding-top:84px}
 .fl .hero .w>*{position:relative;z-index:1}
 .fl .hero .w>.ghost{position:absolute;z-index:0}
 .fl .hero h1{color:#fff;font-family:var(--fd);font-size:clamp(44px,5.6vw,84px);line-height:.95;letter-spacing:.005em}
-.fl .hero .sub{font-size:clamp(18px,1.6vw,21px);font-weight:600;max-width:26em;margin:20px 0 0}
+.fl .hero .sub{font-size:clamp(18px,1.6vw,21px);font-weight:600;max-width:26em;margin:20px 0 0;color:#fff}
 .fl .ghost{position:absolute;width:62%;right:-14%;top:-18%;aspect-ratio:1134/968;background:var(--rw) center/contain no-repeat;opacity:.14}
 .fl .route{position:relative;height:130px;margin-top:26px;max-width:520px}
 .fl .rl{position:absolute;left:0;right:0;bottom:16px;border-top:4px dashed rgba(255,255,255,.75)}
@@ -171,14 +171,17 @@ html:has(.fl){scroll-behavior:smooth;scroll-padding-top:84px}
 .fl{--sk:7vw}
 html:has(.fl){scroll-padding-top:76px}
 .fl .bg{display:block}
-.fl #nav{position:fixed;z-index:41;left:0;right:0;top:68px;bottom:0;background:var(--t);color:var(--ink);flex-direction:column;align-items:stretch;gap:0;padding:6px 22px calc(40px + env(safe-area-inset-bottom));overflow-y:auto;transform:translateX(105%);visibility:hidden;pointer-events:none;transition:transform .5s var(--ease),visibility 0s .5s}
+.fl .bg{z-index:42}
+.fl .nav-scrim{display:none;position:fixed;z-index:40;inset:0;border:0;padding:0;background:rgba(8,28,27,.48);opacity:0;transition:opacity .35s var(--ease)}
+.fl.mo .nav-scrim{display:block;opacity:1}
+.fl #nav{position:fixed;z-index:41;left:auto;right:0;top:68px;bottom:0;width:min(380px,88vw);background:var(--cream);color:var(--ink);box-shadow:-18px 0 40px rgba(8,28,27,.2);flex-direction:column;align-items:stretch;gap:0;padding:6px 22px calc(40px + env(safe-area-inset-bottom));overflow-y:auto;transform:translateX(105%);visibility:hidden;pointer-events:none;transition:transform .5s var(--ease),visibility 0s .5s}
 .fl.mo #nav{transform:none;visibility:visible;pointer-events:auto;transition:transform .5s var(--ease),visibility 0s}
 .fl.mo{overflow:hidden}
 .fl #nav :focus-visible{outline-color:var(--ink)}
 .fl #nav>a:not(.btn){font:400 40px/1 var(--fd);letter-spacing:.005em;padding:18px 0;border-bottom:1px solid rgba(8,48,47,.25);background:none}
 .fl #nav .btn{margin-top:26px;min-height:60px;background:var(--sun);color:var(--ink);font-size:21px}
 .fl #nav .sub{display:block;margin-top:28px;font:700 16px var(--f);letter-spacing:0}
-.fl #nav .sub b{display:block;margin:16px 0 4px;font:400 20px var(--fd);color:#fff}
+.fl #nav .sub b{display:block;margin:16px 0 4px;font:400 20px var(--fd);color:var(--td)}
 .fl #nav .sub a{display:inline-block;margin-right:20px;padding:8px 0}
 .fl .hero .w,.fl .ap .w,.fl .fq .w{grid-template-columns:1fr}
 .fl .hero .w{gap:24px}
@@ -206,7 +209,7 @@ html:has(.fl){scroll-padding-top:76px}
 .fl header{height:64px}
 .fl .wm{height:28px}
 .fl footer .wm{height:34px}
-.fl #nav{top:64px}
+.fl #nav{top:64px;padding-top:14px}
 .fl .bg{width:44px;height:44px}
 .fl .bg i:nth-child(1){top:15px}
 .fl .bg i:nth-child(2){top:24px}
