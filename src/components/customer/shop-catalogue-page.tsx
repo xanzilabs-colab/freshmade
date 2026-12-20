@@ -352,7 +352,7 @@ export function ShopCataloguePage({
           ? <Image src={product.image} alt={product.name} fill sizes="(max-width: 639px) 42vw, 220px" unoptimized loading="lazy" decoding="async" />
           : <span aria-hidden="true">🛒</span>}
         {product.sponsored && <span className="cm-shop-sponsored">Sponsored</span>}
-        {variant !== "compact" && variant !== "hero" && (quantity > 0
+        {variant === "standard" && (quantity > 0
           ? <div className="cm-shop-redesign-stepper">
             <button type="button" aria-label={`Remove one ${product.name}`} onClick={() => setQuantity(product.menuProductId, quantity - 1, maxQuantity, () => addProduct(product))}>−</button>
             <span>{quantity}</span>
@@ -373,6 +373,17 @@ export function ShopCataloguePage({
             : <button className="cm-shop-compact-add" type="button" aria-label={`Add ${product.name}`} disabled={(!product.availableNow && !canSchedule) || maxQuantity === 0} onClick={() => addProduct(product)}>+</button>}
         </>}
       </div>
+      {variant === "list" && <div className="cm-shop-redesign-list-action">
+        {quantity > 0
+          ? <div className="cm-shop-redesign-stepper" role="group" aria-label={`Quantity of ${product.name}`}>
+            <button type="button" aria-label={`Remove one ${product.name}`} onClick={() => setQuantity(product.menuProductId, quantity - 1, maxQuantity, () => addProduct(product))}>−</button>
+            <span aria-live="polite">{quantity}</span>
+            <button type="button" aria-label={`Add one ${product.name}`} disabled={quantity >= maxQuantity} onClick={() => setQuantity(product.menuProductId, quantity + 1, maxQuantity, () => addProduct(product))}>+</button>
+          </div>
+          : <button className="cm-shop-redesign-add cm-shop-redesign-list-add" type="button" aria-label={`Add ${product.name}`} disabled={!product.availableNow && !canSchedule} onClick={() => addProduct(product)}>
+            <Image src="/assets/icons-more/plus.png" alt="" width={24} height={24} unoptimized />
+          </button>}
+      </div>}
       {variant !== "compact" && <div className="cm-shop-redesign-copy">
         <strong title={product.name}>{product.name}</strong>
         <small>{product.sizeLabel ?? "Standard"}</small>

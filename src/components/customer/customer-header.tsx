@@ -14,10 +14,18 @@ type Props = {
   scrolled?: boolean;
 };
 
-type SelectedLocation = { lat?: number; lng?: number; accuracy?: number; label?: string; isCurrentLocation?: boolean };
+type SelectedLocation = { lat?: number; lng?: number; accuracy?: number; label?: string; street?: string; landmark?: string; isCurrentLocation?: boolean };
 
 function coordinateLocationLabel() {
   return "Current location";
+}
+
+function streetAddressLabel(location?: SelectedLocation) {
+  const street = location?.street?.trim() || location?.landmark?.trim();
+  if (street) return street.split(",")[0].trim();
+  const label = location?.label?.trim();
+  if (!label || isUnresolvedLocationLabel(label)) return "";
+  return label.split(",")[0].trim();
 }
 
 function isUnresolvedLocationLabel(label: string) {
@@ -32,7 +40,7 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
   const path = usePathname();
   const { lines, ready } = useCart();
   const cartCount = lines.reduce((total, line) => total + line.qty, 0);
-  const [selectedLocation, setSelectedLocation] = useState(locationLabel ?? "Add address");
+  const [selectedLocation, setSelectedLocation] = useState(streetAddressLabel({ label: locationLabel }) || "Add address");
 
   useEffect(() => {
     let active = true;
@@ -49,7 +57,7 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
         try {
           selected = JSON.parse(localStorage.getItem("freshamade-location") ?? "null") as SelectedLocation | undefined;
         } catch {
-          setSelectedLocation(locationLabel || "Add address");
+          setSelectedLocation(streetAddressLabel({ label: locationLabel }) || "Add address");
           return;
         }
       }
@@ -67,11 +75,11 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
         const controller = new AbortController();
         lookupController = controller;
         setSelectedLocation(coordinateLocationLabel());
-        const saveLabel = (resolvedLabel: string) => {
+        const saveLabel = (resolvedLabel: string, street: string) => {
           if (!active || currentLookupId !== lookupId) return;
           resolvedLocationKey = locationKey;
-          const detail = { ...selected, label: resolvedLabel, isCurrentLocation: true };
-          setSelectedLocation(resolvedLabel);
+          const detail = { ...selected, label: resolvedLabel, street, isCurrentLocation: true };
+          setSelectedLocation(streetAddressLabel(detail) || coordinateLocationLabel());
           try {
             localStorage.setItem("freshamade-location", JSON.stringify(detail));
           } catch (reason) {
@@ -84,7 +92,7 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
           setSelectedLocation(coordinateLocationLabel());
         };
         void reverseGeocode(lat, lng, controller.signal).then((address) => {
-          if (address?.formattedAddress) saveLabel(address.formattedAddress);
+          if (address?.formattedAddress) saveLabel(address.formattedAddress, address.street);
           else showLocationFallback();
         }).catch(() => {
           if (!controller.signal.aborted) showLocationFallback();
@@ -92,11 +100,11 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
         return;
       }
 
-      setSelectedLocation(label && !isUnresolvedLocationLabel(label)
-        ? label
-        : typeof lat === "number" && Number.isFinite(lat) && typeof lng === "number" && Number.isFinite(lng)
+      setSelectedLocation(streetAddressLabel(selected)
+        || streetAddressLabel({ label: locationLabel })
+        || (typeof lat === "number" && Number.isFinite(lat) && typeof lng === "number" && Number.isFinite(lng)
           ? coordinateLocationLabel()
-          : locationLabel || "Add address");
+          : "Add address"));
     }
 
     const onLocationUpdated = (event: Event) => {
