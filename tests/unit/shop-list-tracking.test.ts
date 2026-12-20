@@ -13,6 +13,11 @@ describe("Shop List tracking", () => {
   });
 
   it("shows confirmed payment separately from the driver lifecycle", () => {
+    expect(shopListTracking({ listStatus: "claimed", paymentStatus: "paid", runStatus: "claimed" })).toMatchObject({
+      status: "claimed",
+      label: "Payment confirmed · shopper can start",
+      step: 3,
+    });
     expect(shopListTracking({ listStatus: "paid", paymentStatus: "paid", runStatus: "open" }).label)
       .toBe("Payment received · waiting for a shopper");
     expect(shopListTracking({ listStatus: "shopping", paymentStatus: "paid", runStatus: "shopping" }).label)

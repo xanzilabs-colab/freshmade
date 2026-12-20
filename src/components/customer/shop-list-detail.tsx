@@ -263,7 +263,24 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
         window.location.assign(body.redirectUrl);
         return;
       }
-      setNotice(body.status === "paid" ? "Payment received. Your shopper can now start." : "Payment is processing. We’ll update your Shop List when it clears.");
+      if (body.status === "paid") {
+        setList((current) => current ? {
+          ...current,
+          payment_status: "paid",
+          payment_option: paymentOption,
+          paid_at: current.paid_at ?? new Date().toISOString(),
+        } : current);
+        setNotice("Payment received. Your shopper can now start.");
+        idempotencyKey.current = null;
+        try {
+          await load();
+        } catch (reason) {
+          setError(`Payment was received, but we couldn’t refresh your Shop List. ${reason instanceof Error ? reason.message : "Refresh the page to see the latest status."}`);
+        }
+        return;
+      }
+      if (body.status !== "processing") throw new Error("The payment response did not confirm a payable status.");
+      setNotice("Payment is processing. We’ll update your Shop List when it clears.");
       await load();
     } catch (reason) {
       if (shouldResetKey) idempotencyKey.current = null;
