@@ -74,6 +74,8 @@ export function AdminPromotionBanners() {
   const [message, setMessage] = useState("");
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
   const imageInput = useRef<HTMLInputElement>(null);
+  const editorRef = useRef<HTMLFormElement>(null);
+  const editorTemplateKey = draft?.templateKey;
 
   useEffect(() => {
     if (!selectedImage) {
@@ -84,6 +86,11 @@ export function AdminPromotionBanners() {
     setSelectedImageUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [selectedImage]);
+
+  useEffect(() => {
+    if (!editorTemplateKey) return;
+    editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [editorTemplateKey, editingId]);
 
   const load = useCallback(async () => {
     const response = await fetch("/api/admin/promotion-banners", { cache: "no-store" });
@@ -243,7 +250,7 @@ export function AdminPromotionBanners() {
     {error && <p className="admin-promo-alert is-error" role="alert">{error}</p>}
     {message && <p className="admin-promo-alert is-success" role="status">{message}</p>}
 
-    {draft && <form className="admin-promo-editor card" onSubmit={(event) => void save(event)}>
+    {draft && <form ref={editorRef} className="admin-promo-editor card" onSubmit={(event) => void save(event)}>
       <div className="admin-promo-editor-heading">
         <div>
           <p className="admin-eyebrow">{editingId ? "EDIT CAMPAIGN" : "NEW CAMPAIGN"}</p>
