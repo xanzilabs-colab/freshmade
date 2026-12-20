@@ -55,6 +55,8 @@ export type DriverShopRun = {
   }[];
 };
 
+type RunReceipt = NonNullable<DriverShopRun["shop_run_receipts"]>[number];
+
 const money = (cents: number) => new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(cents / 100);
 
 export function DriverShopRuns({ board, active, onReload }: {
@@ -67,6 +69,7 @@ export function DriverShopRuns({ board, active, onReload }: {
   const [busy, setBusy] = useState("");
   const [runErrors, setRunErrors] = useState<Record<string, string>>({});
   const [runMessages, setRunMessages] = useState<Record<string, string>>({});
+  const [recentlyUploadedReceipts, setRecentlyUploadedReceipts] = useState<Record<string, RunReceipt[]>>({});
   const [receiptProgress, setReceiptProgress] = useState<Record<string, string>>({});
   const [fullscreen, setFullscreen] = useState<string | null>(null);
   const [bagCounts, setBagCounts] = useState<Record<string, number>>({});
@@ -162,11 +165,14 @@ export function DriverShopRuns({ board, active, onReload }: {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ path: upload.path, fileName: file.name, shopName: values.shop.trim(), totalCents: Math.round(total * 100) }),
       });
-      const saved = await saveResponse.json() as { receipt?: { file_name?: string }; error?: string };
-      if (!saveResponse.ok) throw new Error(saved.error ?? "Could not save this receipt.");
-      setRunMessages((current) => ({ ...current, [runId]: `${saved.receipt?.file_name ?? file.name} uploaded successfully.` }));
-      setReceiptProgress((current) => ({ ...current, [runId]: "Refreshing Shop Run…" }));
-      await onReload();
+      const saved = await saveResponse.json() as { receipt?: RunReceipt; error?: string };
+      if (!saveResponse.ok || !saved.receipt) throw new Error(saved.error ?? "Could not save this receipt.");
+      const uploadedReceipt = saved.receipt;
+      setRecentlyUploadedReceipts((current) => ({
+        ...current,
+        [runId]: [...(current[runId] ?? []).filter((item) => item.id !== uploadedReceipt.id), uploadedReceipt],
+      }));
+      setRunMessages((current) => ({ ...current, [runId]: `${uploadedReceipt.file_name ?? file.name} uploaded successfully.` }));
     } catch (reason) {
       setRunErrors((current) => ({ ...current, [runId]: reason instanceof Error ? reason.message : "Could not upload this receipt." }));
     } finally {
@@ -188,6 +194,9 @@ export function DriverShopRuns({ board, active, onReload }: {
     })).filter((group) => group.items.length > 0);
     const groupedItemIds = new Set(itemGroups.flatMap((group) => group.items.map((item) => item.id)));
     const ungroupedItems = items.filter((item) => !groupedItemIds.has(item.id));
+    const receiptsById = new Map((recentlyUploadedReceipts[run.id] ?? []).map((receipt) => [receipt.id, receipt]));
+    for (const receipt of run.shop_run_receipts ?? []) receiptsById.set(receipt.id, receipt);
+    const receipts = [...receiptsById.values()];
     const paymentWindowExpired = Boolean(run.claim_expires_at && Date.parse(run.claim_expires_at) <= Date.now());
     const isExpanded = fullscreen === run.id;
     const hasListContent = run.status === "shopping" ? isActive : !isActive || isExpanded;
@@ -224,9 +233,9 @@ export function DriverShopRuns({ board, active, onReload }: {
         <span style={{ width: `${items.length ? done / items.length * 100 : 0}%` }} />
       </div>
       <p className="driver-sub">{done} of {items.length} items updated · {items.filter((item) => item.status === "found").length} found · {items.filter((item) => item.status === "not_found").length} not found · {items.filter((item) => item.status === "skipped").length} skipped</p>
-      {run.shop_run_receipts && run.shop_run_receipts.length > 0 && <section className="driver-shop-run-receipts" aria-label="Uploaded till slips">
+      {receipts.length > 0 && <section className="driver-shop-run-receipts" aria-label="Uploaded till slips" aria-live="polite">
         <h4>Uploaded till slips</h4>
-        {run.shop_run_receipts.map((receipt) => <div className="driver-shop-run-receipt" key={receipt.id}>
+        {receipts.map((receipt) => <div className="driver-shop-run-receipt" key={receipt.id}>
           <span className="driver-shop-run-receipt-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v5h5M10 12h5M10 16h5" /></svg>
           </span>

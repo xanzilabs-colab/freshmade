@@ -168,9 +168,6 @@ export function ShopListsHome() {
           )}
         </div>
       </main>
-      <Link className="cm-shoplist-fab" href="/shop-lists/new">
-        <ShopListIcon name="plus" size={18} /> New list
-      </Link>
     </div>
   );
 }
