@@ -23,6 +23,7 @@ import { matchesShopCatalogueCategory } from "@/lib/shop-catalogue-category";
 import { insertSponsored } from "@/lib/marketplace-sponsored";
 import { ShopCataloguePage } from "./shop-catalogue-page";
 import { localMarketBundleLabel } from "@/lib/local-markets";
+import { formatDistanceMeters } from "@/lib/geo";
 import { shopCoverPlaceholder, SHOP_LOGO_PLACEHOLDER } from "@/lib/shop-image-placeholders";
 import { ShopFallbackImage } from "./shop-fallback-image";
 import {
@@ -93,6 +94,7 @@ type Vendor = {
   accepts_delivery: boolean;
   accepts_collection: boolean;
   minimum_order_cents: number;
+  distance_m?: number | null;
   default_prep_minutes?: number | null;
   average_rating?: number;
   review_count?: number;
@@ -588,11 +590,21 @@ function featuredStoreAveragePrepMinutes(vendor: Vendor) {
   return typeof average === "number" && average > 0 ? Math.round(average) : null;
 }
 
+function allStorePrepTime(vendor: Vendor) {
+  const average = featuredStoreAveragePrepMinutes(vendor);
+  return average === null ? "Prep time unavailable" : `${Math.max(5, average - 5)} - ${average + 5} mins`;
+}
+
 function VendorCard({
   vendor,
   sponsored = false,
   offersOnly = false,
   featuredEats = false,
+  allStoresCard = false,
+  favorite = false,
+  favoriteLoading = false,
+  favoriteSaving = false,
+  onToggleFavorite,
   adHref,
   onAdClick,
 }: {
@@ -600,6 +612,11 @@ function VendorCard({
   sponsored?: boolean;
   offersOnly?: boolean;
   featuredEats?: boolean;
+  allStoresCard?: boolean;
+  favorite?: boolean;
+  favoriteLoading?: boolean;
+  favoriteSaving?: boolean;
+  onToggleFavorite?: (vendorId: string) => void;
   adHref?: string;
   onAdClick?: () => void;
 }) {
@@ -615,6 +632,45 @@ function VendorCard({
   const averagePrepMinutes = featuredEats ? featuredStoreAveragePrepMinutes(vendor) : null;
   const averageRating = vendor.average_rating ?? 0;
   const reviewCount = vendor.review_count ?? 0;
+  if (allStoresCard) {
+    const categories = [...new Set(vendor.categories.map(({ name }) => name.trim()).filter(Boolean))].slice(0, 2);
+    const description = vendor.description?.trim() || categories.join(" · ") || vendor.category?.name || "Local shop";
+    return <article className="cm-vendor-card cm-vendor-card--all-stores">
+      <Link className="cm-all-store-card-link" href={destination} aria-label={`Open ${vendor.business_name}`} onPointerEnter={prefetchDestination} onFocus={prefetchDestination} onClick={onAdClick}>
+        <div className="cm-all-store-cover">
+          <ShopFallbackImage src={vendor.cover} fallbackSrc={shopCoverPlaceholder(vendor.id)} alt="" fill sizes="(max-width: 639px) 32vw, 220px" unoptimized />
+        </div>
+        <div className="cm-all-store-details">
+          <h3 title={vendor.business_name}>{vendor.business_name}</h3>
+          <p className="cm-all-store-description">{description}</p>
+          <div className="cm-all-store-rating">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9z" /></svg>
+            <strong>{averageRating > 0 ? averageRating.toFixed(1) : "New"}</strong>
+            <span>{reviewCount > 0 ? `${reviewCount.toLocaleString()} reviews` : "No reviews yet"}</span>
+          </div>
+          <div className="cm-all-store-meta">
+            <span>{allStorePrepTime(vendor)}</span>
+            <span>{formatDistanceMeters(vendor.distance_m) ?? "Distance unavailable"}</span>
+          </div>
+          <div className="cm-all-store-location">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>
+            <span>{vendor.public_area_label?.trim() || "Location unavailable"}</span>
+          </div>
+          {vendor.promotionLabel && <div className="cm-all-store-promotion"><PromotionTag label={vendor.promotionLabel} /></div>}
+        </div>
+      </Link>
+      <button
+        type="button"
+        className="cm-all-store-favorite"
+        aria-label={favorite ? `Remove ${vendor.business_name} from favourites` : `Add ${vendor.business_name} to favourites`}
+        aria-pressed={favorite}
+        disabled={favoriteLoading || favoriteSaving || !onToggleFavorite}
+        onClick={() => onToggleFavorite?.(vendor.id)}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-8-4.7-8-10.5a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 10.5-8 10.5z" /></svg>
+      </button>
+    </article>;
+  }
   return <article className={`cm-vendor-card cm-vendor-card--featured${featuredEats ? " cm-vendor-card--eats-featured" : ""}${offersOnly ? " cm-vendor-card--offers" : ""}`}>
     <Link href={destination} aria-label={`Open ${vendor.business_name}`} onPointerEnter={prefetchDestination} onFocus={prefetchDestination} onClick={onAdClick}>
       <div className="cm-vendor-photo cm-featured-cover">
@@ -852,6 +908,10 @@ export function MarketHome({
   const [searchSheet, setSearchSheet] = useState<"closed" | "open" | "closing">("closed");
   const [shopListCount, setShopListCount] = useState<number | null>(null);
   const [shopListSummaryError, setShopListSummaryError] = useState("");
+  const [favoriteVendorIds, setFavoriteVendorIds] = useState<Set<string>>(() => new Set());
+  const [favoriteVendorIdsReady, setFavoriteVendorIdsReady] = useState(false);
+  const [favoriteSavingVendorIds, setFavoriteSavingVendorIds] = useState<Set<string>>(() => new Set());
+  const [favoriteError, setFavoriteError] = useState("");
   const [activeBrowseCategory, setActiveBrowseCategory] = useState(initialCategory);
   const [activeBrowseService, setActiveBrowseService] = useState(initialService);
   const [activeBrowseDepartment, setActiveBrowseDepartment] = useState<{ id: string; slug: string; name: string; parent_id: string | null } | null>(null);
@@ -923,6 +983,64 @@ export function MarketHome({
     enabled: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
     pollIntervalMs: 30_000,
   });
+  useEffect(() => {
+    if (browseMode) return;
+    let active = true;
+    const loadFavoriteVendors = async () => {
+      try {
+        await ensureCustomerSession();
+        const response = await fetch("/api/customer/favorites", { cache: "no-store" });
+        const result = await response.json() as { vendorIds?: string[]; error?: string };
+        if (!response.ok) throw new Error(result.error ?? "Could not load saved shops.");
+        if (!Array.isArray(result.vendorIds) || !result.vendorIds.every((id) => typeof id === "string")) {
+          throw new Error("Saved shops response was invalid.");
+        }
+        if (active) {
+          setFavoriteVendorIds(new Set(result.vendorIds));
+          setFavoriteError("");
+        }
+      } catch (reason) {
+        if (active) {
+          setFavoriteError(reason instanceof Error ? reason.message : "Could not load saved shops.");
+          console.error("Could not load saved shops.", reason);
+        }
+      } finally {
+        if (active) setFavoriteVendorIdsReady(true);
+      }
+    };
+    void loadFavoriteVendors();
+    return () => { active = false; };
+  }, [browseMode]);
+  const toggleVendorFavorite = useCallback(async (vendorId: string) => {
+    if (favoriteSavingVendorIds.has(vendorId)) return;
+    const shouldFavorite = !favoriteVendorIds.has(vendorId);
+    setFavoriteSavingVendorIds((current) => new Set(current).add(vendorId));
+    setFavoriteError("");
+    try {
+      await ensureCustomerSession();
+      const response = await fetch(`/api/customer/favorites/${vendorId}`, {
+        method: shouldFavorite ? "POST" : "DELETE",
+      });
+      const result = await response.json() as { isFavorite?: boolean; error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not update this saved shop.");
+      if (typeof result.isFavorite !== "boolean") throw new Error("Saved shop response was invalid.");
+      setFavoriteVendorIds((current) => {
+        const next = new Set(current);
+        if (result.isFavorite) next.add(vendorId);
+        else next.delete(vendorId);
+        return next;
+      });
+    } catch (reason) {
+      setFavoriteError(reason instanceof Error ? reason.message : "Could not update this saved shop.");
+      console.error("Could not update saved shop status.", reason);
+    } finally {
+      setFavoriteSavingVendorIds((current) => {
+        const next = new Set(current);
+        next.delete(vendorId);
+        return next;
+      });
+    }
+  }, [favoriteSavingVendorIds, favoriteVendorIds]);
   const toggleCategory = useCallback((name: string) => {
     setSelectedCategories((current) => current.includes(name)
       ? current.filter((categoryName) => categoryName !== name)
@@ -1611,7 +1729,19 @@ export function MarketHome({
       const cards = vendorCardsForSection("all_stores", visible, 10);
       return <section className="cm-section" aria-label="All stores">
       <div className="cm-section-heading"><h2>{query ? "Matching stores" : "All stores"}</h2><span>{visible.length} {visible.length === 1 ? "store" : "stores"}</span></div>
-      <div className="cm-vendor-grid">{cards.map(({ vendor, sponsored, adHref, onAdClick }, index) => <VendorCard key={`${vendor.id}:${index}`} vendor={vendor} sponsored={sponsored} adHref={adHref} onAdClick={onAdClick} />)}</div>
+      {favoriteError && <p className="cm-all-store-favorite-error" role="alert">{favoriteError}</p>}
+      <div className="cm-vendor-grid cm-vendor-grid--all-stores">{cards.map(({ vendor, sponsored, adHref, onAdClick }, index) => <VendorCard
+        key={`${vendor.id}:${index}`}
+        vendor={vendor}
+        sponsored={sponsored}
+        adHref={adHref}
+        onAdClick={onAdClick}
+        allStoresCard
+        favorite={favoriteVendorIds.has(vendor.id)}
+        favoriteLoading={!favoriteVendorIdsReady}
+        favoriteSaving={favoriteSavingVendorIds.has(vendor.id)}
+        onToggleFavorite={toggleVendorFavorite}
+      />)}</div>
     </section>;
     }
     return null;

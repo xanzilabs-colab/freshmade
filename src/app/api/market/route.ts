@@ -165,6 +165,7 @@ export async function GET(request: Request) {
     };
   });
   const nearbyStockByCatalogue = new Map<string, number>();
+  const distanceByVendor = new Map<string, number>();
   if (hasLocation && visibleRows.length) {
     const [{ data: pins, error: pinError }, { data: radiusSetting, error: radiusError }] = await Promise.all([
       admin.from("vendor_pin_v")
@@ -173,10 +174,9 @@ export async function GET(request: Request) {
     ]);
     if (pinError) return Response.json({ error: "Could not load nearby shops." }, { status: 500 });
     if (radiusError) return Response.json({ error: "Could not load the nearby shop radius." }, { status: 500 });
-    const distanceByVendor = new Map((pins ?? []).map((pin) => [
-      pin.vendor_id,
-      haversineM({ lat, lng }, { lat: pin.lat, lng: pin.lng }),
-    ]));
+    for (const pin of pins ?? []) {
+      distanceByVendor.set(pin.vendor_id, haversineM({ lat, lng }, { lat: pin.lat, lng: pin.lng }));
+    }
     visibleRows.sort((a, b) => (distanceByVendor.get(a.id) ?? Number.POSITIVE_INFINITY) - (distanceByVendor.get(b.id) ?? Number.POSITIVE_INFINITY));
     const configuredRadius = Number(radiusSetting?.value);
     const radiusMeters = Number.isFinite(configuredRadius) && configuredRadius > 0 ? configuredRadius : 6_000;
@@ -261,6 +261,7 @@ export async function GET(request: Request) {
       ...vendor,
       average_rating: reviewStats.averageRating,
       review_count: reviewStats.reviewCount,
+      distance_m: distanceByVendor.get(vendor.id) ?? null,
       minimum_order_cents: effectiveMinimumOrderCents(vendor.minimum_order_cents, vendor.category_id, categories ?? []),
       logo: catalogImageUrl(logoPath, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
       cover: catalogImageUrl(coverPath, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),

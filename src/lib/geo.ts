@@ -16,6 +16,14 @@ export function haversineM(a: LatLng, b: LatLng) {
   return Math.round(2 * radius * Math.asin(Math.sqrt(value)));
 }
 
+export function formatDistanceMeters(distanceMeters: number | null | undefined) {
+  if (typeof distanceMeters !== "number" || !Number.isFinite(distanceMeters) || distanceMeters < 0) return null;
+  if (distanceMeters < 1_000) return `${Math.round(distanceMeters)} m`;
+  const kilometers = distanceMeters / 1_000;
+  const label = kilometers < 10 ? kilometers.toFixed(1).replace(/\.0$/, "") : String(Math.round(kilometers));
+  return `${label} km`;
+}
+
 export function nearestNeighbour<T extends { lat: number; lng: number }>(origin: LatLng, points: T[]) {
   const remaining = [...points];
   const ordered: T[] = [];

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { autocomplete, geocode, reverseGeocode, route } from "@/lib/maps/tomtom";
-import { haversineM } from "@/lib/geo";
+import { formatDistanceMeters, haversineM } from "@/lib/geo";
 import { googleMapsNavigationUrl } from "@/lib/navigation";
 import { getDrivingRouteInfo } from "@/lib/routing";
 
@@ -129,6 +129,14 @@ describe("Google Maps navigation URLs", () => {
 });
 
 describe("server delivery distance estimate", () => {
+  it("formats store distances in metres or kilometres based on coordinate distance", () => {
+    expect(formatDistanceMeters(842)).toBe("842 m");
+    expect(formatDistanceMeters(1_000)).toBe("1 km");
+    expect(formatDistanceMeters(1_460)).toBe("1.5 km");
+    expect(formatDistanceMeters(12_600)).toBe("13 km");
+    expect(formatDistanceMeters(null)).toBeNull();
+  });
+
   it("uses the buffered Haversine estimate without making a provider request", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
