@@ -11,6 +11,7 @@ const UploadInput = z.object({
 const ReceiptInput = z.object({
   path: z.string().min(1).max(500),
   shopName: z.string().trim().min(1).max(160),
+  fileName: z.string().trim().min(1).max(255),
   totalCents: z.number().int().min(0).max(2_147_483_647),
 });
 const extension: Record<z.infer<typeof UploadInput>["mimeType"], string> = {
@@ -51,15 +52,22 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const input = ReceiptInput.parse(await request.json());
     await getRun(id, user.id);
     if (!input.path.startsWith(`${id}/receipts/`)) throw new HttpError(400, "Receipt path does not belong to this Shop Run.");
-    const { data: file, error: fileError } = await supabaseAdmin().storage.from("shop-run-photos").download(input.path);
-    if (fileError || !file) throw new HttpError(400, "Upload the receipt photo before saving it.");
+    const { data: file, error: fileError } = await supabaseAdmin().storage.from("shop-run-photos").createSignedUrl(input.path, 60);
+    if (fileError || !file?.signedUrl) throw new HttpError(400, "Upload the receipt photo before saving it.");
+    const fileName = input.fileName
+      .replace(/[\u0000-\u001f\u007f]/g, "")
+      .split(/[\\/]/)
+      .pop()
+      ?.trim();
+    if (!fileName) throw new HttpError(400, "Enter a valid receipt file name.");
     const { data, error } = await supabaseAdmin().from("shop_run_receipts").insert({
       run_id: id,
       shop_name: input.shopName,
+      file_name: fileName,
       total_cents: input.totalCents,
       photo_path: input.path,
       uploaded_by: user.id,
-    }).select("id,shop_name,total_cents,uploaded_at").single();
+    }).select("id,file_name,shop_name,total_cents,uploaded_at").single();
     if (error) throw error;
     return Response.json({ receipt: data });
   } catch (error) {

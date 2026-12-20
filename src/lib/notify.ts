@@ -457,6 +457,33 @@ export async function dispatchShopListNotifications(shopListId: string) {
   }
 }
 
+export async function notifyShopRunDriverOutside(runId: string) {
+  const admin = supabaseAdmin();
+  const { data: run, error: runError } = await admin.from("shop_runs")
+    .select("id,list_id,shop_lists(id,name,owner_id)")
+    .eq("id", runId).single();
+  if (runError) throw runError;
+  const list = oneRelation(run.shop_lists);
+  if (!list) throw new Error("Shop Run notification is missing its Shop List.");
+  const { data: customer, error: customerError } = await admin.from("profiles")
+    .select("id,full_name,phone_e164").eq("id", list.owner_id).single();
+  if (customerError) throw customerError;
+
+  const text = `Your shopper is outside with "${list.name}". Please meet them now.`;
+  const dedupeKey = `shop-run:${runId}:driver-outside`;
+  const payload = { text, shopListId: list.id };
+  if (customer.phone_e164) {
+    await enqueue(customer.phone_e164, "shop_list_driver_outside", payload, `wa:${dedupeKey}`);
+  }
+  await enqueuePush(customer.id, "shop_list_driver_outside", {
+    title: "Your shopper is outside",
+    body: text,
+    url: `/shop-lists/${list.id}`,
+    shopListId: list.id,
+  }, `push:${dedupeKey}`);
+  await dispatchShopListNotifications(list.id);
+}
+
 export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "whatsapp"; vendorOrdersOnly?: boolean; orderId?: string; parcelId?: string; shopListId?: string; walletTransferId?: string; walletPinChangeId?: string } = {}) {
   const admin = supabaseAdmin();
   let query = admin.from("notification_outbox").select("*").eq("status", "pending")
@@ -472,7 +499,7 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
   if (error) throw error;
   for (const message of messages ?? []) {
     try {
-      const payload = message.payload as { text?: string; template?: string; vars?: string[]; kind?: string; autoAccepted?: boolean; orderId?: string; number?: number; items?: string; itemCount?: number; total?: number };
+      const payload = message.payload as { text?: string; template?: string; vars?: string[]; kind?: string; autoAccepted?: boolean; orderId?: string; number?: number; items?: string; itemCount?: number; total?: number; shopListId?: string };
       if (message.channel === "push") {
         if (!message.user_id) throw new Error("Push notification is missing its recipient.");
         const { data: subscriptions, error: subscriptionsError } = await admin.from("push_subscriptions")
@@ -529,7 +556,18 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
             }, template, message.id, { fallbackOnAnySendError: true });
           }
         } else {
-          await sendWa(message.phone_e164!, { type: "text", body: payload.text ?? "Fetcha has an update for your order." }, payload.template ? { name: payload.template, vars: payload.vars ?? [] } : undefined, message.id);
+          let text = payload.text ?? "Fetcha has an update for your order.";
+          if (message.event === "shop_list_claimed") {
+            if (!payload.shopListId) throw new Error("Shop List acceptance notification is missing its list ID.");
+            const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+            if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required to send Shop List payment links.");
+            const path = `/shop-lists/${payload.shopListId}`;
+            const link = new URL(path, appUrl).toString();
+            text = text.includes(path)
+              ? text.replace(path, link)
+              : `${text}\nOpen your Shop List: ${link}`;
+          }
+          await sendWa(message.phone_e164!, { type: "text", body: text }, payload.template ? { name: payload.template, vars: payload.vars ?? [] } : undefined, message.id);
         }
       }
       const { error: updateError } = await admin.from("notification_outbox").update({ status: "sent", sent_at: new Date().toISOString(), attempts: message.attempts + 1 }).eq("id", message.id);

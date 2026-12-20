@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
+import { googleMapsNavigationUrl } from "@/lib/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
 type RunItem = {
@@ -16,6 +18,7 @@ type RunItem = {
   skipped_at: string | null;
   alternative_status: string;
   catalogue_product_id: string | null;
+  image_url: string | null;
   shop_catalogue_products: { name: string; brand: string | null; size_label: string | null; price_cents: number } | null;
 };
 type Group = { id: string; name: string; sort_order: number };
@@ -28,6 +31,10 @@ type ShopList = {
   subtotal_cents: number;
   payment_status: string;
   delivery_address_text: string | null;
+  delivery_lat: number | null;
+  delivery_lng: number | null;
+  contact_name?: string | null;
+  contact_phone_e164?: string | null;
   shop_list_groups: Group[];
   shop_list_items: RunItem[];
 };
@@ -36,7 +43,9 @@ export type DriverShopRun = {
   mode: string | null;
   status: string;
   claim_expires_at: string | null;
+  driver_arrived_at?: string | null;
   bag_count: number | null;
+  shop_run_receipts?: { id: string; file_name: string | null; shop_name: string; total_cents: number; uploaded_at: string }[];
   shop_list: ShopList;
   suggestedPartners: Partner[];
   shop_run_carts?: {
@@ -57,6 +66,8 @@ export function DriverShopRuns({ board, active, onReload }: {
   const [partnerId, setPartnerId] = useState("");
   const [busy, setBusy] = useState("");
   const [runErrors, setRunErrors] = useState<Record<string, string>>({});
+  const [runMessages, setRunMessages] = useState<Record<string, string>>({});
+  const [receiptProgress, setReceiptProgress] = useState<Record<string, string>>({});
   const [fullscreen, setFullscreen] = useState<string | null>(null);
   const [bagCounts, setBagCounts] = useState<Record<string, number>>({});
   const [alternative, setAlternative] = useState<Record<string, { text: string; price: string }>>({});
@@ -64,6 +75,7 @@ export function DriverShopRuns({ board, active, onReload }: {
   const [foundPrices, setFoundPrices] = useState<Record<string, string>>({});
   const [foundQuantities, setFoundQuantities] = useState<Record<string, number>>({});
   const [barcodes, setBarcodes] = useState<Record<string, string>>({});
+  const [deliveryPins, setDeliveryPins] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!fullscreen) return;
@@ -120,12 +132,18 @@ export function DriverShopRuns({ board, active, onReload }: {
   async function uploadReceipt(runId: string, file: File) {
     const values = receipt[runId] ?? { shop: "", total: "" };
     const total = Number(values.total);
+    if (file.size > 8_388_608) {
+      setRunErrors((current) => ({ ...current, [runId]: "Choose a receipt photo smaller than 8 MB." }));
+      return;
+    }
     if (!values.shop.trim() || !values.total.trim() || !Number.isFinite(total) || total < 0) {
       setRunErrors((current) => ({ ...current, [runId]: "Enter the shop name and a valid till total before uploading the receipt." }));
       return;
     }
     setBusy(`${runId}:receipt`);
     setRunErrors((current) => ({ ...current, [runId]: "" }));
+    setRunMessages((current) => ({ ...current, [runId]: "" }));
+    setReceiptProgress((current) => ({ ...current, [runId]: "Preparing receipt upload…" }));
     try {
       const response = await fetch(`/api/driver/shop-runs/${runId}/receipts`, {
         method: "POST",
@@ -134,21 +152,26 @@ export function DriverShopRuns({ board, active, onReload }: {
       });
       const upload = await response.json() as { path?: string; token?: string; mimeType?: string; error?: string };
       if (!response.ok || !upload.path || !upload.token || !upload.mimeType) throw new Error(upload.error ?? "Could not prepare receipt upload.");
+      setReceiptProgress((current) => ({ ...current, [runId]: "Uploading till slip…" }));
       const { error: uploadError } = await supabaseBrowser().storage.from("shop-run-photos")
         .uploadToSignedUrl(upload.path, upload.token, file, { contentType: upload.mimeType, upsert: false });
       if (uploadError) throw new Error(`Till-slip photo upload failed: ${uploadError.message}`);
+      setReceiptProgress((current) => ({ ...current, [runId]: "Saving receipt…" }));
       const saveResponse = await fetch(`/api/driver/shop-runs/${runId}/receipts`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path: upload.path, shopName: values.shop.trim(), totalCents: Math.round(total * 100) }),
+        body: JSON.stringify({ path: upload.path, fileName: file.name, shopName: values.shop.trim(), totalCents: Math.round(total * 100) }),
       });
-      const saved = await saveResponse.json() as { error?: string };
+      const saved = await saveResponse.json() as { receipt?: { file_name?: string }; error?: string };
       if (!saveResponse.ok) throw new Error(saved.error ?? "Could not save this receipt.");
+      setRunMessages((current) => ({ ...current, [runId]: `${saved.receipt?.file_name ?? file.name} uploaded successfully.` }));
+      setReceiptProgress((current) => ({ ...current, [runId]: "Refreshing Shop Run…" }));
       await onReload();
     } catch (reason) {
       setRunErrors((current) => ({ ...current, [runId]: reason instanceof Error ? reason.message : "Could not upload this receipt." }));
     } finally {
       setBusy("");
+      setReceiptProgress((current) => ({ ...current, [runId]: "" }));
     }
   }
 
@@ -168,27 +191,60 @@ export function DriverShopRuns({ board, active, onReload }: {
     const paymentWindowExpired = Boolean(run.claim_expires_at && Date.parse(run.claim_expires_at) <= Date.now());
     const isExpanded = fullscreen === run.id;
     const hasListContent = run.status === "shopping" ? isActive : !isActive || isExpanded;
+    const deliveryMapUrl = list.delivery_lat !== null && list.delivery_lng !== null
+      ? googleMapsNavigationUrl(list.delivery_lat, list.delivery_lng)
+      : list.delivery_address_text
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(list.delivery_address_text)}`
+        : null;
     return <article className={`driver-card driver-shop-run${fullscreen === run.id ? " driver-shop-run-fullscreen" : ""}`} key={run.id}>
       <header className="driver-shop-run-head">
         <div><span className="driver-shop-run-eyebrow">{list.kind === "stokvel" ? "Stokvel list" : list.kind === "errands" ? "Errands" : "Shopping list"}</span><h3>{list.name}</h3><span>{items.length} items · {list.budget_cents === null ? "No budget" : `Budget ${money(list.budget_cents)}`}</span></div>
         <button type="button" className="driver-button driver-button-small driver-button-green" aria-expanded={isExpanded} aria-controls={hasListContent ? `driver-shop-run-list-${run.id}` : undefined} onClick={() => setFullscreen(isExpanded ? null : run.id)}>{isExpanded ? "Close list" : "View full list"}</button>
       </header>
       {runErrors[run.id] && <p role="alert" className="driver-notice driver-notice-error">{runErrors[run.id]}</p>}
+      {runMessages[run.id] && <p role="status" className="driver-notice">{runMessages[run.id]}</p>}
       {isExpanded && <section className="driver-shop-run-summary" aria-label="Shop List details">
         <div><span>Estimated items</span><strong>{money(list.subtotal_cents)}</strong></div>
         <div><span>Budget</span><strong>{list.budget_cents === null ? "Not set" : money(list.budget_cents)}</strong></div>
         <div><span>Progress</span><strong>{done} / {items.length}</strong></div>
       </section>}
-      {list.delivery_address_text && <p className="driver-sub">Deliver to {list.delivery_address_text}</p>}
+      {!isActive && list.delivery_address_text && <p className="driver-sub">Deliver to {list.delivery_address_text}</p>}
+      {isActive && (list.delivery_address_text || list.contact_phone_e164 || deliveryMapUrl) && <section className="driver-shop-run-destination" aria-label="Customer delivery destination">
+        <div>
+          <span className="driver-shop-run-eyebrow">Delivery destination</span>
+          <strong>{list.contact_name || "Customer"}</strong>
+          <p>{list.delivery_address_text || (deliveryMapUrl ? "Customer delivery pin" : "Delivery address unavailable")}</p>
+        </div>
+        <div className="driver-shop-run-destination-actions">
+          {list.contact_phone_e164 && <a className="driver-button driver-button-small" href={`tel:${list.contact_phone_e164}`}>Call customer</a>}
+          {deliveryMapUrl && <a className="driver-button driver-button-small driver-button-green" href={deliveryMapUrl} target="_blank" rel="noreferrer">Navigate in Google Maps</a>}
+        </div>
+      </section>}
       <div className="driver-shop-run-progress" aria-label={`${done} of ${items.length} items updated`}>
         <span style={{ width: `${items.length ? done / items.length * 100 : 0}%` }} />
       </div>
       <p className="driver-sub">{done} of {items.length} items updated · {items.filter((item) => item.status === "found").length} found · {items.filter((item) => item.status === "not_found").length} not found · {items.filter((item) => item.status === "skipped").length} skipped</p>
+      {run.shop_run_receipts && run.shop_run_receipts.length > 0 && <section className="driver-shop-run-receipts" aria-label="Uploaded till slips">
+        <h4>Uploaded till slips</h4>
+        {run.shop_run_receipts.map((receipt) => <div className="driver-shop-run-receipt" key={receipt.id}>
+          <span className="driver-shop-run-receipt-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v5h5M10 12h5M10 16h5" /></svg>
+          </span>
+          <span className="driver-shop-run-receipt-copy">
+            <strong>{receipt.file_name || "Till slip"}</strong>
+            <small>{receipt.shop_name} · {money(receipt.total_cents)} · Uploaded {new Date(receipt.uploaded_at).toLocaleString()}</small>
+          </span>
+          <span className="driver-shop-run-receipt-status">Uploaded</span>
+        </div>)}
+      </section>}
       {run.status !== "shopping" && (!isActive || isExpanded) && <section className="driver-shop-run-request" id={`driver-shop-run-list-${run.id}`} aria-label="Requested Shop List items">
         <div className="driver-shop-run-request-heading"><h4>Requested items</h4><span>{items.length} total</span></div>
         {itemGroups.map((group) => <div className="driver-shop-run-request-group" key={group.id}>
           <h5>{group.name}</h5>
           {group.items.map((item) => <article className="driver-shop-run-request-item" key={item.id}>
+            <span className="driver-shop-run-item-image" aria-hidden="true">
+              {item.image_url ? <Image src={item.image_url} alt="" width={52} height={52} unoptimized /> : <span>□</span>}
+            </span>
             <div className="driver-shop-run-request-copy">
               <strong>{item.name}{item.is_priority && <span className="driver-shop-run-priority">Priority</span>}</strong>
               <span>Requested quantity: {item.quantity}</span>
@@ -204,6 +260,9 @@ export function DriverShopRuns({ board, active, onReload }: {
         {ungroupedItems.length > 0 && <div className="driver-shop-run-request-group">
           <h5>{itemGroups.length ? "Other items" : "Items"}</h5>
           {ungroupedItems.map((item) => <article className="driver-shop-run-request-item" key={item.id}>
+            <span className="driver-shop-run-item-image" aria-hidden="true">
+              {item.image_url ? <Image src={item.image_url} alt="" width={52} height={52} unoptimized /> : <span>□</span>}
+            </span>
             <div className="driver-shop-run-request-copy">
               <strong>{item.name}{item.is_priority && <span className="driver-shop-run-priority">Priority</span>}</strong>
               <span>Requested quantity: {item.quantity}</span>
@@ -262,10 +321,13 @@ export function DriverShopRuns({ board, active, onReload }: {
                   : ["not_found", "skipped"].includes(item.status) ? "missing" : "pending";
               const alt = alternative[item.id] ?? { text: "", price: "" };
               return <div className={`driver-shop-run-item is-${quantityState}`} key={item.id}>
-                <span><b>{item.name}{item.is_priority ? " · Priority" : ""}</b><small>Requested {item.quantity} · {groupById.get(item.group_id ?? "")}</small>
+                <span className="driver-shop-run-item-image" aria-hidden="true">
+                  {item.image_url ? <Image src={item.image_url} alt="" width={52} height={52} unoptimized /> : <span>□</span>}
+                </span>
+                <div className="driver-shop-run-item-info"><b>{item.name}{item.is_priority ? " · Priority" : ""}</b><small>Requested {item.quantity} · {groupById.get(item.group_id ?? "")}</small>
                   {item.status !== "pending" && <small>Status: {item.status.replaceAll("_", " ")}{item.found_qty !== null ? ` · ${item.found_qty} found` : ""}</small>}
                   {item.alternative_status === "requested" && <small>Waiting for customer approval</small>}
-                </span>
+                </div>
                 <div className="driver-shop-run-item-actions">
                   {item.status === "pending" && <>
                     {run.mode === "partner_pickup" && <span className="driver-shop-run-cart-scan">
@@ -299,7 +361,12 @@ export function DriverShopRuns({ board, active, onReload }: {
         })}
         {ungroupedItems.length > 0 && <section>
           <h4>{itemGroups.length ? "Other items" : "Items"}</h4>
-          {ungroupedItems.map((item) => <p key={item.id}><b>{item.name}</b> · Requested {item.quantity}</p>)}
+          {ungroupedItems.map((item) => <article className="driver-shop-run-item driver-shop-run-item-static" key={item.id}>
+            <span className="driver-shop-run-item-image" aria-hidden="true">
+              {item.image_url ? <Image src={item.image_url} alt="" width={52} height={52} unoptimized /> : <span>□</span>}
+            </span>
+            <div className="driver-shop-run-item-info"><b>{item.name}</b><small>Requested {item.quantity}</small></div>
+          </article>)}
         </section>}
       </div>}
       {isActive && run.status === "shopping" && <div className="driver-shop-run-complete">
@@ -320,12 +387,35 @@ export function DriverShopRuns({ board, active, onReload }: {
         </button>
       </div>}
       {isActive && run.status === "packed" && <button className="driver-button" type="button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "transition", status: "out_for_delivery" })}>Start delivery</button>}
-      {isActive && run.status === "out_for_delivery" && <button className="driver-button" type="button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "transition", status: "delivered" })}>Mark delivered</button>}
+      {isActive && run.status === "out_for_delivery" && <>
+        {run.driver_arrived_at
+          ? <p className="driver-notice" role="status">You marked yourself outside. The customer has been notified.</p>
+          : <button className="driver-button driver-button-green" type="button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "driver_outside" })}>
+            {busy === `${run.id}:driver_outside` ? "Notifying customer…" : "I'm outside"}
+          </button>}
+        <div className="driver-shop-run-delivery-pin">
+          <label>Customer delivery PIN
+            <input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              value={deliveryPins[run.id] ?? ""}
+              onChange={(event) => setDeliveryPins((current) => ({ ...current, [run.id]: event.target.value.replace(/\D/g, "").slice(0, 6) }))}
+            />
+          </label>
+          <button className="driver-button" type="button" disabled={busy !== "" || (deliveryPins[run.id] ?? "").length !== 6} onClick={() => void send(run.id, {
+            action: "transition", status: "delivered", pin: deliveryPins[run.id],
+          })}>
+            {busy === `${run.id}:transition` ? "Confirming delivery…" : "Confirm delivery"}
+          </button>
+        </div>
+      </>}
       {isActive && run.status === "delivered" && <button className="driver-button" type="button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "transition", status: "closed" })}>Close Shop Run</button>}
       {!isActive && <button type="button" className="driver-button driver-shop-run-accept" disabled={busy !== ""} onClick={() => void claim(run.id)}>
         {busy === `${run.id}:claim` ? "Accepting…" : "Accept request"}
       </button>}
-      {busy.startsWith(`${run.id}:`) && <p role="status">Saving Shop Run…</p>}
+      {busy.startsWith(`${run.id}:`) && <p role="status">{busy === `${run.id}:receipt` ? receiptProgress[run.id] || "Saving Shop Run…" : "Saving Shop Run…"}</p>}
     </article>;
   }
 

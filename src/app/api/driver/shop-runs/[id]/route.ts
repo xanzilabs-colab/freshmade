@@ -1,7 +1,8 @@
+import { randomInt, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
-import { dispatchShopListNotifications } from "@/lib/notify";
+import { dispatchShopListNotifications, notifyShopRunDriverOutside } from "@/lib/notify";
 import { oneRelation } from "@/lib/supabase/relations";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -11,8 +12,27 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("cart"), itemId: z.string().uuid(), barcode: z.string().trim().max(80).optional(), quantity: z.number().int().min(1).max(999).default(1) }),
   z.object({ action: z.literal("confirm_cart") }),
   z.object({ action: z.literal("complete"), bagCount: z.number().int().min(0).max(100).default(0) }),
-  z.object({ action: z.literal("transition"), status: z.enum(["out_for_delivery", "delivered", "closed"]) }),
+  z.object({ action: z.literal("driver_outside") }),
+  z.object({ action: z.literal("transition"), status: z.enum(["out_for_delivery", "delivered", "closed"]), pin: z.string().regex(/^\d{6}$/).optional() }),
 ]);
+
+async function verifyDeliveryPin(runId: string, value: string) {
+  const admin = supabaseAdmin();
+  const { data: pin, error } = await admin.from("shop_run_pins")
+    .select("pin,attempts").eq("run_id", runId).maybeSingle();
+  if (error) throw error;
+  if (!pin) throw new HttpError(409, "The delivery PIN is not available yet. Ask the customer to refresh their Shop List.");
+  if (pin.attempts >= 5) throw new HttpError(429, "Too many incorrect PIN attempts. Contact support.");
+
+  const supplied = Buffer.from(value);
+  const expected = Buffer.from(pin.pin);
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+    const { error: updateError } = await admin.from("shop_run_pins")
+      .update({ attempts: pin.attempts + 1 }).eq("run_id", runId);
+    if (updateError) throw updateError;
+    throw new HttpError(400, "Wrong delivery PIN.");
+  }
+}
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -61,6 +81,21 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       }
       await dispatchShopListNotifications(run.list_id);
       return Response.json(data);
+    }
+
+    if (input.action === "driver_outside") {
+      const { data, error } = await admin.rpc("mark_shop_run_driver_outside", {
+        p_run_id: id,
+        p_driver_id: user.id,
+      });
+      if (error) {
+        if (error.message === "shop_run_transition_invalid") {
+          throw new HttpError(409, "Mark yourself outside after starting the delivery.");
+        }
+        throw error;
+      }
+      await notifyShopRunDriverOutside(id);
+      return Response.json({ run: data });
     }
 
     if (input.action === "cart" || input.action === "confirm_cart") {
@@ -128,6 +163,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
 
     if (input.action === "transition") {
+      if (input.status === "out_for_delivery") {
+        const { error: pinError } = await admin.from("shop_run_pins").upsert({
+          run_id: id,
+          pin: String(randomInt(0, 1_000_000)).padStart(6, "0"),
+        }, { onConflict: "run_id", ignoreDuplicates: true });
+        if (pinError) throw pinError;
+      }
+      if (input.status === "delivered") {
+        if (!input.pin) throw new HttpError(400, "Enter the customer's delivery PIN.");
+        if (run.status !== "out_for_delivery") throw new HttpError(409, "This Shop Run is not out for delivery.");
+        await verifyDeliveryPin(id, input.pin);
+      }
       const { data, error } = await admin.rpc("transition_shop_run", {
         p_run_id: id,
         p_driver_id: user.id,

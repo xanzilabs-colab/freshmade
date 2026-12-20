@@ -187,9 +187,18 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
       <h1 className="driver-h1">{activeView ? "Active deliveries" : "Delivery board"}</h1>
       <p className="driver-sub">{activeView ? `Your active ${deliveryType.replace("-", " ")} and their next steps.` : `Browse and claim available ${deliveryType.replace("-", " ")}.`}</p>
       <div className="driver-delivery-tabs" role="group" aria-label="Delivery type">
-        <button type="button" aria-pressed={deliveryType === "orders"} onClick={() => setDeliveryType("orders")}>Orders <span>{activeView ? orderActive.length : orderBoard.length}</span></button>
-        <button type="button" aria-pressed={deliveryType === "parcels"} onClick={() => setDeliveryType("parcels")}>Parcels <span>{activeView ? parcelActive.length : parcelBoard.length}</span></button>
-        <button type="button" aria-pressed={deliveryType === "shop-runs"} onClick={() => setDeliveryType("shop-runs")}>Shop Runs <span>{activeView ? shopRunActive.length : shopRunBoard.length}</span></button>
+        <button type="button" aria-pressed={deliveryType === "orders"} onClick={() => setDeliveryType("orders")}>
+          <span className="driver-delivery-tab-label">Orders</span>
+          <span className="driver-delivery-tab-count">{activeView ? orderActive.length : orderBoard.length}</span>
+        </button>
+        <button type="button" aria-pressed={deliveryType === "parcels"} onClick={() => setDeliveryType("parcels")}>
+          <span className="driver-delivery-tab-label">Parcels</span>
+          <span className="driver-delivery-tab-count">{activeView ? parcelActive.length : parcelBoard.length}</span>
+        </button>
+        <button type="button" aria-pressed={deliveryType === "shop-runs"} onClick={() => setDeliveryType("shop-runs")}>
+          <span className="driver-delivery-tab-label">Shop Runs</span>
+          <span className="driver-delivery-tab-count">{activeView ? shopRunActive.length : shopRunBoard.length}</span>
+        </button>
       </div>
       {isDemo && <p className="driver-notice">Demo driver: all deliveries, history, and earnings are fictional. Demo jobs are isolated from real driver offers. GPS sharing, customer notifications, and real payouts are disabled.</p>}
       {!activeView && profile && !profile.is_on_duty && !profile.is_demo && <p className="driver-notice">Available orders stay visible while you are off duty. Turn on duty to share your live location.</p>}

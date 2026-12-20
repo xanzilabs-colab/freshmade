@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CustomerHeader } from "./customer-header";
@@ -46,10 +47,33 @@ type List = {
   payment_option: string | null;
   cash_enabled: boolean;
   wallet_balance_cents: number;
-  shop_runs: { id: string; status: string; driver_id: string | null; claim_expires_at: string | null }[];
+  shop_runs: {
+    id: string;
+    status: string;
+    driver_id: string | null;
+    claim_expires_at: string | null;
+    driver_arrived_at?: string | null;
+    delivery_pin?: string | null;
+    driver_contact?: { full_name: string | null; phone_e164: string | null } | null;
+    driver_location?: { lat: number; lng: number; last_seen_at: string } | null;
+  }[];
   shop_list_groups: Group[];
   shop_list_items: Item[];
 };
+
+function ShopListItemStatus({ item }: { item: Item }) {
+  const foundCount = item.found_qty ?? 0;
+  const hasFoundStatus = item.status === "found" || item.status === "substituted";
+  const complete = hasFoundStatus && foundCount >= item.quantity;
+  const label = hasFoundStatus
+    ? `${item.status === "substituted" ? "Substituted · " : "Found · "}${foundCount} of ${item.quantity}`
+    : item.status.replaceAll("_", " ");
+
+  return <span className={`cm-shoplist-item-status${complete ? " is-complete" : ""}`}>
+    {complete && <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8" /></svg>}
+    {label}
+  </span>;
+}
 
 export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "" }: {
   listId: string;
@@ -313,6 +337,27 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
               {trackingSteps.map((step, index) => <i key={step} className={index <= tracking.step ? "is-on" : ""} />)}
             </div>
           </section>}
+          {activeRun?.status === "out_for_delivery" && <section className="cm-shoplist-driver-tracking" aria-label="Shopper delivery tracking">
+            <div className="cm-shoplist-driver-tracking-head">
+              <div>
+                <strong>{activeRun.driver_arrived_at ? "Your shopper is outside" : "Your shopper is on the way"}</strong>
+                <span>{activeRun.driver_location
+                  ? `Location updated ${new Date(activeRun.driver_location.last_seen_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
+                  : "Waiting for a fresh location update."}</span>
+              </div>
+              {activeRun.driver_contact?.phone_e164 && <a className="cm-shoplist-driver-call" href={`tel:${activeRun.driver_contact.phone_e164}`}>
+                Call {activeRun.driver_contact.full_name || "shopper"}
+              </a>}
+            </div>
+            {activeRun.driver_location && <a className="cm-shoplist-driver-map" href={`https://www.google.com/maps/search/?api=1&query=${activeRun.driver_location.lat},${activeRun.driver_location.lng}`} target="_blank" rel="noreferrer">
+              View shopper location
+            </a>}
+            {activeRun.delivery_pin && <div className="cm-shoplist-delivery-pin">
+              <span>Delivery PIN</span>
+              <strong>{activeRun.delivery_pin.slice(0, 3)} {activeRun.delivery_pin.slice(3)}</strong>
+              <small>Give this code to your shopper only when your delivery arrives.</small>
+            </div>}
+          </section>}
           {list.status === "draft" && <section className="cm-shoplist-budget">
             <div><h2>Budget</h2><strong>{list.budget_cents === null ? "Not set" : `${zar(budgetEstimate)} of ${zar(list.budget_cents)}`}</strong></div>
             {list.budget_cents !== null && <div className={`cm-shoplist-meter${budgetEstimate > list.budget_cents ? " is-over" : ""}`}><i style={{ width: `${budgetProgress}%` }} /></div>}
@@ -331,22 +376,26 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
                   const reordered = groups.slice();
                   [reordered[groupIndex - 1], reordered[groupIndex]] = [reordered[groupIndex], reordered[groupIndex - 1]];
                   void saveGroups(reordered);
-                }}>Move section up</button>
+                }} aria-label={`Move ${group.name} section up`} title="Move section up">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6" /></svg>
+                </button>
                 <button className="cm-button cm-button--secondary cm-button--small" type="button" disabled={groupIndex === groups.length - 1} onClick={() => {
                   const reordered = groups.slice();
                   [reordered[groupIndex + 1], reordered[groupIndex]] = [reordered[groupIndex], reordered[groupIndex + 1]];
                   void saveGroups(reordered);
-                }}>Move section down</button>
+                }} aria-label={`Move ${group.name} section down`} title="Move section down">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 10 6 6 6-6" /></svg>
+                </button>
               </div>}
             </div>
             {list.shop_list_items.filter((item) => item.group_id === group.id).map((item) => <article className="cm-shoplist-card-row" key={item.id}>
-              {item.image_url ? <img src={item.image_url} alt="" width={56} height={56} className="cm-shoplist-product-image" referrerPolicy="no-referrer" /> : <span className="cm-cart-circle-icon" aria-hidden="true">□</span>}
+              {item.image_url ? <Image src={item.image_url} alt="" width={64} height={64} unoptimized className="cm-shoplist-product-image" referrerPolicy="no-referrer" /> : <span className="cm-cart-circle-icon" aria-hidden="true">□</span>}
               <span className="cm-shoplist-card-row-copy">
                 <strong>{item.name}{item.is_priority ? " · Priority" : ""}</strong>
                 <small>Requested × {item.quantity}{item.note ? ` · ${item.note}` : ""}</small>
                 {item.shop_catalogue_products && <small>{item.shop_catalogue_products.brand ?? ""} {item.shop_catalogue_products.size_label ?? ""} · {zar(item.shop_catalogue_products.price_cents)}</small>}
                 {!item.shop_catalogue_products && list.status === "draft" && <small>Not in catalogue · price confirmed from receipt</small>}
-                {list.status !== "draft" && <small>Status: {item.status.replaceAll("_", " ")}{item.found_qty !== null ? ` · found ${item.found_qty} of ${item.quantity}` : ""}</small>}
+                {list.status !== "draft" && <ShopListItemStatus item={item} />}
                 {item.alternative_status === "requested" && <>
                   <small>Alternative: {item.alternative_text ?? "A shopper suggested an alternative"}{item.alternative_price_cents ? ` · ${zar(item.alternative_price_cents)}` : ""}</small>
                   <span className="cm-shoplist-action-row">

@@ -212,47 +212,88 @@
 
 .driver-delivery-tabs {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  margin-top: 18px;
-  padding: 4px;
-  border-radius: 999px;
-  background: #f3f3ef;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 20px;
 }
 
 .driver-delivery-tabs button {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   min-width: 0;
-  height: 42px;
+  min-height: 64px;
   align-items: center;
-  justify-content: center;
   gap: 8px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: #fff;
   color: var(--mute);
-  font-size: 14px;
-  font-weight: 700;
+  text-align: left;
+  transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
 }
 
 .driver-delivery-tabs button[aria-pressed="true"] {
-  background: var(--ink);
+  border-color: var(--greendk);
+  background: var(--greenbg);
+  color: var(--greendk);
+  box-shadow: inset 0 0 0 1px var(--greendk);
+}
+
+.driver-delivery-tab-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.driver-delivery-tab-count {
+  display: grid;
+  min-width: 26px;
+  height: 26px;
+  place-items: center;
+  padding: 0 7px;
+  border-radius: 99px;
+  background: #f0f3f0;
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.driver-delivery-tabs button[aria-pressed="true"] .driver-delivery-tab-count {
+  background: var(--greendk);
   color: #fff;
 }
 
-.driver-delivery-tabs span {
-  display: grid;
-  min-width: 22px;
-  height: 22px;
-  place-items: center;
-  padding: 0 6px;
-  border-radius: 99px;
-  background: rgba(0, 0, 0, .08);
-  font-size: 12px;
+.driver-delivery-tabs button:hover {
+  border-color: var(--greendk);
 }
 
-.driver-delivery-tabs button[aria-pressed="true"] span {
-  background: rgba(255, 255, 255, .18);
+.driver-history-tabs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media(max-width:380px) {
+  .driver-delivery-tabs {
+    gap: 6px;
+  }
+
+  .driver-delivery-tabs button {
+    min-height: 58px;
+    gap: 5px;
+    padding: 9px;
+  }
+
+  .driver-delivery-tab-label {
+    font-size: 12px;
+  }
+
+  .driver-delivery-tab-count {
+    min-width: 23px;
+    height: 23px;
+    padding: 0 5px;
+  }
 }
 
 .driver-section {
