@@ -6268,3 +6268,6 @@ body.is-landing .m-sign{border-radius:0!important}
 /* + button: sits in the wave dip, brand teal with a white plus */
 .cm-market-popular .cm-pop-add{top:calc(var(--u)*213);background:var(--fm-teal);color:#fff;box-shadow:0 calc(var(--u)*4) calc(var(--u)*12) rgba(45,103,98,.35)}
 .cm-market-popular .cm-pop-add svg{stroke:#fff}
+
+/* Popular near you: same cream as the promo banner */
+.cm-market-popular{--pop-panel:var(--fm-cream,#FFF4DC)}
