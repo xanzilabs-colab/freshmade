@@ -6392,3 +6392,10 @@ body.is-landing .m-sign{border-radius:0!important}
 
 /* Popular near you: same corner radius as the promo cards */
 .cm-market-popular .cm-market-popular-card{border-radius:6px}
+
+/* Match the Eats shop and product cards to the carousel corners. */
+.cm-home-page .cm-vendor-card,
+.cm-home-page .cm-dish-card,
+.cm-home-page .cm-dish-image,
+.cm-home-page .cm-product-row,
+.cm-home-page .cm-product-image{border-radius:6px}
