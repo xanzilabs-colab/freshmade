@@ -2,6 +2,18 @@ import { describe, expect, it } from "vitest";
 import { matchesShopCatalogueCategory } from "@/lib/shop-catalogue-category";
 
 describe("matchesShopCatalogueCategory", () => {
+  it("matches Motor Care and its subcategories without mixing their aisles", () => {
+    const cleaning = { name: "Motorcycle Wash", departmentName: "Motor Care", categoryName: "Cleaning" };
+    const maintenance = { name: "Engine Oil", departmentName: "Motor Care", categoryName: "Maintenance" };
+    const accessories = { name: "Handlebar Mirror", departmentName: "Motor Care", categoryName: "Accessories" };
+
+    expect(matchesShopCatalogueCategory(cleaning, "Motor Care")).toBe(true);
+    expect(matchesShopCatalogueCategory(cleaning, "Cleaning")).toBe(true);
+    expect(matchesShopCatalogueCategory(maintenance, "Cleaning")).toBe(false);
+    expect(matchesShopCatalogueCategory(maintenance, "Maintenance")).toBe(true);
+    expect(matchesShopCatalogueCategory(accessories, "Accessories")).toBe(true);
+  });
+
   it("filters a liquor department down to the selected Beer subcategory", () => {
     const beer = { name: "Castle Lager", departmentName: "Liquor, Beer & Wine", categoryName: "Beer" };
     const wine = { name: "Chenin Blanc", departmentName: "Liquor, Beer & Wine", categoryName: "Wines" };

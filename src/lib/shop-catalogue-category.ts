@@ -40,6 +40,7 @@ export function matchesShopCatalogueCategory(
   if (/^(live chickens|live poultry|livestock|poultry)$/.test(label)) {
     return /live poultry|chicken|poultry/.test(`${department} ${category}`);
   }
+  if (label === "motor care") return department === label;
 
   if (department === label || category === label) return true;
   if (category && (category.includes(label) || label.includes(category))) return true;

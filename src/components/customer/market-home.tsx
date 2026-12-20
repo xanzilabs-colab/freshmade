@@ -169,6 +169,7 @@ const SHOP_SERVICE_TABS: { label: string; filter: string; image: string; categor
   { label: "Fresh from local markets", filter: "Fresh from local markets", category: "garden", image: "Garden" },
   { label: "Wholesale and bulk", filter: "Wholesale and bulk", category: "spaza", image: "Grocery" },
   { label: "Live chickens", filter: "Live chickens", category: "livestock", image: "Live chickens" },
+  { label: "Motor Care", filter: "Motor Care", image: "Motor Care" },
 ] as const;
 
 const SHORT_BROWSE_LABELS: Record<string, string> = {

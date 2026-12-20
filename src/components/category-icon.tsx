@@ -7,6 +7,7 @@ type CategoryIconProps = {
 
 function marketIconKind(name: string | null | undefined) {
   const category = name?.toLowerCase() ?? "";
+  if (category.includes("motor") || category.includes("automotive")) return "motor";
   if (category.includes("kota")) return "kotas";
   if (category.includes("braai") || category.includes("shisanyama")) return "braai";
   if (category.includes("burger")) return "burgers";
@@ -66,6 +67,12 @@ export function MarketCategoryIllustration({ name, className }: CategoryIconProp
     </>}
     {kind === "hot" && <>
       <path d="M24 24q-5-5 0-9t0-9M33 22q-5-5 0-9t0-9M42 24q-5-5 0-9t0-9" stroke="#9aa5ad" strokeWidth="2.4" /><ellipse cx="32" cy="43" rx="27" ry="13" fill="#fff" /><ellipse cx="32" cy="42" rx="19" ry="8.5" fill="#eef2f4" /><ellipse cx="25" cy="39" rx="9" ry="6" fill="#fff3cf" /><ellipse cx="39" cy="40" rx="8.5" ry="5.5" fill="#b9532b" /><path d="M35 38q3-2 6 0" stroke="#e58b5c" strokeWidth="1.8" /><circle cx="30" cy="46" r="3.2" fill="#5fb84a" /><circle cx="36" cy="47" r="2.6" fill="#7cc243" />
+    </>}
+    {kind === "motor" && <>
+      <path d="M11 35h5l4-9h16l6 9h6a6 6 0 0 1 6 6v5H7v-5a6 6 0 0 1 4-6Z" fill="#dbe8e6" />
+      <path d="m23 29-3 6h17l-4-6z" fill="#fff" />
+      <circle cx="17" cy="45" r="5" fill="#384b49" /><circle cx="43" cy="45" r="5" fill="#384b49" />
+      <path d="M9 35h8m28 0h8M27 8l-6 10h7l-4 9 12-14h-7l4-5z" fill="#f3c45d" stroke="#94702b" />
     </>}
     {kind === "bakes" && <>
       <path d="M5 45Q5 19 32 16Q59 19 59 45Q51 53 45 45Q39 55 32 47Q25 55 19 45Q13 53 5 45Z" fill="#f2a93b" /><path d="M20 24L22 44M32 18V46M44 24L42 44" stroke="#b96f1c" /><path d="M14 30q3-6 9-8" stroke="#ffd98a" strokeWidth="2.4" />
