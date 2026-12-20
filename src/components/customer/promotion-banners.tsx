@@ -481,7 +481,6 @@ export function PromotionBanners() {
 
           <Link className="cm-hc-cover" href={slide.href} tabIndex={-1} aria-hidden="true" draggable={false} onClick={onLink} />
 
-          <span className="cm-hc-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><PromoIconSvg kind={slide.icon} /></svg></span>
           <span className="cm-hc-eyebrow">{slide.eyebrow || "Sponsored"}</span>
           {slide.badge && <div className={`cm-hc-badge${slide.dark ? " dark" : ""}${Math.max(slide.badge.top.length, slide.badge.bottom.length) > 7 ? " sm" : Math.max(slide.badge.top.length, slide.badge.bottom.length) > 5 ? " md" : ""}`} aria-hidden="true">
             <span>{slide.badge.top}{slide.badge.bottom && <><br />{slide.badge.bottom}</>}</span>
