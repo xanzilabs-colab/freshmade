@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HttpError } from "@/lib/errors";
 import { sendDriverSignupCode, sendLoginCode, sendVendorPhoneLinkCode } from "@/lib/otp";
 
 const mocks = vi.hoisted(() => ({
@@ -66,7 +67,7 @@ describe("WhatsApp authentication feature flag", () => {
 });
 
 describe("vendor WhatsApp code requests", () => {
-  it("uses the vendor login-code template when linking WhatsApp to an email-created shop", async () => {
+  it("sends a plain text code when linking WhatsApp to an email-created shop", async () => {
     mocks.maybeSingle
       .mockResolvedValueOnce({ data: { id: "vendor-1", whatsapp_e164: null }, error: null })
       .mockResolvedValueOnce({ data: null, error: null })
@@ -84,7 +85,6 @@ describe("vendor WhatsApp code requests", () => {
     expect(mocks.sendWa).toHaveBeenCalledWith(
       "+27815918802",
       expect.objectContaining({ type: "text", body: expect.stringContaining("sign-in code") }),
-      { name: "login_code", vars: [expect.stringMatching(/^\d{6}$/)] },
     );
   });
 
@@ -113,7 +113,6 @@ describe("vendor WhatsApp code requests", () => {
     expect(mocks.sendWa).toHaveBeenCalledWith(
       "+27815918802",
       expect.objectContaining({ type: "text", body: expect.stringContaining("sign-in code") }),
-      { name: "login_code", vars: [expect.stringMatching(/^\d{6}$/)] },
     );
   });
 
@@ -129,6 +128,22 @@ describe("vendor WhatsApp code requests", () => {
     expect(mocks.delete).toHaveBeenCalled();
   });
 
+  it("returns a window-closed error without retaining an undelivered login code", async () => {
+    mocks.maybeSingle.mockResolvedValue({ data: { id: "vendor-1" }, error: null });
+    mocks.sendWa.mockRejectedValue(new HttpError(409, "The WhatsApp 24-hour messaging window is closed.", "whatsapp_window_closed"));
+
+    await expect(sendLoginCode("+27815918802", "vendor")).rejects.toMatchObject({
+      status: 409,
+      code: "whatsapp_window_closed",
+    });
+
+    expect(mocks.sendWa).toHaveBeenCalledWith(
+      "+27815918802",
+      expect.objectContaining({ type: "text", body: expect.stringContaining("sign-in code") }),
+    );
+    expect(mocks.delete).toHaveBeenCalled();
+  });
+
   it("sends a signup code and marks an unrecognized vendor number for onboarding", async () => {
     mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
 
@@ -139,7 +154,6 @@ describe("vendor WhatsApp code requests", () => {
     expect(mocks.sendWa).toHaveBeenCalledWith(
       "+27815918802",
       expect.objectContaining({ type: "text" }),
-      expect.objectContaining({ name: "login_code" }),
     );
   });
 });
@@ -167,7 +181,6 @@ describe("driver application WhatsApp codes", () => {
     expect(mocks.sendWa).toHaveBeenCalledWith(
       "+27815918802",
       expect.objectContaining({ type: "text", body: expect.stringContaining("sign-in code") }),
-      expect.objectContaining({ name: "login_code" }),
     );
   });
 });

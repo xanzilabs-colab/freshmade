@@ -13,6 +13,7 @@ export function DriverGoogleApplication() {
   const [vehicleType, setVehicleType] = useState<"car" | "bike">("car");
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [sent, setSent] = useState(false);
+  const [whatsappUrl, setWhatsappUrl] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [wasRejected, setWasRejected] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,8 +50,16 @@ export function DriverGoogleApplication() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ phone }),
         });
-        const result = await response.json() as { error?: string };
-        if (!response.ok) throw new Error(result.error ?? "Could not send a verification code.");
+        const result = await response.json() as { error?: string; code?: string; whatsappUrl?: string };
+        if (!response.ok) {
+          if (result.code === "whatsapp_window_closed" && result.whatsappUrl) {
+            setWhatsappUrl(result.whatsappUrl);
+            setError("The 24-hour WhatsApp window is closed. Message Fetcha, then return and request a new code.");
+            return;
+          }
+          throw new Error(result.error ?? "Could not send a verification code.");
+        }
+        setWhatsappUrl("");
         setSent(true);
       } else {
         const response = await fetch("/api/driver/apply", {
@@ -92,6 +101,7 @@ export function DriverGoogleApplication() {
           <label>Vehicle type<select className="driver-field" value={vehicleType} onChange={(event) => setVehicleType(event.target.value === "bike" ? "bike" : "car")}><option value="car">Car</option><option value="bike">Motorbike</option></select></label>
           <label className="flex items-start gap-3 text-sm"><input className="mt-1" type="checkbox" required checked={consentAccepted} onChange={(event) => setConsentAccepted(event.target.checked)} /><span>I agree to the privacy notice and consent to Fetcha reviewing these details for driver onboarding.</span></label>
           {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
+          {whatsappUrl && <a className="driver-button" href={whatsappUrl} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>}
           <button aria-busy={busy} disabled={busy || !whatsappAuthEnabled} className="driver-button">{busy ? "Please wait…" : !whatsappAuthEnabled ? "WhatsApp verification unavailable" : sent ? "Submit driver application" : "Send WhatsApp verification code"}</button>
         </form>
       </>}

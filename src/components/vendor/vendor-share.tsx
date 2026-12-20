@@ -70,7 +70,7 @@ function safeSlug(slug: string) {
 
 export function VendorShare({ slug, businessName, storeUrl, logoSrc, ratingAverage, reviewCount }: Props) {
   const [format, setFormat] = useState<ShareCardFormat>("r34");
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => SHARE_CARDS.map((card) => card.id));
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [qrError, setQrError] = useState("");
   const [exportSelection, setExportSelection] = useState<ExportSelection>(null);
@@ -186,7 +186,7 @@ export function VendorShare({ slug, businessName, storeUrl, logoSrc, ratingAvera
     }
   }
 
-  return <main className="vendor-share-cards-page">
+  return <main className="vendor-share-cards-page" data-theme="light">
     <div className="wrap">
       <header className="bar">
         <div className="grow">
@@ -205,7 +205,7 @@ export function VendorShare({ slug, businessName, storeUrl, logoSrc, ratingAvera
         <span className="grow" />
         <span className="selection-count" aria-live="polite">{selectedCards.length} selected</span>
         <button type="button" className="btn btn-primary" onClick={() => void downloadCards()} disabled={!selectedCards.length || !qrDataUrl || downloading}>
-          {downloading ? "Preparing…" : `Download ${selectedCards.length} card${selectedCards.length === 1 ? "" : "s"}`}
+          {downloading ? "Preparing…" : `Download ${selectedCards.length} card${selectedCards.length === 1 ? "" : "s"} in both formats`}
         </button>
       </div>
 

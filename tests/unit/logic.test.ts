@@ -21,7 +21,6 @@ import {
   isSafePromotionBannerHref,
   PROMOTION_BANNER_TEMPLATES,
 } from "@/lib/promotion-banner-templates";
-import { isMissingLoginCodeTemplateError } from "@/lib/whatsapp-login-fallback";
 
 vi.mock("server-only", () => ({}));
 afterEach(() => {
@@ -103,18 +102,6 @@ describe("admin promotion templates", () => {
   it("rejects template keys that are not available to the admin publisher", () => {
     expect(isPromotionBannerTemplateKey("store_card")).toBe(false);
     expect(isPromotionBannerTemplateKey(null)).toBe(false);
-  });
-});
-
-describe("WhatsApp login template fallback", () => {
-  it("recognizes a missing login_code template without exposing provider wording", () => {
-    expect(isMissingLoginCodeTemplateError('WhatsApp code delivery failed: Zernio: {"error":"No template found with name login_code"}')).toBe(true);
-    expect(isMissingLoginCodeTemplateError("Template login_code does not exist.")).toBe(true);
-  });
-
-  it("does not mistake unrelated WhatsApp delivery errors for a missing template", () => {
-    expect(isMissingLoginCodeTemplateError("Zernio is temporarily unavailable.")).toBe(false);
-    expect(isMissingLoginCodeTemplateError("The login_code template variable is invalid.")).toBe(false);
   });
 });
 

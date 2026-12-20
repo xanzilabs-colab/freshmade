@@ -1552,8 +1552,10 @@ textarea.cm-input{min-height:76px}
   .vendor-shell .vendor-auth-layout,.vendor-shell .vendor-auth-form-card{width:100%;min-width:0}
   .vendor-shell .vendor-auth-form-card{padding:18px 14px}
   .vendor-auth-modes[aria-label="Vendor account options"],.vendor-auth-modes[aria-label="Vendor sign-in method"]{width:100%;min-width:0;gap:4px;padding:4px;border-radius:12px}
+  .vendor-auth-modes[aria-label="Vendor account creation method"]{width:100%;min-width:0;gap:4px;padding:4px;border-radius:12px}
   .vendor-auth-modes[aria-label="Vendor account options"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:hidden}
   .vendor-auth-modes[aria-label="Vendor sign-in method"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:hidden}
+  .vendor-auth-modes[aria-label="Vendor account creation method"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:hidden}
   .vendor-auth-modes button{min-width:0;min-height:44px;padding:7px 4px;font-size:12px;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
   .vendor-shell .vendor-auth-form-card :is(input,select){width:100%;max-width:100%;min-width:0}
 }

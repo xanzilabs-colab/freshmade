@@ -13,6 +13,7 @@ export function VendorWhatsAppSettings() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [whatsappUrl, setWhatsappUrl] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -44,8 +45,16 @@ export function VendorWhatsAppSettings() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(sent ? { phone, code } : { phone }),
       });
-      const result = await response.json() as { error?: string; sent?: boolean; verified?: boolean; phone?: string };
-      if (!response.ok) throw new Error(result.error ?? "Could not update WhatsApp sign-in.");
+      const result = await response.json() as { error?: string; code?: string; whatsappUrl?: string; sent?: boolean; verified?: boolean; phone?: string };
+      if (!response.ok) {
+        if (result.code === "whatsapp_window_closed" && result.whatsappUrl) {
+          setWhatsappUrl(result.whatsappUrl);
+          setNotice("The 24-hour WhatsApp window is closed. Message Fetcha, then return and request a new code.");
+          return;
+        }
+        throw new Error(result.error ?? "Could not update WhatsApp sign-in.");
+      }
+      setWhatsappUrl("");
       if (result.verified) {
         setPhone(result.phone ?? phone);
         setLinkedPhone(result.phone ?? phone);
@@ -72,7 +81,7 @@ export function VendorWhatsAppSettings() {
     <p className="mt-1 text-sm text-[var(--text-2)]">{verified
       ? "Your verified WhatsApp number can be used to sign in and receive shop notifications."
       : "Link a WhatsApp number to sign in and receive shop notifications. WhatsApp is optional."}</p>
-    <p className="mt-2 text-xs text-[var(--muted)]">Verification follows Fetcha’s existing WhatsApp delivery rules: messages use the active 24-hour conversation window, or the approved login-code template when the window is closed.</p>
+    <p className="mt-2 text-xs text-[var(--muted)]">Verification codes are sent during WhatsApp’s 24-hour conversation window. If it has closed, message Fetcha on WhatsApp first, then request your code again.</p>
     {verified && linkedPhone
       ? <p className="mt-4 rounded-xl bg-[var(--primary-50)] p-3 text-sm font-semibold text-[var(--primary-800)]">Verified: {linkedPhone}</p>
       : <form className="mt-4 space-y-3" onSubmit={(event) => void submit(event)}>
@@ -84,6 +93,7 @@ export function VendorWhatsAppSettings() {
         </label>}
         {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
         {notice && <p role="status" className="text-sm text-[var(--primary-700)]">{notice}</p>}
+        {whatsappUrl && <a className="btn btn-secondary" href={whatsappUrl} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>}
         {!whatsappAuthEnabled && <p role="status" className="text-sm text-[var(--muted)]">WhatsApp verification is unavailable in this deployment.</p>}
         <button type="submit" className="btn btn-primary" aria-busy={busy} disabled={loading || busy || !whatsappAuthEnabled || (!sent && !phone.trim())}>
           {busy ? "Please wait…" : sent ? "Verify WhatsApp number" : linkedPhone ? "Verify linked number" : "Send verification code"}

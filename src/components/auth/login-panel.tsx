@@ -22,19 +22,23 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
   const [businessEmail, setBusinessEmail] = useState("");
   const [vendorMode, setVendorMode] = useState<"sign_in" | "sign_up">("sign_in");
   const [vendorMethod, setVendorMethod] = useState<"whatsapp" | "email_password" | "email_code">("whatsapp");
-  const [skipWhatsapp, setSkipWhatsapp] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [emailSignupPending, setEmailSignupPending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [whatsappFallbackUrl, setWhatsappFallbackUrl] = useState("");
+  const [whatsappSignupFallback, setWhatsappSignupFallback] = useState(false);
   const [error, setError] = useState("");
   const [signupNotice, setSignupNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("oauth")) {
-      setError("Google sign-in could not be completed. Check your Google account and try again.");
+    const oauth = new URLSearchParams(window.location.search).get("oauth");
+    if (oauth) {
+      setError(oauth === "retry"
+        ? "Your Google sign-in session expired before returning. Please try again in this browser."
+        : "Google sign-in could not be completed. Please try again or choose another sign-in method.");
     }
   }, []);
 
@@ -74,7 +78,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
       if (role === "vendor") {
         const signingUp = vendorMode === "sign_up";
         const supabase = supabaseBrowser();
-        const useEmailPassword = vendorMethod === "email_password" || (signingUp && skipWhatsapp);
+        const useEmailPassword = vendorMethod === "email_password";
         if (vendorMethod === "whatsapp" && !useEmailPassword) {
           if (!whatsappAuthEnabled) throw new Error("WhatsApp verification is unavailable in this deployment.");
           const endpoint = signingUp
@@ -90,9 +94,22 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
           });
-          const result = await response.json() as { error?: string; verified?: boolean; created?: boolean; needsSignup?: boolean };
-          if (!response.ok) throw new Error(result.error ?? "Could not continue.");
+          const result = await response.json() as { error?: string; code?: string; whatsappUrl?: string; verified?: boolean; created?: boolean; needsSignup?: boolean };
+          if (!response.ok) {
+            if (!sent && (result.code === "whatsapp_window_closed" || result.code === "whatsapp_window_closed_signup") && result.whatsappUrl) {
+              const isSignupFallback = result.code === "whatsapp_window_closed_signup";
+              setWhatsappFallbackUrl(result.whatsappUrl);
+              setWhatsappSignupFallback(isSignupFallback);
+              setSignupNotice(isSignupFallback
+                ? "The WhatsApp window is closed. Send REGISTER to Fetcha and follow the prompts to set up your vendor account."
+                : "The 24-hour WhatsApp window is closed. Send LOGIN to Fetcha, then enter the code sent to your chat.");
+              return;
+            }
+            throw new Error(result.error ?? "Could not continue.");
+          }
           if (!sent) {
+            setWhatsappFallbackUrl("");
+            setWhatsappSignupFallback(false);
             setSent(true);
             if (!signingUp && result.needsSignup) {
               setVendorMode("sign_up");
@@ -180,26 +197,28 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
 
   function changeVendorMode(mode: "sign_in" | "sign_up") {
     setVendorMode(mode);
-    setVendorMethod("whatsapp");
-    setSkipWhatsapp(false);
+    setVendorMethod(mode === "sign_up" ? "email_password" : "whatsapp");
     setPrivacyAccepted(false);
     setSent(false);
     setCode("");
+    setWhatsappFallbackUrl("");
+    setWhatsappSignupFallback(false);
     setError("");
     setSignupNotice("");
   }
 
   function changeVendorMethod(method: "whatsapp" | "email_password" | "email_code") {
     setVendorMethod(method);
-    setSkipWhatsapp(false);
     setPrivacyAccepted(false);
     setSent(false);
     setCode("");
+    setWhatsappFallbackUrl("");
+    setWhatsappSignupFallback(false);
     setError("");
     setSignupNotice("");
   }
 
-  const useEmailPassword = vendorMethod === "email_password" || (vendorMode === "sign_up" && vendorMethod === "whatsapp" && skipWhatsapp);
+  const useEmailPassword = vendorMethod === "email_password";
 
   return (
     <main className={isAdmin ? "admin-login-page" : role === "vendor" ? "vendor-centered-page vendor-auth-page" : isDriver ? "driver-login-page" : "vendor-centered-page grid min-h-screen place-items-center px-4 py-8"}>
@@ -238,9 +257,9 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             <button type="button" role="tab" aria-selected={vendorMode === "sign_up"} onClick={() => changeVendorMode("sign_up")}>Create an account</button>
           </div>
         )}
-        {role === "vendor" && <div className="vendor-auth-modes" role="tablist" aria-label="Vendor sign-in method">
+        {role === "vendor" && <div className="vendor-auth-modes" role="tablist" aria-label={vendorMode === "sign_up" ? "Vendor account creation method" : "Vendor sign-in method"}>
           <button type="button" role="tab" aria-selected={vendorMethod === "email_password"} onClick={() => changeVendorMethod("email_password")}>Email &amp; password</button>
-          <button type="button" role="tab" aria-selected={vendorMethod === "email_code"} onClick={() => changeVendorMethod("email_code")}>Email code</button>
+          {vendorMode === "sign_in" && <button type="button" role="tab" aria-selected={vendorMethod === "email_code"} onClick={() => changeVendorMethod("email_code")}>Email code</button>}
           <button type="button" role="tab" aria-selected={vendorMethod === "whatsapp"} onClick={() => changeVendorMethod("whatsapp")}>WhatsApp</button>
         </div>}
         {role === "vendor" && vendorMethod === "whatsapp" && !whatsappAuthEnabled && <p className="fm-snackbar fm-snackbar--info" role="status">WhatsApp verification is unavailable in this deployment. You can still use email or Google.</p>}
@@ -256,24 +275,25 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
               <label className="block text-sm font-semibold">Your name<input className="field mt-1" required autoComplete="name" minLength={2} maxLength={80} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
               <label className="block text-sm font-semibold">Business name<input className="field mt-1" required autoComplete="organization" minLength={2} maxLength={60} value={businessName} onChange={(event) => setBusinessName(event.target.value)} /></label>
             </>}
-            {vendorMode === "sign_up" && vendorMethod === "whatsapp" && !skipWhatsapp && <VendorSignupCategoryFields value={mainCategoryId} onChange={setMainCategoryId} />}
-            {vendorMode === "sign_up" && vendorMethod === "whatsapp" && <label className="vendor-consent">
-              <input type="checkbox" checked={skipWhatsapp} disabled={busy} onChange={(event) => {
-                setSkipWhatsapp(event.target.checked);
-                setSent(false);
-                setCode("");
-                setError("");
-                setSignupNotice("");
-              }} />
-              <span>Continue without WhatsApp</span>
-            </label>}
-            {vendorMethod === "whatsapp" && !useEmailPassword ? <>
+            {vendorMode === "sign_up" && vendorMethod === "whatsapp" && <VendorSignupCategoryFields value={mainCategoryId} onChange={setMainCategoryId} />}
+            {vendorMethod === "whatsapp" ? <>
               {vendorMode === "sign_up" && <label className="block text-sm font-semibold">Business email <span className="font-normal text-[var(--muted)]">(optional)</span><input className="field mt-1" type="email" autoComplete="email" maxLength={254} value={businessEmail} onChange={(event) => setBusinessEmail(event.target.value)} /></label>}
               <label className="block text-sm font-semibold">WhatsApp number<input className="field mt-1" required readOnly={sent} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
               {sent && <label className="block text-sm font-semibold">6-digit WhatsApp code<input className="field mt-1 text-center text-xl tracking-[.3em]" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
               {!sent && <p className="text-xs text-[var(--muted)]">{vendorMode === "sign_up" ? "We’ll send a one-time verification code to this WhatsApp number." : "If this number has a vendor account, a sign-in code is on its way."}</p>}
               {vendorMode === "sign_up" && <label className="vendor-consent"><input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and understand this verified number will identify my Fetcha vendor and WhatsApp conversations.</span></label>}
               {sent && <button type="button" className="vendor-auth-change" disabled={busy} onClick={() => { setSent(false); setCode(""); }}>Change number or resend code</button>}
+              {whatsappFallbackUrl && <a className="vendor-auth-change" href={whatsappFallbackUrl} target="_blank" rel="noopener noreferrer">
+                {whatsappSignupFallback ? "Open WhatsApp to register" : "Open WhatsApp to get your sign-in code"}
+              </a>}
+              {whatsappFallbackUrl && !whatsappSignupFallback && <button type="button" className="vendor-auth-change" disabled={busy} onClick={() => {
+                setWhatsappFallbackUrl("");
+                setSent(true);
+                setSignupNotice("Send LOGIN to Fetcha in WhatsApp. Your sign-in code will arrive in that chat.");
+              }}>I sent LOGIN — enter my code</button>}
+              {whatsappFallbackUrl && whatsappSignupFallback && <button type="button" className="vendor-auth-change" disabled={busy} onClick={() => {
+                changeVendorMethod("email_password");
+              }}>Use email signup instead</button>}
             </> : <>
               <label className="block text-sm font-semibold">Email<input className="field mt-1" required type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => { setEmail(event.target.value); setEmailSignupPending(false); }} /></label>
               {useEmailPassword && <label className="block text-sm font-semibold">Password<PasswordInput className="field" wrapperClassName="mt-1" required minLength={8} autoComplete={vendorMode === "sign_up" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} /></label>}
@@ -287,7 +307,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             <label className={isDriver ? undefined : "block text-sm font-semibold"}>Password<PasswordInput className={isDriver ? "driver-field" : "field"} wrapperClassName="mt-1" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
           </>}
           {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
-          <button aria-busy={busy} disabled={busy || (role === "vendor" && vendorMode === "sign_up" && !privacyAccepted) || (role === "vendor" && vendorMode === "sign_up" && vendorMethod === "whatsapp" && !skipWhatsapp && !mainCategoryId) || (role === "vendor" && vendorMethod === "whatsapp" && !skipWhatsapp && !whatsappAuthEnabled)} className={isDriver ? "driver-button" : "btn btn-primary w-full"}>{busy ? "Please wait…" : role === "vendor" ? vendorMethod === "whatsapp" ? skipWhatsapp && vendorMode === "sign_up" ? emailSignupPending ? "Resend confirmation email" : "Continue without WhatsApp" : sent ? vendorMode === "sign_up" ? "Finish vendor signup" : "Verify and sign in" : vendorMode === "sign_up" ? "Send verification code" : "Send WhatsApp code" : vendorMethod === "email_password" ? emailSignupPending ? "Resend confirmation email" : vendorMode === "sign_up" ? "Create account with email" : "Sign in with email" : sent ? "Verify email code" : vendorMode === "sign_up" ? "Send signup code" : "Send sign-in code" : "Sign in"}</button>
+          {!whatsappSignupFallback && <button aria-busy={busy} disabled={busy || (role === "vendor" && vendorMode === "sign_up" && !privacyAccepted) || (role === "vendor" && vendorMode === "sign_up" && vendorMethod === "whatsapp" && !mainCategoryId) || (role === "vendor" && vendorMethod === "whatsapp" && !whatsappAuthEnabled)} className={isDriver ? "driver-button" : "btn btn-primary w-full"}>{busy ? "Please wait…" : role === "vendor" ? vendorMethod === "whatsapp" ? sent ? vendorMode === "sign_up" ? "Finish vendor signup" : "Verify and sign in" : vendorMode === "sign_up" ? "Send verification code" : "Send WhatsApp code" : vendorMethod === "email_password" ? emailSignupPending ? "Resend confirmation email" : vendorMode === "sign_up" ? "Create account with email" : "Sign in with email" : sent ? "Verify email code" : vendorMode === "sign_up" ? "Send signup code" : "Send sign-in code" : "Sign in"}</button>}
         </form>
         {isAdmin
           ? <p className="admin-login-help">Private staff portal. If you have the right credentials but still cannot sign in, ensure this account was seeded in the same Supabase project used by this deployment.</p>

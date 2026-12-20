@@ -3,10 +3,12 @@
    Palette: Fetcha teal, bag yellow, ink, tinted neutrals. Type: Baloo 2 for display, Varela Round for light text, both close to the Fetcha wordmark. */
 .vendor-share-cards-page{
   --teal:#439891; --teal-deep:#2D6762; --yellow:#fdc04a; --ink:#101414;
-  --bg:#eef3f2; --panel:#ffffff; --fg:#101414; --muted:#5c6b69; --line:#d5e0de; --seg:#dfe9e7;
+  --bg:#ffffff; --panel:#ffffff; --fg:#101414; --muted:#5c6b69; --line:#d5e0de; --seg:#dfe9e7;
   --font:'Varela Round',system-ui,-apple-system,'Segoe UI',sans-serif;
   --display:'Baloo 2','Varela Round',system-ui,sans-serif;
 }
+.vendor-shell:has(.vendor-share-cards-page){background:#fff;color:#101414}
+.vendor-shell main.vendor-share-cards-page{width:100%;max-width:none;min-height:100vh;padding:20px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px));background:#fff;color:#101414}
 @media (prefers-color-scheme: dark){.vendor-share-cards-page:not([data-theme="light"]){
   --bg:#0d1413; --panel:#16201f; --fg:#eaf2f1; --muted:#90a3a0; --line:#27363a; --seg:#1f2c2b; color-scheme:dark}}
 .vendor-share-cards-page[data-theme="dark"]{--bg:#0d1413; --panel:#16201f; --fg:#eaf2f1; --muted:#90a3a0; --line:#27363a; --seg:#1f2c2b; color-scheme:dark}
@@ -109,7 +111,7 @@
 /* --- c2 : burger + sparks --- */
 .vendor-share-cards-page .c2 .dark{top:76cqw;height:57cqw}
 .vendor-share-cards-page .c2 .teal{right:0;bottom:0;width:42cqw;height:20cqw;z-index:1}
-.vendor-share-cards-page .c2 .burger{right:-32cqw;top:17cqw;width:76cqw}
+.vendor-share-cards-page .c2 .burger{right:-20cqw;top:18cqw;width:68cqw}
 .vendor-share-cards-page .c2 .name{top:24cqw}.vendor-share-cards-page .c2 .rating{top:48cqw}.vendor-share-cards-page .c2 .tag{top:57cqw}
 .vendor-share-cards-page .c2 .qrbox{left:31cqw;top:64cqw;width:37cqw}
 .vendor-share-cards-page .c2 .spark{left:15cqw;top:78cqw}
@@ -120,7 +122,7 @@
 .vendor-share-cards-page .c2 .foot{left:8cqw;bottom:5.5cqw;display:flex;align-items:center;gap:5cqw;color:#fff;font-size:3.3cqw;line-height:1.25;white-space:nowrap;z-index:5}
 .vendor-share-cards-page .c2 .foot img{width:22cqw}
 .vendor-share-cards-page .c2.r916 .dark{top:88cqw;height:90cqw}.vendor-share-cards-page .c2.r916 .teal{width:50cqw;height:27cqw}
-.vendor-share-cards-page .c2.r916 .burger{top:23cqw;width:80cqw;right:-36cqw}
+.vendor-share-cards-page .c2.r916 .burger{top:25cqw;width:72cqw;right:-22cqw}
 .vendor-share-cards-page .c2.r916 .name{top:32cqw;font-size:10cqw}.vendor-share-cards-page .c2.r916 .rating{top:60cqw;font-size:5cqw}.vendor-share-cards-page .c2.r916 .tag{top:69cqw;font-size:3.1cqw}
 .vendor-share-cards-page .c2.r916 .qrbox{top:86cqw;width:40cqw;left:30cqw}.vendor-share-cards-page .c2.r916 .spark{top:105cqw}
 .vendor-share-cards-page .c2.r916 .scanrow{top:135cqw}.vendor-share-cards-page .c2.r916 .foot{bottom:8cqw}
@@ -128,14 +130,14 @@
 /* --- c3 : burger on a teal leaf --- */
 .vendor-share-cards-page .c3 .dark{top:73cqw;height:60cqw}
 .vendor-share-cards-page .c3 .blob{left:55cqw;top:0;width:45cqw;height:75cqw}
-.vendor-share-cards-page .c3 .burger{right:-22cqw;top:24cqw;width:60cqw}
+.vendor-share-cards-page .c3 .burger{right:-10cqw;top:27cqw;width:56cqw}
 .vendor-share-cards-page .c3 .name{top:28cqw}.vendor-share-cards-page .c3 .rating{top:50cqw}.vendor-share-cards-page .c3 .tag{top:59cqw}
 .vendor-share-cards-page .c3 .qrbox{left:30cqw;top:68cqw;width:39.5cqw}
 .vendor-share-cards-page .c3 .spark{left:18cqw;top:90cqw}
 .vendor-share-cards-page .c3 .scan{left:0;right:0;top:110cqw;text-align:center;color:#fff;font-size:5.1cqw;line-height:1.25;z-index:5}
 .vendor-share-cards-page .c3 .scan span{display:block;color:#cfd6d5;font-weight:400}.vendor-share-cards-page .c3 .scan b{font-weight:700}.vendor-share-cards-page .c3 .scan u{text-decoration:none;color:var(--t)}
 .vendor-share-cards-page .c3.r916 .dark{top:102cqw;height:76cqw}.vendor-share-cards-page .c3.r916 .blob{height:100cqw}
-.vendor-share-cards-page .c3.r916 .burger{top:30cqw;width:66cqw;right:-28cqw}
+.vendor-share-cards-page .c3.r916 .burger{top:33cqw;width:62cqw;right:-14cqw}
 .vendor-share-cards-page .c3.r916 .name{top:37cqw;font-size:11cqw}.vendor-share-cards-page .c3.r916 .rating{top:65cqw;font-size:5.4cqw}.vendor-share-cards-page .c3.r916 .tag{top:75cqw;font-size:3.3cqw}
 .vendor-share-cards-page .c3.r916 .qrbox{top:94cqw;width:42cqw;left:29cqw}.vendor-share-cards-page .c3.r916 .spark{top:116cqw}.vendor-share-cards-page .c3.r916 .scan{top:147cqw;font-size:5.8cqw}
 

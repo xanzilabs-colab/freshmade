@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { supabaseCookieOptions } from "./cookie-options";
 
 export async function supabaseServer() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -8,6 +9,7 @@ export async function supabaseServer() {
   if (!url || !key) throw new Error("Supabase browser credentials are not configured.");
   const cookieStore = await cookies();
   return createServerClient(url, key, {
+    cookieOptions: supabaseCookieOptions,
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (values: { name: string; value: string; options: CookieOptions }[]) => {

@@ -4,10 +4,11 @@ import { supabaseServer } from "@/lib/supabase/server";
 
 type AppIntent = "customer" | "vendor" | "driver";
 
-function failurePath(app: AppIntent) {
-  if (app === "vendor") return "/vendor/login?oauth=failed";
-  if (app === "driver") return "/driver/login?oauth=failed";
-  return "/account/sign-in?oauth=failed";
+function failurePath(app: AppIntent, retry = false) {
+  const reason = retry ? "retry" : "failed";
+  if (app === "vendor") return `/vendor/login?oauth=${reason}`;
+  if (app === "driver") return `/driver/login?oauth=${reason}`;
+  return `/account/sign-in?oauth=${reason}`;
 }
 
 export async function GET(request: NextRequest) {
@@ -22,8 +23,9 @@ export async function GET(request: NextRequest) {
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
   if (error || !data.user) {
-    console.error("Google OAuth code exchange failed.", error);
-    return NextResponse.redirect(new URL(failurePath(app), request.url));
+    if (error) console.error("Google OAuth code exchange failed.", { code: error.code, message: error.message });
+    const retry = error?.code === "flow_state_not_found" || error?.code === "flow_state_expired";
+    return NextResponse.redirect(new URL(failurePath(app, retry), request.url));
   }
 
   const { data: profile, error: profileError } = await supabaseAdmin()

@@ -78,36 +78,13 @@ describe("Zernio WhatsApp integration", () => {
       buttons: [{ type: "postback", title: "Accept", payload: "accept-1" }],
     });
 
-    mocks.maybeSingle.mockResolvedValue({
-      data: { last_inbound_at: new Date().toISOString(), conversation_id: null },
-      error: null,
-    });
-    const templateResult = await sendWa(
-      "+27820000000",
-      { type: "text", body: "Your Fetcha sign-in code is 123456." },
-      { name: "login_code", vars: ["123456"] },
-      "login-code-row",
-    );
-    expect(templateResult).toEqual({ id: "wamid-template" });
-    expect(JSON.parse(String(requests[4].options?.body))).toMatchObject({
-      accountId: "account-1",
-      participantId: "27820000000",
-      templateName: "login_code",
-      templateLanguage: "en",
-      templateParams: ["123456"],
-    });
-    expect(mocks.upsert).toHaveBeenCalledWith(
-      { phone_e164: "+27820000000", conversation_id: "conversation-2" },
-      { onConflict: "phone_e164" },
-    );
-
     mocks.maybeSingle.mockResolvedValue({ data: { conversation_id: "conversation-1" }, error: null });
     await zernioProvider.send("+27820000000", {
       type: "image",
       url: "https://freshamade.co.za/menu.jpg",
       caption: "Menu",
     }, "image-outbox-item");
-    expect(JSON.parse(String(requests[5].options?.body))).toMatchObject({
+    expect(JSON.parse(String(requests[4].options?.body))).toMatchObject({
       accountId: "account-1",
       attachmentUrl: "https://freshamade.co.za/menu.jpg",
       attachmentType: "image",
@@ -115,7 +92,7 @@ describe("Zernio WhatsApp integration", () => {
     });
   });
 
-  it("tries a normal vendor message first, then uses its approved template when WhatsApp says the window expired", async () => {
+  it("does not use a template for an OTP when the WhatsApp window is closed", async () => {
     mocks.maybeSingle.mockResolvedValue({
       data: { last_inbound_at: new Date().toISOString(), conversation_id: "conversation-1" },
       error: null,
@@ -127,9 +104,6 @@ describe("Zernio WhatsApp integration", () => {
       if (url.endsWith("/conversations/conversation-1/messages")) {
         return new Response(JSON.stringify({ error: { code: 131047, message: "Outside the 24-hour messaging window." } }), { status: 400 });
       }
-      if (url.endsWith("/inbox/conversations")) {
-        return new Response(JSON.stringify({ data: { messageId: "wamid-template", conversationId: "conversation-2" } }), { status: 200 });
-      }
       if (url.includes("/accounts?")) {
         return new Response(JSON.stringify({ accounts: [{ _id: "account-1", platform: "whatsapp" }] }), { status: 200 });
       }
@@ -140,24 +114,13 @@ describe("Zernio WhatsApp integration", () => {
     await expect(sendWa(
       "+27820000000",
       { type: "text", body: "New order #42. Reply ORDERS to manage it." },
-      { name: "vendor_new_order", vars: ["42", "2", "95"] },
+      undefined,
       "vendor-order-42",
-    )).resolves.toEqual({ id: "wamid-template" });
+    )).rejects.toMatchObject({ code: "whatsapp_window_closed" });
 
     expect(requests.map(({ url }) => new URL(url).pathname)).toEqual([
       "/api/v1/inbox/conversations/conversation-1/messages",
-      "/api/v1/inbox/conversations",
     ]);
-    expect(JSON.parse(String(requests[0].options?.body))).toMatchObject({
-      accountId: "account-1",
-      message: "New order #42. Reply ORDERS to manage it.",
-    });
-    expect(JSON.parse(String(requests[1].options?.body))).toMatchObject({
-      accountId: "account-1",
-      templateName: "vendor_new_order",
-      templateLanguage: "en",
-      templateParams: ["42", "2", "95"],
-    });
   });
 
   it("uses the vendor order template after any failed in-window interactive send", async () => {

@@ -3,6 +3,7 @@ import { requireVendor } from "@/lib/auth";
 import { toResponse } from "@/lib/errors";
 import { sendVendorPhoneLinkCode } from "@/lib/otp";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { toWhatsAppWindowResponse } from "@/lib/whatsapp-window";
 
 const Input = z.object({ phone: z.string().min(5).max(30) });
 
@@ -32,6 +33,6 @@ export async function POST(request: Request) {
       message: result.alreadyLinked ? "This WhatsApp number is already verified for your shop." : "A verification code is on its way.",
     });
   } catch (error) {
-    return toResponse(error);
+    return toWhatsAppWindowResponse(error, "Hi, I need help linking my WhatsApp number to my vendor account.");
   }
 }

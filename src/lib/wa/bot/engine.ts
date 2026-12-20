@@ -624,7 +624,7 @@ async function processInbound(input: WaIn) {
     await setState(session, "ob_welcome", {});
     return reply(buttons("Welcome to Fetcha! Register your local food business or type HELP to learn more.", [{ id: "ob:start", title: "Register my business" }, { id: "ob:help", title: "How it works" }]));
   }
-  if (command === "login" || command === "code") {
+  if ((command === "login" || command === "code") && vendor) {
     const { sendLoginCode } = await import("@/lib/otp");
     await sendLoginCode(input.from, "vendor");
     return reply({ type: "text", body: "If this number is linked to a vendor account, a sign-in code has been sent to this chat." });

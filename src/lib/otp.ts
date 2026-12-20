@@ -35,10 +35,14 @@ async function createCode(phone: string, purpose: CodePurpose) {
   });
   if (error) throw error;
   try {
-    await sendWa(phone, { type: "text", body: `Your Fetcha sign-in code is ${code}. It expires in 10 minutes. Never share it.` }, { name: "login_code", vars: [code] });
+    await sendWa(phone, { type: "text", body: `Your Fetcha sign-in code is ${code}. It expires in 10 minutes. Never share it.` });
   } catch (sendError) {
     const { error: deleteError } = await admin.from("login_codes").delete().eq("id", codeId);
     if (deleteError) throw deleteError;
+    if (sendError instanceof HttpError && sendError.code === "whatsapp_window_closed") {
+      const codeName = purpose === "vendor_signup" ? "whatsapp_window_closed_signup" : "whatsapp_window_closed";
+      throw new HttpError(409, sendError.message, codeName);
+    }
     const detail = sendError instanceof Error ? sendError.message : String(sendError);
     console.error("WhatsApp verification code delivery failed.", { purpose, error: detail });
     throw new HttpError(503, `WhatsApp code delivery failed: ${detail.slice(0, 300)}`);

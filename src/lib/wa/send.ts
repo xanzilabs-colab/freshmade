@@ -1,9 +1,10 @@
 import "server-only";
+import { HttpError } from "../errors";
 import { supabaseAdmin } from "../supabase/admin";
 import { zernioProvider } from "./zernio";
 import type { WaOut } from "./types";
 
-const WINDOW_MS = 23.5 * 60 * 60 * 1000;
+const WINDOW_MS = 24 * 60 * 60 * 1000;
 
 function needsTemplateFallback(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
@@ -31,6 +32,9 @@ export async function sendWa(
     try {
       return await zernioProvider.send(phone, message, idempotencyKey);
     } catch (sendError) {
+      if ((!contact?.conversation_id || needsTemplateFallback(sendError)) && !template) {
+        throw new HttpError(409, "The WhatsApp 24-hour messaging window is closed. Open WhatsApp and message Fetcha before requesting a code.", "whatsapp_window_closed");
+      }
       if (!template || (!options.fallbackOnAnySendError && !needsTemplateFallback(sendError))) throw sendError;
       try {
         return await zernioProvider.sendTemplate(
@@ -44,5 +48,5 @@ export async function sendWa(
     }
   }
   if (template) return zernioProvider.sendTemplate(phone, { name: template.name, lang: "en", vars: template.vars }, idempotencyKey);
-  throw new Error("A WhatsApp message template is required outside the 24-hour messaging window.");
+  throw new HttpError(409, "The WhatsApp 24-hour messaging window is closed. Open WhatsApp and message Fetcha before requesting a code.", "whatsapp_window_closed");
 }

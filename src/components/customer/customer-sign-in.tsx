@@ -7,7 +7,6 @@ import { clearClientReadCache } from "@/lib/client-read-cache";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { startGoogleAuth } from "@/lib/supabase/google";
 import { whatsappAuthEnabled } from "@/lib/whatsapp-auth";
-import { isMissingLoginCodeTemplateError } from "@/lib/whatsapp-login-fallback";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
 
 export function CustomerSignIn({ mode = "sign_in" }: { mode?: "sign_in" | "sign_up" }) {
@@ -25,6 +24,7 @@ export function CustomerSignIn({ mode = "sign_in" }: { mode?: "sign_in" | "sign_
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [whatsappWindowUrl, setWhatsappWindowUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [busyAction, setBusyAction] = useState<"google" | "whatsapp" | "switch" | null>(null);
   const [needsSwitch, setNeedsSwitch] = useState(false);
@@ -34,7 +34,9 @@ export function CustomerSignIn({ mode = "sign_in" }: { mode?: "sign_in" | "sign_
     const params = new URLSearchParams(window.location.search);
     setLinkWhatsApp(params.get("link") === "whatsapp");
     if (params.has("oauth")) {
-      setError("Google sign-in could not be completed. Check your Google account and try again.");
+      setError(params.get("oauth") === "retry"
+        ? "Your Google sign-in session expired before returning. Please try again in this browser."
+        : "Google sign-in could not be completed. Please try again or choose another sign-in method.");
     }
     void fetch("/api/customer/session", { cache: "no-store" }).then(async (response) => {
       if (response.status === 401) return;
@@ -175,14 +177,20 @@ export function CustomerSignIn({ mode = "sign_in" }: { mode?: "sign_in" | "sign_
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(sent ? { phone, code } : { phone }),
       });
-      const result = await response.json() as { error?: string; message?: string; verified?: boolean; requiresWhatsAppLogin?: boolean };
+      const result = await response.json() as { error?: string; code?: string; message?: string; whatsappUrl?: string; verified?: boolean; requiresWhatsAppLogin?: boolean };
       if (!response.ok) {
-        if (!sent && isMissingLoginCodeTemplateError(result.error ?? "")) {
+        if (!sent && linkWhatsApp && result.code === "whatsapp_window_closed" && result.whatsappUrl) {
+          setWhatsappWindowUrl(result.whatsappUrl);
+          setMessage("The 24-hour WhatsApp window is closed. Message Fetcha, then return and request a new code.");
+          return;
+        }
+        if (!sent && result.code === "whatsapp_window_closed") {
           await startWhatsAppLogin(linkWhatsApp ? "new" : "returning");
           return;
         }
         throw new Error(result.error ?? "Could not continue.");
       }
+      setWhatsappWindowUrl("");
       if (sent && result.verified) window.location.assign(linkWhatsApp ? "/account/profile" : "/orders");
       else if (!linkWhatsApp && result.requiresWhatsAppLogin) await startWhatsAppLogin("new");
       else { setSent(true); setMessage(result.message ?? "Enter the 6-digit code sent to your WhatsApp."); }
@@ -233,6 +241,7 @@ export function CustomerSignIn({ mode = "sign_in" }: { mode?: "sign_in" | "sign_
             <label className="cm-form-field">6-digit code<input className="cm-input customer-sign-in-code" required disabled={busy} autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>
             {message && <p className="cm-settings-note" role="status">{message}</p>}
           </>}
+          {whatsappWindowUrl && <a className="cm-button w-full" href={whatsappWindowUrl} target="_blank" rel="noreferrer">Open WhatsApp</a>}
           <button aria-busy={busyAction === "whatsapp"} disabled={busy} className="cm-button">{busyAction === "whatsapp" ? "Please wait…" : sent ? "Verify and continue" : linkWhatsApp ? "Send WhatsApp code" : isSignUp ? "Sign up with WhatsApp" : "Continue with WhatsApp"}</button>
           {sent && <button type="button" className="cm-settings-inline" disabled={busy} onClick={() => { setSent(false); setCode(""); setMessage(""); setError(""); }}>Use another number</button>}
         </form> : null}

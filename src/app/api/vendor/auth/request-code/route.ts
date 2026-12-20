@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { HttpError, toResponse } from "@/lib/errors";
+import { HttpError } from "@/lib/errors";
 import { sendLoginCode } from "@/lib/otp";
+import { toWhatsAppWindowResponse } from "@/lib/whatsapp-window";
 
 const Input = z.object({ phone: z.string().min(5).max(30) });
 export async function POST(request: Request) {
@@ -12,8 +13,9 @@ export async function POST(request: Request) {
       needsSignup: result.needsSignup,
     });
   } catch (error) {
-    if (error instanceof HttpError && error.status === 429) return toResponse(error);
-    if (error instanceof HttpError && error.status === 400) return toResponse(error);
-    return toResponse(error);
+    const message = error instanceof HttpError && error.code === "whatsapp_window_closed_signup"
+      ? "REGISTER"
+      : "LOGIN";
+    return toWhatsAppWindowResponse(error, message);
   }
 }

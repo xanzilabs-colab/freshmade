@@ -27,6 +27,7 @@ export function AdminAccount() {
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [whatsappUrl, setWhatsappUrl] = useState("");
 
   const loadPreferences = useCallback(async () => {
     const response = await fetch("/api/admin/account/notifications", { cache: "no-store" });
@@ -51,8 +52,17 @@ export function AdminAccount() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone }),
       });
-      const body = await response.json() as { phone?: string; message?: string; error?: string };
-      if (!response.ok || !body.phone) throw new Error(body.error ?? "Could not send the WhatsApp verification code.");
+      const body = await response.json() as { phone?: string; message?: string; error?: string; code?: string; whatsappUrl?: string };
+      if (!response.ok) {
+        if (body.code === "whatsapp_window_closed" && body.whatsappUrl) {
+          setWhatsappUrl(body.whatsappUrl);
+          setMessage("The 24-hour WhatsApp window is closed. Message Fetcha, then return and request a new code.");
+          return;
+        }
+        throw new Error(body.error ?? "Could not send the WhatsApp verification code.");
+      }
+      if (!body.phone) throw new Error("Could not send the WhatsApp verification code.");
+      setWhatsappUrl("");
       setPhone(body.phone);
       setCode("");
       setCodeSent(true);
@@ -77,6 +87,7 @@ export function AdminAccount() {
       const body = await response.json() as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not verify this WhatsApp number.");
       setCodeSent(false);
+      setWhatsappUrl("");
       setChangeNumber(false);
       setCode("");
       setMessage("WhatsApp is linked. Turn on WhatsApp alerts below to receive admin updates.");
@@ -150,6 +161,7 @@ export function AdminAccount() {
           {codeSent && <label className="text-sm font-bold">6-digit verification code
             <input className="field" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} />
           </label>}
+          {whatsappUrl && <a className="btn btn-secondary" href={whatsappUrl} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>}
           {codeSent
             ? <div className="flex flex-wrap gap-2">
               <button className="btn btn-primary" type="button" disabled={busy || code.length !== 6} onClick={() => void verifyCode()}>{busy ? "Verifying…" : "Verify WhatsApp"}</button>
@@ -166,7 +178,7 @@ export function AdminAccount() {
           </button>}
         </div>}
       </>}
-      <p className="mt-4 text-xs text-[var(--text-2)]">WhatsApp delivery depends on the active Zernio conversation window and approved message templates. Browser alerts and the live admin inbox remain available independently.</p>
+      <p className="mt-4 text-xs text-[var(--text-2)]">Verification codes are sent during WhatsApp’s 24-hour conversation window. If it has closed, message Fetcha first and then request a new code. Browser alerts and the live admin inbox remain available independently.</p>
     </article>
 
     <article className="card admin-account-panel">
