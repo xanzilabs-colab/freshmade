@@ -16,7 +16,7 @@ const PlacementInput = z.object({
   anchorSectionId: SectionId,
   anchorPosition: z.enum(["inside", "after"]),
   maxAdvertisers: z.number().int().min(1).max(20),
-  rotationSeconds: z.number().int().min(0).max(60),
+  rotationSeconds: z.number().int().min(1).max(60),
   maxDailyImpressions: z.number().int().min(1).max(1_000_000),
   pricePerDayCents: z.number().int().min(0),
   isEnabled: z.boolean(),

@@ -2,10 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation";
 import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
 import { adCampaignForegroundColor, MAX_AD_CAMPAIGNS_PER_PLACEMENT, normalizeAdCampaignAccentColor, type AdPlacement } from "@/lib/ad-templates";
+import { promotionCarouselTargetPosition, promotionSlideIndex } from "@/lib/promotion-carousel";
 
 type Campaign = {
   id: string;
@@ -148,7 +149,7 @@ export function AdCampaignSlots({ placement }: { placement: AdPlacement }) {
         if (active) {
           setCampaigns((body.campaigns ?? []).slice(0, MAX_AD_CAMPAIGNS_PER_PLACEMENT));
           const configuredRotation = Number(body.rotationSeconds);
-          setRotationSeconds(Number.isFinite(configuredRotation) ? Math.max(0, configuredRotation) : 5);
+          setRotationSeconds(Number.isFinite(configuredRotation) && configuredRotation > 0 ? configuredRotation : 5);
         }
       })
       .catch((error: unknown) => {
@@ -170,18 +171,18 @@ export function AdCampaignSlots({ placement }: { placement: AdPlacement }) {
     }
   }, [campaigns]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setPosition(campaigns.length > 1 ? 1 : 0);
     setDragOffset(0);
   }, [campaignKey, campaigns.length]);
 
   const move = useCallback((direction: -1 | 1) => {
-    if (campaigns.length < 2) return;
-    setPosition((current) => current + direction);
-  }, [campaigns.length]);
+    if (campaigns.length < 2 || repositioning) return;
+    setPosition((current) => promotionCarouselTargetPosition(current, campaigns.length, direction));
+  }, [campaigns.length, repositioning]);
 
   useEffect(() => {
-    if (paused || campaigns.length < 2 || rotationSeconds <= 0) return;
+    if (paused || campaigns.length < 2) return;
     const interval = window.setInterval(() => move(1), rotationSeconds * 1000);
     return () => window.clearInterval(interval);
   }, [campaigns.length, move, paused, rotationSeconds]);
@@ -276,9 +277,7 @@ export function AdCampaignSlots({ placement }: { placement: AdPlacement }) {
       >
         {carouselSlides.map((campaign, index) => {
           const clone = campaigns.length > 1 && (index === 0 || index === carouselSlides.length - 1);
-          const logicalIndex = campaigns.length > 1
-            ? clone ? (index === 0 ? campaigns.length - 1 : 0) : index - 1
-            : index;
+          const logicalIndex = promotionSlideIndex(index, campaigns.length, clone);
           const isActive = !clone && logicalIndex === active;
           return <article
             key={`${clone ? `clone-${index}` : "slide"}-${campaign.id}`}

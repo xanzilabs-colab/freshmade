@@ -2,13 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { AD_TEMPLATES, normalizeAdCampaignAccentColor } from "@/lib/ad-templates";
 import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation";
 import {
-  PROMOTION_BANNER_TEMPLATES,
   type PromotionBannerCampaign,
   type PromotionBannerTemplateKey,
 } from "@/lib/promotion-banner-templates";
@@ -39,18 +38,6 @@ type AdCampaign = {
   vendors?: { slug?: string; business_name?: string; is_open?: boolean; next_open_at?: string | null } | { slug?: string; business_name?: string; is_open?: boolean; next_open_at?: string | null }[];
 };
 
-const FALLBACK_BANNERS: BannerContent[] = PROMOTION_BANNER_TEMPLATES
-  .filter((template) => template.key === "green" || template.key === "orange")
-  .map((template) => ({
-    id: `fallback-${template.key}`,
-    templateKey: template.key,
-    eyebrow: template.eyebrow,
-    title: template.title,
-    description: template.description,
-    imageUrl: template.imageUrl,
-    href: template.href,
-    ctaLabel: template.ctaLabel,
-  }));
 const PROMOTION_TABLES = ["marketplace_promotion_banners", "ad_campaigns"] as const;
 
 function toBanner(campaign: PromotionBannerCampaign): BannerContent {
@@ -91,7 +78,7 @@ export function PromotionBanners() {
   const selectedLocation = useSelectedDeliveryLocation();
   const selectedLat = selectedLocation?.lat;
   const selectedLng = selectedLocation?.lng;
-  const [campaigns, setCampaigns] = useState<BannerContent[] | null>(null);
+  const [campaigns, setCampaigns] = useState<BannerContent[]>([]);
   const [rotationSeconds, setRotationSeconds] = useState(5);
   const [position, setPosition] = useState(0);
   const [repositioning, setRepositioning] = useState(false);
@@ -103,7 +90,7 @@ export function PromotionBanners() {
   const requestIdRef = useRef(0);
   const suppressClick = useRef(false);
   const trackedAds = useRef(new Set<string>());
-  const banners = campaigns ?? FALLBACK_BANNERS;
+  const banners = campaigns;
   const slideCount = banners.length;
   const carouselSlides = slideCount > 1
     ? [banners[slideCount - 1], ...banners, banners[0]]
@@ -124,27 +111,32 @@ export function PromotionBanners() {
         adParams.set("lat", String(selectedLat));
         adParams.set("lng", String(selectedLng));
       }
-      const [bannerResponse, adResponse] = await Promise.all([
-        fetch("/api/promotion-banners", { cache: "no-store", signal: controller.signal }),
-        fetch(`/api/ad-campaigns?${adParams}`, { cache: "no-store", signal: controller.signal }),
+      const [bannerResult, adResult] = await Promise.allSettled([
+        fetch("/api/promotion-banners", { cache: "no-store", signal: controller.signal })
+          .then(async (response) => {
+            if (!response.ok) throw new Error("Could not load promotional banners.");
+            const body = await response.json() as { banners?: PromotionBannerCampaign[] };
+            if (!Array.isArray(body.banners)) throw new Error("Promotional banners response was invalid.");
+            return body.banners.map(toBanner);
+          }),
+        fetch(`/api/ad-campaigns?${adParams}`, { cache: "no-store", signal: controller.signal })
+          .then(async (response) => {
+            if (!response.ok) throw new Error("Could not load sponsored banners.");
+            const body = await response.json() as { campaigns: AdCampaign[]; rotationSeconds?: number };
+            if (!Array.isArray(body.campaigns)) throw new Error("Sponsored banners response was invalid.");
+            return body;
+          }),
       ]);
-      if (!bannerResponse.ok) throw new Error("Could not load promotional banners.");
-      if (!adResponse.ok) throw new Error("Could not load sponsored banners.");
-      const body = await bannerResponse.json() as { banners?: PromotionBannerCampaign[] };
-      const adBody = await adResponse.json() as { campaigns?: AdCampaign[]; rotationSeconds?: number };
-      if (!Array.isArray(body.banners)) throw new Error("Promotional banners response was invalid.");
-      if (!Array.isArray(adBody.campaigns)) throw new Error("Sponsored banners response was invalid.");
-      const paidBanners = adBody.campaigns.map(toAdBanner);
-      const platformBanners = body.banners.map(toBanner);
-      const nextCampaigns = paidBanners.length
-        ? platformBanners.length
-          ? [platformBanners[0], ...paidBanners.slice(0, 4)]
-          : paidBanners.slice(0, 5)
-        : platformBanners.slice(0, 5);
+      if (controller.signal.aborted || requestId !== requestIdRef.current) return;
+      if (bannerResult.status === "rejected") console.error("Could not load promotional banners.", bannerResult.reason);
+      if (adResult.status === "rejected") console.error("Could not load sponsored banners.", adResult.reason);
+      const platformBanners = bannerResult.status === "fulfilled" ? bannerResult.value : [];
+      const paidBanners = adResult.status === "fulfilled" ? adResult.value.campaigns.map(toAdBanner) : [];
+      const nextCampaigns = [...platformBanners, ...paidBanners];
       if (requestId === requestIdRef.current) {
-        const configuredRotation = Number(adBody.rotationSeconds);
-        setRotationSeconds(Number.isFinite(configuredRotation) ? Math.max(0, configuredRotation) : 5);
-        setCampaigns(nextCampaigns.length ? nextCampaigns : null);
+        const configuredRotation = Number(adResult.status === "fulfilled" ? adResult.value.rotationSeconds : 5);
+        setRotationSeconds(Number.isFinite(configuredRotation) && configuredRotation > 0 ? configuredRotation : 5);
+        if (bannerResult.status === "fulfilled" || adResult.status === "fulfilled") setCampaigns(nextCampaigns);
       }
     } finally {
       window.clearTimeout(timeout);
@@ -167,7 +159,7 @@ export function PromotionBanners() {
     pollIntervalMs: 60_000,
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setPosition(slideCount > 1 ? 1 : 0);
     setDragOffset(0);
   }, [carouselKey, slideCount]);
@@ -190,7 +182,7 @@ export function PromotionBanners() {
   }, [repositioning, slideCount]);
 
   useEffect(() => {
-    if (paused || slideCount < 2 || rotationSeconds <= 0) return;
+    if (paused || slideCount < 2) return;
     const interval = window.setInterval(() => move(1), rotationSeconds * 1000);
     return () => window.clearInterval(interval);
   }, [move, paused, rotationSeconds, slideCount]);

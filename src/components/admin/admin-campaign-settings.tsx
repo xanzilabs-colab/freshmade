@@ -152,7 +152,7 @@ export function AdminCampaignSettings() {
             </select>
           </label>
           <label className="grid gap-1 text-sm font-bold">Maximum advertisers<input className="rounded-lg border p-2" type="number" min={1} max={20} value={placement.max_advertisers} onChange={(event) => updatePlacement(placement.id, { max_advertisers: Number(event.target.value) })} /></label>
-          <label className="grid gap-1 text-sm font-bold">Rotation (seconds)<input className="rounded-lg border p-2" type="number" min={0} max={60} value={placement.rotation_seconds} onChange={(event) => updatePlacement(placement.id, { rotation_seconds: Number(event.target.value) })} /></label>
+          <label className="grid gap-1 text-sm font-bold">Rotation (seconds)<input className="rounded-lg border p-2" type="number" min={1} max={60} value={placement.rotation_seconds || 5} onChange={(event) => updatePlacement(placement.id, { rotation_seconds: Number(event.target.value) })} /></label>
           <label className="grid gap-1 text-sm font-bold">Daily impression cap<input className="rounded-lg border p-2" type="number" min={1} max={1000000} value={placement.max_daily_impressions} onChange={(event) => updatePlacement(placement.id, { max_daily_impressions: Number(event.target.value) })} /></label>
           {placement.booking_tab === "campaigns" && <label className="grid gap-1 text-sm font-bold">Price per day (cents)<input className="rounded-lg border p-2" type="number" min={0} value={placement.price_per_day_cents} onChange={(event) => updatePlacement(placement.id, { price_per_day_cents: Number(event.target.value) })} /></label>}
         </div>

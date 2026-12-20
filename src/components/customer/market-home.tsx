@@ -337,9 +337,11 @@ function PopularNearCarousel({
     const position = () => {
       const railRect = rail.getBoundingClientRect();
       const firstRect = slots[0].getBoundingClientRect();
+      const secondRect = slots[1]?.getBoundingClientRect();
       const railCenter = railRect.left + rail.clientWidth / 2;
       const firstCenter = firstRect.left + firstRect.width / 2;
-      return (railCenter - firstCenter) / firstRect.width;
+      const step = secondRect ? secondRect.left - firstRect.left : firstRect.width;
+      return (railCenter - firstCenter) / step;
     };
     const leftFor = (index: number) => {
       const railRect = rail.getBoundingClientRect();
@@ -1221,9 +1223,9 @@ export function MarketHome({
     if (!sponsored.length) return organic.slice(0, maxCards);
     const paidCount = Math.min(2, sponsored.length, maxCards);
     const organicCount = Math.max(0, maxCards - paidCount);
-    return insertSponsored(organic.slice(0, organicCount), sponsored.slice(0, paidCount), 5, paidCount);
+    return insertSponsored(organic.slice(0, organicCount), sponsored.slice(0, paidCount));
   }
-  function vendorCardsForSection(sectionId: HomepageSectionId, organic: Vendor[], maxCards: number, organicInterval: number) {
+  function vendorCardsForSection(sectionId: HomepageSectionId, organic: Vendor[], maxCards: number) {
     const sponsored = sponsoredVendorsAt(sectionId);
     if (!sponsored.length) return organic.slice(0, maxCards).map((vendor) => ({ vendor, sponsored: false }));
     const paidCount = Math.min(2, sponsored.length, maxCards);
@@ -1231,8 +1233,6 @@ export function MarketHome({
     return insertSponsored(
       organic.slice(0, organicCount).map((vendor) => ({ vendor, sponsored: false })),
       sponsored.slice(0, paidCount).map(({ vendor }) => ({ vendor, sponsored: true })),
-      organicInterval,
-      paidCount,
     );
   }
   const readyNowItems = useMemo(() => visible.flatMap((vendor) => {
@@ -1256,7 +1256,7 @@ export function MarketHome({
       return items.length > 0 ? <PopularNearCarousel items={items} onSeeAll={openSearch} /> : null;
     }
     if (sectionId === "featured_stores") {
-      const cards = vendorCardsForSection("featured_stores", featuredStores, 6, 2);
+      const cards = vendorCardsForSection("featured_stores", featuredStores, 6);
       return cards.length > 0 ? <section className="cm-section" aria-label="Featured stores">
       <div className="cm-section-heading"><h2>Featured stores</h2><span>Near you</span></div>
       <div className="cm-vendor-rail">{cards.map(({ vendor, sponsored }, index) => <VendorCard key={`${vendor.id}:${index}`} vendor={vendor} sponsored={sponsored} />)}</div>
@@ -1272,7 +1272,7 @@ export function MarketHome({
       const section = serviceSections.find((item) => item.service.id === "food");
       const organicVendors = section?.vendors ?? [];
       const organicItems = section?.items ?? [];
-      const cards = vendorCardsForSection("food_near_you", organicVendors, 10, 5);
+      const cards = vendorCardsForSection("food_near_you", organicVendors, 10);
       const products = productCardsForSection("food_near_you", organicItems, 10);
       if (!cards.length && !products.length) return null;
       return <section className="cm-section" aria-label="Food near you">
@@ -1335,7 +1335,7 @@ export function MarketHome({
     }
     if (sectionId === "all_stores") {
       if (visible.length === 0) return null;
-      const cards = vendorCardsForSection("all_stores", visible, 10, 4);
+      const cards = vendorCardsForSection("all_stores", visible, 10);
       return <section className="cm-section" aria-label="All stores">
       <div className="cm-section-heading"><h2>{query ? "Matching stores" : "All stores"}</h2><span>{visible.length} {visible.length === 1 ? "store" : "stores"}</span></div>
       <div className="cm-vendor-grid">{cards.map(({ vendor, sponsored }, index) => <VendorCard key={`${vendor.id}:${index}`} vendor={vendor} sponsored={sponsored} />)}</div>
