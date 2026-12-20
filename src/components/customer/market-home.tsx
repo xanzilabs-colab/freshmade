@@ -1676,7 +1676,10 @@ export function MarketHome({
           </Link>
         </section>
       </> : <>
-        <h1 className="cm-greeting">{greeting}</h1>
+          <div className="cm-eats-greeting">
+            <p className="cm-eats-greeting-label">{greeting}</p>
+            <h1 className="cm-greeting">What are we eating today?</h1>
+          </div>
         <button className="cm-multi-search" type="button" onClick={openSearch}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
           <span>Search food, drinks, groceries…</span>

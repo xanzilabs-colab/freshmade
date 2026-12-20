@@ -2983,6 +2983,9 @@ body:has(.cm-checkout-app){background:#fff}
 .cm-multi-search{display:flex;width:100%;height:52px;align-items:center;gap:12px;margin:14px 0 0;padding:0 18px;border:0;border-radius:28px;background:#f2f4f3;color:#4b5651;font-size:16px;text-align:left}
 .cm-multi-search svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .cm-greeting{margin:20px 0 4px;font:800 26px/1.1 var(--fm-head);letter-spacing:-.035em}
+.cm-eats-greeting{margin-top:20px}
+.cm-eats-greeting-label{margin:0 0 3px;color:var(--fm-mute);font-size:13px;font-weight:400;line-height:1.2}
+.cm-eats-greeting .cm-greeting{margin:0}
 .cm-service-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
 .cm-service-tile{--cm-service-light:#4f8a3a;--cm-service-mid:#2d5a25;--cm-service-dark:#1c3f19;position:relative;isolation:isolate;display:flex;height:128px;min-width:0;flex-direction:column;align-items:flex-start;justify-content:space-between;overflow:hidden;padding:12px 0 11px 14px;border-radius:20px;background-color:var(--cm-service-mid);background-image:radial-gradient(95% 75% at 20% -10%,rgba(255,255,255,.2),transparent 62%),radial-gradient(64% 80% at 74% 50%,var(--cm-service-light),transparent 80%),linear-gradient(168deg,var(--cm-service-mid),var(--cm-service-dark));color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 6px 16px rgba(20,30,20,.16),0 1px 3px rgba(20,30,20,.12);transition:transform .12s}
 .cm-home-page .cm-service-tile{color:#fff}
