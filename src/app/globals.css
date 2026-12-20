@@ -6271,3 +6271,6 @@ body.is-landing .m-sign{border-radius:0!important}
 
 /* Popular near you: same cream as the promo banner */
 .cm-market-popular{--pop-panel:var(--fm-cream,#FFF4DC)}
+
+/* Popular near you: same corner radius as the promo cards */
+.cm-market-popular .cm-market-popular-card{border-radius:6px}
