@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { reverseGeocode } from "@/lib/maps/tomtom";
 import { useCart } from "./cart-store";
 
@@ -24,19 +24,15 @@ function isUnresolvedLocationLabel(label: string) {
   return /address not found|address unavailable|finding address|pin set on map|^-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?$/i.test(label.trim());
 }
 
-function PinIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
+function ChevronDownIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>;
 }
 
 export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, scrolled = false }: Props) {
   const path = usePathname();
   const { lines, ready } = useCart();
   const cartCount = lines.reduce((total, line) => total + line.qty, 0);
-  const headerRef = useRef<HTMLElement | null>(null);
-  const wasCompactRef = useRef(false);
-  const metricsTransitioningRef = useRef(false);
   const [selectedLocation, setSelectedLocation] = useState(locationLabel ?? "Add address");
-  const [headerMetricsReady, setHeaderMetricsReady] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -116,59 +112,10 @@ export function CustomerHeader({ locationLabel, onOpenSearch, compact = false, s
     };
   }, [locationLabel]);
 
-  useEffect(() => {
-    const header = headerRef.current;
-    if (!header) return;
-    if (compact) {
-      wasCompactRef.current = true;
-      metricsTransitioningRef.current = true;
-      return;
-    }
-    const brandName = header?.querySelector<HTMLElement>(".cm-brand-name");
-    const location = header?.querySelector<HTMLElement>(".cm-location");
-    if (!brandName || !location) return;
-    const expanding = wasCompactRef.current || metricsTransitioningRef.current;
-    wasCompactRef.current = false;
-    const measure = () => {
-      if (metricsTransitioningRef.current) return;
-      header.style.setProperty("--cm-brand-name-width", `${brandName.getBoundingClientRect().width}px`);
-      header.style.setProperty("--cm-location-width", `${location.getBoundingClientRect().width}px`);
-      setHeaderMetricsReady(true);
-    };
-    const finishExpansion = () => {
-      metricsTransitioningRef.current = false;
-      measure();
-    };
-    const onTransitionEnd = (event: TransitionEvent) => {
-      if (event.target === header && event.propertyName === "--cm-header-progress") finishExpansion();
-    };
-    let transitionFallback: ReturnType<typeof setTimeout> | undefined;
-    if (expanding) {
-      metricsTransitioningRef.current = true;
-      header.addEventListener("transitionend", onTransitionEnd);
-      transitionFallback = setTimeout(finishExpansion, 400);
-    } else {
-      metricsTransitioningRef.current = false;
-      measure();
-    }
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    observer?.observe(brandName);
-    observer?.observe(location);
-    observer?.observe(header.querySelector(".cm-header-inner") ?? header);
-    window.addEventListener("resize", measure);
-    return () => {
-      observer?.disconnect();
-      header.removeEventListener("transitionend", onTransitionEnd);
-      if (transitionFallback) clearTimeout(transitionFallback);
-      window.removeEventListener("resize", measure);
-    };
-  }, [compact, selectedLocation]);
-
-  return <header ref={headerRef} className={`cm-topbar${compact ? " is-compact" : ""}${scrolled ? " is-scrolled" : ""}${headerMetricsReady ? " is-transform-ready" : ""}`}>
+  return <header className={`cm-topbar${compact ? " is-compact" : ""}${scrolled ? " is-scrolled" : ""}`}>
     <div className="cm-header-inner">
-      <Link className="cm-brand" href="/order" aria-label="Fetcha home"><Image className="cm-brand-name" src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} priority /></Link>
       <button className="cm-location" type="button" tabIndex={compact ? -1 : undefined} aria-hidden={compact} onClick={() => window.dispatchEvent(new CustomEvent("freshmade:open-addresses"))} aria-label={`Delivery address: ${selectedLocation}. Change delivery address`}>
-        <PinIcon /><span className="cm-location-text"><small>Deliver to</small><strong>{selectedLocation}</strong></span><span className="cm-chevron" aria-hidden>⌄</span>
+        <span className="cm-location-text"><strong>{selectedLocation}</strong></span><ChevronDownIcon />
       </button>
       <span className="cm-header-spacer" aria-hidden="true" />
       <Link className="cm-cart-open" href="/cart" aria-label={ready && cartCount > 0 ? `Cart, ${cartCount} items` : "Cart"}>
