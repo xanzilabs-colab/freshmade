@@ -77,7 +77,7 @@ async function fetchAvailableVendorCatalogueProducts(
 export async function GET() {
   if (!hasSupabaseEnv()) return NextResponse.json({ products: [], departments: [], categories: [] });
 
-  const admin = supabaseAdmin();
+  const admin = supabaseAdmin({ signal: AbortSignal.timeout(15_000) });
   const [{ data: departments, error: departmentsError }, { data: categories, error: categoriesError }] = await Promise.all([
     admin.from("shop_catalogue_departments").select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
     admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),

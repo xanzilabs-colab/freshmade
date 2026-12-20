@@ -12,6 +12,7 @@ import { aggregateNearbyCatalogueStock } from "@/lib/nearby-stock";
 import { getReviewStats } from "@/lib/reviews";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 20;
 
 function missingParentColumn(error: { code?: string; message?: string; details?: string }) {
   const message = `${error.message ?? ""} ${error.details ?? ""}`.toLowerCase();
@@ -40,7 +41,7 @@ async function fetchCatalogueClassifications(admin: ReturnType<typeof supabaseAd
 
 export async function GET(request: Request) {
   if (!hasSupabaseEnv()) return Response.json({ vendors: [] }, { headers: { "Cache-Control": "no-store" } });
-  const admin = supabaseAdmin();
+  const admin = supabaseAdmin({ signal: AbortSignal.timeout(15_000) });
   const url = new URL(request.url);
   const latValue = url.searchParams.get("lat");
   const lngValue = url.searchParams.get("lng");
@@ -215,8 +216,8 @@ export async function GET(request: Request) {
   let discountCodes;
   try {
     [promotions, discountCodes] = await Promise.all([
-      getActiveVendorPromotions(visibleRows.map((vendor) => vendor.id)),
-      getActiveDiscountCodePromotions(visibleRows.map((vendor) => vendor.id)),
+      getActiveVendorPromotions(visibleRows.map((vendor) => vendor.id), admin),
+      getActiveDiscountCodePromotions(visibleRows.map((vendor) => vendor.id), admin),
     ]);
   } catch (error) {
     console.error("Could not load active marketplace promotions.", error);

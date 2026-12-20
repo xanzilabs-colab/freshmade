@@ -62,9 +62,8 @@ export async function getDiscountCodePromotions(code: string, vendorIds: string[
   return ((data ?? []) as unknown as DiscountCodeRow[]).map((row) => promoForProducts(row, campaign.code, products));
 }
 
-export async function getActiveDiscountCodePromotions(vendorIds: string[]) {
+export async function getActiveDiscountCodePromotions(vendorIds: string[], admin = supabaseAdmin()) {
   if (!vendorIds.length) return [];
-  const admin = supabaseAdmin();
   const now = new Date().toISOString();
   const { data, error } = await admin.from("promotions")
     .select("id,vendor_id,name,type,percent_off,amount_off_cents,discount_scope,discount_code_campaigns!inner(code),promotion_categories(menu_category),promotion_items(product_id)")
