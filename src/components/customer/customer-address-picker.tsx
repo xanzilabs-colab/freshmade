@@ -357,7 +357,7 @@ export function CustomerAddressPicker() {
             <button className="cm-button cm-button--secondary cm-button--small" type="button" aria-busy={saving} disabled={saving} onClick={() => void recoverCachedAddress()}>{saving ? "Saving..." : "Save to account"}</button>
           </div>}
           {error && <p className="cm-form-error" role="alert">{error}</p>}
-          <button className="cm-address-row cm-address-add" type="button" onClick={openForm}>
+          <button className="cm-address-row cm-address-add cm-address-sheet-add" type="button" onClick={openForm}>
             <span className="cm-address-row-icon"><PlusIcon /></span>
             <span className="cm-address-row-copy"><strong>Add new address</strong><small>Type it in and give it a name</small></span>
           </button>
