@@ -6031,45 +6031,97 @@ body.is-landing .m-sign{border-radius:0!important}
 
 /* =====================================================================
    PROMO HERO CAROUSEL (fan / peek carousel). Keep at the very end.
+   Compact, wide, square-ish cards in Fetcha brand colours.
+   5 presets (data-v 0-4) repeat in order: teal, yellow, cream, deep teal, mint.
    ===================================================================== */
-.cm-hc{--cw:326px;--ch:216px;--hc-ink:#0B2A2A;--hc-yellow:var(--fm-yellow,#FFC149);--hc-r:28px;position:relative;margin:22px calc(-1 * var(--cm-page-gutter,16px)) 0;overflow-x:clip}
-.cm-hc .cm-hc-stage{position:relative;height:calc(var(--ch) + 30px);touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+.cm-hc{
+  --cw:342px;--ch:171px;--hc-r:6px;
+  --hc-teal:var(--fm-teal,#439891);
+  --hc-teal-dark:var(--fm-teal-dark,#2D6762);
+  --hc-mint:var(--fm-teal-bg,#92DCCF);
+  --hc-cream:var(--fm-cream,#FFF4DC);
+  --hc-yellow:var(--fm-yellow,#FFC149);
+  --hc-ink:#0B2A2A;
+  position:relative;margin:18px calc(-1 * var(--cm-page-gutter,16px)) 0;overflow-x:clip
+}
+.cm-hc .cm-hc-stage{position:relative;height:calc(var(--ch) + 24px);touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
 .cm-hc .cm-hc-stage.is-drag{cursor:grabbing}
 
-.cm-hc .cm-hc-card{position:absolute;left:50%;top:4px;width:var(--cw);height:var(--ch);border-radius:var(--hc-r);overflow:hidden;color:#fff;isolation:isolate;will-change:transform;transform-origin:50% 130%;background:linear-gradient(135deg,var(--g1),var(--g2));box-shadow:0 14px 26px -14px rgba(11,42,42,.55)}
-.cm-hc .cm-hc-deco{position:absolute;inset:0;z-index:0;background:radial-gradient(circle at 88% 10%,rgba(255,255,255,.13) 0 70px,transparent 71px),radial-gradient(circle at 100% 70%,rgba(255,255,255,.07) 0 120px,transparent 121px)}
-.cm-hc .cm-hc-wm{position:absolute;z-index:0;right:-22px;bottom:-26px;width:190px;height:190px;color:#fff;opacity:.16;transform:rotate(-12deg)}
-.cm-hc .cm-hc-wm svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
-.cm-hc .cm-hc-media{position:absolute;inset:0;z-index:1;will-change:transform}
-.cm-hc .cm-hc-media img{object-fit:cover;object-position:68% 50%;transform:scale(1.18);pointer-events:none}
-.cm-hc .cm-hc-shade{position:absolute;inset:0;z-index:2;background:linear-gradient(90deg,rgba(8,28,28,.92) 0%,rgba(8,28,28,.62) 48%,rgba(8,28,28,.08) 100%),linear-gradient(0deg,rgba(8,28,28,.55),transparent 55%)}
+.cm-hc .cm-hc-card{position:absolute;left:50%;top:4px;width:var(--cw);height:var(--ch);border-radius:var(--hc-r);overflow:hidden;color:var(--fg);isolation:isolate;will-change:transform;transform-origin:50% 130%;background:var(--bg);box-shadow:0 10px 18px -12px rgba(11,42,42,.5)}
+.cm-hc .cm-hc-deco{position:absolute;inset:0;z-index:0;pointer-events:none}
 .cm-hc .cm-hc-cover{position:absolute;inset:0;z-index:3;display:block}
 
-.cm-hc .cm-hc-eyebrow{position:absolute;z-index:4;top:18px;right:20px;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--hc-yellow);pointer-events:none}
+/* ---------- 5 brand presets: colours + layout ---------- */
+/* 0 · TEAL: classic, circles top-right, sticker bottom-right */
+.cm-hc .cm-hc-card[data-v="0"]{--bg:linear-gradient(135deg,var(--hc-teal),var(--hc-teal-dark));--fg:#fff;--eb:var(--hc-yellow);--cta-bg:var(--hc-yellow);--cta-fg:var(--hc-ink);--bd-bg:var(--hc-yellow);--bd-fg:var(--hc-ink);--cb:var(--hc-yellow)}
+.cm-hc .cm-hc-card[data-v="0"] .cm-hc-deco{background:radial-gradient(circle at 90% 6%,rgba(255,244,220,.16) 0 58px,transparent 59px),radial-gradient(circle at 100% 88%,rgba(146,220,207,.2) 0 96px,transparent 97px)}
 
-.cm-hc .cm-hc-txt{position:absolute;z-index:4;left:20px;right:20px;bottom:18px;pointer-events:none}
-.cm-hc .cm-hc-title{margin:0;max-width:78%;color:#fff;font-family:var(--fm-head);font-weight:800;font-size:27px;line-height:1;letter-spacing:-.035em}
-.cm-hc .cm-hc-title--md{font-size:23px}
-.cm-hc .cm-hc-title--sm{font-size:20px}
+/* 1 · YELLOW: slanted teal band on the right, square tilted sticker */
+.cm-hc .cm-hc-card[data-v="1"]{--bg:var(--hc-yellow);--fg:var(--hc-ink);--eb:var(--hc-teal-dark);--cta-bg:var(--hc-teal-dark);--cta-fg:var(--hc-cream);--bd-bg:var(--hc-cream);--bd-fg:var(--hc-teal-dark);--cb:var(--hc-teal-dark);--bd-r:10px}
+.cm-hc .cm-hc-card[data-v="1"] .cm-hc-deco{background:var(--hc-teal);clip-path:polygon(84% 0,100% 0,100% 100%,66% 100%)}
+
+/* 2 · CREAM: teal quarter-circles bottom-right (or a slanted photo panel on the right) */
+.cm-hc .cm-hc-card[data-v="2"]{--bg:var(--hc-cream);--fg:var(--hc-teal-dark);--eb:var(--hc-teal-dark);--cta-bg:var(--hc-teal-dark);--cta-fg:var(--hc-cream);--bd-bg:var(--hc-yellow);--bd-fg:var(--hc-ink);--cb:var(--hc-teal-dark);box-shadow:0 10px 18px -12px rgba(11,42,42,.5),0 0 0 1px rgba(45,103,98,.14)}
+.cm-hc .cm-hc-card[data-v="2"] .cm-hc-deco{background:radial-gradient(circle at 100% 100%,var(--hc-teal) 0 76px,transparent 77px),radial-gradient(circle at 100% 100%,var(--hc-mint) 0 118px,transparent 119px)}
+
+/* 3 · DEEP TEAL: concentric rings bottom-right, sticker top-right */
+.cm-hc .cm-hc-card[data-v="3"]{--bg:linear-gradient(135deg,var(--hc-teal-dark),var(--hc-ink));--fg:#fff;--eb:var(--hc-mint);--cta-bg:var(--hc-mint);--cta-fg:var(--hc-ink);--bd-bg:var(--hc-yellow);--bd-fg:var(--hc-ink);--cb:var(--hc-yellow);--bd-r:10px}
+.cm-hc .cm-hc-card[data-v="3"] .cm-hc-deco{background:repeating-radial-gradient(circle at 96% 118%,transparent 0 20px,rgba(146,220,207,.2) 20px 22px)}
+
+/* 4 · MINT: yellow + cream corner discs top-right (or a slanted photo panel on the left) */
+.cm-hc .cm-hc-card[data-v="4"]{--bg:var(--hc-mint);--fg:var(--hc-ink);--eb:var(--hc-teal-dark);--cta-bg:var(--hc-teal-dark);--cta-fg:var(--hc-cream);--bd-bg:var(--hc-yellow);--bd-fg:var(--hc-ink);--cb:var(--hc-teal-dark)}
+.cm-hc .cm-hc-card[data-v="4"] .cm-hc-deco{background:radial-gradient(circle at 100% 0,var(--hc-yellow) 0 70px,transparent 71px),radial-gradient(circle at 100% 0,var(--hc-cream) 0 104px,transparent 105px)}
+
+/* ---------- optional clean photo panel (layouts 2 and 4, no overlay) ---------- */
+.cm-hc .cm-hc-media{position:absolute;z-index:1;top:0;bottom:0;overflow:hidden;background:var(--hc-teal-dark)}
+.cm-hc .cm-hc-pimg{position:absolute;top:0;bottom:0;left:-40px;right:-40px;will-change:transform}
+.cm-hc .cm-hc-pimg img{object-fit:cover;pointer-events:none}
+.cm-hc .cm-hc-card[data-v="2"].has-photo .cm-hc-deco,
+.cm-hc .cm-hc-card[data-v="4"].has-photo .cm-hc-deco{display:none}
+
+.cm-hc .cm-hc-card[data-v="2"].has-photo .cm-hc-media{right:0;width:38%;clip-path:polygon(20% 0,100% 0,100% 100%,0 100%)}
+.cm-hc .cm-hc-card[data-v="2"].has-photo .cm-hc-txt{right:41%}
+.cm-hc .cm-hc-card[data-v="2"].has-photo .cm-hc-eyebrow{max-width:50%}
+.cm-hc .cm-hc-card[data-v="2"].has-photo .cm-hc-badge{top:12px;right:12px;bottom:auto}
+
+.cm-hc .cm-hc-card[data-v="4"].has-photo .cm-hc-media{left:0;width:36%;clip-path:polygon(0 0,100% 0,80% 100%,0 100%)}
+.cm-hc .cm-hc-card[data-v="4"].has-photo .cm-hc-txt{left:40%}
+.cm-hc .cm-hc-card[data-v="4"].has-photo .cm-hc-eyebrow{left:40%;right:12px;max-width:none}
+.cm-hc .cm-hc-card[data-v="4"].has-photo .cm-hc-badge{top:12px;left:12px;right:auto;bottom:auto}
+
+.cm-hc .cm-hc-card[data-v="2"].has-photo .cm-hc-title,
+.cm-hc .cm-hc-card[data-v="4"].has-photo .cm-hc-title,
+.cm-hc .cm-hc-card[data-v="2"].has-photo .cm-hc-sub,
+.cm-hc .cm-hc-card[data-v="4"].has-photo .cm-hc-sub{max-width:100%}
+
+/* sticker moves to the top-right on the deep teal layout */
+.cm-hc .cm-hc-card[data-v="3"] .cm-hc-badge{top:12px;right:12px;bottom:auto}
+
+/* ---------- text ---------- */
+.cm-hc .cm-hc-eyebrow{position:absolute;z-index:4;top:14px;left:16px;max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--eb);pointer-events:none}
+
+.cm-hc .cm-hc-txt{position:absolute;z-index:4;left:16px;right:16px;bottom:14px;pointer-events:none}
+.cm-hc .cm-hc-title{margin:0;max-width:68%;color:var(--fg);font-family:var(--fm-head);font-weight:800;font-size:24px;line-height:1;letter-spacing:-.03em}
+.cm-hc .cm-hc-title--md{font-size:21px}
+.cm-hc .cm-hc-title--sm{font-size:18px}
 .cm-hc .cm-hc-ln{display:block;overflow:hidden;padding-bottom:3px;margin-bottom:-3px}
 .cm-hc .cm-hc-ln>span{display:block;transform:translateY(115%);transition:transform .35s ease}
 .cm-hc .cm-hc-card.on .cm-hc-ln>span{transform:none;transition:transform .7s cubic-bezier(.2,.9,.15,1) var(--d)}
-.cm-hc .cm-hc-sub{display:-webkit-box;overflow:hidden;margin:8px 0 0;max-width:78%;font-size:13.5px;font-weight:500;line-height:1.3;color:#fff;opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-.cm-hc .cm-hc-card.on .cm-hc-sub{opacity:.9;transform:none;transition:opacity .5s ease .3s,transform .5s ease .3s}
+.cm-hc .cm-hc-sub{display:-webkit-box;overflow:hidden;margin:6px 0 0;max-width:68%;font-size:12.5px;font-weight:500;line-height:1.3;color:var(--fg);opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;-webkit-box-orient:vertical;-webkit-line-clamp:1}
+.cm-hc .cm-hc-card.on .cm-hc-sub{opacity:.88;transform:none;transition:opacity .5s ease .3s,transform .5s ease .3s}
 
-.cm-hc .cm-hc-acts{margin-top:12px;display:flex;align-items:center;gap:8px}
-.cm-hc .cm-hc-cta{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 18px;border-radius:999px;background:#fff;color:var(--hc-ink);font-size:14px;font-weight:700;pointer-events:auto;white-space:nowrap;transition:transform .2s cubic-bezier(.3,1.6,.4,1)}
-.cm-hc .cm-hc-cta:active{transform:scale(.94)}
-.cm-hc .cm-hc-cta svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}
+.cm-hc .cm-hc-acts{margin-top:10px;display:flex;align-items:center;gap:6px}
+.cm-hc .cm-hc-cta{display:inline-flex;flex:none;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:6px;background:var(--cta-bg);color:var(--cta-fg);font-size:13px;font-weight:700;pointer-events:auto;white-space:nowrap;transition:transform .2s cubic-bezier(.3,1.6,.4,1)}
+.cm-hc .cm-hc-cta:active{transform:scale(.95)}
+.cm-hc .cm-hc-cta svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}
 .cm-hc .cm-hc-cta:hover svg{transform:translateX(3px)}
-.cm-hc .cm-hc-code{height:40px;padding:0 13px;border:1.5px dashed rgba(255,255,255,.75);border-radius:999px;background:transparent;color:#fff;font-size:12.5px;font-weight:700;pointer-events:auto;white-space:nowrap}
-.cm-hc .cm-hc-code b{color:var(--hc-yellow);letter-spacing:.04em}
+.cm-hc .cm-hc-code{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;height:36px;padding:0 10px;border:1.5px dashed currentColor;border-radius:6px;background:transparent;color:var(--fg);font-size:11.5px;font-weight:700;pointer-events:auto;white-space:nowrap}
+.cm-hc .cm-hc-code b{color:var(--cb);letter-spacing:.04em}
 
-/* dynamic deal sticker: yellow accent, ink text; dark variant on warm cards */
-.cm-hc .cm-hc-badge{position:absolute;z-index:5;right:16px;bottom:16px;width:70px;height:70px;display:grid;place-content:center;border-radius:50%;background:var(--hc-yellow);color:var(--hc-ink);text-align:center;font-family:var(--fm-head);font-weight:800;font-size:14px;line-height:.95;letter-spacing:-.02em;box-shadow:0 8px 16px -6px rgba(0,0,0,.45);transform:scale(0) rotate(-40deg);transition:transform .25s;pointer-events:none}
-.cm-hc .cm-hc-badge.md{font-size:12px}
-.cm-hc .cm-hc-badge.sm{font-size:10.5px;letter-spacing:-.01em}
-.cm-hc .cm-hc-badge.dark{background:var(--hc-ink);color:var(--hc-yellow)}
+/* dynamic deal sticker: brand colours per preset */
+.cm-hc .cm-hc-badge{position:absolute;z-index:5;right:14px;bottom:14px;width:60px;height:60px;display:grid;place-content:center;border-radius:var(--bd-r,50%);background:var(--bd-bg);color:var(--bd-fg);text-align:center;font-family:var(--fm-head);font-weight:800;font-size:13px;line-height:.95;letter-spacing:-.02em;box-shadow:0 6px 12px -6px rgba(0,0,0,.4);transform:scale(0) rotate(-40deg);transition:transform .25s;pointer-events:none}
+.cm-hc .cm-hc-badge.md{font-size:11.5px}
+.cm-hc .cm-hc-badge.sm{font-size:10px;letter-spacing:-.01em}
 .cm-hc .cm-hc-card.on .cm-hc-badge{transform:scale(1) rotate(8deg);transition:transform .7s cubic-bezier(.3,1.7,.4,1) .45s}
 
 @media(prefers-reduced-motion:reduce){
