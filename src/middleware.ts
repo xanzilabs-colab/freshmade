@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseCookieOptions } from "@/lib/supabase/cookie-options";
+import { fetchWithTimeout } from "@/lib/supabase/fetch-with-timeout";
 
 const protectedApps = ["vendor", "driver", "admin"] as const;
 
@@ -23,6 +24,12 @@ export async function middleware(request: NextRequest) {
   const app = protectedApps.find((name) => path === `/${name}` || path.startsWith(`/${name}/`));
   if (!app) return rewriteUrl ? NextResponse.rewrite(rewriteUrl) : NextResponse.next();
 
+  const isPublicDemo = app === "vendor" && path === "/vendor/demo/18000000-0000-4000-8000-000000000001";
+  const isOnboarding = (app === "vendor" && path === "/vendor/google-signup")
+    || (app === "driver" && path === "/driver/apply");
+  const isPublic = path === `/${app}/login` || path.startsWith(`/${app}/claim/`) || isPublicDemo;
+  if (isPublic) return rewriteUrl ? NextResponse.rewrite(rewriteUrl, { request }) : NextResponse.next({ request });
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return rewriteUrl ? NextResponse.rewrite(rewriteUrl) : NextResponse.next();
@@ -30,6 +37,7 @@ export async function middleware(request: NextRequest) {
   let response = rewriteUrl ? NextResponse.rewrite(rewriteUrl, { request }) : NextResponse.next({ request });
   const supabase = createServerClient(url, key, {
     cookieOptions: supabaseCookieOptions,
+    global: { fetch: fetchWithTimeout },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (cookies: { name: string; value: string; options: CookieOptions }[]) => {
@@ -39,14 +47,11 @@ export async function middleware(request: NextRequest) {
       },
     },
   });
-  const { data: { user } } = await supabase.auth.getUser();
-  const isPublicDemo = app === "vendor" && path === "/vendor/demo/18000000-0000-4000-8000-000000000001";
-  const isOnboarding = (app === "vendor" && path === "/vendor/google-signup")
-    || (app === "driver" && path === "/driver/apply");
-  const isPublic = path === `/${app}/login` || path.startsWith(`/${app}/claim/`) || isPublicDemo;
-  if (isPublic) return response;
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError) return new NextResponse("Authentication is temporarily unavailable. Please try again.", { status: 503 });
   if (!user) return NextResponse.redirect(new URL(`/${app}/login`, request.url));
-  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+  const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+  if (profileError) return new NextResponse("Account access is temporarily unavailable. Please try again.", { status: 503 });
   if (isOnboarding) {
     if (profile?.role === "customer") return response;
     if (profile?.role === app) return NextResponse.redirect(new URL(`/${app}`, request.url));

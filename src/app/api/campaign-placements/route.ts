@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { toResponse } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
+const cacheHeaders = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
 
 export async function GET() {
   try {
@@ -18,7 +19,7 @@ export async function GET() {
     if (placementError) throw placementError;
     if (sectionError) throw sectionError;
     return Response.json({ placements: placements ?? [], sections: sections ?? [] }, {
-      headers: { "Cache-Control": "private, max-age=60, stale-while-revalidate=120" },
+      headers: cacheHeaders,
     });
   } catch (error) {
     return toResponse(error);

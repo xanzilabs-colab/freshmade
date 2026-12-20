@@ -2,6 +2,7 @@ import "server-only";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { supabaseCookieOptions } from "./cookie-options";
+import { fetchWithTimeout } from "./fetch-with-timeout";
 
 export async function supabaseServer() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -10,6 +11,7 @@ export async function supabaseServer() {
   const cookieStore = await cookies();
   return createServerClient(url, key, {
     cookieOptions: supabaseCookieOptions,
+    global: { fetch: fetchWithTimeout },
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (values: { name: string; value: string; options: CookieOptions }[]) => {
