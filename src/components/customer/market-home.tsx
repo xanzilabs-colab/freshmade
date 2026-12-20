@@ -564,7 +564,7 @@ function PopularNearCarousel({
                 {unavailable && <span className="cm-market-popular-unavailable">{vendor.is_open ? "Currently unavailable" : closedStatusLabel(vendor)}</span>}
               </button>
               <svg className="cm-pop-wave" viewBox="0 0 390 56" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M0 56V26Q0 8 18 7C80 2 130 8 185 22C240 36 275 50 320 48C355 46 378 34 390 20V56Z" />
+                <path d="M0 56V9C70 3 130 9 185 22C240 36 275 50 320 48C355 46 378 34 390 20V56Z" />
               </svg>
               <button type="button" className="cm-pop-add" aria-label={`Add ${product.name}`} onClick={() => openProduct(index)} disabled={blocked} tabIndex={focusable}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg>

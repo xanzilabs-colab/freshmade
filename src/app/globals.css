@@ -6256,3 +6256,15 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-market-popular .cm-pop-add:focus-visible,
 .cm-market-popular .cm-market-popular-info:focus-visible,
 .cm-market-popular .cm-market-popular-photo:focus-visible{outline:2px solid var(--fm-teal-dark);outline-offset:2px}
+
+
+/* Popular near you: shorter cards, edge-to-edge wave, teal + button */
+.cm-market-popular .cm-market-popular-card{height:calc(var(--u)*430)}
+.cm-market-popular .cm-market-popular-media{height:calc(var(--u)*262)}
+
+/* wave overlaps the card edges by 1px so no hairline gap can show */
+.cm-market-popular .cm-pop-wave{left:-1px;right:-1px;width:calc(100% + 2px)}
+
+/* + button: sits in the wave dip, brand teal with a white plus */
+.cm-market-popular .cm-pop-add{top:calc(var(--u)*213);background:var(--fm-teal);color:#fff;box-shadow:0 calc(var(--u)*4) calc(var(--u)*12) rgba(45,103,98,.35)}
+.cm-market-popular .cm-pop-add svg{stroke:#fff}
