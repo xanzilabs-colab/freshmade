@@ -638,7 +638,7 @@ function VendorCard({
     const prepTime = allStorePrepTime(vendor);
     const distance = formatDistanceMeters(vendor.distance_m) ?? "Distance unavailable";
     const reviewsLabel = reviewCount > 0 ? `${reviewCount.toLocaleString()} reviews` : "No reviews yet";
-    return <article className="cm-vendor-card cm-vendor-card--all-stores">
+    return <article className={`cm-vendor-card cm-vendor-card--all-stores${vendor.promotionLabel ? " has-promotion" : ""}`}>
       <Link className="cm-all-store-card-link" href={destination} aria-label={`Open ${vendor.business_name}`} onPointerEnter={prefetchDestination} onFocus={prefetchDestination} onClick={onAdClick}>
         <div className="cm-all-store-cover">
           <ShopFallbackImage src={vendor.cover} fallbackSrc={shopCoverPlaceholder(vendor.id)} alt="" fill sizes="(max-width: 639px) 32vw, 220px" unoptimized />
