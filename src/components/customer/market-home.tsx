@@ -40,6 +40,7 @@ import {
   marketplaceServiceForCategory,
 } from "@/lib/marketplace-services";
 import {
+  filterMarketplaceProductsByCategories,
   isAlcoholicProduct,
   productMatchesMarketplaceCategory,
   vendorMatchesMarketplaceCategory,
@@ -1045,12 +1046,17 @@ export function MarketHome({
   const scopedVendorsIgnoringStock = useMemo(() => scopeMatchingVendors(false), [scopeMatchingVendors]);
   const scopedVendors = useMemo(() => scopeMatchingVendors(true), [scopeMatchingVendors]);
 
-  const visible = useMemo(() => scopedVendors.filter((vendor) => {
-    const matchesCategory = matchesSelectedCategories(vendor);
-    const matchesOffer = filter === "all" || Boolean(vendor.promotionLabel) || vendor.products.some((product) => Boolean(product.promotionLabel));
-    const text = `${vendor.business_name} ${vendor.description ?? ""} ${vendor.products.map((item) => `${item.name} ${item.description ?? ""} ${item.promotionLabel ?? ""}`).join(" ")} ${vendor.category?.name ?? ""} ${vendor.promotionLabel ?? ""}`.toLowerCase();
-    return matchesCategory && matchesOffer && text.includes(query.trim().toLowerCase());
-  }), [filter, matchesSelectedCategories, query, scopedVendors]);
+  const visible = useMemo(() => scopedVendors.flatMap((vendor) => {
+    const products = browseMode
+      ? vendor.products
+      : filterMarketplaceProductsByCategories(vendor.products, selectedCategories);
+    if (!browseMode && products.length === 0) return [];
+    const visibleVendor = products === vendor.products ? vendor : { ...vendor, products };
+    const matchesCategory = browseMode ? matchesSelectedCategories(vendor) : true;
+    const matchesOffer = filter === "all" || Boolean(vendor.promotionLabel) || products.some((product) => Boolean(product.promotionLabel));
+    const text = `${vendor.business_name} ${vendor.description ?? ""} ${products.map((item) => `${item.name} ${item.description ?? ""} ${item.promotionLabel ?? ""}`).join(" ")} ${vendor.category?.name ?? ""} ${vendor.promotionLabel ?? ""}`.toLowerCase();
+    return matchesCategory && matchesOffer && text.includes(query.trim().toLowerCase()) ? [visibleVendor] : [];
+  }), [browseMode, filter, matchesSelectedCategories, query, scopedVendors, selectedCategories]);
   const currentOfferVendors = useMemo(() => visible.flatMap((vendor) => {
     const promotedProducts = vendor.products.filter((product) => Boolean(product.promotionLabel));
     if (!vendor.promotionLabel && promotedProducts.length === 0) return [];
@@ -1073,14 +1079,16 @@ export function MarketHome({
           departmentName: product.catalogue_department_name,
           categoryName: product.catalogue_category_name,
         }, category))
-        : matchesSelectedCategories(vendor);
+        : browseMode
+          ? matchesSelectedCategories(vendor)
+          : filterMarketplaceProductsByCategories([product], selectedCategories).length > 0;
       return (!catalogueMode || product.catalogue_department_id !== null)
         && matchesSearchCategories
         && (query.trim() !== "" || !popularItemsAvailable || product.order_count > 0 || localMarketSearch)
         && searchText.includes(query.trim().toLowerCase());
     })
     .sort((a, b) => (b.product.order_count ?? 0) - (a.product.order_count ?? 0) || a.product.name.localeCompare(b.product.name))
-    .slice(0, 40), [browseService?.id, catalogueMode, matchesSelectedCategories, popularItemsAvailable, query, scopedVendors, selectedCategories]);
+    .slice(0, 40), [browseMode, browseService?.id, catalogueMode, matchesSelectedCategories, popularItemsAvailable, query, scopedVendors, selectedCategories]);
   const dishes = useMemo(() => visible.flatMap((vendor) => vendor.products.slice(0, 3).map((product) => ({ product, vendor })))
     .filter(({ product, vendor }) => browseMode || productService(product, vendor) === "food"), [browseMode, productService, visible]);
   const categoryMatches = useCallback((vendor: Vendor, names: string[]) => {
@@ -1301,7 +1309,7 @@ export function MarketHome({
       const products = productCardsForSection("fresh_bakes", freshBakeItems, 10);
       return products.length > 0 ? <section className="cm-section" aria-label="Fresh bakes">
       <div className="cm-section-heading"><h2>Fresh bakes</h2><span>Fresh from local bakers</span></div>
-      <div className="cm-dish-rail">{products.map(({ product, vendor, sponsored }, index) => <ProductCard key={`${product.id}:${index}`} product={product} vendor={vendor} sponsored={sponsored} />)}</div>
+      <div className="cm-dish-rail cm-dish-rail--three-up">{products.map(({ product, vendor, sponsored }, index) => <ProductCard key={`${product.id}:${index}`} product={product} vendor={vendor} sponsored={sponsored} />)}</div>
     </section> : null;
     }
     if (sectionId === "service_cards") return <section className="cm-section" aria-label="More services">
@@ -1589,8 +1597,9 @@ export function MarketHome({
             </Fragment>)}
           {!visible.length && <section className="cm-empty-state">
             <span className="cm-empty-icon"><CategoryIcon name="Hot Plates" className="h-8 w-8" /></span>
-            <h2>No shops here yet. We’ll let you know when they open.</h2>
-            <p>Approved local food and garden shops will appear here as businesses join.</p>
+            <h2>{selectedCategories.length ? `No ${selectedCategories.join(" or ")} menu items found` : "No shops here yet. We’ll let you know when they open."}</h2>
+            <p>{selectedCategories.length ? "Try a different menu category or clear the filters to see all items." : "Approved local food and garden shops will appear here as businesses join."}</p>
+            {selectedCategories.length > 0 && <button type="button" className="cm-button cm-button--small" onClick={() => setSelectedCategories([])}>Show all menu items</button>}
           </section>}
         </> : visible.length ? <>
           {popularItems.length > 0 && <PopularNearCarousel items={popularItems} onSeeAll={openSearch} />}
@@ -1628,7 +1637,7 @@ export function MarketHome({
           </section>}
           {freshBakeItems.length > 0 && <section className="cm-section">
             <div className="cm-section-heading"><h2>Fresh Bakes</h2><span>Fresh from local bakers</span></div>
-            <div className="cm-dish-rail">{freshBakeItems.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
+            <div className="cm-dish-rail cm-dish-rail--three-up">{freshBakeItems.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} />)}</div>
           </section>}
           {gardenItems.length > 0 && <section className="cm-section">
             <div className="cm-section-heading"><h2>Markets</h2><span>Fresh produce & plants</span></div>

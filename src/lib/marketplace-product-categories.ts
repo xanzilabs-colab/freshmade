@@ -120,6 +120,14 @@ export function productMatchesMarketplaceCategory(
   ));
 }
 
+export function filterMarketplaceProductsByCategories<T extends MarketplaceProductCategory>(
+  products: T[],
+  categoryLabels: string[],
+): T[] {
+  if (categoryLabels.length === 0) return products;
+  return products.filter((product) => productMatchesMarketplaceCategory(product, categoryLabels));
+}
+
 export function vendorMatchesMarketplaceCategory(
   vendor: MarketplaceVendorCategories,
   categoryLabels: string[],
