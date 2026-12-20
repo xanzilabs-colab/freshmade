@@ -586,6 +586,9 @@ function VendorCard({
   onAdClick?: () => void;
 }) {
   const topCategories = featuredEats ? featuredStoreTopCategories(vendor) : [];
+  const displayedTopCategories = topCategories.length > 2 && topCategories.join(" · ").length > 24
+    ? topCategories.slice(0, 2)
+    : topCategories;
   const averagePrepMinutes = featuredEats ? featuredStoreAveragePrepMinutes(vendor) : null;
   const averageRating = vendor.average_rating ?? 0;
   const reviewCount = vendor.review_count ?? 0;
@@ -619,8 +622,8 @@ function VendorCard({
             {averagePrepMinutes ? `Avg. ${averagePrepMinutes} min prep` : "Prep time unavailable"}
           </span>
         </div>
-        {topCategories.length > 0 && <div className="cm-eats-featured-categories" role="group" aria-label={`Top menu categories: ${topCategories.join(", ")}`}>
-          {topCategories.map((category, index) => <Fragment key={category}>
+        {displayedTopCategories.length > 0 && <div className="cm-eats-featured-categories" role="group" aria-label={`Top menu categories: ${displayedTopCategories.join(", ")}`}>
+          {displayedTopCategories.map((category, index) => <Fragment key={category}>
             {index > 0 && <span className="cm-eats-featured-category-separator" aria-hidden="true">·</span>}
             <span className="cm-eats-featured-category">{category}</span>
           </Fragment>)}
