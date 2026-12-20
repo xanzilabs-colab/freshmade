@@ -5479,8 +5479,8 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shop-compact-stepper button{width:17px;height:21px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font-size:14px;font-weight:900;line-height:1}
 .cm-shop-compact-stepper button:disabled{opacity:.4}
 .cm-shop-compact-stepper span{min-width:12px;text-align:center}
-.cm-shop-section--quick-grab .cm-shop-redesign-carousel{display:grid;grid-auto-columns:84px;grid-auto-flow:column;grid-template-rows:repeat(2,84px);gap:8px}
-.cm-shop-section--quick-grab .cm-shop-redesign-carousel>:nth-child(2){margin-left:var(--cm-shop-rail-inset)}
+.cm-shop-section--quick-grab .cm-shop-redesign-carousel{display:grid;grid-auto-columns:84px;grid-auto-flow:column;grid-template-rows:repeat(2,84px);gap:8px;padding-left:var(--cm-shop-rail-inset)}
+.cm-shop-section--quick-grab .cm-shop-redesign-carousel>:first-child{margin-left:0}
 .cm-shop-low-stock-dot{position:absolute;top:7px;left:7px;z-index:3;width:9px;height:9px;border-radius:50%;background:#ffb833;box-shadow:0 0 0 2px #fff}
 .cm-shop-redesign-card--list{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;width:100%;padding:8px;border:1px solid #e6eeee;border-radius:12px;column-gap:8px}
 .cm-shop-redesign-card--list .cm-shop-redesign-media{grid-row:1;width:64px;height:64px;aspect-ratio:1}
