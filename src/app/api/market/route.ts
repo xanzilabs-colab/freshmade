@@ -9,6 +9,7 @@ import { vendorOrderLoad } from "@/lib/vendor-order-load";
 import { haversineM } from "@/lib/geo";
 import { effectiveMinimumOrderCents } from "@/lib/minimum-order";
 import { aggregateNearbyCatalogueStock } from "@/lib/nearby-stock";
+import { getReviewStats } from "@/lib/reviews";
 
 export const dynamic = "force-dynamic";
 
@@ -244,12 +245,22 @@ export async function GET(request: Request) {
     categoryId: product.category_id as string | null,
     categoryName: catalogueCategoryById.get(product.category_id as string)?.name ?? null,
   }]));
-  const vendors = visibleRows.map((vendor) => {
+  const reviewStatsResults = await Promise.allSettled(visibleRows.map((vendor) => getReviewStats(admin, "shop", vendor.id)));
+  const failedReviewStats = reviewStatsResults.find((result) => result.status === "rejected");
+  if (failedReviewStats?.status === "rejected") {
+    console.error("Could not load marketplace shop reviews.", failedReviewStats.reason);
+    return Response.json({ error: "Could not load shop ratings." }, { status: 500 });
+  }
+  const reviewStatsByVendorIndex = reviewStatsResults.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
+  const vendors = visibleRows.map((vendor, index) => {
     const logoPath = vendor.logo_path as string | null;
     const coverPath = vendor.cover_path as string | null;
     const promotion = promotionByVendor.get(vendor.id);
+    const reviewStats = reviewStatsByVendorIndex[index];
     return {
       ...vendor,
+      average_rating: reviewStats.averageRating,
+      review_count: reviewStats.reviewCount,
       minimum_order_cents: effectiveMinimumOrderCents(vendor.minimum_order_cents, vendor.category_id, categories ?? []),
       logo: catalogImageUrl(logoPath, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
       cover: catalogImageUrl(coverPath, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
