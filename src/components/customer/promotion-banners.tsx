@@ -520,6 +520,7 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as 
 import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation";
+import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
 import {
   type PromotionBannerCampaign,
   type PromotionBannerTemplateKey,
@@ -566,6 +567,8 @@ type Slide = BannerContent & {
 };
 
 const PROMOTION_TABLES = ["marketplace_promotion_banners", "ad_campaigns"] as const;
+const BANNER_CACHE_POLICY = { maxAgeMs: 15_000, staleWhileRevalidateMs: 45_000, browserCache: true };
+const AD_CAMPAIGN_CACHE_POLICY = { maxAgeMs: 15_000, staleWhileRevalidateMs: 45_000, browserCache: true };
 const AUTO_MS = 5500;
 const TILT = 3; // degrees of fan per card
 const VARIANTS = 5; // 0 teal · 1 yellow · 2 cream · 3 deep teal · 4 mint
@@ -671,15 +674,25 @@ export function PromotionBanners() {
         adParams.set("lat", String(selectedLat));
         adParams.set("lng", String(selectedLng));
       }
+      const bannerUrl = "/api/promotion-banners";
+      const adUrl = `/api/ad-campaigns?${adParams}`;
+      const cachedBanners = peekCachedJson<{ banners?: PromotionBannerCampaign[] }>(bannerUrl, BANNER_CACHE_POLICY);
+      const cachedAds = peekCachedJson<{ campaigns?: AdCampaign[] }>(adUrl, AD_CAMPAIGN_CACHE_POLICY);
+      if (cachedBanners || cachedAds) {
+        setCampaigns([
+          ...(cachedBanners?.banners ?? []).map(toBanner),
+          ...(cachedAds?.campaigns ?? []).map(toAdBanner),
+        ]);
+      }
       const [bannerResult, adResult] = await Promise.allSettled([
-        fetch("/api/promotion-banners", { cache: "no-store", signal: controller.signal })
+        cachedFetch(bannerUrl, { signal: controller.signal }, BANNER_CACHE_POLICY)
           .then(async (response) => {
             if (!response.ok) throw new Error("Could not load promotional banners.");
             const body = await response.json() as { banners?: PromotionBannerCampaign[] };
             if (!Array.isArray(body.banners)) throw new Error("Promotional banners response was invalid.");
             return body.banners.map(toBanner);
           }),
-        fetch(`/api/ad-campaigns?${adParams}`, { cache: "no-store", signal: controller.signal })
+        cachedFetch(adUrl, { signal: controller.signal }, AD_CAMPAIGN_CACHE_POLICY)
           .then(async (response) => {
             if (!response.ok) throw new Error("Could not load sponsored banners.");
             const body = await response.json() as { campaigns: AdCampaign[]; rotationSeconds?: number };

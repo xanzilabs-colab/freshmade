@@ -151,7 +151,9 @@ type SponsoredVendorItem = {
   adHref?: string;
   onAdClick?: () => void;
 };
-const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: Number.POSITIVE_INFINITY };
+const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: Number.POSITIVE_INFINITY, browserCache: true };
+const MARKET_CONTENT_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 120_000, browserCache: true };
+const SPONSORED_LISTING_CACHE_POLICY = { maxAgeMs: 15_000, staleWhileRevalidateMs: 45_000, browserCache: true };
 const FOOD_CATEGORY_SLUGS = MARKETPLACE_SERVICES.find((service) => service.id === "food")?.categorySlugs ?? [];
 const MARKET_REALTIME_TABLES = ["vendors", "products", "product_images"] as const;
 const SHOP_BROWSE_CATEGORIES = new Set(["drinks", "alcohol", "garden", "livestock", "spaza", "hubbly", "local-markets"]);
@@ -231,7 +233,11 @@ function ProductCard({
 }) {
   const cart = useCart();
   const prefetchDetails = () => {
-    void cachedFetch(`/api/catalog/products/${product.id}`, {}, { maxAgeMs: 30_000, staleWhileRevalidateMs: 60_000 })
+    void cachedFetch(`/api/catalog/products/${product.id}`, {}, {
+      maxAgeMs: 30_000,
+      staleWhileRevalidateMs: 60_000,
+      browserCache: true,
+    })
       .catch((error: unknown) => console.error("Could not prefetch menu item details.", error));
   };
   const stockCount = product.track_stock
@@ -829,19 +835,18 @@ export function MarketHome({
   initialCategory?: string;
   initialService?: string;
 } = {}) {
-  const cachedMarket = peekCachedJson<{ vendors?: Vendor[]; categories?: Category[]; popularItemsAvailable?: boolean; shopVisibility?: ShopVisibilitySlot[] }>("/api/market", MARKET_CACHE_POLICY);
-  const [vendors, setVendors] = useState<Vendor[]>(cachedMarket?.vendors ?? []);
-  const [shopVisibility, setShopVisibility] = useState<ShopVisibilitySlot[]>(cachedMarket?.shopVisibility ?? []);
+  const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [shopVisibility, setShopVisibility] = useState<ShopVisibilitySlot[]>([]);
   const [sponsoredListings, setSponsoredListings] = useState<SponsoredListingCampaign[]>([]);
-  const [categories, setCategories] = useState<Category[]>(cachedMarket?.categories ?? []);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [area, setArea] = useState("Lebowakgomo");
   const [filter, setFilter] = useState<MarketFilter>("all");
-  const [loading, setLoading] = useState(!cachedMarket);
+  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [reloadCount, setReloadCount] = useState(0);
-  const [popularItemsAvailable, setPopularItemsAvailable] = useState(cachedMarket?.popularItemsAvailable ?? false);
+  const [popularItemsAvailable, setPopularItemsAvailable] = useState(false);
   const [homeSections, setHomeSections] = useState<HomepageSectionConfig[] | null>(null);
   const [homePlacements, setHomePlacements] = useState<HomepagePlacementConfig[]>([]);
   const [searchSheet, setSearchSheet] = useState<"closed" | "open" | "closing">("closed");
@@ -860,7 +865,13 @@ export function MarketHome({
   const refreshMarket = useCallback(() => setReloadCount((count) => count + 1), []);
   useEffect(() => {
     let active = true;
-    void fetch("/api/campaign-placements", { cache: "no-store" }).then(async (response) => {
+    const url = "/api/campaign-placements";
+    const cached = peekCachedJson<{ placements?: HomepagePlacementConfig[]; sections?: HomepageSectionConfig[] }>(url, MARKET_CONTENT_CACHE_POLICY);
+    if (cached) {
+      setHomePlacements(cached.placements ?? []);
+      setHomeSections(cached.sections ?? []);
+    }
+    void cachedFetch(url, undefined, MARKET_CONTENT_CACHE_POLICY).then(async (response) => {
       const body = await response.json() as { placements?: HomepagePlacementConfig[]; sections?: HomepageSectionConfig[]; error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load homepage placement settings.");
       if (!active) return;
@@ -876,20 +887,22 @@ export function MarketHome({
       setSponsoredListings([]);
       return;
     }
-    const controller = new AbortController();
-    void fetch("/api/ad-campaigns?placement=sponsored_listing", { cache: "no-store", signal: controller.signal })
+    let active = true;
+    const url = "/api/ad-campaigns?placement=sponsored_listing";
+    const cached = peekCachedJson<{ campaigns?: SponsoredListingCampaign[] }>(url, SPONSORED_LISTING_CACHE_POLICY);
+    if (cached) setSponsoredListings(cached.campaigns ?? []);
+    void cachedFetch(url, undefined, SPONSORED_LISTING_CACHE_POLICY)
       .then(async (response) => {
         const body = await response.json() as { campaigns?: SponsoredListingCampaign[]; error?: string };
         if (!response.ok) throw new Error(body.error ?? "Could not load sponsored listings.");
         if (!Array.isArray(body.campaigns)) throw new Error("Sponsored listings response was invalid.");
         return body.campaigns;
       })
-      .then((campaigns) => setSponsoredListings(campaigns))
+      .then((campaigns) => { if (active) setSponsoredListings(campaigns); })
       .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === "AbortError") return;
-        console.error("Could not load sponsored listings.", error);
+        if (active) console.error("Could not load sponsored listings.", error);
       });
-    return () => controller.abort();
+    return () => { active = false; };
   }, [browseMode]);
   useEffect(() => {
     for (const campaign of sponsoredListings) {
@@ -1038,6 +1051,25 @@ export function MarketHome({
         savedLocation = { lat: stored.lat as number, lng: stored.lng as number, accuracy: stored.accuracy, label: stored.label, isCurrentLocation: stored.isCurrentLocation };
       }
     } catch { /* Location storage is optional. */ }
+    const cachedUrl = savedLocation
+      ? `/api/market?lat=${encodeURIComponent(savedLocation.lat)}&lng=${encodeURIComponent(savedLocation.lng)}`
+      : "/api/market";
+    const cachedMarket = peekCachedJson<{
+      vendors?: Vendor[];
+      categories?: Category[];
+      area?: string;
+      popularItemsAvailable?: boolean;
+      shopVisibility?: ShopVisibilitySlot[];
+    }>(cachedUrl, MARKET_CACHE_POLICY);
+    if (cachedMarket) {
+      setLoadError("");
+      setVendors(cachedMarket.vendors ?? []);
+      setShopVisibility(cachedMarket.shopVisibility ?? []);
+      setCategories(cachedMarket.categories ?? []);
+      setPopularItemsAvailable(cachedMarket.popularItemsAvailable ?? true);
+      setArea(savedLocation?.label ?? cachedMarket.area ?? (savedLocation ? "Near you" : "Lebowakgomo"));
+      setLoading(false);
+    }
     window.addEventListener("freshmade:location-updated", onLocationUpdated);
     if (savedLocation) void load(savedLocation.lat, savedLocation.lng, savedLocation.label, savedLocation.isCurrentLocation, savedLocation.accuracy);
     else void load();

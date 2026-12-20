@@ -7,6 +7,9 @@ import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation
 import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
 import { adCampaignForegroundColor, MAX_AD_CAMPAIGNS_PER_PLACEMENT, normalizeAdCampaignAccentColor, type AdPlacement } from "@/lib/ad-templates";
 import { promotionCarouselTargetPosition, promotionSlideIndex } from "@/lib/promotion-carousel";
+import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
+
+const AD_CAMPAIGN_CACHE_POLICY = { maxAgeMs: 15_000, staleWhileRevalidateMs: 45_000, browserCache: true };
 
 type Campaign = {
   id: string;
@@ -142,7 +145,14 @@ export function AdCampaignSlots({ placement }: { placement: AdPlacement }) {
       params.set("lat", String(selectedLat));
       params.set("lng", String(selectedLng));
     }
-    void fetch(`/api/ad-campaigns?${params}`, { cache: "no-store", signal: controller.signal })
+    const url = `/api/ad-campaigns?${params}`;
+    const cached = peekCachedJson<{ campaigns?: Campaign[]; rotationSeconds?: number }>(url, AD_CAMPAIGN_CACHE_POLICY);
+    if (cached) {
+      setCampaigns((cached.campaigns ?? []).slice(0, MAX_AD_CAMPAIGNS_PER_PLACEMENT));
+      const configuredRotation = Number(cached.rotationSeconds);
+      setRotationSeconds(Number.isFinite(configuredRotation) && configuredRotation > 0 ? configuredRotation : 5);
+    }
+    void cachedFetch(url, { signal: controller.signal }, AD_CAMPAIGN_CACHE_POLICY)
       .then(async (response) => {
         const body = await response.json() as { campaigns?: Campaign[]; rotationSeconds?: number; error?: string };
         if (!response.ok) throw new Error(body.error ?? "Could not load sponsored campaigns.");

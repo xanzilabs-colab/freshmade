@@ -29,7 +29,9 @@ export async function GET(request: Request) {
       : { data: null, error: null };
     if (placementConfigError) throw placementConfigError;
     if (params.placement && !placementConfig?.is_enabled) {
-      return Response.json({ campaigns: [], rotationSeconds: 0 }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ campaigns: [], rotationSeconds: 0 }, {
+        headers: { "Cache-Control": "private, max-age=15, stale-while-revalidate=45" },
+      });
     }
     let query = admin.from("ad_campaigns")
       .select("id,merchant_id,placement,template_type,headline,subtext,cta_label,image_url,accent_color,target_type,target_item_id,category_slug,impressions_count,clicks_count")
@@ -146,7 +148,7 @@ export async function GET(request: Request) {
         .filter((campaign) => eligibleIds.has(campaign.id))
         .slice(0, Math.min(MAX_AD_CAMPAIGNS_PER_PLACEMENT, placementConfig?.max_advertisers ?? MAX_AD_CAMPAIGNS_PER_PLACEMENT)),
       rotationSeconds: placementConfig?.rotation_seconds ?? 5,
-    }, { headers: { "Cache-Control": "no-store" } });
+    }, { headers: { "Cache-Control": "private, max-age=15, stale-while-revalidate=45" } });
   } catch (error) {
     return toResponse(error);
   }

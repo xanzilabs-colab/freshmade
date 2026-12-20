@@ -18,7 +18,7 @@ export async function GET() {
       .order("created_at", { ascending: true });
     if (error) throw error;
     return Response.json({ banners: (data ?? []).map((row) => serializePromotionBanner(row as PromotionBannerRow)) }, {
-      headers: { "Cache-Control": "no-store, max-age=0" },
+      headers: { "Cache-Control": "private, max-age=15, stale-while-revalidate=45" },
     });
   } catch (error) {
     return toResponse(error);

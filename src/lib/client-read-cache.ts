@@ -10,7 +10,7 @@ type CachedResponse = {
   savedAt: number;
 };
 
-type CachePolicy = { maxAgeMs?: number; staleWhileRevalidateMs?: number };
+type CachePolicy = { maxAgeMs?: number; staleWhileRevalidateMs?: number; browserCache?: boolean };
 
 const responses = new Map<string, CachedResponse>();
 const inFlight = new Map<string, Promise<Response>>();
@@ -63,17 +63,20 @@ export async function cachedFetch(
   const staleWhileRevalidateMs = policy.staleWhileRevalidateMs ?? DEFAULT_POLICY.staleWhileRevalidateMs;
   if (entry && age <= maxAgeMs) return responseFromCache(entry);
   if (entry && age <= maxAgeMs + staleWhileRevalidateMs) {
-    void refresh(url, input, init).catch((error: unknown) => console.error("Background data refresh failed.", error));
+    void refresh(url, input, init, policy.browserCache === true, true)
+      .catch((error: unknown) => console.error("Background data refresh failed.", error));
     return responseFromCache(entry);
   }
-  return refresh(url, input, init);
+  return refresh(url, input, init, policy.browserCache === true);
 }
 
-function refresh(url: string, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+function refresh(url: string, input: RequestInfo | URL, init?: RequestInit, browserCache = false, revalidate = false): Promise<Response> {
   const pending = inFlight.get(url);
   if (pending) return pending.then((response) => response.clone());
   const epoch = cacheEpoch;
-  const request = fetch(input, { ...init, cache: "no-store" }).then(async (response) => {
+  const cache: RequestCache = browserCache ? (revalidate ? "reload" : "default") : "no-store";
+  const requestInit = revalidate && init?.signal ? { ...init, signal: undefined } : init;
+  const request = fetch(input, { ...requestInit, cache }).then(async (response) => {
     const body = await response.clone().text();
     const cacheControl = response.headers.get("cache-control") ?? "";
     if (epoch === cacheEpoch && response.ok && response.headers.get("content-type")?.includes("application/json") && !/\bno-store\b/i.test(cacheControl)) {

@@ -120,7 +120,11 @@ export function CustomerItemOptionsSheet({
     deliveryFeeRequestKey.current = "";
     setLoading(true);
     setError("");
-    cachedFetch(`/api/catalog/products/${productId}`, {}, { maxAgeMs: 30_000, staleWhileRevalidateMs: 60_000 }).then(async (response) => {
+    cachedFetch(`/api/catalog/products/${productId}`, {}, {
+      maxAgeMs: 30_000,
+      staleWhileRevalidateMs: 60_000,
+      browserCache: true,
+    }).then(async (response) => {
       const body = await response.json() as ItemDetails & { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load this menu item.");
       if (active) {

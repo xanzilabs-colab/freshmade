@@ -4,6 +4,7 @@ import { cachedFetch, clearClientReadCache, peekCachedJson } from "@/lib/client-
 afterEach(() => {
   clearClientReadCache();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("client read cache", () => {
@@ -40,6 +41,30 @@ describe("client read cache", () => {
     expect(await second.json()).toEqual({ vendors: ["shop"] });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(peekCachedJson(url, policy)).toEqual({ vendors: ["shop"] });
+  });
+
+  it("uses the browser cache for opted-in reads and reloads stale entries", async () => {
+    const url = "/api/market?lat=-23.8&lng=29.5";
+    const policy = { maxAgeMs: 1, staleWhileRevalidateMs: 10_000, browserCache: true };
+    const now = Date.now();
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(now);
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ version: 1 }), {
+        headers: { "Content-Type": "application/json", "Cache-Control": "private, max-age=1" },
+      }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ version: 2 }), {
+        headers: { "Content-Type": "application/json", "Cache-Control": "private, max-age=1" },
+      }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const first = await cachedFetch(url, undefined, policy);
+    nowSpy.mockReturnValue(now + 2);
+    const stale = await cachedFetch(url, undefined, policy);
+
+    expect(await first.json()).toEqual({ version: 1 });
+    expect(await stale.json()).toEqual({ version: 1 });
+    expect(fetchMock).toHaveBeenNthCalledWith(1, url, { cache: "default" });
+    expect(fetchMock).toHaveBeenNthCalledWith(2, url, { cache: "reload" });
   });
 
   it("never caches explicit no-store reads or mutations", async () => {
