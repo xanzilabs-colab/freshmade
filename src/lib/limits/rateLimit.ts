@@ -12,7 +12,7 @@ function getLimiter(kind: "api" | "login" | "checkout") {
 }
 
 export async function enforce(
-  kind: keyof typeof limiters,
+  kind: "api" | "login" | "checkout",
   id: string,
 ): Promise<Response | null> {
   if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
