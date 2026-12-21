@@ -6,13 +6,30 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const Id = z.string().uuid();
 
+function parseDriverLocation(value: unknown): { lat: number; lng: number } | null {
+  if (typeof value === "string") {
+    const match = value.match(/point\s*\(\s*([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s*\)/i);
+    if (match) return { lng: Number(match[1]), lat: Number(match[2]) };
+  }
+  if (value && typeof value === "object") {
+    const record = value as { coordinates?: unknown; lat?: unknown; lng?: unknown; longitude?: unknown };
+    if (Array.isArray(record.coordinates) && record.coordinates.length >= 2) {
+      return { lng: Number(record.coordinates[0]), lat: Number(record.coordinates[1]) };
+    }
+    if (typeof record.lat === "number" && (typeof record.lng === "number" || typeof record.longitude === "number")) {
+      return { lat: record.lat, lng: typeof record.lng === "number" ? record.lng : record.longitude as number };
+    }
+  }
+  return null;
+}
+
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireCustomer();
     const { id } = await params;
     if (!Id.safeParse(id).success) throw new HttpError(404, "Parcel not found.");
     const { data, error } = await supabaseAdmin().from("parcel_deliveries")
-      .select("id,service_number,status,parcel_size,description,pickup_address,pickup_landmark,sender_name,sender_phone_e164,dropoff_address,dropoff_landmark,recipient_name,recipient_phone_e164,payer,parcel_price_cents,service_fee_cents,fare_cents,cash_collected_at,payment_status,payment_option,payment_method,payment_received_method,payment_collected_at,pickup_pin_encrypted,dropoff_pin_encrypted,image_paths,pickup_image_paths,requested_at,assigned_at,picked_up_at,out_for_delivery_at,driver_arrived_at,delivered_at,tracking_token")
+      .select("id,service_number,status,parcel_size,description,pickup_address,pickup_landmark,pickup_lat,pickup_lng,sender_name,sender_phone_e164,dropoff_address,dropoff_landmark,dropoff_lat,dropoff_lng,recipient_name,recipient_phone_e164,payer,parcel_price_cents,service_fee_cents,fare_cents,cash_collected_at,payment_status,payment_option,payment_method,payment_received_method,payment_collected_at,pickup_pin_encrypted,dropoff_pin_encrypted,image_paths,pickup_image_paths,driver_id,requested_at,assigned_at,picked_up_at,out_for_delivery_at,driver_arrived_at,delivered_at,tracking_token")
       .eq("id", id).eq("customer_id", user.id).maybeSingle();
     if (error) throw error;
     if (!data) throw new HttpError(404, "Parcel not found.");
@@ -43,8 +60,18 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         ? decryptParcelDropoffPin(dropoff_pin_encrypted)
         : null,
     };
+    let driverLocation: { lat: number; lng: number; last_seen_at: string } | null = null;
+    if (data.status === "out_for_delivery" && data.driver_id) {
+      const { data: location, error: locationError } = await supabaseAdmin().from("driver_profiles")
+        .select("last_location,last_seen_at").eq("user_id", data.driver_id).maybeSingle();
+      if (!locationError && location?.last_location && location.last_seen_at
+        && Date.parse(location.last_seen_at) > Date.now() - 120_000) {
+        const point = parseDriverLocation(location.last_location);
+        if (point) driverLocation = { ...point, last_seen_at: location.last_seen_at };
+      }
+    }
     return Response.json({
-      parcel: { ...parcel, tracking_url: trackingUrl, image_urls: images, pickup_image_urls: pickupImages },
+      parcel: { ...parcel, tracking_url: trackingUrl, image_urls: images, pickup_image_urls: pickupImages, driver_location: driverLocation },
       pins,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

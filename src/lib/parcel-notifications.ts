@@ -90,7 +90,9 @@ export function parcelNotificationContent({
   const text = `Hi ${name}, Fetcha parcel ${reference} is ${status}. ${detail} Track progress: ${trackingUrl}`;
   return {
     text,
-    template: "customer_parcel_update",
+    template: event === "out_for_delivery" || event === "driver_outside"
+      ? undefined
+      : "customer_parcel_update",
     vars: [name, reference, status, detail, trackingUrl],
   };
 }

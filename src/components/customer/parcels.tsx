@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CustomerHeader } from "./customer-header";
 import { Loader } from "@/components/ui/loader";
 import { requireSavedCustomerSession } from "@/lib/customer-session";
@@ -12,6 +12,9 @@ import { parcelStatusLabel } from "@/lib/parcel-notifications";
 import { uploadParcelImage } from "@/lib/parcel-images";
 import { e164ToWaDigits, normalizePhone } from "@/lib/phone";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { TomTomMapCanvas } from "@/components/maps/tomtom-map-canvas";
+import { isTomTomAvailable, route as tomTomRoute, type MapBounds, type MapPoint, type TomTomMapHandle } from "@/lib/maps/tomtom";
+import { OpenStreetMapCanvas } from "@/components/maps/openstreetmap-canvas";
 
 const DeliveryLocationPicker = dynamic(() => import("@/components/DeliveryLocationPicker"), { ssr: false });
 
@@ -44,6 +47,11 @@ type Parcel = {
   picked_up_at?: string | null;
   out_for_delivery_at?: string | null;
   delivered_at?: string | null;
+  pickup_lat?: number | null;
+  pickup_lng?: number | null;
+  dropoff_lat?: number | null;
+  dropoff_lng?: number | null;
+  driver_location?: { lat: number; lng: number; last_seen_at: string } | null;
   tracking_url?: string;
   image_urls?: string[];
   pickup_image_urls?: string[];
@@ -100,21 +108,68 @@ function ParcelProgress({ status, driverArrivedAt, large }: { status: string; dr
   </div>;
 }
 
-function ParcelRouteMap({ status, driverArrivedAt }: { status: string; driverArrivedAt?: string | null }) {
-  const rider = status === "assigned" ? [34, 160]
-    : status === "picked_up" ? [200, 115]
-      : status === "out_for_delivery" ? (driverArrivedAt ? [290, 70] : [250, 70])
-        : null;
-  return <svg className="fp-map" viewBox="0 0 390 232" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect width="390" height="232" fill="#ecefe6" />
-    <rect x="236" y="30" width="118" height="72" rx="10" fill="#cfe6c4" />
-    <path d="M-10 70H400M-10 160H400M70-10V240M200-10V240M312-10V240" stroke="#fff" strokeWidth="12" fill="none" />
-    <path d="M-10 115L400 128" stroke="#fff" strokeWidth="7" />
-    <path d="M70 160H200V70H312" stroke="#111411" strokeWidth="5" fill="none" strokeLinejoin="round" strokeLinecap="round" />
-    <circle cx="70" cy="160" r="9" fill="#111411" /><circle cx="70" cy="160" r="3.5" fill="#fff" />
-    <rect x="304" y="62" width="16" height="16" rx="3" fill="#111411" /><rect x="309" y="67" width="6" height="6" fill="#fff" />
-    {rider && <g transform={`translate(${rider[0]} ${rider[1]})`}><circle r="17" fill="#111411" stroke="#fff" strokeWidth="3" /><circle r="5" fill="#fff" /></g>}
-  </svg>;
+type ParcelRouteMapData = {
+  pickup_lat?: number | null;
+  pickup_lng?: number | null;
+  dropoff_lat?: number | null;
+  dropoff_lng?: number | null;
+  driver_location?: { lat: number; lng: number; last_seen_at: string } | null;
+};
+
+function ParcelRouteMap({ parcel }: { parcel: ParcelRouteMapData }) {
+  const pickup = useMemo(() => parcel.pickup_lat != null && parcel.pickup_lng != null
+    ? { lat: parcel.pickup_lat, lng: parcel.pickup_lng }
+    : null, [parcel.pickup_lat, parcel.pickup_lng]);
+  const dropoff = useMemo(() => parcel.dropoff_lat != null && parcel.dropoff_lng != null
+    ? { lat: parcel.dropoff_lat, lng: parcel.dropoff_lng }
+    : null, [parcel.dropoff_lat, parcel.dropoff_lng]);
+  const driver = useMemo(() => parcel.driver_location
+    ? { lat: parcel.driver_location.lat, lng: parcel.driver_location.lng }
+    : null, [parcel.driver_location]);
+  const center = pickup ?? dropoff ?? { lat: -24.305, lng: 29.465 };
+  const markerCleanup = useRef<Array<() => void>>([]);
+
+  const renderMap = useCallback((map: TomTomMapHandle) => {
+    markerCleanup.current.forEach((cleanup) => cleanup());
+    markerCleanup.current = [];
+    if (pickup) markerCleanup.current.push(map.addMarker(pickup, "P", "Pick-up point"));
+    if (dropoff) markerCleanup.current.push(map.addMarker(dropoff, "D", "Drop-off point"));
+    if (driver) markerCleanup.current.push(map.addMarker(driver, "R", "Live rider location"));
+
+    const points = [pickup, dropoff, driver].filter((point): point is MapPoint => Boolean(point));
+    if (points.length >= 2) {
+      const bounds: MapBounds = {
+        west: Math.min(...points.map((point) => point.lng)),
+        east: Math.max(...points.map((point) => point.lng)),
+        south: Math.min(...points.map((point) => point.lat)),
+        north: Math.max(...points.map((point) => point.lat)),
+      };
+      map.fitBounds(bounds);
+    } else if (pickup) {
+      map.setCenter(pickup, 15);
+    }
+    if (pickup && dropoff) {
+      void tomTomRoute(pickup, dropoff).then((result) => map.setRoute(result?.coordinates ?? null));
+    }
+  }, [pickup, dropoff, driver]);
+
+  useEffect(() => () => {
+    markerCleanup.current.forEach((cleanup) => cleanup());
+    markerCleanup.current = [];
+  }, []);
+
+  if (isTomTomAvailable()) {
+    return <TomTomMapCanvas
+      className="fp-map"
+      center={center}
+      zoom={14}
+      style="streetLight"
+      interactive
+      onReady={renderMap}
+      onError={(message) => console.error("Parcel tracking map failed.", message)}
+    />;
+  }
+  return <OpenStreetMapCanvas className="fp-map" center={center} zoom={14} />;
 }
 
 function ParcelSizeIcon({ size }: { size: ParcelSize }) {
@@ -561,7 +616,7 @@ export function ParcelTracking({ id }: { id: string }) {
   }, [id]);
   useEffect(() => {
     void reload();
-    const timer = window.setInterval(() => void reload(), 10000);
+    const timer = window.setInterval(() => void reload(), 120000);
     return () => window.clearInterval(timer);
   }, [reload]);
   const recipientDigits = whatsappDigits(parcel?.recipient_phone_e164);
@@ -592,7 +647,7 @@ export function ParcelTracking({ id }: { id: string }) {
       <div className="fp">
         {error && <p role="alert">{error}</p>}
         {parcel && <article>
-          <ParcelRouteMap status={parcel.status} driverArrivedAt={parcel.driver_arrived_at} />
+          <ParcelRouteMap parcel={parcel} />
           <div className="fp-sheet">
             <div className="fp-status"><h1>{statusLabel}</h1><span className="fp-price">{money(parcel.fare_cents)}</span></div>
             <p className="fp-sub">{parcel.service_number ?? `Parcel #${parcel.id.slice(0, 8).toUpperCase()}`}</p>
@@ -657,6 +712,11 @@ type PublicParcel = {
   out_for_delivery_at: string | null;
   driver_arrived_at: string | null;
   delivered_at: string | null;
+  pickup_lat?: number | null;
+  pickup_lng?: number | null;
+  dropoff_lat?: number | null;
+  dropoff_lng?: number | null;
+  driver_location?: { lat: number; lng: number; last_seen_at: string } | null;
 };
 
 export function PublicParcelTracking({ token }: { token: string }) {
@@ -675,7 +735,7 @@ export function PublicParcelTracking({ token }: { token: string }) {
   }, [token]);
   useEffect(() => {
     void reload();
-    const timer = window.setInterval(() => void reload(), 10000);
+    const timer = window.setInterval(() => void reload(), 120000);
     return () => window.clearInterval(timer);
   }, [reload]);
 
@@ -687,6 +747,7 @@ export function PublicParcelTracking({ token }: { token: string }) {
         <p className="fp-sub fp-mt0">Live delivery progress shared by the sender.</p>
         {error && <p role="alert">{error}</p>}
         {parcel && <article className="fp-pc fp-mt22">
+          <ParcelRouteMap parcel={parcel} />
           <div className="fp-pc1">
             <span className={`fp-pst${parcel.status === "delivered" || parcel.status === "cancelled" ? " ok" : ""}`}><i />{parcel.status_label}</span>
             <b className="fp-money">{parcel.service_number ?? `#${parcel.id.slice(0, 8).toUpperCase()}`}</b>
