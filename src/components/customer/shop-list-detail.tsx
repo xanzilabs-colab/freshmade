@@ -521,7 +521,7 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
           </div>}
           {tracking?.status === "claimed" && list.payment_status !== "paid" && !tracking.claimExpired && <div className="cm-shoplist-cta">
             <div><span>Total</span><span>{zar(list.total_cents)}</span></div>
-            <button type="button" className="cm-button cm-button--block" disabled={busy} onClick={() => void payAfterClaim()}>
+            <button type="button" className="cm-button cm-button--block" disabled={busy || (paymentOption === "wallet" && !walletCanPay)} onClick={() => void payAfterClaim()}>
               {busy ? "Preparing payment…" : "Pay and start shopping"}
             </button>
           </div>}

@@ -165,6 +165,8 @@ export default function DeliveryLocationPicker({
     </header>
 
     <div className={styles.mapTools} role="group" aria-label="Location controls">
+      <button type="button" className={styles.mapTool} aria-label="Zoom in" onClick={() => mapRef.current?.setZoom(mapRef.current.getZoom() + 1)}>+</button>
+      <button type="button" className={styles.mapTool} aria-label="Zoom out" onClick={() => mapRef.current?.setZoom(mapRef.current.getZoom() - 1)}>−</button>
       {hasTomTomMap && <>
         <button
           type="button"

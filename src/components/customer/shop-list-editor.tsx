@@ -415,8 +415,17 @@ export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
                 {error && <p className="fm-snackbar fm-snackbar--error" role="alert">{error}</p>}
 
                 {kind !== "errands" && (
-                  <button type="button" className="cm-shoplist-manual-link" onClick={addItem}>
-                    Add items manually
+                  <button type="button" className="cm-shoplist-manual-card" onClick={addItem}>
+                    <span className="cm-shoplist-manual-icon" aria-hidden="true">
+                      <ShopListIcon name="plus" size={20} />
+                    </span>
+                    <span>
+                      <strong>Add items manually</strong>
+                      <small>Type names and quantities yourself</small>
+                    </span>
+                    <span className="cm-shoplist-manual-arrow" aria-hidden="true">
+                      <ShopListIcon name="chevronRight" size={18} />
+                    </span>
                   </button>
                 )}
               </section>

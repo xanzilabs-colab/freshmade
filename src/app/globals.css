@@ -4085,6 +4085,12 @@ html body .fp .fp-submit .fp-btn:disabled{background:#e4e5e0;color:#a2a79f;curso
 @media(max-width:380px){html body .fp .fp-submit .fp-btn{padding:14px 18px;font-size:15px}}
 
 .cm-shoplist-section,.cm-shoplist-summary{display:grid;gap:10px;margin:16px 0;padding:16px;border:1px solid var(--fm-line);border-radius:16px;background:#fff}
+.cm-shoplist-manual-card{width:100%;display:grid;grid-template-columns:44px 1fr 24px;align-items:center;gap:12px;margin-top:12px;padding:14px;border:1px solid #dfe7dc;border-radius:16px;background:linear-gradient(135deg,#f8fbf7,#eef4ec);text-align:left;color:#173126;box-shadow:0 8px 22px rgba(31,74,49,.08)}
+.cm-shoplist-manual-icon{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:#1f5a3c;color:#fff}
+.cm-shoplist-manual-card strong,.cm-shoplist-manual-card small{display:block}
+.cm-shoplist-manual-card strong{font-size:15px}
+.cm-shoplist-manual-card small{margin-top:3px;color:#667269;font-size:12px}
+.cm-shoplist-manual-arrow{display:grid;place-items:center;color:#1f5a3c}
 .cm-shoplist-section h2{margin:0;font-size:18px}
 .cm-shoplist-section .cm-shoplist-card-row{box-shadow:none}
 .cm-shoplist-product-image{width:56px;height:56px;border-radius:12px;object-fit:cover}

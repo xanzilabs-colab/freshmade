@@ -25,6 +25,8 @@ export function OpenStreetMapCanvas({ center, zoom, className, onMoveEnd }: Prop
     centerWorld: { x: number; y: number };
     moved: boolean;
   } | null>(null);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<{ distance: number; zoom: number } | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [mapCenter, setMapCenter] = useState(center);
   const [mapZoom, setMapZoom] = useState(Math.max(3, Math.min(19, zoom)));
@@ -52,9 +54,18 @@ export function OpenStreetMapCanvas({ center, zoom, className, onMoveEnd }: Prop
   }, []);
 
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
     const target = event.currentTarget;
     target.setPointerCapture(event.pointerId);
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointersRef.current.size === 2) {
+      const points = [...pointersRef.current.values()];
+      pinchRef.current = {
+        distance: Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y),
+        zoom: mapZoom,
+      };
+    }
+    if (!event.isPrimary) return;
     pointerRef.current = {
       id: event.pointerId,
       startX: event.clientX,
@@ -65,6 +76,16 @@ export function OpenStreetMapCanvas({ center, zoom, className, onMoveEnd }: Prop
   }
 
   function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    if (pointersRef.current.has(event.pointerId)) {
+      pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pointersRef.current.size === 2 && pinchRef.current) {
+        const points = [...pointersRef.current.values()];
+        const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+        const nextZoom = Math.max(3, Math.min(19, pinchRef.current.zoom + Math.log2(distance / Math.max(pinchRef.current.distance, 1))));
+        setMapZoom(nextZoom);
+        return;
+      }
+    }
     const pointer = pointerRef.current;
     if (!pointer || pointer.id !== event.pointerId) return;
     const deltaX = event.clientX - pointer.startX;
@@ -75,6 +96,8 @@ export function OpenStreetMapCanvas({ center, zoom, className, onMoveEnd }: Prop
   }
 
   function handlePointerUp(event: React.PointerEvent<HTMLDivElement>) {
+    pointersRef.current.delete(event.pointerId);
+    if (pointersRef.current.size < 2) pinchRef.current = null;
     const pointer = pointerRef.current;
     if (!pointer || pointer.id !== event.pointerId) return;
     pointerRef.current = null;
@@ -122,6 +145,10 @@ export function OpenStreetMapCanvas({ center, zoom, className, onMoveEnd }: Prop
       draggable={false}
       style={{ position: "absolute", left: tile.left, top: tile.top, width: 256, height: 256, maxWidth: "none", userSelect: "none" }}
     />)}
+    <div style={{ position: "absolute", right: 12, bottom: 32, zIndex: 3, display: "grid", gap: 6 }} aria-label="Map zoom controls">
+      <button type="button" aria-label="Zoom in" onPointerDown={(event) => event.stopPropagation()} onClick={() => setMapZoom((current) => Math.min(19, current + 1))} style={{ width: 40, height: 40, borderRadius: 12, border: "1px solid #d6ddd5", background: "#fff", color: "#17251c", fontSize: 24, fontWeight: 800, boxShadow: "0 4px 14px rgba(23,37,28,.12)" }}>+</button>
+      <button type="button" aria-label="Zoom out" onPointerDown={(event) => event.stopPropagation()} onClick={() => setMapZoom((current) => Math.max(3, current - 1))} style={{ width: 40, height: 40, borderRadius: 12, border: "1px solid #d6ddd5", background: "#fff", color: "#17251c", fontSize: 24, fontWeight: 800, boxShadow: "0 4px 14px rgba(23,37,28,.12)" }}>−</button>
+    </div>
     <span style={{ position: "absolute", right: 4, bottom: 3, padding: "2px 4px", borderRadius: 3, background: "#ffffffd9", color: "#35443a", fontSize: 10, pointerEvents: "none" }}>
       © OpenStreetMap contributors
     </span>

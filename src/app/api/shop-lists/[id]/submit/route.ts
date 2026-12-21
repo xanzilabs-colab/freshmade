@@ -65,6 +65,24 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const submitted = { total_cents: list.total_cents };
 
     if (input.paymentOption === "wallet") {
+      const { data: existingWallet, error: walletReadError } = await admin.from("customer_wallets")
+        .select("balance_cents").eq("customer_id", user.id).maybeSingle();
+      if (walletReadError) throw walletReadError;
+      if (!existingWallet) {
+        const { error: walletCreateError } = await admin.from("customer_wallets")
+          .upsert({ customer_id: user.id, balance_cents: 0 }, { onConflict: "customer_id", ignoreDuplicates: true });
+        if (walletCreateError) throw walletCreateError;
+      }
+      const { data: wallet, error: walletError } = await admin.from("customer_wallets")
+        .select("balance_cents").eq("customer_id", user.id).single();
+      if (walletError) throw walletError;
+      if (wallet.balance_cents < list.total_cents) {
+        throw new HttpError(
+          409,
+          "Your wallet balance changed before payment. Add funds or choose another payment method.",
+          "wallet_insufficient",
+        );
+      }
       const { data: payment, error: paymentError } = await admin.rpc("pay_shop_list_with_wallet", {
         p_list_id: id,
         p_customer_id: user.id,
