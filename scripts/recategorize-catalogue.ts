@@ -487,7 +487,7 @@ async function main() {
     }
   }
 
-  await Promise.all(Array.from({ length: Math.min(4, batches) }, () => worker()));
+  await Promise.all(Array.from({ length: Math.min(1, batches) }, () => worker()));
   if (fatalError !== null) throw fatalError;
   console.log(JSON.stringify({ mode: dryRun ? "dry-run" : "live", autoAssigned, needsReview, failed }, null, 2));
 }
