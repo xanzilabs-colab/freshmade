@@ -1,6 +1,6 @@
-import { OrderDetail } from "@/components/customer/order-detail";
+import { OrderTracking } from "@/components/customer/order-tracking";
 
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <OrderDetail id={id} />;
+  return <OrderTracking orderId={id} />;
 }

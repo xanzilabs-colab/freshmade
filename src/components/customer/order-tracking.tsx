@@ -1,0 +1,270 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import type { Map as GLMap, Marker, GeoJSONSource } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { zar } from "@/lib/money";
+import { useCart } from "./cart-store";
+import { Loader } from "@/components/ui/loader";
+import { optionSummary } from "@/lib/product-options";
+import { requireSavedCustomerSession } from "@/lib/customer-session";
+import type { CustomerOrder } from "@/lib/customer-order-cache";
+import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
+import { usePolling } from "@/lib/polling/usePolling";
+import { formatOrderNumber } from "@/lib/order-number";
+import { customerOrderStatusLabel } from "@/lib/customer-order-status";
+import { ReviewOrderForm } from "./review-order-form";
+
+type Point = { lat: number; lng: number };
+/** GET /api/orders/[id] should return this as `tracking`. Every field is optional. */
+export type TrackingDetails = {
+  shop?: Point | null; home?: Point | null; driver?: Point | null; driverPhone?: string | null;
+  etaMinutes?: number | null; address?: string | null; driverNote?: string | null;
+  paymentMethod?: string | null; paymentStatus?: string | null;
+  subtotalCents?: number | null; deliveryFeeCents?: number | null; serviceFeeCents?: number | null; discountCents?: number | null;
+  timeline?: Record<string, string | null>;
+};
+
+const STAGE: Record<string, number> = { pending_payment: 0, confirmed: 0, scheduled: 0, awaiting_vendor: 0, preparing: 1, ready: 2, picked_up: 3, out_for_delivery: 4, delivered: 5, collected: 5 };
+const STEPS = [["awaiting_vendor", "Order sent"], ["preparing", "Being prepared"], ["ready", "Ready for pickup"], ["picked_up", "Driver collected"], ["out_for_delivery", "On the way"], ["delivered", "Delivered"]];
+const HEAD = ["Order sent", "Preparing your food", "Ready for pickup", "Order collected", "On the way", "Delivered"];
+const TONE = ["#FFF4DC", "#FFE7AE", "#FFC149", "#C4ECE4", "#92DCCF", "#92DCCF"];
+const art = (name: string) => `/fetcha-assets/tracking/${name}.webp`;
+const ART = [["sent-1", "sent-2"], ["preparing-1"], ["ready-1", "ready-2"], ["collected-1"], ["on-the-way-1"], ["delivered-1"]];
+// Development only, so the map can be seen before the API sends coordinates.
+const DEMO = process.env.NODE_ENV !== "production" ? { shop: { lat: -23.8585, lng: 29.3862 }, home: { lat: -23.869, lng: 29.4035 } } : null;
+
+const time = (iso?: string | null) => iso ? new Intl.DateTimeFormat("en-ZA", { hour: "2-digit", minute: "2-digit" }).format(new Date(iso)) : "";
+const metres = (a: Point, b: Point) => Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos(a.lat * Math.PI / 180)) * 111_320;
+
+function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point | null; driver?: Point | null }) {
+  const box = useRef<HTMLDivElement>(null);
+  const map = useRef<GLMap | null>(null);
+  const markers = useRef<Record<string, Marker>>({});
+  const fitted = useRef("");
+  const [ready, setReady] = useState(false);
+  const lib = useRef<typeof import("maplibre-gl") | null>(null);
+
+  useEffect(() => {
+    let dead = false;
+    void import("maplibre-gl").then((gl) => {
+      if (dead || !box.current) return;
+      lib.current = gl;
+      const m = new gl.Map({ container: box.current, style: "https://tiles.openfreemap.org/styles/positron", center: [29.4689, -23.9045], zoom: 12, attributionControl: { compact: true } });
+      map.current = m;
+      m.on("load", () => setReady(true));
+    });
+    return () => { dead = true; map.current?.remove(); map.current = null; markers.current = {}; };
+  }, []);
+
+  useEffect(() => {
+    const m = map.current, gl = lib.current;
+    if (!ready || !m || !gl) return;
+    for (const [key, point, icon] of [["shop", shop, "🏪"], ["home", home, "🏠"], ["driver", driver, "🛵"]] as const) {
+      if (!point) { markers.current[key]?.remove(); delete markers.current[key]; continue; }
+      if (!markers.current[key]) {
+        const el = document.createElement("div");
+        el.className = `otk-pin otk-pin--${key}`;
+        el.textContent = icon;
+        markers.current[key] = new gl.Marker({ element: el }).setLngLat([point.lng, point.lat]).addTo(m);
+      } else markers.current[key].setLngLat([point.lng, point.lat]);
+    }
+    const points = [shop, driver, home].filter(Boolean) as Point[];
+    if (!points.length) return;
+    const data = { type: "Feature" as const, properties: {}, geometry: { type: "LineString" as const, coordinates: points.map((p) => [p.lng, p.lat]) } };
+    const source = m.getSource("route") as GeoJSONSource | undefined;
+    if (source) source.setData(data);
+    else {
+      m.addSource("route", { type: "geojson", data });
+      m.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": "#2D6762", "line-width": 4, "line-dasharray": [2, 1.5] } });
+    }
+    // Refit only when the set of places changes, not on every driver ping.
+    const key = JSON.stringify([shop, home, Boolean(driver)]);
+    if (key === fitted.current) return;
+    fitted.current = key;
+    const bounds = new gl.LngLatBounds();
+    points.forEach((p) => bounds.extend([p.lng, p.lat]));
+    m.fitBounds(bounds, { padding: { top: 230, bottom: 250, left: 50, right: 50 }, maxZoom: 15, duration: 500 });
+  }, [ready, shop, home, driver]);
+
+  return <div ref={box} className="otk-map" aria-label="Delivery map" />;
+}
+
+export function OrderTracking({ orderId, children }: { orderId: string; children?: ReactNode }) {
+  const router = useRouter();
+  const cart = useCart();
+  const [customerId, setCustomerId] = useState<string | null>(null);
+  const [order, setOrder] = useState<CustomerOrder | null>(null);
+  const [pin, setPin] = useState<string | null>(null);
+  const [info, setInfo] = useState<TrackingDetails>({});
+  const [error, setError] = useState("");
+  const [open, setOpen] = useState(false);
+  const [showSteps, setShowSteps] = useState(true);
+  const [review, setReview] = useState(false);
+  const [variant] = useState(() => Math.random());
+  const sheet = useRef<HTMLElement>(null);
+  const drag = useRef<{ y: number; base: number; moved: boolean } | null>(null);
+
+  useEffect(() => {
+    requireSavedCustomerSession().then(setCustomerId).catch(() => setError("Sign in to see this order."));
+  }, []);
+
+  const reload = useCallback(async (signal?: AbortSignal) => {
+    if (!customerId) return;
+    try {
+      const [list, one] = await Promise.all([
+        fetch("/api/orders", { cache: "no-store", signal }),
+        fetch(`/api/orders/${orderId}`, { cache: "no-store", signal }),
+      ]);
+      if (!list.ok) throw new Error("Could not load this order.");
+      const found = ((await list.json()) as { orders?: CustomerOrder[] }).orders?.find((o) => o.id === orderId);
+      if (!found) throw new Error("Order not found.");
+      setOrder(found);
+      if (one.ok) {
+        const body = (await one.json()) as { pin?: string | null; tracking?: TrackingDetails };
+        setPin(body.pin ?? null);
+        setInfo(body.tracking ?? {});
+      }
+      setError("");
+    } catch (reason) {
+      if (!signal?.aborted) setError(reason instanceof Error ? reason.message : "Could not load this order.");
+    }
+  }, [customerId, orderId]);
+
+  useEffect(() => { void reload(); }, [reload]);
+  useRealtimeRow({ table: "orders", filter: customerId ? `id=eq.${orderId}` : undefined, onChange: () => { void reload(); }, enabled: Boolean(customerId) });
+  usePolling(reload, 5_000, Boolean(customerId), false);
+
+  if (!order) return <div className="otk otk--empty">{error ? <><p role="alert">{error}</p><Link href="/orders">Back to orders</Link></> : <Loader size={88} label="Loading your order…" />}</div>;
+
+  const stage = STAGE[order.status] ?? -1;
+  const done = stage === 5, stopped = stage === -1;
+  const collection = order.fulfilment === "collection";
+  const shop = info.shop ?? DEMO?.shop;
+  const home = collection ? null : info.home ?? DEMO?.home;
+  const driver = !collection && (stage === 3 || stage === 4) ? info.driver : null;
+  const outside = stage === 4 && Boolean(info.driver && info.home && metres(info.driver, info.home) < 150);
+  const name = order.vendors?.business_name ?? "Local shop";
+  const title = stopped ? customerOrderStatusLabel(order) : outside ? "Driver outside" : done && collection ? "Collected" : order.status === "pending_payment" ? "Complete your payment" : order.status === "scheduled" ? "Order scheduled" : HEAD[stage];
+  const big = stopped ? "" : done ? time(order.completed_at) : outside ? (pin ? `PIN ${pin}` : "") : order.status === "scheduled" ? time(order.scheduled_delivery_at) : info.etaMinutes != null ? `${info.etaMinutes} min` : "";
+  const images = ART[Math.max(stage, 0)];
+  const image = art(outside ? "outside-1" : images[Math.floor(variant * images.length)]);
+  const items = order.order_items.reduce((n, i) => n + i.quantity, 0);
+  const thumb = order.order_items.find((i) => i.image_url)?.image_url ?? order.vendor_logo_url;
+  const steps = STEPS.filter(([key]) => !collection || (key !== "picked_up" && key !== "out_for_delivery"));
+
+  function reorder() {
+    const slug = order!.vendors?.slug;
+    if (!slug) return;
+    cart.clear();
+    for (const item of order!.order_items) {
+      const options = item.options_snapshot ?? [];
+      cart.add({ productId: item.product_id, vendorId: order!.vendor_id, vendorSlug: slug, vendorName: name, name: item.name_snapshot, priceCents: item.unit_price_cents, qty: item.quantity,
+        ...(order!.vendors?.department === "shop" ? { department: "shop" } : {}),
+        optionIds: options.flatMap((g) => g.options.flatMap((o) => o.option_id ? [o.option_id] : [])), optionSnapshot: options });
+    }
+    router.push("/cart");
+  }
+
+  const down = (e: PointerEvent) => {
+    const el = sheet.current!;
+    drag.current = { y: e.clientY, base: new DOMMatrix(getComputedStyle(el).transform).m42, moved: false };
+  };
+  const move = (e: PointerEvent) => {
+    const d = drag.current, el = sheet.current!;
+    if (!d) return;
+    const delta = e.clientY - d.y;
+    if (!d.moved && Math.abs(delta) < 8) return;
+    d.moved = true;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    el.style.transition = "none";
+    el.style.transform = `translateY(${Math.max(0, d.base + delta)}px)`;
+  };
+  const up = (e: PointerEvent) => {
+    const d = drag.current, el = sheet.current!;
+    drag.current = null;
+    if (!d?.moved) return;
+    el.style.transition = el.style.transform = "";
+    if (Math.abs(e.clientY - d.y) > 40) setOpen(e.clientY < d.y);
+  };
+
+  const rows: [string, ReactNode][] = [
+    ["Group order", order.group_service_number], ["Delivery address", info.address], ["Driver note", info.driverNote],
+    ["Fulfilment", collection ? "Collection" : "Delivery"], ["Payment", [info.paymentMethod, info.paymentStatus].filter(Boolean).join(" · ")],
+    ["Placed", new Intl.DateTimeFormat("en-ZA", { dateStyle: "medium", timeStyle: "short" }).format(new Date(order.created_at))],
+  ];
+
+  return <div className="otk">
+    <TrackingMap shop={shop} home={home} driver={driver} />
+    <header className="otk-head" style={{ ["--tone" as string]: stopped ? "#f2f6f6" : TONE[stage] }}>
+      <div className="otk-nav">
+        <button className="otk-round" type="button" aria-label="Back to orders" onClick={() => router.push("/orders")}>‹</button>
+        <Link className="otk-help" href={`/account/support?order=${order.id}`}>Help</Link>
+      </div>
+      <div className="otk-hero">
+        <div><h1>{title}</h1>{big && <p>{big}</p>}</div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {!stopped && <img src={image} alt="" />}
+      </div>
+      {DEMO && (!info.shop || !info.home) && <small>Demo map locations (development only)</small>}
+    </header>
+
+    <section ref={sheet} className={`otk-sheet${open ? " is-open" : ""}`}>
+      <div className="otk-grip" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        <button className="otk-handle" type="button" aria-expanded={open} aria-label="Order details" onClick={() => setOpen(!open)}><i /></button>
+        {!stopped && <div className="otk-seg">{STEPS.map(([key], i) => <i key={key} className={i <= stage ? "on" : ""} />)}</div>}
+        <div className="otk-line">
+          {thumb ? <img className="otk-thumb" src={thumb} alt="" /> : <span className="otk-thumb" />}
+          <div><b>{name}</b><small>{items} {items === 1 ? "item" : "items"} · {zar(order.total_cents)}</small></div>
+        </div>
+        {!collection && !stopped && <div className="otk-line">
+          <span className="otk-avatar">🛵</span>
+          <div><b>{stage >= 3 ? "Fetcha driver" : "Driver not assigned yet"}</b><small>{done ? "Delivered your order" : stage >= 3 ? "Your delivery partner" : "We’ll update you here"}</small></div>
+          {info.driverPhone && !done && <a className="otk-round" href={`tel:${info.driverPhone}`} aria-label="Call driver">📞</a>}
+        </div>}
+      </div>
+
+      <div className="otk-body">
+        {pin && ["ready", "picked_up", "out_for_delivery"].includes(order.status) && <section>
+          <h3>{collection ? "Collection PIN" : "Drop-off PIN"}</h3>
+          <div className="otk-pinrow">{[...pin].map((n, i) => <span key={i}>{n}</span>)}</div>
+          <small>Only share this PIN when you receive your order.</small>
+        </section>}
+        {done && !order.is_demo && <section className="otk-rate">
+          <h2>How was your food?</h2><small>{name}</small>
+          <div>{"★★★★★".split("").map((s, i) => <span key={i} className={i < (order.review_rating ?? 0) ? "on" : ""}>{s}</span>)}</div>
+          <button className="otk-cta" type="button" onClick={() => setReview(true)}>{order.has_review ? "Edit review" : "★ Rate order"}</button>
+        </section>}
+        {!stopped && <section>
+          <div className="otk-between"><h3>{HEAD[stage]}</h3><button type="button" onClick={() => setShowSteps(!showSteps)}>{showSteps ? "Hide" : "Show"}</button></div>
+          {showSteps && <ol>{steps.map(([key, label]) => {
+            const at = STAGE[key];
+            return <li key={key} className={at <= stage ? "on" : ""}><span>{key === "delivered" && collection ? "Collected" : label}</span><time>{time(info.timeline?.[key]) || "–"}</time></li>;
+          })}</ol>}
+        </section>}
+        <section>
+          {order.vendors?.slug && <Link className="otk-between" href={`/${order.vendors.department === "shop" ? "shop" : "store"}/${order.vendors.slug}`}><b>{name}<small>View store</small></b><span>›</span></Link>}
+          {order.order_items.map((item, i) => <div className="otk-item" key={i}>
+            <span>{item.quantity}</span>
+            <div><b>{item.name_snapshot}</b><small>{optionSummary(item.options_snapshot ?? [])}</small><small>{zar(item.unit_price_cents)} each</small></div>
+            <b>{zar(item.unit_price_cents * item.quantity)}</b>
+          </div>)}
+        </section>
+        <section className="otk-bill">
+          {([["Subtotal", info.subtotalCents], ["Delivery fee", info.deliveryFeeCents], ["Service fee", info.serviceFeeCents], ["Discount", info.discountCents ? -info.discountCents : null]] as const).map(([label, cents]) => cents != null && <p key={label}><span>{label}</span><b>{zar(cents)}</b></p>)}
+          <p className="otk-total"><span>Total</span><b>{zar(order.total_cents)}</b></p>
+        </section>
+        <section>
+          <div className="otk-between"><h2>Order details</h2><em>#{formatOrderNumber(order)}</em></div>
+          <dl>{rows.map(([label, value]) => value ? <div key={label}><dt>{label}</dt><dd>{value}</dd></div> : null)}</dl>
+          <Link className="otk-cta otk-cta--soft" href={`/account/support?order=${order.id}`}>Get help with this order</Link>
+        </section>
+        {children}
+        {(done || stopped) && order.status !== "cancelled" && <button className="otk-cta otk-stick" type="button" onClick={reorder}>↻ Reorder</button>}
+      </div>
+    </section>
+    {review && <ReviewOrderForm orderId={order.id} onClose={() => setReview(false)} onSaved={() => void reload()} />}
+  </div>;
+}
