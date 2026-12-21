@@ -169,7 +169,7 @@ async function notifyAdmins(ticketId: string, number: number, role: SupportRole,
       event,
       `${urgent ? "URGENT · " : ""}New ${role} request T-${number}`,
       category,
-      `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/admin/support/${ticketId}`,
+      `/admin/support/${ticketId}`,
       `support:${ticketId}:${event}:${profile.id}`,
     );
   }
@@ -192,7 +192,7 @@ export async function notifyReporter(ticketId: string, kind: "reply" | "resolved
   const path = role === "customer" ? `/account/help/${ticketId}` : `/${role}/help/${ticketId}`;
   const title = kind === "resolved" ? `Request T-${ticket.number} resolved` : `Reply on request T-${ticket.number}`;
   const key = `support:${ticketId}:${eventId}`;
-  await enqueuePush(ticket.reporter_id, `ticket_${kind}`, title, "Tap to read your support request.", `${process.env.NEXT_PUBLIC_APP_URL ?? ""}${path}`, `${key}:push`);
+  await enqueuePush(ticket.reporter_id, `ticket_${kind}`, title, "Tap to read your support request.", path, `${key}:push`);
 
   if (role === "vendor" || role === "driver") {
     let vendorId: string | undefined;
@@ -502,7 +502,7 @@ export async function supportAdminRequestParty(sourceTicketId: string, party: "v
   if (messageError) throw messageError;
   await writeEvent({ ticketId: sourceTicketId, actorId: adminId, actorRole: "admin", event: "party_request", data: { party, related_ticket_id: linked.id } });
   await writeEvent({ ticketId: linked.id, actorId: adminId, actorRole: "admin", event: "party_request", data: { source_ticket_id: sourceTicketId } });
-  await enqueuePush(recipientId, "ticket_party_request", "Fetcha needs a response", `Please reply to request T-${linked.number}.`, `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/${party}/help/${linked.id}`, `support:party:${linked.id}`);
+  await enqueuePush(recipientId, "ticket_party_request", "Fetcha needs a response", `Please reply to request T-${linked.number}.`, `/${party}/help/${linked.id}`, `support:party:${linked.id}`);
   return { ticketId: linked.id, number: linked.number };
 }
 

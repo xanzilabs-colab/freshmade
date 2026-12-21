@@ -264,7 +264,7 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
   }
   if (options.dispatch !== false) {
     await dispatchOutbox(10, { channel: "whatsapp", orderId });
-    await dispatchOutbox(50, { channel: "push" });
+    await dispatchOutbox(50, { channel: "push", orderId });
   }
 }
 
