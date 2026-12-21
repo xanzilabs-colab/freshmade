@@ -9,7 +9,7 @@ import { groupByMenuCategory } from "@/lib/menu-categories";
 import { parseVendorMenuJson } from "@/lib/vendor-menu-import";
 import { cachedFetch, clearClientReadCache, peekCachedJson } from "@/lib/client-read-cache";
 
-type Product = { id: string; name: string; description: string | null; menu_category: string; price_cents: number; is_available: boolean; track_stock: boolean; stock_count: number | null; ready_now: boolean; prep_minutes: number | null; catalogue_product_id: string | null; available_for_delivery: boolean; available_for_collection: boolean; product_images: { url: string }[] };
+type Product = { id: string; name: string; description: string | null; menu_category: string; subcategory_id: string | null; price_cents: number; is_available: boolean; track_stock: boolean; stock_count: number | null; ready_now: boolean; prep_minutes: number | null; catalogue_product_id: string | null; available_for_delivery: boolean; available_for_collection: boolean; product_images: { url: string }[] };
 export function MenuList() {
   const cachedMenu = peekCachedJson<{ products?: Product[]; canManageManualMenu?: boolean; localMarketMode?: boolean }>("/api/vendor/menu");
   const [products, setProducts] = useState<Product[]>(cachedMenu?.products ?? []);
@@ -177,7 +177,7 @@ export function MenuList() {
             {product.product_images[0]?.url
               ? <Image className="h-16 w-16 rounded-xl object-cover" src={product.product_images[0].url} alt="" width={64} height={64} unoptimized loading="lazy" decoding="async" />
               : <span className="grid h-16 w-16 place-items-center rounded-xl bg-[var(--primary-50)] text-2xl">🍽️</span>}
-            <span className="min-w-0"><span className="block truncate font-bold">{product.name}</span><span className="block text-sm text-[var(--text-2)]">{zar(product.price_cents)}{product.track_stock ? ` · ${product.stock_count ?? 0} in stock` : " · no stock limit"}</span><span className="block text-xs text-[var(--text-2)]">{product.ready_now ? "Ready now" : product.prep_minutes === null ? "Shop prep time" : `${product.prep_minutes} min prep`} · {itemFulfilment}</span></span>
+            <span className="min-w-0"><span className="block truncate font-bold">{product.name}</span><span className="block text-sm text-[var(--text-2)]">{zar(product.price_cents)}{product.track_stock ? ` · ${product.stock_count ?? 0} in stock` : " · no stock limit"}</span><span className="block text-xs text-[var(--text-2)]">{product.ready_now ? "Ready now" : product.prep_minutes === null ? "Shop prep time" : `${product.prep_minutes} min prep`} · {itemFulfilment}</span>{!product.subcategory_id && <span className="mt-1 block text-xs font-bold text-[var(--danger)]">Unassigned — choose a subcategory</span>}</span>
           </Link>
           <div className="vendor-menu-controls">
             <label className="vendor-menu-control">

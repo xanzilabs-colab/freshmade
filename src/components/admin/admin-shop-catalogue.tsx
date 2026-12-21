@@ -9,16 +9,25 @@ import { suggestCatalogueFields } from "@/lib/shop-catalogue-gemini";
 
 type Department = { id: string; name: string; sort_order: number; is_active: boolean };
 type Category = { id: string; department_id: string; name: string; sort_order: number; is_active: boolean };
+type Subcategory = { id: string; category_id: string; name: string; slug: string; sort_order: number; is_active: boolean };
 type Product = {
   id: string; name: string; description: string | null; brand: string | null; size_label: string | null;
   barcode: string | null; external_id: string | null; source_url: string | null; price_cents: number;
   image_path: string | null; department_id: string | null; category_id: string | null; is_active: boolean;
+  subcategory_id?: string | null;
 };
-type Catalogue = { departments: Department[]; categories: Category[]; products: Product[] };
+type Catalogue = { departments: Department[]; categories: Category[]; subcategories: Subcategory[]; products: Product[] };
+type CatalogueReview = {
+  id: string;
+  confidence: number | null;
+  reason: string | null;
+  proposed_subcategory_id: string | null;
+  product: Product | null;
+};
 
 const emptyProduct = {
   id: "", name: "", description: "", brand: "", sizeLabel: "", barcode: "", externalId: "",
-  sourceUrl: "", price: "", imagePath: "", departmentId: "", categoryId: "", isActive: true,
+  sourceUrl: "", price: "", imagePath: "", departmentId: "", categoryId: "", subcategoryId: "", isActive: true,
 };
 
 export function AdminShopCatalogue() {
@@ -29,6 +38,7 @@ export function AdminShopCatalogue() {
   const [adminHeaderHeight, setAdminHeaderHeight] = useState(128);
   const [department, setDepartment] = useState({ id: "", name: "", sortOrder: "0", isActive: true });
   const [category, setCategory] = useState({ id: "", departmentId: "", name: "", sortOrder: "0", isActive: true });
+  const [subcategory, setSubcategory] = useState({ id: "", categoryId: "", name: "", sortOrder: "0", isActive: true });
   const [importRows, setImportRows] = useState<CatalogueImportRow[]>([]);
   const [importName, setImportName] = useState("");
   const [importDepartmentId, setImportDepartmentId] = useState("");
@@ -36,6 +46,9 @@ export function AdminShopCatalogue() {
   const [filter, setFilter] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [subcategoryFilter, setSubcategoryFilter] = useState("");
+  const [reviews, setReviews] = useState<CatalogueReview[]>([]);
+  const [reviewSubcategory, setReviewSubcategory] = useState<Record<string, string>>({});
   const [categoryBrands, setCategoryBrands] = useState<string[]>([]);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [loadingBrands, setLoadingBrands] = useState(false);
@@ -49,6 +62,9 @@ export function AdminShopCatalogue() {
     const result = await response.json() as Catalogue & { error?: string };
     if (!response.ok) throw new Error(result.error ?? "Could not load the shop catalogue.");
     setData(result);
+    const reviewResponse = await fetch("/api/admin/shop-catalogue/review", { cache: "no-store" });
+    const reviewResult = await reviewResponse.json() as { reviews?: CatalogueReview[]; error?: string };
+    if (reviewResponse.ok) setReviews(reviewResult.reviews ?? []);
   }
 
   useEffect(() => {
@@ -92,7 +108,7 @@ export function AdminShopCatalogue() {
     return () => { cancelled = true; };
   }, [categoryFilter]);
 
-  async function save(action: "department" | "category" | "product", body: unknown) {
+  async function save(action: "department" | "category" | "subcategory" | "product", body: unknown) {
     setBusy(true);
     setError("");
     setMessage("");
@@ -263,6 +279,29 @@ export function AdminShopCatalogue() {
       category: category?.department_id === department.id ? category.name : null,
     })));
   }
+  async function reviewAction(action: "approve" | "reject", review: CatalogueReview) {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/shop-catalogue/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          reviewId: review.id,
+          ...(action === "approve" ? { subcategoryId: reviewSubcategory[review.id] || review.proposed_subcategory_id || undefined } : {}),
+        }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not update this review.");
+      await load();
+      setMessage(action === "approve" ? "Catalogue review approved." : "Catalogue review rejected.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not update this review.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const filterCategories = departmentFilter
     ? categoriesForDepartment(departmentFilter)
     : data?.categories ?? [];
@@ -276,7 +315,7 @@ export function AdminShopCatalogue() {
     categoryFilter,
     data?.departments ?? [],
     data?.categories ?? [],
-  );
+  ).filter((item) => !subcategoryFilter || item.subcategory_id === subcategoryFilter);
 
   return <main className="admin-main">
     <div className="admin-page-heading">
@@ -286,6 +325,36 @@ export function AdminShopCatalogue() {
     </div>
     {error && <p className="card mt-4 p-4 text-red-700" role="alert">{error}</p>}
     {message && <p className="card mt-4 p-4 text-green-700" role="status">{message}</p>}
+
+    {reviews.length > 0 && <section className="card mt-6 grid gap-4 p-5">
+      <h2 className="text-xl font-bold">Catalogue needs review</h2>
+      <p className="text-sm text-[var(--text-2)]">{reviews.length} product{reviews.length === 1 ? "" : "s"} need a subcategory decision.</p>
+      <div className="grid gap-3">
+        {reviews.map((review) => {
+          const product = review.product;
+          const categoryId = product?.category_id ?? "";
+          return <article className="grid gap-3 rounded-xl border border-[var(--line)] p-4" key={review.id}>
+            <div>
+              <strong>{product?.name ?? "Catalogue product"}</strong>
+              {product?.brand && <p className="text-sm text-[var(--text-2)]">{product.brand}{product.size_label ? ` · ${product.size_label}` : ""}</p>}
+              {review.reason && <p className="mt-1 text-sm text-[var(--text-2)]">{review.reason}</p>}
+            </div>
+            <select
+              className="field"
+              value={reviewSubcategory[review.id] ?? review.proposed_subcategory_id ?? ""}
+              onChange={(event) => setReviewSubcategory((current) => ({ ...current, [review.id]: event.target.value }))}
+            >
+              <option value="">Choose subcategory</option>
+              {(data?.subcategories ?? []).filter((item) => !categoryId || item.category_id === categoryId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            </select>
+            <div className="flex flex-wrap gap-2">
+              <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void reviewAction("approve", review)}>Approve</button>
+              <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => void reviewAction("reject", review)}>Reject</button>
+            </div>
+          </article>;
+        })}
+      </div>
+    </section>}
 
     <section className="card mt-6 grid gap-4 p-5">
       <h2 className="text-xl font-bold">Import a JSON catalogue</h2>
@@ -379,6 +448,23 @@ export function AdminShopCatalogue() {
             id: category.id || undefined, departmentId: category.departmentId, name: category.name, sortOrder: Number(category.sortOrder), isActive: category.isActive,
           })}>{category.id ? "Save category" : "Add category"}</button>
         </div>
+        <div className="admin-shopcatalogue-form-panel">
+          <h3>Add or edit a subcategory</h3>
+          <select value={subcategory.categoryId} onChange={(event) => setSubcategory({ ...subcategory, categoryId: event.target.value })}>
+            <option value="">Choose category</option>
+            {(data?.categories ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+          </select>
+          <input placeholder="Subcategory name" value={subcategory.name} onChange={(event) => setSubcategory({ ...subcategory, name: event.target.value })} />
+          <input type="number" min="0" placeholder="Sort order" value={subcategory.sortOrder} onChange={(event) => setSubcategory({ ...subcategory, sortOrder: event.target.value })} />
+          <label className="flex items-center gap-2"><input type="checkbox" checked={subcategory.isActive} onChange={(event) => setSubcategory({ ...subcategory, isActive: event.target.checked })} /> Active</label>
+          <button className="btn btn-primary w-fit" disabled={busy || !subcategory.categoryId || !subcategory.name} onClick={() => void save("subcategory", {
+            id: subcategory.id || undefined,
+            categoryId: subcategory.categoryId,
+            name: subcategory.name,
+            sortOrder: Number(subcategory.sortOrder),
+            isActive: subcategory.isActive,
+          })}>{subcategory.id ? "Save subcategory" : "Add subcategory"}</button>
+        </div>
       </div>
       <div className="admin-shopcatalogue-taxonomy">
         <nav className="admin-shopcatalogue-department-rail" aria-label="Catalogue departments" style={{ top: `${adminHeaderHeight}px` }}>
@@ -413,13 +499,27 @@ export function AdminShopCatalogue() {
                 <strong>{entry.name}</strong>
                 <small className={entry.is_active ? "is-active" : "is-inactive"}>{entry.is_active ? "Active" : "Inactive"}</small>
               </div>
-              <button type="button" className="btn btn-secondary" onClick={() => setCategory({
-                id: entry.id,
-                departmentId: entry.department_id,
-                name: entry.name,
-                sortOrder: String(entry.sort_order),
-                isActive: entry.is_active,
-              })}>Edit category</button>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn btn-secondary" onClick={() => setCategory({
+                  id: entry.id,
+                  departmentId: entry.department_id,
+                  name: entry.name,
+                  sortOrder: String(entry.sort_order),
+                  isActive: entry.is_active,
+                })}>Edit category</button>
+                {(data?.subcategories ?? []).filter((item) => item.category_id === entry.id).map((item) => <button
+                  type="button"
+                  className="btn btn-secondary"
+                  key={item.id}
+                  onClick={() => setSubcategory({
+                    id: item.id,
+                    categoryId: item.category_id,
+                    name: item.name,
+                    sortOrder: String(item.sort_order),
+                    isActive: item.is_active,
+                  })}
+                >Edit {item.name}</button>)}
+              </div>
             </article>)}</div>
             : <p className="admin-shopcatalogue-empty">No categories in this department yet.</p>}
         </section>
@@ -443,8 +543,12 @@ export function AdminShopCatalogue() {
         <select value={product.departmentId} onChange={(event) => setProduct({ ...product, departmentId: event.target.value, categoryId: "" })}>
           <option value="">Department</option>{(data?.departments ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
         </select>
-        <select value={product.categoryId} onChange={(event) => setProduct({ ...product, categoryId: event.target.value })}>
+        <select value={product.categoryId} onChange={(event) => setProduct({ ...product, categoryId: event.target.value, subcategoryId: "" })}>
           <option value="">Category</option>{categoriesForDepartment(product.departmentId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+        </select>
+        <select value={product.subcategoryId} onChange={(event) => setProduct({ ...product, subcategoryId: event.target.value })}>
+          <option value="">Subcategory</option>
+          {(data?.subcategories ?? []).filter((item) => item.category_id === product.categoryId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
         </select>
         <input placeholder="Image URL or path" value={product.imagePath} onChange={(event) => setProduct({ ...product, imagePath: event.target.value })} />
         <input className="sm:col-span-2" placeholder="Source URL" value={product.sourceUrl} onChange={(event) => setProduct({ ...product, sourceUrl: event.target.value })} />
@@ -455,7 +559,7 @@ export function AdminShopCatalogue() {
           id: product.id || undefined, name: product.name, description: product.description || null, brand: product.brand || null,
           sizeLabel: product.sizeLabel || null, barcode: product.barcode || null, externalId: product.externalId || null,
           sourceUrl: product.sourceUrl || null, priceCents: cents(product.price), imagePath: product.imagePath || null,
-          departmentId: product.departmentId || null, categoryId: product.categoryId || null, isActive: product.isActive,
+          departmentId: product.departmentId || null, categoryId: product.categoryId || null, subcategoryId: product.subcategoryId || null, isActive: product.isActive,
         })}>{product.id ? "Save product" : "Add product"}</button>
         {product.id && <button className="btn btn-secondary" type="button" disabled={fillingFields} onClick={() => setProduct(emptyProduct)}>Cancel edit</button>}
       </div>
@@ -473,26 +577,34 @@ export function AdminShopCatalogue() {
             setDepartmentFilter(nextDepartmentId);
             if (categoryFilter && nextDepartmentId && !categoriesForDepartment(nextDepartmentId).some((item) => item.id === categoryFilter)) {
               setCategoryFilter("");
+              setSubcategoryFilter("");
             }
           }}>
             <option value="">All departments</option>
             {(data?.departments ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
           </select>
         </label>
-        <label className="grid gap-1 text-sm font-semibold">Category / subcategory
-          <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+        <label className="grid gap-1 text-sm font-semibold">Category
+          <select value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setSubcategoryFilter(""); }}>
             <option value="">All categories</option>
             {filterCategories.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm font-semibold">Subcategory
+          <select value={subcategoryFilter} onChange={(event) => setSubcategoryFilter(event.target.value)}>
+            <option value="">All subcategories</option>
+            {(data?.subcategories ?? []).filter((item) => !categoryFilter || item.category_id === categoryFilter).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
           </select>
         </label>
         <label className="grid gap-1 text-sm font-semibold">Search catalogue
           <input placeholder="Name, brand, department, category…" value={filter} onChange={(event) => setFilter(event.target.value)} />
         </label>
       </div>
-      {(filter || departmentFilter || categoryFilter) && <button type="button" className="btn btn-secondary w-fit" onClick={() => {
+      {(filter || departmentFilter || categoryFilter || subcategoryFilter) && <button type="button" className="btn btn-secondary w-fit" onClick={() => {
         setFilter("");
         setDepartmentFilter("");
         setCategoryFilter("");
+        setSubcategoryFilter("");
       }}>Clear filters</button>}
       {categoryFilter && <div className="flex flex-wrap items-center gap-2">
         <details className="relative">
@@ -535,12 +647,12 @@ export function AdminShopCatalogue() {
             id: item.id, name: item.name, description: item.description ?? "", brand: item.brand ?? "", sizeLabel: item.size_label ?? "",
             barcode: item.barcode ?? "", externalId: item.external_id ?? "", sourceUrl: item.source_url ?? "",
             price: (item.price_cents / 100).toFixed(2), imagePath: item.image_path ?? "", departmentId: item.department_id ?? "",
-            categoryId: item.category_id ?? "", isActive: item.is_active,
+            categoryId: item.category_id ?? "", subcategoryId: item.subcategory_id ?? "", isActive: item.is_active,
           })}>Edit</button>
           {item.is_active && <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => void save("product", {
             id: item.id, name: item.name, description: item.description, brand: item.brand, sizeLabel: item.size_label,
             barcode: item.barcode, externalId: item.external_id, sourceUrl: item.source_url, priceCents: item.price_cents,
-            imagePath: item.image_path, departmentId: item.department_id, categoryId: item.category_id, isActive: false,
+            imagePath: item.image_path, departmentId: item.department_id, categoryId: item.category_id, subcategoryId: item.subcategory_id ?? null, isActive: false,
           })}>Remove</button>}
         </div>
       </article>)}</div>

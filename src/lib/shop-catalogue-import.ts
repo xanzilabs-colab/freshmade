@@ -10,6 +10,7 @@ export type CatalogueImportRow = {
   priceCents: number;
   department: string | null;
   category: string | null;
+  subcategory: string | null;
 };
 
 type UnknownRecord = Record<string, unknown>;
@@ -170,6 +171,8 @@ export function normalizeCatalogueImport(value: unknown): CatalogueImportRow[] {
       priceCents: priceToCents(priceRaw),
       department,
       category,
+      subcategory: firstText(record, ["subcategory", "sub_category", "subCategory", "subcategory_name", "subcategoryName"])
+        ?? null,
     };
     const dedupeKey = row.externalId
       ? `id:${normalizedKey(row.externalId)}`

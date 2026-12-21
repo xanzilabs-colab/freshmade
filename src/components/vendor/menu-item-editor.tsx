@@ -16,12 +16,16 @@ import type { LocalMarketBundleType } from "@/lib/local-markets";
 type EditorOption = VendorOptionGroupInput["options"][number] & { key: string };
 type EditorOptionGroup = Omit<VendorOptionGroupInput, "options"> & { key: string; options: EditorOption[] };
 type LocalMarketCategory = { id: string; slug: string; name: string; parentCategoryId: string; parentCategoryName: string };
+type CatalogueDepartment = { id: string; name: string; sort_order: number };
+type CatalogueCategory = { id: string; department_id: string; name: string; sort_order: number };
+type CatalogueSubcategory = { id: string; category_id: string; name: string; sort_order: number };
 
 type Product = {
   id: string;
   name: string;
   description: string | null;
   menu_category: string;
+  subcategory_id?: string | null;
   price_cents: number;
   is_available: boolean;
   track_stock: boolean;
@@ -78,6 +82,12 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   const [categoryChoice, setCategoryChoice] = useState<string>(MENU_CATEGORY_OPTIONS[0]);
   const [customCategory, setCustomCategory] = useState("");
   const [menuCategories, setMenuCategories] = useState<string[]>([]);
+  const [catalogueDepartments, setCatalogueDepartments] = useState<CatalogueDepartment[]>([]);
+  const [catalogueCategories, setCatalogueCategories] = useState<CatalogueCategory[]>([]);
+  const [catalogueSubcategories, setCatalogueSubcategories] = useState<CatalogueSubcategory[]>([]);
+  const [catalogueDepartmentId, setCatalogueDepartmentId] = useState("");
+  const [catalogueCategoryId, setCatalogueCategoryId] = useState("");
+  const [subcategoryId, setSubcategoryId] = useState("");
   const [price, setPrice] = useState("");
   const [available, setAvailable] = useState(true);
   const [readyNow, setReadyNow] = useState(false);
@@ -114,6 +124,9 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         canManageManualMenu?: boolean;
         localMarketMode?: boolean;
         localMarketCategories?: LocalMarketCategory[];
+        departments?: CatalogueDepartment[];
+        categories?: CatalogueCategory[];
+        subcategories?: CatalogueSubcategory[];
         error?: string;
       };
       if (!response.ok) throw new Error(body.error ?? "Could not load menu categories.");
@@ -124,6 +137,9 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         setManualMenuAllowed(body.canManageManualMenu);
         setLocalMarketMode(body.localMarketMode === true);
         setLocalMarketCategories(body.localMarketCategories ?? []);
+        setCatalogueDepartments(body.departments ?? []);
+        setCatalogueCategories(body.categories ?? []);
+        setCatalogueSubcategories(body.subcategories ?? []);
       }
     }).catch((reason: unknown) => {
       if (!cancelled) {
@@ -146,6 +162,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       setProduct(row);
       setName(row.name);
       setDescription(row.description ?? "");
+      setSubcategoryId(row.subcategory_id ?? "");
       setLocalMarketCategoryId(row.local_market_category_id ?? "");
       setBundleType(row.market_bundle_type ?? "single");
       setBundleValue(row.market_bundle_value === null ? "" : String(row.market_bundle_value));
@@ -170,6 +187,16 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
     }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load this item."))
       .finally(() => setLoading(false));
   }, [isNew, itemId]);
+
+  useEffect(() => {
+    if (!subcategoryId) return;
+    const subcategory = catalogueSubcategories.find((item) => item.id === subcategoryId);
+    if (!subcategory) return;
+    const category = catalogueCategories.find((item) => item.id === subcategory.category_id);
+    if (!category) return;
+    setCatalogueCategoryId(category.id);
+    setCatalogueDepartmentId(category.department_id);
+  }, [subcategoryId, catalogueCategories, catalogueSubcategories]);
 
   async function uploadImages(productId: string) {
     const client = supabaseBrowser();
@@ -232,10 +259,12 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         if (!response.ok || (isNew && !result.productId)) throw new Error(result.error ?? "Could not save this Local Markets listing.");
         if (isNew) productId = result.productId as string;
       } else {
+        if (!subcategoryId) throw new Error("Choose a catalogue subcategory for this item.");
         const payload = {
           name,
           description,
           menuCategory: categoryChoice === CUSTOM_MENU_CATEGORY ? customCategory.trim() : categoryChoice,
+          subcategoryId,
           priceCents,
           isAvailable: available,
           readyNow,
@@ -261,7 +290,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              name, description, menuCategory: payload.menuCategory, priceCents, readyNow, prepMinutes,
+              name, description, menuCategory: payload.menuCategory, subcategoryId, priceCents, readyNow, prepMinutes,
               availableForDelivery, availableForCollection, trackStock,
               stockCount: trackStock ? stockCount : null,
               lowStockThreshold: trackStock ? lowStock : null,
@@ -410,6 +439,31 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       </section> : <section className="card space-y-4 p-4">
         <label className="block text-sm font-semibold">Item name<input className="field mt-1" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
         <label className="block text-sm font-semibold">Description<textarea className="field mt-1" rows={3} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+        <label className="block text-sm font-semibold">Department
+          <select className="field mt-1" required value={catalogueDepartmentId} onChange={(event) => {
+            setCatalogueDepartmentId(event.target.value);
+            setCatalogueCategoryId("");
+            setSubcategoryId("");
+          }}>
+            <option value="">Choose department</option>
+            {catalogueDepartments.map((department) => <option value={department.id} key={department.id}>{department.name}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm font-semibold">Category
+          <select className="field mt-1" required value={catalogueCategoryId} onChange={(event) => {
+            setCatalogueCategoryId(event.target.value);
+            setSubcategoryId("");
+          }}>
+            <option value="">Choose category</option>
+            {catalogueCategories.filter((category) => category.department_id === catalogueDepartmentId).map((category) => <option value={category.id} key={category.id}>{category.name}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm font-semibold">Subcategory
+          <select className="field mt-1" required value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)}>
+            <option value="">Choose subcategory</option>
+            {catalogueSubcategories.filter((subcategory) => subcategory.category_id === catalogueCategoryId).map((subcategory) => <option value={subcategory.id} key={subcategory.id}>{subcategory.name}</option>)}
+          </select>
+        </label>
         <label className="block text-sm font-semibold">Menu category
           <select className="field mt-1" required value={categoryChoice} onChange={(event) => setCategoryChoice(event.target.value)}>
             {categoryOptions.map((category) => <option key={category} value={category}>{category}</option>)}

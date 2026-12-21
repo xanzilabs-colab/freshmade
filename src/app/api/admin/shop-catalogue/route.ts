@@ -20,6 +20,14 @@ const Category = z.object({
   isActive: z.boolean().default(true),
 });
 
+const Subcategory = z.object({
+  id: z.string().uuid().optional(),
+  categoryId: z.string().uuid(),
+  name: z.string().trim().min(1).max(160),
+  sortOrder: z.number().int().min(0).max(9999).default(0),
+  isActive: z.boolean().default(true),
+});
+
 const Product = z.object({
   id: z.string().uuid().optional(),
   name: z.string().trim().min(1).max(160),
@@ -33,6 +41,7 @@ const Product = z.object({
   imagePath: z.string().trim().max(1_000).nullable().default(null),
   departmentId: z.string().uuid().nullable().default(null),
   categoryId: z.string().uuid().nullable().default(null),
+  subcategoryId: z.string().uuid().nullable().default(null),
   isActive: z.boolean().default(true),
 });
 
@@ -46,6 +55,7 @@ const BulkRemoveByBrand = z.object({
 const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("department"), department: Department }),
   z.object({ action: z.literal("category"), category: Category }),
+  z.object({ action: z.literal("subcategory"), subcategory: Subcategory }),
   z.object({ action: z.literal("product"), product: Product }),
   z.object({ action: z.literal("import"), data: z.unknown() }),
   BulkRemoveByBrand,
@@ -81,15 +91,17 @@ export async function GET(request: Request) {
       });
     }
     const [{ data: departments, error: departmentError }, { data: categories, error: categoryError },
-      { data: products, error: productError }] = await Promise.all([
+      { data: subcategories, error: subcategoryError }, { data: products, error: productError }] = await Promise.all([
       admin.from("shop_catalogue_departments").select("id,name,sort_order,is_active").order("sort_order").order("name"),
       admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order,is_active").order("sort_order").order("name"),
-      admin.from("shop_catalogue_products").select("id,name,description,brand,size_label,barcode,external_id,source_url,price_cents,image_path,department_id,category_id,is_active").order("name").limit(5_000),
+      admin.from("shop_catalogue_subcategories").select("id,category_id,name,slug,sort_order,is_active").order("sort_order").order("name"),
+      admin.from("shop_catalogue_products").select("id,name,description,brand,size_label,barcode,external_id,source_url,price_cents,image_path,department_id,category_id,subcategory_id,is_active").order("name").limit(5_000),
     ]);
     if (departmentError) throw departmentError;
     if (categoryError) throw categoryError;
+    if (subcategoryError) throw subcategoryError;
     if (productError) throw productError;
-    return Response.json({ departments: departments ?? [], categories: categories ?? [], products: products ?? [] }, {
+    return Response.json({ departments: departments ?? [], categories: categories ?? [], subcategories: subcategories ?? [], products: products ?? [] }, {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {
@@ -97,9 +109,10 @@ export async function GET(request: Request) {
   }
 }
 
-async function resolveHierarchy(admin: ReturnType<typeof supabaseAdmin>, departmentName: string | null, categoryName: string | null) {
+async function resolveHierarchy(admin: ReturnType<typeof supabaseAdmin>, departmentName: string | null, categoryName: string | null, subcategoryName: string | null = null) {
   let departmentId: string | null = null;
   let categoryId: string | null = null;
+  let subcategoryId: string | null = null;
   if (departmentName) {
     const { data, error } = await admin.from("shop_catalogue_departments")
       .upsert({ name: departmentName.slice(0, 120), is_active: true }, { onConflict: "name" })
@@ -114,11 +127,20 @@ async function resolveHierarchy(admin: ReturnType<typeof supabaseAdmin>, departm
     if (error) throw error;
     categoryId = data.id;
   }
-  return { departmentId, categoryId };
+  if (subcategoryName && categoryId) {
+    const { data, error } = await admin.from("shop_catalogue_subcategories")
+      .upsert({ category_id: categoryId, name: subcategoryName.slice(0, 160), is_active: true,
+        slug: subcategoryName.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") },
+      { onConflict: "category_id,name" })
+      .select("id").single();
+    if (error) throw error;
+    subcategoryId = data.id;
+  }
+  return { departmentId, categoryId, subcategoryId };
 }
 
 async function upsertImportedProduct(admin: ReturnType<typeof supabaseAdmin>, row: ReturnType<typeof normalizeCatalogueImport>[number]) {
-  const hierarchy = await resolveHierarchy(admin, row.department, row.category);
+  const hierarchy = await resolveHierarchy(admin, row.department, row.category, row.subcategory);
   const values = {
     name: row.name,
     description: row.description,
@@ -131,6 +153,7 @@ async function upsertImportedProduct(admin: ReturnType<typeof supabaseAdmin>, ro
     image_path: row.imagePath,
     department_id: hierarchy.departmentId,
     category_id: hierarchy.categoryId,
+    subcategory_id: hierarchy.subcategoryId,
     is_active: true,
   };
   let existing: { id: string } | null = null;
@@ -185,6 +208,27 @@ export async function POST(request: Request) {
       if (error) throw error;
       return Response.json({ saved: true });
     }
+    if (input.action === "subcategory") {
+      const values = {
+        category_id: input.subcategory.categoryId,
+        name: input.subcategory.name,
+        sort_order: input.subcategory.sortOrder,
+        is_active: input.subcategory.isActive,
+        slug: input.subcategory.name
+          .normalize("NFKD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, ""),
+      };
+      const query = input.subcategory.id
+        ? admin.from("shop_catalogue_subcategories").update(values).eq("id", input.subcategory.id)
+        : admin.from("shop_catalogue_subcategories").insert(values);
+      const { error } = await query;
+      if (error?.code === "23505") throw new HttpError(409, "That subcategory already exists in this category.");
+      if (error) throw error;
+      return Response.json({ saved: true });
+    }
     if (input.action === "product") {
       const values = {
         name: input.product.name,
@@ -198,6 +242,7 @@ export async function POST(request: Request) {
         image_path: input.product.imagePath,
         department_id: input.product.departmentId,
         category_id: input.product.categoryId,
+        subcategory_id: input.product.subcategoryId,
         is_active: input.product.isActive,
       };
       const query = input.product.id

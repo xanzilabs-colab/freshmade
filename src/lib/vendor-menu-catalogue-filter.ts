@@ -9,6 +9,7 @@ type CatalogueProduct = {
   external_id: string | null;
   department_id: string | null;
   category_id: string | null;
+  subcategory_id?: string | null;
 };
 
 export function filterVendorMenuCatalogueProducts<T extends CatalogueProduct>(

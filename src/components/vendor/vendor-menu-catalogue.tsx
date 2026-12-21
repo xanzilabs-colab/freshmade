@@ -10,6 +10,7 @@ import { filterVendorMenuCatalogueProducts } from "@/lib/vendor-menu-catalogue-f
 
 type Department = { id: string; name: string; sort_order: number };
 type Category = { id: string; department_id: string; name: string; sort_order: number };
+type Subcategory = { id: string; category_id: string; name: string; sort_order: number };
 type CatalogueProduct = {
   id: string;
   name: string;
@@ -21,11 +22,13 @@ type CatalogueProduct = {
   price_cents: number;
   department_id: string | null;
   category_id: string | null;
+  subcategory_id: string | null;
   image_url: string | null;
 };
 type Catalogue = {
   departments: Department[];
   categories: Category[];
+  subcategories: Subcategory[];
   products: CatalogueProduct[];
   addedCatalogueProductIds: string[];
 };
@@ -36,6 +39,7 @@ export function VendorMenuCatalogue() {
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
   const [departmentId, setDepartmentId] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [subcategoryId, setSubcategoryId] = useState("");
   const [search, setSearch] = useState("");
   const [addingId, setAddingId] = useState("");
   const [addedIds, setAddedIds] = useState<Set<string>>(() => new Set());
@@ -66,6 +70,7 @@ export function VendorMenuCatalogue() {
 
   const departments = catalogue?.departments ?? [];
   const categories = catalogue?.categories ?? [];
+  const subcategories = catalogue?.subcategories ?? [];
   const products = catalogue?.products ?? EMPTY_PRODUCTS;
   const counts = useMemo(() => {
     const result = new Map<string, number>();
@@ -83,7 +88,7 @@ export function VendorMenuCatalogue() {
     categoryId,
     departments,
     categories,
-  );
+  ).filter((product) => !subcategoryId || product.subcategory_id === subcategoryId);
 
   async function addCatalogueProduct(product: CatalogueProduct, count: number) {
     if (addingId) return;
@@ -147,7 +152,7 @@ export function VendorMenuCatalogue() {
           <div className="vendor-catalogue-filter-section vendor-catalogue-departments">
             <h2>Departments</h2>
             <nav aria-label="Catalogue departments">
-              <button type="button" className={!query && !departmentId ? "is-selected" : ""} aria-pressed={!query && !departmentId} onClick={() => { setDepartmentId(""); setCategoryId(""); }}>
+              <button type="button" className={!query && !departmentId ? "is-selected" : ""} aria-pressed={!query && !departmentId} onClick={() => { setDepartmentId(""); setCategoryId(""); setSubcategoryId(""); }}>
                 <span>All departments</span><span>{products.length}</span>
               </button>
               {departments.map((department) => <button
@@ -155,15 +160,22 @@ export function VendorMenuCatalogue() {
                 key={department.id}
                 className={!query && departmentId === department.id ? "is-selected" : ""}
                 aria-pressed={!query && departmentId === department.id}
-                onClick={() => { setDepartmentId(department.id); setCategoryId(""); }}
+                onClick={() => { setDepartmentId(department.id); setCategoryId(""); setSubcategoryId(""); }}
               ><span>{department.name}</span><span>{counts.get(department.id) ?? 0}</span></button>)}
             </nav>
           </div>
           {!query && visibleCategories.length > 0 && <div className="vendor-catalogue-filter-section vendor-catalogue-categories">
             <h2>Categories</h2>
             <nav aria-label="Catalogue categories">
-              <button type="button" className={!categoryId ? "is-selected" : ""} aria-pressed={!categoryId} onClick={() => setCategoryId("")}>All categories</button>
-              {visibleCategories.map((category) => <button type="button" key={category.id} className={categoryId === category.id ? "is-selected" : ""} aria-pressed={categoryId === category.id} onClick={() => setCategoryId(category.id)}>{category.name}</button>)}
+              <button type="button" className={!categoryId ? "is-selected" : ""} aria-pressed={!categoryId} onClick={() => { setCategoryId(""); setSubcategoryId(""); }}>All categories</button>
+              {visibleCategories.map((category) => <button type="button" key={category.id} className={categoryId === category.id ? "is-selected" : ""} aria-pressed={categoryId === category.id} onClick={() => { setCategoryId(category.id); setSubcategoryId(""); }}>{category.name}</button>)}
+            </nav>
+          </div>}
+          {!query && categoryId && subcategories.filter((item) => item.category_id === categoryId).length > 0 && <div className="vendor-catalogue-filter-section vendor-catalogue-subcategories">
+            <h2>Subcategories</h2>
+            <nav aria-label="Catalogue subcategories">
+              <button type="button" className={!subcategoryId ? "is-selected" : ""} aria-pressed={!subcategoryId} onClick={() => setSubcategoryId("")}>All subcategories</button>
+              {subcategories.filter((item) => item.category_id === categoryId).map((item) => <button type="button" key={item.id} className={subcategoryId === item.id ? "is-selected" : ""} aria-pressed={subcategoryId === item.id} onClick={() => setSubcategoryId(item.id)}>{item.name}</button>)}
             </nav>
           </div>}
         </aside>

@@ -14,6 +14,7 @@
     "seed:delly-eats": "tsx scripts/seed-delly-eats.ts",
     "seed:demo-driver": "tsx scripts/seed-demo-driver.ts",
     "vendor:demo:claim-link": "tsx scripts/create-demo-vendor-claim.ts",
+    "catalogue:recategorize": "tsx scripts/recategorize-catalogue.ts",
     "wa:sim": "tsx scripts/wa-sim.ts",
     "wa:register": "tsx scripts/register-zernio-webhook.ts"
   },

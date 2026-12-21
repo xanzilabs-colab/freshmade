@@ -15,15 +15,17 @@ export async function GET() {
   try {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
-    const [departmentResult, categoryResult, productResult, addedResult, categorySlugs] = await Promise.all([
+    const [departmentResult, categoryResult, subcategoryResult, productResult, addedResult, categorySlugs] = await Promise.all([
       admin.from("shop_catalogue_departments").select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
       admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
-      admin.from("shop_catalogue_products").select("id,name,description,brand,size_label,barcode,external_id,price_cents,image_path,department_id,category_id").eq("is_active", true).order("name").limit(5_000),
+      admin.from("shop_catalogue_subcategories").select("id,category_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
+      admin.from("shop_catalogue_products").select("id,name,description,brand,size_label,barcode,external_id,price_cents,image_path,department_id,category_id,subcategory_id").eq("is_active", true).order("name").limit(5_000),
       admin.from("products").select("catalogue_product_id").eq("vendor_id", vendor.id).is("deleted_at", null).not("catalogue_product_id", "is", null),
       vendorCategorySlugs(admin, vendor.id, vendor.category_id),
     ]);
     if (departmentResult.error) throw departmentResult.error;
     if (categoryResult.error) throw categoryResult.error;
+    if (subcategoryResult.error) throw subcategoryResult.error;
     if (productResult.error) throw productResult.error;
     if (addedResult.error) throw addedResult.error;
 
@@ -33,6 +35,7 @@ export async function GET() {
     return Response.json({
       departments,
       categories: categoryResult.data ?? [],
+      subcategories: subcategoryResult.data ?? [],
       products: (productResult.data ?? []).map((product) => ({
         ...product,
         department_id: product.department_id && activeDepartmentIds.has(product.department_id)

@@ -18,6 +18,7 @@ type CatalogueProduct = {
   image_path: string | null;
   department_id: string | null;
   category_id: string | null;
+  subcategory_id: string | null;
 };
 
 type ShopVendorRow = {
@@ -43,7 +44,7 @@ async function fetchCatalogueProducts(admin: ReturnType<typeof supabaseAdmin>, c
   const ids = [...new Set(catalogueProductIds)];
   for (let offset = 0; offset < ids.length; offset += pageSize) {
     const { data, error } = await admin.from("shop_catalogue_products")
-      .select("id,name,brand,size_label,barcode,price_cents,image_path,department_id,category_id,is_active")
+      .select("id,name,brand,size_label,barcode,price_cents,image_path,department_id,category_id,subcategory_id,is_active")
       .eq("is_active", true)
       .in("id", ids.slice(offset, offset + pageSize));
     if (error) throw error;
@@ -81,12 +82,13 @@ export async function GET(request: Request) {
   const pageSize = Math.min(24, Math.max(1, Number.parseInt(params.get("pageSize") ?? "24", 10) || 24));
 
   const admin = supabaseAdmin({ signal: AbortSignal.timeout(15_000) });
-  const [{ data: departments, error: departmentsError }, { data: categories, error: categoriesError }] = await Promise.all([
+  const [{ data: departments, error: departmentsError }, { data: categories, error: categoriesError }, { data: subcategories, error: subcategoriesError }] = await Promise.all([
     admin.from("shop_catalogue_departments").select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
     admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
+    admin.from("shop_catalogue_subcategories").select("id,category_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
   ]);
-  if (departmentsError || categoriesError) {
-    console.error("Could not load Shop catalogue departments or categories.", { departmentsError, categoriesError });
+  if (departmentsError || categoriesError || subcategoriesError) {
+    console.error("Could not load Shop catalogue departments, categories or subcategories.", { departmentsError, categoriesError, subcategoriesError });
     return NextResponse.json({ error: "Could not load shop catalogue." }, { status: 500 });
   }
 
@@ -99,7 +101,7 @@ export async function GET(request: Request) {
   }
   const vendorIds = [...new Set(menuProducts.map((product) => product.vendor_id))];
   if (!vendorIds.length) {
-    return NextResponse.json({ products: [], departments: departments ?? [], categories: categories ?? [] }, { headers: cacheHeaders });
+    return NextResponse.json({ products: [], departments: departments ?? [], categories: categories ?? [], subcategories: subcategories ?? [] }, { headers: cacheHeaders });
   }
   let catalogue: CatalogueProduct[];
   try {
@@ -148,7 +150,7 @@ export async function GET(request: Request) {
     .map((vendor) => [vendor.id, vendor]));
   const eligibleVendorIds = [...vendorsById.keys()];
   if (!eligibleVendorIds.length) {
-    return NextResponse.json({ products: [], departments: departments ?? [], categories: categories ?? [] });
+    return NextResponse.json({ products: [], departments: departments ?? [], categories: categories ?? [], subcategories: subcategories ?? [] });
   }
   const [{ data: vendorHours, error: hoursError }, queueResult] = await Promise.all([
     admin.from("vendor_hours").select("vendor_id,dow,open_time,close_time").in("vendor_id", eligibleVendorIds),
@@ -299,5 +301,6 @@ export async function GET(request: Request) {
     hasMore: from + pageSize < products.length,
     departments: departments ?? [],
     categories: categories ?? [],
+    subcategories: subcategories ?? [],
   }, { headers: cacheHeaders });
 }

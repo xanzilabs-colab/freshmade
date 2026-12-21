@@ -5,6 +5,7 @@ export const VendorMenuCreateSchema = z.object({
   name: z.string().trim().min(2).max(80),
   description: z.string().trim().max(500).default(""),
   menuCategory: z.string().trim().min(1).max(40).default("Other"),
+  subcategoryId: z.string().uuid(),
   priceCents: z.number().int().min(1).max(1_000_000),
   trackStock: z.boolean().default(false),
   stockCount: z.number().int().min(0).max(10000).nullable().default(null),

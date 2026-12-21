@@ -1,0 +1,297 @@
+import fs from "node:fs";
+import path from "node:path";
+import readline from "node:readline";
+import "dotenv/config";
+import { createClient } from "@supabase/supabase-js";
+
+const args = new Set(process.argv.slice(2));
+const dryRun = args.has("--dry-run");
+const batchArg = process.argv.find((arg) => arg.startsWith("--batch="));
+const batchSize = Math.max(1, Math.min(50, Number(batchArg?.split("=")[1] ?? 25)));
+const sourceFile = process.argv.find((arg) => arg.startsWith("--source="))?.split("=")[1]
+  ?? path.resolve(process.cwd(), "grocery_catalogue (2).json");
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+if (!supabaseUrl || !serviceRoleKey) throw new Error("Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+
+const openRouterKey = process.env.OPENROUTER_API_KEY;
+const groqKey = process.env.GROQ_API_KEY;
+if (!openRouterKey && !groqKey) throw new Error("Set OPENROUTER_API_KEY or GROQ_API_KEY.");
+
+const supabase = createClient(supabaseUrl, serviceRoleKey, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+
+type HierarchyRow = {
+  id: string;
+  name: string;
+  categories: {
+    id: string;
+    name: string;
+    subcategories: { id: string; name: string }[];
+  }[];
+};
+
+type ProductRow = {
+  id: string;
+  name: string;
+  description: string | null;
+  brand: string | null;
+  size_label: string | null;
+  external_id: string | null;
+  category_id: string | null;
+  department_id: string | null;
+};
+
+type Assignment = {
+  product_id: string;
+  subcategory_id: string | null;
+  confidence: number;
+  reason: string;
+};
+
+async function loadHierarchy(): Promise<HierarchyRow[]> {
+  const [{ data: departments, error: departmentError }, { data: categories, error: categoryError }, { data: subcategories, error: subcategoryError }] =
+    await Promise.all([
+      supabase.from("shop_catalogue_departments").select("id,name").eq("is_active", true).order("sort_order").order("name"),
+      supabase.from("shop_catalogue_categories").select("id,department_id,name").eq("is_active", true).order("sort_order").order("name"),
+      supabase.from("shop_catalogue_subcategories").select("id,category_id,name").eq("is_active", true).order("sort_order").order("name"),
+    ]);
+  if (departmentError) throw departmentError;
+  if (categoryError) throw categoryError;
+  if (subcategoryError) throw subcategoryError;
+  return (departments ?? []).map((department) => ({
+    id: department.id,
+    name: department.name,
+    categories: (categories ?? [])
+      .filter((category) => category.department_id === department.id)
+      .map((category) => ({
+        id: category.id,
+        name: category.name,
+        subcategories: (subcategories ?? [])
+          .filter((subcategory) => subcategory.category_id === category.id)
+          .map((subcategory) => ({ id: subcategory.id, name: subcategory.name })),
+      })),
+  }));
+}
+
+async function loadProducts(): Promise<ProductRow[]> {
+  const rows: ProductRow[] = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase.from("shop_catalogue_products")
+      .select("id,name,description,brand,size_label,external_id,category_id,department_id")
+      .is("subcategory_id", null)
+      .eq("is_active", true)
+      .order("id")
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    rows.push(...((data ?? []) as ProductRow[]));
+    if (!data || data.length < pageSize) break;
+  }
+  return rows;
+}
+
+async function requestModel(prompt: string): Promise<unknown> {
+  const providers = [
+    openRouterKey ? {
+      endpoint: "https://openrouter.ai/api/v1/chat/completions",
+      model: "openai/gpt-6-luna",
+      key: openRouterKey,
+      title: "OpenRouter",
+    } : null,
+    groqKey ? {
+      endpoint: "https://api.groq.com/openai/v1/chat/completions",
+      model: "openai/gpt-oss-120b",
+      key: groqKey,
+      title: "Groq",
+    } : null,
+  ].filter((provider): provider is NonNullable<typeof provider> => provider !== null);
+
+  let lastError: unknown;
+  for (const provider of providers) {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const response = await fetch(provider.endpoint, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${provider.key}`,
+            "Content-Type": "application/json",
+            ...(provider.title === "OpenRouter" ? { "X-Title": "Fetcha catalogue re-categorisation" } : {}),
+          },
+          body: JSON.stringify({
+            model: provider.model,
+            messages: [{ role: "user", content: prompt }],
+            temperature: 0,
+            max_tokens: 4_096,
+            response_format: { type: "json_object" },
+          }),
+          signal: AbortSignal.timeout(60_000),
+        });
+        const body = await response.json() as {
+          choices?: Array<{ message?: { content?: string } }>;
+          error?: { message?: string };
+        };
+        if (!response.ok) throw new Error(body.error?.message ?? `${provider.title} returned HTTP ${response.status}.`);
+        const content = body.choices?.[0]?.message?.content;
+        if (!content) throw new Error(`${provider.title} returned no content.`);
+        return JSON.parse(content) as unknown;
+      } catch (error) {
+        lastError = error;
+        await new Promise((resolve) => setTimeout(resolve, 750 * (attempt + 1)));
+      }
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("All AI providers failed.");
+}
+
+function promptFor(hierarchy: HierarchyRow[], products: ProductRow[]) {
+  return [
+    "You are categorising a South African shop catalogue.",
+    "Choose exactly one subcategory ID for each product.",
+    "Return only JSON with this shape:",
+    '{"assignments":[{"product_id":"uuid","subcategory_id":"uuid-or-null","confidence":0-1,"reason":"short reason"}]}',
+    "subcategory_id must be one of the supplied subcategory IDs. Use null only if no subcategory fits.",
+    "Do not invent IDs or rename categories.",
+    `Hierarchy: ${JSON.stringify(hierarchy)}`,
+    `Products: ${JSON.stringify(products)}`,
+  ].join("\n");
+}
+
+function validateAssignments(value: unknown, hierarchy: HierarchyRow[], products: ProductRow[]) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid AI response.");
+  const assignments = (value as { assignments?: unknown }).assignments;
+  if (!Array.isArray(assignments)) throw new Error("AI response has no assignments array.");
+
+  const productIds = new Set(products.map((product) => product.id));
+  const subcategories = new Map(hierarchy.flatMap((department) =>
+    department.categories.flatMap((category) =>
+      category.subcategories.map((subcategory) => [subcategory.id, subcategory] as const),
+    ),
+  ));
+  const seen = new Set<string>();
+  return assignments.map((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("Invalid assignment.");
+    const row = entry as Record<string, unknown>;
+    if (typeof row.product_id !== "string" || !productIds.has(row.product_id) || seen.has(row.product_id)) {
+      throw new Error("Invalid or duplicate product ID.");
+    }
+    seen.add(row.product_id);
+    if (row.subcategory_id !== null && (typeof row.subcategory_id !== "string" || !subcategories.has(row.subcategory_id))) {
+      throw new Error("AI chose an invalid subcategory ID.");
+    }
+    if (typeof row.confidence !== "number" || row.confidence < 0 || row.confidence > 1) {
+      throw new Error("Invalid confidence.");
+    }
+    if (typeof row.reason !== "string") throw new Error("Missing reason.");
+    return {
+      product_id: row.product_id,
+      subcategory_id: row.subcategory_id as string | null,
+      confidence: row.confidence,
+      reason: row.reason.slice(0, 500),
+    } satisfies Assignment;
+  }).filter((assignment) => productIds.has(assignment.product_id));
+}
+
+async function confirmLiveRun() {
+  if (dryRun) return true;
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await new Promise<string>((resolve) => rl.question("Type APPLY to write assignments: ", resolve));
+  rl.close();
+  return answer.trim() === "APPLY";
+}
+
+async function main() {
+  const hierarchy = await loadHierarchy();
+  const sourceName = fs.existsSync(sourceFile) ? path.basename(sourceFile) : "supplied catalogue JSON";
+  const products = await loadProducts();
+  const batches = Math.ceil(products.length / batchSize);
+  console.log(JSON.stringify({
+    mode: dryRun ? "dry-run" : "live",
+    source: sourceName,
+    departments: hierarchy.length,
+    categories: hierarchy.reduce((sum, department) => sum + department.categories.length, 0),
+    subcategories: hierarchy.reduce((sum, department) => sum + department.categories.reduce((categorySum, category) => categorySum + category.subcategories.length, 0), 0),
+    productsNeedingAssignment: products.length,
+    batchSize,
+    estimatedBatches: batches,
+    estimatedCost: "Provider/model pricing varies; OpenRouter and Groq are reused and no provider spend is included in this estimate.",
+  }, null, 2));
+  if (!dryRun && !(await confirmLiveRun())) {
+    console.log("Cancelled; no database writes.");
+    return;
+  }
+
+  let autoAssigned = 0;
+  let needsReview = 0;
+  let failed = 0;
+
+  for (let offset = 0; offset < products.length; offset += batchSize) {
+    const batch = products.slice(offset, offset + batchSize);
+    try {
+      const response = await requestModel(promptFor(hierarchy, batch));
+      const assignments = validateAssignments(response, hierarchy, batch);
+      for (const assignment of assignments) {
+        if (assignment.subcategory_id && assignment.confidence >= 0.85) {
+          if (!dryRun) {
+            const { error } = await supabase.from("shop_catalogue_products")
+              .update({ subcategory_id: assignment.subcategory_id })
+              .eq("id", assignment.product_id)
+              .is("subcategory_id", null);
+            if (error) throw error;
+          }
+          autoAssigned += 1;
+        } else {
+          needsReview += 1;
+          if (!dryRun) {
+            const product = batch.find((row) => row.id === assignment.product_id);
+            const { error } = await supabase.from("shop_catalogue_category_review").upsert({
+              product_kind: "catalogue",
+              product_id: assignment.product_id,
+              catalogue_product_id: assignment.product_id,
+              current_department_id: product?.department_id ?? null,
+              current_category_id: product?.category_id ?? null,
+              proposed_subcategory_id: assignment.subcategory_id,
+              confidence: assignment.confidence,
+              reason: assignment.reason,
+              status: "needs_review",
+            }, { onConflict: "product_kind,product_id" });
+            if (error) throw error;
+          } else {
+            console.log(JSON.stringify({ proposal: assignment, mode: "review" }));
+          }
+        }
+      }
+    } catch (error) {
+      failed += batch.length;
+      console.error(JSON.stringify({
+        batch: `${offset + 1}-${Math.min(offset + batchSize, products.length)}`,
+        failed: batch.length,
+        error: error instanceof Error ? error.message : String(error),
+      }));
+      if (!dryRun) {
+        for (const product of batch) {
+          await supabase.from("shop_catalogue_category_review").upsert({
+            product_kind: "catalogue",
+            product_id: product.id,
+            catalogue_product_id: product.id,
+            current_department_id: product.department_id,
+            current_category_id: product.category_id,
+            proposed_subcategory_id: null,
+            confidence: null,
+            reason: "AI categorisation failed.",
+            status: "needs_review",
+          }, { onConflict: "product_kind,product_id" });
+        }
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 600));
+  }
+  console.log(JSON.stringify({ mode: dryRun ? "dry-run" : "live", autoAssigned, needsReview, failed }, null, 2));
+}
+
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});

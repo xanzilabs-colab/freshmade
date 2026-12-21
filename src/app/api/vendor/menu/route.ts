@@ -12,6 +12,7 @@ import { VendorMenuCreateSchema } from "@/lib/vendor-menu-schema";
 const Update = z.object({
   productId: z.string().uuid(),
   menu_category: z.string().trim().min(1).max(40).optional(),
+  subcategory_id: z.string().uuid().nullable().optional(),
   is_available: z.boolean().optional(),
   track_stock: z.boolean().optional(),
   stock_count: z.number().int().min(0).max(10000).nullable().optional(),
@@ -24,12 +25,18 @@ export async function GET() {
   try {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
-    const [menuResult, categorySlugs] = await Promise.all([
-      admin.from("products").select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,catalogue_product_id,available_for_delivery,available_for_collection,local_market_listing_id,product_images(path,sort_order)").eq("vendor_id", vendor.id).is("deleted_at", null).is("local_market_listing_id", null).is("local_market_category_id", null).order("sort_order"),
+    const [menuResult, departmentResult, categoryResult, subcategoryResult, categorySlugs] = await Promise.all([
+      admin.from("products").select("id,name,description,menu_category,subcategory_id,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,catalogue_product_id,available_for_delivery,available_for_collection,local_market_listing_id,product_images(path,sort_order)").eq("vendor_id", vendor.id).is("deleted_at", null).is("local_market_listing_id", null).is("local_market_category_id", null).order("sort_order"),
+      admin.from("shop_catalogue_departments").select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
+      admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
+      admin.from("shop_catalogue_subcategories").select("id,category_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
       vendorCategorySlugs(admin, vendor.id, vendor.category_id),
     ]);
     const { data, error } = menuResult;
     if (error) throw error;
+    if (departmentResult.error) throw departmentResult.error;
+    if (categoryResult.error) throw categoryResult.error;
+    if (subcategoryResult.error) throw subcategoryResult.error;
     const localMarketMode = categorySlugs.includes("local-markets") || vendor.department === "gardens_local_market";
     const products = (data ?? []).map((product) => ({
       ...product,
@@ -40,6 +47,9 @@ export async function GET() {
     }));
     return Response.json({
       products,
+      departments: departmentResult.data ?? [],
+      categories: categoryResult.data ?? [],
+      subcategories: subcategoryResult.data ?? [],
       menuCategories: groupByMenuCategory(products).map((group) => group.category),
       defaultPrepMinutes: vendor.default_prep_minutes,
       canManageManualMenu: canManageManualMenu(categorySlugs),
@@ -68,6 +78,7 @@ export async function POST(request: Request) {
         name: input.name,
         description: input.description,
         menu_category: input.menuCategory,
+        subcategory_id: input.subcategoryId,
         price_cents: input.priceCents,
         is_available: input.isAvailable,
         ready_now: input.readyNow,
@@ -100,7 +111,7 @@ export async function PATCH(request: Request) {
       throw new HttpError(409, "Catalogue products are always ready now and do not have preparation time.");
     }
     const patch: Record<string, unknown> = {};
-    for (const key of ["menu_category", "is_available", "track_stock", "stock_count", "ready_now", "prep_minutes", "available_for_delivery", "available_for_collection"] as const) {
+    for (const key of ["menu_category", "subcategory_id", "is_available", "track_stock", "stock_count", "ready_now", "prep_minutes", "available_for_delivery", "available_for_collection"] as const) {
       if (input[key] !== undefined) patch[key] = input[key];
     }
     if (!canManageManualMenu(categorySlugs)) {
@@ -108,7 +119,7 @@ export async function PATCH(request: Request) {
       patch.prep_minutes = null;
     }
     if (!Object.keys(patch).length) throw new HttpError(400, "No changes supplied.");
-    const { data, error } = await admin.from("products").update(patch).eq("id", input.productId).eq("vendor_id", vendor.id).is("local_market_listing_id", null).is("local_market_category_id", null).select("id,is_available,track_stock,stock_count,ready_now,prep_minutes,available_for_delivery,available_for_collection").single();
+    const { data, error } = await admin.from("products").update(patch).eq("id", input.productId).eq("vendor_id", vendor.id).is("local_market_listing_id", null).is("local_market_category_id", null).select("id,subcategory_id,is_available,track_stock,stock_count,ready_now,prep_minutes,available_for_delivery,available_for_collection").single();
     if (error) throw error;
     return Response.json({ product: data });
   } catch (error) { return toResponse(error); }

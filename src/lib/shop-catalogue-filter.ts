@@ -10,6 +10,7 @@ type SearchableProduct = {
   source_url: string | null;
   department_id: string | null;
   category_id: string | null;
+  subcategory_id?: string | null;
 };
 
 export function getUniqueCatalogueBrands(products: readonly { brand: string | null }[]): string[] {
