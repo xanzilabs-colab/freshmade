@@ -92,6 +92,7 @@ export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
   const [name, setName] = useState(typeCopy[kind].defaultName);
   const [budget, setBudget] = useState("");
   const [address, setAddress] = useState("");
+  const [deliveryPhone, setDeliveryPhone] = useState("");
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [pastedText, setPastedText] = useState("");
   const [items, setItems] = useState<DraftItem[]>([]);
@@ -131,7 +132,7 @@ export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
     const response = await fetch("/api/shop-lists", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: name.trim() || typeCopy[kind].defaultName, kind, budgetCents, source }),
+      body: JSON.stringify({ name: name.trim() || typeCopy[kind].defaultName, kind, budgetCents, source, deliveryPhone: deliveryPhone.trim() || undefined }),
     });
     const body = await response.json() as { list?: ListRecord; error?: string };
     if (!response.ok || !body.list) throw new Error(body.error ?? "Could not start your Shop List.");
@@ -235,6 +236,7 @@ export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
           deliveryLat: location?.lat ?? null,
           deliveryLng: location?.lng ?? null,
           deliveryAddressText: address || null,
+          deliveryPhone: deliveryPhone.trim() || null,
         }),
       });
       const metadata = await metadataResponse.json() as { error?: string };
@@ -338,6 +340,20 @@ export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
                     <span>{address || "Choose saved address or current location"}</span>
                   </button>
                 </div>
+
+                <label className="cm-shoplist-field">
+                  WhatsApp number for updates <small>(optional)</small>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    maxLength={32}
+                    value={deliveryPhone}
+                    onChange={(event) => setDeliveryPhone(event.target.value)}
+                    placeholder="082 123 4567"
+                  />
+                  <small>If blank, we use your registered number.</small>
+                </label>
 
                 <p className="cm-shoplist-note">
                   You’ll confirm item prices at checkout. Prices aren’t captured while building the list.

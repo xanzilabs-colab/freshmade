@@ -464,7 +464,7 @@ export async function dispatchShopListNotifications(shopListId: string) {
 export async function notifyShopRunDriverOutside(runId: string) {
   const admin = supabaseAdmin();
   const { data: run, error: runError } = await admin.from("shop_runs")
-    .select("id,list_id,shop_lists(id,name,owner_id)")
+    .select("id,list_id,shop_lists(id,name,owner_id,delivery_phone_e164)")
     .eq("id", runId).single();
   if (runError) throw runError;
   const list = oneRelation(run.shop_lists);
@@ -476,8 +476,9 @@ export async function notifyShopRunDriverOutside(runId: string) {
   const text = `Your shopper is outside with "${list.name}". Please meet them now.`;
   const dedupeKey = `shop-run:${runId}:driver-outside`;
   const payload = { text, shopListId: list.id };
-  if (customer.phone_e164) {
-    await enqueue(customer.phone_e164, "shop_list_driver_outside", payload, `wa:${dedupeKey}`);
+  const phone = list.delivery_phone_e164 ?? customer.phone_e164;
+  if (phone) {
+    await enqueue(phone, "shop_list_driver_outside", payload, `wa:${dedupeKey}`);
   }
   await enqueuePush(customer.id, "shop_list_driver_outside", {
     title: "Your shopper is outside",

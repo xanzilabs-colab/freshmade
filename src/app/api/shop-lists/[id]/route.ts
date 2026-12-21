@@ -4,6 +4,7 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { catalogImageUrl, isExternalImageUrl } from "@/lib/catalog-images";
 import { normalizeRelation } from "@/lib/normalize-relation";
+import { normalizePhone } from "@/lib/phone";
 
 const UpdateList = z.object({
   name: z.string().trim().min(1).max(60).optional(),
@@ -12,6 +13,7 @@ const UpdateList = z.object({
   deliveryLat: z.number().min(-90).max(90).nullable().optional(),
   deliveryLng: z.number().min(-180).max(180).nullable().optional(),
   deliveryAddressText: z.string().trim().max(300).nullable().optional(),
+  deliveryPhone: z.string().trim().min(7).max(32).nullable().optional(),
 });
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -121,6 +123,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (input.deliveryLat !== undefined) update.delivery_lat = input.deliveryLat;
     if (input.deliveryLng !== undefined) update.delivery_lng = input.deliveryLng;
     if (input.deliveryAddressText !== undefined) update.delivery_address_text = input.deliveryAddressText;
+    if (input.deliveryPhone !== undefined) {
+      const normalizedPhone = input.deliveryPhone ? normalizePhone(input.deliveryPhone) : null;
+      if (input.deliveryPhone && !normalizedPhone) throw new HttpError(400, "Enter a valid South African WhatsApp number.");
+      update.delivery_phone_e164 = normalizedPhone;
+    }
     const { data, error } = await admin.from("shop_lists")
       .update(update).eq("id", id).eq("owner_id", user.id).eq("status", "draft")
       .select("id,name,kind,budget_cents,delivery_lat,delivery_lng,delivery_address_text").single();

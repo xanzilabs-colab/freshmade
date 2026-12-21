@@ -3,12 +3,14 @@ import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { normalizeRelation } from "@/lib/normalize-relation";
+import { normalizePhone } from "@/lib/phone";
 
 const CreateList = z.object({
   name: z.string().trim().min(1).max(60).default("My list"),
   kind: z.enum(["shopping", "stokvel", "errands"]).default("shopping"),
   budgetCents: z.number().int().min(0).max(100_000_000).nullable().default(null),
   source: z.enum(["manual", "upload", "paste"]).default("manual"),
+  deliveryPhone: z.string().trim().min(7).max(32).optional(),
 });
 
 export async function GET() {
@@ -31,12 +33,15 @@ export async function POST(request: Request) {
   try {
     const user = await requireCustomer();
     const input = CreateList.parse(await request.json());
+    const deliveryPhone = input.deliveryPhone ? normalizePhone(input.deliveryPhone) : null;
+    if (input.deliveryPhone && !deliveryPhone) throw new HttpError(400, "Enter a valid South African WhatsApp number.");
     const { data, error } = await supabaseAdmin().from("shop_lists").insert({
       owner_id: user.id,
       name: input.name,
       kind: input.kind,
       budget_cents: input.budgetCents,
       source: input.source,
+      delivery_phone_e164: deliveryPhone,
     }).select("id,name,kind,status,budget_cents").single();
     if (error) throw error;
     return Response.json({ list: data }, { status: 201 });

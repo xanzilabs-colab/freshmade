@@ -127,7 +127,7 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
       if (!signal.aborted) setLoading(false);
     }
   }, [load]);
-  usePolling(refreshList, 30_000, sessionReady);
+  usePolling(refreshList, 10_000, sessionReady);
 
   const refreshItemProgress = useCallback(async (signal: AbortSignal) => {
     try {
