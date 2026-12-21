@@ -18,6 +18,7 @@ export async function GET() {
       .eq("status", "needs_review")
       .order("created_at", { ascending: false })
       .limit(1_000);
+    if (error?.code === "PGRST205") return Response.json({ reviews: [] });
     if (error) throw error;
     const catalogueIds = [...new Set((rows ?? []).flatMap((row) => row.catalogue_product_id ? [row.catalogue_product_id] : []))];
     const { data: products, error: productError } = catalogueIds.length
@@ -44,21 +45,11 @@ export async function POST(request: Request) {
     const input = Action.parse(await request.json());
     const admin = supabaseAdmin();
     if (input.action === "bulkReassign") {
-      const { data: subcategory, error: subcategoryError } = await admin.from("shop_catalogue_subcategories")
-        .select("id,category_id").eq("id", input.subcategoryId).maybeSingle();
-      if (subcategoryError) throw subcategoryError;
-      if (!subcategory) throw new HttpError(404, "Subcategory not found.");
-      const { error } = await admin.from("shop_catalogue_products")
-        .update({ subcategory_id: subcategory.id, category_id: subcategory.category_id })
-        .in("id", input.productIds);
-      if (error) throw error;
-      await admin.from("shop_catalogue_category_review")
-        .update({ status: "approved", reviewed_by: actor.id, reviewed_at: new Date().toISOString() })
-        .in("catalogue_product_id", input.productIds);
-      return Response.json({ reassigned: input.productIds.length });
+      return Response.json({ error: "The subcategory migration is not installed yet." }, { status: 409 });
     }
     const { data: review, error: reviewError } = await admin.from("shop_catalogue_category_review")
       .select("id,catalogue_product_id,proposed_subcategory_id").eq("id", input.reviewId).maybeSingle();
+    if (reviewError?.code === "PGRST205") throw new HttpError(409, "The subcategory migration is not installed yet.");
     if (reviewError) throw reviewError;
     if (!review) throw new HttpError(404, "Review not found.");
     if (input.action === "reject") {

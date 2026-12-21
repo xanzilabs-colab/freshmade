@@ -91,15 +91,17 @@ export async function GET(request: Request) {
       });
     }
     const [{ data: departments, error: departmentError }, { data: categories, error: categoryError },
-      { data: subcategories, error: subcategoryError }, { data: products, error: productError }] = await Promise.all([
+      subcategoryResult, { data: products, error: productError }] = await Promise.all([
       admin.from("shop_catalogue_departments").select("id,name,sort_order,is_active").order("sort_order").order("name"),
       admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order,is_active").order("sort_order").order("name"),
       admin.from("shop_catalogue_subcategories").select("id,category_id,name,slug,sort_order,is_active").order("sort_order").order("name"),
-      admin.from("shop_catalogue_products").select("id,name,description,brand,size_label,barcode,external_id,source_url,price_cents,image_path,department_id,category_id,subcategory_id,is_active").order("name").limit(5_000),
+      admin.from("shop_catalogue_products").select("id,name,description,brand,size_label,barcode,external_id,source_url,price_cents,image_path,department_id,category_id,is_active").order("name").limit(5_000),
     ]);
     if (departmentError) throw departmentError;
     if (categoryError) throw categoryError;
-    if (subcategoryError) throw subcategoryError;
+    const subcategoryError = subcategoryResult.error;
+    const subcategories = subcategoryError?.code === "PGRST205" ? [] : subcategoryResult.data ?? [];
+    if (subcategoryError && subcategoryError.code !== "PGRST205") throw subcategoryError;
     if (productError) throw productError;
     return Response.json({ departments: departments ?? [], categories: categories ?? [], subcategories: subcategories ?? [], products: products ?? [] }, {
       headers: { "Cache-Control": "private, no-store" },
@@ -133,6 +135,7 @@ async function resolveHierarchy(admin: ReturnType<typeof supabaseAdmin>, departm
         slug: subcategoryName.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") },
       { onConflict: "category_id,name" })
       .select("id").single();
+    if (error?.code === "PGRST205") throw new HttpError(409, "Run the catalogue subcategory migration before importing subcategories.");
     if (error) throw error;
     subcategoryId = data.id;
   }
@@ -225,6 +228,7 @@ export async function POST(request: Request) {
         ? admin.from("shop_catalogue_subcategories").update(values).eq("id", input.subcategory.id)
         : admin.from("shop_catalogue_subcategories").insert(values);
       const { error } = await query;
+      if (error?.code === "PGRST205") throw new HttpError(409, "Run the catalogue subcategory migration before managing subcategories.");
       if (error?.code === "23505") throw new HttpError(409, "That subcategory already exists in this category.");
       if (error) throw error;
       return Response.json({ saved: true });
@@ -242,7 +246,6 @@ export async function POST(request: Request) {
         image_path: input.product.imagePath,
         department_id: input.product.departmentId,
         category_id: input.product.categoryId,
-        subcategory_id: input.product.subcategoryId,
         is_active: input.product.isActive,
       };
       const query = input.product.id

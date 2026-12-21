@@ -26,7 +26,7 @@ export async function GET() {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
     const [menuResult, departmentResult, categoryResult, subcategoryResult, categorySlugs] = await Promise.all([
-      admin.from("products").select("id,name,description,menu_category,subcategory_id,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,catalogue_product_id,available_for_delivery,available_for_collection,local_market_listing_id,product_images(path,sort_order)").eq("vendor_id", vendor.id).is("deleted_at", null).is("local_market_listing_id", null).is("local_market_category_id", null).order("sort_order"),
+      admin.from("products").select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,catalogue_product_id,available_for_delivery,available_for_collection,local_market_listing_id,product_images(path,sort_order)").eq("vendor_id", vendor.id).is("deleted_at", null).is("local_market_listing_id", null).is("local_market_category_id", null).order("sort_order"),
       admin.from("shop_catalogue_departments").select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
       admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
       admin.from("shop_catalogue_subcategories").select("id,category_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
@@ -36,7 +36,7 @@ export async function GET() {
     if (error) throw error;
     if (departmentResult.error) throw departmentResult.error;
     if (categoryResult.error) throw categoryResult.error;
-    if (subcategoryResult.error) throw subcategoryResult.error;
+    if (subcategoryResult.error && subcategoryResult.error.code !== "PGRST205") throw subcategoryResult.error;
     const localMarketMode = categorySlugs.includes("local-markets") || vendor.department === "gardens_local_market";
     const products = (data ?? []).map((product) => ({
       ...product,
@@ -49,7 +49,7 @@ export async function GET() {
       products,
       departments: departmentResult.data ?? [],
       categories: categoryResult.data ?? [],
-      subcategories: subcategoryResult.data ?? [],
+      subcategories: subcategoryResult.error?.code === "PGRST205" ? [] : subcategoryResult.data ?? [],
       menuCategories: groupByMenuCategory(products).map((group) => group.category),
       defaultPrepMinutes: vendor.default_prep_minutes,
       canManageManualMenu: canManageManualMenu(categorySlugs),
