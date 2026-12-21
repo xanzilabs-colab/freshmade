@@ -48,15 +48,6 @@ type ProductRow = {
   department_id: string | null;
 };
 
-type Assignment = {
-  product_id: string;
-  department_name: string | null;
-  category_name: string | null;
-  subcategory_id: string | null;
-  confidence: number;
-  reason: string;
-};
-
 async function loadHierarchy(): Promise<HierarchyRow[]> {
   const [{ data: departments, error: departmentError }, { data: categories, error: categoryError }, { data: subcategories, error: subcategoryError }] =
     await Promise.all([
@@ -190,12 +181,59 @@ function classifyPrompt(hierarchy: HierarchyRow[], products: ProductRow[]) {
   ].join("\n");
 }
 
+function normalizedCatalogueName(value: string) {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function levenshtein(left: string, right: string) {
+  const a = left.split("");
+  const b = right.split("");
+  const rows = Array.from({ length: a.length + 1 }, () => Array<number>(b.length + 1).fill(0));
+  for (let i = 0; i <= a.length; i += 1) rows[i][0] = i;
+  for (let j = 0; j <= b.length; j += 1) rows[0][j] = j;
+  for (let i = 1; i <= a.length; i += 1) {
+    for (let j = 1; j <= b.length; j += 1) {
+      rows[i][j] = Math.min(
+        rows[i - 1][j] + 1,
+        rows[i][j - 1] + 1,
+        rows[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    }
+  }
+  return rows[a.length][b.length];
+}
+
+function nearestCatalogueName<T extends { name: string }>(name: string, candidates: T[]) {
+  const normalized = normalizedCatalogueName(name);
+  const exact = candidates.find((candidate) => normalizedCatalogueName(candidate.name) === normalized);
+  if (exact) return exact;
+  let nearest: T | null = null;
+  let nearestDistance = Number.POSITIVE_INFINITY;
+  let tied = false;
+  for (const candidate of candidates) {
+    const distance = levenshtein(normalized, normalizedCatalogueName(candidate.name));
+    if (distance < nearestDistance) {
+      nearest = candidate;
+      nearestDistance = distance;
+      tied = false;
+    } else if (distance === nearestDistance) {
+      tied = true;
+    }
+  }
+  return nearestDistance <= 2 && !tied ? nearest : null;
+}
+
 function validateDepartmentCategoryAssignments(value: unknown, hierarchy: HierarchyRow[], products: ProductRow[]) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid AI response.");
   const assignments = (value as { assignments?: unknown }).assignments;
   if (!Array.isArray(assignments)) throw new Error("AI response has no assignments array.");
   const productIds = new Set(products.map((product) => product.id));
-  const departments = new Map(hierarchy.map((department) => [department.name, department]));
   const seen = new Set<string>();
   const normalized = assignments.map((entry) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("Invalid assignment.");
@@ -204,17 +242,14 @@ function validateDepartmentCategoryAssignments(value: unknown, hierarchy: Hierar
       throw new Error("Invalid or duplicate product ID.");
     }
     seen.add(row.product_id);
-    const departmentName = row.department_name === null ? null : typeof row.department_name === "string" ? row.department_name : undefined;
-    const categoryName = row.category_name === null ? null : typeof row.category_name === "string" ? row.category_name : undefined;
-    if (departmentName !== null && departmentName !== undefined && !departments.has(departmentName)) {
-      throw new Error(`Invalid department: ${departmentName}`);
-    }
-    if (departmentName && categoryName) {
-      const department = departments.get(departmentName);
-      if (!department?.categories.some((category) => category.name === categoryName)) {
-        throw new Error(`Invalid category ${categoryName} for ${departmentName}`);
-      }
-    }
+    const departmentNameRaw = row.department_name === null ? null : typeof row.department_name === "string" ? row.department_name : undefined;
+    const categoryNameRaw = row.category_name === null ? null : typeof row.category_name === "string" ? row.category_name : undefined;
+    const department = departmentNameRaw ? nearestCatalogueName(departmentNameRaw, hierarchy) : null;
+    const departmentName = department?.name ?? null;
+    const category = department && categoryNameRaw
+      ? nearestCatalogueName(categoryNameRaw, department.categories)
+      : null;
+    const categoryName = category?.name ?? null;
     if (typeof row.confidence !== "number" || row.confidence < 0 || row.confidence > 1) throw new Error("Invalid confidence.");
     if (typeof row.reason !== "string") throw new Error("Missing reason.");
     return {
@@ -257,7 +292,6 @@ function validateSubcategoryAssignments(
   const assignments = (value as { assignments?: unknown }).assignments;
   if (!Array.isArray(assignments)) throw new Error("Subcategory AI response has no assignments array.");
   const productIds = new Set(products.map((product) => product.id));
-  const subcategories = new Map(category.subcategories.map((subcategory) => [subcategory.name, subcategory]));
   const seen = new Set<string>();
   const normalized = assignments.map((entry) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("Invalid subcategory assignment.");
@@ -271,14 +305,15 @@ function validateSubcategoryAssignments(
       : typeof row.subcategory_name === "string"
         ? row.subcategory_name
         : undefined;
-    if (subcategoryName !== null && subcategoryName !== undefined && !subcategories.has(subcategoryName)) {
-      throw new Error(`Invalid subcategory name: ${subcategoryName}`);
-    }
+    const resolvedSubcategory = subcategoryName
+      ? nearestCatalogueName(subcategoryName, category.subcategories)
+      : null;
+    if (subcategoryName && !resolvedSubcategory) throw new Error(`Invalid subcategory name: ${subcategoryName}`);
     if (typeof row.confidence !== "number" || row.confidence < 0 || row.confidence > 1) throw new Error("Invalid subcategory confidence.");
     if (typeof row.reason !== "string") throw new Error("Missing subcategory reason.");
     return {
       product_id: row.product_id,
-      subcategory: subcategoryName ? subcategories.get(subcategoryName) ?? null : null,
+      subcategory: resolvedSubcategory,
       confidence: row.confidence,
       reason: row.reason.slice(0, 500),
     };
@@ -341,7 +376,7 @@ async function main() {
       }));
       if (!dryRun) {
         for (const product of batch) {
-          await supabase.from("shop_catalogue_category_review").upsert({
+          const { error: reviewError } = await supabase.from("shop_catalogue_category_review").upsert({
             product_kind: "catalogue",
             product_id: product.id,
             catalogue_product_id: product.id,
@@ -352,8 +387,17 @@ async function main() {
             reason: "AI categorisation failed.",
             status: "needs_review",
           }, { onConflict: "product_kind,product_id" });
+          if (reviewError) throw reviewError;
         }
       }
+    }
+    if ((Math.floor(offset / batchSize) + 1) % 25 === 0 || offset + batchSize >= products.length) {
+      console.log(JSON.stringify({
+        phase: "department-category",
+        processed: Math.min(offset + batchSize, products.length),
+        total: products.length,
+        failed,
+      }));
     }
     await new Promise((resolve) => setTimeout(resolve, 600));
   }
@@ -399,16 +443,17 @@ async function main() {
                 .eq("id", subcategoryAssignment.product_id)
                 .is("subcategory_id", null);
               if (error) throw error;
-              await supabase.from("products")
+              const { error: vendorProductError } = await supabase.from("products")
                 .update({ subcategory_id: subcategoryAssignment.subcategory.id })
                 .eq("catalogue_product_id", subcategoryAssignment.product_id)
                 .is("subcategory_id", null);
+              if (vendorProductError) throw vendorProductError;
             }
             autoAssigned += 1;
           } else {
             needsReview += 1;
             if (!dryRun) {
-              await supabase.from("shop_catalogue_category_review").upsert({
+              const { error: reviewError } = await supabase.from("shop_catalogue_category_review").upsert({
                 product_kind: "catalogue",
                 product_id: subcategoryAssignment.product_id,
                 catalogue_product_id: subcategoryAssignment.product_id,
@@ -419,6 +464,7 @@ async function main() {
                 reason: subcategoryAssignment.reason,
                 status: "needs_review",
               }, { onConflict: "product_kind,product_id" });
+              if (reviewError) throw reviewError;
             } else {
               console.log(JSON.stringify({
                 proposal: {
@@ -443,7 +489,7 @@ async function main() {
         }));
         if (!dryRun) {
           for (const assignment of groupBatch) {
-            await supabase.from("shop_catalogue_category_review").upsert({
+            const { error: reviewError } = await supabase.from("shop_catalogue_category_review").upsert({
               product_kind: "catalogue",
               product_id: assignment.product_id,
               catalogue_product_id: assignment.product_id,
@@ -454,6 +500,7 @@ async function main() {
               reason: "AI subcategory categorisation failed.",
               status: "needs_review",
             }, { onConflict: "product_kind,product_id" });
+            if (reviewError) throw reviewError;
           }
         }
       }
@@ -465,7 +512,7 @@ async function main() {
     if (!assignment.department_name || !assignment.category_name) {
       needsReview += 1;
       if (!dryRun) {
-        await supabase.from("shop_catalogue_category_review").upsert({
+        const { error: reviewError } = await supabase.from("shop_catalogue_category_review").upsert({
           product_kind: "catalogue",
           product_id: assignment.product_id,
           catalogue_product_id: assignment.product_id,
@@ -476,6 +523,7 @@ async function main() {
           reason: assignment.reason,
           status: "needs_review",
         }, { onConflict: "product_kind,product_id" });
+        if (reviewError) throw reviewError;
       }
     }
   }

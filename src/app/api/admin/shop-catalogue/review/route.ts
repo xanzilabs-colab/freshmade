@@ -65,8 +65,12 @@ export async function POST(request: Request) {
       .select("id,category_id").eq("id", subcategoryId).maybeSingle();
     if (subcategoryError) throw subcategoryError;
     if (!subcategory) throw new HttpError(404, "Subcategory not found.");
+    const { data: category, error: categoryError } = await admin.from("shop_catalogue_categories")
+      .select("id,department_id").eq("id", subcategory.category_id).maybeSingle();
+    if (categoryError) throw categoryError;
+    if (!category) throw new HttpError(404, "Subcategory category not found.");
     const { error: productError } = await admin.from("shop_catalogue_products")
-      .update({ subcategory_id: subcategory.id, category_id: subcategory.category_id })
+      .update({ subcategory_id: subcategory.id, category_id: category.id, department_id: category.department_id })
       .eq("id", review.catalogue_product_id);
     if (productError) throw productError;
     const { error } = await admin.from("shop_catalogue_category_review")

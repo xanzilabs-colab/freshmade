@@ -332,7 +332,6 @@ export function AdminShopCatalogue() {
       <div className="grid gap-3">
         {reviews.map((review) => {
           const product = review.product;
-          const categoryId = product?.category_id ?? "";
           return <article className="grid gap-3 rounded-xl border border-[var(--line)] p-4" key={review.id}>
             <div>
               <strong>{product?.name ?? "Catalogue product"}</strong>
@@ -345,7 +344,13 @@ export function AdminShopCatalogue() {
               onChange={(event) => setReviewSubcategory((current) => ({ ...current, [review.id]: event.target.value }))}
             >
               <option value="">Choose subcategory</option>
-              {(data?.subcategories ?? []).filter((item) => !categoryId || item.category_id === categoryId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+              {(data?.subcategories ?? []).filter((item) => item.is_active).map((item) => {
+                const category = data?.categories.find((candidate) => candidate.id === item.category_id);
+                const department = category && data?.departments.find((candidate) => candidate.id === category.department_id);
+                return <option value={item.id} key={item.id}>
+                  {[department?.name, category?.name, item.name].filter(Boolean).join(" / ")}
+                </option>;
+              })}
             </select>
             <div className="flex flex-wrap gap-2">
               <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void reviewAction("approve", review)}>Approve</button>
