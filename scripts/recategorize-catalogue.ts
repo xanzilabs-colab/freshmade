@@ -9,7 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has("--dry-run");
 const batchArg = process.argv.find((arg) => arg.startsWith("--batch="));
-const batchSize = Math.max(1, Math.min(25, Number(batchArg?.split("=")[1] ?? 25)));
+const batchSize = Math.max(1, Math.min(20, Number(batchArg?.split("=")[1] ?? 20)));
 const sourceFile = process.argv.find((arg) => arg.startsWith("--source="))?.split("=")[1]
   ?? path.resolve(process.cwd(), "grocery_catalogue (2).json");
 const limitArg = process.argv.find((arg) => arg.startsWith("--limit="));
@@ -154,7 +154,7 @@ async function requestModel(prompt: string): Promise<unknown> {
               model: provider.model,
               messages: [{ role: "user", content: prompt }],
               temperature: 0,
-              max_tokens: 1_024,
+              max_tokens: 900,
               response_format: { type: "json_object" },
             }),
           signal: AbortSignal.timeout(60_000),
@@ -487,7 +487,7 @@ async function main() {
     }
   }
 
-  await Promise.all(Array.from({ length: Math.min(1, batches) }, () => worker()));
+  await Promise.all(Array.from({ length: Math.min(2, batches) }, () => worker()));
   if (fatalError !== null) throw fatalError;
   console.log(JSON.stringify({ mode: dryRun ? "dry-run" : "live", autoAssigned, needsReview, failed }, null, 2));
 }
