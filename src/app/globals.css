@@ -5809,6 +5809,111 @@ body.is-landing .m-sign{border-radius:0!important}
   .driver-shop-run-delivery-pin{grid-template-columns:minmax(0,1fr)}
 }
 
+.driver-main,
+.driver-page,
+.driver-shop-run,
+.driver-shop-run-items,
+.driver-shop-run-item,
+.driver-shop-run-request,
+.driver-shop-run-request-item,
+.driver-shop-run-controls,
+.driver-shop-run-complete,
+.driver-shop-run-cart,
+.driver-shop-run-destination,
+.driver-shop-run-delivery-pin{
+  max-width:100%;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+
+.driver-shop-run-item-actions,
+.driver-shop-run-controls,
+.driver-shop-run-complete,
+.driver-shop-run-cart,
+.driver-shop-run-destination-actions,
+.driver-shop-run-delivery-pin{
+  width:100%;
+  max-width:100%;
+}
+
+.driver-shop-run-item-actions>*,
+.driver-shop-run-controls>*,
+.driver-shop-run-complete>*,
+.driver-shop-run-cart>*,
+.driver-shop-run-destination-actions>*,
+.driver-shop-run-delivery-pin>*{
+  min-width:0;
+  max-width:100%;
+}
+
+@media(max-width:480px){
+  .driver-main{
+    padding-right:10px;
+    padding-left:10px;
+  }
+  .driver-shop-run-head>div,
+  .driver-shop-run-head>button,
+  .driver-shop-run-request-copy,
+  .driver-shop-run-item-info,
+  .driver-shop-run-price,
+  .driver-shop-run-cart-scan,
+  .driver-shop-run-destination-actions>a,
+  .driver-shop-run-delivery-pin>button,
+  .driver-shop-run-controls>.driver-button,
+  .driver-shop-run-complete>.driver-button{
+    width:100%;
+  }
+  .driver-shop-run-item-actions{
+    grid-column:1 / -1;
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+  }
+  .driver-shop-run-item-actions>button,
+  .driver-shop-run-item-actions>details,
+  .driver-shop-run-item-actions>.driver-shop-run-price,
+  .driver-shop-run-item-actions>.driver-shop-run-cart-scan{
+    width:100%;
+  }
+  .driver-shop-run-item-actions>button{
+    min-height:42px;
+  }
+  .driver-shop-run-item-actions details input,
+  .driver-shop-run-item-actions details button,
+  .driver-shop-run-cart-scan input,
+  .driver-shop-run-cart-scan button{
+    width:100%;
+  }
+  .driver-shop-run-destination-actions{
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+  }
+  .driver-shop-run-destination-actions>a,
+  .driver-shop-run-controls select,
+  .driver-shop-run-complete input,
+  .driver-shop-run-complete input[type="file"]{
+    width:100%;
+  }
+  .driver-shop-run-request-item,
+  .driver-shop-run-item,
+  .driver-shop-run-receipt{
+    min-width:0;
+  }
+  .driver-shop-run-request-copy>strong,
+  .driver-shop-run-request-copy>span,
+  .driver-shop-run-request-copy small,
+  .driver-shop-run-item-info>b,
+  .driver-shop-run-item-info small,
+  .driver-shop-run-receipt-copy strong,
+  .driver-shop-run-receipt-copy small{
+    max-width:100%;
+    overflow-wrap:anywhere;
+  }
+  .driver-shop-run-fullscreen{
+    width:100vw;
+    max-width:100vw;
+  }
+}
+
 .landing-v2{
   --lv-teal:#439891;
   --lv-teal-dark:#2D6762;
