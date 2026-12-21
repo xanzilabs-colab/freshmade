@@ -6,7 +6,7 @@ import { aggregateShopCatalogueStock, type ShopCatalogueStockEntry } from "@/lib
 import { estimateShopSchedule, isMissingScheduledShopSchema, type ShopQueueOrder, type ShopVendorHours } from "@/lib/shop-scheduling";
 
 export const dynamic = "force-dynamic";
-const cacheHeaders = { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=300" };
+const cacheHeaders = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
 
 type CatalogueProduct = {
   id: string;
@@ -74,8 +74,11 @@ async function fetchAvailableVendorCatalogueProducts(
   return rows;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   if (!hasSupabaseEnv()) return NextResponse.json({ products: [], departments: [], categories: [] });
+  const params = new URL(request.url).searchParams;
+  const page = Math.max(0, Number.parseInt(params.get("page") ?? "0", 10) || 0);
+  const pageSize = Math.min(24, Math.max(1, Number.parseInt(params.get("pageSize") ?? "24", 10) || 24));
 
   const admin = supabaseAdmin({ signal: AbortSignal.timeout(15_000) });
   const [{ data: departments, error: departmentsError }, { data: categories, error: categoriesError }] = await Promise.all([
@@ -287,8 +290,13 @@ export async function GET() {
     }];
   });
 
+  const from = page * pageSize;
+  const pagedProducts = products.slice(from, from + pageSize);
   return NextResponse.json({
-    products,
+    products: pagedProducts,
+    page,
+    pageSize,
+    hasMore: from + pageSize < products.length,
     departments: departments ?? [],
     categories: categories ?? [],
   }, { headers: cacheHeaders });

@@ -119,7 +119,7 @@ export function ShopCataloguePage({
       return "";
     })();
     void Promise.allSettled([
-      fetch("/api/shop/catalogue", { cache: "no-store" }),
+      fetch("/api/shop/catalogue?page=0&pageSize=24"),
       fetch(`/api/fresh-market/listings${savedLocation}`, { cache: "no-store" }),
     ]).then(async ([catalogueResult, marketResult]) => {
       if (catalogueResult.status === "rejected") throw catalogueResult.reason;
