@@ -43,7 +43,7 @@ export function VendorMenuCatalogue() {
   const [search, setSearch] = useState("");
   const [addingId, setAddingId] = useState("");
   const [addedIds, setAddedIds] = useState<Set<string>>(() => new Set());
-  const [quickStockAdd, setQuickStockAdd] = useState(false);
+  const [quickStockAdd, setQuickStockAdd] = useState(true);
   const [pendingProduct, setPendingProduct] = useState<CatalogueProduct | null>(null);
   const [stockCount, setStockCount] = useState("");
   const [loading, setLoading] = useState(true);
