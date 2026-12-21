@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { usePolling } from "@/lib/polling/usePolling";
 import { Loader } from "@/components/ui/loader";
 
 type Role = "customer" | "driver" | "vendor";
@@ -101,8 +101,7 @@ export function AdminSupportInbox() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const reload = useCallback(async () => {
-    setLoading(true);
+  const reload = useCallback(async (signal?: AbortSignal) => {
     try {
       const params = new URLSearchParams({ role });
       if (status !== "all") params.set("status", status);
@@ -110,7 +109,7 @@ export function AdminSupportInbox() {
       if (kind !== "all") params.set("kind", kind);
       if (category !== "all") params.set("categoryId", category);
       if (debouncedSearch) params.set("q", debouncedSearch);
-      const response = await fetch(`/api/admin/support?${params}`, { cache: "no-store" });
+      const response = await fetch(`/api/admin/support?${params}`, { cache: "no-store", signal });
       const body = await response.json() as InboxResponse;
       if (!response.ok) throw new Error(body.error ?? "Could not load the support inbox.");
       setTickets(body.tickets ?? []);
@@ -118,18 +117,12 @@ export function AdminSupportInbox() {
       setOpenCounts(body.openCounts ?? {});
       setError("");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load the support inbox.");
+      if (!signal?.aborted) setError(cause instanceof Error ? cause.message : "Could not load the support inbox.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [role, status, priority, kind, category, debouncedSearch]);
-  useRealtimeRefresh({ channelName: "admin-support-inbox", table: "tickets", onChange: reload });
-
-  useEffect(() => {
-    void reload();
-    const timer = window.setInterval(() => void reload(), 60_000);
-    return () => window.clearInterval(timer);
-  }, [reload]);
+  usePolling(reload, 30_000);
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
     return () => window.clearTimeout(timer);

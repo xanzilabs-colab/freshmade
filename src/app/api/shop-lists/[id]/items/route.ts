@@ -17,6 +17,25 @@ const Input = z.object({
   })).max(100),
 });
 
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await requireCustomer();
+    const { id } = await params;
+    const admin = supabaseAdmin();
+    const { data: list, error: listError } = await admin.from("shop_lists")
+      .select("id").eq("id", id).eq("owner_id", user.id).maybeSingle();
+    if (listError) throw listError;
+    if (!list) throw new HttpError(404, "Shop List not found.");
+    const { data, error } = await admin.from("shop_list_items")
+      .select("id,status,found_qty,found_price_cents,alternative_status,alternative_text,alternative_price_cents")
+      .eq("list_id", id).order("sort_order", { ascending: true });
+    if (error) throw error;
+    return Response.json({ items: data ?? [] }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch (error) {
+    return toResponse(error);
+  }
+}
+
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireCustomer();

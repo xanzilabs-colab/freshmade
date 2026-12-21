@@ -11,7 +11,7 @@ import { CustomerHeader, CustomerPageBack } from "./customer-header";
 import { Loader } from "@/components/ui/loader";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { requireSavedCustomerSession } from "@/lib/customer-session";
-import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
 import { customerOrderStep, customerOrderStatusLabel, customerOrderSteps } from "@/lib/customer-order-status";
 import { OrderPinCard, OrderThumb } from "./order-ui";
 import { OrdersBottomDock } from "./orders-bottom-dock";
@@ -72,6 +72,7 @@ export function OrderDetail({ id }: { id: string }) {
   const [supportStatus, setSupportStatus] = useState<SupportStatus | null>(null);
   const [error, setError] = useState("");
   const [sessionReady, setSessionReady] = useState(false);
+  const [customerId, setCustomerId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewRating, setReviewRating] = useState<number | undefined>();
@@ -83,19 +84,20 @@ export function OrderDetail({ id }: { id: string }) {
     setData(body);
     setError("");
   }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load this order.")), [id]);
-  useRealtimeRefresh({
-    channelName: `customer-order-${id}`,
+  useRealtimeRow({
     table: "orders",
-    filter: `id=eq.${id}`,
+    filter: customerId ? `customer_id=eq.${customerId}` : undefined,
     onChange: reload,
-    enabled: sessionReady,
-    pollIntervalMs: 5000,
+    enabled: sessionReady && Boolean(customerId),
   });
 
   useEffect(() => {
     let active = true;
-    void requireSavedCustomerSession().then(() => {
-      if (active) setSessionReady(true);
+    void requireSavedCustomerSession().then((userId) => {
+      if (active) {
+        setCustomerId(userId);
+        setSessionReady(true);
+      }
     }).catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : "Could not start your customer session.");
     });

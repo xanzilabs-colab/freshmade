@@ -6,7 +6,7 @@ import Link from "next/link";
 import { zar } from "@/lib/money";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { isSameSouthAfricanDay } from "@/lib/south-africa-date";
-import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
 import { googleMapsNavigationUrl } from "@/lib/navigation";
 import { Loader } from "@/components/ui/loader";
 
@@ -35,17 +35,20 @@ const ago = (iso: string) => { const m = Math.max(0, (Date.now() - new Date(iso)
 
 export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { readOnly?: boolean; initialOrders?: VendorDemoOrder[] }) {
   const [orders, setOrders] = useState<VendorDemoOrder[]>(initialOrders);
+  const [vendorId, setVendorId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(!readOnly);
   const [tab, setTab] = useState<(typeof tabs)[number][0]>("new");
   const [busyOrders, setBusyOrders] = useState<Record<string, string>>({});
   const reload = useCallback(() => fetch("/api/vendor/orders", { cache: "no-store" }).then(async (response) => {
-    const body = await response.json() as { orders?: VendorDemoOrder[]; error?: string };
+    const body = await response.json() as { orders?: VendorDemoOrder[]; vendorId?: string; error?: string };
     if (!response.ok) throw new Error(body.error ?? "Could not load orders.");
     setOrders(body.orders ?? []);
+    setVendorId(body.vendorId ?? null);
     setError("");
   }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load orders.")).finally(() => setLoading(false)), []);
-  useRealtimeRefresh({ channelName: "vendor-orders", table: "orders", onChange: reload, enabled: !readOnly, pollIntervalMs: 5000 });
+  const vendorOrdersFilter = vendorId ? `vendor_id=eq.${vendorId}` : undefined;
+  useRealtimeRow({ table: "orders", filter: vendorOrdersFilter, onChange: reload, enabled: !readOnly && Boolean(vendorId) });
   useEffect(() => { if (readOnly) return; void reload(); }, [readOnly, reload]);
   async function act(orderId: string, action: string, pin?: string) {
     if (readOnly || busyOrders[orderId]) return;

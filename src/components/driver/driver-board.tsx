@@ -6,7 +6,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useDriverPortal } from "./driver-shell";
 import { Loader } from "@/components/ui/loader";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
-import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
+import { usePolling } from "@/lib/polling/usePolling";
+import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 import { googleMapsNavigationUrl, openGoogleMapsNavigation } from "@/lib/navigation";
 import { uploadParcelImage } from "@/lib/parcel-images";
@@ -74,6 +76,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   const [shopRunBoard, setShopRunBoard] = useState<DriverShopRun[]>([]);
   const [shopRunActive, setShopRunActive] = useState<DriverShopRun[]>([]);
   const [error, setError] = useState("");
+  const [driverId, setDriverId] = useState<string | null>(null);
   const [claiming, setClaiming] = useState<Set<string>>(() => new Set());
   const [isDemo, setIsDemo] = useState(false);
   const [locationError, setLocationError] = useState("");
@@ -81,11 +84,11 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   const { locate, cancel: cancelLocation } = useAccurateLocation();
   const locationRequestInFlight = useRef(false);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (signal?: AbortSignal) => {
     try {
       const [response, runResponse] = await Promise.all([
-        fetch("/api/driver/board", { cache: "no-store" }),
-        fetch("/api/driver/shop-runs", { cache: "no-store" }),
+        fetch("/api/driver/board", { cache: "no-store", signal }),
+        fetch("/api/driver/shop-runs", { cache: "no-store", signal }),
       ]);
       const [body, runBody] = await Promise.all([
         response.json() as Promise<BoardResponse>,
@@ -105,14 +108,27 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
       setActiveCount(nextActive.length + nextRunActive.length);
       setError("");
     } catch (reason) {
+      if (signal?.aborted) return;
       setError(reason instanceof Error ? reason.message : "Could not load the board.");
     }
   }, [setActiveCount]);
-  useRealtimeRefresh({ channelName: "driver-deliveries", table: ["orders", "parcel_deliveries", "shop_lists", "shop_runs", "shop_list_items"], onChange: reload, pollIntervalMs: 5000 });
 
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    let active = true;
+    void supabaseBrowser().auth.getSession().then(({ data, error: sessionError }) => {
+      if (sessionError) throw sessionError;
+      if (active) setDriverId(data.session?.user.id ?? null);
+    }).catch((reason: unknown) => {
+      console.error("Could not identify the signed-in driver for live updates.", reason);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const driverFilter = driverId ? `driver_id=eq.${driverId}` : undefined;
+  const refreshOnRealtime = useCallback(() => { void reload(); }, [reload]);
+  useRealtimeRow({ table: "parcel_deliveries", filter: driverFilter, onChange: refreshOnRealtime, enabled: Boolean(driverId) });
+  useRealtimeRow({ table: "shop_runs", filter: driverFilter, onChange: refreshOnRealtime, enabled: Boolean(driverId) });
+  usePolling(reload, 30_000);
 
   useEffect(() => {
     if (!profile?.is_on_duty || profile.is_demo || isDemo) {

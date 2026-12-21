@@ -5,7 +5,7 @@ import { Loader } from "@/components/ui/loader";
 import { googleMapsNavigationUrl } from "@/lib/navigation";
 import { optionSummary } from "@/lib/product-options";
 import { isSameSouthAfricanDay } from "@/lib/south-africa-date";
-import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { usePolling } from "@/lib/polling/usePolling";
 import { zar } from "@/lib/money";
 
 const tabs = [
@@ -67,24 +67,22 @@ export function AdminManagedOrders() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch("/api/admin/managed-orders", { cache: "no-store" });
+      const response = await fetch("/api/admin/managed-orders", { cache: "no-store", signal });
       const body = await response.json() as { orders?: Order[]; error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load managed orders.");
       setOrders(body.orders ?? []);
       setError("");
     } catch (reason) {
+      if (signal?.aborted) return;
       setError(reason instanceof Error ? reason.message : "Could not load managed orders.");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useRealtimeRefresh({ channelName: "admin-managed-orders", table: "orders", onChange: reload, pollIntervalMs: 5000 });
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  usePolling(reload, 30_000);
 
   async function act(order: Order, action: Action, pin?: string, prepMinutes?: number) {
     setBusy((current) => ({ ...current, [order.id]: action }));

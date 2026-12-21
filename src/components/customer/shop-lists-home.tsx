@@ -6,7 +6,7 @@ import { CustomerHeader } from "./customer-header";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { zar } from "@/lib/money";
 import { Loader } from "@/components/ui/loader";
-import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { usePolling } from "@/lib/polling/usePolling";
 import { shopListTracking } from "@/lib/shop-list-tracking";
 import { ShopListIcon } from "./shop-list-icon";
 
@@ -68,28 +68,23 @@ export function ShopListsHome() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (signal?: AbortSignal) => {
     try {
       await ensureCustomerSession();
-      const response = await fetch("/api/shop-lists", { cache: "no-store" });
+      const response = await fetch("/api/shop-lists", { cache: "no-store", signal });
       const body = await response.json() as { lists?: ShopList[]; error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load your Shop Lists.");
       setLists(body.lists ?? []);
       setError("");
     } catch (reason) {
+      if (signal?.aborted) return;
       setError(reason instanceof Error ? reason.message : "Could not load your Shop Lists.");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void reload(); }, [reload]);
-  useRealtimeRefresh({
-    channelName: "customer-shop-lists",
-    table: ["shop_lists", "shop_runs"],
-    onChange: reload,
-    pollIntervalMs: 10000,
-  });
+  usePolling(reload, 30_000);
 
   const visibleLists = useMemo(() => lists.filter((list) => tabForStatus(list.status) === tab), [lists, tab]);
   const empty = emptyCopy[tab];

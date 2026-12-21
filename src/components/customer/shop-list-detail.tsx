@@ -2,13 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CustomerHeader } from "./customer-header";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { zar } from "@/lib/money";
 import { Loader } from "@/components/ui/loader";
 import { ShopListStepper } from "./shop-list-stepper";
-import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { usePolling } from "@/lib/polling/usePolling";
 import { shopListTracking } from "@/lib/shop-list-tracking";
 
 type Item = {
@@ -88,52 +88,66 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
   const [notice, setNotice] = useState(initialWarning || paymentMessage);
   const [paymentOption, setPaymentOption] = useState<"wallet" | "card" | "pay_online">("wallet");
   const [busy, setBusy] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
   const idempotencyKey = useRef<string | null>(null);
   const loadVersion = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     const requestVersion = ++loadVersion.current;
-    const response = await fetch(`/api/shop-lists/${listId}`, { cache: "no-store" });
+    const response = await fetch(`/api/shop-lists/${listId}`, { cache: "no-store", signal });
     const body = await response.json() as { list?: List; error?: string };
     if (!response.ok || !body.list) throw new Error(body.error ?? "Could not load this Shop List.");
-    if (requestVersion !== loadVersion.current) return;
+    if (signal?.aborted || requestVersion !== loadVersion.current) return;
     const loadedList = body.list;
     setList(loadedList);
     setPaymentOption((current) => current === "wallet" && loadedList.wallet_balance_cents < loadedList.total_cents ? "card" : current);
   }, [listId]);
 
-  const realtimeFilter = useMemo(() => ({
-    shop_lists: `id=eq.${listId}`,
-    shop_runs: `list_id=eq.${listId}`,
-    shop_list_items: `list_id=eq.${listId}`,
-  }), [listId]);
-  useRealtimeRefresh({
-    channelName: `customer-shop-list-${listId}`,
-    table: ["shop_lists", "shop_runs", "shop_list_items"],
-    filter: realtimeFilter,
-    onChange: load,
-    pollIntervalMs: 10000,
-  });
-
   const canEditList = list?.status === "draft";
 
   useEffect(() => {
     let active = true;
-    const refresh = async () => {
-      try {
-        await ensureCustomerSession();
-        await load();
-        if (active) setError("");
-      } catch (reason) {
-        if (active) setError(reason instanceof Error ? reason.message : "Could not load this Shop List.");
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-    void refresh();
-    const interval = window.setInterval(() => { void refresh(); }, 10_000);
-    return () => { active = false; window.clearInterval(interval); };
+    void ensureCustomerSession().then(() => {
+      if (active) setSessionReady(true);
+    }).catch((reason: unknown) => {
+      if (active) setError(reason instanceof Error ? reason.message : "Could not load this Shop List.");
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const refreshList = useCallback(async (signal: AbortSignal) => {
+    try {
+      await load(signal);
+      if (!signal.aborted) setError("");
+    } catch (reason) {
+      if (!signal.aborted) setError(reason instanceof Error ? reason.message : "Could not load this Shop List.");
+    } finally {
+      if (!signal.aborted) setLoading(false);
+    }
   }, [load]);
+  usePolling(refreshList, 30_000, sessionReady);
+
+  const refreshItemProgress = useCallback(async (signal: AbortSignal) => {
+    try {
+      const response = await fetch(`/api/shop-lists/${listId}/items`, { cache: "no-store", signal });
+      const body = await response.json() as { items?: Pick<Item, "id" | "status" | "found_qty" | "found_price_cents" | "alternative_status" | "alternative_text" | "alternative_price_cents">[]; error?: string };
+      if (!response.ok || !body.items) throw new Error(body.error ?? "Could not refresh Shop List items.");
+      if (signal.aborted) return;
+      const latestById = new Map(body.items.map((item) => [item.id, item]));
+      setList((current) => current ? {
+        ...current,
+        shop_list_items: current.shop_list_items.map((item) => {
+          const latest = latestById.get(item.id);
+          return latest ? { ...item, ...latest } : item;
+        }),
+      } : current);
+    } catch (reason) {
+      if (!signal.aborted) setError(reason instanceof Error ? reason.message : "Could not refresh Shop List items.");
+    }
+  }, [listId]);
+  usePolling(refreshItemProgress, 10_000, sessionReady && Boolean(list), false);
 
   useEffect(() => {
     if (!canEditList) return;
@@ -171,6 +185,7 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
     setRetrying(true);
     try {
       await ensureCustomerSession();
+      setSessionReady(true);
       await load();
       setError("");
     } catch (reason) {

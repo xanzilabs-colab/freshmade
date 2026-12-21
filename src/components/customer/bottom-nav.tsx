@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { requireSavedCustomerSession } from "@/lib/customer-session";
-import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
 
 const items = [
   { href: "/order", label: "Eats", icon: "eats" },
@@ -33,11 +33,17 @@ function NavIcon({ name, active }: { name: (typeof items)[number]["icon"]; activ
 export function CustomerBottomNav() {
   const path = usePathname();
   const [sessionReady, setSessionReady] = useState(false);
+  const [customerId, setCustomerId] = useState<string | null>(null);
   const [hasLiveOrder, setHasLiveOrder] = useState(false);
 
   useEffect(() => {
     let active = true;
-    void requireSavedCustomerSession().then(() => { if (active) setSessionReady(true); }).catch(() => undefined);
+    void requireSavedCustomerSession().then((userId) => {
+      if (active) {
+        setCustomerId(userId);
+        setSessionReady(true);
+      }
+    }).catch(() => undefined);
     return () => { active = false; };
   }, []);
 
@@ -50,7 +56,8 @@ export function CustomerBottomNav() {
     } catch { /* dot is optional */ }
   }, []);
 
-  useRealtimeRefresh({ channelName: "customer-nav-live-orders", table: "orders", onChange: checkLiveOrders, enabled: sessionReady, pollIntervalMs: 15000 });
+  const customerOrdersFilter = customerId ? `customer_id=eq.${customerId}` : undefined;
+  useRealtimeRow({ table: "orders", filter: customerOrdersFilter, onChange: checkLiveOrders, enabled: sessionReady && Boolean(customerId) });
 
   useEffect(() => {
     if (sessionReady) void checkLiveOrders();

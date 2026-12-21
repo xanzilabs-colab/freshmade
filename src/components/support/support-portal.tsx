@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { usePolling } from "@/lib/polling/usePolling";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { zar } from "@/lib/money";
 import { Loader } from "@/components/ui/loader";
@@ -429,26 +430,20 @@ export function CustomerSupportThread({ ticketId }: { ticketId: string }) {
   const [ratingBusy, setRatingBusy] = useState(false);
   const [success, setSuccess] = useState("");
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch(`/api/support/tickets/${ticketId}`, { cache: "no-store" });
+      const response = await fetch(`/api/support/tickets/${ticketId}`, { cache: "no-store", signal });
       const body = await response.json() as TicketDetail & { error?: string };
       if (!response.ok) throw new Error(failure(body, "Could not load this request."));
       setDetail(body);
       setError("");
     } catch (reason) {
+      if (signal?.aborted) return;
       setError(reason instanceof Error ? reason.message : "Could not load this request.");
     }
   }, [ticketId]);
 
-  useEffect(() => {
-    void reload();
-    const client = supabaseBrowser();
-    const channel = client.channel(`support-${ticketId}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "ticket_messages", filter: `ticket_id=eq.${ticketId}` }, () => { void reload(); })
-      .subscribe();
-    return () => { void client.removeChannel(channel); };
-  }, [reload, ticketId]);
+  usePolling(reload, 30_000, Boolean(ticketId));
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

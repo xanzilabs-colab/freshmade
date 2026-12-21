@@ -17,7 +17,7 @@ import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
 import { Loader } from "@/components/ui/loader";
 import { HighVolumeNotice } from "./high-volume-notice";
 import { StockCount } from "./stock-count";
-import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { usePolling } from "@/lib/polling/usePolling";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { matchesShopCatalogueCategory } from "@/lib/shop-catalogue-category";
 import { insertSponsored } from "@/lib/marketplace-sponsored";
@@ -158,7 +158,6 @@ const MARKET_CONTENT_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 
 const SPONSORED_LISTING_CACHE_POLICY = { maxAgeMs: 15_000, staleWhileRevalidateMs: 45_000, browserCache: true };
 const MARKET_REQUEST_TIMEOUT_MS = 20_000;
 const FOOD_CATEGORY_SLUGS = MARKETPLACE_SERVICES.find((service) => service.id === "food")?.categorySlugs ?? [];
-const MARKET_REALTIME_TABLES = ["vendors", "products", "product_images"] as const;
 const SHOP_BROWSE_CATEGORIES = new Set(["drinks", "alcohol", "garden", "livestock", "spaza", "hubbly", "local-markets"]);
 const SHOP_SERVICE_TABS: { label: string; filter: string; image: string; category?: string; href?: string }[] = [
   { label: "All", filter: "All items", image: "All" },
@@ -968,6 +967,11 @@ export function MarketHome({
   const closeTimer = useRef<number | null>(null);
   const trackedSponsoredListings = useRef(new Set<string>());
   const refreshMarket = useCallback(() => setReloadCount((count) => count + 1), []);
+  const pollMarket = useCallback(async (signal: AbortSignal) => {
+    void signal;
+    refreshMarket();
+  }, [refreshMarket]);
+  usePolling(pollMarket, 60_000, !loading, false);
   useEffect(() => {
     let active = true;
     const url = "/api/campaign-placements";
@@ -1021,13 +1025,6 @@ export function MarketHome({
       }).catch((error: unknown) => console.error("Could not track sponsored listing impression.", error));
     }
   }, [sponsoredListings, vendors]);
-  useRealtimeRefresh({
-    channelName: "market-catalog",
-    table: MARKET_REALTIME_TABLES,
-    onChange: refreshMarket,
-    enabled: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
-    pollIntervalMs: 30_000,
-  });
   useEffect(() => {
     if (browseMode) return;
     let active = true;

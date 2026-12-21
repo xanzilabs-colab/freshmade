@@ -10,7 +10,7 @@ import { OrderPinCard, OrderThumb } from "./order-ui";
 import { optionSummary } from "@/lib/product-options";
 import { requireSavedCustomerSession } from "@/lib/customer-session";
 import { getCustomerOrderSnapshot, setCustomerOrderSnapshot, type CustomerOrder } from "@/lib/customer-order-cache";
-import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
 import { customerOrderStep, customerOrderStatusLabel, customerOrderSteps } from "@/lib/customer-order-status";
 import { OrdersBottomDock } from "./orders-bottom-dock";
 import { ReviewOrderForm } from "./review-order-form";
@@ -113,7 +113,8 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
     return () => { active = false; };
   }, []);
 
-  useRealtimeRefresh({ channelName: "customer-orders-list", table: "orders", onChange: reload, enabled: sessionReady, pollIntervalMs: 5000 });
+  const customerOrdersFilter = customerId ? `customer_id=eq.${customerId}` : undefined;
+  useRealtimeRow({ table: "orders", filter: customerOrdersFilter, onChange: reload, enabled: sessionReady && Boolean(customerId) });
 
   useEffect(() => {
     if (!sessionReady) return;

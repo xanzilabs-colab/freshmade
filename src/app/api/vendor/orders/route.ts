@@ -44,7 +44,7 @@ export async function GET() {
     if (dropoffError) throw dropoffError;
     const pinByOrder = new Map((pins ?? []).map((row) => [`${row.order_id}:${row.kind}`, row.pin]));
     const dropoffByGroup = new Map((dropoffs ?? []).map((dropoff) => [dropoff.group_id, dropoff]));
-    return Response.json({ orders: orders.map((order) => ({
+    return Response.json({ vendorId: vendor.id, orders: orders.map((order) => ({
       ...order,
       dropoff: dropoffByGroup.get(order.group_id) ?? null,
       handoverPin: pinByOrder.get(`${order.id}:${order.fulfilment === "delivery" ? "pickup" : "customer"}`) ?? null,

@@ -5,7 +5,6 @@
 // import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 // import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 // import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
-// import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 // import { normalizeAdCampaignAccentColor } from "@/lib/ad-templates";
 // import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation";
 // import {
@@ -212,13 +211,6 @@
 //     });
 //     return () => requestRef.current?.abort();
 //   }, [load]);
-//   useRealtimeRefresh({
-//     channelName: "homepage-promotion-banners",
-//     table: PROMOTION_TABLES,
-//     onChange: load,
-//     enabled: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
-//     pollIntervalMs: 60_000,
-//   });
 
 //   useEffect(() => {
 //     for (const slide of slides) {
@@ -518,7 +510,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
-import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
 import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation";
 import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
 import {
@@ -566,9 +557,8 @@ type Slide = BannerContent & {
   code: string | null;
 };
 
-const PROMOTION_TABLES = ["marketplace_promotion_banners", "ad_campaigns"] as const;
-const BANNER_CACHE_POLICY = { maxAgeMs: 15_000, staleWhileRevalidateMs: 45_000, browserCache: true };
-const AD_CAMPAIGN_CACHE_POLICY = { maxAgeMs: 15_000, staleWhileRevalidateMs: 45_000, browserCache: true };
+const BANNER_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 300_000, browserCache: true };
+const AD_CAMPAIGN_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 300_000, browserCache: true };
 const AUTO_MS = 5500;
 const TILT = 3; // degrees of fan per card
 const VARIANTS = 5; // 0 teal · 1 yellow · 2 cream · 3 deep teal · 4 mint
@@ -719,14 +709,6 @@ export function PromotionBanners() {
     });
     return () => requestRef.current?.abort();
   }, [load]);
-  useRealtimeRefresh({
-    channelName: "homepage-promotion-banners",
-    table: PROMOTION_TABLES,
-    onChange: load,
-    enabled: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
-    pollIntervalMs: 60_000,
-  });
-
   useEffect(() => {
     for (const slide of slides) {
       if (!slide.adCampaignId || trackedAds.current.has(slide.adCampaignId)) continue;

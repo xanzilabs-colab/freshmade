@@ -1,8 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState } from "react";
-import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { useCallback, useState } from "react";
+import { usePolling } from "@/lib/polling/usePolling";
 import { Loader } from "@/components/ui/loader";
 
 type Stop = { lat: number; lng: number; landmark_note?: string | null; delivery_landmark?: string | null; contact_name?: string | null };
@@ -25,23 +25,20 @@ export function DriverMap() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [error, setError] = useState("");
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch("/api/driver/board", { cache: "no-store" });
+      const response = await fetch("/api/driver/board", { cache: "no-store", signal });
       const body = await response.json() as Board;
       if (!response.ok) throw new Error(body.error ?? "Could not load delivery locations.");
       setOrders([...(body.board ?? []), ...(body.active ?? [])]);
       setError("");
     } catch (reason) {
+      if (signal?.aborted) return;
       setError(reason instanceof Error ? reason.message : "Could not load delivery locations.");
     }
   }, []);
 
-  useRealtimeRefresh({ channelName: "driver-map-orders", table: "orders", onChange: load, pollIntervalMs: 5000 });
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  usePolling(load, 30_000);
 
   const activeCount = orders.filter((order) => order.dropoff).length;
   return <main className="driver-main"><div className="driver-page">

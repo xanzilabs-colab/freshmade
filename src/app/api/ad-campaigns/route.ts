@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     if (placementConfigError) throw placementConfigError;
     if (params.placement && !placementConfig?.is_enabled) {
       return Response.json({ campaigns: [], rotationSeconds: 0 }, {
-        headers: { "Cache-Control": "private, max-age=15, stale-while-revalidate=45" },
+        headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" },
       });
     }
     let query = admin.from("ad_campaigns")
@@ -148,7 +148,7 @@ export async function GET(request: Request) {
         .filter((campaign) => eligibleIds.has(campaign.id))
         .slice(0, Math.min(MAX_AD_CAMPAIGNS_PER_PLACEMENT, placementConfig?.max_advertisers ?? MAX_AD_CAMPAIGNS_PER_PLACEMENT)),
       rotationSeconds: placementConfig?.rotation_seconds ?? 5,
-    }, { headers: { "Cache-Control": "private, max-age=15, stale-while-revalidate=45" } });
+    }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } });
   } catch (error) {
     return toResponse(error);
   }

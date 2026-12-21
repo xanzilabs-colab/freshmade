@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
+import { supabaseBrowser } from "@/lib/supabase/browser";
 
 type ActiveOrder = {
   id: string;
@@ -38,6 +39,7 @@ function statusLine(order: ActiveOrder) {
 
 export function ActiveOrderBar() {
   const path = usePathname();
+  const [customerId, setCustomerId] = useState<string | null>(null);
   const [orders, setOrders] = useState<ActiveOrder[]>([]);
   const [paymentReturn, setPaymentReturn] = useState(false);
   const reload = useCallback(async () => {
@@ -50,7 +52,24 @@ export function ActiveOrderBar() {
       console.error("Could not refresh active orders.", error);
     }
   }, []);
-  useRealtimeRefresh({ channelName: "customer-active-orders", table: "orders", onChange: reload, pollIntervalMs: 5000 });
+  useRealtimeRow({
+    table: "orders",
+    filter: customerId ? `customer_id=eq.${customerId}` : undefined,
+    onChange: reload,
+    enabled: Boolean(customerId),
+  });
+
+  useEffect(() => {
+    let active = true;
+    void supabaseBrowser().auth.getSession().then(({ data, error }) => {
+      if (error) throw error;
+      const user = data.session?.user;
+      if (active && user && !user.is_anonymous) setCustomerId(user.id);
+    }).catch((error: unknown) => {
+      if (active) console.error("Could not load the customer session for order updates.", error);
+    });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     setPaymentReturn(path === "/orders" && new URLSearchParams(window.location.search).has("paid"));

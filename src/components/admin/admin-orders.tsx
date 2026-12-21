@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { zar } from "@/lib/money";
 import { Loader } from "@/components/ui/loader";
-import { useRealtimeRefresh } from "@/lib/realtime/use-realtime-refresh";
+import { usePolling } from "@/lib/polling/usePolling";
 
 const statuses = [
   "all", "pending_payment", "awaiting_vendor", "preparing", "ready", "picked_up",
@@ -30,27 +30,21 @@ export function AdminOrders() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const reload = useCallback(async () => {
-    setLoading(true);
+  const reload = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch(`/api/admin/orders?status=${status}`, { cache: "no-store" });
+      const response = await fetch(`/api/admin/orders?status=${status}`, { cache: "no-store", signal });
       const body = await response.json() as { orders?: Order[]; error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load orders.");
       setOrders(body.orders ?? []);
       setError("");
     } catch (reason) {
+      if (signal?.aborted) return;
       setError(reason instanceof Error ? reason.message : "Could not load orders.");
     } finally {
       setLoading(false);
     }
   }, [status]);
-  useRealtimeRefresh({ channelName: "admin-orders", table: "orders", onChange: reload });
-
-  useEffect(() => {
-    void reload();
-    const timer = window.setInterval(() => void reload(), 60_000);
-    return () => window.clearInterval(timer);
-  }, [reload]);
+  usePolling(reload, 30_000);
 
   return <section>
     <label className="mb-4 block max-w-sm text-sm font-bold" htmlFor="order-status">Filter by status</label>
