@@ -8,8 +8,10 @@ type ProductInput = {
   sizeLabel: string | null;
   department: string | null;
   category: string | null;
+  subcategory: string | null;
 };
 type CategoryInput = { department: string; name: string };
+type SubcategoryInput = { department: string; category: string; name: string };
 type Suggestion = Omit<ProductInput, "name">;
 
 class HttpError extends Error {
@@ -27,13 +29,15 @@ function validateInput(value: unknown): {
   products: ProductInput[];
   departments: string[];
   categories: CategoryInput[];
+  subcategories: SubcategoryInput[];
 } {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new HttpError(400, "The catalogue request is invalid.");
   const input = value as Record<string, unknown>;
   if (!Array.isArray(input.products) || input.products.length < 1 || input.products.length > 200
     || !Array.isArray(input.departments) || input.departments.length > 200
-    || !Array.isArray(input.categories) || input.categories.length > 500) {
-    throw new HttpError(400, "Choose between one and 200 products and provide the active catalogue departments and categories.");
+    || !Array.isArray(input.categories) || input.categories.length > 500
+    || !Array.isArray(input.subcategories) || input.subcategories.length > 2_000) {
+    throw new HttpError(400, "Choose between one and 200 products and provide the active catalogue hierarchy.");
   }
   if (input.departments.some((entry) => typeof entry !== "string")) {
     throw new HttpError(400, "The catalogue department list is invalid.");
@@ -46,6 +50,14 @@ function validateInput(value: unknown): {
       throw new HttpError(400, "The catalogue category list is invalid.");
     }
     return [{ department: row.department, name: row.name }];
+  });
+  const subcategories = input.subcategories.flatMap((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new HttpError(400, "The catalogue subcategory list is invalid.");
+    const row = entry as Record<string, unknown>;
+    if (typeof row.department !== "string" || typeof row.category !== "string" || typeof row.name !== "string") {
+      throw new HttpError(400, "The catalogue subcategory list is invalid.");
+    }
+    return [{ department: row.department, category: row.category, name: row.name }];
   });
   const products = input.products.map((entry) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new HttpError(400, "Each product must be an object.");
@@ -61,12 +73,13 @@ function validateInput(value: unknown): {
       sizeLabel: nullableText(row.sizeLabel, "size"),
       department: nullableText(row.department, "department"),
       category: nullableText(row.category, "category"),
+      subcategory: nullableText(row.subcategory, "subcategory"),
     };
   });
   if (new Set(products.map((product) => product.index)).size !== products.length) {
     throw new HttpError(400, "Product indexes must be unique.");
   }
-  return { products, departments, categories };
+  return { products, departments, categories, subcategories };
 }
 
 function validateSuggestions(
@@ -74,6 +87,7 @@ function validateSuggestions(
   products: ProductInput[],
   departments: string[],
   categories: CategoryInput[],
+  subcategories: SubcategoryInput[],
 ): Suggestion[] {
   if (!Array.isArray(value) || value.length !== products.length) throw new Error("Gemini did not return one result for every product.");
   const productsByIndex = new Map(products.map((product) => [product.index, product]));
@@ -88,8 +102,10 @@ function validateSuggestions(
     const sizeSuggestion = nullableText(row.sizeLabel, "size", 500);
     const departmentSuggestion = nullableText(row.department, "department", 500);
     const categorySuggestion = nullableText(row.category, "category", 500);
+    const subcategorySuggestion = nullableText(row.subcategory, "subcategory", 500);
     const department = product.department ?? departmentSuggestion;
     const category = product.category ?? categorySuggestion;
+    const subcategory = product.subcategory ?? subcategorySuggestion;
     if (!product.department && department !== null && !departments.includes(department)) {
       throw new Error("Gemini chose a department outside the active catalogue.");
     }
@@ -97,6 +113,11 @@ function validateSuggestions(
       candidate.name === category && candidate.department === department
     ))) {
       throw new Error("Gemini chose a category outside the selected department.");
+    }
+    if (!product.subcategory && subcategory !== null && !subcategories.some((candidate) => (
+      candidate.name === subcategory && candidate.department === department && candidate.category === category
+    ))) {
+      throw new Error("Gemini chose a subcategory outside the selected category.");
     }
 
     const brand = product.brand ?? brandSuggestion;
@@ -110,6 +131,7 @@ function validateSuggestions(
       sizeLabel: product.sizeLabel ?? sizeLabel,
       department,
       category,
+      subcategory,
     };
   });
 }
@@ -134,20 +156,22 @@ Deno.serve(async (request) => {
     for (let offset = 0; offset < input.products.length; offset += 25) {
       const batch = input.products.slice(offset, offset + 25);
       const prompt = [
-        "Fill only missing product details for a grocery catalogue using the product name and any existing details.",
-        "Return a JSON array, one object per input, with exactly these keys: index, brand, sizeLabel, department, category.",
+        "Fill only missing product details for the shop catalogue using the product name and any existing details.",
+        "Return a JSON array, one object per input, with exactly these keys: index, brand, sizeLabel, department, category, subcategory.",
         "Copy all non-null existing fields exactly. Never overwrite or guess a value that is already present.",
         "Infer brand from the leading brand phrase when clear. Example: White Star Super Maize Meal 1kg has brand White Star Super and sizeLabel 1kg. Extract package quantity or size from the name (examples: 700g, 2L, 6 x 330ml); otherwise return null.",
         "For department choose an exact name from the supplied department list, or null if none fits.",
         "For category choose an exact category name from the supplied categories and only from the selected department; otherwise return null.",
+        "For subcategory choose an exact supplied subcategory whose department and category match the selected department and category; otherwise return null.",
         "Do not invent departments, categories, brands, sizes, or product facts.",
         `Departments: ${JSON.stringify(input.departments)}`,
         `Department/category pairs: ${JSON.stringify(input.categories)}`,
+        `Subcategories with their exact department and category: ${JSON.stringify(input.subcategories)}`,
         `Products: ${JSON.stringify(batch)}`,
       ].join("\n");
       const batchSuggestions = await generateJson(
         [{ text: prompt }],
-        (value) => validateSuggestions(value, batch, input.departments, input.categories),
+        (value) => validateSuggestions(value, batch, input.departments, input.categories, input.subcategories),
       );
       suggestions.push(...batchSuggestions);
     }

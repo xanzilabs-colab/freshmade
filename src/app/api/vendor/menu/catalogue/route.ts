@@ -5,6 +5,7 @@ import { catalogImageUrl } from "@/lib/catalog-images";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { canManageManualMenu, rankCatalogueDepartments } from "@/lib/vendor-menu-policy";
 import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
+import { fetchAllPages, isPostgrestCode } from "@/lib/supabase/paginate";
 
 const AddCatalogueProduct = z.object({
   catalogueProductId: z.string().uuid(),
@@ -16,27 +17,32 @@ export async function GET() {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
     const [departmentResult, categoryResult, subcategoryResult, productResult, addedResult, categorySlugs] = await Promise.all([
-      admin.from("shop_catalogue_departments").select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
-      admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
-      admin.from("shop_catalogue_subcategories").select("id,category_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
-      admin.from("shop_catalogue_products").select("id,name,description,brand,size_label,barcode,external_id,price_cents,image_path,department_id,category_id,subcategory_id").eq("is_active", true).order("name").limit(5_000),
+      fetchAllPages((from, to) => admin.from("shop_catalogue_departments")
+        .select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
+      fetchAllPages((from, to) => admin.from("shop_catalogue_categories")
+        .select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
+      fetchAllPages((from, to) => admin.from("shop_catalogue_subcategories")
+        .select("id,category_id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
+      fetchAllPages((from, to) => admin.from("shop_catalogue_products")
+        .select("id,name,description,brand,size_label,barcode,external_id,price_cents,image_path,department_id,category_id,subcategory_id")
+        .eq("is_active", true).order("name").order("id").range(from, to), { maxRows: 5_000 }),
       admin.from("products").select("catalogue_product_id").eq("vendor_id", vendor.id).is("deleted_at", null).not("catalogue_product_id", "is", null),
       vendorCategorySlugs(admin, vendor.id, vendor.category_id),
     ]);
     if (departmentResult.error) throw departmentResult.error;
     if (categoryResult.error) throw categoryResult.error;
-    if (subcategoryResult.error && subcategoryResult.error.code !== "PGRST205") throw subcategoryResult.error;
+    if (subcategoryResult.error && !isPostgrestCode(subcategoryResult.error, "PGRST205")) throw subcategoryResult.error;
     if (productResult.error) throw productResult.error;
     if (addedResult.error) throw addedResult.error;
 
-    const departments = rankCatalogueDepartments(departmentResult.data ?? [], categorySlugs);
+    const departments = rankCatalogueDepartments(departmentResult.data, categorySlugs);
     const activeDepartmentIds = new Set(departments.map((department) => department.id));
     const otherDepartmentId = departments.find((department) => department.name.toLocaleLowerCase() === "other")?.id ?? null;
     return Response.json({
       departments,
-      categories: categoryResult.data ?? [],
-      subcategories: subcategoryResult.error?.code === "PGRST205" ? [] : subcategoryResult.data ?? [],
-      products: (productResult.data ?? []).map((product) => ({
+      categories: categoryResult.data,
+      subcategories: isPostgrestCode(subcategoryResult.error, "PGRST205") ? [] : subcategoryResult.data,
+      products: productResult.data.map((product) => ({
         ...product,
         department_id: product.department_id && activeDepartmentIds.has(product.department_id)
           ? product.department_id

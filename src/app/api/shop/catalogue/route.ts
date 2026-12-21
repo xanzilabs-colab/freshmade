@@ -4,6 +4,7 @@ import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { aggregateShopCatalogueStock, type ShopCatalogueStockEntry } from "@/lib/shop-catalogue-stock";
 import { estimateShopSchedule, isMissingScheduledShopSchema, type ShopQueueOrder, type ShopVendorHours } from "@/lib/shop-scheduling";
+import { fetchAllPages, isPostgrestCode } from "@/lib/supabase/paginate";
 
 export const dynamic = "force-dynamic";
 const cacheHeaders = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
@@ -18,6 +19,7 @@ type CatalogueProduct = {
   image_path: string | null;
   department_id: string | null;
   category_id: string | null;
+  subcategory_id?: string | null;
 };
 
 type ShopVendorRow = {
@@ -81,17 +83,25 @@ export async function GET(request: Request) {
   const pageSize = Math.min(24, Math.max(1, Number.parseInt(params.get("pageSize") ?? "24", 10) || 24));
 
   const admin = supabaseAdmin({ signal: AbortSignal.timeout(15_000) });
-  const [{ data: departments, error: departmentsError }, { data: categories, error: categoriesError }, subcategoryResult] = await Promise.all([
-    admin.from("shop_catalogue_departments").select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
-    admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
-    admin.from("shop_catalogue_subcategories").select("id,category_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
+  const [departmentResult, categoryResult, subcategoryResult] = await Promise.all([
+    fetchAllPages((from, to) => admin.from("shop_catalogue_departments")
+      .select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
+    fetchAllPages((from, to) => admin.from("shop_catalogue_categories")
+      .select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
+    fetchAllPages((from, to) => admin.from("shop_catalogue_subcategories")
+      .select("id,category_id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
   ]);
-  const subcategoriesError = subcategoryResult.error;
-  const subcategories = subcategoriesError?.code === "PGRST205" ? [] : subcategoryResult.data ?? [];
-  if (departmentsError || categoriesError || (subcategoriesError && subcategoriesError.code !== "PGRST205")) {
-    console.error("Could not load Shop catalogue departments, categories or subcategories.", { departmentsError, categoriesError, subcategoriesError });
+  const subcategories = isPostgrestCode(subcategoryResult.error, "PGRST205") ? [] : subcategoryResult.data;
+  if (departmentResult.error || categoryResult.error || (subcategoryResult.error && !isPostgrestCode(subcategoryResult.error, "PGRST205"))) {
+    console.error("Could not load Shop catalogue departments, categories or subcategories.", {
+      departmentError: departmentResult.error,
+      categoryError: categoryResult.error,
+      subcategoryError: subcategoryResult.error,
+    });
     return NextResponse.json({ error: "Could not load shop catalogue." }, { status: 500 });
   }
+  const departments = departmentResult.data;
+  const categories = categoryResult.data;
 
   let menuProducts: VendorCatalogueProduct[];
   try {
@@ -102,7 +112,7 @@ export async function GET(request: Request) {
   }
   const vendorIds = [...new Set(menuProducts.map((product) => product.vendor_id))];
   if (!vendorIds.length) {
-    return NextResponse.json({ products: [], departments: departments ?? [], categories: categories ?? [], subcategories }, { headers: cacheHeaders });
+    return NextResponse.json({ products: [], departments: departmentResult.data, categories: categoryResult.data, subcategories }, { headers: cacheHeaders });
   }
   let catalogue: CatalogueProduct[];
   try {

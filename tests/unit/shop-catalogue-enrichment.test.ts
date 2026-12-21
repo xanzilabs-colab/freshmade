@@ -9,6 +9,7 @@ describe("Shop catalogue field suggestions", () => {
       sizeLabel: null,
       department: "Bakery",
       category: null,
+      subcategory: null,
       externalId: "bread-1",
     }], [{
       index: 0,
@@ -16,6 +17,7 @@ describe("Shop catalogue field suggestions", () => {
       sizeLabel: "700 g",
       department: "Groceries",
       category: "Bread",
+      subcategory: "White Bread",
     }]);
 
     expect(product).toMatchObject({
@@ -24,6 +26,7 @@ describe("Shop catalogue field suggestions", () => {
       sizeLabel: "700 g",
       department: "Bakery",
       category: "Bread",
+      subcategory: "White Bread",
       externalId: "bread-1",
     });
   });
@@ -35,6 +38,7 @@ describe("Shop catalogue field suggestions", () => {
       sizeLabel: null,
       department: null,
       category: null,
+      subcategory: null,
     };
     expect(applyCatalogueFieldSuggestions([product], [])).toEqual([product]);
   });

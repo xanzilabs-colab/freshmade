@@ -10,6 +10,7 @@ import { haversineM } from "@/lib/geo";
 import { effectiveMinimumOrderCents } from "@/lib/minimum-order";
 import { aggregateNearbyCatalogueStock } from "@/lib/nearby-stock";
 import { getReviewStats } from "@/lib/reviews";
+import { fetchAllPages } from "@/lib/supabase/paginate";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 20;
@@ -65,10 +66,24 @@ export async function GET(request: Request) {
     const category = categoriesById.get(vendor.category_id);
     return category?.id === localMarketRoot.id || category?.parent_id === localMarketRoot.id;
   };
-  const [{ data: catalogueDepartments }, { data: catalogueCategories }] = await Promise.all([
-    admin.from("shop_catalogue_departments").select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
-    admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
+  const [catalogueDepartmentResult, catalogueCategoryResult, catalogueSubcategoryResult] = await Promise.all([
+    fetchAllPages((from, to) => admin.from("shop_catalogue_departments")
+      .select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
+    fetchAllPages((from, to) => admin.from("shop_catalogue_categories")
+      .select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
+    fetchAllPages((from, to) => admin.from("shop_catalogue_subcategories")
+      .select("id,category_id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
   ]);
+  if (catalogueDepartmentResult.error || catalogueCategoryResult.error || catalogueSubcategoryResult.error) {
+    console.error("Could not load the complete Shop catalogue hierarchy.", {
+      departmentError: catalogueDepartmentResult.error,
+      categoryError: catalogueCategoryResult.error,
+      subcategoryError: catalogueSubcategoryResult.error,
+    });
+    return Response.json({ error: "Could not load catalogue categories." }, { status: 500 });
+  }
+  const catalogueDepartments = catalogueDepartmentResult.data;
+  const catalogueCategories = catalogueCategoryResult.data;
   let query = admin.from("vendors")
     .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,is_checked_in,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,zone_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,catalogue_product_id,local_market_category_id,market_bundle_type,market_bundle_value,market_bundle_unit,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
     .in("status", ["active", "proxy_approved"])
@@ -417,16 +432,22 @@ export async function GET(request: Request) {
       name: category.name,
       parent_id: category.parent_id,
     })),
-    (catalogueDepartments ?? []).map((department) => ({
+    catalogueDepartments.map((department) => ({
       id: department.id,
       name: department.name,
       sort_order: department.sort_order,
     })),
-    (catalogueCategories ?? []).map((category) => ({
+    catalogueCategories.map((category) => ({
       id: category.id,
       department_id: category.department_id,
       name: category.name,
       sort_order: category.sort_order,
+    })),
+    catalogueSubcategoryResult.data.map((subcategory) => ({
+      id: subcategory.id,
+      category_id: subcategory.category_id,
+      name: subcategory.name,
+      sort_order: subcategory.sort_order,
     })),
   );
   return Response.json({ vendors, categories: categoriesForBrowsing, popularItemsAvailable, shopVisibility: cappedVisibilitySlots }, {

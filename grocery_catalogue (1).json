@@ -1,0 +1,5562 @@
+[
+  {
+    "department": "Mobile Top-Ups & Vouchers",
+    "categories": [
+      {
+        "category": "Call Credit",
+        "subcategories": [
+          {
+            "name": "Vodacom Airtime"
+          },
+          {
+            "name": "MTN Airtime"
+          },
+          {
+            "name": "Cell C Airtime"
+          },
+          {
+            "name": "Telkom Airtime"
+          }
+        ]
+      },
+      {
+        "category": "Mobile Data",
+        "subcategories": [
+          {
+            "name": "Vodacom Data"
+          },
+          {
+            "name": "MTN Data"
+          },
+          {
+            "name": "Cell C Data"
+          },
+          {
+            "name": "Telkom Data"
+          }
+        ]
+      },
+      {
+        "category": "Social Media Packs",
+        "subcategories": [
+          {
+            "name": "Chat App Bundles"
+          },
+          {
+            "name": "Video & Social Bundles"
+          },
+          {
+            "name": "Multi-App Social Bundles"
+          }
+        ]
+      },
+      {
+        "category": "Call Minute Packs",
+        "subcategories": [
+          {
+            "name": "Local Minutes"
+          },
+          {
+            "name": "Anytime Minutes"
+          },
+          {
+            "name": "Night & Weekend Minutes"
+          },
+          {
+            "name": "International Minutes"
+          }
+        ]
+      },
+      {
+        "category": "Gift & Prepaid Vouchers",
+        "subcategories": [
+          {
+            "name": "Electricity Vouchers"
+          },
+          {
+            "name": "Gaming & Streaming Vouchers"
+          },
+          {
+            "name": "Retail Gift Cards"
+          },
+          {
+            "name": "Money Transfer Vouchers"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Home Appliances",
+    "categories": [
+      {
+        "category": "Air Fryers",
+        "subcategories": [
+          {
+            "name": "Single-Basket Air Fryers"
+          },
+          {
+            "name": "Dual-Basket Air Fryers"
+          },
+          {
+            "name": "Oven-Style Air Fryers"
+          },
+          {
+            "name": "Air Fryer Accessories & Liners"
+          }
+        ]
+      },
+      {
+        "category": "Grooming Gadgets",
+        "subcategories": [
+          {
+            "name": "Hair Dryers"
+          },
+          {
+            "name": "Straighteners & Stylers"
+          },
+          {
+            "name": "Shavers & Trimmers"
+          },
+          {
+            "name": "Epilators"
+          }
+        ]
+      },
+      {
+        "category": "Coffee Makers",
+        "subcategories": [
+          {
+            "name": "Filter Coffee Machines"
+          },
+          {
+            "name": "Capsule Machines"
+          },
+          {
+            "name": "Espresso Machines"
+          },
+          {
+            "name": "Frothers & Grinders"
+          }
+        ]
+      },
+      {
+        "category": "Stoves & Ovens",
+        "subcategories": [
+          {
+            "name": "Freestanding Stoves"
+          },
+          {
+            "name": "Built-In Hobs"
+          },
+          {
+            "name": "Built-In Ovens"
+          },
+          {
+            "name": "Countertop Ovens"
+          }
+        ]
+      },
+      {
+        "category": "Countertop Cooking",
+        "subcategories": [
+          {
+            "name": "Slow Cookers"
+          },
+          {
+            "name": "Rice Cookers"
+          },
+          {
+            "name": "Multi-Cookers"
+          },
+          {
+            "name": "Hot Plates"
+          }
+        ]
+      },
+      {
+        "category": "Fans, Aircons & Purifiers",
+        "subcategories": [
+          {
+            "name": "Pedestal Fans"
+          },
+          {
+            "name": "Desk Fans"
+          },
+          {
+            "name": "Air Conditioners"
+          },
+          {
+            "name": "Air Purifiers"
+          },
+          {
+            "name": "Humidifiers & Dehumidifiers"
+          }
+        ]
+      },
+      {
+        "category": "Heaters & Warmers",
+        "subcategories": [
+          {
+            "name": "Oil Heaters"
+          },
+          {
+            "name": "Panel & Fan Heaters"
+          },
+          {
+            "name": "Gas Heaters"
+          },
+          {
+            "name": "Electric Blankets"
+          }
+        ]
+      },
+      {
+        "category": "Ice & Frozen-Drink Makers",
+        "subcategories": [
+          {
+            "name": "Ice Makers"
+          },
+          {
+            "name": "Slushy Machines"
+          },
+          {
+            "name": "Ice Cream Makers"
+          }
+        ]
+      },
+      {
+        "category": "Clothes Irons",
+        "subcategories": [
+          {
+            "name": "Steam Irons"
+          },
+          {
+            "name": "Dry Irons"
+          },
+          {
+            "name": "Garment Steamers"
+          }
+        ]
+      },
+      {
+        "category": "Electric Kettles",
+        "subcategories": [
+          {
+            "name": "Standard Kettles"
+          },
+          {
+            "name": "Glass Kettles"
+          },
+          {
+            "name": "Stainless Steel Kettles"
+          },
+          {
+            "name": "Travel Kettles"
+          }
+        ]
+      },
+      {
+        "category": "Fridges, Washers & Big Appliances",
+        "subcategories": [
+          {
+            "name": "Fridges & Freezers"
+          },
+          {
+            "name": "Chest Freezers"
+          },
+          {
+            "name": "Washing Machines"
+          },
+          {
+            "name": "Tumble Dryers"
+          },
+          {
+            "name": "Dishwashers"
+          }
+        ]
+      },
+      {
+        "category": "Microwave Ovens",
+        "subcategories": [
+          {
+            "name": "Solo Microwaves"
+          },
+          {
+            "name": "Grill Microwaves"
+          },
+          {
+            "name": "Convection Microwaves"
+          }
+        ]
+      },
+      {
+        "category": "Blenders & Food Mixers",
+        "subcategories": [
+          {
+            "name": "Jug Blenders"
+          },
+          {
+            "name": "Hand Blenders"
+          },
+          {
+            "name": "Stand Mixers"
+          },
+          {
+            "name": "Hand Mixers"
+          },
+          {
+            "name": "Food Processors"
+          }
+        ]
+      },
+      {
+        "category": "Sandwich Presses & Grills",
+        "subcategories": [
+          {
+            "name": "Sandwich Makers"
+          },
+          {
+            "name": "Waffle Makers"
+          },
+          {
+            "name": "Contact Grills"
+          },
+          {
+            "name": "Table Grills"
+          }
+        ]
+      },
+      {
+        "category": "Sparkling Water & Water Dispensers",
+        "subcategories": [
+          {
+            "name": "Soda Makers"
+          },
+          {
+            "name": "Water Dispensers"
+          },
+          {
+            "name": "Gas Refills & Bottles"
+          }
+        ]
+      },
+      {
+        "category": "Specialty Appliances",
+        "subcategories": [
+          {
+            "name": "Popcorn Makers"
+          },
+          {
+            "name": "Egg Cookers"
+          },
+          {
+            "name": "Food Dehydrators"
+          },
+          {
+            "name": "Other Kitchen Gadgets"
+          }
+        ]
+      },
+      {
+        "category": "Toasters",
+        "subcategories": [
+          {
+            "name": "Two-Slice Toasters"
+          },
+          {
+            "name": "Four-Slice Toasters"
+          },
+          {
+            "name": "Bun & Specialty Toasters"
+          }
+        ]
+      },
+      {
+        "category": "Vacuums",
+        "subcategories": [
+          {
+            "name": "Upright Vacuums"
+          },
+          {
+            "name": "Cordless Vacuums"
+          },
+          {
+            "name": "Handheld Vacuums"
+          },
+          {
+            "name": "Wet & Dry Vacuums"
+          },
+          {
+            "name": "Robot Vacuums"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Baby & Mom",
+    "categories": [
+      {
+        "category": "Baby & Toddler Toys",
+        "subcategories": [
+          {
+            "name": "Rattles & Soft Toys"
+          },
+          {
+            "name": "Stacking & Learning Toys"
+          },
+          {
+            "name": "Bath & Play Toys"
+          },
+          {
+            "name": "Activity Gyms & Playmats"
+          }
+        ]
+      },
+      {
+        "category": "Baby Clothes & Gifts",
+        "subcategories": [
+          {
+            "name": "Bodysuits & Sleepsuits"
+          },
+          {
+            "name": "Outfits & Sets"
+          },
+          {
+            "name": "Socks, Hats & Accessories"
+          },
+          {
+            "name": "Baby Gift Sets"
+          }
+        ]
+      },
+      {
+        "category": "Baby Food & Formula",
+        "subcategories": [
+          {
+            "name": "Infant Formula"
+          },
+          {
+            "name": "Follow-On & Toddler Milk"
+          },
+          {
+            "name": "Baby Cereal"
+          },
+          {
+            "name": "Purees & Pouches"
+          },
+          {
+            "name": "Toddler Snacks"
+          }
+        ]
+      },
+      {
+        "category": "Baby Skincare & Toiletries",
+        "subcategories": [
+          {
+            "name": "Baby Lotions & Creams"
+          },
+          {
+            "name": "Baby Shampoo & Wash"
+          },
+          {
+            "name": "Baby Powder & Nappy Rash"
+          },
+          {
+            "name": "Baby Wipes"
+          },
+          {
+            "name": "Baby Oils"
+          }
+        ]
+      },
+      {
+        "category": "Bath Time",
+        "subcategories": [
+          {
+            "name": "Baby Baths"
+          },
+          {
+            "name": "Bath Toys"
+          },
+          {
+            "name": "Towels & Washcloths"
+          },
+          {
+            "name": "Bath Seats & Supports"
+          }
+        ]
+      },
+      {
+        "category": "Car Seats & High Chairs",
+        "subcategories": [
+          {
+            "name": "Infant Car Seats"
+          },
+          {
+            "name": "Toddler Car Seats"
+          },
+          {
+            "name": "Booster Seats"
+          },
+          {
+            "name": "High Chairs"
+          }
+        ]
+      },
+      {
+        "category": "Maternity & Mom Care",
+        "subcategories": [
+          {
+            "name": "Maternity Wear"
+          },
+          {
+            "name": "Nursing & Breast Care"
+          },
+          {
+            "name": "Postnatal Care"
+          },
+          {
+            "name": "Stretch Mark Care"
+          }
+        ]
+      },
+      {
+        "category": "Nappies & Changing",
+        "subcategories": [
+          {
+            "name": "Disposable Nappies"
+          },
+          {
+            "name": "Reusable Nappies"
+          },
+          {
+            "name": "Changing Mats & Bags"
+          },
+          {
+            "name": "Nappy Bins & Disposal"
+          }
+        ]
+      },
+      {
+        "category": "Nursery Furniture & Decor",
+        "subcategories": [
+          {
+            "name": "Cots & Beds"
+          },
+          {
+            "name": "Baby Bedding & Blankets"
+          },
+          {
+            "name": "Night Lights"
+          },
+          {
+            "name": "Nursery Decor"
+          }
+        ]
+      },
+      {
+        "category": "Breastfeeding & Bottle Feeding",
+        "subcategories": [
+          {
+            "name": "Baby Bottles & Teats"
+          },
+          {
+            "name": "Breast Pumps"
+          },
+          {
+            "name": "Sterilisers & Warmers"
+          },
+          {
+            "name": "Feeding Sets & Bibs"
+          }
+        ]
+      },
+      {
+        "category": "Baby Safety & Monitors",
+        "subcategories": [
+          {
+            "name": "Baby Monitors"
+          },
+          {
+            "name": "Safety Gates"
+          },
+          {
+            "name": "Socket & Corner Guards"
+          },
+          {
+            "name": "Baby Thermometers"
+          }
+        ]
+      },
+      {
+        "category": "Dummies & Teething",
+        "subcategories": [
+          {
+            "name": "Dummies & Holders"
+          },
+          {
+            "name": "Teething Rings"
+          },
+          {
+            "name": "Teething Gels"
+          }
+        ]
+      },
+      {
+        "category": "Prams & Strollers",
+        "subcategories": [
+          {
+            "name": "Full-Size Prams"
+          },
+          {
+            "name": "Lightweight Strollers"
+          },
+          {
+            "name": "Travel Systems"
+          },
+          {
+            "name": "Pram Accessories"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Bakery",
+    "categories": [
+      {
+        "category": "Sweet Treats & Ready-Made Desserts",
+        "subcategories": [
+          {
+            "name": "Doughnuts & Koeksisters"
+          },
+          {
+            "name": "Cookies & Brownies"
+          },
+          {
+            "name": "Ready-Made Desserts"
+          }
+        ]
+      },
+      {
+        "category": "Bread, Rolls, Wraps & Bagels",
+        "subcategories": [
+          {
+            "name": "White Bread"
+          },
+          {
+            "name": "Brown & Whole-Wheat Bread"
+          },
+          {
+            "name": "Seed & Specialty Bread"
+          },
+          {
+            "name": "Rolls & Buns"
+          },
+          {
+            "name": "Wraps & Flatbreads"
+          },
+          {
+            "name": "Bagels"
+          }
+        ]
+      },
+      {
+        "category": "Cakes, Cupcakes & Tarts",
+        "subcategories": [
+          {
+            "name": "Whole Cakes"
+          },
+          {
+            "name": "Cupcakes & Mini Cakes"
+          },
+          {
+            "name": "Tarts & Tartlets"
+          },
+          {
+            "name": "Cake Slices"
+          }
+        ]
+      },
+      {
+        "category": "Croissants, Scones & Muffins",
+        "subcategories": [
+          {
+            "name": "Croissants & Danishes"
+          },
+          {
+            "name": "Scones"
+          },
+          {
+            "name": "Muffins"
+          }
+        ]
+      },
+      {
+        "category": "Baked Pies",
+        "subcategories": [
+          {
+            "name": "Savoury Pies"
+          },
+          {
+            "name": "Sweet Pies"
+          },
+          {
+            "name": "Mini Pies"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Beauty & Fragrance",
+    "categories": [
+      {
+        "category": "Perfumes & Colognes",
+        "subcategories": [
+          {
+            "name": "Women's Fragrances"
+          },
+          {
+            "name": "Men's Fragrances"
+          },
+          {
+            "name": "Unisex Fragrances"
+          },
+          {
+            "name": "Fragrance Gift Sets & Body Mists"
+          }
+        ]
+      },
+      {
+        "category": "Makeup",
+        "subcategories": [
+          {
+            "name": "Face Makeup"
+          },
+          {
+            "name": "Eye Makeup"
+          },
+          {
+            "name": "Lip Makeup"
+          },
+          {
+            "name": "Nails"
+          },
+          {
+            "name": "Brushes & Makeup Tools"
+          }
+        ]
+      },
+      {
+        "category": "Skincare",
+        "subcategories": [
+          {
+            "name": "Cleansers & Toners"
+          },
+          {
+            "name": "Moisturisers"
+          },
+          {
+            "name": "Serums & Treatments"
+          },
+          {
+            "name": "Masks & Exfoliators"
+          },
+          {
+            "name": "Eye & Lip Care"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Drinks & Juices",
+    "categories": [
+      {
+        "category": "Squash & Cordials",
+        "subcategories": [
+          {
+            "name": "Squash Concentrates"
+          },
+          {
+            "name": "Cordials"
+          },
+          {
+            "name": "Sugar-Free Squash"
+          }
+        ]
+      },
+      {
+        "category": "Dairy Drinks",
+        "subcategories": [
+          {
+            "name": "Drinking Yoghurt"
+          },
+          {
+            "name": "Maas & Amasi"
+          },
+          {
+            "name": "Dairy Blend Juices"
+          }
+        ]
+      },
+      {
+        "category": "Energy & Sports Drinks",
+        "subcategories": [
+          {
+            "name": "Energy Drinks"
+          },
+          {
+            "name": "Sports & Isotonic Drinks"
+          },
+          {
+            "name": "Electrolyte Drinks"
+          }
+        ]
+      },
+      {
+        "category": "Flavoured Milk",
+        "subcategories": [
+          {
+            "name": "Chocolate Milk"
+          },
+          {
+            "name": "Fruit-Flavoured Milk"
+          },
+          {
+            "name": "Milkshakes"
+          }
+        ]
+      },
+      {
+        "category": "Chilled Fresh Juice",
+        "subcategories": [
+          {
+            "name": "Fresh Orange Juice"
+          },
+          {
+            "name": "Cold-Pressed Juice"
+          },
+          {
+            "name": "Fresh Smoothies"
+          }
+        ]
+      },
+      {
+        "category": "Wellness Drinks",
+        "subcategories": [
+          {
+            "name": "Kombucha"
+          },
+          {
+            "name": "Probiotic Drinks"
+          },
+          {
+            "name": "Vitamin & Functional Drinks"
+          },
+          {
+            "name": "Apple Cider Vinegar Drinks"
+          }
+        ]
+      },
+      {
+        "category": "Iced Tea & Iced Coffee",
+        "subcategories": [
+          {
+            "name": "Iced Tea"
+          },
+          {
+            "name": "Iced Coffee"
+          }
+        ]
+      },
+      {
+        "category": "Long-Life Juice",
+        "subcategories": [
+          {
+            "name": "100% Fruit Juice"
+          },
+          {
+            "name": "Fruit Juice Blends"
+          },
+          {
+            "name": "Kids' Juice Boxes"
+          },
+          {
+            "name": "Nectars"
+          }
+        ]
+      },
+      {
+        "category": "Mixers",
+        "subcategories": [
+          {
+            "name": "Tonic Water"
+          },
+          {
+            "name": "Soda Water"
+          },
+          {
+            "name": "Ginger Ale & Ginger Beer"
+          },
+          {
+            "name": "Other Mixers"
+          }
+        ]
+      },
+      {
+        "category": "Fizzy Drinks",
+        "subcategories": [
+          {
+            "name": "Cola"
+          },
+          {
+            "name": "Lemon-Lime & Citrus"
+          },
+          {
+            "name": "Cream Soda & Other Flavours"
+          },
+          {
+            "name": "Sugar-Free & Zero"
+          },
+          {
+            "name": "Multipacks & Bulk Bottles"
+          }
+        ]
+      },
+      {
+        "category": "Bottled Water",
+        "subcategories": [
+          {
+            "name": "Still Water"
+          },
+          {
+            "name": "Sparkling Water"
+          },
+          {
+            "name": "Flavoured Water"
+          },
+          {
+            "name": "Large & Bulk Water"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Outdoors & Braai",
+    "categories": [
+      {
+        "category": "Braais & Grill Gear",
+        "subcategories": [
+          {
+            "name": "Braais & Grills"
+          },
+          {
+            "name": "Gas Braais"
+          },
+          {
+            "name": "Braai Tongs & Tools"
+          },
+          {
+            "name": "Grids & Skewers"
+          }
+        ]
+      },
+      {
+        "category": "Camping & Picnic Gear",
+        "subcategories": [
+          {
+            "name": "Picnic Sets & Baskets"
+          },
+          {
+            "name": "Camping Lights"
+          },
+          {
+            "name": "Camp Cooking Gear"
+          },
+          {
+            "name": "Camp Accessories"
+          }
+        ]
+      },
+      {
+        "category": "Camp Chairs",
+        "subcategories": [
+          {
+            "name": "Folding Chairs"
+          },
+          {
+            "name": "Loungers & Recliners"
+          },
+          {
+            "name": "Kids' Camp Chairs"
+          }
+        ]
+      },
+      {
+        "category": "Camp Tables",
+        "subcategories": [
+          {
+            "name": "Folding Tables"
+          },
+          {
+            "name": "Picnic Tables"
+          },
+          {
+            "name": "Side Tables"
+          }
+        ]
+      },
+      {
+        "category": "Potjie Pots",
+        "subcategories": [
+          {
+            "name": "Cast Iron Potjies"
+          },
+          {
+            "name": "Braai Pans & Skottels"
+          },
+          {
+            "name": "Stands, Lids & Care"
+          }
+        ]
+      },
+      {
+        "category": "Cooler Bags & Boxes",
+        "subcategories": [
+          {
+            "name": "Cooler Bags"
+          },
+          {
+            "name": "Cooler Boxes"
+          },
+          {
+            "name": "Ice Packs"
+          }
+        ]
+      },
+      {
+        "category": "Gazebos & Beach Shade",
+        "subcategories": [
+          {
+            "name": "Gazebos"
+          },
+          {
+            "name": "Beach Umbrellas & Shade"
+          },
+          {
+            "name": "Beach Tents"
+          }
+        ]
+      },
+      {
+        "category": "Outdoor Dining Ware",
+        "subcategories": [
+          {
+            "name": "Outdoor Plates & Bowls"
+          },
+          {
+            "name": "Outdoor Cups & Mugs"
+          },
+          {
+            "name": "Outdoor Cutlery Sets"
+          }
+        ]
+      },
+      {
+        "category": "Sleeping Bags & Camp Beds",
+        "subcategories": [
+          {
+            "name": "Sleeping Bags"
+          },
+          {
+            "name": "Camping Mattresses"
+          },
+          {
+            "name": "Air Beds & Pumps"
+          },
+          {
+            "name": "Camp Beds & Pillows"
+          }
+        ]
+      },
+      {
+        "category": "Tents",
+        "subcategories": [
+          {
+            "name": "Dome Tents"
+          },
+          {
+            "name": "Family Tents"
+          },
+          {
+            "name": "Tent Accessories"
+          }
+        ]
+      },
+      {
+        "category": "Umbrellas",
+        "subcategories": [
+          {
+            "name": "Rain Umbrellas"
+          },
+          {
+            "name": "Patio Umbrellas"
+          },
+          {
+            "name": "Umbrella Bases"
+          }
+        ]
+      },
+      {
+        "category": "Firewood, Charcoal & Fire Starters",
+        "subcategories": [
+          {
+            "name": "Firewood"
+          },
+          {
+            "name": "Charcoal & Briquettes"
+          },
+          {
+            "name": "Firelighters & Fire Starters"
+          },
+          {
+            "name": "Matches & Lighters"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Coffee, Tea & Hot Drinks",
+    "categories": [
+      {
+        "category": "Coffee Beans, Ground & Pods",
+        "subcategories": [
+          {
+            "name": "Whole Beans"
+          },
+          {
+            "name": "Ground Coffee"
+          },
+          {
+            "name": "Coffee Pods & Capsules"
+          }
+        ]
+      },
+      {
+        "category": "Coffee Creamers & Milk Powder",
+        "subcategories": [
+          {
+            "name": "Coffee Creamers"
+          },
+          {
+            "name": "Milk Powder"
+          },
+          {
+            "name": "Whiteners & Non-Dairy Creamer"
+          }
+        ]
+      },
+      {
+        "category": "Coffee Syrups & Extras",
+        "subcategories": [
+          {
+            "name": "Coffee Syrups"
+          },
+          {
+            "name": "Sugar Sticks & Sweeteners"
+          },
+          {
+            "name": "Filters & Stirrers"
+          },
+          {
+            "name": "Cocoa & Toppings"
+          }
+        ]
+      },
+      {
+        "category": "Instant Coffee",
+        "subcategories": [
+          {
+            "name": "Instant Granules"
+          },
+          {
+            "name": "Cappuccino & Latte Sachets"
+          },
+          {
+            "name": "Decaf Instant Coffee"
+          }
+        ]
+      },
+      {
+        "category": "Hot Chocolate & Malted Drinks",
+        "subcategories": [
+          {
+            "name": "Hot Chocolate"
+          },
+          {
+            "name": "Malted Drinks"
+          },
+          {
+            "name": "Chocolate Milk Powder"
+          }
+        ]
+      },
+      {
+        "category": "Tea",
+        "subcategories": [
+          {
+            "name": "Rooibos"
+          },
+          {
+            "name": "Black Tea"
+          },
+          {
+            "name": "Green Tea"
+          },
+          {
+            "name": "Herbal & Fruit Tea"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Hardware & Electrical",
+    "categories": [
+      {
+        "category": "Glues & Fillers",
+        "subcategories": [
+          {
+            "name": "Glues & Adhesives"
+          },
+          {
+            "name": "Tapes"
+          },
+          {
+            "name": "Sealants & Silicone"
+          },
+          {
+            "name": "Wall Fillers"
+          }
+        ]
+      },
+      {
+        "category": "Bathroom Fittings",
+        "subcategories": [
+          {
+            "name": "Taps & Mixers"
+          },
+          {
+            "name": "Shower Heads"
+          },
+          {
+            "name": "Toilet Seats & Cisterns"
+          },
+          {
+            "name": "Bathroom Accessories"
+          }
+        ]
+      },
+      {
+        "category": "Batteries",
+        "subcategories": [
+          {
+            "name": "AA & AAA Batteries"
+          },
+          {
+            "name": "Button Cell Batteries"
+          },
+          {
+            "name": "9V & Specialty Batteries"
+          },
+          {
+            "name": "Rechargeable Batteries & Chargers"
+          }
+        ]
+      },
+      {
+        "category": "Electrical Accessories",
+        "subcategories": [
+          {
+            "name": "Plugs & Adaptors"
+          },
+          {
+            "name": "Switches & Sockets"
+          },
+          {
+            "name": "Wiring & Cable"
+          },
+          {
+            "name": "Fuses & Breakers"
+          }
+        ]
+      },
+      {
+        "category": "Extension Leads & Plugs",
+        "subcategories": [
+          {
+            "name": "Extension Leads"
+          },
+          {
+            "name": "Multi-Plugs & Surge Protectors"
+          },
+          {
+            "name": "Cable Reels"
+          }
+        ]
+      },
+      {
+        "category": "Generators & Air Compressors",
+        "subcategories": [
+          {
+            "name": "Petrol Generators"
+          },
+          {
+            "name": "Inverter Generators"
+          },
+          {
+            "name": "Air Compressors"
+          }
+        ]
+      },
+      {
+        "category": "Light Bulbs & LEDs",
+        "subcategories": [
+          {
+            "name": "LED Bulbs"
+          },
+          {
+            "name": "Energy Saver Bulbs"
+          },
+          {
+            "name": "Spotlights & Downlights"
+          },
+          {
+            "name": "Strip & Fairy Lights"
+          }
+        ]
+      },
+      {
+        "category": "Hand Tools",
+        "subcategories": [
+          {
+            "name": "Hammers & Mallets"
+          },
+          {
+            "name": "Screwdrivers & Spanners"
+          },
+          {
+            "name": "Pliers & Cutters"
+          },
+          {
+            "name": "Saws"
+          },
+          {
+            "name": "Measuring Tapes & Levels"
+          }
+        ]
+      },
+      {
+        "category": "Nuts, Bolts & Fasteners",
+        "subcategories": [
+          {
+            "name": "Screws"
+          },
+          {
+            "name": "Nuts, Bolts & Washers"
+          },
+          {
+            "name": "Nails & Tacks"
+          },
+          {
+            "name": "Wall Plugs & Anchors"
+          }
+        ]
+      },
+      {
+        "category": "Home Fittings",
+        "subcategories": [
+          {
+            "name": "Door Fittings & Handles"
+          },
+          {
+            "name": "Hinges & Brackets"
+          },
+          {
+            "name": "Hooks & Hangers"
+          },
+          {
+            "name": "Curtain Rails"
+          }
+        ]
+      },
+      {
+        "category": "Light Fixtures",
+        "subcategories": [
+          {
+            "name": "Ceiling Lights"
+          },
+          {
+            "name": "Wall Lights"
+          },
+          {
+            "name": "Desk & Floor Lamps"
+          },
+          {
+            "name": "Outdoor & Security Lights"
+          }
+        ]
+      },
+      {
+        "category": "Paint",
+        "subcategories": [
+          {
+            "name": "Interior Paint"
+          },
+          {
+            "name": "Exterior Paint"
+          },
+          {
+            "name": "Primers & Undercoats"
+          },
+          {
+            "name": "Varnish & Wood Stain"
+          },
+          {
+            "name": "Spray Paint"
+          }
+        ]
+      },
+      {
+        "category": "Painting Supplies",
+        "subcategories": [
+          {
+            "name": "Brushes"
+          },
+          {
+            "name": "Rollers & Trays"
+          },
+          {
+            "name": "Masking Tape & Drop Sheets"
+          },
+          {
+            "name": "Thinners & Cleaners"
+          }
+        ]
+      },
+      {
+        "category": "Power Tools",
+        "subcategories": [
+          {
+            "name": "Drills & Drivers"
+          },
+          {
+            "name": "Saws & Cutters"
+          },
+          {
+            "name": "Grinders & Sanders"
+          },
+          {
+            "name": "Cordless Tool Sets"
+          },
+          {
+            "name": "Drill Bits & Accessories"
+          }
+        ]
+      },
+      {
+        "category": "Rope, Chain & String",
+        "subcategories": [
+          {
+            "name": "Rope & Cord"
+          },
+          {
+            "name": "Chain"
+          },
+          {
+            "name": "Twine & String"
+          },
+          {
+            "name": "Cable Ties & Straps"
+          }
+        ]
+      },
+      {
+        "category": "Safety & Security",
+        "subcategories": [
+          {
+            "name": "Padlocks & Locks"
+          },
+          {
+            "name": "Safety Gear"
+          },
+          {
+            "name": "Smoke Detectors & Fire Extinguishers"
+          },
+          {
+            "name": "Alarms & Security Devices"
+          }
+        ]
+      },
+      {
+        "category": "Toolboxes & Storage",
+        "subcategories": [
+          {
+            "name": "Toolboxes"
+          },
+          {
+            "name": "Tool Bags"
+          },
+          {
+            "name": "Storage Bins & Organisers"
+          },
+          {
+            "name": "Workbenches & Trolleys"
+          }
+        ]
+      },
+      {
+        "category": "Torches & Lanterns",
+        "subcategories": [
+          {
+            "name": "Handheld Torches"
+          },
+          {
+            "name": "Headlamps"
+          },
+          {
+            "name": "Lanterns"
+          },
+          {
+            "name": "Rechargeable Lights"
+          }
+        ]
+      },
+      {
+        "category": "Workwear & Overalls",
+        "subcategories": [
+          {
+            "name": "Overalls & Work Suits"
+          },
+          {
+            "name": "Work Gloves"
+          },
+          {
+            "name": "Safety Boots & Shoes"
+          },
+          {
+            "name": "Hi-Vis & Protective Wear"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Deli & Cold Cuts",
+    "categories": [
+      {
+        "category": "Bacon",
+        "subcategories": [
+          {
+            "name": "Streaky Bacon"
+          },
+          {
+            "name": "Back Bacon"
+          },
+          {
+            "name": "Bacon Bits & Cubes"
+          }
+        ]
+      },
+      {
+        "category": "Cold Cuts & Charcuterie",
+        "subcategories": [
+          {
+            "name": "Salami & Cured Meats"
+          },
+          {
+            "name": "Pastrami & Roast Meats"
+          },
+          {
+            "name": "Charcuterie Platters"
+          }
+        ]
+      },
+      {
+        "category": "Ham",
+        "subcategories": [
+          {
+            "name": "Sliced Ham"
+          },
+          {
+            "name": "Whole & Gammon Ham"
+          },
+          {
+            "name": "Chicken & Turkey Slices"
+          }
+        ]
+      },
+      {
+        "category": "Dips, Spreads & Pâté",
+        "subcategories": [
+          {
+            "name": "Hummus & Dips"
+          },
+          {
+            "name": "Pâté & Meat Spreads"
+          },
+          {
+            "name": "Cream Cheese Spreads"
+          },
+          {
+            "name": "Tzatziki & Mezé"
+          }
+        ]
+      },
+      {
+        "category": "Olives & Pickles",
+        "subcategories": [
+          {
+            "name": "Olives"
+          },
+          {
+            "name": "Pickled Vegetables"
+          },
+          {
+            "name": "Gherkins & Pickles"
+          },
+          {
+            "name": "Antipasti"
+          }
+        ]
+      },
+      {
+        "category": "Polony & Meat Loaves",
+        "subcategories": [
+          {
+            "name": "Polony"
+          },
+          {
+            "name": "Meat Loaves"
+          },
+          {
+            "name": "Luncheon Meats"
+          }
+        ]
+      },
+      {
+        "category": "Hot Dogs & Frankfurters",
+        "subcategories": [
+          {
+            "name": "Russians"
+          },
+          {
+            "name": "Frankfurters"
+          },
+          {
+            "name": "Grillers & Hot Dog Sausages"
+          }
+        ]
+      },
+      {
+        "category": "Smoked & Deli Seafood",
+        "subcategories": [
+          {
+            "name": "Smoked Salmon"
+          },
+          {
+            "name": "Other Smoked Fish"
+          },
+          {
+            "name": "Cooked Prawns & Seafood Salads"
+          }
+        ]
+      },
+      {
+        "category": "Viennas & Sausages",
+        "subcategories": [
+          {
+            "name": "Viennas"
+          },
+          {
+            "name": "Cocktail Sausages"
+          },
+          {
+            "name": "Cooked Sausages"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Vapes & Nicotine (18+)",
+    "categories": [
+      {
+        "category": "Vapes & E-Cigs",
+        "subcategories": [
+          {
+            "name": "Disposable Vapes"
+          },
+          {
+            "name": "Vape Kits & Devices"
+          },
+          {
+            "name": "Pods & E-Liquids"
+          },
+          {
+            "name": "Vape Accessories"
+          }
+        ]
+      },
+      {
+        "category": "Nicotine Pouches",
+        "subcategories": [
+          {
+            "name": "Mint & Menthol Pouches"
+          },
+          {
+            "name": "Fruit & Sweet Pouches"
+          },
+          {
+            "name": "Unflavoured Pouches"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Tech & Gadgets",
+    "categories": [
+      {
+        "category": "Cameras & Drones",
+        "subcategories": [
+          {
+            "name": "Action Cameras"
+          },
+          {
+            "name": "Digital & Instant Cameras"
+          },
+          {
+            "name": "Drones"
+          },
+          {
+            "name": "Security & Dash Cameras"
+          },
+          {
+            "name": "Camera Accessories"
+          }
+        ]
+      },
+      {
+        "category": "Phone Accessories",
+        "subcategories": [
+          {
+            "name": "Cases & Covers"
+          },
+          {
+            "name": "Screen Protectors"
+          },
+          {
+            "name": "Chargers & Cables"
+          },
+          {
+            "name": "Power Banks"
+          },
+          {
+            "name": "Holders & Stands"
+          }
+        ]
+      },
+      {
+        "category": "Computers & Accessories",
+        "subcategories": [
+          {
+            "name": "Laptops"
+          },
+          {
+            "name": "Keyboards & Mice"
+          },
+          {
+            "name": "Storage & Flash Drives"
+          },
+          {
+            "name": "Printers & Ink"
+          },
+          {
+            "name": "Routers & Networking"
+          }
+        ]
+      },
+      {
+        "category": "Solar & Backup Power",
+        "subcategories": [
+          {
+            "name": "Inverters"
+          },
+          {
+            "name": "Power Stations"
+          },
+          {
+            "name": "Solar Panels & Lights"
+          },
+          {
+            "name": "UPS & Backup Batteries"
+          }
+        ]
+      },
+      {
+        "category": "Smart Gadgets",
+        "subcategories": [
+          {
+            "name": "Smart Plugs & Lights"
+          },
+          {
+            "name": "Smart Speakers"
+          },
+          {
+            "name": "Bluetooth Trackers"
+          },
+          {
+            "name": "Everyday Gadgets"
+          }
+        ]
+      },
+      {
+        "category": "Gaming",
+        "subcategories": [
+          {
+            "name": "Consoles"
+          },
+          {
+            "name": "Controllers"
+          },
+          {
+            "name": "Games"
+          },
+          {
+            "name": "Gaming Accessories"
+          }
+        ]
+      },
+      {
+        "category": "Phones & Tablets",
+        "subcategories": [
+          {
+            "name": "Smartphones"
+          },
+          {
+            "name": "Basic & Feature Phones"
+          },
+          {
+            "name": "Tablets"
+          }
+        ]
+      },
+      {
+        "category": "Headphones & Earbuds",
+        "subcategories": [
+          {
+            "name": "Wireless Earbuds"
+          },
+          {
+            "name": "Over-Ear Headphones"
+          },
+          {
+            "name": "Wired Earphones"
+          },
+          {
+            "name": "Kids' Headphones"
+          }
+        ]
+      },
+      {
+        "category": "Speakers & Audio",
+        "subcategories": [
+          {
+            "name": "Bluetooth Speakers"
+          },
+          {
+            "name": "Soundbars & Home Theatre"
+          },
+          {
+            "name": "Radios & Hi-Fi"
+          },
+          {
+            "name": "Microphones & Karaoke"
+          }
+        ]
+      },
+      {
+        "category": "Starter Kits",
+        "subcategories": [
+          {
+            "name": "SIM Starter Packs"
+          },
+          {
+            "name": "LTE & Router Kits"
+          },
+          {
+            "name": "Phone & Airtime Bundles"
+          }
+        ]
+      },
+      {
+        "category": "TVs & Accessories",
+        "subcategories": [
+          {
+            "name": "Televisions"
+          },
+          {
+            "name": "TV Stands & Wall Mounts"
+          },
+          {
+            "name": "Streaming Devices & Decoders"
+          },
+          {
+            "name": "Remotes & Cables"
+          }
+        ]
+      },
+      {
+        "category": "Smartwatches & Wearables",
+        "subcategories": [
+          {
+            "name": "Smartwatches"
+          },
+          {
+            "name": "Fitness Bands"
+          },
+          {
+            "name": "Straps & Wearable Accessories"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Fish & Seafood",
+    "categories": [
+      {
+        "category": "Crumbed & Battered Fish",
+        "subcategories": [
+          {
+            "name": "Fish Fingers"
+          },
+          {
+            "name": "Crumbed Fillets"
+          },
+          {
+            "name": "Battered Fish"
+          }
+        ]
+      },
+      {
+        "category": "Fresh & Frozen Fish",
+        "subcategories": [
+          {
+            "name": "Hake"
+          },
+          {
+            "name": "Salmon & Trout"
+          },
+          {
+            "name": "Other Fish & Fillets"
+          }
+        ]
+      },
+      {
+        "category": "Shellfish & Seafood",
+        "subcategories": [
+          {
+            "name": "Prawns"
+          },
+          {
+            "name": "Calamari & Squid"
+          },
+          {
+            "name": "Mussels & Shellfish"
+          },
+          {
+            "name": "Seafood Mixes"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Pantry",
+    "categories": [
+      {
+        "category": "Cereal, Porridge & Pap",
+        "subcategories": [
+          {
+            "name": "Breakfast Cereals"
+          },
+          {
+            "name": "Oats & Porridge"
+          },
+          {
+            "name": "Maize Meal & Pap"
+          },
+          {
+            "name": "Muesli & Granola"
+          }
+        ]
+      },
+      {
+        "category": "Canned & Jarred Foods",
+        "subcategories": [
+          {
+            "name": "Canned Vegetables"
+          },
+          {
+            "name": "Canned Beans & Legumes"
+          },
+          {
+            "name": "Canned Fish"
+          },
+          {
+            "name": "Canned Fruit"
+          },
+          {
+            "name": "Canned Meat & Meals"
+          },
+          {
+            "name": "Jarred Foods"
+          }
+        ]
+      },
+      {
+        "category": "Sauces, Condiments & Marinades",
+        "subcategories": [
+          {
+            "name": "Tomato Sauce & Ketchup"
+          },
+          {
+            "name": "Mayonnaise & Mustard"
+          },
+          {
+            "name": "Chutney & Relish"
+          },
+          {
+            "name": "Marinades & Braai Sauces"
+          },
+          {
+            "name": "Hot Sauces & Chilli"
+          }
+        ]
+      },
+      {
+        "category": "Cooking Sauces & Meal Starters",
+        "subcategories": [
+          {
+            "name": "Pasta Sauces"
+          },
+          {
+            "name": "Simmer & Curry Sauces"
+          },
+          {
+            "name": "Stir-Fry Sauces"
+          },
+          {
+            "name": "Seasoning Mixes & Cook-In Packs"
+          }
+        ]
+      },
+      {
+        "category": "Crackers & Crispbreads",
+        "subcategories": [
+          {
+            "name": "Savoury Crackers"
+          },
+          {
+            "name": "Crispbreads & Rice Cakes"
+          },
+          {
+            "name": "Cheese Biscuits"
+          }
+        ]
+      },
+      {
+        "category": "Custard, Jelly & Puddings",
+        "subcategories": [
+          {
+            "name": "Custard"
+          },
+          {
+            "name": "Jelly"
+          },
+          {
+            "name": "Instant Puddings"
+          },
+          {
+            "name": "Dessert Toppings"
+          }
+        ]
+      },
+      {
+        "category": "Flour & Baking Supplies",
+        "subcategories": [
+          {
+            "name": "Flour"
+          },
+          {
+            "name": "Baking Powder & Yeast"
+          },
+          {
+            "name": "Icing & Decorating"
+          },
+          {
+            "name": "Cake & Pancake Mixes"
+          },
+          {
+            "name": "Cocoa & Chocolate Chips"
+          }
+        ]
+      },
+      {
+        "category": "Health Foods",
+        "subcategories": [
+          {
+            "name": "Seeds & Superfoods"
+          },
+          {
+            "name": "Protein & Plant Powders"
+          },
+          {
+            "name": "Gluten-Free Foods"
+          },
+          {
+            "name": "Low-Carb & Keto Foods"
+          }
+        ]
+      },
+      {
+        "category": "Herbs, Spices & Seasoning",
+        "subcategories": [
+          {
+            "name": "Dried Herbs"
+          },
+          {
+            "name": "Spices"
+          },
+          {
+            "name": "Braai & Meat Spice"
+          },
+          {
+            "name": "Salt & Pepper"
+          },
+          {
+            "name": "Seasoning Blends"
+          }
+        ]
+      },
+      {
+        "category": "Jam, Honey & Spreads",
+        "subcategories": [
+          {
+            "name": "Jam & Marmalade"
+          },
+          {
+            "name": "Honey & Syrup"
+          },
+          {
+            "name": "Peanut Butter & Nut Spreads"
+          },
+          {
+            "name": "Chocolate & Sweet Spreads"
+          },
+          {
+            "name": "Savoury Spreads"
+          }
+        ]
+      },
+      {
+        "category": "Long-Life Milk & Plant Milks",
+        "subcategories": [
+          {
+            "name": "Full-Cream UHT Milk"
+          },
+          {
+            "name": "Low-Fat & Skim UHT Milk"
+          },
+          {
+            "name": "Plant-Based Milks"
+          },
+          {
+            "name": "Condensed & Evaporated Milk"
+          }
+        ]
+      },
+      {
+        "category": "Meal Kits",
+        "subcategories": [
+          {
+            "name": "Dinner Kits"
+          },
+          {
+            "name": "Breakfast Kits"
+          },
+          {
+            "name": "Snack & Dessert Kits"
+          }
+        ]
+      },
+      {
+        "category": "Cooking Oil, Dressings & Vinegar",
+        "subcategories": [
+          {
+            "name": "Sunflower & Vegetable Oil"
+          },
+          {
+            "name": "Olive Oil"
+          },
+          {
+            "name": "Salad Dressings"
+          },
+          {
+            "name": "Vinegar"
+          }
+        ]
+      },
+      {
+        "category": "Soup, Stock & Gravy Mixes",
+        "subcategories": [
+          {
+            "name": "Packet Soups"
+          },
+          {
+            "name": "Stock Cubes & Powders"
+          },
+          {
+            "name": "Gravy & Sauce Mixes"
+          }
+        ]
+      },
+      {
+        "category": "Pasta, Rice, Grains & Beans",
+        "subcategories": [
+          {
+            "name": "Pasta & Noodles"
+          },
+          {
+            "name": "Rice"
+          },
+          {
+            "name": "Dried Beans & Lentils"
+          },
+          {
+            "name": "Couscous & Grains"
+          }
+        ]
+      },
+      {
+        "category": "Sugar & Sweeteners",
+        "subcategories": [
+          {
+            "name": "White Sugar"
+          },
+          {
+            "name": "Brown Sugar"
+          },
+          {
+            "name": "Sweeteners"
+          },
+          {
+            "name": "Icing & Specialty Sugar"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Frozen",
+    "categories": [
+      {
+        "category": "Frozen Burger Patties",
+        "subcategories": [
+          {
+            "name": "Beef Patties"
+          },
+          {
+            "name": "Chicken Patties"
+          },
+          {
+            "name": "Mixed & Specialty Patties"
+          }
+        ]
+      },
+      {
+        "category": "Chips & Frozen Potato",
+        "subcategories": [
+          {
+            "name": "Oven Chips"
+          },
+          {
+            "name": "Straight-Cut Chips"
+          },
+          {
+            "name": "Wedges & Hash Browns"
+          },
+          {
+            "name": "Roast Potatoes"
+          }
+        ]
+      },
+      {
+        "category": "Ice Cream & Frozen Desserts",
+        "subcategories": [
+          {
+            "name": "Ice Cream Tubs"
+          },
+          {
+            "name": "Cones & Sticks"
+          },
+          {
+            "name": "Ice Lollies"
+          },
+          {
+            "name": "Frozen Cakes & Desserts"
+          }
+        ]
+      },
+      {
+        "category": "Frozen Fruit & Ice",
+        "subcategories": [
+          {
+            "name": "Frozen Berries"
+          },
+          {
+            "name": "Frozen Tropical & Mixed Fruit"
+          },
+          {
+            "name": "Ice Bags & Cubes"
+          }
+        ]
+      },
+      {
+        "category": "Frozen Health Foods",
+        "subcategories": [
+          {
+            "name": "Smoothie Packs"
+          },
+          {
+            "name": "Cauli Rice & Veg Alternatives"
+          },
+          {
+            "name": "Frozen Grain Bowls"
+          }
+        ]
+      },
+      {
+        "category": "Frozen Meat & Chicken",
+        "subcategories": [
+          {
+            "name": "Frozen Chicken Pieces"
+          },
+          {
+            "name": "Whole Frozen Chickens"
+          },
+          {
+            "name": "Frozen Beef & Mince"
+          },
+          {
+            "name": "Frozen Pork & Lamb"
+          }
+        ]
+      },
+      {
+        "category": "Frozen Pizza, Pies & Pastry",
+        "subcategories": [
+          {
+            "name": "Frozen Pizza"
+          },
+          {
+            "name": "Frozen Pies"
+          },
+          {
+            "name": "Puff & Shortcrust Pastry"
+          },
+          {
+            "name": "Savoury Snacks & Samosas"
+          }
+        ]
+      },
+      {
+        "category": "Frozen Ready Meals",
+        "subcategories": [
+          {
+            "name": "Curries & Stews"
+          },
+          {
+            "name": "Pasta Meals"
+          },
+          {
+            "name": "Rice Meals"
+          },
+          {
+            "name": "Family Meal Packs"
+          }
+        ]
+      },
+      {
+        "category": "Frozen Veg",
+        "subcategories": [
+          {
+            "name": "Mixed Vegetables"
+          },
+          {
+            "name": "Peas & Beans"
+          },
+          {
+            "name": "Broccoli & Cauliflower"
+          },
+          {
+            "name": "Stir-Fry & Soup Mixes"
+          }
+        ]
+      },
+      {
+        "category": "Frozen Vegetarian & Plant-Based",
+        "subcategories": [
+          {
+            "name": "Meat-Free Mince & Burgers"
+          },
+          {
+            "name": "Meat-Free Nuggets & Sausages"
+          },
+          {
+            "name": "Plant-Based Meals"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Fresh Produce",
+    "categories": [
+      {
+        "category": "Fresh Fruit",
+        "subcategories": [
+          {
+            "name": "Apples & Pears"
+          },
+          {
+            "name": "Citrus"
+          },
+          {
+            "name": "Bananas"
+          },
+          {
+            "name": "Berries & Grapes"
+          },
+          {
+            "name": "Tropical Fruit"
+          },
+          {
+            "name": "Melons & Stone Fruit"
+          }
+        ]
+      },
+      {
+        "category": "Fresh Herbs",
+        "subcategories": [
+          {
+            "name": "Everyday Herbs"
+          },
+          {
+            "name": "Woody Herbs"
+          },
+          {
+            "name": "Potted & Packed Herbs"
+          }
+        ]
+      },
+      {
+        "category": "Salad Ingredients",
+        "subcategories": [
+          {
+            "name": "Lettuce & Leaves"
+          },
+          {
+            "name": "Tomatoes"
+          },
+          {
+            "name": "Cucumber & Peppers"
+          },
+          {
+            "name": "Salad Kits & Bags"
+          }
+        ]
+      },
+      {
+        "category": "Fresh Vegetables",
+        "subcategories": [
+          {
+            "name": "Potatoes & Sweet Potatoes"
+          },
+          {
+            "name": "Onions & Garlic"
+          },
+          {
+            "name": "Root Vegetables"
+          },
+          {
+            "name": "Leafy Greens"
+          },
+          {
+            "name": "Pumpkin & Squash"
+          },
+          {
+            "name": "Mushrooms"
+          },
+          {
+            "name": "Stir-Fry & Pre-Packed Veg"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Garden & Pool",
+    "categories": [
+      {
+        "category": "Gardening",
+        "subcategories": [
+          {
+            "name": "Plants & Seeds"
+          },
+          {
+            "name": "Pots & Planters"
+          },
+          {
+            "name": "Soil, Compost & Fertiliser"
+          },
+          {
+            "name": "Hoses & Watering"
+          },
+          {
+            "name": "Garden Hand Tools"
+          },
+          {
+            "name": "Pest & Weed Control"
+          }
+        ]
+      },
+      {
+        "category": "Garden Power Equipment",
+        "subcategories": [
+          {
+            "name": "Lawnmowers"
+          },
+          {
+            "name": "Brush Cutters & Trimmers"
+          },
+          {
+            "name": "Blowers & Hedge Trimmers"
+          },
+          {
+            "name": "Pressure Washers"
+          }
+        ]
+      },
+      {
+        "category": "Pool & Pool Care",
+        "subcategories": [
+          {
+            "name": "Pool Chemicals"
+          },
+          {
+            "name": "Pool Cleaning Equipment"
+          },
+          {
+            "name": "Pool Pumps & Filters"
+          },
+          {
+            "name": "Pool Toys & Floats"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Health & Pharmacy",
+    "categories": [
+      {
+        "category": "Allergy & Hay Fever",
+        "subcategories": [
+          {
+            "name": "Antihistamines"
+          },
+          {
+            "name": "Nasal Sprays"
+          },
+          {
+            "name": "Allergy Eye Drops"
+          }
+        ]
+      },
+      {
+        "category": "Home Test Kits",
+        "subcategories": [
+          {
+            "name": "Pregnancy & Ovulation Tests"
+          },
+          {
+            "name": "Infection Tests"
+          },
+          {
+            "name": "Blood Glucose & Cholesterol Tests"
+          }
+        ]
+      },
+      {
+        "category": "Children's Medicine",
+        "subcategories": [
+          {
+            "name": "Kids' Pain & Fever Relief"
+          },
+          {
+            "name": "Kids' Cough & Cold"
+          },
+          {
+            "name": "Kids' Tummy & Digestive"
+          }
+        ]
+      },
+      {
+        "category": "Cold & Flu",
+        "subcategories": [
+          {
+            "name": "Cold & Flu Tablets"
+          },
+          {
+            "name": "Cough Syrups & Lozenges"
+          },
+          {
+            "name": "Sore Throat Sprays"
+          },
+          {
+            "name": "Decongestants & Nasal Relief"
+          },
+          {
+            "name": "Chest Rubs & Inhalers"
+          }
+        ]
+      },
+      {
+        "category": "Worm & Parasite Treatment",
+        "subcategories": [
+          {
+            "name": "Deworming Tablets"
+          },
+          {
+            "name": "Lice Treatment"
+          },
+          {
+            "name": "Scabies & Skin Parasites"
+          }
+        ]
+      },
+      {
+        "category": "Diarrhoea & Constipation Relief",
+        "subcategories": [
+          {
+            "name": "Diarrhoea Relief"
+          },
+          {
+            "name": "Laxatives"
+          },
+          {
+            "name": "Rehydration Salts"
+          }
+        ]
+      },
+      {
+        "category": "Digestive Health",
+        "subcategories": [
+          {
+            "name": "Probiotics & Gut Health"
+          },
+          {
+            "name": "Digestive Enzymes & Fibre"
+          },
+          {
+            "name": "Bloating & Gas Relief"
+          },
+          {
+            "name": "Nausea & Motion Sickness"
+          }
+        ]
+      },
+      {
+        "category": "Eye & Ear Care",
+        "subcategories": [
+          {
+            "name": "Eye Drops"
+          },
+          {
+            "name": "Contact Lens Care"
+          },
+          {
+            "name": "Ear Drops & Wax Removal"
+          },
+          {
+            "name": "Reading Glasses"
+          }
+        ]
+      },
+      {
+        "category": "First Aid",
+        "subcategories": [
+          {
+            "name": "Plasters & Bandages"
+          },
+          {
+            "name": "Antiseptics & Wound Care"
+          },
+          {
+            "name": "Burns & Bites Care"
+          },
+          {
+            "name": "First Aid Kits"
+          },
+          {
+            "name": "Thermometers"
+          }
+        ]
+      },
+      {
+        "category": "Heartburn & Indigestion",
+        "subcategories": [
+          {
+            "name": "Antacids"
+          },
+          {
+            "name": "Reflux Relief"
+          },
+          {
+            "name": "Indigestion Tablets"
+          }
+        ]
+      },
+      {
+        "category": "Support Wear & Sewing Basics",
+        "subcategories": [
+          {
+            "name": "Compression Socks & Stockings"
+          },
+          {
+            "name": "Braces & Supports"
+          },
+          {
+            "name": "Sewing & Haberdashery Basics"
+          }
+        ]
+      },
+      {
+        "category": "Immune Support & Specialist Remedies",
+        "subcategories": [
+          {
+            "name": "Immune Boosters"
+          },
+          {
+            "name": "Chronic Care Supplements"
+          },
+          {
+            "name": "Specialist Remedies"
+          }
+        ]
+      },
+      {
+        "category": "Children's Vitamins",
+        "subcategories": [
+          {
+            "name": "Kids' Multivitamins"
+          },
+          {
+            "name": "Kids' Gummies"
+          },
+          {
+            "name": "Kids' Omega & Brain Support"
+          },
+          {
+            "name": "Kids' Immune Support"
+          }
+        ]
+      },
+      {
+        "category": "Medical Supplies & Equipment",
+        "subcategories": [
+          {
+            "name": "Blood Pressure Monitors"
+          },
+          {
+            "name": "Glucose Meters & Strips"
+          },
+          {
+            "name": "Mobility Aids"
+          },
+          {
+            "name": "Incontinence Care"
+          },
+          {
+            "name": "Masks & Gloves"
+          }
+        ]
+      },
+      {
+        "category": "Men's Health",
+        "subcategories": [
+          {
+            "name": "Prostate Health"
+          },
+          {
+            "name": "Hair Loss Treatment"
+          },
+          {
+            "name": "Men's Supplements"
+          }
+        ]
+      },
+      {
+        "category": "Muscle & Joint Pain",
+        "subcategories": [
+          {
+            "name": "Pain Gels & Creams"
+          },
+          {
+            "name": "Heat & Cold Therapy"
+          },
+          {
+            "name": "Joint Support Supplements"
+          }
+        ]
+      },
+      {
+        "category": "Dental & Mouth Care",
+        "subcategories": [
+          {
+            "name": "Toothache & Gum Relief"
+          },
+          {
+            "name": "Medicated Mouth Rinses"
+          },
+          {
+            "name": "Denture Care"
+          },
+          {
+            "name": "Dental Aids & Braces Care"
+          }
+        ]
+      },
+      {
+        "category": "General Pharmacy",
+        "subcategories": [
+          {
+            "name": "Everyday Remedies"
+          },
+          {
+            "name": "Health Monitors & Aids"
+          },
+          {
+            "name": "Hygiene Essentials"
+          },
+          {
+            "name": "Other Pharmacy Items"
+          }
+        ]
+      },
+      {
+        "category": "Pain Relief",
+        "subcategories": [
+          {
+            "name": "Paracetamol & Pain Tablets"
+          },
+          {
+            "name": "Anti-Inflammatories"
+          },
+          {
+            "name": "Headache & Migraine Relief"
+          },
+          {
+            "name": "Period Pain Relief"
+          }
+        ]
+      },
+      {
+        "category": "Sexual Health",
+        "subcategories": [
+          {
+            "name": "Sexual Wellness Supplements"
+          },
+          {
+            "name": "Intimate Treatments"
+          },
+          {
+            "name": "Fertility & Ovulation Support"
+          }
+        ]
+      },
+      {
+        "category": "Skin Conditions",
+        "subcategories": [
+          {
+            "name": "Eczema & Dry Skin"
+          },
+          {
+            "name": "Acne Treatments"
+          },
+          {
+            "name": "Fungal Infections"
+          },
+          {
+            "name": "Cold Sores & Warts"
+          },
+          {
+            "name": "Itch & Rash Relief"
+          },
+          {
+            "name": "Scar & Stretch Mark Care"
+          }
+        ]
+      },
+      {
+        "category": "Sleep, Mood & Nerves",
+        "subcategories": [
+          {
+            "name": "Sleep Aids"
+          },
+          {
+            "name": "Stress & Anxiety Relief"
+          },
+          {
+            "name": "Mood Support Supplements"
+          },
+          {
+            "name": "Natural Calming Remedies"
+          }
+        ]
+      },
+      {
+        "category": "Sports Nutrition & Weight Loss",
+        "subcategories": [
+          {
+            "name": "Protein Powders"
+          },
+          {
+            "name": "Pre-Workout & Energy"
+          },
+          {
+            "name": "Meal Replacement Shakes"
+          },
+          {
+            "name": "Weight-Loss Aids"
+          },
+          {
+            "name": "Amino & Recovery"
+          }
+        ]
+      },
+      {
+        "category": "Sun Protection",
+        "subcategories": [
+          {
+            "name": "Sunscreen Lotions"
+          },
+          {
+            "name": "Sunscreen Sprays"
+          },
+          {
+            "name": "After-Sun Care"
+          },
+          {
+            "name": "Kids' Sun Protection"
+          },
+          {
+            "name": "SPF Lip Balm"
+          }
+        ]
+      },
+      {
+        "category": "Traditional Remedies",
+        "subcategories": [
+          {
+            "name": "Herbal Tonics & Mixtures"
+          },
+          {
+            "name": "Traditional Teas & Infusions"
+          },
+          {
+            "name": "Ointments & Balms"
+          },
+          {
+            "name": "Traditional Oils & Powders"
+          }
+        ]
+      },
+      {
+        "category": "Vitamins & Supplements",
+        "subcategories": [
+          {
+            "name": "Multivitamins"
+          },
+          {
+            "name": "Vitamin C & Immune"
+          },
+          {
+            "name": "Vitamin D & B"
+          },
+          {
+            "name": "Iron, Zinc & Magnesium"
+          },
+          {
+            "name": "Omega-3 & Fish Oil"
+          },
+          {
+            "name": "Herbal & Specialty Supplements"
+          }
+        ]
+      },
+      {
+        "category": "Women's Health",
+        "subcategories": [
+          {
+            "name": "Period Care Relief"
+          },
+          {
+            "name": "Menopause Support"
+          },
+          {
+            "name": "Pregnancy & Fertility Support"
+          },
+          {
+            "name": "Vaginal & Intimate Care"
+          },
+          {
+            "name": "Urinary Health"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Kitchen & Homeware",
+    "categories": [
+      {
+        "category": "Baking Tins & Trays",
+        "subcategories": [
+          {
+            "name": "Cake Tins"
+          },
+          {
+            "name": "Baking Trays"
+          },
+          {
+            "name": "Muffin & Cupcake Pans"
+          },
+          {
+            "name": "Pie & Loaf Dishes"
+          },
+          {
+            "name": "Cooling Racks"
+          }
+        ]
+      },
+      {
+        "category": "Bar Tools",
+        "subcategories": [
+          {
+            "name": "Cocktail Shakers & Strainers"
+          },
+          {
+            "name": "Bottle Openers & Corkscrews"
+          },
+          {
+            "name": "Ice Buckets & Tongs"
+          },
+          {
+            "name": "Bar Sets"
+          }
+        ]
+      },
+      {
+        "category": "Bedding & Bath Linen",
+        "subcategories": [
+          {
+            "name": "Duvets & Duvet Covers"
+          },
+          {
+            "name": "Sheets & Pillowcases"
+          },
+          {
+            "name": "Pillows"
+          },
+          {
+            "name": "Blankets & Throws"
+          },
+          {
+            "name": "Bath Towels & Mats"
+          }
+        ]
+      },
+      {
+        "category": "Candles & Room Scents",
+        "subcategories": [
+          {
+            "name": "Scented Candles"
+          },
+          {
+            "name": "Plain Candles"
+          },
+          {
+            "name": "Diffusers & Reed Sticks"
+          },
+          {
+            "name": "Incense & Wax Melts"
+          }
+        ]
+      },
+      {
+        "category": "Pots & Pans",
+        "subcategories": [
+          {
+            "name": "Saucepans & Pots"
+          },
+          {
+            "name": "Frying Pans"
+          },
+          {
+            "name": "Pot & Pan Sets"
+          },
+          {
+            "name": "Pressure Cookers & Specialty Pots"
+          }
+        ]
+      },
+      {
+        "category": "Glasses & Mugs",
+        "subcategories": [
+          {
+            "name": "Drinking Glasses"
+          },
+          {
+            "name": "Mugs & Cups"
+          },
+          {
+            "name": "Wine & Cocktail Glasses"
+          },
+          {
+            "name": "Jugs & Pitchers"
+          }
+        ]
+      },
+      {
+        "category": "Fresh Flowers & Vases",
+        "subcategories": [
+          {
+            "name": "Bouquets"
+          },
+          {
+            "name": "Single Stems & Bunches"
+          },
+          {
+            "name": "Potted Plants"
+          },
+          {
+            "name": "Vases & Floral Accessories"
+          }
+        ]
+      },
+      {
+        "category": "Home Decor",
+        "subcategories": [
+          {
+            "name": "Wall Art & Frames"
+          },
+          {
+            "name": "Cushions & Throws"
+          },
+          {
+            "name": "Ornaments & Figurines"
+          },
+          {
+            "name": "Clocks & Mirrors"
+          },
+          {
+            "name": "Artificial Plants"
+          }
+        ]
+      },
+      {
+        "category": "Food Storage & Organisers",
+        "subcategories": [
+          {
+            "name": "Food Containers"
+          },
+          {
+            "name": "Jars & Canisters"
+          },
+          {
+            "name": "Lunch Boxes"
+          },
+          {
+            "name": "Drawer & Cupboard Organisers"
+          },
+          {
+            "name": "Bread Bins"
+          }
+        ]
+      },
+      {
+        "category": "Tea Towels, Aprons & Oven Gloves",
+        "subcategories": [
+          {
+            "name": "Tea Towels & Dishcloths"
+          },
+          {
+            "name": "Aprons"
+          },
+          {
+            "name": "Oven Gloves & Pot Holders"
+          }
+        ]
+      },
+      {
+        "category": "Kitchen Tools",
+        "subcategories": [
+          {
+            "name": "Knives & Chopping Boards"
+          },
+          {
+            "name": "Spatulas & Spoons"
+          },
+          {
+            "name": "Peelers & Graters"
+          },
+          {
+            "name": "Measuring Cups & Scales"
+          },
+          {
+            "name": "Colanders & Strainers"
+          },
+          {
+            "name": "Can & Bottle Openers"
+          }
+        ]
+      },
+      {
+        "category": "Laundry Accessories",
+        "subcategories": [
+          {
+            "name": "Washing Baskets & Bags"
+          },
+          {
+            "name": "Pegs & Washing Lines"
+          },
+          {
+            "name": "Ironing Boards & Accessories"
+          },
+          {
+            "name": "Drying Racks"
+          }
+        ]
+      },
+      {
+        "category": "Plates, Bowls & Cutlery",
+        "subcategories": [
+          {
+            "name": "Dinner Plates & Sets"
+          },
+          {
+            "name": "Bowls"
+          },
+          {
+            "name": "Cutlery Sets"
+          },
+          {
+            "name": "Serving Platters & Dishes"
+          }
+        ]
+      },
+      {
+        "category": "Flasks & Travel Mugs",
+        "subcategories": [
+          {
+            "name": "Vacuum Flasks"
+          },
+          {
+            "name": "Travel Mugs"
+          },
+          {
+            "name": "Water Bottles"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Cleaning & Household",
+    "categories": [
+      {
+        "category": "Air Fresheners & Room Sprays",
+        "subcategories": [
+          {
+            "name": "Aerosol Air Fresheners"
+          },
+          {
+            "name": "Plug-In Fresheners"
+          },
+          {
+            "name": "Car & Fabric Fresheners"
+          }
+        ]
+      },
+      {
+        "category": "Bleach & Disinfectants",
+        "subcategories": [
+          {
+            "name": "Bleach"
+          },
+          {
+            "name": "Disinfectant Liquids"
+          },
+          {
+            "name": "Disinfectant Wipes & Sprays"
+          },
+          {
+            "name": "Antibacterial Cleaners"
+          }
+        ]
+      },
+      {
+        "category": "Brooms, Mops & Buckets",
+        "subcategories": [
+          {
+            "name": "Brooms & Dustpans"
+          },
+          {
+            "name": "Mops & Mop Heads"
+          },
+          {
+            "name": "Buckets & Wringers"
+          },
+          {
+            "name": "Scrubbing Brushes"
+          }
+        ]
+      },
+      {
+        "category": "Cleaning Cloths & Sponges",
+        "subcategories": [
+          {
+            "name": "Sponges & Scourers"
+          },
+          {
+            "name": "Cleaning Cloths"
+          },
+          {
+            "name": "Steel Wool & Pads"
+          },
+          {
+            "name": "Rubber Gloves"
+          }
+        ]
+      },
+      {
+        "category": "Dishwashing",
+        "subcategories": [
+          {
+            "name": "Dishwashing Liquid"
+          },
+          {
+            "name": "Dishwasher Tablets & Rinse Aid"
+          },
+          {
+            "name": "Dishwasher Salt"
+          },
+          {
+            "name": "Dish Brushes & Racks"
+          }
+        ]
+      },
+      {
+        "category": "Drain Unblockers",
+        "subcategories": [
+          {
+            "name": "Drain Gels & Liquids"
+          },
+          {
+            "name": "Drain Powders"
+          },
+          {
+            "name": "Plungers & Drain Tools"
+          }
+        ]
+      },
+      {
+        "category": "Rubbish Bins",
+        "subcategories": [
+          {
+            "name": "Kitchen Bins"
+          },
+          {
+            "name": "Pedal & Swing Bins"
+          },
+          {
+            "name": "Outdoor & Wheelie Bins"
+          },
+          {
+            "name": "Bin Bags & Liners"
+          }
+        ]
+      },
+      {
+        "category": "Dusters & Fly Swatters",
+        "subcategories": [
+          {
+            "name": "Dusters & Feather Dusters"
+          },
+          {
+            "name": "Fly Swatters"
+          },
+          {
+            "name": "Static Dusting Cloths"
+          }
+        ]
+      },
+      {
+        "category": "Floor & Carpet Care",
+        "subcategories": [
+          {
+            "name": "Floor Cleaners"
+          },
+          {
+            "name": "Carpet Cleaners & Shampoo"
+          },
+          {
+            "name": "Floor Polish & Wax"
+          },
+          {
+            "name": "Stain Removers"
+          }
+        ]
+      },
+      {
+        "category": "Foil, Cling Wrap & Food Bags",
+        "subcategories": [
+          {
+            "name": "Aluminium Foil"
+          },
+          {
+            "name": "Cling Wrap"
+          },
+          {
+            "name": "Freezer & Sandwich Bags"
+          },
+          {
+            "name": "Baking Paper & Parchment"
+          }
+        ]
+      },
+      {
+        "category": "All-Purpose Cleaners",
+        "subcategories": [
+          {
+            "name": "Multi-Surface Sprays"
+          },
+          {
+            "name": "Kitchen Cleaners"
+          },
+          {
+            "name": "Bathroom & Toilet Cleaners"
+          },
+          {
+            "name": "Grease & Mould Removers"
+          }
+        ]
+      },
+      {
+        "category": "Paper Towels & Serviettes",
+        "subcategories": [
+          {
+            "name": "Kitchen Paper Towels"
+          },
+          {
+            "name": "Serviettes & Napkins"
+          },
+          {
+            "name": "Tissues & Wipes"
+          }
+        ]
+      },
+      {
+        "category": "Laundry",
+        "subcategories": [
+          {
+            "name": "Washing Powder"
+          },
+          {
+            "name": "Washing Liquid & Capsules"
+          },
+          {
+            "name": "Fabric Softener"
+          },
+          {
+            "name": "Stain Removers & Boosters"
+          },
+          {
+            "name": "Hand-Wash & Bleach Additives"
+          }
+        ]
+      },
+      {
+        "category": "Oven Cleaners",
+        "subcategories": [
+          {
+            "name": "Oven & Grill Cleaners"
+          },
+          {
+            "name": "Oven Liners & Accessories"
+          },
+          {
+            "name": "Stove-Top Cleaners"
+          }
+        ]
+      },
+      {
+        "category": "Pest Control",
+        "subcategories": [
+          {
+            "name": "Insect Sprays"
+          },
+          {
+            "name": "Mosquito Repellents"
+          },
+          {
+            "name": "Rodent Control"
+          },
+          {
+            "name": "Ant & Cockroach Baits"
+          },
+          {
+            "name": "Moth & Fabric Pest Protection"
+          }
+        ]
+      },
+      {
+        "category": "Furniture Polish",
+        "subcategories": [
+          {
+            "name": "Wood Polish"
+          },
+          {
+            "name": "Leather & Vinyl Care"
+          },
+          {
+            "name": "Stainless Steel & Metal Polish"
+          },
+          {
+            "name": "Dusting Sprays"
+          }
+        ]
+      },
+      {
+        "category": "Shoe Care",
+        "subcategories": [
+          {
+            "name": "Shoe Polish"
+          },
+          {
+            "name": "Shoe Brushes & Cloths"
+          },
+          {
+            "name": "Waterproofing & Protectors"
+          },
+          {
+            "name": "Insoles & Laces"
+          }
+        ]
+      },
+      {
+        "category": "Toilet Paper",
+        "subcategories": [
+          {
+            "name": "Standard Rolls"
+          },
+          {
+            "name": "Bulk & Value Packs"
+          },
+          {
+            "name": "Toilet Wipes"
+          }
+        ]
+      },
+      {
+        "category": "Glass & Window Cleaners",
+        "subcategories": [
+          {
+            "name": "Window Sprays"
+          },
+          {
+            "name": "Glass Wipes"
+          },
+          {
+            "name": "Squeegees & Window Tools"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Bags & Luggage",
+    "categories": [
+      {
+        "category": "Backpacks",
+        "subcategories": [
+          {
+            "name": "School Backpacks"
+          },
+          {
+            "name": "Hiking & Travel Backpacks"
+          },
+          {
+            "name": "Laptop Backpacks"
+          },
+          {
+            "name": "Kids' Backpacks"
+          }
+        ]
+      },
+      {
+        "category": "Handbags & Toiletry Bags",
+        "subcategories": [
+          {
+            "name": "Handbags"
+          },
+          {
+            "name": "Toiletry & Vanity Bags"
+          },
+          {
+            "name": "Makeup Cases"
+          },
+          {
+            "name": "Wallets & Purses"
+          }
+        ]
+      },
+      {
+        "category": "Laptop Bags",
+        "subcategories": [
+          {
+            "name": "Laptop Sleeves"
+          },
+          {
+            "name": "Briefcases & Messenger Bags"
+          },
+          {
+            "name": "Tablet Cases"
+          }
+        ]
+      },
+      {
+        "category": "Travel Accessories",
+        "subcategories": [
+          {
+            "name": "Luggage Locks & Tags"
+          },
+          {
+            "name": "Packing Cubes & Organisers"
+          },
+          {
+            "name": "Travel Pillows & Blankets"
+          },
+          {
+            "name": "Passport Holders"
+          }
+        ]
+      },
+      {
+        "category": "Suitcases",
+        "subcategories": [
+          {
+            "name": "Cabin Suitcases"
+          },
+          {
+            "name": "Medium Suitcases"
+          },
+          {
+            "name": "Large Suitcases"
+          },
+          {
+            "name": "Suitcase Sets"
+          },
+          {
+            "name": "Duffel Bags"
+          }
+        ]
+      },
+      {
+        "category": "Reusable Shopping Bags",
+        "subcategories": [
+          {
+            "name": "Fabric Shopping Bags"
+          },
+          {
+            "name": "Plastic Reusable Bags"
+          },
+          {
+            "name": "Insulated Shopping Bags"
+          },
+          {
+            "name": "Foldable Bags"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Meat & Poultry",
+    "categories": [
+      {
+        "category": "Beef",
+        "subcategories": [
+          {
+            "name": "Steaks"
+          },
+          {
+            "name": "Roasts & Casseroles"
+          },
+          {
+            "name": "Stewing & Braising Cuts"
+          },
+          {
+            "name": "Beef Ribs & Oxtail"
+          }
+        ]
+      },
+      {
+        "category": "Biltong & Droëwors",
+        "subcategories": [
+          {
+            "name": "Beef Biltong"
+          },
+          {
+            "name": "Game Biltong"
+          },
+          {
+            "name": "Droëwors"
+          },
+          {
+            "name": "Biltong Snack Packs"
+          }
+        ]
+      },
+      {
+        "category": "Boerewors & Sausages",
+        "subcategories": [
+          {
+            "name": "Boerewors"
+          },
+          {
+            "name": "Fresh Sausages"
+          },
+          {
+            "name": "Specialty Sausages"
+          }
+        ]
+      },
+      {
+        "category": "Burgers & Meatballs",
+        "subcategories": [
+          {
+            "name": "Beef Burgers"
+          },
+          {
+            "name": "Chicken Burgers"
+          },
+          {
+            "name": "Meatballs & Frikkadels"
+          }
+        ]
+      },
+      {
+        "category": "Crumbed Chicken",
+        "subcategories": [
+          {
+            "name": "Chicken Nuggets"
+          },
+          {
+            "name": "Chicken Strips & Fillets"
+          },
+          {
+            "name": "Crumbed Schnitzels"
+          }
+        ]
+      },
+      {
+        "category": "Festive Meats",
+        "subcategories": [
+          {
+            "name": "Turkey"
+          },
+          {
+            "name": "Gammons & Hams"
+          },
+          {
+            "name": "Festive Roasts"
+          },
+          {
+            "name": "Stuffed & Rolled Joints"
+          }
+        ]
+      },
+      {
+        "category": "Fresh Chicken & Poultry",
+        "subcategories": [
+          {
+            "name": "Whole Chickens"
+          },
+          {
+            "name": "Breasts & Fillets"
+          },
+          {
+            "name": "Thighs & Drumsticks"
+          },
+          {
+            "name": "Wings"
+          },
+          {
+            "name": "Mixed Chicken Portions"
+          },
+          {
+            "name": "Duck & Other Poultry"
+          }
+        ]
+      },
+      {
+        "category": "Lamb",
+        "subcategories": [
+          {
+            "name": "Lamb Chops"
+          },
+          {
+            "name": "Leg & Shoulder"
+          },
+          {
+            "name": "Lamb Stew & Neck"
+          },
+          {
+            "name": "Lamb Ribs"
+          }
+        ]
+      },
+      {
+        "category": "Liver & Offal",
+        "subcategories": [
+          {
+            "name": "Chicken Livers"
+          },
+          {
+            "name": "Beef & Lamb Liver"
+          },
+          {
+            "name": "Tripe & Trotters"
+          },
+          {
+            "name": "Gizzards & Other Offal"
+          }
+        ]
+      },
+      {
+        "category": "Mince",
+        "subcategories": [
+          {
+            "name": "Beef Mince"
+          },
+          {
+            "name": "Lamb & Pork Mince"
+          },
+          {
+            "name": "Chicken & Turkey Mince"
+          },
+          {
+            "name": "Lean & Extra-Lean Mince"
+          }
+        ]
+      },
+      {
+        "category": "Smoked Meats",
+        "subcategories": [
+          {
+            "name": "Smoked Sausages"
+          },
+          {
+            "name": "Smoked Chicken"
+          },
+          {
+            "name": "Smoked Pork & Ribs"
+          }
+        ]
+      },
+      {
+        "category": "Pork",
+        "subcategories": [
+          {
+            "name": "Pork Chops"
+          },
+          {
+            "name": "Pork Belly & Roasts"
+          },
+          {
+            "name": "Pork Loin & Steaks"
+          }
+        ]
+      },
+      {
+        "category": "Marinated & Ready-to-Braai",
+        "subcategories": [
+          {
+            "name": "Marinated Chicken"
+          },
+          {
+            "name": "Marinated Chops & Steaks"
+          },
+          {
+            "name": "Braai Packs & Combos"
+          }
+        ]
+      },
+      {
+        "category": "Ribs",
+        "subcategories": [
+          {
+            "name": "Pork Ribs"
+          },
+          {
+            "name": "Beef Ribs"
+          },
+          {
+            "name": "Lamb Ribs"
+          },
+          {
+            "name": "Marinated Ribs"
+          }
+        ]
+      },
+      {
+        "category": "Kebabs & Skewers",
+        "subcategories": [
+          {
+            "name": "Chicken Skewers"
+          },
+          {
+            "name": "Beef & Lamb Skewers"
+          },
+          {
+            "name": "Sosaties"
+          },
+          {
+            "name": "Vegetable Skewers"
+          }
+        ]
+      },
+      {
+        "category": "Game & Venison",
+        "subcategories": [
+          {
+            "name": "Venison Cuts"
+          },
+          {
+            "name": "Ostrich"
+          },
+          {
+            "name": "Game Sausages & Mince"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Dairy & Eggs",
+    "categories": [
+      {
+        "category": "Butter & Margarine",
+        "subcategories": [
+          {
+            "name": "Butter"
+          },
+          {
+            "name": "Margarine & Baking Spreads"
+          },
+          {
+            "name": "Plant-Based Spreads"
+          }
+        ]
+      },
+      {
+        "category": "Cheese",
+        "subcategories": [
+          {
+            "name": "Hard & Block Cheese"
+          },
+          {
+            "name": "Sliced & Grated Cheese"
+          },
+          {
+            "name": "Cream & Soft Cheese"
+          },
+          {
+            "name": "Specialty & Blue Cheese"
+          },
+          {
+            "name": "Cheese Spreads & Triangles"
+          }
+        ]
+      },
+      {
+        "category": "Eggs",
+        "subcategories": [
+          {
+            "name": "Standard Eggs"
+          },
+          {
+            "name": "Free-Range Eggs"
+          },
+          {
+            "name": "Value & Bulk Trays"
+          }
+        ]
+      },
+      {
+        "category": "Milk & Cream",
+        "subcategories": [
+          {
+            "name": "Fresh Full-Cream Milk"
+          },
+          {
+            "name": "Low-Fat & Fat-Free Milk"
+          },
+          {
+            "name": "Cream & Whipping Cream"
+          },
+          {
+            "name": "Lactose-Free & Specialty Milk"
+          }
+        ]
+      },
+      {
+        "category": "Yoghurt",
+        "subcategories": [
+          {
+            "name": "Plain & Greek Yoghurt"
+          },
+          {
+            "name": "Flavoured Yoghurt"
+          },
+          {
+            "name": "Kids' Yoghurt"
+          },
+          {
+            "name": "Low-Fat & High-Protein Yoghurt"
+          },
+          {
+            "name": "Plant-Based Yoghurt"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Car Care",
+    "categories": [
+      {
+        "category": "Car Accessories",
+        "subcategories": [
+          {
+            "name": "Seat Covers & Mats"
+          },
+          {
+            "name": "Phone Holders & Chargers"
+          },
+          {
+            "name": "Organisers & Air Fresheners"
+          },
+          {
+            "name": "Emergency & Safety Gear"
+          }
+        ]
+      },
+      {
+        "category": "Car Cleaning & Polish",
+        "subcategories": [
+          {
+            "name": "Car Wash & Shampoo"
+          },
+          {
+            "name": "Polish & Wax"
+          },
+          {
+            "name": "Interior Cleaners"
+          },
+          {
+            "name": "Cloths & Sponges"
+          }
+        ]
+      },
+      {
+        "category": "Oils, Fluids & Servicing",
+        "subcategories": [
+          {
+            "name": "Engine Oil"
+          },
+          {
+            "name": "Coolant & Brake Fluid"
+          },
+          {
+            "name": "Filters & Spark Plugs"
+          },
+          {
+            "name": "Wiper Blades & Bulbs"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Party & Gifting",
+    "categories": [
+      {
+        "category": "Balloons",
+        "subcategories": [
+          {
+            "name": "Latex Balloons"
+          },
+          {
+            "name": "Foil Balloons"
+          },
+          {
+            "name": "Helium & Balloon Accessories"
+          }
+        ]
+      },
+      {
+        "category": "Party Decorations",
+        "subcategories": [
+          {
+            "name": "Banners & Bunting"
+          },
+          {
+            "name": "Streamers & Confetti"
+          },
+          {
+            "name": "Table Decor"
+          },
+          {
+            "name": "Photo Props"
+          }
+        ]
+      },
+      {
+        "category": "Festive Season",
+        "subcategories": [
+          {
+            "name": "Christmas Decor"
+          },
+          {
+            "name": "Christmas Crackers & Stockings"
+          },
+          {
+            "name": "Tree & Lights"
+          },
+          {
+            "name": "Festive Tableware"
+          }
+        ]
+      },
+      {
+        "category": "Gift Wrap, Boxes & Bags",
+        "subcategories": [
+          {
+            "name": "Wrapping Paper"
+          },
+          {
+            "name": "Gift Bags"
+          },
+          {
+            "name": "Gift Boxes"
+          },
+          {
+            "name": "Ribbons & Bows"
+          }
+        ]
+      },
+      {
+        "category": "Greeting Cards",
+        "subcategories": [
+          {
+            "name": "Birthday Cards"
+          },
+          {
+            "name": "Love & Anniversary Cards"
+          },
+          {
+            "name": "Congratulations & Sympathy Cards"
+          },
+          {
+            "name": "Thank You & Blank Cards"
+          }
+        ]
+      },
+      {
+        "category": "Invitations",
+        "subcategories": [
+          {
+            "name": "Birthday Invitations"
+          },
+          {
+            "name": "Kids' Party Invitations"
+          },
+          {
+            "name": "Wedding & Event Invitations"
+          }
+        ]
+      },
+      {
+        "category": "Novelty Gifts & Toys",
+        "subcategories": [
+          {
+            "name": "Party Favours & Loot Bags"
+          },
+          {
+            "name": "Gag Gifts"
+          },
+          {
+            "name": "Small Toys & Games"
+          },
+          {
+            "name": "Novelty Gift Sets"
+          }
+        ]
+      },
+      {
+        "category": "Cake Candles",
+        "subcategories": [
+          {
+            "name": "Number Candles"
+          },
+          {
+            "name": "Birthday Candles"
+          },
+          {
+            "name": "Sparkler Candles"
+          }
+        ]
+      },
+      {
+        "category": "Disposable Party Tableware",
+        "subcategories": [
+          {
+            "name": "Paper Plates"
+          },
+          {
+            "name": "Cups & Straws"
+          },
+          {
+            "name": "Disposable Cutlery"
+          },
+          {
+            "name": "Table Covers"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Pet Supplies",
+    "categories": [
+      {
+        "category": "Cat Food & Accessories",
+        "subcategories": [
+          {
+            "name": "Dry Cat Food"
+          },
+          {
+            "name": "Wet Cat Food"
+          },
+          {
+            "name": "Cat Treats"
+          },
+          {
+            "name": "Cat Bowls & Feeders"
+          },
+          {
+            "name": "Cat Toys & Scratchers"
+          }
+        ]
+      },
+      {
+        "category": "Cat Litter & Trays",
+        "subcategories": [
+          {
+            "name": "Clumping Litter"
+          },
+          {
+            "name": "Non-Clumping Litter"
+          },
+          {
+            "name": "Litter Trays & Scoops"
+          }
+        ]
+      },
+      {
+        "category": "Dog Food & Accessories",
+        "subcategories": [
+          {
+            "name": "Dry Dog Food"
+          },
+          {
+            "name": "Wet Dog Food"
+          },
+          {
+            "name": "Dog Treats & Chews"
+          },
+          {
+            "name": "Dog Bowls & Feeders"
+          },
+          {
+            "name": "Collars, Leads & Toys"
+          }
+        ]
+      },
+      {
+        "category": "Pet Health",
+        "subcategories": [
+          {
+            "name": "Flea & Tick Treatment"
+          },
+          {
+            "name": "Pet Deworming"
+          },
+          {
+            "name": "Pet Supplements"
+          },
+          {
+            "name": "Pet First Aid"
+          }
+        ]
+      },
+      {
+        "category": "Pet Grooming & Hygiene",
+        "subcategories": [
+          {
+            "name": "Pet Shampoo & Conditioner"
+          },
+          {
+            "name": "Brushes & Combs"
+          },
+          {
+            "name": "Pet Wipes & Odour Control"
+          },
+          {
+            "name": "Poop Bags & Scoops"
+          }
+        ]
+      },
+      {
+        "category": "Pet Beds & Baskets",
+        "subcategories": [
+          {
+            "name": "Dog Beds"
+          },
+          {
+            "name": "Cat Beds & Baskets"
+          },
+          {
+            "name": "Blankets & Mats"
+          },
+          {
+            "name": "Travel Crates & Carriers"
+          }
+        ]
+      },
+      {
+        "category": "Small Animals",
+        "subcategories": [
+          {
+            "name": "Rabbit & Guinea Pig Supplies"
+          },
+          {
+            "name": "Bird Food & Accessories"
+          },
+          {
+            "name": "Fish Food & Aquarium Care"
+          },
+          {
+            "name": "Hamster & Rodent Supplies"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Prepared Meals & Desserts",
+    "categories": [
+      {
+        "category": "Desserts & Puddings",
+        "subcategories": [
+          {
+            "name": "Malva & Traditional Puddings"
+          },
+          {
+            "name": "Cheesecakes"
+          },
+          {
+            "name": "Mousses & Custard Pots"
+          },
+          {
+            "name": "Fresh Tarts & Pastries"
+          }
+        ]
+      },
+      {
+        "category": "Party Platters & Entertaining",
+        "subcategories": [
+          {
+            "name": "Snack Platters"
+          },
+          {
+            "name": "Sandwich & Sushi Platters"
+          },
+          {
+            "name": "Cheese & Deli Platters"
+          },
+          {
+            "name": "Finger Food & Canapés"
+          }
+        ]
+      },
+      {
+        "category": "Grab-and-Go",
+        "subcategories": [
+          {
+            "name": "Lunch Boxes & Snack Packs"
+          },
+          {
+            "name": "Fruit Cups & Veg Sticks"
+          },
+          {
+            "name": "Sushi & Rice Bowls"
+          }
+        ]
+      },
+      {
+        "category": "Fresh Sauces & Pastes",
+        "subcategories": [
+          {
+            "name": "Fresh Pasta Sauces"
+          },
+          {
+            "name": "Pesto & Pastes"
+          },
+          {
+            "name": "Fresh Gravies & Dressings"
+          }
+        ]
+      },
+      {
+        "category": "Heat-and-Eat Meals",
+        "subcategories": [
+          {
+            "name": "Pasta & Lasagne"
+          },
+          {
+            "name": "Curries & Rice Meals"
+          },
+          {
+            "name": "Traditional SA Meals"
+          },
+          {
+            "name": "Single-Portion Meals"
+          }
+        ]
+      },
+      {
+        "category": "Pies & Quiches",
+        "subcategories": [
+          {
+            "name": "Savoury Pies"
+          },
+          {
+            "name": "Quiches & Tarts"
+          },
+          {
+            "name": "Mini Pies & Pastries"
+          }
+        ]
+      },
+      {
+        "category": "Pizza & Pizza Bases",
+        "subcategories": [
+          {
+            "name": "Fresh Pizza"
+          },
+          {
+            "name": "Pizza Bases & Dough"
+          },
+          {
+            "name": "Pizza Toppings & Sauces"
+          }
+        ]
+      },
+      {
+        "category": "Cook-at-Home Meals",
+        "subcategories": [
+          {
+            "name": "Stir-Fry Kits"
+          },
+          {
+            "name": "Meal Prep Packs"
+          },
+          {
+            "name": "Fresh Pasta"
+          }
+        ]
+      },
+      {
+        "category": "Fresh Salads",
+        "subcategories": [
+          {
+            "name": "Green Salads"
+          },
+          {
+            "name": "Pasta & Potato Salads"
+          },
+          {
+            "name": "Coleslaw & Side Salads"
+          },
+          {
+            "name": "Salad Kits & Bowls"
+          }
+        ]
+      },
+      {
+        "category": "Fresh Soups",
+        "subcategories": [
+          {
+            "name": "Vegetable Soups"
+          },
+          {
+            "name": "Creamy Soups"
+          },
+          {
+            "name": "Chicken & Meat Soups"
+          }
+        ]
+      },
+      {
+        "category": "Subs, Sandwiches & Wraps",
+        "subcategories": [
+          {
+            "name": "Sandwiches"
+          },
+          {
+            "name": "Wraps & Rolls"
+          },
+          {
+            "name": "Subs & Baguettes"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Sport & Leisure",
+    "categories": [
+      {
+        "category": "Bikes & Accessories",
+        "subcategories": [
+          {
+            "name": "Kids' Bikes"
+          },
+          {
+            "name": "Adult Bikes"
+          },
+          {
+            "name": "Helmets & Safety"
+          },
+          {
+            "name": "Bike Accessories & Spares"
+          },
+          {
+            "name": "Bike Pumps & Locks"
+          }
+        ]
+      },
+      {
+        "category": "Ball & Team Sports",
+        "subcategories": [
+          {
+            "name": "Soccer"
+          },
+          {
+            "name": "Rugby"
+          },
+          {
+            "name": "Cricket"
+          },
+          {
+            "name": "Netball & Basketball"
+          },
+          {
+            "name": "Tennis & Racket Sports"
+          }
+        ]
+      },
+      {
+        "category": "Fishing",
+        "subcategories": [
+          {
+            "name": "Rods & Reels"
+          },
+          {
+            "name": "Tackle & Bait"
+          },
+          {
+            "name": "Fishing Line & Hooks"
+          },
+          {
+            "name": "Fishing Accessories"
+          }
+        ]
+      },
+      {
+        "category": "Fitness",
+        "subcategories": [
+          {
+            "name": "Weights & Dumbbells"
+          },
+          {
+            "name": "Yoga & Exercise Mats"
+          },
+          {
+            "name": "Resistance Bands"
+          },
+          {
+            "name": "Cardio Equipment"
+          },
+          {
+            "name": "Gym Accessories"
+          }
+        ]
+      },
+      {
+        "category": "Indoor Games & Activities",
+        "subcategories": [
+          {
+            "name": "Board Games"
+          },
+          {
+            "name": "Card Games & Dice"
+          },
+          {
+            "name": "Darts & Table Games"
+          },
+          {
+            "name": "Puzzles"
+          }
+        ]
+      },
+      {
+        "category": "Outdoor Games",
+        "subcategories": [
+          {
+            "name": "Garden & Lawn Games"
+          },
+          {
+            "name": "Beach & Water Games"
+          },
+          {
+            "name": "Play Balls & Frisbees"
+          },
+          {
+            "name": "Kites & Active Toys"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Stationery & Crafts",
+    "categories": [
+      {
+        "category": "Art & Craft Supplies",
+        "subcategories": [
+          {
+            "name": "Craft Kits"
+          },
+          {
+            "name": "Beads & Jewellery Making"
+          },
+          {
+            "name": "Modelling Clay & Dough"
+          },
+          {
+            "name": "Fabric & Felt"
+          },
+          {
+            "name": "Glitter & Decorations"
+          }
+        ]
+      },
+      {
+        "category": "Book Covers & Labels",
+        "subcategories": [
+          {
+            "name": "Book Covers"
+          },
+          {
+            "name": "Name Labels"
+          },
+          {
+            "name": "Sticker Labels"
+          }
+        ]
+      },
+      {
+        "category": "Books & Notepads",
+        "subcategories": [
+          {
+            "name": "Exercise Books"
+          },
+          {
+            "name": "Notebooks & Journals"
+          },
+          {
+            "name": "Notepads & Sticky Notes"
+          },
+          {
+            "name": "Diaries & Planners"
+          }
+        ]
+      },
+      {
+        "category": "Calculators",
+        "subcategories": [
+          {
+            "name": "Basic Calculators"
+          },
+          {
+            "name": "Scientific Calculators"
+          },
+          {
+            "name": "Desktop & Office Calculators"
+          }
+        ]
+      },
+      {
+        "category": "Colouring & Painting",
+        "subcategories": [
+          {
+            "name": "Crayons & Colouring Pencils"
+          },
+          {
+            "name": "Paints & Brushes"
+          },
+          {
+            "name": "Colouring Books"
+          },
+          {
+            "name": "Chalk & Pastels"
+          }
+        ]
+      },
+      {
+        "category": "Correction Tools",
+        "subcategories": [
+          {
+            "name": "Correction Fluid"
+          },
+          {
+            "name": "Correction Tape"
+          },
+          {
+            "name": "Erasers"
+          }
+        ]
+      },
+      {
+        "category": "Scissors & Glue",
+        "subcategories": [
+          {
+            "name": "Scissors"
+          },
+          {
+            "name": "Glue Sticks & Craft Glue"
+          },
+          {
+            "name": "Adhesive Tape"
+          },
+          {
+            "name": "Craft Knives & Cutting Mats"
+          }
+        ]
+      },
+      {
+        "category": "Files & Folders",
+        "subcategories": [
+          {
+            "name": "Lever Arch Files"
+          },
+          {
+            "name": "Ring Binders"
+          },
+          {
+            "name": "Document Folders & Wallets"
+          },
+          {
+            "name": "Dividers & Plastic Sleeves"
+          }
+        ]
+      },
+      {
+        "category": "Hobbies & Crafts",
+        "subcategories": [
+          {
+            "name": "Knitting & Crochet"
+          },
+          {
+            "name": "Sewing Supplies"
+          },
+          {
+            "name": "Model & Hobby Kits"
+          }
+        ]
+      },
+      {
+        "category": "Newspapers & Magazines",
+        "subcategories": [
+          {
+            "name": "Newspapers"
+          },
+          {
+            "name": "Lifestyle Magazines"
+          },
+          {
+            "name": "Kids' Magazines & Comics"
+          },
+          {
+            "name": "Puzzle & Hobby Magazines"
+          }
+        ]
+      },
+      {
+        "category": "Office Supplies",
+        "subcategories": [
+          {
+            "name": "Printer Paper & Envelopes"
+          },
+          {
+            "name": "Staples & Paper Clips"
+          },
+          {
+            "name": "Ink & Toner"
+          },
+          {
+            "name": "Desk Accessories"
+          }
+        ]
+      },
+      {
+        "category": "Paper & Cardboard",
+        "subcategories": [
+          {
+            "name": "Printer & Copy Paper"
+          },
+          {
+            "name": "Craft Paper & Cardboard"
+          },
+          {
+            "name": "Construction Paper"
+          },
+          {
+            "name": "Flip Chart & Poster Board"
+          }
+        ]
+      },
+      {
+        "category": "Pencil Cases",
+        "subcategories": [
+          {
+            "name": "Zip Pouches"
+          },
+          {
+            "name": "Hard Cases"
+          },
+          {
+            "name": "Multi-Compartment Cases"
+          }
+        ]
+      },
+      {
+        "category": "Pens, Pencils & Markers",
+        "subcategories": [
+          {
+            "name": "Ballpoint Pens"
+          },
+          {
+            "name": "Gel & Fountain Pens"
+          },
+          {
+            "name": "Pencils"
+          },
+          {
+            "name": "Markers & Highlighters"
+          },
+          {
+            "name": "Permanent Markers"
+          }
+        ]
+      },
+      {
+        "category": "Staplers & Hole Punches",
+        "subcategories": [
+          {
+            "name": "Staplers"
+          },
+          {
+            "name": "Staples & Removers"
+          },
+          {
+            "name": "Hole Punches"
+          }
+        ]
+      },
+      {
+        "category": "Rulers & Measuring Tools",
+        "subcategories": [
+          {
+            "name": "Rulers"
+          },
+          {
+            "name": "Compasses & Protractors"
+          },
+          {
+            "name": "Geometry Sets"
+          }
+        ]
+      },
+      {
+        "category": "Stationery Sets",
+        "subcategories": [
+          {
+            "name": "School Stationery Packs"
+          },
+          {
+            "name": "Back-to-School Sets"
+          },
+          {
+            "name": "Gift & Desk Sets"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Snacks & Sweets",
+    "categories": [
+      {
+        "category": "Biscuits, Rusks & Crackers",
+        "subcategories": [
+          {
+            "name": "Plain & Digestive Biscuits"
+          },
+          {
+            "name": "Cream & Filled Biscuits"
+          },
+          {
+            "name": "Rusks"
+          },
+          {
+            "name": "Savoury Crackers"
+          }
+        ]
+      },
+      {
+        "category": "Gum & Mints",
+        "subcategories": [
+          {
+            "name": "Chewing Gum"
+          },
+          {
+            "name": "Mints"
+          },
+          {
+            "name": "Throat Sweets"
+          }
+        ]
+      },
+      {
+        "category": "Chips, Popcorn & Pretzels",
+        "subcategories": [
+          {
+            "name": "Potato Chips"
+          },
+          {
+            "name": "Corn & Maize Snacks"
+          },
+          {
+            "name": "Popcorn"
+          },
+          {
+            "name": "Pretzels & Savoury Bites"
+          }
+        ]
+      },
+      {
+        "category": "Chocolate",
+        "subcategories": [
+          {
+            "name": "Slabs & Blocks"
+          },
+          {
+            "name": "Chocolate Bars"
+          },
+          {
+            "name": "Boxed Chocolates & Gifts"
+          },
+          {
+            "name": "Baking Chocolate"
+          },
+          {
+            "name": "Packaged Chocolate Treats"
+          }
+        ]
+      },
+      {
+        "category": "Nuts, Dried Fruit & Trail Mix",
+        "subcategories": [
+          {
+            "name": "Nuts"
+          },
+          {
+            "name": "Dried Fruit"
+          },
+          {
+            "name": "Trail Mixes"
+          },
+          {
+            "name": "Seeds & Kernels"
+          }
+        ]
+      },
+      {
+        "category": "Health Snacks & Energy Bars",
+        "subcategories": [
+          {
+            "name": "Protein Bars"
+          },
+          {
+            "name": "Muesli & Fruit Bars"
+          },
+          {
+            "name": "Healthy Crisps"
+          },
+          {
+            "name": "Fruit Snacks"
+          }
+        ]
+      },
+      {
+        "category": "Sweets & Candy",
+        "subcategories": [
+          {
+            "name": "Jelly Sweets"
+          },
+          {
+            "name": "Hard-Boiled Sweets"
+          },
+          {
+            "name": "Toffee & Chewy Sweets"
+          },
+          {
+            "name": "Lollipops & Novelty Candy"
+          },
+          {
+            "name": "Marshmallows"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Personal Care",
+    "categories": [
+      {
+        "category": "Bath, Shower & Soap",
+        "subcategories": [
+          {
+            "name": "Body Wash & Shower Gel"
+          },
+          {
+            "name": "Bar Soap"
+          },
+          {
+            "name": "Bubble Bath & Bath Salts"
+          },
+          {
+            "name": "Hand Wash"
+          }
+        ]
+      },
+      {
+        "category": "Skin & Beauty Care",
+        "subcategories": [
+          {
+            "name": "Face Wipes & Cleansers"
+          },
+          {
+            "name": "Moisturising Creams"
+          },
+          {
+            "name": "Lip Care"
+          },
+          {
+            "name": "Hand & Foot Care"
+          }
+        ]
+      },
+      {
+        "category": "Body Lotions & Care",
+        "subcategories": [
+          {
+            "name": "Body Lotions"
+          },
+          {
+            "name": "Body Butters & Oils"
+          },
+          {
+            "name": "Talc & Powder"
+          },
+          {
+            "name": "Body Mists & Splashes"
+          }
+        ]
+      },
+      {
+        "category": "Deodorant",
+        "subcategories": [
+          {
+            "name": "Roll-Ons"
+          },
+          {
+            "name": "Sprays"
+          },
+          {
+            "name": "Sticks & Creams"
+          }
+        ]
+      },
+      {
+        "category": "Face Care",
+        "subcategories": [
+          {
+            "name": "Face Wash"
+          },
+          {
+            "name": "Face Moisturisers"
+          },
+          {
+            "name": "Anti-Ageing Care"
+          },
+          {
+            "name": "Face Masks & Scrubs"
+          },
+          {
+            "name": "Acne Care"
+          }
+        ]
+      },
+      {
+        "category": "Hair Care",
+        "subcategories": [
+          {
+            "name": "Shampoo"
+          },
+          {
+            "name": "Conditioner"
+          },
+          {
+            "name": "Hair Treatments & Oils"
+          },
+          {
+            "name": "Styling Products"
+          },
+          {
+            "name": "Hair Colour"
+          },
+          {
+            "name": "Hair Accessories"
+          }
+        ]
+      },
+      {
+        "category": "Dental & Oral Care",
+        "subcategories": [
+          {
+            "name": "Toothpaste"
+          },
+          {
+            "name": "Toothbrushes"
+          },
+          {
+            "name": "Mouthwash & Floss"
+          },
+          {
+            "name": "Whitening & Denture Care"
+          }
+        ]
+      },
+      {
+        "category": "Feminine Hygiene",
+        "subcategories": [
+          {
+            "name": "Pads"
+          },
+          {
+            "name": "Tampons"
+          },
+          {
+            "name": "Panty Liners"
+          },
+          {
+            "name": "Menstrual Cups & Reusable Options"
+          }
+        ]
+      },
+      {
+        "category": "Intimate Health",
+        "subcategories": [
+          {
+            "name": "Condoms"
+          },
+          {
+            "name": "Lubricants"
+          },
+          {
+            "name": "Intimate Hygiene Wash"
+          }
+        ]
+      },
+      {
+        "category": "Shaving & Grooming",
+        "subcategories": [
+          {
+            "name": "Razors & Blades"
+          },
+          {
+            "name": "Shaving Foam & Gel"
+          },
+          {
+            "name": "Aftershave & Balm"
+          },
+          {
+            "name": "Hair Removal"
+          },
+          {
+            "name": "Beard Care & Trimmers"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Toys & Games",
+    "categories": [
+      {
+        "category": "Toy Cars",
+        "subcategories": [
+          {
+            "name": "Die-Cast Cars"
+          },
+          {
+            "name": "Remote Control Cars"
+          },
+          {
+            "name": "Track Sets & Garages"
+          },
+          {
+            "name": "Trucks & Construction Toys"
+          }
+        ]
+      },
+      {
+        "category": "Dolls & Accessories",
+        "subcategories": [
+          {
+            "name": "Fashion Dolls"
+          },
+          {
+            "name": "Baby Dolls"
+          },
+          {
+            "name": "Doll Houses & Accessories"
+          },
+          {
+            "name": "Doll Clothes"
+          }
+        ]
+      },
+      {
+        "category": "Playroom Essentials",
+        "subcategories": [
+          {
+            "name": "Building Blocks & Construction"
+          },
+          {
+            "name": "Arts & Crafts Play"
+          },
+          {
+            "name": "Educational Toys"
+          },
+          {
+            "name": "Toy Boxes & Storage"
+          }
+        ]
+      },
+      {
+        "category": "Board Games & Puzzles",
+        "subcategories": [
+          {
+            "name": "Board Games"
+          },
+          {
+            "name": "Jigsaw Puzzles"
+          },
+          {
+            "name": "Card Games"
+          },
+          {
+            "name": "Brain Teasers"
+          }
+        ]
+      },
+      {
+        "category": "Playsets",
+        "subcategories": [
+          {
+            "name": "Role-Play Sets"
+          },
+          {
+            "name": "Kitchen & Tool Sets"
+          },
+          {
+            "name": "Figure & Animal Sets"
+          },
+          {
+            "name": "Play Tents & Houses"
+          }
+        ]
+      },
+      {
+        "category": "Ride-On Toys",
+        "subcategories": [
+          {
+            "name": "Scooters"
+          },
+          {
+            "name": "Balance & Push Bikes"
+          },
+          {
+            "name": "Electric Ride-Ons"
+          },
+          {
+            "name": "Tricycles & Walkers"
+          }
+        ]
+      },
+      {
+        "category": "Plush Toys",
+        "subcategories": [
+          {
+            "name": "Teddy Bears"
+          },
+          {
+            "name": "Animal Plush"
+          },
+          {
+            "name": "Cuddle Blankets & Comforters"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "department": "Wine, Beer & Spirits (18+)",
+    "categories": [
+      {
+        "category": "Beer",
+        "subcategories": [
+          {
+            "name": "Lager"
+          },
+          {
+            "name": "Craft Beer & Ale"
+          },
+          {
+            "name": "Stout & Dark Beer"
+          },
+          {
+            "name": "Beer Multipacks & Cases"
+          }
+        ]
+      },
+      {
+        "category": "Ciders & Coolers",
+        "subcategories": [
+          {
+            "name": "Apple & Pear Cider"
+          },
+          {
+            "name": "Fruit Coolers"
+          },
+          {
+            "name": "Pre-Mixed Cocktails"
+          },
+          {
+            "name": "Cider & Cooler Multipacks"
+          }
+        ]
+      },
+      {
+        "category": "Liqueurs & Shooters",
+        "subcategories": [
+          {
+            "name": "Cream Liqueurs"
+          },
+          {
+            "name": "Fruit & Herbal Liqueurs"
+          },
+          {
+            "name": "Coffee & Chocolate Liqueurs"
+          },
+          {
+            "name": "Shooters & Minis"
+          }
+        ]
+      },
+      {
+        "category": "Liquor Gift Sets",
+        "subcategories": [
+          {
+            "name": "Whisky Gift Sets"
+          },
+          {
+            "name": "Gin & Vodka Gift Sets"
+          },
+          {
+            "name": "Wine Gift Packs"
+          },
+          {
+            "name": "Mixed Hampers"
+          }
+        ]
+      },
+      {
+        "category": "Low & No Alcohol",
+        "subcategories": [
+          {
+            "name": "Alcohol-Free Beer"
+          },
+          {
+            "name": "Low-Alcohol Wine"
+          },
+          {
+            "name": "Alcohol-Free Spirits & Cocktails"
+          },
+          {
+            "name": "Non-Alcoholic Sparkling"
+          }
+        ]
+      },
+      {
+        "category": "Smoking Accessories",
+        "subcategories": [
+          {
+            "name": "Cigarette Papers & Rollers"
+          },
+          {
+            "name": "Lighters & Matches"
+          },
+          {
+            "name": "Pipes & Tobacco Accessories"
+          },
+          {
+            "name": "Hookah & Accessories"
+          }
+        ]
+      },
+      {
+        "category": "Spirits",
+        "subcategories": [
+          {
+            "name": "Brandy"
+          },
+          {
+            "name": "Cane Spirit"
+          },
+          {
+            "name": "Cognac"
+          },
+          {
+            "name": "Gin"
+          },
+          {
+            "name": "Rum"
+          },
+          {
+            "name": "Tequila"
+          },
+          {
+            "name": "Vodka"
+          },
+          {
+            "name": "Whisky"
+          },
+          {
+            "name": "Flavoured Spirits & Aperitifs"
+          }
+        ]
+      },
+      {
+        "category": "Wine",
+        "subcategories": [
+          {
+            "name": "Red Wine"
+          },
+          {
+            "name": "White Wine"
+          },
+          {
+            "name": "Rosé"
+          },
+          {
+            "name": "Sparkling & Champagne"
+          },
+          {
+            "name": "Dessert & Fortified Wine"
+          },
+          {
+            "name": "Boxed Wine"
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -77,7 +77,7 @@ describe("marketBrowseCategories", () => {
   it("uses master catalogue liquor subcategories instead of vendor taxonomy", () => {
     const categories = marketBrowseCategories(
       [{ id: "liquor", slug: "liquor-stores", name: "Liquor Stores", parent_id: null }],
-      [{ id: "liquor-department", name: "Liquor, Beer & Wine", sort_order: 110 }],
+      [{ id: "liquor-department", name: "Wine, Beer & Spirits (18+)", sort_order: 110 }],
       [
         { id: "beer", department_id: "liquor-department", name: "Beer", sort_order: 10 },
         { id: "spirits", department_id: "liquor-department", name: "Spirits", sort_order: 70 },
@@ -87,8 +87,8 @@ describe("marketBrowseCategories", () => {
     expect(categories.find((category) => category.slug === "alcohol")?.departments).toEqual([
       {
         id: "liquor-department",
-        slug: "liquor-beer-wine",
-        name: "Liquor, Beer & Wine",
+        slug: "wine-beer-spirits-18",
+        name: "Wine, Beer & Spirits (18+)",
         parent_id: null,
         subcategories: [
           { id: "beer", slug: "beer", name: "Beer", parent_id: "liquor-department", subcategories: [] },
@@ -98,12 +98,23 @@ describe("marketBrowseCategories", () => {
     ]);
   });
 
-  it("adds spirit types under the Spirits liquor category", () => {
+  it("uses every active spirit subcategory from the master catalogue", () => {
     const categories = marketBrowseCategories(
       [{ id: "liquor", slug: "liquor-stores", name: "Liquor Stores", parent_id: null }],
-      [{ id: "liquor-department", name: "Liquor, Beer & Wine", sort_order: 110 }],
+      [{ id: "liquor-department", name: "Wine, Beer & Spirits (18+)", sort_order: 110 }],
       [
         { id: "spirits", department_id: "liquor-department", name: "Spirits", sort_order: 70 },
+      ],
+      [
+        { id: "brandy", category_id: "spirits", name: "Brandy", sort_order: 1 },
+        { id: "cane", category_id: "spirits", name: "Cane Spirit", sort_order: 2 },
+        { id: "cognac", category_id: "spirits", name: "Cognac", sort_order: 3 },
+        { id: "gin", category_id: "spirits", name: "Gin", sort_order: 4 },
+        { id: "rum", category_id: "spirits", name: "Rum", sort_order: 5 },
+        { id: "tequila", category_id: "spirits", name: "Tequila", sort_order: 6 },
+        { id: "vodka", category_id: "spirits", name: "Vodka", sort_order: 7 },
+        { id: "whisky", category_id: "spirits", name: "Whisky", sort_order: 8 },
+        { id: "flavoured", category_id: "spirits", name: "Flavoured Spirits & Aperitifs", sort_order: 9 },
       ],
     );
 
@@ -115,14 +126,15 @@ describe("marketBrowseCategories", () => {
       .find((category) => category.name === "Spirits");
 
     expect(spirits?.subcategories?.map((spirit) => spirit.name)).toEqual([
-      "Gin",
-      "Vodka",
-      "Cognac",
-      "Whisky",
       "Brandy",
+      "Cane Spirit",
+      "Cognac",
+      "Gin",
       "Rum",
       "Tequila",
-      "Liqueur",
+      "Vodka",
+      "Whisky",
+      "Flavoured Spirits & Aperitifs",
     ]);
   });
 });

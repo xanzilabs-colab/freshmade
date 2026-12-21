@@ -4,9 +4,13 @@ export type CatalogueFieldValues = {
   sizeLabel: string | null;
   department: string | null;
   category: string | null;
+  subcategory?: string | null;
 };
 
-export type CatalogueFieldSuggestion = Pick<CatalogueFieldValues, "brand" | "sizeLabel" | "department" | "category"> & { index: number };
+export type CatalogueFieldSuggestion = Pick<CatalogueFieldValues, "brand" | "sizeLabel" | "department" | "category"> & {
+  index: number;
+  subcategory: string | null;
+};
 
 function isBlank(value: string | null) {
   return !value?.trim();
@@ -26,6 +30,9 @@ export function applyCatalogueFieldSuggestions<T extends CatalogueFieldValues>(
       sizeLabel: isBlank(row.sizeLabel) ? suggestion.sizeLabel : row.sizeLabel,
       department: isBlank(row.department) ? suggestion.department : row.department,
       category: isBlank(row.category) ? suggestion.category : row.category,
+      ...(row.subcategory === undefined
+        ? {}
+        : { subcategory: isBlank(row.subcategory) ? suggestion.subcategory : row.subcategory }),
     };
   });
 }

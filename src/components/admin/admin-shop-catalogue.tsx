@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Loader } from "@/components/ui/loader";
 import { normalizeCatalogueImport, parseCatalogueJson, type CatalogueImportRow } from "@/lib/shop-catalogue-import";
 import { filterShopCatalogueProducts } from "@/lib/shop-catalogue-filter";
+import { applyCatalogueFieldSuggestions } from "@/lib/shop-catalogue-enrichment";
+import { suggestCatalogueFields } from "@/lib/shop-catalogue-gemini";
 
 type Department = { id: string; name: string; sort_order: number; is_active: boolean };
 type Category = { id: string; department_id: string; name: string; sort_order: number; is_active: boolean };
@@ -48,6 +50,8 @@ export function AdminShopCatalogue() {
   const [subcategoryFilter, setSubcategoryFilter] = useState("");
   const [reviews, setReviews] = useState<CatalogueReview[]>([]);
   const [reviewSubcategory, setReviewSubcategory] = useState<Record<string, string>>({});
+  const [fillingFields, setFillingFields] = useState(false);
+  const [fillingReviewId, setFillingReviewId] = useState("");
   const [categoryBrands, setCategoryBrands] = useState<string[]>([]);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [loadingBrands, setLoadingBrands] = useState(false);
@@ -63,6 +67,27 @@ export function AdminShopCatalogue() {
     const reviewResponse = await fetch("/api/admin/shop-catalogue/review", { cache: "no-store" });
     const reviewResult = await reviewResponse.json() as { reviews?: CatalogueReview[]; error?: string };
     if (reviewResponse.ok) setReviews(reviewResult.reviews ?? []);
+  }
+
+  function activeTaxonomy() {
+    if (!data) throw new Error("The catalogue hierarchy has not loaded yet.");
+    const departments = data.departments.filter((item) => item.is_active);
+    const departmentNames = new Map(departments.map((item) => [item.id, item.name]));
+    const categories = data.categories.flatMap((item) => {
+      const department = departmentNames.get(item.department_id);
+      return item.is_active && department ? [{ department, name: item.name }] : [];
+    });
+    const activeCategories = new Map(data.categories.filter((item) => item.is_active).map((item) => [item.id, item]));
+    const subcategories = data.subcategories.flatMap((item) => {
+      const categoryRecord = activeCategories.get(item.category_id);
+      const category = categoryRecord?.name;
+      const department = categoryRecord ? departmentNames.get(categoryRecord.department_id) : undefined;
+      return item.is_active && category && department ? [{ department, category, name: item.name }] : [];
+    });
+    if (!departments.length || !categories.length || !subcategories.length) {
+      throw new Error("The complete active department, category and subcategory hierarchy is required for AI suggestions.");
+    }
+    return [departments.map((item) => item.name), categories, subcategories] as const;
   }
 
   useEffect(() => {
@@ -174,6 +199,33 @@ export function AdminShopCatalogue() {
     }
   }
 
+  async function suggestMissingImportFields(rows: CatalogueImportRow[]) {
+    setFillingFields(true);
+    setError("");
+    setMessage(`Asking AI to fill missing brand, size, department, category and subcategory fields for ${rows.length} products…`);
+    try {
+      const { suggestions, provider } = await suggestCatalogueFields(rows, ...activeTaxonomy());
+      const enrichedRows = applyCatalogueFieldSuggestions(rows, suggestions);
+      const filledFields = rows.reduce((count, row, index) => count + ([
+        "brand", "sizeLabel", "department", "category", "subcategory",
+      ] as const).filter((field) => !row[field]?.trim() && Boolean(enrichedRows[index][field]?.trim())).length, 0);
+      setImportRows((current) => applyCatalogueFieldSuggestions(current, suggestions));
+      setMessage(filledFields
+        ? `${provider} suggested ${filledFields} missing fields across ${rows.length} products. Review before importing.`
+        : `${rows.length} products are ready to review; ${provider} found no additional fields to fill.`);
+    } catch (reason) {
+      setError(`The JSON was read, but AI could not suggest missing fields. Review and fill them manually. ${reason instanceof Error ? reason.message : ""}`.trim());
+      setMessage(`${rows.length} products were parsed and remain available to review and import.`);
+    } finally {
+      setFillingFields(false);
+    }
+  }
+
+  async function fillImportFields() {
+    if (fillingFields || busy || !importRows.length) return;
+    await suggestMissingImportFields(importRows);
+  }
+
   async function readFile(file: File) {
     setError("");
     setMessage("");
@@ -187,13 +239,12 @@ export function AdminShopCatalogue() {
       setImportDepartmentId("");
       setImportCategoryId("");
       setImportSubcategoryId("");
-      setMessage(`${rows.length} products parsed. Review and assign their department, category and subcategory before importing.`);
+      await suggestMissingImportFields(rows);
     } catch (reason) {
       setImportRows([]);
       setImportName("");
       setError(reason instanceof Error ? reason.message : "Could not read this JSON file.");
     }
-
   }
 
   const cents = (value: string) => Math.round(Number(value.replace(",", ".")) * 100);
@@ -218,6 +269,109 @@ export function AdminShopCatalogue() {
       category: category?.name ?? null,
       subcategory: subcategory?.name ?? null,
     })));
+  }
+  async function fillProductFields() {
+    if (fillingFields || busy) return;
+    if (!product.name.trim()) {
+      setError("Enter a product name first so AI can suggest missing fields.");
+      return;
+    }
+    setError("");
+    setMessage("");
+    setFillingFields(true);
+    try {
+      const selectedDepartment = data?.departments.find((item) => item.id === product.departmentId);
+      const selectedCategory = data?.categories.find((item) => item.id === product.categoryId);
+      const selectedSubcategory = data?.subcategories.find((item) => item.id === product.subcategoryId);
+      const { suggestions, provider } = await suggestCatalogueFields([{
+        name: product.name.trim(),
+        brand: product.brand.trim() || null,
+        sizeLabel: product.sizeLabel.trim() || null,
+        department: selectedDepartment?.name ?? null,
+        category: selectedCategory?.name ?? null,
+        subcategory: selectedSubcategory?.name ?? null,
+      }], ...activeTaxonomy());
+      const suggestion = suggestions.find((item) => item.index === 0);
+      if (!suggestion) {
+        setMessage("Those product fields are already filled in.");
+        return;
+      }
+      const departments = data?.departments ?? [];
+      const categories = data?.categories ?? [];
+      const subcategories = data?.subcategories ?? [];
+      setProduct((current) => {
+        const departmentId = current.departmentId || departments.find((item) => (
+          item.is_active && item.name === suggestion.department
+        ))?.id || "";
+        const categoryId = current.categoryId || categories.find((item) => (
+          item.is_active && item.name === suggestion.category && item.department_id === departmentId
+        ))?.id || "";
+        const subcategoryId = current.subcategoryId || subcategories.find((item) => (
+          item.is_active && item.name === suggestion.subcategory && item.category_id === categoryId
+        ))?.id || "";
+        return {
+          ...current,
+          brand: current.brand.trim() ? current.brand : suggestion.brand || "",
+          sizeLabel: current.sizeLabel.trim() ? current.sizeLabel : suggestion.sizeLabel || "",
+          departmentId,
+          categoryId,
+          subcategoryId,
+        };
+      });
+      setMessage(`${provider} suggested missing fields. Review them before saving.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "AI could not suggest catalogue fields.");
+    } finally {
+      setFillingFields(false);
+    }
+  }
+  async function suggestReviewSubcategory(review: CatalogueReview) {
+    if (fillingReviewId || busy) return;
+    if (!review.product) {
+      setError("This review has no catalogue product to classify.");
+      return;
+    }
+    setFillingReviewId(review.id);
+    setError("");
+    setMessage("");
+    try {
+      const departmentId = review.product.department_id;
+      const categoryId = review.product.category_id;
+      const department = data?.departments.find((item) => item.id === departmentId)?.name ?? null;
+      const category = data?.categories.find((item) => item.id === categoryId)?.name ?? null;
+      const { suggestions, provider } = await suggestCatalogueFields([{
+        name: review.product.name,
+        brand: review.product.brand,
+        sizeLabel: review.product.size_label,
+        department,
+        category,
+        subcategory: null,
+      }], ...activeTaxonomy());
+      const suggestion = suggestions.find((item) => item.index === 0);
+      if (!suggestion?.subcategory) {
+        setMessage(`${provider} could not confidently suggest a subcategory. Choose one manually.`);
+        return;
+      }
+      const catalogue = data;
+      if (!catalogue) throw new Error("The catalogue hierarchy has not loaded yet.");
+      const selectedSubcategory = catalogue.subcategories.find((item) => {
+        if (!item.is_active || item.name !== suggestion.subcategory) return false;
+        const selectedCategory = catalogue.categories.find((entry) => entry.id === item.category_id);
+        const selectedDepartment = selectedCategory
+          ? catalogue.departments.find((entry) => entry.id === selectedCategory.department_id)
+          : undefined;
+        return selectedCategory?.name === suggestion.category && selectedDepartment?.name === suggestion.department;
+      });
+      if (!selectedSubcategory) {
+        throw new Error("AI returned a subcategory that is not in the active catalogue hierarchy.");
+      }
+      setReviewSubcategory((current) => ({ ...current, [review.id]: selectedSubcategory.id }));
+      setMessage(`${provider} suggests ${suggestion.department} / ${suggestion.category} / ${suggestion.subcategory}. Review the selection and approve it to save.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "AI could not suggest a subcategory.");
+    } finally {
+      setFillingReviewId("");
+    }
   }
   async function reviewAction(action: "approve" | "reject", review: CatalogueReview) {
     setBusy(true);
@@ -286,23 +440,30 @@ export function AdminShopCatalogue() {
               {product?.brand && <p className="text-sm text-[var(--text-2)]">{product.brand}{product.size_label ? ` · ${product.size_label}` : ""}</p>}
               {review.reason && <p className="mt-1 text-sm text-[var(--text-2)]">{review.reason}</p>}
             </div>
-            <select
-              className="field"
-              value={reviewSubcategory[review.id] ?? review.proposed_subcategory_id ?? ""}
-              onChange={(event) => setReviewSubcategory((current) => ({ ...current, [review.id]: event.target.value }))}
-            >
-              <option value="">Choose subcategory</option>
-              {(data?.subcategories ?? []).filter((item) => item.is_active).map((item) => {
-                const category = data?.categories.find((candidate) => candidate.id === item.category_id);
-                const department = category && data?.departments.find((candidate) => candidate.id === category.department_id);
-                return <option value={item.id} key={item.id}>
-                  {[department?.name, category?.name, item.name].filter(Boolean).join(" / ")}
-                </option>;
-              })}
-            </select>
+            <label className="grid gap-1 text-sm font-semibold">Subcategory
+              <select
+                className="field"
+                aria-label={`Subcategory for ${product?.name ?? "catalogue product"}`}
+                disabled={fillingReviewId === review.id}
+                value={reviewSubcategory[review.id] ?? review.proposed_subcategory_id ?? ""}
+                onChange={(event) => setReviewSubcategory((current) => ({ ...current, [review.id]: event.target.value }))}
+              >
+                <option value="">Choose subcategory</option>
+                {(data?.subcategories ?? []).filter((item) => item.is_active).map((item) => {
+                  const category = data?.categories.find((candidate) => candidate.id === item.category_id);
+                  const department = category && data?.departments.find((candidate) => candidate.id === category.department_id);
+                  return <option value={item.id} key={item.id}>
+                    {[department?.name, category?.name, item.name].filter(Boolean).join(" / ")}
+                  </option>;
+                })}
+              </select>
+            </label>
             <div className="flex flex-wrap gap-2">
-              <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void reviewAction("approve", review)}>Approve</button>
-              <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => void reviewAction("reject", review)}>Reject</button>
+              <button className="btn btn-secondary" type="button" disabled={busy || Boolean(fillingReviewId)} onClick={() => void suggestReviewSubcategory(review)}>
+                {fillingReviewId === review.id ? "AI is suggesting…" : "AI suggest subcategory"}
+              </button>
+              <button className="btn btn-primary" type="button" disabled={busy || Boolean(fillingReviewId)} onClick={() => void reviewAction("approve", review)}>Approve</button>
+              <button className="btn btn-secondary" type="button" disabled={busy || Boolean(fillingReviewId)} onClick={() => void reviewAction("reject", review)}>Reject</button>
             </div>
           </article>;
         })}
@@ -311,10 +472,10 @@ export function AdminShopCatalogue() {
 
     <section className="card mt-6 grid gap-4 p-5">
       <h2 className="text-xl font-bold">Import a JSON catalogue</h2>
-      <p className="text-sm text-[var(--text-2)]">Accepts arrays and common objects such as products, items, results, catalogue or data. Product fields may use name, title, description, brand, size, price, image, barcode, id, department/aisle, category and subcategory. Assignments are manual; no AI changes these fields.</p>
+      <p className="text-sm text-[var(--text-2)]">Accepts arrays and common objects such as products, items, results, catalogue or data. AI suggests missing brand, size, department, category and subcategory values from the active catalogue. Review every suggestion before importing.</p>
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => fileInput.current?.click()}>Choose JSON file</button>
-        <input ref={fileInput} hidden disabled={busy} type="file" accept="application/json,.json" onChange={(event) => {
+        <button className="btn btn-secondary" type="button" disabled={busy || fillingFields} onClick={() => fileInput.current?.click()}>Choose JSON file</button>
+        <input ref={fileInput} hidden disabled={busy || fillingFields} type="file" accept="application/json,.json" onChange={(event) => {
           const file = event.target.files?.[0];
           if (file) void readFile(file);
           event.currentTarget.value = "";
@@ -349,7 +510,10 @@ export function AdminShopCatalogue() {
               {activeSubcategoriesForCategory(importCategoryId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
             </select>
           </label>
-          <button type="button" className="btn btn-secondary" disabled={!importDepartmentId} onClick={applyImportTarget}>Apply to all</button>
+          <button type="button" className="btn btn-secondary" disabled={busy || fillingFields || !importDepartmentId} onClick={applyImportTarget}>Apply to all</button>
+          <button type="button" className="btn btn-secondary" disabled={busy || fillingFields} onClick={() => void fillImportFields()}>
+            {fillingFields ? "AI is filling…" : "Suggest missing fields with AI"}
+          </button>
         </div>
         <div className="admin-shopcatalogue-preview">{importRows.map((row, index) => {
           const rowDepartmentId = data?.departments.find((item) => item.name === row.department)?.id ?? "";
@@ -363,18 +527,18 @@ export function AdminShopCatalogue() {
               : <span aria-hidden="true">No image</span>}
           </div>
           <div className="admin-shopcatalogue-preview-fields">
-            <label>Name<input value={row.name} maxLength={160} onChange={(event) => updateImportRow(index, { name: event.target.value })} /></label>
-            <label>Brand<input value={row.brand ?? ""} maxLength={100} onChange={(event) => updateImportRow(index, { brand: event.target.value || null })} /></label>
-            <label>Size<input value={row.sizeLabel ?? ""} maxLength={80} onChange={(event) => updateImportRow(index, { sizeLabel: event.target.value || null })} /></label>
-            <label>Price (rand)<input inputMode="decimal" value={(row.priceCents / 100).toFixed(2)} onChange={(event) => updateImportRow(index, { priceCents: cents(event.target.value) })} /></label>
-            <label>Department<select value={rowDepartmentId} onChange={(event) => {
+            <label>Name<input disabled={busy || fillingFields} value={row.name} maxLength={160} onChange={(event) => updateImportRow(index, { name: event.target.value })} /></label>
+            <label>Brand<input disabled={busy || fillingFields} value={row.brand ?? ""} maxLength={100} onChange={(event) => updateImportRow(index, { brand: event.target.value || null })} /></label>
+            <label>Size<input disabled={busy || fillingFields} value={row.sizeLabel ?? ""} maxLength={80} onChange={(event) => updateImportRow(index, { sizeLabel: event.target.value || null })} /></label>
+            <label>Price (rand)<input disabled={busy || fillingFields} inputMode="decimal" value={(row.priceCents / 100).toFixed(2)} onChange={(event) => updateImportRow(index, { priceCents: cents(event.target.value) })} /></label>
+            <label>Department<select disabled={busy || fillingFields} value={rowDepartmentId} onChange={(event) => {
               const department = data?.departments.find((item) => item.id === event.target.value);
               updateImportRow(index, { department: department?.name ?? null, category: null, subcategory: null });
             }}>
               <option value="">Keep JSON value{row.department ? ` (${row.department})` : ""}</option>
               {activeDepartments.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
             </select></label>
-            <label>Category<select value={rowCategoryId} disabled={!rowDepartmentId} onChange={(event) => {
+            <label>Category<select value={rowCategoryId} disabled={busy || fillingFields || !rowDepartmentId} onChange={(event) => {
               const category = data?.categories.find((item) => item.id === event.target.value);
               updateImportRow(index, { category: category?.name ?? null, subcategory: null });
             }}>
@@ -383,20 +547,20 @@ export function AdminShopCatalogue() {
             </select></label>
             <label>Subcategory<select value={data?.subcategories.find((item) => (
               item.category_id === rowCategoryId && item.name === row.subcategory
-            ))?.id ?? ""} disabled={!rowCategoryId} onChange={(event) => {
+            ))?.id ?? ""} disabled={busy || fillingFields || !rowCategoryId} onChange={(event) => {
               const subcategory = data?.subcategories.find((item) => item.id === event.target.value);
               updateImportRow(index, { subcategory: subcategory?.name ?? null });
             }}>
               <option value="">Keep JSON value{row.subcategory ? ` (${row.subcategory})` : ""}</option>
               {activeSubcategoriesForCategory(rowCategoryId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
             </select></label>
-            <label className="admin-shopcatalogue-preview-wide">Description<textarea rows={2} value={row.description ?? ""} maxLength={1_000} onChange={(event) => updateImportRow(index, { description: event.target.value || null })} /></label>
-            <label className="admin-shopcatalogue-preview-wide">Image URL or path<input value={row.imagePath ?? ""} maxLength={1_000} onChange={(event) => updateImportRow(index, { imagePath: event.target.value || null })} /></label>
+            <label className="admin-shopcatalogue-preview-wide">Description<textarea disabled={busy || fillingFields} rows={2} value={row.description ?? ""} maxLength={1_000} onChange={(event) => updateImportRow(index, { description: event.target.value || null })} /></label>
+            <label className="admin-shopcatalogue-preview-wide">Image URL or path<input disabled={busy || fillingFields} value={row.imagePath ?? ""} maxLength={1_000} onChange={(event) => updateImportRow(index, { imagePath: event.target.value || null })} /></label>
           </div>
-          <button type="button" className="btn btn-secondary" onClick={() => setImportRows((rows) => rows.filter((_, rowIndex) => rowIndex !== index))}>Remove</button>
+          <button type="button" className="btn btn-secondary" disabled={busy || fillingFields} onClick={() => setImportRows((rows) => rows.filter((_, rowIndex) => rowIndex !== index))}>Remove</button>
         </article>;
         })}</div>
-        <button className="btn btn-primary w-fit" disabled={busy} onClick={() => void importJson(importRows)}>Import and update {importRows.length} products</button>
+        <button className="btn btn-primary w-fit" disabled={busy || fillingFields} onClick={() => void importJson(importRows)}>Import and update {importRows.length} products</button>
       </>}
     </section>
 
@@ -523,6 +687,9 @@ export function AdminShopCatalogue() {
         <label className="grid gap-1 text-sm font-semibold lg:col-span-2">Product name
           <input placeholder="Product name" value={product.name} onChange={(event) => setProduct({ ...product, name: event.target.value })} />
         </label>
+        <button type="button" className="btn btn-secondary self-end" disabled={busy || fillingFields || !product.name.trim()} onClick={() => void fillProductFields()}>
+          {fillingFields ? "AI is filling…" : "Fill missing fields with AI"}
+        </button>
         <input placeholder="Brand" value={product.brand} onChange={(event) => setProduct({ ...product, brand: event.target.value })} />
         <input placeholder="Size" value={product.sizeLabel} onChange={(event) => setProduct({ ...product, sizeLabel: event.target.value })} />
         <input placeholder="Price (rand)" inputMode="decimal" value={product.price} onChange={(event) => setProduct({ ...product, price: event.target.value })} />

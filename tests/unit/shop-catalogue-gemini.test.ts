@@ -13,6 +13,7 @@ const product = {
   sizeLabel: null,
   department: null,
   category: null,
+  subcategory: null,
 };
 const departments = ["Maize"];
 const categories = [{ department: "Maize", name: "White" }];
@@ -22,7 +23,9 @@ const suggestions = [{
   sizeLabel: "1kg",
   department: "Maize",
   category: "White",
+  subcategory: "Maize Meal",
 }];
+const subcategories = [{ department: "Maize", category: "White", name: "Maize Meal" }];
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -44,7 +47,7 @@ describe("catalogue enrichment failover", () => {
     }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(suggestCatalogueFields([product], departments, categories)).resolves.toEqual({
+    await expect(suggestCatalogueFields([product], departments, categories, subcategories)).resolves.toEqual({
       suggestions,
       provider: "Groq",
     });
@@ -64,7 +67,7 @@ describe("catalogue enrichment failover", () => {
       error: "OpenRouter and Groq quota exhausted.",
     }), { status: 503 })));
 
-    await expect(suggestCatalogueFields([product], departments, categories))
+    await expect(suggestCatalogueFields([product], departments, categories, subcategories))
       .rejects.toThrow("Gemini failed: Gemini quota exhausted. Fallback AI failed: OpenRouter and Groq quota exhausted.");
   });
 
@@ -81,12 +84,13 @@ describe("catalogue enrichment failover", () => {
           sizeLabel: null,
           department: null,
           category: null,
+          subcategory: null,
         })),
       },
       error: null,
     }));
 
-    const result = await suggestCatalogueFields(products, departments, categories);
+    const result = await suggestCatalogueFields(products, departments, categories, subcategories);
 
     expect(mocks.invoke).toHaveBeenCalledTimes(2);
     expect(mocks.invoke.mock.calls.map(([, options]) => options.body.products.length)).toEqual([200, 93]);

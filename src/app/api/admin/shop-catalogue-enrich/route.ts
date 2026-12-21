@@ -13,12 +13,18 @@ const Input = z.object({
     sizeLabel: z.string().max(80).nullable(),
     department: z.string().max(120).nullable(),
     category: z.string().max(120).nullable(),
+    subcategory: z.string().max(160).nullable(),
   })).min(1).max(200),
   departments: z.array(z.string().max(120)).max(200),
   categories: z.array(z.object({
     department: z.string().max(120),
     name: z.string().max(120),
   })).max(500),
+  subcategories: z.array(z.object({
+    department: z.string().max(120),
+    category: z.string().max(120),
+    name: z.string().max(160),
+  })).max(2_000),
 }).superRefine((input, context) => {
   if (new Set(input.products.map((product) => product.index)).size !== input.products.length) {
     context.addIssue({ code: "custom", path: ["products"], message: "Product indexes must be unique." });

@@ -4,6 +4,7 @@ export type CatalogueFallbackInput = {
   products: Array<CatalogueFieldValues & { index: number }>;
   departments: string[];
   categories: Array<{ department: string; name: string }>;
+  subcategories: Array<{ department: string; category: string; name: string }>;
 };
 
 type ProviderName = "OpenRouter" | "Groq";
@@ -53,8 +54,10 @@ function validateSuggestions(value: unknown, input: CatalogueFallbackInput, prod
     const sizeSuggestion = nullableText(row.sizeLabel, "size");
     const departmentSuggestion = nullableText(row.department, "department");
     const categorySuggestion = nullableText(row.category, "category");
+    const subcategorySuggestion = nullableText(row.subcategory, "subcategory");
     const department = product.department ?? departmentSuggestion;
     const category = product.category ?? categorySuggestion;
+    const subcategory = product.subcategory ?? subcategorySuggestion;
     if (!product.department && department !== null && !input.departments.includes(department)) {
       throw new Error("The fallback model chose a department outside the active catalogue.");
     }
@@ -62,6 +65,11 @@ function validateSuggestions(value: unknown, input: CatalogueFallbackInput, prod
       candidate.name === category && candidate.department === department
     ))) {
       throw new Error("The fallback model chose a category outside the selected department.");
+    }
+    if (!product.subcategory && subcategory !== null && !input.subcategories.some((candidate) => (
+      candidate.name === subcategory && candidate.department === department && candidate.category === category
+    ))) {
+      throw new Error("The fallback model chose a subcategory outside the selected category.");
     }
 
     const brand = product.brand ?? brandSuggestion;
@@ -75,6 +83,7 @@ function validateSuggestions(value: unknown, input: CatalogueFallbackInput, prod
       sizeLabel: product.sizeLabel ?? sizeLabel,
       department,
       category,
+      subcategory,
     };
   });
 }
@@ -86,18 +95,21 @@ function promptFor(input: CatalogueFallbackInput, products: CatalogueFallbackInp
     categories.push(category.name);
     categoriesByDepartment.set(category.department, categories);
   }
+  const subcategoriesByHierarchy = input.subcategories.map(({ department, category, name }) => ({ department, category, name }));
   return [
-    "Fill only missing product details for a grocery catalogue using each product name and any existing details.",
+    "Fill only missing product details for the shop catalogue using each product name and any existing details.",
     "Return only a JSON object with one property named suggestions, containing one result per input product.",
-    "Each result must have exactly these keys: index, brand, sizeLabel, department, category. Use null when a field cannot be determined.",
+    "Each result must have exactly these keys: index, brand, sizeLabel, department, category, subcategory. Use null when a field cannot be determined.",
     "Copy all non-null existing fields exactly. Never overwrite them.",
     "Infer brand from the leading brand phrase when clear. Example: White Star Super Maize Meal 1kg has brand White Star Super and sizeLabel 1kg.",
     "Extract package quantity or size from the name (examples: 700g, 2L, 6 x 330ml); otherwise use null.",
     "For department choose an exact name from the supplied department list, or null if none fits.",
     "For category choose an exact category name from the supplied categories and only from the selected department; otherwise use null.",
+    "For subcategory choose an exact supplied subcategory whose department and category match the selected department and category; otherwise use null.",
     "Do not invent departments, categories, brands, sizes, or product facts.",
     `Departments: ${JSON.stringify(input.departments)}`,
     `Categories grouped by department: ${JSON.stringify(Object.fromEntries(categoriesByDepartment))}`,
+    `Subcategories with their exact department and category: ${JSON.stringify(subcategoriesByHierarchy)}`,
     `Products: ${JSON.stringify(products)}`,
   ].join("\n");
 }

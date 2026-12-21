@@ -18,6 +18,13 @@ export type CatalogueCategoryRecord = {
   sort_order?: number;
 };
 
+export type CatalogueSubcategoryRecord = {
+  id: string;
+  category_id: string;
+  name: string;
+  sort_order?: number;
+};
+
 export type MarketBrowseDepartment = {
   id: string;
   slug: string;
@@ -134,6 +141,7 @@ export function marketBrowseCategories(
   categories: CategoryRecord[],
   catalogueDepartments: CatalogueDepartmentRecord[] = [],
   catalogueCategories: CatalogueCategoryRecord[] = [],
+  catalogueSubcategories: CatalogueSubcategoryRecord[] = [],
 ): MarketBrowseCategory[] {
   const categoriesBySlug = new Map(categories.map((category) => [category.slug, category]));
   const catalogueCategoriesByDepartment = new Map<string, CatalogueCategoryRecord[]>();
@@ -141,6 +149,12 @@ export function marketBrowseCategories(
     const departmentCategories = catalogueCategoriesByDepartment.get(catalogueCategory.department_id) ?? [];
     departmentCategories.push(catalogueCategory);
     catalogueCategoriesByDepartment.set(catalogueCategory.department_id, departmentCategories);
+  }
+  const catalogueSubcategoriesByCategory = new Map<string, CatalogueSubcategoryRecord[]>();
+  for (const catalogueSubcategory of catalogueSubcategories) {
+    const categorySubcategories = catalogueSubcategoriesByCategory.get(catalogueSubcategory.category_id) ?? [];
+    categorySubcategories.push(catalogueSubcategory);
+    catalogueSubcategoriesByCategory.set(catalogueSubcategory.category_id, categorySubcategories);
   }
 
   return browseCategoryDefinitions.map((definition) => {
@@ -188,27 +202,20 @@ export function marketBrowseCategories(
           }));
         }
         const masterDepartmentNamesByBrowseSlug: Record<string, string[]> = {
-          alcohol: ["Liquor, Beer & Wine"],
-          hubbly: ["Hubbly"],
-          livestock: ["Live Poultry"],
-          spaza: [
-            "Fresh Produce", "Pantry & Dry Goods", "Household & Cleaning",
-            "Personal Care", "Snacks & Sweets", "Baby", "Pets", "Home & Garden",
-            "Electronics", "Coffee, Tea & Hot Drinks", "Maize", "Bakery",
-            "Beverages, Juices & Cordials", "Dairy & Eggs", "Meat & Seafood",
-            "Frozen Foods", "Other",
-          ],
+          alcohol: ["Wine, Beer & Spirits (18+)"],
+          hubbly: ["Vapes & Nicotine (18+)"],
+          livestock: ["Meat & Poultry"],
+          spaza: catalogueDepartments.map((department) => department.name),
           food: [
-            "Bakery", "Beverages, Juices & Cordials", "Frozen Foods",
-            "Snacks & Sweets", "Meat & Seafood", "Dairy & Eggs",
-            "Coffee, Tea & Hot Drinks", "Maize", "Pantry & Dry Goods",
+            "Bakery", "Drinks & Juices", "Frozen", "Snacks & Sweets",
+            "Meat & Poultry", "Dairy & Eggs", "Coffee, Tea & Hot Drinks", "Pantry",
           ],
-          drinks: ["Beverages, Juices & Cordials", "Coffee, Tea & Hot Drinks", "Dairy & Eggs"],
-          "frozen-treats": ["Frozen Foods"],
-          desserts: ["Bakery", "Snacks & Sweets"],
+          drinks: ["Drinks & Juices", "Coffee, Tea & Hot Drinks", "Dairy & Eggs"],
+          "frozen-treats": ["Frozen"],
+          desserts: ["Bakery", "Snacks & Sweets", "Prepared Meals & Desserts", "Frozen"],
           baked: ["Bakery"],
-          chips: ["Snacks & Sweets"],
-          garden: ["Fresh Produce", "Home & Garden"],
+          chips: ["Snacks & Sweets", "Frozen"],
+          garden: ["Fresh Produce", "Garden & Pool"],
         };
         const catalogueDepartmentNames = masterDepartmentNamesByBrowseSlug[definition.slug] ?? [];
         const mappedCatalogueDepartments = catalogueDepartments
@@ -225,18 +232,14 @@ export function marketBrowseCategories(
                 slug: category.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
                 name: category.name,
                 parent_id: department.id,
-                subcategories: category.name === "Spirits"
-                  ? [
-                    { id: "spirits-gin", slug: "gin", name: "Gin", parent_id: category.id },
-                    { id: "spirits-vodka", slug: "vodka", name: "Vodka", parent_id: category.id },
-                    { id: "spirits-cognac", slug: "cognac", name: "Cognac", parent_id: category.id },
-                    { id: "spirits-whisky", slug: "whisky", name: "Whisky", parent_id: category.id },
-                    { id: "spirits-brandy", slug: "brandy", name: "Brandy", parent_id: category.id },
-                    { id: "spirits-rum", slug: "rum", name: "Rum", parent_id: category.id },
-                    { id: "spirits-tequila", slug: "tequila", name: "Tequila", parent_id: category.id },
-                    { id: "spirits-liqueur", slug: "liqueur", name: "Liqueur", parent_id: category.id },
-                  ]
-                  : [],
+                subcategories: (catalogueSubcategoriesByCategory.get(category.id) ?? [])
+                  .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.name.localeCompare(b.name))
+                  .map((subcategory) => ({
+                    id: subcategory.id,
+                    slug: subcategory.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+                    name: subcategory.name,
+                    parent_id: category.id,
+                  })),
               })),
           }));
         if (mappedCatalogueDepartments.length > 0) return mappedCatalogueDepartments;

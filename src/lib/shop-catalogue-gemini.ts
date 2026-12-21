@@ -2,6 +2,7 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 import type { CatalogueFieldSuggestion, CatalogueFieldValues } from "@/lib/shop-catalogue-enrichment";
 
 type CatalogueCategoryOption = { department: string; name: string };
+type CatalogueSubcategoryOption = { department: string; category: string; name: string };
 type EdgeFunctionError = { message?: string; context?: unknown };
 export type CatalogueSuggestionResult = { suggestions: CatalogueFieldSuggestion[]; provider: string };
 const MAX_PRODUCTS_PER_REQUEST = 200;
@@ -26,7 +27,8 @@ function parseSuggestions(value: unknown, expectedIndexes: Set<number>): Catalog
     const row = entry as Record<string, unknown>;
     if (typeof row.index !== "number" || !expectedIndexes.has(row.index) || seen.has(row.index)
       || !isNullableText(row.brand) || !isNullableText(row.sizeLabel)
-      || !isNullableText(row.department) || !isNullableText(row.category)) {
+      || !isNullableText(row.department) || !isNullableText(row.category)
+      || !isNullableText(row.subcategory)) {
       throw new Error("Gemini returned catalogue suggestions in an unexpected format.");
     }
     seen.add(row.index);
@@ -36,19 +38,54 @@ function parseSuggestions(value: unknown, expectedIndexes: Set<number>): Catalog
       sizeLabel: row.sizeLabel,
       department: row.department,
       category: row.category,
+      subcategory: row.subcategory,
     };
   });
   return suggestions;
+}
+
+async function requestFallback(
+  body: {
+    products: Array<CatalogueFieldValues & { index: number }>;
+    departments: string[];
+    categories: CatalogueCategoryOption[];
+    subcategories: CatalogueSubcategoryOption[];
+  },
+  expectedIndexes: Set<number>,
+  edgeFailure: string,
+): Promise<{ suggestions: CatalogueFieldSuggestion[]; provider: string }> {
+  let response: Response;
+  try {
+    response = await fetch("/api/admin/shop-catalogue-enrich", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch (fallbackError) {
+    const message = fallbackError instanceof Error ? fallbackError.message : "The fallback request failed.";
+    throw new Error(`Gemini failed: ${withoutTrailingPunctuation(edgeFailure)}. Fallback AI failed: ${withoutTrailingPunctuation(message)}.`);
+  }
+  const result = await response.json() as { suggestions?: unknown; provider?: unknown; error?: string };
+  if (!response.ok) {
+    const fallbackFailure = result.error ?? `Fallback AI returned HTTP ${response.status}.`;
+    throw new Error(`Gemini failed: ${withoutTrailingPunctuation(edgeFailure)}. Fallback AI failed: ${withoutTrailingPunctuation(fallbackFailure)}.`);
+  }
+  if (typeof result.provider !== "string" || !result.provider) {
+    throw new Error("The fallback AI response did not identify its provider.");
+  }
+  return { suggestions: parseSuggestions(result.suggestions, expectedIndexes), provider: result.provider };
 }
 
 export async function suggestCatalogueFields(
   products: CatalogueFieldValues[],
   departments: string[],
   categories: CatalogueCategoryOption[],
+  subcategories: CatalogueSubcategoryOption[] = [],
 ): Promise<CatalogueSuggestionResult> {
   const requests = products.flatMap((product, index) => (
     !product.brand?.trim() || !product.sizeLabel?.trim() || !product.department?.trim() || !product.category?.trim()
-      ? [{ index, ...product }]
+      || (product.subcategory !== undefined && !product.subcategory?.trim())
+      ? [{ index, ...product, subcategory: product.subcategory ?? null }]
       : []
   ));
   if (!requests.length) return { suggestions: [], provider: "Gemini" };
@@ -57,7 +94,7 @@ export async function suggestCatalogueFields(
 
   for (let offset = 0; offset < requests.length; offset += MAX_PRODUCTS_PER_REQUEST) {
     const batch = requests.slice(offset, offset + MAX_PRODUCTS_PER_REQUEST);
-    const body = { products: batch, departments, categories };
+    const body = { products: batch, departments, categories, subcategories };
     const expectedIndexes = new Set(batch.map((product) => product.index));
     const { data, error } = await supabaseBrowser().functions.invoke("shop-catalogue-enrich", { body });
     if (error) {
@@ -73,35 +110,24 @@ export async function suggestCatalogueFields(
       }
       const edgeFailure = detail || edgeError.message
         || (status ? `Gemini Edge Function returned HTTP ${status}.` : "Gemini Edge Function request failed.");
-      let fallbackResponse: Response;
-      try {
-        fallbackResponse = await fetch("/api/admin/shop-catalogue-enrich", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-      } catch (fallbackError) {
-        const message = fallbackError instanceof Error ? fallbackError.message : "The fallback request failed.";
-        throw new Error(`Gemini failed: ${withoutTrailingPunctuation(edgeFailure)}. Fallback AI failed: ${withoutTrailingPunctuation(message)}.`);
-      }
-      const fallbackData = await fallbackResponse.json() as { suggestions?: unknown; provider?: unknown; error?: string };
-      if (!fallbackResponse.ok) {
-        const fallbackFailure = fallbackData.error ?? `Fallback AI returned HTTP ${fallbackResponse.status}.`;
-        throw new Error(`Gemini failed: ${withoutTrailingPunctuation(edgeFailure)}. Fallback AI failed: ${withoutTrailingPunctuation(fallbackFailure)}.`);
-      }
-      if (typeof fallbackData.provider !== "string" || !fallbackData.provider) {
-        throw new Error("The fallback AI response did not identify its provider.");
-      }
-      allSuggestions.push(...parseSuggestions(fallbackData.suggestions, expectedIndexes));
-      providers.add(fallbackData.provider);
+      const fallback = await requestFallback(body, expectedIndexes, edgeFailure);
+      allSuggestions.push(...fallback.suggestions);
+      providers.add(fallback.provider);
       continue;
     }
-    if (!data || typeof data !== "object" || Array.isArray(data)) {
-      throw new Error("Gemini returned an invalid catalogue response.");
+    try {
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        throw new Error("Gemini returned an invalid catalogue response.");
+      }
+      const result = data as Record<string, unknown>;
+      allSuggestions.push(...parseSuggestions(result.suggestions, expectedIndexes));
+      providers.add("Gemini");
+    } catch (error) {
+      const edgeFailure = error instanceof Error ? error.message : "Gemini returned an invalid catalogue response.";
+      const fallback = await requestFallback(body, expectedIndexes, edgeFailure);
+      allSuggestions.push(...fallback.suggestions);
+      providers.add(fallback.provider);
     }
-    const result = data as Record<string, unknown>;
-    allSuggestions.push(...parseSuggestions(result.suggestions, expectedIndexes));
-    providers.add("Gemini");
   }
 
   return { suggestions: allSuggestions, provider: [...providers].join(" + ") };

@@ -4,6 +4,7 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { normalizeCatalogueImport } from "@/lib/shop-catalogue-import";
 import { getCatalogueProductIdsForBrandRemoval, getUniqueCatalogueBrands } from "@/lib/shop-catalogue-filter";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { fetchAllPages, isPostgrestCode } from "@/lib/supabase/paginate";
 
 const Department = z.object({
   id: z.string().uuid().optional(),
@@ -90,20 +91,28 @@ export async function GET(request: Request) {
         headers: { "Cache-Control": "private, no-store" },
       });
     }
-    const [{ data: departments, error: departmentError }, { data: categories, error: categoryError },
-      subcategoryResult, { data: products, error: productError }] = await Promise.all([
-      admin.from("shop_catalogue_departments").select("id,name,sort_order,is_active").order("sort_order").order("name"),
-      admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order,is_active").order("sort_order").order("name"),
-      admin.from("shop_catalogue_subcategories").select("id,category_id,name,slug,sort_order,is_active").order("sort_order").order("name"),
-      admin.from("shop_catalogue_products").select("id,name,description,brand,size_label,barcode,external_id,source_url,price_cents,image_path,department_id,category_id,subcategory_id,is_active").order("name").limit(5_000),
+    const [departmentResult, categoryResult, subcategoryResult, productResult] = await Promise.all([
+      fetchAllPages((from, to) => admin.from("shop_catalogue_departments")
+        .select("id,name,sort_order,is_active").order("sort_order").order("name").order("id").range(from, to)),
+      fetchAllPages((from, to) => admin.from("shop_catalogue_categories")
+        .select("id,department_id,name,sort_order,is_active").order("sort_order").order("name").order("id").range(from, to)),
+      fetchAllPages((from, to) => admin.from("shop_catalogue_subcategories")
+        .select("id,category_id,name,slug,sort_order,is_active").order("sort_order").order("name").order("id").range(from, to)),
+      fetchAllPages((from, to) => admin.from("shop_catalogue_products")
+        .select("id,name,description,brand,size_label,barcode,external_id,source_url,price_cents,image_path,department_id,category_id,subcategory_id,is_active")
+        .order("name").order("id").range(from, to), { maxRows: 5_000 }),
     ]);
-    if (departmentError) throw departmentError;
-    if (categoryError) throw categoryError;
-    const subcategoryError = subcategoryResult.error;
-    const subcategories = subcategoryError?.code === "PGRST205" ? [] : subcategoryResult.data ?? [];
-    if (subcategoryError && subcategoryError.code !== "PGRST205") throw subcategoryError;
-    if (productError) throw productError;
-    return Response.json({ departments: departments ?? [], categories: categories ?? [], subcategories: subcategories ?? [], products: products ?? [] }, {
+    if (departmentResult.error) throw departmentResult.error;
+    if (categoryResult.error) throw categoryResult.error;
+    const subcategories = isPostgrestCode(subcategoryResult.error, "PGRST205") ? [] : subcategoryResult.data;
+    if (subcategoryResult.error && !isPostgrestCode(subcategoryResult.error, "PGRST205")) throw subcategoryResult.error;
+    if (productResult.error) throw productResult.error;
+    return Response.json({
+      departments: departmentResult.data,
+      categories: categoryResult.data,
+      subcategories,
+      products: productResult.data,
+    }, {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {
