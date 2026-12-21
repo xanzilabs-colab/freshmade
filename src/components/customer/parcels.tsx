@@ -355,6 +355,11 @@ export function ParcelRequest() {
               const photo = images[index];
               return photo ? <div className="fp-ph" key={photo.id}>
                 <Image src={url} alt={`Parcel photo ${index + 1}`} fill unoptimized className="fp-ph-img" />
+                {photo.uploadStatus === "failed" && <button type="button" className="fp-ph-retry" onClick={() => {
+                  void uploadPhoto(photo).catch((reason: unknown) => {
+                    setError(reason instanceof Error ? reason.message : "Could not retry the parcel photo.");
+                  });
+                }}>Retry</button>}
                 <button type="button" aria-label={`Remove parcel photo ${index + 1}`} onClick={() => {
                   imageUploads.current.delete(photo.id);
                   setImages((current) => current.filter((image) => image.id !== photo.id));
@@ -393,7 +398,7 @@ export function ParcelRequest() {
             : uploadingImages
               ? `Uploading ${uploadingImages} of ${images.length} photos in the background…`
               : failedImages
-                ? `${failedImages} photo upload${failedImages === 1 ? "" : "s"} failed. They will retry when you request the rider.`
+                ? `${failedImages} photo upload${failedImages === 1 ? "" : "s"} failed. Use Retry below each photo, then request the rider.`
                 : `${images.length} photo${images.length === 1 ? "" : "s"} uploaded and ready.`}</p>
 
           {/* PAYMENT + CONFIRMATION */}
@@ -447,7 +452,7 @@ export function ParcelRequest() {
           {/* STICKY REQUEST BAR */}
           <div className="fp-submit">
             <div className="fp-sum"><small>{PARCEL_SIZES[size].label} · includes {money(PARCEL_SERVICE_FEE_CENTS)} service fee</small><b>{money(quote.totalCents)}</b></div>
-            <button className="fp-btn" type="submit" disabled={busy || !confirmed || Boolean(created)}>{busy ? "Requesting rider…" : "Request rider"}</button>
+            <button className="fp-btn" type="submit" disabled={busy || !confirmed || Boolean(created) || uploadingImages > 0 || failedImages > 0}>{busy ? "Requesting rider…" : uploadingImages > 0 ? "Uploading photos…" : failedImages > 0 ? "Retry photos first" : "Request rider"}</button>
           </div>
         </form>
       </div>
