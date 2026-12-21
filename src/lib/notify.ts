@@ -577,6 +577,16 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
       const { error: updateError } = await admin.from("notification_outbox").update({ status: "sent", sent_at: new Date().toISOString(), attempts: message.attempts + 1 }).eq("id", message.id);
       if (updateError) throw updateError;
     } catch (sendError) {
+      if (/whatsapp_template_unavailable|Approved WhatsApp template|template_lookup|template.{0,30}(?:not found|unavailable)/i.test(String(sendError))) {
+        const { error: updateError } = await admin.from("notification_outbox").update({
+          attempts: message.attempts + 1,
+          error: String(sendError).slice(0, 500),
+          status: "skipped",
+          sent_at: null,
+        }).eq("id", message.id);
+        if (updateError) throw updateError;
+        continue;
+      }
       const attempt = message.attempts + 1;
       const retry = outboxRetry(attempt);
       const { error: updateError } = await admin.from("notification_outbox").update({

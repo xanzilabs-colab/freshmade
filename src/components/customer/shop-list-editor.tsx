@@ -46,6 +46,30 @@ function draftItems(items: ParsedItem[]): DraftItem[] {
   }));
 }
 
+function localParsePastedList(text: string): ParsedItem[] {
+  const numberWords: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+  const lines = text
+    .split(/\n|[;,]/)
+    .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
+    .filter(Boolean)
+    .slice(0, 100);
+  return lines.map((line) => {
+    const quantityMatch = line.match(/^(?:(\d+)\s*[x×]\s*|(\d+)\s+|([a-z]+)\s+)/i);
+    let quantity = 1;
+    let name = line;
+    if (quantityMatch) {
+      const count = quantityMatch[1] ?? quantityMatch[2] ?? quantityMatch[3];
+      const parsed = count ? (/^\d+$/.test(count) ? Number(count) : numberWords[count.toLowerCase()] ?? 1) : 1;
+      if (parsed > 0 && parsed <= 999) {
+        quantity = parsed;
+        name = line.slice(quantityMatch[0].length).trim();
+      }
+    }
+    name = name.replace(/\s*(?:x|×)\s*\d+\s*$/i, "").trim();
+    return { name: name.slice(0, 120), quantity, brand_hint: null, note: null, confidence: 0.55 };
+  }).filter((item) => item.name);
+}
+
 async function parseWithGemini(body: { listId: string; text?: string; uploadPath?: string; mimeType?: string }) {
   const { data, error } = await supabaseBrowser().functions.invoke("shop-list-parse", { body });
   if (!error) return data as { items?: ParsedItem[]; error?: string };
@@ -123,11 +147,18 @@ export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
     try {
       await ensureCustomerSession();
       const id = await createDraft("paste");
-      const parsed = await parseWithGemini({ listId: id, text: pastedText });
-      if (!parsed.items) throw new Error(parsed.error ?? "Could not read this list. You can enter the items manually.");
-      setItems(draftItems(parsed.items));
+      let parsedItems: ParsedItem[];
+      try {
+        const parsed = await parseWithGemini({ listId: id, text: pastedText });
+        parsedItems = parsed.items ?? [];
+      } catch {
+        parsedItems = localParsePastedList(pastedText);
+        if (!parsedItems.length) throw new Error("Could not read this list. Enter the items manually.");
+        setNotice("AI reading is unavailable. Review the automatically separated items before continuing.");
+      }
+      setItems(draftItems(parsedItems));
       setStep(1);
-      setNotice(`Found ${parsed.items.length} items. Review them before continuing.`);
+      setNotice(`Found ${parsedItems.length} items. Review them before continuing.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not read this list. You can enter the items manually.");
       setNotice("");

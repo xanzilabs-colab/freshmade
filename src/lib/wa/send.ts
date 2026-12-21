@@ -11,6 +11,11 @@ function needsTemplateFallback(error: unknown) {
   return /\b131047\b|24[\s-]?hour|no zernio conversation is open|(?:session|conversation|messaging).{0,40}(?:window|expired|closed)|(?:window|conversation).{0,40}(?:expired|closed|ended|not found)/i.test(message);
 }
 
+function templateUnavailable(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return /approved whatsapp template|template[_ ]lookup|template.{0,30}(?:not found|unavailable)/i.test(message);
+}
+
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
@@ -43,10 +48,22 @@ export async function sendWa(
           idempotencyKey ? `${idempotencyKey}:template-fallback` : undefined,
         );
       } catch (templateError) {
+        if (templateUnavailable(templateError)) {
+          throw new HttpError(409, "The WhatsApp template is unavailable. Push notifications will still continue.", "whatsapp_template_unavailable");
+        }
         throw new Error(`WhatsApp message failed: ${errorMessage(sendError)}. Template fallback failed: ${errorMessage(templateError)}`);
       }
     }
   }
-  if (template) return zernioProvider.sendTemplate(phone, { name: template.name, lang: "en", vars: template.vars }, idempotencyKey);
+  if (template) {
+    try {
+      return await zernioProvider.sendTemplate(phone, { name: template.name, lang: "en", vars: template.vars }, idempotencyKey);
+    } catch (templateError) {
+      if (templateUnavailable(templateError)) {
+        throw new HttpError(409, "The WhatsApp template is unavailable. Push notifications will still continue.", "whatsapp_template_unavailable");
+      }
+      throw templateError;
+    }
+  }
   throw new HttpError(409, "The WhatsApp 24-hour messaging window is closed. Open WhatsApp and message Fetcha before requesting a code.", "whatsapp_window_closed");
 }
