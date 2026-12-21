@@ -136,6 +136,24 @@ function validateSuggestions(
   });
 }
 
+function compactHierarchy(input: {
+  departments: string[];
+  categories: CategoryInput[];
+  subcategories: SubcategoryInput[];
+}) {
+  return input.departments.map((department) => [
+    department,
+    input.categories
+      .filter((category) => category.department === department)
+      .map((category) => [
+        category.name,
+        input.subcategories
+          .filter((subcategory) => subcategory.department === department && subcategory.category === category.name)
+          .map((subcategory) => subcategory.name),
+      ]),
+  ]);
+}
+
 Deno.serve(async (request) => {
   const preflightResponse = preflight(request);
   if (preflightResponse) return preflightResponse;
@@ -161,12 +179,9 @@ Deno.serve(async (request) => {
         "Copy all non-null existing fields exactly. Never overwrite or guess a value that is already present.",
         "Infer brand from the leading brand phrase when clear. Example: White Star Super Maize Meal 1kg has brand White Star Super and sizeLabel 1kg. Extract package quantity or size from the name (examples: 700g, 2L, 6 x 330ml); otherwise return null.",
         "For department choose an exact name from the supplied department list, or null if none fits.",
-        "For category choose an exact category name from the supplied categories and only from the selected department; otherwise return null.",
-        "For subcategory choose an exact supplied subcategory whose department and category match the selected department and category; otherwise return null.",
+        "Choose exact names only from the supplied hierarchy; return null when no suitable value exists.",
         "Do not invent departments, categories, brands, sizes, or product facts.",
-        `Departments: ${JSON.stringify(input.departments)}`,
-        `Department/category pairs: ${JSON.stringify(input.categories)}`,
-        `Subcategories with their exact department and category: ${JSON.stringify(input.subcategories)}`,
+        `Hierarchy as [department, [[category, [subcategories]]]]: ${JSON.stringify(compactHierarchy(input))}`,
         `Products: ${JSON.stringify(batch)}`,
       ].join("\n");
       const batchSuggestions = await generateJson(

@@ -131,4 +131,53 @@ describe("Shop catalogue AI fallbacks", () => {
       "The fallback model chose a subcategory outside the selected category.",
     );
   });
+
+  it("keeps the complete 1,260-subcategory hierarchy compact enough for provider requests", async () => {
+    const departments = Array.from({ length: 33 }, (_, index) => `Department ${index}`);
+    const categories = Array.from({ length: 323 }, (_, index) => ({
+      department: departments[index % departments.length],
+      name: `Category ${index}`,
+    }));
+    const subcategories = Array.from({ length: 1_260 }, (_, index) => {
+      const category = categories[index % categories.length];
+      return { department: category.department, category: category.name, name: `Subcategory ${index}` };
+    });
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            suggestions: [{
+              index: 0,
+              brand: "White Star Super",
+              sizeLabel: "1kg",
+              department: "Department 0",
+              category: "Category 0",
+              subcategory: "Subcategory 0",
+            }],
+          }),
+        },
+      }],
+    }), { status: 200 }));
+
+    await suggestCatalogueFieldsWithFallback({
+      products: [{
+        index: 0,
+        name: "White Star Super Maize Meal 1kg",
+        brand: "White Star Super",
+        sizeLabel: "1kg",
+        department: "Department 0",
+        category: "Category 0",
+        subcategory: "Subcategory 0",
+      }],
+      departments,
+      categories,
+      subcategories,
+    }, { groq: "test-groq-key" }, fetchMock);
+
+    const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)) as {
+      messages: Array<{ content: string }>;
+    };
+    expect(request.messages[0].content.length).toBeLessThan(65_536);
+    expect(request.messages[0].content).toContain("Subcategory 1259");
+  });
 });

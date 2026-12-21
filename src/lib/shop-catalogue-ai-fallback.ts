@@ -88,14 +88,21 @@ function validateSuggestions(value: unknown, input: CatalogueFallbackInput, prod
   });
 }
 
+function compactHierarchy(input: CatalogueFallbackInput) {
+  return input.departments.map((department) => [
+    department,
+    input.categories
+      .filter((category) => category.department === department)
+      .map((category) => [
+        category.name,
+        input.subcategories
+          .filter((subcategory) => subcategory.department === department && subcategory.category === category.name)
+          .map((subcategory) => subcategory.name),
+      ]),
+  ]);
+}
+
 function promptFor(input: CatalogueFallbackInput, products: CatalogueFallbackInput["products"]): string {
-  const categoriesByDepartment = new Map<string, string[]>();
-  for (const category of input.categories) {
-    const categories = categoriesByDepartment.get(category.department) ?? [];
-    categories.push(category.name);
-    categoriesByDepartment.set(category.department, categories);
-  }
-  const subcategoriesByHierarchy = input.subcategories.map(({ department, category, name }) => ({ department, category, name }));
   return [
     "Fill only missing product details for the shop catalogue using each product name and any existing details.",
     "Return only a JSON object with one property named suggestions, containing one result per input product.",
@@ -104,12 +111,9 @@ function promptFor(input: CatalogueFallbackInput, products: CatalogueFallbackInp
     "Infer brand from the leading brand phrase when clear. Example: White Star Super Maize Meal 1kg has brand White Star Super and sizeLabel 1kg.",
     "Extract package quantity or size from the name (examples: 700g, 2L, 6 x 330ml); otherwise use null.",
     "For department choose an exact name from the supplied department list, or null if none fits.",
-    "For category choose an exact category name from the supplied categories and only from the selected department; otherwise use null.",
-    "For subcategory choose an exact supplied subcategory whose department and category match the selected department and category; otherwise use null.",
+    "Choose exact names only from the supplied hierarchy; return null when no suitable value exists.",
     "Do not invent departments, categories, brands, sizes, or product facts.",
-    `Departments: ${JSON.stringify(input.departments)}`,
-    `Categories grouped by department: ${JSON.stringify(Object.fromEntries(categoriesByDepartment))}`,
-    `Subcategories with their exact department and category: ${JSON.stringify(subcategoriesByHierarchy)}`,
+    `Hierarchy as [department, [[category, [subcategories]]]]: ${JSON.stringify(compactHierarchy(input))}`,
     `Products: ${JSON.stringify(products)}`,
   ].join("\n");
 }

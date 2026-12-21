@@ -222,7 +222,7 @@ export function AdminShopCatalogue() {
   }
 
   async function fillImportFields() {
-    if (fillingFields || busy || !importRows.length) return;
+    if (fillingFields || busy || !data || !importRows.length) return;
     await suggestMissingImportFields(importRows);
   }
 
@@ -474,14 +474,15 @@ export function AdminShopCatalogue() {
       <h2 className="text-xl font-bold">Import a JSON catalogue</h2>
       <p className="text-sm text-[var(--text-2)]">Accepts arrays and common objects such as products, items, results, catalogue or data. AI suggests missing brand, size, department, category and subcategory values from the active catalogue. Review every suggestion before importing.</p>
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-secondary" type="button" disabled={busy || fillingFields} onClick={() => fileInput.current?.click()}>Choose JSON file</button>
-        <input ref={fileInput} hidden disabled={busy || fillingFields} type="file" accept="application/json,.json" onChange={(event) => {
+        <button className="btn btn-secondary" type="button" disabled={busy || fillingFields || !data} onClick={() => fileInput.current?.click()}>Choose JSON file</button>
+        <input ref={fileInput} hidden disabled={busy || fillingFields || !data} type="file" accept="application/json,.json" onChange={(event) => {
           const file = event.target.files?.[0];
           if (file) void readFile(file);
           event.currentTarget.value = "";
         }} />
         {importName && <strong className="self-center text-sm">{importName} · {importRows.length} unique rows</strong>}
       </div>
+      {!data && <p className="text-sm text-[var(--text-2)]" role="status">Loading the active catalogue hierarchy…</p>}
       {importRows.length > 0 && <>
         <p className="text-sm text-[var(--text-2)]">Review and edit every imported field before saving. Changes are applied only when you click Import.</p>
         <div className="admin-shopcatalogue-import-target">
@@ -511,7 +512,7 @@ export function AdminShopCatalogue() {
             </select>
           </label>
           <button type="button" className="btn btn-secondary" disabled={busy || fillingFields || !importDepartmentId} onClick={applyImportTarget}>Apply to all</button>
-          <button type="button" className="btn btn-secondary" disabled={busy || fillingFields} onClick={() => void fillImportFields()}>
+          <button type="button" className="btn btn-secondary" disabled={busy || fillingFields || !data} onClick={() => void fillImportFields()}>
             {fillingFields ? "AI is filling…" : "Suggest missing fields with AI"}
           </button>
         </div>
