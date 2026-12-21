@@ -10,6 +10,12 @@ const protectedPrefixes = [
   "/driver",
 ];
 
+function hasSessionCookie(request: NextRequest) {
+  return request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-") && cookie.name.includes("-auth-token"));
+}
+
 export async function middleware(request: NextRequest) {
   const host = request.headers.get("host")?.split(":")[0].toLowerCase();
   const portalHosts = [
@@ -28,10 +34,7 @@ export async function middleware(request: NextRequest) {
   const rewriteUrl = path === originalPath ? null : new URL(`${path}${request.nextUrl.search}`, request.url);
   const isProtectedPrefix = protectedPrefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
   if (!protectedApps.find((name) => path === `/${name}` || path.startsWith(`/${name}/`)) && isProtectedPrefix) {
-    const hasSessionCookie = request.cookies
-      .getAll()
-      .some((cookie) => cookie.name.startsWith("sb-") && cookie.name.includes("-auth-token"));
-    if (!hasSessionCookie) {
+    if (!hasSessionCookie(request)) {
       const signInUrl = new URL("/sign-in", request.url);
       signInUrl.searchParams.set("next", path);
       return NextResponse.redirect(signInUrl);
@@ -48,10 +51,7 @@ export async function middleware(request: NextRequest) {
     || (app === "driver" && path === "/driver/apply");
   if (isPublic) return rewriteUrl ? NextResponse.rewrite(rewriteUrl, { request }) : NextResponse.next({ request });
 
-  const hasSessionCookie = request.cookies
-    .getAll()
-    .some((cookie) => cookie.name.startsWith("sb-") && cookie.name.includes("-auth-token"));
-  if (!hasSessionCookie) return NextResponse.redirect(new URL(`/${app}/login`, request.url));
+  if (!hasSessionCookie(request)) return NextResponse.redirect(new URL(`/${app}/login`, request.url));
   return rewriteUrl ? NextResponse.rewrite(rewriteUrl, { request }) : NextResponse.next({ request });
 }
 
