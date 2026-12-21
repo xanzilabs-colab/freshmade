@@ -26,6 +26,8 @@
     "@supabase/ssr": "^0.6.1",
     "@supabase/supabase-js": "^2.49.8",
     "@tomtom-org/maps-sdk": "^1.1.1",
+    "@upstash/ratelimit": "^2.2.4",
+    "@upstash/redis": "^1.41.1",
     "date-fns": "^4.1.0",
     "date-fns-tz": "^3.2.0",
     "html-to-image": "^1.11.13",

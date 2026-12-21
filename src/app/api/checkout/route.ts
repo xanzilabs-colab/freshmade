@@ -22,6 +22,7 @@ import { paymentOptionMatchesFulfilment, paymentOptionRoute, type PaymentOption 
 import { createAutomaticMenuOptionLoader } from "@/lib/automatic-menu-options";
 import { estimateShopOrderSchedule } from "@/lib/shop-schedule-service";
 import { isSingleVendorEatsOrderAllowed } from "@/lib/order-vendor-rules";
+import { enforce } from "@/lib/limits/rateLimit";
 
 const PaymentOptionSchema = z.enum([
   "apple_pay", "google_pay", "card", "saved_card", "pay_online",
@@ -29,6 +30,7 @@ const PaymentOptionSchema = z.enum([
 ]);
 
 const Body = z.object({
+  idempotencyKey: z.string().uuid(),
   lines: z.array(z.object({
     productId: z.string().uuid(),
     qty: z.number().int().min(1).max(50),
@@ -72,8 +74,30 @@ export const maxDuration = 60;
 export async function POST(request: Request) {
   try {
     const user = await requireCustomer();
+    const blocked = await enforce("checkout", user.id);
+    if (blocked) return blocked;
     if (user.is_anonymous) throw new HttpError(401, "Sign in or save your customer account before placing an order.", "customer_account_required");
     const body = Body.parse(await request.json());
+    const headerKey = request.headers.get("Idempotency-Key");
+    if (headerKey && headerKey !== body.idempotencyKey) {
+      throw new HttpError(400, "The payment request key changed. Try again.");
+    }
+    const admin = supabaseAdmin();
+    const { data: priorOrders, error: priorOrdersError } = await admin
+      .from("orders")
+      .select("id,group_id")
+      .eq("customer_id", user.id)
+      .eq("idempotency_key", body.idempotencyKey)
+      .limit(40);
+    if (priorOrdersError) throw priorOrdersError;
+    if (priorOrders?.length) {
+      const groupId = priorOrders[0].group_id;
+      return Response.json({
+        groupId,
+        orderIds: priorOrders.map((order) => order.id),
+        alreadyProcessed: true,
+      });
+    }
     const phone = normalizePhone(body.contactPhone);
     if (!phone) throw new HttpError(400, "Enter a valid South African phone number.");
     const paymentRoute = paymentOptionRoute(body.paymentOption as PaymentOption);
@@ -91,7 +115,6 @@ export async function POST(request: Request) {
       throw new HttpError(400, "Choose a saved card.");
     }
 
-    const admin = supabaseAdmin();
     const settings = await getSettings();
     const ids = [...new Set(body.lines.map((line) => line.productId))];
     const lineKeys = body.lines.map((line) => cartLineKey(line.productId, line.optionIds));
@@ -348,6 +371,11 @@ export async function POST(request: Request) {
       });
       throw new HttpError(500, "We couldn't create your order. Please try again. If this keeps happening, contact support.", "checkout_failed");
     }
+    const { error: idempotencyError } = await admin
+      .from("orders")
+      .update({ idempotency_key: body.idempotencyKey })
+      .in("id", result.order_ids);
+    if (idempotencyError) throw idempotencyError;
     if (body.fulfilment === "delivery" && body.deliveryAccuracyM !== undefined) {
       const { error: accuracyError } = await admin.from("checkout_groups")
         .update({ delivery_location_accuracy_m: body.deliveryAccuracyM })

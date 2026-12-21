@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TomTomMapCanvas } from "@/components/maps/tomtom-map-canvas";
 import { OpenStreetMapCanvas } from "@/components/maps/openstreetmap-canvas";
@@ -91,6 +91,7 @@ function CheckoutMap({ location, editable, onEdit, onCenterChange }: {
 }
 
 export function CheckoutForm() {
+  const idempotencyKey = useRef<string>(crypto.randomUUID());
   const cart = useCart();
   const router = useRouter();
   const { locate } = useAccurateLocation();
@@ -406,8 +407,12 @@ export function CheckoutForm() {
       const orderNote = [note.trim(), cutlery ? "Cutlery needed" : ""].filter(Boolean).join(" · ");
       const response = await fetch("/api/checkout", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": idempotencyKey.current,
+        },
         body: JSON.stringify({
+          idempotencyKey: idempotencyKey.current,
           lines: cart.lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })),
           fulfilment,
           paymentMethod: paymentOption === "pay_online" ? "eft" : paymentOption.includes("cash") ? "cash" : "card",
