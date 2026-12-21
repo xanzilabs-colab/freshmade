@@ -401,8 +401,420 @@ set slug = excluded.slug,
     is_active = true,
     updated_at = now();
 
+with source_department_names(name) as (
+  values
+  ('Mobile Top-Ups & Vouchers'),
+  ('Home Appliances'),
+  ('Baby & Mom'),
+  ('Bakery'),
+  ('Beauty & Fragrance'),
+  ('Drinks & Juices'),
+  ('Outdoors & Braai'),
+  ('Coffee, Tea & Hot Drinks'),
+  ('Hardware & Electrical'),
+  ('Deli & Cold Cuts'),
+  ('Vapes & Nicotine (18+)'),
+  ('Tech & Gadgets'),
+  ('Fish & Seafood'),
+  ('Pantry'),
+  ('Frozen'),
+  ('Fresh Produce'),
+  ('Garden & Pool'),
+  ('Health & Pharmacy'),
+  ('Kitchen & Homeware'),
+  ('Cleaning & Household'),
+  ('Bags & Luggage'),
+  ('Meat & Poultry'),
+  ('Dairy & Eggs'),
+  ('Car Care'),
+  ('Party & Gifting'),
+  ('Pet Supplies'),
+  ('Prepared Meals & Desserts'),
+  ('Sport & Leisure'),
+  ('Stationery & Crafts'),
+  ('Snacks & Sweets'),
+  ('Personal Care'),
+  ('Toys & Games'),
+  ('Wine, Beer & Spirits (18+)')
+),
+department_slug_conflicts as (
+  select id,
+         slug,
+         row_number() over (
+           partition by slug
+           order by
+             case when exists (select 1 from source_department_names s where s.name = shop_catalogue_departments.name) then 0 else 1 end,
+             name,
+             id
+         ) duplicate_rank
+  from public.shop_catalogue_departments
+  where slug is not null
+)
+update public.shop_catalogue_departments department
+set slug = department.slug || '-legacy-' || substr(department.id::text, 1, 8),
+    updated_at = now()
+from department_slug_conflicts conflict
+where department.id = conflict.id
+  and conflict.duplicate_rank > 1;
+
 create unique index if not exists shop_catalogue_departments_slug_uniq
   on public.shop_catalogue_departments(slug);
+
+with source_category_names(department_name, name) as (
+  values
+  ('Mobile Top-Ups & Vouchers', 'Call Credit'),
+  ('Mobile Top-Ups & Vouchers', 'Mobile Data'),
+  ('Mobile Top-Ups & Vouchers', 'Social Media Packs'),
+  ('Mobile Top-Ups & Vouchers', 'Call Minute Packs'),
+  ('Mobile Top-Ups & Vouchers', 'Gift & Prepaid Vouchers'),
+  ('Home Appliances', 'Air Fryers'),
+  ('Home Appliances', 'Grooming Gadgets'),
+  ('Home Appliances', 'Coffee Makers'),
+  ('Home Appliances', 'Stoves & Ovens'),
+  ('Home Appliances', 'Countertop Cooking'),
+  ('Home Appliances', 'Fans, Aircons & Purifiers'),
+  ('Home Appliances', 'Heaters & Warmers'),
+  ('Home Appliances', 'Ice & Frozen-Drink Makers'),
+  ('Home Appliances', 'Clothes Irons'),
+  ('Home Appliances', 'Electric Kettles'),
+  ('Home Appliances', 'Fridges, Washers & Big Appliances'),
+  ('Home Appliances', 'Microwave Ovens'),
+  ('Home Appliances', 'Blenders & Food Mixers'),
+  ('Home Appliances', 'Sandwich Presses & Grills'),
+  ('Home Appliances', 'Sparkling Water & Water Dispensers'),
+  ('Home Appliances', 'Specialty Appliances'),
+  ('Home Appliances', 'Toasters'),
+  ('Home Appliances', 'Vacuums'),
+  ('Baby & Mom', 'Baby & Toddler Toys'),
+  ('Baby & Mom', 'Baby Clothes & Gifts'),
+  ('Baby & Mom', 'Baby Food & Formula'),
+  ('Baby & Mom', 'Baby Skincare & Toiletries'),
+  ('Baby & Mom', 'Bath Time'),
+  ('Baby & Mom', 'Car Seats & High Chairs'),
+  ('Baby & Mom', 'Maternity & Mom Care'),
+  ('Baby & Mom', 'Nappies & Changing'),
+  ('Baby & Mom', 'Nursery Furniture & Decor'),
+  ('Baby & Mom', 'Breastfeeding & Bottle Feeding'),
+  ('Baby & Mom', 'Baby Safety & Monitors'),
+  ('Baby & Mom', 'Dummies & Teething'),
+  ('Baby & Mom', 'Prams & Strollers'),
+  ('Bakery', 'Sweet Treats & Ready-Made Desserts'),
+  ('Bakery', 'Bread, Rolls, Wraps & Bagels'),
+  ('Bakery', 'Cakes, Cupcakes & Tarts'),
+  ('Bakery', 'Croissants, Scones & Muffins'),
+  ('Bakery', 'Baked Pies'),
+  ('Beauty & Fragrance', 'Perfumes & Colognes'),
+  ('Beauty & Fragrance', 'Makeup'),
+  ('Beauty & Fragrance', 'Skincare'),
+  ('Drinks & Juices', 'Squash & Cordials'),
+  ('Drinks & Juices', 'Dairy Drinks'),
+  ('Drinks & Juices', 'Energy & Sports Drinks'),
+  ('Drinks & Juices', 'Flavoured Milk'),
+  ('Drinks & Juices', 'Chilled Fresh Juice'),
+  ('Drinks & Juices', 'Wellness Drinks'),
+  ('Drinks & Juices', 'Iced Tea & Iced Coffee'),
+  ('Drinks & Juices', 'Long-Life Juice'),
+  ('Drinks & Juices', 'Mixers'),
+  ('Drinks & Juices', 'Fizzy Drinks'),
+  ('Drinks & Juices', 'Bottled Water'),
+  ('Outdoors & Braai', 'Braais & Grill Gear'),
+  ('Outdoors & Braai', 'Camping & Picnic Gear'),
+  ('Outdoors & Braai', 'Camp Chairs'),
+  ('Outdoors & Braai', 'Camp Tables'),
+  ('Outdoors & Braai', 'Potjie Pots'),
+  ('Outdoors & Braai', 'Cooler Bags & Boxes'),
+  ('Outdoors & Braai', 'Gazebos & Beach Shade'),
+  ('Outdoors & Braai', 'Outdoor Dining Ware'),
+  ('Outdoors & Braai', 'Sleeping Bags & Camp Beds'),
+  ('Outdoors & Braai', 'Tents'),
+  ('Outdoors & Braai', 'Umbrellas'),
+  ('Outdoors & Braai', 'Firewood, Charcoal & Fire Starters'),
+  ('Coffee, Tea & Hot Drinks', 'Coffee Beans, Ground & Pods'),
+  ('Coffee, Tea & Hot Drinks', 'Coffee Creamers & Milk Powder'),
+  ('Coffee, Tea & Hot Drinks', 'Coffee Syrups & Extras'),
+  ('Coffee, Tea & Hot Drinks', 'Instant Coffee'),
+  ('Coffee, Tea & Hot Drinks', 'Hot Chocolate & Malted Drinks'),
+  ('Coffee, Tea & Hot Drinks', 'Tea'),
+  ('Hardware & Electrical', 'Glues & Fillers'),
+  ('Hardware & Electrical', 'Bathroom Fittings'),
+  ('Hardware & Electrical', 'Batteries'),
+  ('Hardware & Electrical', 'Electrical Accessories'),
+  ('Hardware & Electrical', 'Extension Leads & Plugs'),
+  ('Hardware & Electrical', 'Generators & Air Compressors'),
+  ('Hardware & Electrical', 'Light Bulbs & LEDs'),
+  ('Hardware & Electrical', 'Hand Tools'),
+  ('Hardware & Electrical', 'Nuts, Bolts & Fasteners'),
+  ('Hardware & Electrical', 'Home Fittings'),
+  ('Hardware & Electrical', 'Light Fixtures'),
+  ('Hardware & Electrical', 'Paint'),
+  ('Hardware & Electrical', 'Painting Supplies'),
+  ('Hardware & Electrical', 'Power Tools'),
+  ('Hardware & Electrical', 'Rope, Chain & String'),
+  ('Hardware & Electrical', 'Safety & Security'),
+  ('Hardware & Electrical', 'Toolboxes & Storage'),
+  ('Hardware & Electrical', 'Torches & Lanterns'),
+  ('Hardware & Electrical', 'Workwear & Overalls'),
+  ('Deli & Cold Cuts', 'Bacon'),
+  ('Deli & Cold Cuts', 'Cold Cuts & Charcuterie'),
+  ('Deli & Cold Cuts', 'Ham'),
+  ('Deli & Cold Cuts', 'Dips, Spreads & Pâté'),
+  ('Deli & Cold Cuts', 'Olives & Pickles'),
+  ('Deli & Cold Cuts', 'Polony & Meat Loaves'),
+  ('Deli & Cold Cuts', 'Hot Dogs & Frankfurters'),
+  ('Deli & Cold Cuts', 'Smoked & Deli Seafood'),
+  ('Deli & Cold Cuts', 'Viennas & Sausages'),
+  ('Vapes & Nicotine (18+)', 'Vapes & E-Cigs'),
+  ('Vapes & Nicotine (18+)', 'Nicotine Pouches'),
+  ('Tech & Gadgets', 'Cameras & Drones'),
+  ('Tech & Gadgets', 'Phone Accessories'),
+  ('Tech & Gadgets', 'Computers & Accessories'),
+  ('Tech & Gadgets', 'Solar & Backup Power'),
+  ('Tech & Gadgets', 'Smart Gadgets'),
+  ('Tech & Gadgets', 'Gaming'),
+  ('Tech & Gadgets', 'Phones & Tablets'),
+  ('Tech & Gadgets', 'Headphones & Earbuds'),
+  ('Tech & Gadgets', 'Speakers & Audio'),
+  ('Tech & Gadgets', 'Starter Kits'),
+  ('Tech & Gadgets', 'TVs & Accessories'),
+  ('Tech & Gadgets', 'Smartwatches & Wearables'),
+  ('Fish & Seafood', 'Crumbed & Battered Fish'),
+  ('Fish & Seafood', 'Fresh & Frozen Fish'),
+  ('Fish & Seafood', 'Shellfish & Seafood'),
+  ('Pantry', 'Cereal, Porridge & Pap'),
+  ('Pantry', 'Canned & Jarred Foods'),
+  ('Pantry', 'Sauces, Condiments & Marinades'),
+  ('Pantry', 'Cooking Sauces & Meal Starters'),
+  ('Pantry', 'Crackers & Crispbreads'),
+  ('Pantry', 'Custard, Jelly & Puddings'),
+  ('Pantry', 'Flour & Baking Supplies'),
+  ('Pantry', 'Health Foods'),
+  ('Pantry', 'Herbs, Spices & Seasoning'),
+  ('Pantry', 'Jam, Honey & Spreads'),
+  ('Pantry', 'Long-Life Milk & Plant Milks'),
+  ('Pantry', 'Meal Kits'),
+  ('Pantry', 'Cooking Oil, Dressings & Vinegar'),
+  ('Pantry', 'Soup, Stock & Gravy Mixes'),
+  ('Pantry', 'Pasta, Rice, Grains & Beans'),
+  ('Pantry', 'Sugar & Sweeteners'),
+  ('Frozen', 'Frozen Burger Patties'),
+  ('Frozen', 'Chips & Frozen Potato'),
+  ('Frozen', 'Ice Cream & Frozen Desserts'),
+  ('Frozen', 'Frozen Fruit & Ice'),
+  ('Frozen', 'Frozen Health Foods'),
+  ('Frozen', 'Frozen Meat & Chicken'),
+  ('Frozen', 'Frozen Pizza, Pies & Pastry'),
+  ('Frozen', 'Frozen Ready Meals'),
+  ('Frozen', 'Frozen Veg'),
+  ('Frozen', 'Frozen Vegetarian & Plant-Based'),
+  ('Fresh Produce', 'Fresh Fruit'),
+  ('Fresh Produce', 'Fresh Herbs'),
+  ('Fresh Produce', 'Salad Ingredients'),
+  ('Fresh Produce', 'Fresh Vegetables'),
+  ('Garden & Pool', 'Gardening'),
+  ('Garden & Pool', 'Garden Power Equipment'),
+  ('Garden & Pool', 'Pool & Pool Care'),
+  ('Health & Pharmacy', 'Allergy & Hay Fever'),
+  ('Health & Pharmacy', 'Home Test Kits'),
+  ('Health & Pharmacy', 'Children''s Medicine'),
+  ('Health & Pharmacy', 'Cold & Flu'),
+  ('Health & Pharmacy', 'Worm & Parasite Treatment'),
+  ('Health & Pharmacy', 'Diarrhoea & Constipation Relief'),
+  ('Health & Pharmacy', 'Digestive Health'),
+  ('Health & Pharmacy', 'Eye & Ear Care'),
+  ('Health & Pharmacy', 'First Aid'),
+  ('Health & Pharmacy', 'Heartburn & Indigestion'),
+  ('Health & Pharmacy', 'Support Wear & Sewing Basics'),
+  ('Health & Pharmacy', 'Immune Support & Specialist Remedies'),
+  ('Health & Pharmacy', 'Children''s Vitamins'),
+  ('Health & Pharmacy', 'Medical Supplies & Equipment'),
+  ('Health & Pharmacy', 'Men''s Health'),
+  ('Health & Pharmacy', 'Muscle & Joint Pain'),
+  ('Health & Pharmacy', 'Dental & Mouth Care'),
+  ('Health & Pharmacy', 'General Pharmacy'),
+  ('Health & Pharmacy', 'Pain Relief'),
+  ('Health & Pharmacy', 'Sexual Health'),
+  ('Health & Pharmacy', 'Skin Conditions'),
+  ('Health & Pharmacy', 'Sleep, Mood & Nerves'),
+  ('Health & Pharmacy', 'Sports Nutrition & Weight Loss'),
+  ('Health & Pharmacy', 'Sun Protection'),
+  ('Health & Pharmacy', 'Traditional Remedies'),
+  ('Health & Pharmacy', 'Vitamins & Supplements'),
+  ('Health & Pharmacy', 'Women''s Health'),
+  ('Kitchen & Homeware', 'Baking Tins & Trays'),
+  ('Kitchen & Homeware', 'Bar Tools'),
+  ('Kitchen & Homeware', 'Bedding & Bath Linen'),
+  ('Kitchen & Homeware', 'Candles & Room Scents'),
+  ('Kitchen & Homeware', 'Pots & Pans'),
+  ('Kitchen & Homeware', 'Glasses & Mugs'),
+  ('Kitchen & Homeware', 'Fresh Flowers & Vases'),
+  ('Kitchen & Homeware', 'Home Decor'),
+  ('Kitchen & Homeware', 'Food Storage & Organisers'),
+  ('Kitchen & Homeware', 'Tea Towels, Aprons & Oven Gloves'),
+  ('Kitchen & Homeware', 'Kitchen Tools'),
+  ('Kitchen & Homeware', 'Laundry Accessories'),
+  ('Kitchen & Homeware', 'Plates, Bowls & Cutlery'),
+  ('Kitchen & Homeware', 'Flasks & Travel Mugs'),
+  ('Cleaning & Household', 'Air Fresheners & Room Sprays'),
+  ('Cleaning & Household', 'Bleach & Disinfectants'),
+  ('Cleaning & Household', 'Brooms, Mops & Buckets'),
+  ('Cleaning & Household', 'Cleaning Cloths & Sponges'),
+  ('Cleaning & Household', 'Dishwashing'),
+  ('Cleaning & Household', 'Drain Unblockers'),
+  ('Cleaning & Household', 'Rubbish Bins'),
+  ('Cleaning & Household', 'Dusters & Fly Swatters'),
+  ('Cleaning & Household', 'Floor & Carpet Care'),
+  ('Cleaning & Household', 'Foil, Cling Wrap & Food Bags'),
+  ('Cleaning & Household', 'All-Purpose Cleaners'),
+  ('Cleaning & Household', 'Paper Towels & Serviettes'),
+  ('Cleaning & Household', 'Laundry'),
+  ('Cleaning & Household', 'Oven Cleaners'),
+  ('Cleaning & Household', 'Pest Control'),
+  ('Cleaning & Household', 'Furniture Polish'),
+  ('Cleaning & Household', 'Shoe Care'),
+  ('Cleaning & Household', 'Toilet Paper'),
+  ('Cleaning & Household', 'Glass & Window Cleaners'),
+  ('Bags & Luggage', 'Backpacks'),
+  ('Bags & Luggage', 'Handbags & Toiletry Bags'),
+  ('Bags & Luggage', 'Laptop Bags'),
+  ('Bags & Luggage', 'Travel Accessories'),
+  ('Bags & Luggage', 'Suitcases'),
+  ('Bags & Luggage', 'Reusable Shopping Bags'),
+  ('Meat & Poultry', 'Beef'),
+  ('Meat & Poultry', 'Biltong & Droëwors'),
+  ('Meat & Poultry', 'Boerewors & Sausages'),
+  ('Meat & Poultry', 'Burgers & Meatballs'),
+  ('Meat & Poultry', 'Crumbed Chicken'),
+  ('Meat & Poultry', 'Festive Meats'),
+  ('Meat & Poultry', 'Fresh Chicken & Poultry'),
+  ('Meat & Poultry', 'Lamb'),
+  ('Meat & Poultry', 'Liver & Offal'),
+  ('Meat & Poultry', 'Mince'),
+  ('Meat & Poultry', 'Smoked Meats'),
+  ('Meat & Poultry', 'Pork'),
+  ('Meat & Poultry', 'Marinated & Ready-to-Braai'),
+  ('Meat & Poultry', 'Ribs'),
+  ('Meat & Poultry', 'Kebabs & Skewers'),
+  ('Meat & Poultry', 'Game & Venison'),
+  ('Dairy & Eggs', 'Butter & Margarine'),
+  ('Dairy & Eggs', 'Cheese'),
+  ('Dairy & Eggs', 'Eggs'),
+  ('Dairy & Eggs', 'Milk & Cream'),
+  ('Dairy & Eggs', 'Yoghurt'),
+  ('Car Care', 'Car Accessories'),
+  ('Car Care', 'Car Cleaning & Polish'),
+  ('Car Care', 'Oils, Fluids & Servicing'),
+  ('Party & Gifting', 'Balloons'),
+  ('Party & Gifting', 'Party Decorations'),
+  ('Party & Gifting', 'Festive Season'),
+  ('Party & Gifting', 'Gift Wrap, Boxes & Bags'),
+  ('Party & Gifting', 'Greeting Cards'),
+  ('Party & Gifting', 'Invitations'),
+  ('Party & Gifting', 'Novelty Gifts & Toys'),
+  ('Party & Gifting', 'Cake Candles'),
+  ('Party & Gifting', 'Disposable Party Tableware'),
+  ('Pet Supplies', 'Cat Food & Accessories'),
+  ('Pet Supplies', 'Cat Litter & Trays'),
+  ('Pet Supplies', 'Dog Food & Accessories'),
+  ('Pet Supplies', 'Pet Health'),
+  ('Pet Supplies', 'Pet Grooming & Hygiene'),
+  ('Pet Supplies', 'Pet Beds & Baskets'),
+  ('Pet Supplies', 'Small Animals'),
+  ('Prepared Meals & Desserts', 'Desserts & Puddings'),
+  ('Prepared Meals & Desserts', 'Party Platters & Entertaining'),
+  ('Prepared Meals & Desserts', 'Grab-and-Go'),
+  ('Prepared Meals & Desserts', 'Fresh Sauces & Pastes'),
+  ('Prepared Meals & Desserts', 'Heat-and-Eat Meals'),
+  ('Prepared Meals & Desserts', 'Pies & Quiches'),
+  ('Prepared Meals & Desserts', 'Pizza & Pizza Bases'),
+  ('Prepared Meals & Desserts', 'Cook-at-Home Meals'),
+  ('Prepared Meals & Desserts', 'Fresh Salads'),
+  ('Prepared Meals & Desserts', 'Fresh Soups'),
+  ('Prepared Meals & Desserts', 'Subs, Sandwiches & Wraps'),
+  ('Sport & Leisure', 'Bikes & Accessories'),
+  ('Sport & Leisure', 'Ball & Team Sports'),
+  ('Sport & Leisure', 'Fishing'),
+  ('Sport & Leisure', 'Fitness'),
+  ('Sport & Leisure', 'Indoor Games & Activities'),
+  ('Sport & Leisure', 'Outdoor Games'),
+  ('Stationery & Crafts', 'Art & Craft Supplies'),
+  ('Stationery & Crafts', 'Book Covers & Labels'),
+  ('Stationery & Crafts', 'Books & Notepads'),
+  ('Stationery & Crafts', 'Calculators'),
+  ('Stationery & Crafts', 'Colouring & Painting'),
+  ('Stationery & Crafts', 'Correction Tools'),
+  ('Stationery & Crafts', 'Scissors & Glue'),
+  ('Stationery & Crafts', 'Files & Folders'),
+  ('Stationery & Crafts', 'Hobbies & Crafts'),
+  ('Stationery & Crafts', 'Newspapers & Magazines'),
+  ('Stationery & Crafts', 'Office Supplies'),
+  ('Stationery & Crafts', 'Paper & Cardboard'),
+  ('Stationery & Crafts', 'Pencil Cases'),
+  ('Stationery & Crafts', 'Pens, Pencils & Markers'),
+  ('Stationery & Crafts', 'Staplers & Hole Punches'),
+  ('Stationery & Crafts', 'Rulers & Measuring Tools'),
+  ('Stationery & Crafts', 'Stationery Sets'),
+  ('Snacks & Sweets', 'Biscuits, Rusks & Crackers'),
+  ('Snacks & Sweets', 'Gum & Mints'),
+  ('Snacks & Sweets', 'Chips, Popcorn & Pretzels'),
+  ('Snacks & Sweets', 'Chocolate'),
+  ('Snacks & Sweets', 'Nuts, Dried Fruit & Trail Mix'),
+  ('Snacks & Sweets', 'Health Snacks & Energy Bars'),
+  ('Snacks & Sweets', 'Sweets & Candy'),
+  ('Personal Care', 'Bath, Shower & Soap'),
+  ('Personal Care', 'Skin & Beauty Care'),
+  ('Personal Care', 'Body Lotions & Care'),
+  ('Personal Care', 'Deodorant'),
+  ('Personal Care', 'Face Care'),
+  ('Personal Care', 'Hair Care'),
+  ('Personal Care', 'Dental & Oral Care'),
+  ('Personal Care', 'Feminine Hygiene'),
+  ('Personal Care', 'Intimate Health'),
+  ('Personal Care', 'Shaving & Grooming'),
+  ('Toys & Games', 'Toy Cars'),
+  ('Toys & Games', 'Dolls & Accessories'),
+  ('Toys & Games', 'Playroom Essentials'),
+  ('Toys & Games', 'Board Games & Puzzles'),
+  ('Toys & Games', 'Playsets'),
+  ('Toys & Games', 'Ride-On Toys'),
+  ('Toys & Games', 'Plush Toys'),
+  ('Wine, Beer & Spirits (18+)', 'Beer'),
+  ('Wine, Beer & Spirits (18+)', 'Ciders & Coolers'),
+  ('Wine, Beer & Spirits (18+)', 'Liqueurs & Shooters'),
+  ('Wine, Beer & Spirits (18+)', 'Liquor Gift Sets'),
+  ('Wine, Beer & Spirits (18+)', 'Low & No Alcohol'),
+  ('Wine, Beer & Spirits (18+)', 'Smoking Accessories'),
+  ('Wine, Beer & Spirits (18+)', 'Spirits'),
+  ('Wine, Beer & Spirits (18+)', 'Wine')
+),
+category_slug_conflicts as (
+  select category.id,
+         category.slug,
+         row_number() over (
+           partition by category.department_id, category.slug
+           order by
+             case
+               when exists (
+                 select 1
+                 from source_category_names source
+                 join public.shop_catalogue_departments department on department.name = source.department_name
+                 where department.id = category.department_id
+                   and source.name = category.name
+               ) then 0
+               else 1
+             end,
+             category.name,
+             category.id
+         ) duplicate_rank
+  from public.shop_catalogue_categories category
+  where category.slug is not null
+)
+update public.shop_catalogue_categories category
+set slug = category.slug || '-legacy-' || substr(category.id::text, 1, 8),
+    updated_at = now()
+from category_slug_conflicts conflict
+where category.id = conflict.id
+  and conflict.duplicate_rank > 1;
+
 create unique index if not exists shop_catalogue_categories_slug_uniq
   on public.shop_catalogue_categories(department_id, slug);
 
@@ -2549,128 +2961,6 @@ grant select on public.shop_catalogue_subcategories to anon, authenticated;
 grant select on public.shop_catalogue_category_review to authenticated;
 grant all on public.shop_catalogue_subcategories to service_role;
 grant all on public.shop_catalogue_category_review to service_role;
-
-drop policy if exists shop_catalogue_departments_public_read on public.shop_catalogue_departments;
-create policy shop_catalogue_departments_public_read
-on public.shop_catalogue_departments
-for select
-to anon, authenticated
-using (is_active);
-
-drop policy if exists shop_catalogue_categories_public_read on public.shop_catalogue_categories;
-create policy shop_catalogue_categories_public_read
-on public.shop_catalogue_categories
-for select
-to anon, authenticated
-using (is_active);
-
-drop policy if exists shop_catalogue_products_public_read on public.shop_catalogue_products;
-create policy shop_catalogue_products_public_read
-on public.shop_catalogue_products
-for select
-to anon, authenticated
-using (is_active);
-
-drop policy if exists shop_catalogue_departments_admin_write on public.shop_catalogue_departments;
-create policy shop_catalogue_departments_admin_write
-on public.shop_catalogue_departments
-for all
-to authenticated
-using (public.auth_role() = 'admin')
-with check (public.auth_role() = 'admin');
-
-drop policy if exists shop_catalogue_categories_admin_write on public.shop_catalogue_categories;
-create policy shop_catalogue_categories_admin_write
-on public.shop_catalogue_categories
-for all
-to authenticated
-using (public.auth_role() = 'admin')
-with check (public.auth_role() = 'admin');
-
-drop policy if exists shop_catalogue_products_admin_write on public.shop_catalogue_products;
-create policy shop_catalogue_products_admin_write
-on public.shop_catalogue_products
-for all
-to authenticated
-using (public.auth_role() = 'admin')
-with check (public.auth_role() = 'admin');
-
-grant select on public.shop_catalogue_departments to anon, authenticated;
-grant select on public.shop_catalogue_categories to anon, authenticated;
-grant select on public.shop_catalogue_products to anon, authenticated;
-
--- Vendor manual and catalogue-linked menu writes carry the subcategory link.
-create or replace function public.save_vendor_menu_item(
-  p_product_id uuid,
-  p_vendor_id uuid,
-  p_product jsonb,
-  p_groups jsonb
-)
-returns uuid
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-declare
-  v_product_id uuid;
-begin
-  if p_product_id is null then
-    insert into public.products(
-      vendor_id, name, description, menu_category, subcategory_id, price_cents, is_available,
-      ready_now, track_stock, stock_count, low_stock_threshold, prep_minutes,
-      available_for_delivery, available_for_collection, local_market_category_id,
-      market_bundle_type, market_bundle_value, market_bundle_unit
-    )
-    values (
-      p_vendor_id,
-      p_product->>'name',
-      nullif(p_product->>'description', ''),
-      p_product->>'menu_category',
-      nullif(p_product->>'subcategory_id', '')::uuid,
-      (p_product->>'price_cents')::int,
-      (p_product->>'is_available')::boolean,
-      (p_product->>'ready_now')::boolean,
-      (p_product->>'track_stock')::boolean,
-      nullif(p_product->>'stock_count', '')::int,
-      nullif(p_product->>'low_stock_threshold', '')::int,
-      nullif(p_product->>'prep_minutes', '')::int,
-      coalesce((p_product->>'available_for_delivery')::boolean, true),
-      coalesce((p_product->>'available_for_collection')::boolean, true),
-      nullif(p_product->>'local_market_category_id', '')::uuid,
-      nullif(p_product->>'market_bundle_type', ''),
-      nullif(p_product->>'market_bundle_value', '')::numeric,
-      nullif(p_product->>'market_bundle_unit', '')
-    )
-    returning id into v_product_id;
-  else
-    update public.products set
-      name = p_product->>'name',
-      description = nullif(p_product->>'description', ''),
-      menu_category = p_product->>'menu_category',
-      subcategory_id = nullif(p_product->>'subcategory_id', '')::uuid,
-      price_cents = (p_product->>'price_cents')::int,
-      is_available = (p_product->>'is_available')::boolean,
-      ready_now = (p_product->>'ready_now')::boolean,
-      track_stock = (p_product->>'track_stock')::boolean,
-      stock_count = nullif(p_product->>'stock_count', '')::int,
-      low_stock_threshold = nullif(p_product->>'low_stock_threshold', '')::int,
-      prep_minutes = nullif(p_product->>'prep_minutes', '')::int,
-      available_for_delivery = coalesce((p_product->>'available_for_delivery')::boolean, true),
-      available_for_collection = coalesce((p_product->>'available_for_collection')::boolean, true),
-      local_market_category_id = nullif(p_product->>'local_market_category_id', '')::uuid,
-      market_bundle_type = nullif(p_product->>'market_bundle_type', ''),
-      market_bundle_value = nullif(p_product->>'market_bundle_value', '')::numeric,
-      market_bundle_unit = nullif(p_product->>'market_bundle_unit', '')
-    where id = p_product_id and vendor_id = p_vendor_id and deleted_at is null
-    returning id into v_product_id;
-    if v_product_id is null then raise exception 'product_not_found'; end if;
-  end if;
-  perform public.replace_product_option_groups(v_product_id, p_vendor_id, p_groups);
-  return v_product_id;
-end
-$$;
-revoke all on function public.save_vendor_menu_item(uuid, uuid, jsonb, jsonb) from public, anon, authenticated;
-grant execute on function public.save_vendor_menu_item(uuid, uuid, jsonb, jsonb) to service_role;
 
 -- NOT NULL / DESTRUCTIVE VERIFICATION STEP - DO NOT RUN UNTIL EVERY PRODUCT IS ASSIGNED
 -- alter table public.shop_catalogue_products alter column subcategory_id set not null;

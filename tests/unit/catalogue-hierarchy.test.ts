@@ -11,6 +11,8 @@ describe("new catalogue hierarchy source", () => {
     expect(migration).toContain("create table if not exists public.shop_catalogue_subcategories");
     expect(migration).toContain("alter table public.shop_catalogue_products");
     expect(migration).toContain("-- alter table public.shop_catalogue_products alter column subcategory_id set not null;");
+    expect(migration).toContain("category_slug_conflicts");
+    expect(migration).toContain("-legacy-");
     expect(rollback).toContain("drop table if exists public.shop_catalogue_subcategories");
   });
 });

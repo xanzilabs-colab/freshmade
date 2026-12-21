@@ -72,6 +72,9 @@ const departmentValues = departmentRows.map((row) => `(${sqlString(row.name)}, $
 const categoryValues = categoryRows.map((row) => `(${sqlString(row.departmentName)}, ${sqlString(row.name)}, ${sqlString(row.slug)}, ${row.sortOrder})`).join(",\n  ");
 const subcategoryValues = subcategoryRows.map((row) => `(${sqlString(row.departmentName)}, ${sqlString(row.categoryName)}, ${sqlString(row.name)}, ${sqlString(row.slug)}, ${row.sortOrder})`).join(",\n  ");
 const sourceDepartmentNames = [...departmentNames].map(sqlString).join(", ");
+const sourceCategoryNames = categoryRows
+  .map((row) => `(${sqlString(row.departmentName)}, ${sqlString(row.name)})`)
+  .join(",\n  ");
 
 const exactMappings = [];
 for (const department of hierarchy) {
@@ -138,8 +141,66 @@ set slug = excluded.slug,
     is_active = true,
     updated_at = now();
 
+with source_department_names(name) as (
+  values
+  ${departmentRows.map((row) => `(${sqlString(row.name)})`).join(",\n  ")}
+),
+department_slug_conflicts as (
+  select id,
+         slug,
+         row_number() over (
+           partition by slug
+           order by
+             case when exists (select 1 from source_department_names s where s.name = shop_catalogue_departments.name) then 0 else 1 end,
+             name,
+             id
+         ) duplicate_rank
+  from public.shop_catalogue_departments
+  where slug is not null
+)
+update public.shop_catalogue_departments department
+set slug = department.slug || '-legacy-' || substr(department.id::text, 1, 8),
+    updated_at = now()
+from department_slug_conflicts conflict
+where department.id = conflict.id
+  and conflict.duplicate_rank > 1;
+
 create unique index if not exists shop_catalogue_departments_slug_uniq
   on public.shop_catalogue_departments(slug);
+
+with source_category_names(department_name, name) as (
+  values
+  ${sourceCategoryNames}
+),
+category_slug_conflicts as (
+  select category.id,
+         category.slug,
+         row_number() over (
+           partition by category.department_id, category.slug
+           order by
+             case
+               when exists (
+                 select 1
+                 from source_category_names source
+                 join public.shop_catalogue_departments department on department.name = source.department_name
+                 where department.id = category.department_id
+                   and source.name = category.name
+               ) then 0
+               else 1
+             end,
+             category.name,
+             category.id
+         ) duplicate_rank
+  from public.shop_catalogue_categories category
+  where category.slug is not null
+)
+update public.shop_catalogue_categories category
+set slug = category.slug || '-legacy-' || substr(category.id::text, 1, 8),
+    updated_at = now()
+from category_slug_conflicts conflict
+where category.id = conflict.id
+  and conflict.duplicate_rank > 1;
+
 create unique index if not exists shop_catalogue_categories_slug_uniq
   on public.shop_catalogue_categories(department_id, slug);
 
