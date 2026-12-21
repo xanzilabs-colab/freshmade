@@ -110,17 +110,17 @@ async function loadProducts(): Promise<ProductRow[]> {
 
 async function requestModel(prompt: string): Promise<unknown> {
   const providers = [
-    geminiKey ? {
-      kind: "gemini" as const,
-      endpoint: `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(geminiKey)}`,
-      title: "Gemini",
-    } : null,
     openRouterKey ? {
       kind: "openai" as const,
       endpoint: "https://openrouter.ai/api/v1/chat/completions",
       model: "openai/gpt-6-luna",
       apiKey: openRouterKey,
       title: "OpenRouter",
+    } : null,
+    geminiKey ? {
+      kind: "gemini" as const,
+      endpoint: `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(geminiKey)}`,
+      title: "Gemini",
     } : null,
     groqKey ? {
       kind: "openai" as const,
@@ -154,7 +154,7 @@ async function requestModel(prompt: string): Promise<unknown> {
               model: provider.model,
               messages: [{ role: "user", content: prompt }],
               temperature: 0,
-              max_tokens: 4_096,
+              max_tokens: 1_024,
               response_format: { type: "json_object" },
             }),
           signal: AbortSignal.timeout(60_000),
