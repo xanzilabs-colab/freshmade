@@ -354,13 +354,11 @@ async function main() {
   async function processBatch(offset: number) {
     const batch = products.slice(offset, offset + batchSize);
     let assignments: CatalogueAssignment[] = [];
-    let validAssignments = true;
     try {
       const response = await requestModel(classifyPrompt(hierarchy, batch));
       assignments = validateAssignments(response, hierarchy, batch);
     } catch (error) {
       if (error instanceof AIProviderError) throw error;
-      validAssignments = false;
       failed += batch.length;
       console.error(JSON.stringify({
         batch: `${offset + 1}-${Math.min(offset + batchSize, products.length)}`,
@@ -368,8 +366,8 @@ async function main() {
         error: error instanceof Error ? error.message : String(error),
       }));
       if (!dryRun) {
-        for (const product of batch) {
-          const { error: reviewError } = await supabase.from("shop_catalogue_category_review").upsert({
+        const { error: reviewError } = await supabase.from("shop_catalogue_category_review").upsert(
+          batch.map((product) => ({
             product_kind: "catalogue",
             product_id: product.id,
             catalogue_product_id: product.id,
@@ -379,71 +377,95 @@ async function main() {
             confidence: null,
             reason: `AI categorisation failed: ${error instanceof Error ? error.message : String(error)}`.slice(0, 500),
             status: "needs_review",
-          }, { onConflict: "product_kind,product_id" });
-          if (reviewError) throw reviewError;
-        }
+          })),
+          { onConflict: "product_kind,product_id" },
+        );
+        if (reviewError) throw reviewError;
+      }
+      itemsProcessed += batch.length;
+      batchesCompleted += 1;
+      return;
+    }
+
+    const automatic = assignments.filter((assignment) => (
+      assignment.department && assignment.category && assignment.subcategory && assignment.confidence >= 0.8
+    ));
+    const reviews = assignments.filter((assignment) => !automatic.includes(assignment));
+    const reviewRows = reviews.map((assignment) => {
+      const product = batch.find((row) => row.id === assignment.product_id);
+      if (!product) throw new Error(`AI assignment references an unknown product: ${assignment.product_id}`);
+      return {
+        product_kind: "catalogue",
+        product_id: assignment.product_id,
+        catalogue_product_id: assignment.product_id,
+        current_department_id: assignment.department?.id ?? product.department_id,
+        current_category_id: assignment.category?.id ?? product.category_id,
+        proposed_subcategory_id: assignment.subcategory?.id ?? null,
+        confidence: assignment.confidence,
+        reason: assignment.reason,
+        status: "needs_review",
+      };
+    });
+
+    if (dryRun) {
+      for (const assignment of reviews) {
+        console.log(JSON.stringify({
+          proposal: {
+            product_id: assignment.product_id,
+            department_name: assignment.department?.name ?? null,
+            category_name: assignment.category?.name ?? null,
+            subcategory_id: assignment.subcategory?.id ?? null,
+            confidence: assignment.confidence,
+            reason: assignment.reason,
+          },
+          mode: "review",
+        }));
+      }
+    } else {
+      const groups = new Map<string, CatalogueAssignment[]>();
+      for (const assignment of automatic) {
+        if (!assignment.department || !assignment.category || !assignment.subcategory) continue;
+        const key = `${assignment.department.id}\u0000${assignment.category.id}\u0000${assignment.subcategory.id}`;
+        const group = groups.get(key) ?? [];
+        group.push(assignment);
+        groups.set(key, group);
+      }
+      for (const group of groups.values()) {
+        const first = group[0];
+        if (!first.department || !first.category || !first.subcategory) continue;
+        const ids = group.map((assignment) => assignment.product_id);
+        const { error } = await supabase.from("shop_catalogue_products")
+          .update({
+            department_id: first.department.id,
+            category_id: first.category.id,
+            subcategory_id: first.subcategory.id,
+          })
+          .in("id", ids)
+          .is("subcategory_id", null);
+        if (error) throw error;
+        const { error: vendorProductError } = await supabase.from("products")
+          .update({ subcategory_id: first.subcategory.id })
+          .in("catalogue_product_id", ids)
+          .is("subcategory_id", null);
+        if (vendorProductError) throw vendorProductError;
+      }
+      const automaticIds = automatic.map((assignment) => assignment.product_id);
+      if (automaticIds.length) {
+        const { error: appliedReviewError } = await supabase.from("shop_catalogue_category_review")
+          .update({ status: "applied" })
+          .eq("product_kind", "catalogue")
+          .eq("status", "needs_review")
+          .in("product_id", automaticIds);
+        if (appliedReviewError) throw appliedReviewError;
+      }
+      if (reviewRows.length) {
+        const { error: reviewError } = await supabase.from("shop_catalogue_category_review")
+          .upsert(reviewRows, { onConflict: "product_kind,product_id" });
+        if (reviewError) throw reviewError;
       }
     }
-    if (validAssignments) {
-      for (const assignment of assignments) {
-        const product = batch.find((row) => row.id === assignment.product_id);
-        if (!product) throw new Error(`AI assignment references an unknown product: ${assignment.product_id}`);
-        if (assignment.department && assignment.category && assignment.subcategory && assignment.confidence >= 0.85) {
-          if (!dryRun) {
-            const { error } = await supabase.from("shop_catalogue_products")
-              .update({
-                department_id: assignment.department.id,
-                category_id: assignment.category.id,
-                subcategory_id: assignment.subcategory.id,
-              })
-              .eq("id", assignment.product_id)
-              .is("subcategory_id", null);
-            if (error) throw error;
-            const { error: vendorProductError } = await supabase.from("products")
-              .update({ subcategory_id: assignment.subcategory.id })
-              .eq("catalogue_product_id", assignment.product_id)
-              .is("subcategory_id", null);
-            if (vendorProductError) throw vendorProductError;
-            const { error: reviewError } = await supabase.from("shop_catalogue_category_review")
-              .update({ status: "applied" })
-              .eq("product_kind", "catalogue")
-              .eq("product_id", assignment.product_id)
-              .eq("status", "needs_review");
-            if (reviewError) throw reviewError;
-          }
-          autoAssigned += 1;
-        } else {
-          needsReview += 1;
-          if (dryRun) {
-            console.log(JSON.stringify({
-              proposal: {
-                product_id: assignment.product_id,
-                department_name: assignment.department?.name ?? null,
-                category_name: assignment.category?.name ?? null,
-                subcategory_id: assignment.subcategory?.id ?? null,
-                confidence: assignment.confidence,
-                reason: assignment.reason,
-              },
-              mode: "review",
-            }));
-          }
-          if (!dryRun) {
-            const { error: reviewError } = await supabase.from("shop_catalogue_category_review").upsert({
-              product_kind: "catalogue",
-              product_id: assignment.product_id,
-              catalogue_product_id: assignment.product_id,
-              current_department_id: assignment.department?.id ?? product.department_id,
-              current_category_id: assignment.category?.id ?? product.category_id,
-              proposed_subcategory_id: assignment.subcategory?.id ?? null,
-              confidence: assignment.confidence,
-              reason: assignment.reason,
-              status: "needs_review",
-            }, { onConflict: "product_kind,product_id" });
-            if (reviewError) throw reviewError;
-          }
-        }
-      }
-    }
+    autoAssigned += automatic.length;
+    needsReview += reviews.length;
     itemsProcessed += batch.length;
     batchesCompleted += 1;
     if (batchesCompleted % 10 === 0 || itemsProcessed === products.length) {
