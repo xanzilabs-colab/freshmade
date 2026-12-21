@@ -134,7 +134,14 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
   }, [customerId, orderId]);
 
   useEffect(() => { void reload(); }, [reload]);
-  useRealtimeRow({ table: "orders", filter: customerId ? `id=eq.${orderId}` : undefined, onChange: () => { void reload(); }, enabled: Boolean(customerId) });
+  const refreshFromRealtime = useCallback(() => { void reload(); }, [reload]);
+  useRealtimeRow({ table: "orders", filter: customerId ? `id=eq.${orderId}` : undefined, onChange: refreshFromRealtime, enabled: Boolean(customerId) });
+  useRealtimeRow({
+    table: "order_tracking_locations",
+    filter: `order_id=eq.${orderId}`,
+    onChange: refreshFromRealtime,
+    enabled: Boolean(customerId) && order?.status === "out_for_delivery",
+  });
   usePolling(reload, 5_000, Boolean(customerId), false);
 
   if (!order) return <div className="otk otk--empty">{error ? <><p role="alert">{error}</p><Link href="/orders">Back to orders</Link></> : <Loader size={88} label="Loading your order…" />}</div>;

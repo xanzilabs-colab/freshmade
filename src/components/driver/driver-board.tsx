@@ -86,6 +86,9 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   const [deliveryType, setDeliveryType] = useState<"orders" | "parcels" | "shop-runs">("orders");
   const { locate, cancel: cancelLocation } = useAccurateLocation();
   const locationRequestInFlight = useRef(false);
+  const retryLocationImmediately = useRef(false);
+  const sendLocationNow = useRef<(() => Promise<void>) | null>(null);
+  const lastLocationSentAt = useRef(0);
 
   const reload = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -133,15 +136,23 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   useRealtimeRow({ table: "shop_runs", filter: driverFilter, onChange: refreshOnRealtime, enabled: Boolean(driverId) });
   usePolling(reload, 10_000);
 
+  const hasDeliveryInProgress = active.some((order) => order.status === "out_for_delivery");
+  const shouldShareLocation = Boolean(profile?.is_on_duty || hasDeliveryInProgress);
+  const locationIntervalMs = useRef(20_000);
+  locationIntervalMs.current = hasDeliveryInProgress ? 5_000 : 20_000;
   useEffect(() => {
-    if (!profile?.is_on_duty || profile.is_demo || isDemo) {
+    if (!shouldShareLocation || profile?.is_demo || isDemo) {
       setLocationError("");
       return;
     }
     let active = true;
-    const sendLocation = async () => {
+    const sendLocationPing = async (force = false) => {
       if (!active) return;
-      if (locationRequestInFlight.current) return;
+      if (!force && Date.now() - lastLocationSentAt.current < locationIntervalMs.current) return;
+      if (locationRequestInFlight.current) {
+        if (force) retryLocationImmediately.current = true;
+        return;
+      }
       locationRequestInFlight.current = true;
       try {
         const coords = await locate();
@@ -153,21 +164,37 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
           body: JSON.stringify({ lat: coords.lat, lng: coords.lng, accuracy: coords.accuracy }),
         });
         if (!response.ok) setLocationError("Location update failed. Check your connection.");
-        else setLocationError("");
+        else {
+          lastLocationSentAt.current = Date.now();
+          setLocationError("");
+        }
       } catch (reason) {
         if (active) setLocationError(reason instanceof Error ? reason.message : "Could not share your location.");
       } finally {
         locationRequestInFlight.current = false;
+        if (retryLocationImmediately.current && active) {
+          retryLocationImmediately.current = false;
+          void sendLocationPing(true);
+        }
       }
     };
-    sendLocation();
-    const timer = window.setInterval(sendLocation, 20000);
+    sendLocationNow.current = () => sendLocationPing(true);
+    void sendLocationPing(true);
+    const timer = window.setInterval(() => {
+      void sendLocationPing();
+    }, 5_000);
     return () => {
       active = false;
       window.clearInterval(timer);
+      sendLocationNow.current = null;
+      retryLocationImmediately.current = false;
       cancelLocation();
     };
-  }, [profile?.is_on_duty, profile?.is_demo, isDemo, locate, cancelLocation]);
+  }, [shouldShareLocation, profile?.is_demo, isDemo, locate, cancelLocation]);
+
+  const requestLocationUpdate = useCallback(() => {
+    void sendLocationNow.current?.();
+  }, []);
 
   async function claim(orderId: string) {
     setClaiming((current) => new Set(current).add(orderId));
@@ -227,7 +254,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
 
       {deliveryType === "shop-runs" ? <DriverShopRuns board={shopRunBoard} active={shopRunActive} onReload={reload} /> : activeView ? <section className="driver-section">
         <div className="driver-section-heading"><h2>Active {deliveryType}</h2><span>{selectedActive.length} active</span></div>
-        {selectedActive.length ? selectedActive.map((order) => <DriverOrder key={order.id} order={order} reload={reload} />) : <div className="driver-card driver-empty">
+        {selectedActive.length ? selectedActive.map((order) => <DriverOrder key={order.id} order={order} reload={reload} requestLocationUpdate={requestLocationUpdate} />) : <div className="driver-card driver-empty">
           <span className="driver-empty-icon" aria-hidden="true"><BikeIcon /></span>
           <h3>No active {deliveryType}</h3>
           <p>Claim an available {deliveryType === "orders" ? "order" : "parcel"} from your board to see it here.</p>
@@ -236,7 +263,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
       </section> : <>
         {selectedActive.length > 0 && <section className="driver-section">
           <div className="driver-section-heading"><h2>Active {deliveryType}</h2><span>{selectedActive.length} active</span></div>
-          {selectedActive.map((order) => <DriverOrder key={order.id} order={order} reload={reload} />)}
+          {selectedActive.map((order) => <DriverOrder key={order.id} order={order} reload={reload} requestLocationUpdate={requestLocationUpdate} />)}
         </section>}
         <section className="driver-section">
           <div className="driver-section-heading"><h2>Available {deliveryType}</h2><span>{selectedBoard.length} nearby</span></div>
@@ -271,7 +298,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   </main>;
 }
 
-function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<void> }) {
+function DriverOrder({ order, reload, requestLocationUpdate }: { order: Order; reload: () => Promise<void>; requestLocationUpdate: () => void }) {
   const [pinDigits, setPinDigits] = useState(["", "", "", "", "", ""]);
   const [pickupPhotos, setPickupPhotos] = useState<PickupPhoto[]>([]);
   const [pickupPhotoPreviews, setPickupPhotoPreviews] = useState<string[]>([]);
@@ -390,6 +417,7 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
       });
       const body = await response.json() as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not update delivery.");
+      if (action === "on_the_way") requestLocationUpdate();
       setKeypadOpen(false);
       setPickupEvidenceOpen(false);
       setPinDigits(["", "", "", "", "", ""]);

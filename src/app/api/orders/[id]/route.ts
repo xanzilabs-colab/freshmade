@@ -7,6 +7,32 @@ import { catalogImageUrl } from "@/lib/catalog-images";
 import { isMissingScheduledShopSchema } from "@/lib/shop-scheduling";
 
 const Action = z.object({ action: z.literal("cancel") });
+
+function parseDriverLocation(value: unknown): { lat: number; lng: number } | null {
+  if (typeof value === "string") {
+    const match = value.match(/point\s*\(\s*([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s*\)/i);
+    if (match) {
+      const point = { lng: Number(match[1]), lat: Number(match[2]) };
+      if (Number.isFinite(point.lat) && Number.isFinite(point.lng)
+        && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180) return point;
+    }
+  }
+  if (value && typeof value === "object") {
+    const record = value as { coordinates?: unknown; lat?: unknown; lng?: unknown; longitude?: unknown };
+    if (Array.isArray(record.coordinates) && record.coordinates.length >= 2) {
+      const point = { lng: Number(record.coordinates[0]), lat: Number(record.coordinates[1]) };
+      if (Number.isFinite(point.lat) && Number.isFinite(point.lng)
+        && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180) return point;
+    }
+    const longitude = typeof record.lng === "number" ? record.lng : record.longitude;
+    if (typeof record.lat === "number" && typeof longitude === "number"
+      && Math.abs(record.lat) <= 90 && Math.abs(longitude) <= 180) {
+      return { lat: record.lat, lng: longitude };
+    }
+  }
+  return null;
+}
+
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireCustomer();
@@ -43,6 +69,18 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       .eq("order_id", id)
       .order("created_at", { ascending: true });
     if (eventsError) throw eventsError;
+    let driverLocation: { lat: number; lng: number } | null = null;
+    if (order.status === "out_for_delivery" && order.driver_id) {
+      const { data: driver, error: driverError } = await admin.from("driver_profiles")
+        .select("last_location,last_seen_at")
+        .eq("user_id", order.driver_id)
+        .maybeSingle();
+      if (driverError) throw driverError;
+      if (driver?.last_location && driver.last_seen_at
+        && Date.parse(driver.last_seen_at) > Date.now() - 120_000) {
+        driverLocation = parseDriverLocation(driver.last_location);
+      }
+    }
     const itemImageUrls = new Map((products ?? []).map((product) => {
       const image = [...(product.product_images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0];
       return [product.id, catalogImageUrl(image?.path ?? null, (path) =>
@@ -87,6 +125,16 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       },
       group,
       pin: pin?.pin ?? null,
+      tracking: {
+        driver: driverLocation,
+        paymentMethod: group?.payment_method ?? order.payment_method,
+        paymentStatus: group?.payment_status ?? order.payment_status,
+        subtotalCents: order.subtotal_cents,
+        deliveryFeeCents: order.delivery_fee_cents,
+        serviceFeeCents: group?.service_fee_cents,
+        discountCents: order.discount_cents,
+        timeline: Object.fromEntries(statusEvents.map((event) => [event.to_status, event.created_at])),
+      },
       collectionLocation: location,
       statusEvents: statusEvents ?? [],
       review,
