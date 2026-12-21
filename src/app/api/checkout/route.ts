@@ -271,7 +271,7 @@ export async function POST(request: Request) {
         id: product.id,
         vendor_id: product.vendor_id,
         menu_category: product.menu_category,
-      })))
+      })), user.id)
       : [];
     if (body.promoCode && !codePromos.length) throw new HttpError(400, "That discount code is invalid, expired, or not for this shop.", "invalid_discount_code");
     const priceList = body.promoCode ? applyDiscountCode(autoPriced, codePromos) : autoPriced;

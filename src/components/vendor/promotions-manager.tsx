@@ -28,6 +28,7 @@ export function PromotionsManager() {
   const [name, setName] = useState("");
   const [type, setType] = useState<"percent" | "amount" | "bundle">("percent");
   const [discountCodeMode, setDiscountCodeMode] = useState(false);
+  const [discountCode, setDiscountCode] = useState("");
   const [scope, setScope] = useState<"all" | "categories" | "items">("all");
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [value, setValue] = useState("");
@@ -70,6 +71,7 @@ export function PromotionsManager() {
         body: JSON.stringify({
           name, type: discountCodeMode && type === "bundle" ? "percent" : type,
           isDiscountCode: discountCodeMode,
+          ...(discountCodeMode && discountCode.trim() ? { discountCode: discountCode.trim() } : {}),
           ...(discountCodeMode ? { scope, categories: scope === "categories" ? selectedCategories : [] } : {}),
           ...(type === "percent" ? { percentOff: Math.round(numeric) } : {}),
           ...(type === "amount" ? { amountOffCents: cents } : {}),
@@ -85,6 +87,7 @@ export function PromotionsManager() {
       if (!response.ok) throw new Error(result.error ?? "Could not create promotion.");
       clearClientReadCache();
       setName("");
+      setDiscountCode("");
       setValue("");
       setSelected({});
       setSelectedCategories([]);
@@ -159,6 +162,7 @@ export function PromotionsManager() {
     {open && <form className="vendor-promotion-form card mb-5 space-y-4 p-4" onSubmit={(event) => void create(event)}>
       <h2 className="text-lg font-bold">Create promotion or discount code</h2>
       <label className="block text-sm font-semibold">Name<input className="field mt-1" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
+      {discountCodeMode && <label className="block text-sm font-semibold">Custom code (optional)<input className="field mt-1 uppercase" maxLength={8} value={discountCode} onChange={(event) => setDiscountCode(event.target.value.toUpperCase())} /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">Use 4 to 8 letters or numbers. Example: WELCOME, FIRST10, SAVE15.</span></label>}
       <fieldset><legend className="mb-2 text-sm font-semibold">Offer type</legend><div className="grid grid-cols-2 gap-2"><button type="button" className={`btn ${discountCodeMode ? "btn-secondary" : "btn-primary"}`} onClick={() => setDiscountCodeMode(false)}>Automatic promotion</button><button type="button" className={`btn ${discountCodeMode ? "btn-primary" : "btn-secondary"}`} onClick={() => { setDiscountCodeMode(true); if (type === "bundle") setType("percent"); }}>Discount code</button></div></fieldset>
       <fieldset><legend className="mb-2 text-sm font-semibold">{discountCodeMode ? "Discount" : "Promotion type"}</legend><div className={`grid gap-2 ${discountCodeMode ? "grid-cols-2" : "grid-cols-3"}`}>{(discountCodeMode ? ["percent", "amount"] as const : ["percent", "amount", "bundle"] as const).map((choice) => <button key={choice} type="button" className={`btn ${type === choice ? "btn-primary" : "btn-secondary"}`} onClick={() => setType(choice)}>{choice === "percent" ? "% Off" : choice === "amount" ? "R Off" : "Bundle"}</button>)}</div></fieldset>
       <label className="block text-sm font-semibold">{type === "percent" ? "Percent off" : type === "amount" ? "Rand off per item" : "Bundle price in Rand"}<input className="field mt-1" type="number" step={type === "percent" ? "1" : "0.01"} min="0.01" max={type === "percent" ? "90" : 10_000} required value={value} onChange={(event) => setValue(event.target.value)} /></label>

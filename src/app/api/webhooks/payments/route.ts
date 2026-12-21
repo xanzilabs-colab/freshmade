@@ -159,7 +159,7 @@ export async function POST(request: Request) {
     }
 
     if (group && isSuccessfulCheckoutPayment(event.status)) {
-      const { data: result, error } = await admin.rpc("mark_group_paid", {
+      const { data: result, error } = await admin.rpc("mark_checkout_group_paid", {
         p_group: group.id, p_provider: paymentAccountingProvider(provider.name), p_reference: event.providerRef ?? event.eventId,
       });
       if (error) throw error;
@@ -168,6 +168,25 @@ export async function POST(request: Request) {
         if (ordersError) throw ordersError;
         for (const order of orders ?? []) await processNewVendorOrder(order.id);
         await dispatchOutbox(5, { channel: "whatsapp", vendorOrdersOnly: true });
+      } else if (result === "discount_code_already_used") {
+        const refundResult = await provider.refund({
+          providerRef: event.providerRef ?? event.eventId,
+          amountCents: group.total_cents,
+          reason: "Discount code already used",
+        });
+        const { error: refundInsertError } = await admin.from("refunds").insert({
+          group_id: group.id,
+          amount_cents: group.total_cents,
+          reason: "Discount code already used",
+          status: "done",
+          provider_ref: refundResult.refundRef,
+        });
+        if (refundInsertError) throw refundInsertError;
+        const { error: groupRefundError } = await admin.from("checkout_groups")
+          .update({ payment_status: "refunded", provider_reference: refundResult.refundRef }).eq("id", group.id);
+        if (groupRefundError) throw groupRefundError;
+        const { error: stockReleaseError } = await admin.rpc("release_checkout_attempt_stock", { p_group: group.id });
+        if (stockReleaseError) throw stockReleaseError;
       } else if (result === "late") {
         await provider.refund({ providerRef: event.providerRef ?? event.eventId, amountCents: group.total_cents, reason: "Late payment after expiry" });
         const { error: refundError } = await admin.from("refunds").insert({

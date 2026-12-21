@@ -33,6 +33,7 @@ export function AdminDiscountCodes() {
   const [name, setName] = useState("");
   const [type, setType] = useState<"percent" | "amount">("percent");
   const [value, setValue] = useState("");
+  const [code, setCode] = useState("");
   const [startsAt, setStartsAt] = useState(localDate(new Date().toISOString()));
   const [endsAt, setEndsAt] = useState("");
   const [createdCode, setCreatedCode] = useState("");
@@ -71,6 +72,7 @@ export function AdminDiscountCodes() {
           name,
           type,
           value: type === "percent" ? Math.round(numeric) : Math.round(numeric * 100),
+          ...(code.trim() ? { code: code.trim() } : {}),
           startsAt: new Date(startsAt).toISOString(),
           endsAt: endsAt ? new Date(endsAt).toISOString() : null,
           targets: selectedVendors.map((vendor) => ({ vendorId: vendor.id, ...selected[vendor.id] })),
@@ -82,6 +84,7 @@ export function AdminDiscountCodes() {
       setMessage("Code created. Copy or share it with customers.");
       setName("");
       setValue("");
+      setCode("");
       setSelected({});
       await load();
     } catch (reason) {
@@ -143,6 +146,7 @@ export function AdminDiscountCodes() {
     <form className="card mb-6 grid gap-4 p-4" onSubmit={(event) => void create(event)}>
       <h2 className="text-lg font-black">Create a discount code</h2>
       <label className="text-sm font-bold">Campaign name<input className="field mt-1" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
+      <label className="text-sm font-bold">Custom code (optional)<input className="field mt-1 uppercase" maxLength={8} value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} /><span className="mt-1 block text-xs font-normal text-[var(--text-2)]">Use 4 to 8 letters or numbers. Example: WELCOME, FIRST10, SAVE15.</span></label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-bold">Discount type<select className="field mt-1" value={type} onChange={(event) => setType(event.target.value as typeof type)}><option value="percent">Percent off</option><option value="amount">Rand off per item</option></select></label>
         <label className="text-sm font-bold">{type === "percent" ? "Percent off" : "Rand off each item"}<input className="field mt-1" type="number" min="0.01" max={type === "percent" ? 90 : 10_000} step={type === "percent" ? 1 : 0.01} required value={value} onChange={(event) => setValue(event.target.value)} /></label>

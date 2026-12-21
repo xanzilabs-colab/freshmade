@@ -32,7 +32,7 @@ const Input = z.object({
 });
 export async function POST(request: Request) {
   try {
-    await requireCustomer();
+    const user = await requireCustomer();
     const input = Input.parse(await request.json());
     const admin = supabaseAdmin();
     const settings = await getSettings();
@@ -160,7 +160,7 @@ export async function POST(request: Request) {
         id: product.id,
         vendor_id: product.vendor_id,
         menu_category: product.menu_category,
-      })))
+      })), user.id)
       : [];
     if (input.promoCode && !codePromos.length) throw new HttpError(400, "That discount code is invalid, expired, or not for this shop.", "invalid_discount_code");
     const priced = input.promoCode ? applyDiscountCode(autoPriced, codePromos) : autoPriced;

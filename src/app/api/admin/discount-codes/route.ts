@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
-import { generateDiscountCode } from "@/lib/discount-codes";
+import { generatePromoCode, normalizePromoCode } from "@/lib/promo-code";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const Target = z.object({
@@ -14,6 +14,7 @@ const Create = z.object({
   name: z.string().trim().min(2).max(80),
   type: z.enum(["percent", "amount"]),
   value: z.number().int().min(1).max(1_000_000),
+  code: z.string().optional(),
   startsAt: z.string().datetime(),
   endsAt: z.string().datetime().nullable(),
   targets: z.array(Target).min(1).max(50),
@@ -74,9 +75,10 @@ export async function POST(request: Request) {
     if (input.targets.some((target) => target.scope === "items") && allProductIds.length === 0) {
       throw new HttpError(400, "Choose at least one menu item.");
     }
-    const code = generateDiscountCode();
+    const code = input.code?.trim() ? normalizePromoCode(input.code) : generatePromoCode();
     const { data: campaign, error: campaignError } = await admin.from("discount_code_campaigns")
       .insert({ code, created_by: actor.id }).select("id").single();
+    if (campaignError?.code === "23505") throw new HttpError(409, "That code already exists.");
     if (campaignError) throw campaignError;
     const { data: promotions, error: promotionError } = await admin.from("promotions").insert(input.targets.map((target) => ({
       vendor_id: target.vendorId,

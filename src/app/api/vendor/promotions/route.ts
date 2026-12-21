@@ -2,13 +2,14 @@ import { z } from "zod";
 import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { generateDiscountCode } from "@/lib/discount-codes";
+import { generatePromoCode, normalizePromoCode } from "@/lib/promo-code";
 import { oneRelation } from "@/lib/supabase/relations";
 
 const Promotion = z.object({
   name: z.string().trim().min(2).max(80),
   type: z.enum(["percent", "amount", "bundle"]),
   isDiscountCode: z.boolean().default(false),
+  discountCode: z.string().optional(),
   scope: z.enum(["all", "categories", "items"]).default("items"),
   categories: z.array(z.string().trim().min(1).max(40)).max(30).default([]),
   percentOff: z.number().int().min(1).max(90).optional(),
@@ -95,11 +96,14 @@ export async function POST(request: Request) {
       if (input.bundlePriceCents! >= fullPrice) throw new HttpError(400, "Bundle price must be lower than the regular total.");
     }
 
-    const code = input.isDiscountCode ? generateDiscountCode() : null;
+    const code = input.isDiscountCode
+      ? input.discountCode?.trim() ? normalizePromoCode(input.discountCode) : generatePromoCode()
+      : null;
     let campaignId: string | null = null;
     if (code) {
       const { data: campaign, error: campaignError } = await admin.from("discount_code_campaigns")
         .insert({ code, created_by: vendor.owner_id }).select("id").single();
+      if (campaignError?.code === "23505") throw new HttpError(409, "That code already exists.");
       if (campaignError) throw campaignError;
       campaignId = campaign.id;
     }

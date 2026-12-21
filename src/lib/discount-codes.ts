@@ -1,5 +1,5 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
+import { HttpError } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { DiscountCodePromo } from "@/lib/pricing";
 import { oneRelation } from "@/lib/supabase/relations";
@@ -38,11 +38,8 @@ function promoForProducts(row: DiscountCodeRow, code: string, products: ProductT
   };
 }
 
-export function generateDiscountCode() {
-  return `FRESH-${randomBytes(5).toString("hex").toUpperCase()}`;
-}
 
-export async function getDiscountCodePromotions(code: string, vendorIds: string[], products: ProductTarget[]) {
+export async function getDiscountCodePromotions(code: string, vendorIds: string[], products: ProductTarget[], customerId?: string) {
   if (!vendorIds.length) return [];
   const admin = supabaseAdmin();
   const normalizedCode = code.trim().toUpperCase();
@@ -50,6 +47,12 @@ export async function getDiscountCodePromotions(code: string, vendorIds: string[
     .select("id,code").eq("code", normalizedCode).maybeSingle();
   if (campaignError) throw campaignError;
   if (!campaign) return [];
+  if (customerId) {
+    const { data: redemption, error: redemptionError } = await admin.from("discount_code_redemptions")
+      .select("code_id").eq("code_id", campaign.id).eq("customer_id", customerId).maybeSingle();
+    if (redemptionError) throw redemptionError;
+    if (redemption) throw new HttpError(400, "You've already used this code.", "discount_code_used");
+  }
   const now = new Date().toISOString();
   const { data, error } = await admin.from("promotions")
     .select("id,vendor_id,name,type,percent_off,amount_off_cents,discount_scope,promotion_categories(menu_category),promotion_items(product_id)")
