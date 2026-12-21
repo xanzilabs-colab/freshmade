@@ -17,7 +17,7 @@ const BASE = "/account/help";
 type Category = { id: string; slug: string; name: string; kind: "general" | "order"; priority: string };
 type OrderChoice = {
   id: string;
-  number: number;
+  number: number | string;
   status: string;
   fulfilment: string;
   totalCents: number;
@@ -27,11 +27,11 @@ type OrderChoice = {
 };
 type TicketRow = {
   id: string;
-  number: number;
+  number: number | string;
   kind: string;
   subject: string;
   status: string;
-  order_number: number | null;
+  order_number: number | string | null;
   category_name: string;
   last_activity_at: string;
   unread: boolean;
@@ -49,7 +49,7 @@ type TicketMessage = {
 type TicketDetail = {
   ticket: {
     id: string;
-    number: number;
+    number: number | string;
     kind: string;
     subject: string;
     status: string;
@@ -61,7 +61,7 @@ type TicketDetail = {
   };
   messages: TicketMessage[];
   orderSnapshot: {
-    number: number;
+    number: number | string;
     status: string;
     fulfilment: string;
     total_cents: number;

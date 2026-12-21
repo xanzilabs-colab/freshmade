@@ -14,21 +14,21 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const admin = supabaseAdmin();
     const orderQuery = await admin.from("orders")
-      .select("id,number,status,fulfilment,is_demo,total_cents,subtotal_cents,discount_cents,delivery_fee_cents,payment_method,payment_option,payment_status,amount_received,created_at,ready_eta,ready_at,scheduled_release_at,scheduled_delivery_at,driver_id,driver_arrived_at,cancel_reason,vendor_id,group_id,vendors(business_name,slug,department),order_items(product_id,name_snapshot,quantity,unit_price_cents,line_total_cents,options_snapshot)")
+      .select("id,number,service_number,status,fulfilment,is_demo,total_cents,subtotal_cents,discount_cents,delivery_fee_cents,payment_method,payment_option,payment_status,amount_received,created_at,ready_eta,ready_at,scheduled_release_at,scheduled_delivery_at,driver_id,driver_arrived_at,cancel_reason,vendor_id,group_id,vendors(business_name,slug,department),order_items(product_id,name_snapshot,quantity,unit_price_cents,line_total_cents,options_snapshot)")
       .eq("id", id).eq("customer_id", user.id).maybeSingle();
     let order = orderQuery.data;
     if (orderQuery.error) {
       if (!isMissingScheduledShopSchema(orderQuery.error)) throw orderQuery.error;
       console.warn("Scheduled Shop migration is not applied; loading order without schedule dates.");
       const { data: legacyOrder, error: legacyError } = await admin.from("orders")
-        .select("id,number,status,fulfilment,is_demo,total_cents,subtotal_cents,discount_cents,delivery_fee_cents,payment_method,payment_option,payment_status,amount_received,created_at,ready_eta,ready_at,driver_id,driver_arrived_at,cancel_reason,vendor_id,group_id,vendors(business_name,slug,department),order_items(product_id,name_snapshot,quantity,unit_price_cents,line_total_cents,options_snapshot)")
+        .select("id,number,service_number,status,fulfilment,is_demo,total_cents,subtotal_cents,discount_cents,delivery_fee_cents,payment_method,payment_option,payment_status,amount_received,created_at,ready_eta,ready_at,driver_id,driver_arrived_at,cancel_reason,vendor_id,group_id,vendors(business_name,slug,department),order_items(product_id,name_snapshot,quantity,unit_price_cents,line_total_cents,options_snapshot)")
         .eq("id", id).eq("customer_id", user.id).maybeSingle();
       if (legacyError) throw legacyError;
       order = legacyOrder ? { ...legacyOrder, scheduled_release_at: null, scheduled_delivery_at: null } : null;
     }
     if (!order) throw new HttpError(404, "This order is not linked to the account currently signed in.");
     const { data: group, error: groupError } = await admin.from("checkout_groups")
-      .select("service_fee_cents,contact_phone_e164,public_code,payment_method,payment_status,delivery_landmark,delivery_note,contact_name")
+      .select("service_fee_cents,contact_phone_e164,public_code,service_number,payment_method,payment_status,delivery_landmark,delivery_note,contact_name")
       .eq("id", order.group_id).eq("customer_id", user.id).maybeSingle();
     if (groupError) throw groupError;
     const productIds = [...new Set(order.order_items.map((item) => item.product_id))];

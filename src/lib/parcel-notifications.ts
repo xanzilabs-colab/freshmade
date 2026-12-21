@@ -39,6 +39,7 @@ export function parcelNotificationContent({
   party,
   name,
   parcelId,
+  serviceNumber,
   trackingUrl,
   pickupPin,
   dropoffPin,
@@ -48,12 +49,13 @@ export function parcelNotificationContent({
   party: ParcelNotificationParty;
   name: string;
   parcelId: string;
+  serviceNumber?: string | null;
   trackingUrl: string;
   pickupPin?: string;
   dropoffPin?: string;
   payer?: "sender" | "recipient";
 }) {
-  const reference = `#${parcelId.slice(0, 8).toUpperCase()}`;
+  const reference = serviceNumber ?? `#${parcelId.slice(0, 8).toUpperCase()}`;
   let detail: string;
 
   if (event === "requested") {

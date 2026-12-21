@@ -31,7 +31,7 @@ const ReviewInput = z.object({
 async function loadReviewableOrder(orderId: string, customerId: string) {
   const admin = supabaseAdmin();
   const { data: order, error } = await admin.from("orders")
-    .select("id,number,status,is_demo,vendor_id,vendors(business_name,slug,department),order_items(product_id,name_snapshot,quantity)")
+    .select("id,number,service_number,status,is_demo,vendor_id,vendors(business_name,slug,department),order_items(product_id,name_snapshot,quantity)")
     .eq("id", orderId).eq("customer_id", customerId).maybeSingle();
   if (error) throw error;
   if (!order) throw new HttpError(404, "This order is not linked to the account currently signed in.");
@@ -67,6 +67,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       order: {
         id: order.id,
         number: order.number,
+        service_number: order.service_number,
         vendor: order.vendors,
         items: order.order_items.map((item) => ({
           ...item,

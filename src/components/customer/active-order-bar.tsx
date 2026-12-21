@@ -5,10 +5,12 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { formatOrderNumber } from "@/lib/order-number";
 
 type ActiveOrder = {
   id: string;
   number: number;
+  service_number?: string | null;
   status: string;
   fulfilment: string;
   ready_eta: string | null;
@@ -90,7 +92,7 @@ export function ActiveOrderBar() {
   const top = orders[0];
   if (orders.length === 1 && path === `/orders/${top.id}`) return null;
   const href = orders.length === 1 ? `/orders/${top.id}` : "/orders";
-  const orderSourceLabel = top.vendors?.department === "shop" ? `Order #${top.number}` : top.vendors?.business_name ?? `Order #${top.number}`;
+  const orderSourceLabel = top.vendors?.department === "shop" ? `Order #${formatOrderNumber(top)}` : top.vendors?.business_name ?? `Order #${formatOrderNumber(top)}`;
   return <Link href={href} className="cm-active-order">
     <span className="cm-active-order-icon" aria-hidden>🛵</span>
     <span className="min-w-0 flex-1">

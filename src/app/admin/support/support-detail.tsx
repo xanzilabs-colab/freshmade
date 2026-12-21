@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Loader } from "@/components/ui/loader";
+import { formatOrderNumber } from "@/lib/order-number";
 
 type Person = { id?: string; name?: string | null; full_name?: string | null; display_name?: string | null; role?: string | null; phone_e164?: string | null; whatsapp_e164?: string | null };
 type SupportTicket = {
@@ -42,7 +43,7 @@ type DetailResponse = {
   ticket?: SupportTicket;
   messages?: Message[];
   orderSnapshot?: OrderSnapshot;
-  order?: { id: string; number: number; status: string; fulfilment: string; total_cents: number } | null;
+  order?: { id: string; number: number; service_number?: string | null; status: string; fulfilment: string; total_cents: number } | null;
   people?: { reporter?: Person | null; vendor?: Person | null; driver?: Person | null; customer?: Person | null } | Person[];
   linkedTickets?: LinkedTicket[];
   admins?: Person[];
@@ -205,7 +206,7 @@ export function AdminSupportDetail({ ticketId }: { ticketId: string }) {
       <div>
         <p className="admin-eyebrow">Support request · {label(reporterRole)}</p>
         <h1 className="text-3xl font-black">{ticket.subject || ticket.title || "Support request"}</h1>
-        <p className="mt-1 text-sm text-[var(--text-2)]">From {ticket.reporter_name || personLabel(reporter ?? ticket.reporter)}{reporter?.phone_e164 ? ` · ${reporter.phone_e164}` : ""} · opened {dateLabel(ticket.created_at)}{order ? ` · Order #${order.number}` : ""}</p>
+        <p className="mt-1 text-sm text-[var(--text-2)]">From {ticket.reporter_name || personLabel(reporter ?? ticket.reporter)}{reporter?.phone_e164 ? ` · ${reporter.phone_e164}` : ""} · opened {dateLabel(ticket.created_at)}{order ? ` · Order #${formatOrderNumber(order)}` : ""}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {ticket.status && <span className="rounded-full bg-white px-3 py-1.5 text-sm font-bold shadow-sm">{label(ticket.status)}</span>}
@@ -299,7 +300,7 @@ export function AdminSupportDetail({ ticketId }: { ticketId: string }) {
         {order && <section className="card p-4">
           <h2 className="mb-3 font-extrabold">Order and parties</h2>
           <dl className="space-y-2 text-sm">
-            <div className="flex justify-between gap-3"><dt className="text-[var(--text-2)]">Order</dt><dd className="font-bold">#{order.number}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-[var(--text-2)]">Order</dt><dd className="font-bold">#{formatOrderNumber(order)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-[var(--text-2)]">Status</dt><dd className="font-semibold">{label(order.status)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-[var(--text-2)]">Fulfilment</dt><dd className="font-semibold">{label(order.fulfilment)}</dd></div>
             {customer && <div className="border-t border-[var(--border)] pt-2"><dt className="text-[var(--text-2)]">Customer</dt><dd className="font-semibold">{personLabel(customer)}{customer.phone_e164 ? ` · ${customer.phone_e164}` : ""}</dd></div>}
@@ -310,12 +311,12 @@ export function AdminSupportDetail({ ticketId }: { ticketId: string }) {
 
         {ticket.kind === "order" && order && <section className="card p-4">
           <h2 className="font-extrabold">Contact order parties</h2>
-          <p className="mt-1 text-xs text-[var(--text-2)]">Send a private message about Order #{order.number}. The vendor or driver can reply in their support inbox, and their response will appear in the linked ticket here.</p>
+          <p className="mt-1 text-xs text-[var(--text-2)]">Send a private message about Order #{formatOrderNumber(order)}. The vendor or driver can reply in their support inbox, and their response will appear in the linked ticket here.</p>
           {vendor && <button className="btn btn-secondary mt-3 w-full" type="button" disabled={acting} onClick={() => startPartyRequest("vendor")}>
-            Contact vendor · Order #{order.number}
+            Contact vendor · Order #{formatOrderNumber(order)}
           </button>}
           {driver && <button className="btn btn-secondary mt-3 w-full" type="button" disabled={acting} onClick={() => startPartyRequest("driver")}>
-            Contact driver · Order #{order.number}
+            Contact driver · Order #{formatOrderNumber(order)}
           </button>}
         </section>}
 

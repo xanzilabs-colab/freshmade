@@ -17,6 +17,7 @@ const DeliveryLocationPicker = dynamic(() => import("@/components/DeliveryLocati
 
 type Parcel = {
   id: string;
+  service_number?: string | null;
   status: string;
   parcel_size: "small" | "medium" | "large";
   description: string;
@@ -522,7 +523,7 @@ export function ParcelHistory() {
                 <b className="fp-money">{money(parcel.fare_cents)}</b>
               </div>
               <ParcelProgress status={parcel.status} driverArrivedAt={parcel.driver_arrived_at} />
-              <p className="fp-pstep">{parcelStepLine(parcel)}</p>
+              <p className="fp-pstep">{parcel.service_number ?? `#${parcel.id.slice(0, 8).toUpperCase()}`} · {parcelStepLine(parcel)}</p>
               <div className="fp-proute"><span>{parcel.pickup_address}</span><span>{parcel.dropoff_address}</span></div>
               {code && <div className="fp-pcode">
                 <span>{code.title}<small>{code.hint}</small></span>
@@ -560,7 +561,7 @@ export function ParcelTracking({ id }: { id: string }) {
   }, [reload]);
   const recipientDigits = whatsappDigits(parcel?.recipient_phone_e164);
   const shareText = parcel ? [
-    `Fetcha parcel #${parcel.id.slice(0, 8).toUpperCase()} is ${parcelStatusLabel(parcel.status, parcel.driver_arrived_at)}.`,
+    `Fetcha parcel ${parcel.service_number ?? `#${parcel.id.slice(0, 8).toUpperCase()}`} is ${parcelStatusLabel(parcel.status, parcel.driver_arrived_at)}.`,
     pins?.dropoffPin ? `Delivery PIN: ${pins.dropoffPin}. Share it only after the parcel arrives.` : "",
     parcel.tracking_url ? `Track progress: ${parcel.tracking_url}` : "",
   ].filter(Boolean).join("\n") : "";
@@ -589,6 +590,7 @@ export function ParcelTracking({ id }: { id: string }) {
           <ParcelRouteMap status={parcel.status} driverArrivedAt={parcel.driver_arrived_at} />
           <div className="fp-sheet">
             <div className="fp-status"><h1>{statusLabel}</h1><span className="fp-price">{money(parcel.fare_cents)}</span></div>
+            <p className="fp-sub">{parcel.service_number ?? `Parcel #${parcel.id.slice(0, 8).toUpperCase()}`}</p>
             <ParcelProgress status={parcel.status} driverArrivedAt={parcel.driver_arrived_at} large />
             <p className="fp-sub">{showPulse && <span className="fp-pulse" />}<span>{stageCopy}</span></p>
 
@@ -640,6 +642,7 @@ export function ParcelTracking({ id }: { id: string }) {
 
 type PublicParcel = {
   id: string;
+  service_number?: string | null;
   status: string;
   status_label: string;
   parcel_size: "small" | "medium" | "large";
@@ -681,7 +684,7 @@ export function PublicParcelTracking({ token }: { token: string }) {
         {parcel && <article className="fp-pc fp-mt22">
           <div className="fp-pc1">
             <span className={`fp-pst${parcel.status === "delivered" || parcel.status === "cancelled" ? " ok" : ""}`}><i />{parcel.status_label}</span>
-            <b className="fp-money">#{parcel.id.slice(0, 8).toUpperCase()}</b>
+            <b className="fp-money">{parcel.service_number ?? `#${parcel.id.slice(0, 8).toUpperCase()}`}</b>
           </div>
           <ParcelProgress status={parcel.status} driverArrivedAt={parcel.driver_arrived_at} />
           <p className="fp-pstep">Local parcel · {parcel.parcel_size}</p>

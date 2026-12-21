@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { zar } from "@/lib/money";
+import { formatOrderNumber } from "@/lib/order-number";
 
 type RefundMessage = { id: string; author_role: string; body: string; created_at: string; attachments: { id: string; file_name: string; url: string }[] };
 type RefundNotification = { id: string; reply_allowed: boolean; closed_at: string | null; messages: RefundMessage[] };
 type Refund = { id: string; order_id: string | null; customer_id: string | null; amount_cents: number; reason: string; provider_ref: string | null; status: string; method: string; created_at: string; notification: RefundNotification | null };
-type Order = { id: string; number: number; total_cents: number; fulfilment: string; customer: { full_name: string | null; phone_e164: string | null } | null; checkout_groups: { payment_method: string; payment_option: string; payment_status: string; provider_reference: string | null }[] };
+type Order = { id: string; number: number; service_number?: string | null; total_cents: number; fulfilment: string; customer: { full_name: string | null; phone_e164: string | null } | null; checkout_groups: { payment_method: string; payment_option: string; payment_status: string; provider_reference: string | null }[] };
 
 export function AdminRefunds() {
   const [refunds, setRefunds] = useState<Refund[]>([]);
@@ -109,7 +110,7 @@ export function AdminRefunds() {
       <h2 className="text-lg font-black">Initiate refund</h2>
       <label className="grid gap-1 text-sm font-bold">Order<select className="field" value={selected} onChange={(event) => { setSelected(event.target.value); const order = orders.find((candidate) => candidate.id === event.target.value); setAmount(order ? (order.total_cents / 100).toFixed(2) : ""); }}>
         <option value="">Choose a paid order</option>
-        {orders.map((order) => <option key={order.id} value={order.id}>#{order.number} · {order.customer?.full_name ?? "Customer"} · {zar(order.total_cents)}</option>)}
+        {orders.map((order) => <option key={order.id} value={order.id}>#{formatOrderNumber(order)} · {order.customer?.full_name ?? "Customer"} · {zar(order.total_cents)}</option>)}
       </select></label>
       <label className="grid gap-1 text-sm font-bold">Amount (R)<input className="field" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
       <label className="grid gap-1 text-sm font-bold">Reason<textarea className="field min-h-24" value={reason} onChange={(event) => setReason(event.target.value)} /></label>

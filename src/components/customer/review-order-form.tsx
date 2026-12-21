@@ -6,11 +6,13 @@ import { useRouter } from "next/navigation";
 import { Loader } from "@/components/ui/loader";
 import { ORDER_REVIEW_MAX_TAGS, type OrderReviewTag } from "@/lib/order-review-tags";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { formatOrderNumber } from "@/lib/order-number";
 
 type OrderReviewData = {
   order: {
     id: string;
     number: number;
+    service_number?: string | null;
     vendor: { business_name: string; slug: string; department?: string | null } | null;
     items: { product_id: string; name_snapshot: string; quantity: number; image_url?: string | null }[];
   };
@@ -280,7 +282,7 @@ export function ReviewOrderForm({
               height={220}
               unoptimized
             />}
-            <p>Order #{data.order.number}</p>
+            <p>Order #{formatOrderNumber(data.order)}</p>
             <h1 id="cm-rsheet-title">How was your order?</h1>
             <span>{orderSourceLabel(data.order.vendor)} · {itemCount} {itemCount === 1 ? "item" : "items"}</span>
           </div>

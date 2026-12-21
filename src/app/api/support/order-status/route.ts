@@ -3,6 +3,7 @@ import { getSettings } from "@/lib/settings";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supportActor, supportSettingNumber } from "@/lib/support";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { formatOrderNumber } from "@/lib/order-number";
 
 const Query = z.string().uuid();
 
@@ -11,7 +12,7 @@ export async function GET(request: Request) {
     const actor = await supportActor();
     const orderId = Query.parse(new URL(request.url).searchParams.get("orderId"));
     const { data: order, error } = await supabaseAdmin().from("orders")
-      .select("id,number,status,created_at,customer_id,vendor_id,driver_id")
+      .select("id,number,service_number,status,created_at,customer_id,vendor_id,driver_id")
       .eq("id", orderId).maybeSingle();
     if (error) throw error;
     if (!order) throw new HttpError(404, "Order not found.");
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
       .eq("kind", "order").eq("opened_by_admin", false)
       .in("status", ["open", "in_progress", "waiting_on_user"]).maybeSingle();
     if (existingError) throw existingError;
-    return Response.json({ eligible, orderNumber: order.number, existingTicket: existing ?? null });
+    return Response.json({ eligible, orderNumber: formatOrderNumber(order), existingTicket: existing ?? null });
   } catch (error) {
     return toResponse(error);
   }

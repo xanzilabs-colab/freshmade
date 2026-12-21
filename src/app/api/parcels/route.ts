@@ -50,7 +50,7 @@ export async function GET() {
   try {
     const user = await requireCustomer();
     const { data, error } = await supabaseAdmin().from("parcel_deliveries")
-      .select("id,status,parcel_size,description,pickup_address,pickup_landmark,dropoff_address,dropoff_landmark,recipient_name,payer,fare_cents,payment_option,payment_status,requested_at,assigned_at,picked_up_at,out_for_delivery_at,driver_arrived_at,delivered_at")
+      .select("id,service_number,status,parcel_size,description,pickup_address,pickup_landmark,dropoff_address,dropoff_landmark,recipient_name,payer,fare_cents,payment_option,payment_status,requested_at,assigned_at,picked_up_at,out_for_delivery_at,driver_arrived_at,delivered_at")
       .eq("customer_id", user.id)
       .order("requested_at", { ascending: false });
     if (error) throw error;
@@ -148,7 +148,7 @@ export async function POST(request: Request) {
       payment_method: paymentRoute.paymentMethod,
       payment_status: paymentStatus,
       payment_provider: providerName,
-    }).select("id,status,parcel_size,description,pickup_address,pickup_landmark,dropoff_address,dropoff_landmark,recipient_name,payer,fare_cents,payment_status,requested_at").single();
+    }).select("id,service_number,status,parcel_size,description,pickup_address,pickup_landmark,dropoff_address,dropoff_landmark,recipient_name,payer,fare_cents,payment_status,requested_at").single();
     if (error) throw error;
     const appUrl = process.env.NODE_ENV !== "production" && paymentProvider?.name === "mock"
       ? new URL(request.url).origin

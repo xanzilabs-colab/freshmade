@@ -16,11 +16,13 @@ import { customerOrderStep, customerOrderStatusLabel, customerOrderSteps } from 
 import { OrderPinCard, OrderThumb } from "./order-ui";
 import { OrdersBottomDock } from "./orders-bottom-dock";
 import { ReviewOrderForm } from "./review-order-form";
+import { formatOrderNumber } from "@/lib/order-number";
 
 type OrderLine = { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; line_total_cents: number; options_snapshot: OptionSnapshot[]; image_url?: string | null };
 type Order = {
   id: string;
   number: number;
+  service_number?: string | null;
   status: string;
   fulfilment: string;
   is_demo: boolean;
@@ -45,7 +47,7 @@ type Order = {
 };
 type Details = {
   order: Order;
-  group: { service_fee_cents: number; payment_method: string; payment_status: string } | null;
+  group: { service_fee_cents: number; payment_method: string; payment_status: string; service_number: string | null } | null;
   pin: string | null;
   collectionLocation: { landmark_note: string | null } | null;
   statusEvents: { to_status: string; created_at: string }[];
@@ -243,7 +245,8 @@ export function OrderDetail({ id }: { id: string }) {
         <h1>{done
           ? <>{order.status === "collected" ? "Collected" : "Delivered"}<small>at {completedTime ? formatOrderTime(completedTime) : formatOrderTime(order.created_at)}</small></>
           : statusTitle}</h1>
-        <p>Order #{order.number} · Placed {formatOrderDate(order.created_at)}</p>
+        <p>Order #{formatOrderNumber(order)} · Placed {formatOrderDate(order.created_at)}</p>
+        {data.group?.service_number && <p>Group order #{data.group.service_number}</p>}
         {order.status === "scheduled" && order.scheduled_delivery_at && <span className="cm-od-eta">Estimated delivery from {formatOrderTime(order.scheduled_delivery_at)}</span>}
         {order.status === "preparing" && order.ready_eta && <span className="cm-od-eta">Ready around {formatOrderTime(order.ready_eta)}</span>}
       </section>
@@ -313,7 +316,7 @@ export function OrderDetail({ id }: { id: string }) {
       </section>
 
       <section className="cm-od cm-od-details">
-        <div className="cm-od-section-heading"><h3>Order details</h3><span>#{order.number}</span></div>
+        <div className="cm-od-section-heading"><h3>Order details</h3><span>#{formatOrderNumber(order)}</span></div>
         <dl className="cm-od-kv">
           {!collection && <><div><dt>Delivery address</dt><dd>{order.delivery_landmark || "Address saved with this order"}</dd></div>{order.delivery_note && <div><dt>Driver note</dt><dd>{order.delivery_note}</dd></div>}</>}
           <div><dt>Fulfilment</dt><dd>{collection ? "Collection" : "Delivery"}</dd></div>

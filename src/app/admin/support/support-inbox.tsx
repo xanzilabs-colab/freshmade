@@ -9,7 +9,7 @@ type Role = "customer" | "driver" | "vendor";
 type Ticket = {
   id: string;
   number?: number | null;
-  order_number?: number | null;
+  order_number?: number | string | null;
   subject?: string | null;
   title?: string | null;
   category?: string | null;

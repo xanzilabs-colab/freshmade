@@ -77,13 +77,13 @@ export async function GET(request: Request) {
     const filename = `fetcha-${query.type}-${query.from}-to-${query.to}`;
     if (query.type === "sales") {
       const { data, error } = await admin.from("orders")
-        .select("number,status,fulfilment,subtotal_cents,discount_cents,delivery_fee_cents,total_cents,vendor_earnings_cents,created_at")
+        .select("number,service_number,status,fulfilment,subtotal_cents,discount_cents,delivery_fee_cents,total_cents,vendor_earnings_cents,created_at")
         .eq("vendor_id", vendor.id).in("status", ["delivered", "collected"])
         .gte("created_at", fromIso).lte("created_at", toIso).order("created_at");
       if (error) throw error;
       const rows = [
         ["Order", "Status", "Fulfilment", "Subtotal cents", "Discount cents", "Delivery fee cents", "Customer total cents", "Vendor earnings cents", "Created at"],
-        ...(data ?? []).map((order) => [order.number, order.status, order.fulfilment, order.subtotal_cents, order.discount_cents, order.delivery_fee_cents, order.total_cents, order.vendor_earnings_cents, order.created_at]),
+        ...(data ?? []).map((order) => [order.service_number ?? String(order.number), order.status, order.fulfilment, order.subtotal_cents, order.discount_cents, order.delivery_fee_cents, order.total_cents, order.vendor_earnings_cents, order.created_at]),
       ];
       return query.format === "csv" ? csvResponse(filename, rows) : pdfResponse(filename, "Sales report", rows.slice(1).map((row) => `Order #${row[0]} · ${row[1]} · ${row[2]} · ${money(Number(row[7]))} · ${row[8]}`));
     }

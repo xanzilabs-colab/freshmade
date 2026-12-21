@@ -14,10 +14,10 @@ export function parseItemCaption(caption?: string): { name: string; priceCents: 
 }
 
 export function parseVendorOrderCommand(input: string) {
-  const match = input.trim().match(/^(accept|decline|ready|collected)\s+#?(\d+)$/i);
+  const match = input.trim().match(/^(accept|decline|ready|collected)\s+#?(\d+|(?:FE|FS)-\d{6})$/i);
   if (!match) return null;
-  const orderNumber = Number(match[2]);
-  if (!Number.isSafeInteger(orderNumber) || orderNumber < 1) return null;
+  const orderNumber = /^\d+$/.test(match[2]) ? Number(match[2]) : match[2].toUpperCase();
+  if (typeof orderNumber === "number" && (!Number.isSafeInteger(orderNumber) || orderNumber < 1)) return null;
   switch (match[1].toLowerCase()) {
     case "accept": return { action: "accept" as const, orderNumber };
     case "decline": return { action: "decline" as const, orderNumber };

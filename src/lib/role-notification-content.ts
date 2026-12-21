@@ -3,7 +3,7 @@ export type AppNotificationContent = { title: string; body: string; url: string 
 export function orderNotificationContent(input: {
   role: "vendor" | "driver";
   event: string;
-  orderNumber: number;
+  orderNumber: number | string;
   vendorName?: string;
   autoAccepted?: boolean;
 }): AppNotificationContent | null {

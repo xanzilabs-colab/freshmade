@@ -23,7 +23,7 @@ export async function GET() {
     if (!vendorIds.length) return Response.json({ orders: [] }, { headers: { "Cache-Control": "no-store" } });
 
     const { data: orders, error: ordersError } = await admin.from("orders")
-      .select("id,number,status,fulfilment,total_cents,group_id,payment_method,payment_option,payment_status,amount_received,created_at,delivered_at,ready_eta,ready_at,prep_minutes,is_immediate,vendor_id,customer_id,driver_id,checkout_groups(contact_name,contact_phone_e164,payment_method,payment_status),order_items(name_snapshot,quantity,line_total_cents,options_snapshot)")
+      .select("id,number,service_number,status,fulfilment,total_cents,group_id,payment_method,payment_option,payment_status,amount_received,created_at,delivered_at,ready_eta,ready_at,prep_minutes,is_immediate,vendor_id,customer_id,driver_id,checkout_groups(contact_name,contact_phone_e164,payment_method,payment_status,service_number),order_items(name_snapshot,quantity,line_total_cents,options_snapshot)")
       .in("vendor_id", vendorIds).order("created_at", { ascending: false }).limit(1_000);
     if (ordersError) throw ordersError;
 

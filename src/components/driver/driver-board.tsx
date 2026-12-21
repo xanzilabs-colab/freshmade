@@ -13,11 +13,13 @@ import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 import { googleMapsNavigationUrl, openGoogleMapsNavigation } from "@/lib/navigation";
 import { uploadParcelImage } from "@/lib/parcel-images";
 import { DriverShopRuns, type DriverShopRun } from "./driver-shop-runs";
+import { formatOrderNumber } from "@/lib/order-number";
 
 type Stop = { lat: number | null; lng: number | null; address?: string | null; landmark_note?: string | null; delivery_landmark?: string | null; delivery_note?: string | null; contact_name?: string | null; contact_phone_e164?: string | null };
 type Order = {
   id: string;
   number?: number;
+  service_number?: string | null;
   status: string;
   isParcel?: boolean;
   parcelId?: string;
@@ -240,7 +242,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
           {selectedBoard.length ? selectedBoard.map((order) => <div key={order.id} className="driver-offer">
             <article className="driver-card driver-job">
               <div className="driver-job-head">
-                <div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>{order.isParcel ? "Parcel delivery" : `Order #${order.number}`} · {order.status === "ready" ? "Ready for pickup" : "Preparing"}{order.is_livestock_order ? " · Direct Live Stock delivery" : ""}</small></div>
+                <div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>{order.isParcel ? `Parcel ${formatOrderNumber(order)}` : `Order #${formatOrderNumber(order)}`} · {order.status === "ready" ? "Ready for pickup" : "Preparing"}{order.is_livestock_order ? " · Direct Live Stock delivery" : ""}</small></div>
                 <span className={`driver-chip ${order.status === "ready" ? "driver-chip-green" : "driver-chip-yellow"}`}>{order.status === "ready" ? "Ready" : "Preparing"}</span>
               </div>
               {order.pickup && <div className="driver-route"><div className="driver-stop">
@@ -461,7 +463,7 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
   }
 
   return <article className="driver-card driver-job driver-job-active">
-    <div className="driver-job-head"><div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>{order.isParcel ? "Parcel delivery" : `Order #${order.number}`}</small></div><span className="driver-chip driver-chip-green">{order.driver_arrived_at && order.status === "out_for_delivery" ? "Driver outside" : order.status.replaceAll("_", " ")}</span></div>
+    <div className="driver-job-head"><div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>{order.isParcel ? `Parcel ${formatOrderNumber(order)}` : `Order #${formatOrderNumber(order)}`}</small></div><span className="driver-chip driver-chip-green">{order.driver_arrived_at && order.status === "out_for_delivery" ? "Driver outside" : order.status.replaceAll("_", " ")}</span></div>
     <div className="driver-facts"><span className="driver-chip">{deliveryEarning(order)}</span></div>
     {order.isParcel && <div className="driver-notice">{order.payment_status === "paid"
       ? order.paymentReceivedMethod ? `${order.paymentReceivedMethod === "cash" ? "Cash" : "Card"} fare collected.` : "Online payment received."

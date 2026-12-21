@@ -144,6 +144,8 @@ describe("vendor WhatsApp order commands", () => {
     ["decline #42", { action: "decline", orderNumber: 42 }],
     ["Ready 42", { action: "ready", orderNumber: 42 }],
     ["collected #42", { action: "collected", orderNumber: 42 }],
+    ["accept FE-000042", { action: "accept", orderNumber: "FE-000042" }],
+    ["ready fs-000042", { action: "ready", orderNumber: "FS-000042" }],
   ])("parses %s", (text, expected) => {
     expect(parseVendorOrderCommand(text)).toEqual(expected);
   });

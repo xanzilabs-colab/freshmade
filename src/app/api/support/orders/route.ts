@@ -4,6 +4,7 @@ import { supportActor, supportSettingNumber } from "@/lib/support";
 import { oneRelation } from "@/lib/supabase/relations";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { z } from "zod";
+import { formatOrderNumber } from "@/lib/order-number";
 
 export async function GET(request: Request) {
   try {
@@ -14,7 +15,7 @@ export async function GET(request: Request) {
     const requestedOrderId = new URL(request.url).searchParams.get("orderId");
     const orderId = requestedOrderId ? z.string().uuid().parse(requestedOrderId) : null;
     let query = admin.from("orders")
-      .select("id,number,status,fulfilment,total_cents,created_at,vendor_id,customer_id,driver_id,vendors(business_name),order_items(name_snapshot,quantity)")
+      .select("id,number,service_number,status,fulfilment,total_cents,created_at,vendor_id,customer_id,driver_id,vendors(business_name),order_items(name_snapshot,quantity)")
       .gte("created_at", cutoff).neq("status", "pending_payment").order("created_at", { ascending: false }).limit(orderId ? 1 : 10);
     if (orderId) query = query.eq("id", orderId);
     if (actor.role === "customer") query = query.eq("customer_id", actor.userId);
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
         const vendor = oneRelation(order.vendors);
         return {
           id: order.id,
-          number: order.number,
+          number: formatOrderNumber(order),
           status: order.status,
           fulfilment: order.fulfilment,
           totalCents: order.total_cents,

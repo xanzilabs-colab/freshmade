@@ -2,6 +2,7 @@ import { requireRole } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { oneRelation } from "@/lib/supabase/relations";
 import { DriverHistoryTabs, type DriverHistoryRecord } from "@/components/driver/driver-history-tabs";
+import { formatOrderNumber } from "@/lib/order-number";
 
 export const dynamic = "force-dynamic";
 
@@ -17,12 +18,12 @@ export default async function DriverHistoryPage() {
     { data: shopRuns, error: shopRunsError },
   ] = await Promise.all([
     admin.from("orders")
-      .select("id,number,status,created_at,vendors(business_name),order_items(name_snapshot,quantity)")
+      .select("id,number,service_number,status,created_at,vendors(business_name),order_items(name_snapshot,quantity)")
       .eq("driver_id", user.id).eq("is_demo", profile.is_demo)
       .in("status", ["delivered", "collected"])
       .order("created_at", { ascending: false }).limit(100),
     admin.from("parcel_deliveries")
-      .select("id,status,description,parcel_size,pickup_address,pickup_landmark,dropoff_address,dropoff_landmark,delivered_at,updated_at")
+      .select("id,service_number,status,description,parcel_size,pickup_address,pickup_landmark,dropoff_address,dropoff_landmark,delivered_at,updated_at")
       .eq("driver_id", user.id).eq("status", "delivered")
       .order("delivered_at", { ascending: false }).limit(100),
     admin.from("shop_runs")
@@ -44,7 +45,7 @@ export default async function DriverHistoryPage() {
   const orderRecords: DriverHistoryRecord[] = (orders ?? []).map((order) => ({
     id: order.id,
     title: oneRelation(order.vendors)?.business_name ?? "Local vendor",
-    subtitle: `Order #${order.number}`,
+    subtitle: `Order #${formatOrderNumber(order)}`,
     date: order.created_at,
     items: order.order_items.map((item) => `${item.quantity} × ${item.name_snapshot}`),
     status: order.status === "collected" ? "Collection completed" : "Delivered",
@@ -53,7 +54,7 @@ export default async function DriverHistoryPage() {
   const parcelRecords: DriverHistoryRecord[] = (parcels ?? []).map((parcel) => ({
     id: parcel.id,
     title: `${parcel.parcel_size[0].toUpperCase()}${parcel.parcel_size.slice(1)} parcel`,
-    subtitle: `#${parcel.id.slice(0, 8).toUpperCase()}`,
+    subtitle: parcel.service_number ?? `#${parcel.id.slice(0, 8).toUpperCase()}`,
     date: parcel.delivered_at ?? parcel.updated_at,
     items: [parcel.description],
     address: `${parcel.pickup_address}${parcel.pickup_landmark ? ` · ${parcel.pickup_landmark}` : ""} → ${parcel.dropoff_address}${parcel.dropoff_landmark ? ` · ${parcel.dropoff_landmark}` : ""}`,

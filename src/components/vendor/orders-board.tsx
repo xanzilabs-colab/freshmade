@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useCallback } from "react";
 import Link from "next/link";
 import { zar } from "@/lib/money";
+import { formatOrderNumber } from "@/lib/order-number";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { isSameSouthAfricanDay } from "@/lib/south-africa-date";
 import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
@@ -12,7 +13,7 @@ import { Loader } from "@/components/ui/loader";
 
 type CheckoutGroup = { contact_name: string; payment_method: string; payment_status: string };
 type Dropoff = { lat: number; lng: number; delivery_landmark: string | null; delivery_note: string | null };
-export type VendorDemoOrder = { id: string; number: number; status: string; fulfilment: string; total_cents: number; payment_method?: string; payment_option?: string; payment_status?: string; amount_received?: number; created_at: string; delivered_at?: string | null; ready_eta: string | null; ready_at: string | null; prep_minutes: number; is_immediate: boolean; handoverPin?: string | null; dropoff?: Dropoff | null; checkout_groups?: CheckoutGroup | CheckoutGroup[] | null; order_items: { name_snapshot: string; quantity: number; line_total_cents: number; options_snapshot?: OptionSnapshot[] | null }[] };
+export type VendorDemoOrder = { id: string; number: number; service_number?: string | null; status: string; fulfilment: string; total_cents: number; payment_method?: string; payment_option?: string; payment_status?: string; amount_received?: number; created_at: string; delivered_at?: string | null; ready_eta: string | null; ready_at: string | null; prep_minutes: number; is_immediate: boolean; handoverPin?: string | null; dropoff?: Dropoff | null; checkout_groups?: CheckoutGroup | CheckoutGroup[] | null; order_items: { name_snapshot: string; quantity: number; line_total_cents: number; options_snapshot?: OptionSnapshot[] | null }[] };
 
 const tabs = [
   ["new", "New", ["confirmed", "awaiting_vendor"]],
@@ -133,7 +134,7 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { re
       const g = Array.isArray(order.checkout_groups) ? order.checkout_groups[0] : order.checkout_groups;
       const manual = ["cash_delivery", "card_delivery", "cash_collection", "card_collection"].includes(order.payment_option ?? "");
       return <article key={order.id} className={`oc ${order.status}`}>
-        <div className="oc-h"><span className="oc-id">Order #{order.number}</span><span className="oc-st">{LABEL[order.status] ?? order.status}</span></div>
+        <div className="oc-h"><span className="oc-id">Order #{formatOrderNumber(order)}</span><span className="oc-st">{LABEL[order.status] ?? order.status}</span></div>
         <div className="oc-sub">{g?.contact_name} · {ago(order.created_at)}</div>
         <div className="oc-meta"><span>{order.fulfilment === "delivery" ? "Delivery" : "Collection"}</span>{manual ? <span className={order.payment_status === "paid" ? "ok" : "due"}>{order.payment_status === "paid" ? "Paid at handoff" : order.payment_status?.replaceAll("_", " ")}</span> : <span className="ok">{g?.payment_status === "paid" ? "Paid online" : g?.payment_status}</span>}</div>
         {order.fulfilment === "delivery" && order.dropoff && <div className="oc-sub">

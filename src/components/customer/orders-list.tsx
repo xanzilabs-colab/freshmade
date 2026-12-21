@@ -14,6 +14,7 @@ import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
 import { customerOrderStep, customerOrderStatusLabel, customerOrderSteps } from "@/lib/customer-order-status";
 import { OrdersBottomDock } from "./orders-bottom-dock";
 import { ReviewOrderForm } from "./review-order-form";
+import { formatOrderNumber } from "@/lib/order-number";
 
 const ACTIVE = ["pending_payment", "confirmed", "scheduled", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
 const PIN_STATUSES = ["ready", "picked_up", "out_for_delivery"];
@@ -210,7 +211,7 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
                     imageUrl={featuredItem?.image_url ?? (order.vendors?.department === "shop" ? null : order.vendor_logo_url)}
                     className={featuredItem?.image_url ? "cm-oa-product-thumb" : undefined}
                   />
-                  <div><b>{orderSourceLabel(order)}</b><small>Order #{order.number} · {orderDate(order.created_at)}</small></div>
+                  <div><b>{orderSourceLabel(order)}</b><small>Order #{formatOrderNumber(order)} · {orderDate(order.created_at)}{order.group_service_number ? ` · Group ${order.group_service_number}` : ""}</small></div>
                   <span className="cm-chv">{chev}</span>
                 </div>
                 <div className="cm-ostat">{activeHeading(order)}</div>

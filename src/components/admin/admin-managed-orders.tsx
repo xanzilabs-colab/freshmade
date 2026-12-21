@@ -7,6 +7,7 @@ import { optionSummary } from "@/lib/product-options";
 import { isSameSouthAfricanDay } from "@/lib/south-africa-date";
 import { usePolling } from "@/lib/polling/usePolling";
 import { zar } from "@/lib/money";
+import { formatOrderNumber } from "@/lib/order-number";
 
 const tabs = [
   ["new", "New", ["confirmed", "awaiting_vendor"]],
@@ -21,6 +22,7 @@ type MenuLine = { name_snapshot: string; quantity: number; line_total_cents: num
 type Order = {
   id: string;
   number: number;
+  service_number?: string | null;
   status: string;
   fulfilment: string;
   total_cents: number;
@@ -38,7 +40,7 @@ type Order = {
   vendor: { business_name: string } | null;
   customer: { full_name: string | null; phone_e164: string | null } | null;
   driver: { full_name?: string | null; phone_e164?: string | null; display_name?: string | null } | null;
-  checkout: { contact_name: string | null; contact_phone_e164: string | null; payment_method: string | null; payment_status: string | null } | null;
+  checkout: { contact_name: string | null; contact_phone_e164: string | null; payment_method: string | null; payment_status: string | null; service_number: string | null } | null;
   order_items: MenuLine[];
   dropoff: { lat: number; lng: number; delivery_landmark: string | null; delivery_note: string | null } | null;
   handoverPin: string | null;
@@ -205,7 +207,7 @@ export function AdminManagedOrders() {
             return <article key={order.id} className="card grid gap-3 p-4 lg:grid-cols-[1fr_auto]">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-extrabold">Order #{order.number}</h3>
+                  <h3 className="font-extrabold">Order #{formatOrderNumber(order)}</h3>
                   <span className="rounded-full bg-[var(--bg)] px-3 py-1 text-xs font-bold">{statusLabel[order.status] ?? order.status.replaceAll("_", " ")}</span>
                   <span className="rounded-full bg-[var(--bg)] px-3 py-1 text-xs capitalize">{order.fulfilment}</span>
                 </div>

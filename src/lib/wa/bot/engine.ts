@@ -12,6 +12,7 @@ import { vendorAccept, transitionOrder } from "@/lib/orders";
 import { replaceVendorPrivateDocument } from "@/lib/vendor-private-documents";
 import { HttpError } from "@/lib/errors";
 import { supportAdminMessage } from "@/lib/support";
+import { formatOrderNumber } from "@/lib/order-number";
 
 type Session = { phone_e164: string; state: string; ctx: Record<string, unknown>; vendor_id: string | null };
 type Reply = (message: WaOut) => Promise<void>;
@@ -377,7 +378,7 @@ async function askHours(reply: Reply, intro?: string) {
 
 async function listVendorOrders(vendorId: string, reply: Reply) {
   const { data: orders, error } = await supabaseAdmin().from("orders")
-    .select("id,number,status,fulfilment,total_cents,order_items(name_snapshot,quantity)")
+    .select("id,number,service_number,status,fulfilment,total_cents,order_items(name_snapshot,quantity)")
     .eq("vendor_id", vendorId)
     .in("status", ["confirmed", "awaiting_vendor", "preparing", "ready"])
     .order("created_at", { ascending: false })
@@ -395,7 +396,7 @@ async function listVendorOrders(vendorId: string, reply: Reply) {
       title: "Active orders",
       rows: orders.map((order) => ({
         id: `ord:open:${order.id}`,
-        title: `#${order.number} · ${order.status === "confirmed" || order.status === "awaiting_vendor" ? "New" : order.status === "preparing" ? "Preparing" : "Ready"}`,
+        title: `#${formatOrderNumber(order)} · ${order.status === "confirmed" || order.status === "awaiting_vendor" ? "New" : order.status === "preparing" ? "Preparing" : "Ready"}`,
         description: `${order.order_items.length} item${order.order_items.length === 1 ? "" : "s"} · R${(order.total_cents / 100).toFixed(2)}`,
       })),
     }],
@@ -408,12 +409,13 @@ async function handleOrderButton(input: WaIn, reply: Reply, vendor: { id: string
   const orderId = parts[2];
   if (!orderId) return reply({ type: "text", body: "That order action is missing its order reference. Open the vendor dashboard." });
   const { data: order, error } = await supabaseAdmin().from("orders")
-    .select("id,number,vendor_id,status,fulfilment,is_immediate,total_cents,order_items(name_snapshot,quantity)")
+    .select("id,number,service_number,vendor_id,status,fulfilment,is_immediate,total_cents,order_items(name_snapshot,quantity)")
     .eq("id", orderId).eq("vendor_id", vendor.id).maybeSingle();
   if (error) throw error;
   if (!order) return reply({ type: "text", body: "Order not found." });
   const itemLines = order.order_items.map((item) => `${item.quantity}× ${item.name_snapshot}`).join("\n");
-  const summary = `Order #${order.number}\n${itemLines}\nTotal: R${(order.total_cents / 100).toFixed(2)}`;
+  const orderNumber = formatOrderNumber(order);
+  const summary = `Order #${orderNumber}\n${itemLines}\nTotal: R${(order.total_cents / 100).toFixed(2)}`;
   if (action === "open") {
     if (order.status === "confirmed" || order.status === "awaiting_vendor") {
       return reply(buttons(`${summary}\n\nWould you like to accept this order?`, [
@@ -440,24 +442,24 @@ async function handleOrderButton(input: WaIn, reply: Reply, vendor: { id: string
         { id: `ord:rdy:${order.id}`, title: "Mark ready" },
       ]));
     }
-    return reply({ type: "text", body: `Order #${order.number} accepted and marked ready. Check the vendor app for its handover code.` });
+    return reply({ type: "text", body: `Order #${orderNumber} accepted and marked ready. Check the vendor app for its handover code.` });
   }
   if (action === "dec" && (order.status === "confirmed" || order.status === "awaiting_vendor")) {
     await transitionOrder({ orderId: order.id, to: "declined", actor: { role: "vendor", vendorId: vendor.id }, note: "Declined on WhatsApp" });
-    return reply({ type: "text", body: `Order #${order.number} declined. The customer will be notified.` });
+    return reply({ type: "text", body: `Order #${orderNumber} declined. The customer will be notified.` });
   }
   if (action === "rdy" && order.status === "preparing") {
     await transitionOrder({ orderId: order.id, to: "ready", actor: { role: "vendor", vendorId: vendor.id } });
     if (order.fulfilment === "collection") {
-      return reply(buttons(`Order #${order.number} is ready.`, [
+      return reply(buttons(`Order #${orderNumber} is ready.`, [
         { id: `ord:col:${order.id}`, title: "Mark collected" },
       ]));
     }
-    return reply({ type: "text", body: `Order #${order.number} is ready. The driver will collect it.` });
+    return reply({ type: "text", body: `Order #${orderNumber} is ready. The driver will collect it.` });
   }
   if (action === "col" && order.status === "ready" && order.fulfilment === "collection") {
     await transitionOrder({ orderId: order.id, to: "collected", actor: { role: "vendor", vendorId: vendor.id } });
-    return reply({ type: "text", body: `Order #${order.number} marked collected. The customer will be notified.` });
+    return reply({ type: "text", body: `Order #${orderNumber} marked collected. The customer will be notified.` });
   }
   return reply({ type: "text", body: "This order has already been handled or the action is no longer available." });
 }
@@ -467,33 +469,37 @@ async function handleVendorOrderCommand(
   reply: Reply,
   vendor: { id: string; default_prep_minutes: number },
 ) {
-  const { data: order, error } = await supabaseAdmin().from("orders")
-    .select("id,number,status,fulfilment")
-    .eq("vendor_id", vendor.id).eq("number", input.orderNumber).maybeSingle();
+  const orderQuery = supabaseAdmin().from("orders")
+    .select("id,number,service_number,status,fulfilment")
+    .eq("vendor_id", vendor.id);
+  const { data: order, error } = typeof input.orderNumber === "number"
+    ? await orderQuery.eq("number", input.orderNumber).maybeSingle()
+    : await orderQuery.eq("service_number", input.orderNumber).maybeSingle();
   if (error) throw error;
   if (!order) return reply({ type: "text", body: `I couldn't find order #${input.orderNumber} for your shop. Reply ORDERS to see your open orders.` });
 
+  const orderNumber = formatOrderNumber(order);
   if (input.action === "accept" && (order.status === "confirmed" || order.status === "awaiting_vendor")) {
     const updated = await vendorAccept(order.id, vendor.id);
     return reply({ type: "text", body: updated.status === "preparing"
-      ? `Order #${order.number} accepted. It is now being prepared. Reply READY ${order.number} when it is finished.`
-      : `Order #${order.number} accepted and marked ready. The driver will collect it.` });
+      ? `Order #${orderNumber} accepted. It is now being prepared. Reply READY ${orderNumber} when it is finished.`
+      : `Order #${orderNumber} accepted and marked ready. The driver will collect it.` });
   }
   if (input.action === "decline" && (order.status === "confirmed" || order.status === "awaiting_vendor")) {
     await transitionOrder({ orderId: order.id, to: "declined", actor: { role: "vendor", vendorId: vendor.id }, note: "Declined on WhatsApp" });
-    return reply({ type: "text", body: `Order #${order.number} declined. The customer will be notified.` });
+    return reply({ type: "text", body: `Order #${orderNumber} declined. The customer will be notified.` });
   }
   if (input.action === "ready" && order.status === "preparing") {
     await transitionOrder({ orderId: order.id, to: "ready", actor: { role: "vendor", vendorId: vendor.id } });
     return reply({ type: "text", body: order.fulfilment === "collection"
-      ? `Order #${order.number} is ready. Reply COLLECTED ${order.number} after handing it to the customer.`
-      : `Order #${order.number} is ready. The driver will collect it.` });
+      ? `Order #${orderNumber} is ready. Reply COLLECTED ${orderNumber} after handing it to the customer.`
+      : `Order #${orderNumber} is ready. The driver will collect it.` });
   }
   if (input.action === "collected" && order.status === "ready" && order.fulfilment === "collection") {
     await transitionOrder({ orderId: order.id, to: "collected", actor: { role: "vendor", vendorId: vendor.id } });
-    return reply({ type: "text", body: `Order #${order.number} marked collected. The customer will be notified.` });
+    return reply({ type: "text", body: `Order #${orderNumber} marked collected. The customer will be notified.` });
   }
-  return reply({ type: "text", body: `Order #${order.number} is currently ${order.status.replaceAll("_", " ")}. Reply ORDERS to see the actions available.` });
+  return reply({ type: "text", body: `Order #${orderNumber} is currently ${order.status.replaceAll("_", " ")}. Reply ORDERS to see the actions available.` });
 }
 
 async function linkCustomer(input: WaIn, code: string, reply: Reply) {

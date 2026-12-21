@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { TomTomMapCanvas } from "@/components/maps/tomtom-map-canvas";
 import { isTomTomAvailable, route, type MapPoint, type TomTomMapHandle, type TomTomRouteResult } from "@/lib/maps/tomtom";
+import { formatOrderNumber } from "@/lib/order-number";
 
 type Stop = { lat: number; lng: number; landmark_note?: string | null; delivery_landmark?: string | null; contact_name?: string | null };
 type Order = {
   id: string;
   number: number;
+  service_number?: string | null;
   status: string;
   vendors?: { business_name: string };
   pickup?: Stop | null;
@@ -65,7 +67,7 @@ export default function DriverMapCanvas({ orders }: { orders: Order[] }) {
       map.addMarker(
         point,
         kind === "pickup" ? "P" : "D",
-        `${kind === "pickup" ? "Pickup" : "Drop-off"} · #${order.number}`,
+        `${kind === "pickup" ? "Pickup" : "Drop-off"} · #${formatOrderNumber(order)}`,
         () => setSelectedStop({ order, kind, point }),
       ),
     );
@@ -112,7 +114,7 @@ export default function DriverMapCanvas({ orders }: { orders: Order[] }) {
       onError={setMapError}
     />
     {selectedStop && <div className="absolute bottom-4 left-4 z-10 max-w-[calc(100%-2rem)] rounded-2xl bg-white/95 p-4 text-sm shadow-lg">
-      <strong>{selectedStop.kind === "pickup" ? "Pickup" : "Drop-off"} · #{selectedStop.order.number}</strong>
+      <strong>{selectedStop.kind === "pickup" ? "Pickup" : "Drop-off"} · #{formatOrderNumber(selectedStop.order)}</strong>
       <p>{selectedStop.kind === "pickup"
         ? <>{selectedStop.order.vendors?.business_name}<br />{selectedStop.point.landmark_note}</>
         : <>{selectedStop.point.contact_name}<br />{selectedStop.point.delivery_landmark}</>}</p>

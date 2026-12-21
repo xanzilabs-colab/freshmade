@@ -8,7 +8,7 @@ type DriverWalletEntry = {
   id: string;
   order_id: string | null;
   parcel_id: string | null;
-  order_number: number | null;
+  order_number: string | null;
   amount_cents: number;
   status: string;
   memo: string;
@@ -31,10 +31,10 @@ export async function getDriverWallet(userId: string, isDemo: boolean): Promise<
     const rows = entries ?? [];
     const orderIds = [...new Set(rows.map((entry) => entry.order_id).filter((id): id is string => Boolean(id)))];
     const { data: orders, error: orderError } = orderIds.length
-      ? await supabaseAdmin().from("orders").select("id,number").in("id", orderIds)
+      ? await supabaseAdmin().from("orders").select("id,number,service_number").in("id", orderIds)
       : { data: [], error: null };
     if (orderError) throw orderError;
-    const orderNumbers = new Map((orders ?? []).map((order) => [order.id, order.number]));
+    const orderNumbers = new Map((orders ?? []).map((order) => [order.id, order.service_number ?? String(order.number)]));
     const now = Date.now();
     return {
       available_cents: walletTotals.available_cents,
@@ -59,10 +59,10 @@ export async function getDriverWallet(userId: string, isDemo: boolean): Promise<
   const entries = data ?? [];
   const orderIds = entries.map((entry) => entry.order_id);
   const { data: orders, error: ordersError } = orderIds.length
-    ? await supabaseAdmin().from("orders").select("id,number").in("id", orderIds)
+    ? await supabaseAdmin().from("orders").select("id,number,service_number").in("id", orderIds)
     : { data: [], error: null };
   if (ordersError) throw ordersError;
-  const orderNumbers = new Map((orders ?? []).map((order) => [order.id, order.number]));
+  const orderNumbers = new Map((orders ?? []).map((order) => [order.id, order.service_number ?? String(order.number)]));
   const activity: DriverWalletEntry[] = entries.map((entry) => ({ ...entry, id: entry.order_id, parcel_id: null, order_number: orderNumbers.get(entry.order_id) ?? null }));
   return {
     available_cents: entries.filter((entry) => entry.status === "available").reduce((total, entry) => total + entry.amount_cents, 0),

@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     const status = requestedStatus && requestedStatus !== "all" ? Status.parse(requestedStatus) : null;
     const admin = supabaseAdmin();
     let query = admin.from("orders")
-      .select("id,number,status,fulfilment,total_cents,created_at,vendor_id,customer_id,driver_id,group_id")
+      .select("id,number,service_number,status,fulfilment,total_cents,created_at,vendor_id,customer_id,driver_id,group_id")
       .order("created_at", { ascending: false })
       .limit(100);
     if (status) query = query.eq("status", status);

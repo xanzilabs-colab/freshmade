@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { zar } from "@/lib/money";
 import { Loader } from "@/components/ui/loader";
 import { usePolling } from "@/lib/polling/usePolling";
+import { formatOrderNumber } from "@/lib/order-number";
 
 const statuses = [
   "all", "pending_payment", "confirmed", "awaiting_vendor", "preparing", "ready", "picked_up",
@@ -13,6 +14,7 @@ const statuses = [
 type Order = {
   id: string;
   number: number;
+  service_number?: string | null;
   status: string;
   fulfilment: string;
   total_cents: number;
@@ -56,7 +58,7 @@ export function AdminOrders() {
       <div className="space-y-3">{orders.map((order) => <article key={order.id} className="card grid gap-3 p-4 sm:grid-cols-[1fr_auto] sm:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-extrabold">Order #{order.number}</h2>
+            <h2 className="font-extrabold">Order #{formatOrderNumber(order)}</h2>
             <span className="rounded-full bg-[var(--bg)] px-3 py-1 text-xs font-bold capitalize">{order.status.replaceAll("_", " ")}</span>
           </div>
           <p className="mt-1 text-sm">{order.vendor?.business_name ?? "Vendor unavailable"} · {order.fulfilment}</p>

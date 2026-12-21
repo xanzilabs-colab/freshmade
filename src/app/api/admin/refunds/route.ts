@@ -19,7 +19,7 @@ export async function GET() {
         .select("id,order_id,group_id,amount_cents,reason,provider_ref,status,method,created_at,updated_at")
         .order("created_at", { ascending: false }).limit(100),
       admin.from("orders")
-        .select("id,number,total_cents,status,fulfilment,customer_id,checkout_groups(id,payment_method,payment_option,payment_status,provider_reference)")
+        .select("id,number,service_number,total_cents,status,fulfilment,customer_id,checkout_groups(id,payment_method,payment_option,payment_status,provider_reference)")
         .eq("payment_status", "paid").order("created_at", { ascending: false }).limit(100),
     ]);
     if (refundsError) throw refundsError;

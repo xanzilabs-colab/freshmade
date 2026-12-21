@@ -7,6 +7,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { oneRelation } from "@/lib/supabase/relations";
 import { enqueueAppNotification } from "@/lib/notify";
 import { supportNotificationContent } from "@/lib/role-notification-content";
+import { formatOrderNumber } from "@/lib/order-number";
 
 export const SupportRoleSchema = z.enum(["customer", "vendor", "driver"]);
 export type SupportRole = z.infer<typeof SupportRoleSchema>;
@@ -233,7 +234,7 @@ export async function notifyReporter(ticketId: string, kind: "reply" | "resolved
 async function orderContext(actor: SupportActor, orderId: string) {
   const admin = supabaseAdmin();
   const { data: order, error } = await admin.from("orders")
-    .select("id,number,status,fulfilment,customer_id,vendor_id,driver_id,is_demo,subtotal_cents,discount_cents,delivery_fee_cents,total_cents,created_at,accepted_at,ready_at,picked_up_at,delivered_at,vendors(id,business_name),order_items(name_snapshot,quantity,line_total_cents),checkout_groups(payment_method,payment_status)")
+    .select("id,number,service_number,status,fulfilment,customer_id,vendor_id,driver_id,is_demo,subtotal_cents,discount_cents,delivery_fee_cents,total_cents,created_at,accepted_at,ready_at,picked_up_at,delivered_at,vendors(id,business_name),order_items(name_snapshot,quantity,line_total_cents),checkout_groups(payment_method,payment_status)")
     .eq("id", orderId).maybeSingle();
   if (error) throw error;
   if (!order) throw new HttpError(404, "Order not found.");
@@ -261,7 +262,7 @@ async function orderContext(actor: SupportActor, orderId: string) {
   return {
     refs: { customer: order.customer_id, vendor: order.vendor_id, driver: order.driver_id },
     snapshot: {
-      number: order.number,
+      number: formatOrderNumber(order),
       status: order.status,
       fulfilment: order.fulfilment,
       payment_method: group.payment_method,
