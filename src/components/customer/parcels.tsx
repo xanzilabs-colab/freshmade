@@ -8,15 +8,17 @@ import { CustomerHeader } from "./customer-header";
 import { Loader } from "@/components/ui/loader";
 import { requireSavedCustomerSession } from "@/lib/customer-session";
 import { PARCEL_SERVICE_FEE_CENTS, PARCEL_SIZES, type ParcelSize, parcelQuote } from "@/lib/parcel-pricing";
-import { parcelStatusLabel } from "@/lib/parcel-notifications";
+import { parcelStatusLabel, parcelTrackingMessage } from "@/lib/parcel-notifications";
 import { uploadParcelImage } from "@/lib/parcel-images";
 import { e164ToWaDigits, normalizePhone } from "@/lib/phone";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { TomTomMapCanvas } from "@/components/maps/tomtom-map-canvas";
 import { isTomTomAvailable, route as tomTomRoute, type MapBounds, type MapPoint, type TomTomMapHandle } from "@/lib/maps/tomtom";
 import { OpenStreetMapCanvas } from "@/components/maps/openstreetmap-canvas";
+import { usePolling } from "@/lib/polling/usePolling";
 
 const DeliveryLocationPicker = dynamic(() => import("@/components/DeliveryLocationPicker"), { ssr: false });
+const PARCEL_TRACKING_REFRESH_MS = 3_000;
 
 type Parcel = {
   id: string;
@@ -539,22 +541,22 @@ export function ParcelHistory() {
   const [tab, setTab] = useState<"live" | "past">("live");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch("/api/parcels", { cache: "no-store" });
+      const response = await fetch("/api/parcels", { cache: "no-store", signal });
       const body = await response.json() as { parcels?: Parcel[]; error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load parcels.");
+      if (signal?.aborted) return;
       setParcels(body.parcels ?? []);
       setError("");
     } catch (reason) {
+      if (signal?.aborted) return;
       setError(reason instanceof Error ? reason.message : "Could not load parcels.");
-    } finally { setLoading(false); }
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
   }, []);
-  useEffect(() => {
-    void reload();
-    const timer = window.setInterval(() => void reload(), 15000);
-    return () => window.clearInterval(timer);
-  }, [reload]);
+  usePolling(reload, PARCEL_TRACKING_REFRESH_MS);
 
   const liveParcels = parcels.filter((parcel) => !["delivered", "cancelled"].includes(parcel.status));
   const pastParcels = parcels.filter((parcel) => ["delivered", "cancelled"].includes(parcel.status));
@@ -602,23 +604,21 @@ export function ParcelTracking({ id }: { id: string }) {
   const [parcel, setParcel] = useState<Parcel | null>(null);
   const [pins, setPins] = useState<ParcelPins | null>(null);
   const [error, setError] = useState("");
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch(`/api/parcels/${id}`, { cache: "no-store" });
+      const response = await fetch(`/api/parcels/${id}`, { cache: "no-store", signal });
       const body = await response.json() as { parcel?: Parcel; pins?: ParcelPins; error?: string };
       if (!response.ok || !body.parcel) throw new Error(body.error ?? "Could not load this parcel.");
+      if (signal?.aborted) return;
       setParcel(body.parcel);
       setPins(body.pins ?? null);
       setError("");
     } catch (reason) {
+      if (signal?.aborted) return;
       setError(reason instanceof Error ? reason.message : "Could not load this parcel.");
     }
   }, [id]);
-  useEffect(() => {
-    void reload();
-    const timer = window.setInterval(() => void reload(), 120000);
-    return () => window.clearInterval(timer);
-  }, [reload]);
+  usePolling(reload, PARCEL_TRACKING_REFRESH_MS);
   const recipientDigits = whatsappDigits(parcel?.recipient_phone_e164);
   const shareText = parcel ? [
     `Fetcha parcel ${parcel.service_number ?? `#${parcel.id.slice(0, 8).toUpperCase()}`} is ${parcelStatusLabel(parcel.status, parcel.driver_arrived_at)}.`,
@@ -630,15 +630,7 @@ export function ParcelTracking({ id }: { id: string }) {
     : null;
 
   const statusLabel = parcelStatusLabel(parcel?.status ?? "requested", parcel?.driver_arrived_at);
-  const stageCopy = parcel
-    ? parcel.status === "requested" ? "Looking for a rider near the pick-up address."
-      : parcel.status === "assigned" ? "Your rider is heading to the pick-up address."
-        : parcel.status === "picked_up" ? "Your parcel is on its way."
-          : parcel.status === "out_for_delivery" && parcel.driver_arrived_at ? "Your rider is outside the drop-off address."
-            : parcel.status === "out_for_delivery" ? "Your parcel is on its way to the recipient."
-              : parcel.status === "delivered" ? "Delivered. Thanks for using Fetcha."
-                : "This parcel request was cancelled."
-    : "";
+  const stageCopy = parcel ? parcelTrackingMessage(parcel.status, parcel.driver_arrived_at) : "";
   const showPulse = parcel ? parcel.status !== "delivered" && parcel.status !== "cancelled" : false;
 
   return <div className="customer-app cm-home cm-parcel-page cm-parcel-tracking-page">
@@ -652,7 +644,7 @@ export function ParcelTracking({ id }: { id: string }) {
             <div className="fp-status"><h1>{statusLabel}</h1><span className="fp-price">{money(parcel.fare_cents)}</span></div>
             <p className="fp-sub">{parcel.service_number ?? `Parcel #${parcel.id.slice(0, 8).toUpperCase()}`}</p>
             <ParcelProgress status={parcel.status} driverArrivedAt={parcel.driver_arrived_at} large />
-            <p className="fp-sub">{showPulse && <span className="fp-pulse" />}<span>{stageCopy}</span></p>
+            <p className="fp-sub" role="status" aria-live="polite">{showPulse && <span className="fp-pulse" />}<span>{stageCopy}</span></p>
 
             <div className="fp-trip">
               <div className="fp-stop"><span className="fp-dot" aria-hidden="true" /><span className="fp-stem" aria-hidden="true" />
@@ -722,22 +714,20 @@ type PublicParcel = {
 export function PublicParcelTracking({ token }: { token: string }) {
   const [parcel, setParcel] = useState<PublicParcel | null>(null);
   const [error, setError] = useState("");
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch(`/api/parcels/track/${encodeURIComponent(token)}`, { cache: "no-store" });
+      const response = await fetch(`/api/parcels/track/${encodeURIComponent(token)}`, { cache: "no-store", signal });
       const body = await response.json() as { parcel?: PublicParcel; error?: string };
       if (!response.ok || !body.parcel) throw new Error(body.error ?? "Could not load this parcel.");
+      if (signal?.aborted) return;
       setParcel(body.parcel);
       setError("");
     } catch (reason) {
+      if (signal?.aborted) return;
       setError(reason instanceof Error ? reason.message : "Could not load this parcel.");
     }
   }, [token]);
-  useEffect(() => {
-    void reload();
-    const timer = window.setInterval(() => void reload(), 120000);
-    return () => window.clearInterval(timer);
-  }, [reload]);
+  usePolling(reload, PARCEL_TRACKING_REFRESH_MS);
 
   return <div className="customer-app cm-home cm-parcel-page">
     <CustomerHeader />
@@ -753,6 +743,7 @@ export function PublicParcelTracking({ token }: { token: string }) {
             <b className="fp-money">{parcel.service_number ?? `#${parcel.id.slice(0, 8).toUpperCase()}`}</b>
           </div>
           <ParcelProgress status={parcel.status} driverArrivedAt={parcel.driver_arrived_at} />
+          <p className="fp-pstep" role="status" aria-live="polite">{parcelTrackingMessage(parcel.status, parcel.driver_arrived_at)}</p>
           <p className="fp-pstep">Local parcel · {parcel.parcel_size}</p>
           <p className="fp-pstep fp-mt8">Last updated {new Date(parcel.delivered_at ?? parcel.driver_arrived_at ?? parcel.out_for_delivery_at ?? parcel.picked_up_at ?? parcel.assigned_at ?? parcel.requested_at).toLocaleString("en-ZA")}</p>
           {parcel.status === "delivered" && parcel.delivered_at && <p className="fp-pstep">Delivered {new Date(parcel.delivered_at).toLocaleString("en-ZA")}.</p>}

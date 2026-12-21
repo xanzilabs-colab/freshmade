@@ -54,6 +54,7 @@ export function ensureCustomerSession() {
           const { role } = await response.json() as { role: string | null };
           if (role === "customer") return;
           if (role) throw new Error("You are signed in to a staff account. Switch accounts before using customer checkout.");
+          throw new Error("Your customer profile could not be verified. Sign in again to continue.");
         }
       }
       const { error: signInError } = await supabase.auth.signInAnonymously();

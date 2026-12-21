@@ -11,6 +11,7 @@ import { effectiveMinimumOrderCents } from "@/lib/minimum-order";
 import { aggregateNearbyCatalogueStock } from "@/lib/nearby-stock";
 import { getReviewStats } from "@/lib/reviews";
 import { fetchAllPages } from "@/lib/supabase/paginate";
+import { isMissingShopCatalogueSubcategoriesTable } from "@/lib/shop-catalogue-schema";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 20;
@@ -74,7 +75,11 @@ export async function GET(request: Request) {
     fetchAllPages((from, to) => admin.from("shop_catalogue_subcategories")
       .select("id,category_id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
   ]);
-  if (catalogueDepartmentResult.error || catalogueCategoryResult.error || catalogueSubcategoryResult.error) {
+  const catalogueSubcategories = isMissingShopCatalogueSubcategoriesTable(catalogueSubcategoryResult.error)
+    ? []
+    : catalogueSubcategoryResult.data;
+  if (catalogueDepartmentResult.error || catalogueCategoryResult.error
+    || (catalogueSubcategoryResult.error && !isMissingShopCatalogueSubcategoriesTable(catalogueSubcategoryResult.error))) {
     console.error("Could not load the complete Shop catalogue hierarchy.", {
       departmentError: catalogueDepartmentResult.error,
       categoryError: catalogueCategoryResult.error,
@@ -443,7 +448,7 @@ export async function GET(request: Request) {
       name: category.name,
       sort_order: category.sort_order,
     })),
-    catalogueSubcategoryResult.data.map((subcategory) => ({
+    catalogueSubcategories.map((subcategory) => ({
       id: subcategory.id,
       category_id: subcategory.category_id,
       name: subcategory.name,

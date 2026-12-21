@@ -9,6 +9,9 @@ export function customerSessionErrorMessage(error: unknown) {
   if (message.includes("could not verify the customer session")) {
     return "Your customer session could not be verified. Refresh the page or sign in again.";
   }
+  if (message.includes("customer profile could not be verified")) {
+    return "Your customer profile could not be verified. Sign in again to continue.";
+  }
   if (message.includes("network") || message.includes("fetch") || message.includes("abort") || message.includes("timeout")) {
     return "Could not reach the customer session service. Check your connection and try again, or sign in.";
   }

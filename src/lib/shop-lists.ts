@@ -15,6 +15,7 @@ export const SHOP_LIST_GROUPS = [
 export type ShopListGroup = (typeof SHOP_LIST_GROUPS)[number];
 export type ShopListKind = "shopping" | "stokvel" | "errands";
 export type ShopListItemStatus = "pending" | "found" | "not_found" | "substituted" | "skipped";
+export type ShopListHomeTab = "active" | "drafts" | "completed";
 
 export const SHOP_LIST_ACTIVE_STATUSES = [
   "submitted",
@@ -50,6 +51,12 @@ export function calculateShopListHoldingCents(
 
 export function countActiveShopLists(statuses: readonly string[]) {
   return statuses.filter((status) => SHOP_LIST_ACTIVE_STATUSES.includes(status as (typeof SHOP_LIST_ACTIVE_STATUSES)[number])).length;
+}
+
+export function shopListHomeTab(status: string): ShopListHomeTab {
+  if (status === "draft") return "drafts";
+  if (["delivered", "closed", "cancelled"].includes(status)) return "completed";
+  return "active";
 }
 
 export function parseShopListBudget(value: string) {

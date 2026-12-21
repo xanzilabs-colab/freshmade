@@ -1,4 +1,4 @@
-import webpush from "web-push";
+import { sendNotification, setVapidDetails } from "web-push";
 import { z } from "zod";
 import { HttpError, toResponse } from "@/lib/errors";
 import { getVapidConfig, isSupportedPushEndpoint } from "@/lib/vapid";
@@ -24,14 +24,14 @@ export async function POST(request: Request) {
     const config = getVapidConfig();
     if (!config.publicKey || !config.privateKey) throw new HttpError(503, "Push notifications are not configured on the server.");
     try {
-      webpush.setVapidDetails(config.subject, config.publicKey, config.privateKey);
+      setVapidDetails(config.subject, config.publicKey, config.privateKey);
     } catch (reason) {
       console.error("Invalid VAPID configuration.", reason);
       throw new HttpError(503, "The VAPID key pair is invalid. Check the Vercel public and private keys.");
     }
 
     try {
-      await webpush.sendNotification(
+      await sendNotification(
         { endpoint: subscription.endpoint, keys: subscription.keys as { p256dh: string; auth: string } },
         JSON.stringify({
           title: "Fetcha test",

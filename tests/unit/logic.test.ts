@@ -256,6 +256,11 @@ describe("customer session failures", () => {
   it("explains when a stale customer session could not be verified", () => {
     expect(customerSessionErrorMessage(new Error("Could not verify the customer session."))).toContain("Refresh the page");
   });
+
+  it("does not hide a missing customer profile behind a generic session error", () => {
+    expect(customerSessionErrorMessage(new Error("Your customer profile could not be verified. Sign in again to continue.")))
+      .toContain("Sign in again");
+  });
 });
 
 describe("notification outbox retries", () => {

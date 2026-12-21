@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parcelNotificationContent, parcelStatusLabel } from "@/lib/parcel-notifications";
+import { parcelNotificationContent, parcelStatusLabel, parcelTrackingMessage } from "@/lib/parcel-notifications";
 
 const shared = {
   parcelId: "12345678-1234-1234-1234-123456789012",
@@ -78,5 +78,12 @@ describe("parcelStatusLabel", () => {
   it("shows driver arrival without changing the delivery status", () => {
     expect(parcelStatusLabel("out_for_delivery")).toBe("On the way");
     expect(parcelStatusLabel("out_for_delivery", "2026-12-14T00:00:00Z")).toBe("Driver outside");
+  });
+});
+
+describe("parcel tracking messages", () => {
+  it("announces on-the-way and outside updates clearly", () => {
+    expect(parcelTrackingMessage("out_for_delivery")).toContain("on the way");
+    expect(parcelTrackingMessage("out_for_delivery", "2026-12-14T00:00:00Z")).toContain("outside");
   });
 });

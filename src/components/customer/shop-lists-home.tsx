@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { CustomerHeader } from "./customer-header";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { zar } from "@/lib/money";
 import { Loader } from "@/components/ui/loader";
 import { usePolling } from "@/lib/polling/usePolling";
 import { shopListTracking } from "@/lib/shop-list-tracking";
+import { shopListHomeTab, type ShopListHomeTab } from "@/lib/shop-lists";
 import { ShopListIcon } from "./shop-list-icon";
 
 type ShopList = {
@@ -23,21 +24,19 @@ type ShopList = {
   shop_list_items: { id: string }[];
   shop_runs: { status: string; claim_expires_at: string | null }[];
 };
-type Tab = "active" | "drafts" | "completed";
-
 const kindLabel: Record<ShopList["kind"], string> = {
   shopping: "Shopping list",
   stokvel: "Stokvel list",
   errands: "Errands",
 };
 
-const tabs: { value: Tab; label: string }[] = [
+const tabs: { value: ShopListHomeTab; label: string }[] = [
   { value: "active", label: "Active" },
   { value: "drafts", label: "Drafts" },
   { value: "completed", label: "Completed" },
 ];
 
-const emptyCopy: Record<Tab, { title: string; body: string }> = {
+const emptyCopy: Record<ShopListHomeTab, { title: string; body: string }> = {
   active: {
     title: "Start your first Shop List",
     body: "Add the items you need, then choose when you are ready to place your Shop Run.",
@@ -45,12 +44,6 @@ const emptyCopy: Record<Tab, { title: string; body: string }> = {
   drafts: { title: "No drafts yet", body: "Lists you have started but not finished will appear here." },
   completed: { title: "No completed lists yet", body: "Your lists will appear here when they reach this stage." },
 };
-
-function tabForStatus(status: string): Tab {
-  if (status === "draft") return "drafts";
-  if (status === "closed" || status === "cancelled") return "completed";
-  return "active";
-}
 
 function statusLabel(list: ShopList) {
   const run = list.shop_runs?.find((item) => item.status !== "open") ?? list.shop_runs?.[0];
@@ -64,14 +57,18 @@ function statusLabel(list: ShopList) {
 
 export function ShopListsHome() {
   const [lists, setLists] = useState<ShopList[]>([]);
-  const [tab, setTab] = useState<Tab>("active");
+  const [tab, setTab] = useState<ShopListHomeTab>("active");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const reload = useCallback(async (signal?: AbortSignal) => {
     try {
-      await ensureCustomerSession();
-      const response = await fetch("/api/shop-lists", { cache: "no-store", signal });
+      let response = await fetch("/api/shop-lists", { cache: "no-store", signal });
+      if (response.status === 401) {
+        await ensureCustomerSession();
+        if (signal?.aborted) return;
+        response = await fetch("/api/shop-lists", { cache: "no-store", signal });
+      }
       const body = await response.json() as { lists?: ShopList[]; error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load your Shop Lists.");
       setLists(body.lists ?? []);
@@ -80,13 +77,13 @@ export function ShopListsHome() {
       if (signal?.aborted) return;
       setError(reason instanceof Error ? reason.message : "Could not load your Shop Lists.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, []);
 
   usePolling(reload, 30_000);
 
-  const visibleLists = useMemo(() => lists.filter((list) => tabForStatus(list.status) === tab), [lists, tab]);
+  const visibleLists = useMemo(() => lists.filter((list) => shopListHomeTab(list.status) === tab), [lists, tab]);
   const empty = emptyCopy[tab];
 
   return (
@@ -120,7 +117,11 @@ export function ShopListsHome() {
             </Link>
           </div>
 
-          {error && <p className="fm-snackbar fm-snackbar--error" role="alert">{error}</p>}
+          {error && <div className="fm-snackbar fm-snackbar--error" role="alert">
+            <p>{error}</p>
+            <button type="button" onClick={() => { setLoading(true); void reload(); }}>Try again</button>
+            <Link href="/account/sign-in">Sign in</Link>
+          </div>}
 
           {loading ? (
             <Loader size={48} label="Loading your lists…" className="fm-loader--block" />

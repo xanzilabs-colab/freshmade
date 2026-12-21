@@ -228,16 +228,34 @@ export function CustomerSession() {
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
+    try {
+      setDismissed(sessionStorage.getItem("freshamade-customer-session-error-dismissed") === "1");
+    } catch {
+      setDismissed(false);
+    }
+  }, []);
+
+  useEffect(() => {
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return;
     void ensureCustomerSession().catch((error: unknown) => setSessionError(customerSessionErrorMessage(error)));
   }, []);
+
+  function dismissSessionError() {
+    try {
+      sessionStorage.setItem("freshamade-customer-session-error-dismissed", "1");
+    } catch {
+      setDismissed(true);
+      return;
+    }
+    setDismissed(true);
+  }
 
   if (!sessionError || dismissed) return null;
  return <aside role="alert" className="cm-session-alert">
   <p>{sessionError}</p>
   <div className="cm-session-alert-actions">
     <Link href="/account/sign-in" className="cm-button cm-button--small">Sign in</Link>
-    <button type="button" className="cm-link-button" onClick={() => setDismissed(true)}>Dismiss</button>
+    <button type="button" className="cm-link-button" onClick={dismissSessionError}>Dismiss</button>
   </div>
 </aside>;
 }

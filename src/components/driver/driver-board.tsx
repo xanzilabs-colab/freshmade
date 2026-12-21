@@ -12,6 +12,7 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 import { googleMapsNavigationUrl, openGoogleMapsNavigation } from "@/lib/navigation";
 import { uploadParcelImage } from "@/lib/parcel-images";
+import { parcelStatusLabel } from "@/lib/parcel-notifications";
 import { DriverShopRuns, type DriverShopRun } from "./driver-shop-runs";
 import { formatOrderNumber } from "@/lib/order-number";
 
@@ -130,7 +131,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   const refreshOnRealtime = useCallback(() => { void reload(); }, [reload]);
   useRealtimeRow({ table: "parcel_deliveries", filter: driverFilter, onChange: refreshOnRealtime, enabled: Boolean(driverId) });
   useRealtimeRow({ table: "shop_runs", filter: driverFilter, onChange: refreshOnRealtime, enabled: Boolean(driverId) });
-  usePolling(reload, 30_000);
+  usePolling(reload, 10_000);
 
   useEffect(() => {
     if (!profile?.is_on_duty || profile.is_demo || isDemo) {
@@ -463,7 +464,7 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
   }
 
   return <article className="driver-card driver-job driver-job-active">
-    <div className="driver-job-head"><div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>{order.isParcel ? `Parcel ${formatOrderNumber(order)}` : `Order #${formatOrderNumber(order)}`}</small></div><span className="driver-chip driver-chip-green">{order.driver_arrived_at && order.status === "out_for_delivery" ? "Driver outside" : order.status.replaceAll("_", " ")}</span></div>
+    <div className="driver-job-head"><div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>{order.isParcel ? `Parcel ${formatOrderNumber(order)}` : `Order #${formatOrderNumber(order)}`}</small></div><span className="driver-chip driver-chip-green">{order.isParcel ? parcelStatusLabel(order.status, order.driver_arrived_at) : order.status.replaceAll("_", " ")}</span></div>
     <div className="driver-facts"><span className="driver-chip">{deliveryEarning(order)}</span></div>
     {order.isParcel && <div className="driver-notice">{order.payment_status === "paid"
       ? order.paymentReceivedMethod ? `${order.paymentReceivedMethod === "cash" ? "Cash" : "Card"} fare collected.` : "Online payment received."
@@ -525,6 +526,8 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
     {order.status === "preparing" && <p className="driver-sub driver-preparing">The vendor is preparing the order. The pickup code appears when it is ready.</p>}
     {order.isParcel && order.status === "ready" && order.payer === "sender" && order.payment_status !== "paid" && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act(order.payment_option === "card_delivery" ? "collect_card" : "collect_cash")}>{busy ? "Recording…" : order.payment_option === "card_delivery" ? "Confirm card payment collected" : "Confirm cash fare collected"}</button>}
     {order.status === "ready" && (!order.isParcel || order.payer !== "sender" || order.payment_status === "paid") && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => order.isParcel ? setKeypadOpen(true) : void act("picked_up")}>{busy ? "Updating…" : order.isParcel ? "Confirm pickup with PIN" : "Picked up"}</button>}
+    {order.isParcel && order.status === "picked_up" && <p className="driver-notice" role="status">Tap “On my way” when you leave for the recipient.</p>}
+    {order.isParcel && order.status === "out_for_delivery" && !order.driver_arrived_at && <p className="driver-notice" role="status">Tap “I’m outside” when you reach the drop-off address.</p>}
     {order.status === "picked_up" && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("on_the_way")}>{busy ? "Updating…" : "On my way"}</button>}
     {order.status === "out_for_delivery" && !order.driver_arrived_at && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act("driver_outside")}>{busy ? "Updating…" : "I'm outside"}</button>}
     {order.isParcel && order.status === "out_for_delivery" && order.payer === "recipient" && order.payment_status !== "paid" && <button type="button" className="driver-button driver-button-green driver-action-button" aria-busy={busy} disabled={busy} onClick={() => void act(order.payment_option === "card_delivery" ? "collect_card" : "collect_cash")}>{busy ? "Recording…" : order.payment_option === "card_delivery" ? "Confirm card payment collected" : "Confirm cash fare collected"}</button>}

@@ -4,7 +4,11 @@ import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { aggregateShopCatalogueStock, type ShopCatalogueStockEntry } from "@/lib/shop-catalogue-stock";
 import { estimateShopSchedule, isMissingScheduledShopSchema, type ShopQueueOrder, type ShopVendorHours } from "@/lib/shop-scheduling";
-import { fetchAllPages, isPostgrestCode } from "@/lib/supabase/paginate";
+import { fetchAllPages } from "@/lib/supabase/paginate";
+import {
+  isMissingShopCatalogueProductSubcategoryColumn,
+  isMissingShopCatalogueSubcategoriesTable,
+} from "@/lib/shop-catalogue-schema";
 
 export const dynamic = "force-dynamic";
 const cacheHeaders = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
@@ -48,6 +52,15 @@ async function fetchCatalogueProducts(admin: ReturnType<typeof supabaseAdmin>, c
       .select("id,name,brand,size_label,barcode,price_cents,image_path,department_id,category_id,subcategory_id,is_active")
       .eq("is_active", true)
       .in("id", ids.slice(offset, offset + pageSize));
+    if (isMissingShopCatalogueProductSubcategoryColumn(error)) {
+      const legacyResult = await admin.from("shop_catalogue_products")
+        .select("id,name,brand,size_label,barcode,price_cents,image_path,department_id,category_id,is_active")
+        .eq("is_active", true)
+        .in("id", ids.slice(offset, offset + pageSize));
+      if (legacyResult.error) throw legacyResult.error;
+      rows.push(...((legacyResult.data ?? []) as CatalogueProduct[]));
+      continue;
+    }
     if (error) throw error;
     rows.push(...((data ?? []) as CatalogueProduct[]));
   }
@@ -91,8 +104,9 @@ export async function GET(request: Request) {
     fetchAllPages((from, to) => admin.from("shop_catalogue_subcategories")
       .select("id,category_id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
   ]);
-  const subcategories = isPostgrestCode(subcategoryResult.error, "PGRST205") ? [] : subcategoryResult.data;
-  if (departmentResult.error || categoryResult.error || (subcategoryResult.error && !isPostgrestCode(subcategoryResult.error, "PGRST205"))) {
+  const subcategories = isMissingShopCatalogueSubcategoriesTable(subcategoryResult.error) ? [] : subcategoryResult.data;
+  if (departmentResult.error || categoryResult.error
+    || (subcategoryResult.error && !isMissingShopCatalogueSubcategoriesTable(subcategoryResult.error))) {
     console.error("Could not load Shop catalogue departments, categories or subcategories.", {
       departmentError: departmentResult.error,
       categoryError: categoryResult.error,

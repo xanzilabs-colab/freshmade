@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import webpush from "web-push";
+import { sendNotification, setVapidDetails } from "web-push";
 import { supabaseAdmin } from "./supabase/admin";
 import { sendWa } from "./wa/send";
 import { outboxRetry } from "./notification-retry";
@@ -517,10 +517,10 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
         }
         const { publicKey, privateKey, subject } = getVapidConfig();
         if (!publicKey || !privateKey) throw new Error("Web Push VAPID keys are not configured.");
-        webpush.setVapidDetails(subject, publicKey, privateKey);
+        setVapidDetails(subject, publicKey, privateKey);
         for (const subscription of subscriptions) {
           try {
-            await webpush.sendNotification(
+            await sendNotification(
               { endpoint: subscription.endpoint, keys: subscription.keys as { p256dh: string; auth: string } },
               JSON.stringify(payload),
             );

@@ -4,6 +4,7 @@ import {
   countActiveShopLists,
   normalizeShopListGroup,
   parseShopListBudget,
+  shopListHomeTab,
 } from "@/lib/shop-lists";
 
 describe("Shop List helpers", () => {
@@ -20,6 +21,14 @@ describe("Shop List helpers", () => {
 
   it("excludes drafts and closed lists from the Browse badge", () => {
     expect(countActiveShopLists(["draft", "submitted", "shopping", "closed", "cancelled"])).toBe(2);
+  });
+
+  it("shows delivered, closed, and cancelled lists in the completed tab", () => {
+    expect(shopListHomeTab("draft")).toBe("drafts");
+    expect(shopListHomeTab("delivered")).toBe("completed");
+    expect(shopListHomeTab("closed")).toBe("completed");
+    expect(shopListHomeTab("cancelled")).toBe("completed");
+    expect(shopListHomeTab("shopping")).toBe("active");
   });
 
   it("converts valid rand input to integer cents and rejects malformed amounts", () => {

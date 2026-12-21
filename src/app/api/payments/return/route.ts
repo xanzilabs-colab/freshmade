@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { getPayments, paymentAccountingProvider } from "@/lib/payments";
+import { dispatchOutbox, processNewVendorOrder } from "@/lib/notify";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { saveReusableCard } from "@/lib/payments/saved-cards";
 import { markParcelOnlinePaymentFailed, markParcelOnlinePaymentPaid } from "@/lib/payments/parcel";
@@ -167,6 +168,60 @@ export async function GET(request: Request) {
     }
 
     if (event.status === "paid") {
+      const providerReference = event.providerRef ?? event.eventId;
+      const { data: result, error: paymentError } = await admin.rpc("mark_checkout_group_paid", {
+        p_group: group.id,
+        p_provider: paymentAccountingProvider(provider.name),
+        p_reference: providerReference,
+      });
+      if (paymentError) throw paymentError;
+      if (result === "ok") {
+        const { data: orders, error: ordersError } = await admin.from("orders").select("id").eq("group_id", group.id);
+        if (ordersError) throw ordersError;
+        if (!orders?.length) throw new HttpError(500, "Your payment was verified, but the order could not be confirmed. Contact support and do not pay again.");
+        for (const order of orders) await processNewVendorOrder(order.id);
+        await dispatchOutbox(5, { channel: "whatsapp", vendorOrdersOnly: true });
+      } else if (result === "discount_code_already_used") {
+        const refund = await provider.refund({
+          providerRef: providerReference,
+          amountCents: group.total_cents,
+          reason: "Discount code already used",
+        });
+        const { error: refundError } = await admin.from("refunds").insert({
+          group_id: group.id,
+          amount_cents: group.total_cents,
+          reason: "Discount code already used",
+          status: "done",
+          provider_ref: refund.refundRef,
+        });
+        if (refundError) throw refundError;
+        const { error: groupError } = await admin.from("checkout_groups")
+          .update({ payment_status: "refunded", provider_reference: refund.refundRef }).eq("id", group.id);
+        if (groupError) throw groupError;
+        const { error: stockError } = await admin.rpc("release_checkout_attempt_stock", { p_group: group.id });
+        if (stockError) throw stockError;
+        return ordersRedirect(request, "payment=refunded");
+      } else if (result === "late") {
+        const refund = await provider.refund({
+          providerRef: providerReference,
+          amountCents: group.total_cents,
+          reason: "Late payment after expiry",
+        });
+        const { error: refundError } = await admin.from("refunds").insert({
+          group_id: group.id,
+          amount_cents: group.total_cents,
+          reason: "Late payment after expiry",
+          status: "done",
+          provider_ref: refund.refundRef,
+        });
+        if (refundError) throw refundError;
+        const { error: groupError } = await admin.from("checkout_groups")
+          .update({ payment_status: "refunded" }).eq("id", group.id);
+        if (groupError) throw groupError;
+        return ordersRedirect(request, "payment=refunded");
+      } else if (result !== "already_paid") {
+        throw new HttpError(409, "This payment could not be applied to the order.");
+      }
       return ordersRedirect(request, `paid=${group.id}`);
     }
 

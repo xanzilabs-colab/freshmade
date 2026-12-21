@@ -34,6 +34,16 @@ export function parcelStatusLabel(status: string, driverArrivedAt?: string | nul
   return labels[status] ?? status.replaceAll("_", " ");
 }
 
+export function parcelTrackingMessage(status: string, driverArrivedAt?: string | null) {
+  if (status === "requested") return "Looking for a driver near the pick-up address.";
+  if (status === "assigned") return "Your rider is heading to the pick-up address.";
+  if (status === "picked_up") return "Your rider picked up the parcel. They’ll mark when they’re on the way to the drop-off.";
+  if (status === "out_for_delivery" && driverArrivedAt) return "Your rider is outside the drop-off address.";
+  if (status === "out_for_delivery") return "Your rider is on the way to the drop-off.";
+  if (status === "delivered") return "Delivered. Thanks for using Fetcha.";
+  return "This parcel request was cancelled.";
+}
+
 export function parcelNotificationContent({
   event,
   party,
