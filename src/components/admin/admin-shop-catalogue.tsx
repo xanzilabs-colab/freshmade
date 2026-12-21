@@ -4,8 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { Loader } from "@/components/ui/loader";
 import { normalizeCatalogueImport, parseCatalogueJson, type CatalogueImportRow } from "@/lib/shop-catalogue-import";
 import { filterShopCatalogueProducts } from "@/lib/shop-catalogue-filter";
-import { applyCatalogueFieldSuggestions } from "@/lib/shop-catalogue-enrichment";
-import { suggestCatalogueFields } from "@/lib/shop-catalogue-gemini";
 
 type Department = { id: string; name: string; sort_order: number; is_active: boolean };
 type Category = { id: string; department_id: string; name: string; sort_order: number; is_active: boolean };
@@ -38,11 +36,12 @@ export function AdminShopCatalogue() {
   const [adminHeaderHeight, setAdminHeaderHeight] = useState(128);
   const [department, setDepartment] = useState({ id: "", name: "", sortOrder: "0", isActive: true });
   const [category, setCategory] = useState({ id: "", departmentId: "", name: "", sortOrder: "0", isActive: true });
-  const [subcategory, setSubcategory] = useState({ id: "", categoryId: "", name: "", sortOrder: "0", isActive: true });
+  const [subcategory, setSubcategory] = useState({ id: "", departmentId: "", categoryId: "", name: "", sortOrder: "0", isActive: true });
   const [importRows, setImportRows] = useState<CatalogueImportRow[]>([]);
   const [importName, setImportName] = useState("");
   const [importDepartmentId, setImportDepartmentId] = useState("");
   const [importCategoryId, setImportCategoryId] = useState("");
+  const [importSubcategoryId, setImportSubcategoryId] = useState("");
   const [filter, setFilter] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -52,7 +51,6 @@ export function AdminShopCatalogue() {
   const [categoryBrands, setCategoryBrands] = useState<string[]>([]);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [loadingBrands, setLoadingBrands] = useState(false);
-  const [fillingFields, setFillingFields] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -140,6 +138,9 @@ export function AdminShopCatalogue() {
       await load();
       setImportRows([]);
       setImportName("");
+      setImportDepartmentId("");
+      setImportCategoryId("");
+      setImportSubcategoryId("");
       setMessage(`${result.imported ?? 0} unique products imported or updated.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not import this catalogue.");
@@ -180,25 +181,13 @@ export function AdminShopCatalogue() {
       if (file.size > 10 * 1024 * 1024) throw new Error("JSON files must be 10 MB or smaller.");
       const parsed = parseCatalogueJson(await file.text());
       const rows = normalizeCatalogueImport(parsed);
+      if (!rows.length) throw new Error("This JSON contains no products. Upload a products file; hierarchy-only JSON files cannot be imported here.");
       setImportRows(rows);
       setImportName(file.name);
-      setFillingFields(true);
-      setMessage(`Asking AI to fill missing brand, size, department and category fields for ${rows.length} products…`);
-      try {
-        const { suggestions, provider } = await suggestCatalogueFields(rows, ...activeTaxonomy());
-        const enrichedRows = applyCatalogueFieldSuggestions(rows, suggestions);
-        const filledFields = rows.reduce((count, row, index) => count + (["brand", "sizeLabel", "department", "category"] as const)
-          .filter((field) => !row[field]?.trim() && Boolean(enrichedRows[index][field]?.trim())).length, 0);
-        setImportRows((current) => applyCatalogueFieldSuggestions(current, suggestions));
-        setMessage(filledFields
-          ? `${provider} filled or suggested ${filledFields} missing fields across ${rows.length} products. Review before importing.`
-          : `${rows.length} products ready to review; ${provider} found no additional fields to fill.`);
-      } catch (reason) {
-        setError(`The JSON was read, but AI could not fill the missing fields. Review and enter them manually. ${reason instanceof Error ? reason.message : ""}`.trim());
-        setMessage(`${rows.length} products were parsed and remain available to review and import.`);
-      } finally {
-        setFillingFields(false);
-      }
+      setImportDepartmentId("");
+      setImportCategoryId("");
+      setImportSubcategoryId("");
+      setMessage(`${rows.length} products parsed. Review and assign their department, category and subcategory before importing.`);
     } catch (reason) {
       setImportRows([]);
       setImportName("");
@@ -209,74 +198,25 @@ export function AdminShopCatalogue() {
 
   const cents = (value: string) => Math.round(Number(value.replace(",", ".")) * 100);
   const categoriesForDepartment = (departmentId: string) => (data?.categories ?? []).filter((item) => item.department_id === departmentId);
-  function activeTaxonomy() {
-    const departments = (data?.departments ?? []).filter((item) => item.is_active);
-    const departmentNameById = new Map(departments.map((item) => [item.id, item.name]));
-    const categories = (data?.categories ?? []).filter((item) => item.is_active).flatMap((item) => {
-      const departmentName = departmentNameById.get(item.department_id);
-      return departmentName ? [{ department: departmentName, name: item.name }] : [];
-    });
-    return [departments.map((item) => item.name), categories] as const;
-  }
-
-  async function fillProductFields() {
-    if (fillingFields || busy) return;
-    if (!product.name.trim()) {
-      setError("Enter the product name first so AI can fill the missing fields.");
-      return;
-    }
-    setError("");
-    setMessage("");
-    setFillingFields(true);
-    try {
-      const selectedDepartment = data?.departments.find((item) => item.id === product.departmentId);
-      const selectedCategory = data?.categories.find((item) => item.id === product.categoryId);
-      const { suggestions, provider } = await suggestCatalogueFields([{
-        name: product.name.trim(),
-        brand: product.brand.trim() || null,
-        sizeLabel: product.sizeLabel.trim() || null,
-        department: selectedDepartment?.name ?? null,
-        category: selectedCategory?.name ?? null,
-      }], ...activeTaxonomy());
-      const suggestion = suggestions.find((item) => item.index === 0);
-      if (!suggestion) {
-        setMessage("Those product fields are already filled in.");
-        return;
-      }
-      const departments = data?.departments ?? [];
-      const categories = data?.categories ?? [];
-      setProduct((current) => {
-        const departmentId = current.departmentId || departments.find((item) => item.name === suggestion.department)?.id || "";
-        const categoryId = current.categoryId || categories.find((item) => (
-          item.name === suggestion.category && item.department_id === departmentId
-        ))?.id || "";
-        return {
-          ...current,
-          brand: current.brand.trim() ? current.brand : suggestion.brand || "",
-          sizeLabel: current.sizeLabel.trim() ? current.sizeLabel : suggestion.sizeLabel || "",
-          departmentId,
-          categoryId,
-        };
-      });
-      setMessage(`${provider} filled missing fields where it could. Review them before saving.`);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Gemini could not fill the product fields.");
-    } finally {
-      setFillingFields(false);
-    }
-  }
-
+  const activeDepartments = (data?.departments ?? []).filter((item) => item.is_active);
+  const activeCategoriesForDepartment = (departmentId: string) => categoriesForDepartment(departmentId).filter((item) => item.is_active);
+  const activeSubcategoriesForCategory = (categoryId: string) => (data?.subcategories ?? [])
+    .filter((item) => item.is_active && item.category_id === categoryId);
   function updateImportRow(index: number, changes: Partial<CatalogueImportRow>) {
     setImportRows((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, ...changes } : row));
   }
   function applyImportTarget() {
     const department = data?.departments.find((item) => item.id === importDepartmentId);
     const category = data?.categories.find((item) => item.id === importCategoryId);
+    const subcategory = data?.subcategories.find((item) => item.id === importSubcategoryId);
     if (!department) return;
+    if (category && category.department_id !== department.id) return;
+    if (subcategory && subcategory.category_id !== category?.id) return;
     setImportRows((rows) => rows.map((row) => ({
       ...row,
       department: department.name,
-      category: category?.department_id === department.id ? category.name : null,
+      category: category?.name ?? null,
+      subcategory: subcategory?.name ?? null,
     })));
   }
   async function reviewAction(action: "approve" | "reject", review: CatalogueReview) {
@@ -303,8 +243,16 @@ export function AdminShopCatalogue() {
     }
   }
   const filterCategories = departmentFilter
-    ? categoriesForDepartment(departmentFilter)
-    : data?.categories ?? [];
+    ? activeCategoriesForDepartment(departmentFilter)
+    : (data?.categories ?? []).filter((item) => item.is_active);
+  const filterSubcategories = (data?.subcategories ?? []).filter((item) => {
+    if (!item.is_active) return false;
+    if (categoryFilter) return item.category_id === categoryFilter;
+    if (!departmentFilter) return true;
+    return (data?.categories ?? []).some((category) => (
+      category.id === item.category_id && category.is_active && category.department_id === departmentFilter
+    ));
+  });
   const taxonomyDepartments = data?.departments ?? [];
   const taxonomyDepartment = taxonomyDepartments.find((item) => item.id === taxonomyDepartmentId) ?? taxonomyDepartments[0] ?? null;
   const taxonomyCategories = taxonomyDepartment ? categoriesForDepartment(taxonomyDepartment.id) : [];
@@ -363,10 +311,10 @@ export function AdminShopCatalogue() {
 
     <section className="card mt-6 grid gap-4 p-5">
       <h2 className="text-xl font-bold">Import a JSON catalogue</h2>
-      <p className="text-sm text-[var(--text-2)]">Accepts arrays and common objects such as products, items, results, catalogue or data. Product fields may use name, title, description, brand, size, price, image, barcode, id, department/aisle and category.</p>
+      <p className="text-sm text-[var(--text-2)]">Accepts arrays and common objects such as products, items, results, catalogue or data. Product fields may use name, title, description, brand, size, price, image, barcode, id, department/aisle, category and subcategory. Assignments are manual; no AI changes these fields.</p>
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-secondary" type="button" disabled={busy || fillingFields} onClick={() => fileInput.current?.click()}>Choose JSON file</button>
-        <input ref={fileInput} hidden disabled={busy || fillingFields} type="file" accept="application/json,.json" onChange={(event) => {
+        <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => fileInput.current?.click()}>Choose JSON file</button>
+        <input ref={fileInput} hidden disabled={busy} type="file" accept="application/json,.json" onChange={(event) => {
           const file = event.target.files?.[0];
           if (file) void readFile(file);
           event.currentTarget.value = "";
@@ -377,55 +325,78 @@ export function AdminShopCatalogue() {
         <p className="text-sm text-[var(--text-2)]">Review and edit every imported field before saving. Changes are applied only when you click Import.</p>
         <div className="admin-shopcatalogue-import-target">
           <label>Assign every product to department
-            <select disabled={fillingFields} value={importDepartmentId} onChange={(event) => {
+            <select value={importDepartmentId} onChange={(event) => {
               setImportDepartmentId(event.target.value);
               setImportCategoryId("");
+              setImportSubcategoryId("");
             }}>
               <option value="">Keep JSON values</option>
-              {(data?.departments ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+              {activeDepartments.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
             </select>
           </label>
           <label>Assign every product to category
-            <select value={importCategoryId} disabled={fillingFields || !importDepartmentId} onChange={(event) => setImportCategoryId(event.target.value)}>
+            <select value={importCategoryId} disabled={!importDepartmentId} onChange={(event) => {
+              setImportCategoryId(event.target.value);
+              setImportSubcategoryId("");
+            }}>
               <option value="">No specific category</option>
-              {categoriesForDepartment(importDepartmentId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+              {activeCategoriesForDepartment(importDepartmentId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
             </select>
           </label>
-          <button type="button" className="btn btn-secondary" disabled={fillingFields || !importDepartmentId} onClick={applyImportTarget}>Apply to all</button>
+          <label>Assign every product to subcategory
+            <select value={importSubcategoryId} disabled={!importCategoryId} onChange={(event) => setImportSubcategoryId(event.target.value)}>
+              <option value="">No specific subcategory</option>
+              {activeSubcategoriesForCategory(importCategoryId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+          <button type="button" className="btn btn-secondary" disabled={!importDepartmentId} onClick={applyImportTarget}>Apply to all</button>
         </div>
-        <div className="admin-shopcatalogue-preview">{importRows.map((row, index) => <article key={`${row.externalId ?? row.name}-${index}`}>
+        <div className="admin-shopcatalogue-preview">{importRows.map((row, index) => {
+          const rowDepartmentId = data?.departments.find((item) => item.name === row.department)?.id ?? "";
+          const rowCategoryId = data?.categories.find((item) => (
+            item.name === row.category && item.department_id === rowDepartmentId
+          ))?.id ?? "";
+          return <article key={`${row.externalId ?? row.name}-${index}`}>
           <div className="admin-shopcatalogue-preview-image">
             {row.imagePath
               ? <img src={row.imagePath} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} />
               : <span aria-hidden="true">No image</span>}
           </div>
           <div className="admin-shopcatalogue-preview-fields">
-            <label>Name<input disabled={fillingFields} value={row.name} maxLength={160} onChange={(event) => updateImportRow(index, { name: event.target.value })} /></label>
-            <label>Brand<input disabled={fillingFields} value={row.brand ?? ""} maxLength={100} onChange={(event) => updateImportRow(index, { brand: event.target.value || null })} /></label>
-            <label>Size<input disabled={fillingFields} value={row.sizeLabel ?? ""} maxLength={80} onChange={(event) => updateImportRow(index, { sizeLabel: event.target.value || null })} /></label>
-            <label>Price (rand)<input disabled={fillingFields} inputMode="decimal" value={(row.priceCents / 100).toFixed(2)} onChange={(event) => updateImportRow(index, { priceCents: cents(event.target.value) })} /></label>
-            <label>Department<select disabled={fillingFields} value={data?.departments.find((item) => item.name === row.department)?.id ?? ""} onChange={(event) => {
+            <label>Name<input value={row.name} maxLength={160} onChange={(event) => updateImportRow(index, { name: event.target.value })} /></label>
+            <label>Brand<input value={row.brand ?? ""} maxLength={100} onChange={(event) => updateImportRow(index, { brand: event.target.value || null })} /></label>
+            <label>Size<input value={row.sizeLabel ?? ""} maxLength={80} onChange={(event) => updateImportRow(index, { sizeLabel: event.target.value || null })} /></label>
+            <label>Price (rand)<input inputMode="decimal" value={(row.priceCents / 100).toFixed(2)} onChange={(event) => updateImportRow(index, { priceCents: cents(event.target.value) })} /></label>
+            <label>Department<select value={rowDepartmentId} onChange={(event) => {
               const department = data?.departments.find((item) => item.id === event.target.value);
-              updateImportRow(index, { department: department?.name ?? null, category: null });
+              updateImportRow(index, { department: department?.name ?? null, category: null, subcategory: null });
             }}>
               <option value="">Keep JSON value{row.department ? ` (${row.department})` : ""}</option>
-              {(data?.departments ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+              {activeDepartments.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
             </select></label>
-            <label>Category<select value={data?.categories.find((item) => (
-              item.name === row.category && item.department_id === data?.departments.find((entry) => entry.name === row.department)?.id
-            ))?.id ?? ""} disabled={fillingFields || !row.department} onChange={(event) => {
+            <label>Category<select value={rowCategoryId} disabled={!rowDepartmentId} onChange={(event) => {
               const category = data?.categories.find((item) => item.id === event.target.value);
-              updateImportRow(index, { category: category?.name ?? null });
+              updateImportRow(index, { category: category?.name ?? null, subcategory: null });
             }}>
               <option value="">Keep JSON value{row.category ? ` (${row.category})` : ""}</option>
-              {categoriesForDepartment(data?.departments.find((item) => item.name === row.department)?.id ?? "").map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+              {activeCategoriesForDepartment(rowDepartmentId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
             </select></label>
-            <label className="admin-shopcatalogue-preview-wide">Description<textarea disabled={fillingFields} rows={2} value={row.description ?? ""} maxLength={1_000} onChange={(event) => updateImportRow(index, { description: event.target.value || null })} /></label>
-            <label className="admin-shopcatalogue-preview-wide">Image URL or path<input disabled={fillingFields} value={row.imagePath ?? ""} maxLength={1_000} onChange={(event) => updateImportRow(index, { imagePath: event.target.value || null })} /></label>
+            <label>Subcategory<select value={data?.subcategories.find((item) => (
+              item.category_id === rowCategoryId && item.name === row.subcategory
+            ))?.id ?? ""} disabled={!rowCategoryId} onChange={(event) => {
+              const subcategory = data?.subcategories.find((item) => item.id === event.target.value);
+              updateImportRow(index, { subcategory: subcategory?.name ?? null });
+            }}>
+              <option value="">Keep JSON value{row.subcategory ? ` (${row.subcategory})` : ""}</option>
+              {activeSubcategoriesForCategory(rowCategoryId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            </select></label>
+            <label className="admin-shopcatalogue-preview-wide">Description<textarea rows={2} value={row.description ?? ""} maxLength={1_000} onChange={(event) => updateImportRow(index, { description: event.target.value || null })} /></label>
+            <label className="admin-shopcatalogue-preview-wide">Image URL or path<input value={row.imagePath ?? ""} maxLength={1_000} onChange={(event) => updateImportRow(index, { imagePath: event.target.value || null })} /></label>
           </div>
-          <button type="button" className="btn btn-secondary" disabled={fillingFields} onClick={() => setImportRows((rows) => rows.filter((_, rowIndex) => rowIndex !== index))}>Remove</button>
-        </article>)}</div>
-        <button className="btn btn-primary w-fit" disabled={busy || fillingFields} onClick={() => void importJson(importRows)}>Import and update {importRows.length} products</button>
+          <button type="button" className="btn btn-secondary" onClick={() => setImportRows((rows) => rows.filter((_, rowIndex) => rowIndex !== index))}>Remove</button>
+        </article>;
+        })}</div>
+        <button className="btn btn-primary w-fit" disabled={busy} onClick={() => void importJson(importRows)}>Import and update {importRows.length} products</button>
       </>}
     </section>
 
@@ -443,9 +414,11 @@ export function AdminShopCatalogue() {
         </div>
         <div className="admin-shopcatalogue-form-panel">
           <h3>Add or edit a category</h3>
-          <select value={category.departmentId} onChange={(event) => setCategory({ ...category, departmentId: event.target.value })}>
-            <option value="">Choose department</option>{(data?.departments ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
-          </select>
+          <label>Department
+            <select value={category.departmentId} onChange={(event) => setCategory({ ...category, departmentId: event.target.value })}>
+              <option value="">Choose department</option>{(data?.departments ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            </select>
+          </label>
           <input placeholder="Category name" value={category.name} onChange={(event) => setCategory({ ...category, name: event.target.value })} />
           <input type="number" min="0" placeholder="Sort order" value={category.sortOrder} onChange={(event) => setCategory({ ...category, sortOrder: event.target.value })} />
           <label className="flex items-center gap-2"><input type="checkbox" checked={category.isActive} onChange={(event) => setCategory({ ...category, isActive: event.target.checked })} /> Active</label>
@@ -455,10 +428,22 @@ export function AdminShopCatalogue() {
         </div>
         <div className="admin-shopcatalogue-form-panel">
           <h3>Add or edit a subcategory</h3>
-          <select value={subcategory.categoryId} onChange={(event) => setSubcategory({ ...subcategory, categoryId: event.target.value })}>
-            <option value="">Choose category</option>
-            {(data?.categories ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
-          </select>
+          <label>Department
+            <select value={subcategory.departmentId} onChange={(event) => setSubcategory({
+              ...subcategory,
+              departmentId: event.target.value,
+              categoryId: "",
+            })}>
+              <option value="">Choose department</option>
+              {(data?.departments ?? []).filter((item) => item.is_active || item.id === subcategory.departmentId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+          <label>Category
+            <select value={subcategory.categoryId} disabled={!subcategory.departmentId} onChange={(event) => setSubcategory({ ...subcategory, categoryId: event.target.value })}>
+              <option value="">Choose category</option>
+              {categoriesForDepartment(subcategory.departmentId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            </select>
+          </label>
           <input placeholder="Subcategory name" value={subcategory.name} onChange={(event) => setSubcategory({ ...subcategory, name: event.target.value })} />
           <input type="number" min="0" placeholder="Sort order" value={subcategory.sortOrder} onChange={(event) => setSubcategory({ ...subcategory, sortOrder: event.target.value })} />
           <label className="flex items-center gap-2"><input type="checkbox" checked={subcategory.isActive} onChange={(event) => setSubcategory({ ...subcategory, isActive: event.target.checked })} /> Active</label>
@@ -518,6 +503,7 @@ export function AdminShopCatalogue() {
                   key={item.id}
                   onClick={() => setSubcategory({
                     id: item.id,
+                    departmentId: entry.department_id,
                     categoryId: item.category_id,
                     name: item.name,
                     sortOrder: String(item.sort_order),
@@ -537,36 +523,48 @@ export function AdminShopCatalogue() {
         <label className="grid gap-1 text-sm font-semibold lg:col-span-2">Product name
           <input placeholder="Product name" value={product.name} onChange={(event) => setProduct({ ...product, name: event.target.value })} />
         </label>
-        <button type="button" className="btn btn-secondary self-end" disabled={busy || fillingFields || !product.name.trim()} onClick={() => void fillProductFields()}>
-          {fillingFields ? "AI is filling…" : "Fill missing fields with AI"}
-        </button>
         <input placeholder="Brand" value={product.brand} onChange={(event) => setProduct({ ...product, brand: event.target.value })} />
         <input placeholder="Size" value={product.sizeLabel} onChange={(event) => setProduct({ ...product, sizeLabel: event.target.value })} />
         <input placeholder="Price (rand)" inputMode="decimal" value={product.price} onChange={(event) => setProduct({ ...product, price: event.target.value })} />
         <input placeholder="Barcode" value={product.barcode} onChange={(event) => setProduct({ ...product, barcode: event.target.value })} />
         <input placeholder="External ID / SKU" value={product.externalId} onChange={(event) => setProduct({ ...product, externalId: event.target.value })} />
-        <select value={product.departmentId} onChange={(event) => setProduct({ ...product, departmentId: event.target.value, categoryId: "" })}>
-          <option value="">Department</option>{(data?.departments ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
-        </select>
-        <select value={product.categoryId} onChange={(event) => setProduct({ ...product, categoryId: event.target.value, subcategoryId: "" })}>
-          <option value="">Category</option>{categoriesForDepartment(product.departmentId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
-        </select>
-        <select value={product.subcategoryId} onChange={(event) => setProduct({ ...product, subcategoryId: event.target.value })}>
-          <option value="">Subcategory</option>
-          {(data?.subcategories ?? []).filter((item) => item.category_id === product.categoryId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
-        </select>
+        <label className="grid gap-1 text-sm font-semibold">Department
+          <select value={product.departmentId} onChange={(event) => setProduct({
+            ...product,
+            departmentId: event.target.value,
+            categoryId: "",
+            subcategoryId: "",
+          })}>
+            <option value="">Choose department</option>{activeDepartments.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm font-semibold">Category
+          <select value={product.categoryId} disabled={!product.departmentId} onChange={(event) => setProduct({
+            ...product,
+            categoryId: event.target.value,
+            subcategoryId: "",
+          })}>
+            <option value="">Choose category</option>{activeCategoriesForDepartment(product.departmentId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm font-semibold">Subcategory
+          <select value={product.subcategoryId} disabled={!product.categoryId} onChange={(event) => setProduct({ ...product, subcategoryId: event.target.value })}>
+            <option value="">Choose subcategory</option>
+            {activeSubcategoriesForCategory(product.categoryId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+          </select>
+        </label>
         <input placeholder="Image URL or path" value={product.imagePath} onChange={(event) => setProduct({ ...product, imagePath: event.target.value })} />
         <input className="sm:col-span-2" placeholder="Source URL" value={product.sourceUrl} onChange={(event) => setProduct({ ...product, sourceUrl: event.target.value })} />
         <textarea className="sm:col-span-3" placeholder="Description" value={product.description} onChange={(event) => setProduct({ ...product, description: event.target.value })} />
       </div>
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary" disabled={busy || fillingFields || !product.name || !product.price} onClick={() => void save("product", {
+        <button className="btn btn-primary" disabled={busy || !product.name || !product.price} onClick={() => void save("product", {
           id: product.id || undefined, name: product.name, description: product.description || null, brand: product.brand || null,
           sizeLabel: product.sizeLabel || null, barcode: product.barcode || null, externalId: product.externalId || null,
           sourceUrl: product.sourceUrl || null, priceCents: cents(product.price), imagePath: product.imagePath || null,
           departmentId: product.departmentId || null, categoryId: product.categoryId || null, subcategoryId: product.subcategoryId || null, isActive: product.isActive,
         })}>{product.id ? "Save product" : "Add product"}</button>
-        {product.id && <button className="btn btn-secondary" type="button" disabled={fillingFields} onClick={() => setProduct(emptyProduct)}>Cancel edit</button>}
+        {product.id && <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => setProduct(emptyProduct)}>Cancel edit</button>}
       </div>
     </section>
 
@@ -586,7 +584,7 @@ export function AdminShopCatalogue() {
             }
           }}>
             <option value="">All departments</option>
-            {(data?.departments ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            {activeDepartments.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
           </select>
         </label>
         <label className="grid gap-1 text-sm font-semibold">Category
@@ -598,7 +596,14 @@ export function AdminShopCatalogue() {
         <label className="grid gap-1 text-sm font-semibold">Subcategory
           <select value={subcategoryFilter} onChange={(event) => setSubcategoryFilter(event.target.value)}>
             <option value="">All subcategories</option>
-            {(data?.subcategories ?? []).filter((item) => !categoryFilter || item.category_id === categoryFilter).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            {filterSubcategories.map((item) => {
+              const category = data?.categories.find((candidate) => candidate.id === item.category_id);
+              const department = category && data?.departments.find((candidate) => candidate.id === category.department_id);
+              const label = categoryFilter
+                ? item.name
+                : [department?.name, category?.name, item.name].filter(Boolean).join(" / ");
+              return <option value={item.id} key={item.id}>{label}</option>;
+            })}
           </select>
         </label>
         <label className="grid gap-1 text-sm font-semibold">Search catalogue
@@ -645,7 +650,7 @@ export function AdminShopCatalogue() {
             : <span aria-hidden="true">No image</span>}
         </div>
         <div className="admin-shopcatalogue-product-copy"><strong>{item.name}</strong><small>{item.brand ?? "No brand"} · {item.size_label ?? "No size"} · R{(item.price_cents / 100).toFixed(2)} · {item.is_active ? "Active" : "Inactive"}</small>
-          <small>{data?.departments.find((entry) => entry.id === item.department_id)?.name ?? "No department"} · {data?.categories.find((entry) => entry.id === item.category_id)?.name ?? "No category"}</small>
+          <small>{data?.departments.find((entry) => entry.id === item.department_id)?.name ?? "No department"} · {data?.categories.find((entry) => entry.id === item.category_id)?.name ?? "No category"} · {data?.subcategories.find((entry) => entry.id === item.subcategory_id)?.name ?? "No subcategory"}</small>
         </div>
         <div className="admin-shopcatalogue-product-actions">
           <button className="btn btn-secondary" type="button" onClick={() => setProduct({

@@ -19,7 +19,7 @@ export async function GET() {
       admin.from("shop_catalogue_departments").select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
       admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
       admin.from("shop_catalogue_subcategories").select("id,category_id,name,sort_order").eq("is_active", true).order("sort_order").order("name"),
-      admin.from("shop_catalogue_products").select("id,name,description,brand,size_label,barcode,external_id,price_cents,image_path,department_id,category_id").eq("is_active", true).order("name").limit(5_000),
+      admin.from("shop_catalogue_products").select("id,name,description,brand,size_label,barcode,external_id,price_cents,image_path,department_id,category_id,subcategory_id").eq("is_active", true).order("name").limit(5_000),
       admin.from("products").select("catalogue_product_id").eq("vendor_id", vendor.id).is("deleted_at", null).not("catalogue_product_id", "is", null),
       vendorCategorySlugs(admin, vendor.id, vendor.category_id),
     ]);

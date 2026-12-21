@@ -95,7 +95,7 @@ export async function GET(request: Request) {
       admin.from("shop_catalogue_departments").select("id,name,sort_order,is_active").order("sort_order").order("name"),
       admin.from("shop_catalogue_categories").select("id,department_id,name,sort_order,is_active").order("sort_order").order("name"),
       admin.from("shop_catalogue_subcategories").select("id,category_id,name,slug,sort_order,is_active").order("sort_order").order("name"),
-      admin.from("shop_catalogue_products").select("id,name,description,brand,size_label,barcode,external_id,source_url,price_cents,image_path,department_id,category_id,is_active").order("name").limit(5_000),
+      admin.from("shop_catalogue_products").select("id,name,description,brand,size_label,barcode,external_id,source_url,price_cents,image_path,department_id,category_id,subcategory_id,is_active").order("name").limit(5_000),
     ]);
     if (departmentError) throw departmentError;
     if (categoryError) throw categoryError;
@@ -117,28 +117,28 @@ async function resolveHierarchy(admin: ReturnType<typeof supabaseAdmin>, departm
   let subcategoryId: string | null = null;
   if (departmentName) {
     const { data, error } = await admin.from("shop_catalogue_departments")
-      .upsert({ name: departmentName.slice(0, 120), is_active: true }, { onConflict: "name" })
-      .select("id").single();
+      .select("id").eq("name", departmentName).eq("is_active", true).maybeSingle();
     if (error) throw error;
+    if (!data) throw new HttpError(400, `Choose an active catalogue department for "${departmentName}".`);
     departmentId = data.id;
   }
   if (categoryName && departmentId) {
     const { data, error } = await admin.from("shop_catalogue_categories")
-      .upsert({ department_id: departmentId, name: categoryName.slice(0, 120), is_active: true }, { onConflict: "department_id,name" })
-      .select("id").single();
+      .select("id").eq("department_id", departmentId).eq("name", categoryName).eq("is_active", true).maybeSingle();
     if (error) throw error;
+    if (!data) throw new HttpError(400, `Choose an active category under "${departmentName}" for "${categoryName}".`);
     categoryId = data.id;
   }
+  if (categoryName && !departmentId) throw new HttpError(400, "Choose a department before assigning a category.");
   if (subcategoryName && categoryId) {
     const { data, error } = await admin.from("shop_catalogue_subcategories")
-      .upsert({ category_id: categoryId, name: subcategoryName.slice(0, 160), is_active: true,
-        slug: subcategoryName.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") },
-      { onConflict: "category_id,name" })
-      .select("id").single();
+      .select("id").eq("category_id", categoryId).eq("name", subcategoryName).eq("is_active", true).maybeSingle();
     if (error?.code === "PGRST205") throw new HttpError(409, "Run the catalogue subcategory migration before importing subcategories.");
     if (error) throw error;
+    if (!data) throw new HttpError(400, `Choose an active subcategory under "${categoryName}" for "${subcategoryName}".`);
     subcategoryId = data.id;
   }
+  if (subcategoryName && !categoryId) throw new HttpError(400, "Choose a category before assigning a subcategory.");
   return { departmentId, categoryId, subcategoryId };
 }
 
@@ -234,6 +234,26 @@ export async function POST(request: Request) {
       return Response.json({ saved: true });
     }
     if (input.action === "product") {
+      if (input.product.categoryId) {
+        const { data: selectedCategory, error } = await admin.from("shop_catalogue_categories")
+          .select("department_id").eq("id", input.product.categoryId).maybeSingle();
+        if (error) throw error;
+        if (!selectedCategory) throw new HttpError(400, "Choose a valid category.");
+        if (selectedCategory.department_id !== input.product.departmentId) {
+          throw new HttpError(400, "The selected category must belong to the selected department.");
+        }
+      } else if (input.product.subcategoryId) {
+        throw new HttpError(400, "Choose a category before choosing a subcategory.");
+      }
+      if (input.product.subcategoryId) {
+        const { data: selectedSubcategory, error } = await admin.from("shop_catalogue_subcategories")
+          .select("category_id").eq("id", input.product.subcategoryId).maybeSingle();
+        if (error) throw error;
+        if (!selectedSubcategory) throw new HttpError(400, "Choose a valid subcategory.");
+        if (selectedSubcategory.category_id !== input.product.categoryId) {
+          throw new HttpError(400, "The selected subcategory must belong to the selected category.");
+        }
+      }
       const values = {
         name: input.product.name,
         description: input.product.description,
@@ -246,6 +266,7 @@ export async function POST(request: Request) {
         image_path: input.product.imagePath,
         department_id: input.product.departmentId,
         category_id: input.product.categoryId,
+        subcategory_id: input.product.subcategoryId,
         is_active: input.product.isActive,
       };
       const query = input.product.id

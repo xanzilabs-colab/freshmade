@@ -450,7 +450,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
           </select>
         </label>
         <label className="block text-sm font-semibold">Category
-          <select className="field mt-1" required value={catalogueCategoryId} onChange={(event) => {
+          <select className="field mt-1" required disabled={!catalogueDepartmentId} value={catalogueCategoryId} onChange={(event) => {
             setCatalogueCategoryId(event.target.value);
             setSubcategoryId("");
           }}>
@@ -459,7 +459,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
           </select>
         </label>
         <label className="block text-sm font-semibold">Subcategory
-          <select className="field mt-1" required value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)}>
+          <select className="field mt-1" required disabled={!catalogueCategoryId} value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)}>
             <option value="">Choose subcategory</option>
             {catalogueSubcategories.filter((subcategory) => subcategory.category_id === catalogueCategoryId).map((subcategory) => <option value={subcategory.id} key={subcategory.id}>{subcategory.name}</option>)}
           </select>

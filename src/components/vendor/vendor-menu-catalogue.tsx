@@ -149,35 +149,35 @@ export function VendorMenuCatalogue() {
             <input className="field" aria-label="Search catalogue products" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, brand, size, or barcode" />
           </label>
           {search && <button type="button" className="vendor-catalogue-clear" onClick={() => setSearch("")}>Clear search</button>}
-          <div className="vendor-catalogue-filter-section vendor-catalogue-departments">
-            <h2>Departments</h2>
-            <nav aria-label="Catalogue departments">
-              <button type="button" className={!query && !departmentId ? "is-selected" : ""} aria-pressed={!query && !departmentId} onClick={() => { setDepartmentId(""); setCategoryId(""); setSubcategoryId(""); }}>
-                <span>All departments</span><span>{products.length}</span>
-              </button>
-              {departments.map((department) => <button
-                type="button"
-                key={department.id}
-                className={!query && departmentId === department.id ? "is-selected" : ""}
-                aria-pressed={!query && departmentId === department.id}
-                onClick={() => { setDepartmentId(department.id); setCategoryId(""); setSubcategoryId(""); }}
-              ><span>{department.name}</span><span>{counts.get(department.id) ?? 0}</span></button>)}
-            </nav>
-          </div>
-          {!query && visibleCategories.length > 0 && <div className="vendor-catalogue-filter-section vendor-catalogue-categories">
-            <h2>Categories</h2>
-            <nav aria-label="Catalogue categories">
-              <button type="button" className={!categoryId ? "is-selected" : ""} aria-pressed={!categoryId} onClick={() => { setCategoryId(""); setSubcategoryId(""); }}>All categories</button>
-              {visibleCategories.map((category) => <button type="button" key={category.id} className={categoryId === category.id ? "is-selected" : ""} aria-pressed={categoryId === category.id} onClick={() => { setCategoryId(category.id); setSubcategoryId(""); }}>{category.name}</button>)}
-            </nav>
-          </div>}
-          {!query && categoryId && subcategories.filter((item) => item.category_id === categoryId).length > 0 && <div className="vendor-catalogue-filter-section vendor-catalogue-subcategories">
-            <h2>Subcategories</h2>
-            <nav aria-label="Catalogue subcategories">
-              <button type="button" className={!subcategoryId ? "is-selected" : ""} aria-pressed={!subcategoryId} onClick={() => setSubcategoryId("")}>All subcategories</button>
-              {subcategories.filter((item) => item.category_id === categoryId).map((item) => <button type="button" key={item.id} className={subcategoryId === item.id ? "is-selected" : ""} aria-pressed={subcategoryId === item.id} onClick={() => setSubcategoryId(item.id)}>{item.name}</button>)}
-            </nav>
-          </div>}
+          {!query && <>
+            <label className="vendor-catalogue-filter-section">Department
+              <select className="field mt-1" aria-label="Catalogue department" value={departmentId} onChange={(event) => {
+                setDepartmentId(event.target.value);
+                setCategoryId("");
+                setSubcategoryId("");
+              }}>
+                <option value="">All departments</option>
+                {departments.map((department) => <option key={department.id} value={department.id}>
+                  {department.name} ({counts.get(department.id) ?? 0})
+                </option>)}
+              </select>
+            </label>
+            <label className="vendor-catalogue-filter-section">Category
+              <select className="field mt-1" aria-label="Catalogue category" disabled={!departmentId} value={categoryId} onChange={(event) => {
+                setCategoryId(event.target.value);
+                setSubcategoryId("");
+              }}>
+                <option value="">All categories</option>
+                {visibleCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+              </select>
+            </label>
+            <label className="vendor-catalogue-filter-section">Subcategory
+              <select className="field mt-1" aria-label="Catalogue subcategory" disabled={!categoryId} value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)}>
+                <option value="">All subcategories</option>
+                {subcategories.filter((item) => item.category_id === categoryId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+          </>}
         </aside>
 
         <section className="vendor-catalogue-results" aria-label="Catalogue products">
@@ -203,13 +203,15 @@ export function VendorMenuCatalogue() {
           {visibleProducts.length ? <div className="vendor-catalogue-products">
             {visibleProducts.map((product) => {
               const added = addedIds.has(product.id);
+              const department = departments.find((entry) => entry.id === product.department_id);
               const category = categories.find((entry) => entry.id === product.category_id);
+              const subcategory = subcategories.find((entry) => entry.id === product.subcategory_id);
               return <article className="vendor-catalogue-product" key={product.id}>
                 {product.image_url
                   ? <div className="vendor-catalogue-product-image"><Image src={product.image_url} alt="" fill sizes="(max-width: 720px) 44vw, (max-width: 1100px) 30vw, 220px" unoptimized loading="lazy" /></div>
                   : <div className="vendor-catalogue-product-image vendor-catalogue-product-image--empty" aria-label="No product image">No product image</div>}
                 <div className="vendor-catalogue-product-body">
-                  <p className="vendor-catalogue-product-category">{category?.name ?? selectedDepartment?.name ?? "Catalogue product"}</p>
+                  <p className="vendor-catalogue-product-category">{[department?.name ?? selectedDepartment?.name, category?.name, subcategory?.name].filter(Boolean).join(" / ") || "Catalogue product"}</p>
                   <h3>{product.name}</h3>
                   {(product.brand || product.size_label) && <p className="vendor-catalogue-product-meta">{[product.brand, product.size_label].filter(Boolean).join(" · ")}</p>}
                   {product.description && <p className="vendor-catalogue-product-description">{product.description}</p>}

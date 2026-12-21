@@ -6,13 +6,27 @@ import Image from "next/image";
 import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
 import { groupByMenuCategory } from "@/lib/menu-categories";
-import { parseVendorMenuJson } from "@/lib/vendor-menu-import";
+import { parseVendorMenuJson, type VendorMenuImportItem } from "@/lib/vendor-menu-import";
 import { cachedFetch, clearClientReadCache, peekCachedJson } from "@/lib/client-read-cache";
 
 type Product = { id: string; name: string; description: string | null; menu_category: string; subcategory_id: string | null; price_cents: number; is_available: boolean; track_stock: boolean; stock_count: number | null; ready_now: boolean; prep_minutes: number | null; catalogue_product_id: string | null; available_for_delivery: boolean; available_for_collection: boolean; product_images: { url: string }[] };
+type Department = { id: string; name: string };
+type Category = { id: string; department_id: string; name: string };
+type Subcategory = { id: string; category_id: string; name: string };
+type ImportRow = VendorMenuImportItem & { departmentId: string; categoryId: string; subcategoryId: string };
 export function MenuList() {
-  const cachedMenu = peekCachedJson<{ products?: Product[]; canManageManualMenu?: boolean; localMarketMode?: boolean }>("/api/vendor/menu");
+  const cachedMenu = peekCachedJson<{
+    products?: Product[];
+    canManageManualMenu?: boolean;
+    localMarketMode?: boolean;
+    departments?: Department[];
+    categories?: Category[];
+    subcategories?: Subcategory[];
+  }>("/api/vendor/menu");
   const [products, setProducts] = useState<Product[]>(cachedMenu?.products ?? []);
+  const [departments, setDepartments] = useState<Department[]>(cachedMenu?.departments ?? []);
+  const [categories, setCategories] = useState<Category[]>(cachedMenu?.categories ?? []);
+  const [subcategories, setSubcategories] = useState<Subcategory[]>(cachedMenu?.subcategories ?? []);
   const [canManageManualMenu, setCanManageManualMenu] = useState(cachedMenu?.canManageManualMenu);
   const [localMarketMode, setLocalMarketMode] = useState(cachedMenu?.localMarketMode ?? false);
   const [query, setQuery] = useState("");
@@ -23,11 +37,23 @@ export function MenuList() {
   const [importProgress, setImportProgress] = useState("");
   const [importMessage, setImportMessage] = useState("");
   const [importError, setImportError] = useState("");
+  const [importRows, setImportRows] = useState<ImportRow[]>([]);
   const [loading, setLoading] = useState(!cachedMenu);
   const reload = () => cachedFetch("/api/vendor/menu").then(async (response) => {
-    const body = await response.json() as { products?: Product[]; canManageManualMenu?: boolean; localMarketMode?: boolean; error?: string };
+    const body = await response.json() as {
+      products?: Product[];
+      canManageManualMenu?: boolean;
+      localMarketMode?: boolean;
+      departments?: Department[];
+      categories?: Category[];
+      subcategories?: Subcategory[];
+      error?: string;
+    };
     if (!response.ok) throw new Error(body.error ?? "Could not load menu.");
     setProducts(body.products ?? []);
+    setDepartments(body.departments ?? []);
+    setCategories(body.categories ?? []);
+    setSubcategories(body.subcategories ?? []);
     setCanManageManualMenu(body.canManageManualMenu);
     setLocalMarketMode(body.localMarketMode === true);
   }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load menu.")).finally(() => setLoading(false));
@@ -41,14 +67,40 @@ export function MenuList() {
       if (!file.name.toLowerCase().endsWith(".json")) throw new Error("Choose a .json file.");
       if (file.size > 1_000_000) throw new Error("JSON files must be smaller than 1 MB.");
       const items = parseVendorMenuJson(await file.text());
-      if (!window.confirm(`Add ${items.length} items to your menu? Existing items will be kept.`)) return;
-
-      setImporting(true);
-      setImportProgress(`Uploading and importing ${items.length} menu items…`);
+      setImportRows(items.map((item) => ({ ...item, departmentId: "", categoryId: "", subcategoryId: "" })));
+      setImportMessage(`${items.length} items parsed. Assign a department, category and subcategory to each item before importing.`);
+    } catch (reason) {
+      setImportRows([]);
+      setImportError(reason instanceof Error ? reason.message : "Could not import this JSON file.");
+    }
+  }
+  function updateImportRow(index: number, changes: Partial<ImportRow>) {
+    setImportRows((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, ...changes } : row));
+  }
+  async function submitMenuImport() {
+    if (!importRows.length || importing || updatingAll) return;
+    const incompleteIndex = importRows.findIndex((row) => {
+      const category = categories.find((item) => item.id === row.categoryId);
+      const subcategory = subcategories.find((item) => item.id === row.subcategoryId);
+      return !departments.some((item) => item.id === row.departmentId)
+        || !category
+        || category.department_id !== row.departmentId
+        || !subcategory
+        || subcategory.category_id !== category.id;
+    });
+    if (incompleteIndex >= 0) {
+      setImportError(`Choose a valid department, category and subcategory for item ${incompleteIndex + 1}.`);
+      return;
+    }
+    setImporting(true);
+    setImportError("");
+    setImportMessage("");
+    setImportProgress(`Uploading and importing ${importRows.length} menu items…`);
+    try {
       const response = await fetch("/api/vendor/menu/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items }),
+        body: JSON.stringify({ items: importRows }),
       });
       const result = await response.json() as {
         importedCount?: number;
@@ -62,11 +114,13 @@ export function MenuList() {
       if (imported > 0) {
         clearClientReadCache();
         await reload();
+        const failedIndexes = new Set(failures.map((failure) => failure.index));
+        setImportRows((rows) => rows.filter((_, index) => failedIndexes.has(index)));
       }
       if (failures.length) {
         const remaining = failures.length > 5 ? `\nAnd ${failures.length - 5} more failure(s).` : "";
         const details = failures.slice(0, 5).map((failure) => `Item ${failure.index + 1} (${failure.name}): ${failure.error}`).join("\n");
-        setImportError(`${imported} of ${items.length} items imported. Successful items were kept; failed items:\n${details}${remaining}`);
+        setImportError(`${imported} of ${importRows.length} items imported. Successful items were kept; failed items:\n${details}${remaining}`);
       } else {
         setImportMessage(`Added ${imported} item${imported === 1 ? "" : "s"} to your menu.`);
       }
@@ -149,18 +203,68 @@ export function MenuList() {
     {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
     {canManageManualMenu === true && !localMarketMode && <details className="mb-4 rounded-xl border border-[var(--line)] p-3 text-sm">
       <summary className="cursor-pointer font-bold">JSON format and import behavior</summary>
-      <p className="mt-2 text-[var(--text-2)]">Upload a JSON array or an object with an <code>items</code> array. Price is in Rand. This adds items without replacing your existing menu. Add photos after import.</p>
+      <p className="mt-2 text-[var(--text-2)]">Upload a JSON array or an object with an <code>items</code> array. Price is in Rand. After upload, assign each item a department, a category from that department, and a subcategory from that category before importing. Existing items are kept.</p>
       <pre className="mt-2 overflow-auto rounded-lg bg-[var(--surface-2)] p-3 text-xs">{`{
   "items": [
     {
       "name": "Chicken Kotas",
       "description": "Chicken, chips and sauce",
-      "category": "Kotas",
+      "menuCategory": "Kotas",
       "price": "R77.00"
     }
   ]
 }`}</pre>
     </details>}
+    {importRows.length > 0 && canManageManualMenu === true && !localMarketMode && <section className="card mb-4 space-y-3 p-4">
+      <div>
+        <h2 className="font-bold">Review imported items</h2>
+        <p className="text-sm text-[var(--text-2)]">Choose each item’s department, then its category, then its subcategory. Nothing is imported until you confirm below.</p>
+      </div>
+      <div className="max-h-[65vh] space-y-3 overflow-y-auto">
+        {importRows.map((row, index) => <article key={`${row.name}-${index}`} className="grid gap-3 rounded-xl border border-[var(--line)] p-3 sm:grid-cols-2">
+          <label className="text-sm font-semibold">Item name
+            <input className="field mt-1" required minLength={2} maxLength={80} value={row.name} onChange={(event) => updateImportRow(index, { name: event.target.value })} />
+          </label>
+          <label className="text-sm font-semibold">Menu display category
+            <input className="field mt-1" required maxLength={40} value={row.menuCategory} onChange={(event) => updateImportRow(index, { menuCategory: event.target.value })} />
+          </label>
+          <label className="text-sm font-semibold">Department
+            <select className="field mt-1" required value={row.departmentId} onChange={(event) => updateImportRow(index, {
+              departmentId: event.target.value,
+              categoryId: "",
+              subcategoryId: "",
+            })}>
+              <option value="">Choose department</option>
+              {departments.map((department) => <option value={department.id} key={department.id}>{department.name}</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-semibold">Category
+            <select className="field mt-1" required disabled={!row.departmentId} value={row.categoryId} onChange={(event) => updateImportRow(index, {
+              categoryId: event.target.value,
+              subcategoryId: "",
+            })}>
+              <option value="">Choose category</option>
+              {categories.filter((category) => category.department_id === row.departmentId).map((category) => <option value={category.id} key={category.id}>{category.name}</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-semibold">Subcategory
+            <select className="field mt-1" required disabled={!row.categoryId} value={row.subcategoryId} onChange={(event) => updateImportRow(index, { subcategoryId: event.target.value })}>
+              <option value="">Choose subcategory</option>
+              {subcategories.filter((subcategory) => subcategory.category_id === row.categoryId).map((subcategory) => <option value={subcategory.id} key={subcategory.id}>{subcategory.name}</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-semibold">Price (R)
+            <input className="field mt-1" required type="number" min="0.01" step="0.01" value={(row.priceCents / 100).toFixed(2)} onChange={(event) => updateImportRow(index, { priceCents: Math.round(Number(event.target.value) * 100) })} />
+          </label>
+          <label className="text-sm font-semibold sm:col-span-2">Description
+            <textarea className="field mt-1" rows={2} maxLength={500} value={row.description} onChange={(event) => updateImportRow(index, { description: event.target.value })} />
+          </label>
+        </article>)}
+      </div>
+      <button className="btn btn-primary" type="button" disabled={importing || updatingAll} onClick={() => void submitMenuImport()}>
+        {importing ? "Importing…" : `Import ${importRows.length} items`}
+      </button>
+    </section>}
     {importProgress && <p className="mb-3 text-sm text-[var(--text-2)]" role="status">{importProgress}</p>}
     {importMessage && <p className="mb-3 rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]" role="status">{importMessage}</p>}
     {importError && <p className="mb-3 whitespace-pre-line rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{importError}</p>}

@@ -15,6 +15,7 @@ const Update = z.object({
   name: z.string().trim().min(2).max(80),
   description: z.string().trim().max(500),
   menuCategory: z.string().trim().min(1).max(40),
+  subcategoryId: z.string().uuid().optional(),
   priceCents: z.number().int().min(1).max(1_000_000),
   isAvailable: z.boolean(),
   readyNow: z.boolean(),
@@ -34,7 +35,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const { vendor } = await requireVendor();
     const id = Id.parse((await context.params).id);
     const { data, error } = await supabaseAdmin().from("products")
-      .select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,available_for_delivery,available_for_collection,catalogue_product_id,local_market_category_id,market_bundle_type,market_bundle_value,market_bundle_unit,product_images(id,path,sort_order),product_option_groups(id,name,selection_type,is_required,max_selections,sort_order,product_options(id,name,price_delta_cents,sort_order))")
+      .select("id,name,description,menu_category,subcategory_id,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,available_for_delivery,available_for_collection,catalogue_product_id,local_market_category_id,market_bundle_type,market_bundle_value,market_bundle_unit,product_images(id,path,sort_order),product_option_groups(id,name,selection_type,is_required,max_selections,sort_order,product_options(id,name,price_delta_cents,sort_order))")
       .eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).single();
     if (error || !data) throw new HttpError(404, "Menu item not found.");
     const localMarketCategory = data.local_market_category_id
@@ -130,6 +131,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         name: input.name,
         description: input.description,
         menu_category: input.menuCategory,
+        subcategory_id: input.subcategoryId,
         price_cents: input.priceCents,
         is_available: input.isAvailable,
         ready_now: catalogueVendor || input.readyNow,
