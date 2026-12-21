@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CustomerHeader } from "./customer-header";
 import { Loader } from "@/components/ui/loader";
-import { requireSavedCustomerSession } from "@/lib/customer-session";
+import { ensureCustomerSession, requireSavedCustomerSession } from "@/lib/customer-session";
 import { PARCEL_SERVICE_FEE_CENTS, PARCEL_SIZES, type ParcelSize, parcelQuote } from "@/lib/parcel-pricing";
 import { parcelStatusLabel, parcelTrackingMessage } from "@/lib/parcel-notifications";
 import { uploadParcelImage } from "@/lib/parcel-images";
@@ -16,6 +16,7 @@ import { TomTomMapCanvas } from "@/components/maps/tomtom-map-canvas";
 import { isTomTomAvailable, route as tomTomRoute, type MapBounds, type MapPoint, type TomTomMapHandle } from "@/lib/maps/tomtom";
 import { OpenStreetMapCanvas } from "@/components/maps/openstreetmap-canvas";
 import { usePolling } from "@/lib/polling/usePolling";
+import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
 
 const DeliveryLocationPicker = dynamic(() => import("@/components/DeliveryLocationPicker"), { ssr: false });
 const PARCEL_TRACKING_REFRESH_MS = 3_000;
@@ -541,6 +542,21 @@ export function ParcelHistory() {
   const [tab, setTab] = useState<"live" | "past">("live");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [customerId, setCustomerId] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    void ensureCustomerSession().then(async () => {
+      const { data, error: sessionError } = await supabaseBrowser().auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!data.session) throw new Error("Could not verify your customer session.");
+      if (active) setCustomerId(data.session.user.id);
+    }).catch((reason: unknown) => {
+      if (!active) return;
+      setError(reason instanceof Error ? reason.message : "Could not verify your customer session.");
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
   const reload = useCallback(async (signal?: AbortSignal) => {
     try {
       const response = await fetch("/api/parcels", { cache: "no-store", signal });
@@ -556,7 +572,16 @@ export function ParcelHistory() {
       if (!signal?.aborted) setLoading(false);
     }
   }, []);
-  usePolling(reload, PARCEL_TRACKING_REFRESH_MS);
+  const refreshFromRealtime = useCallback(() => {
+    void reload();
+  }, [reload]);
+  useRealtimeRow({
+    table: "parcel_tracking_updates",
+    filter: customerId ? `customer_id=eq.${customerId}` : undefined,
+    onChange: refreshFromRealtime,
+    enabled: Boolean(customerId),
+  });
+  usePolling(reload, PARCEL_TRACKING_REFRESH_MS, Boolean(customerId));
 
   const liveParcels = parcels.filter((parcel) => !["delivered", "cancelled"].includes(parcel.status));
   const pastParcels = parcels.filter((parcel) => ["delivered", "cancelled"].includes(parcel.status));
@@ -618,6 +643,14 @@ export function ParcelTracking({ id }: { id: string }) {
       setError(reason instanceof Error ? reason.message : "Could not load this parcel.");
     }
   }, [id]);
+  const refreshFromRealtime = useCallback(() => {
+    void reload();
+  }, [reload]);
+  useRealtimeRow({
+    table: "parcel_tracking_updates",
+    filter: `parcel_id=eq.${id}`,
+    onChange: refreshFromRealtime,
+  });
   usePolling(reload, PARCEL_TRACKING_REFRESH_MS);
   const recipientDigits = whatsappDigits(parcel?.recipient_phone_e164);
   const shareText = parcel ? [

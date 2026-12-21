@@ -9,6 +9,7 @@ import { zar } from "@/lib/money";
 import { Loader } from "@/components/ui/loader";
 import { ShopListStepper } from "./shop-list-stepper";
 import { usePolling } from "@/lib/polling/usePolling";
+import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
 import { shopListTracking } from "@/lib/shop-list-tracking";
 
 type Item = {
@@ -117,16 +118,37 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
     return () => { active = false; };
   }, []);
 
-  const refreshList = useCallback(async (signal: AbortSignal) => {
+  const refreshList = useCallback(async (signal?: AbortSignal) => {
     try {
       await load(signal);
-      if (!signal.aborted) setError("");
+      if (!signal?.aborted) setError("");
     } catch (reason) {
-      if (!signal.aborted) setError(reason instanceof Error ? reason.message : "Could not load this Shop List.");
+      if (!signal?.aborted) setError(reason instanceof Error ? reason.message : "Could not load this Shop List.");
     } finally {
-      if (!signal.aborted) setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [load]);
+  const refreshFromRealtime = useCallback(() => {
+    void refreshList();
+  }, [refreshList]);
+  useRealtimeRow({
+    table: "shop_lists",
+    filter: `id=eq.${listId}`,
+    onChange: refreshFromRealtime,
+    enabled: sessionReady,
+  });
+  useRealtimeRow({
+    table: "shop_runs",
+    filter: `list_id=eq.${listId}`,
+    onChange: refreshFromRealtime,
+    enabled: sessionReady,
+  });
+  useRealtimeRow({
+    table: "shop_list_items",
+    filter: `list_id=eq.${listId}`,
+    onChange: refreshFromRealtime,
+    enabled: sessionReady,
+  });
   usePolling(refreshList, 10_000, sessionReady);
 
   const refreshItemProgress = useCallback(async (signal: AbortSignal) => {
