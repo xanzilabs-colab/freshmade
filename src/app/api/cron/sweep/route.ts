@@ -40,7 +40,7 @@ export async function POST(request: Request) {
   const timeout = Number(settings.vendor_accept_timeout_s ?? 180);
   const { data: waiting, error } = await admin.from("orders")
     .select("id,awaiting_since,vendor_reminded_at,auto_accept_queued,vendors(whatsapp_e164)")
-    .eq("status", "awaiting_vendor");
+    .in("status", ["confirmed", "awaiting_vendor"]);
   if (error) throw error;
   const now = Date.now();
   let reminded = 0;

@@ -185,7 +185,7 @@ export function OrderDetail({ id }: { id: string }) {
   const step = customerOrderStep(order);
   const driverOutside = order.status === "out_for_delivery" && Boolean(order.driver_arrived_at);
   const statusTitle = driverOutside ? "Your driver is outside" : customerOrderStatusLabel(order);
-  const active = ["pending_payment", "scheduled", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"].includes(order.status);
+  const active = ["pending_payment", "confirmed", "scheduled", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"].includes(order.status);
   const done = order.status === "delivered" || order.status === "collected";
   const collection = order.fulfilment === "collection";
   const canRate = done && !order.is_demo;
@@ -210,7 +210,7 @@ export function OrderDetail({ id }: { id: string }) {
   const completedTime = data.statusEvents.find((item) => item.to_status === order.status)?.created_at;
   const manual = ["cash_delivery", "card_delivery", "cash_collection", "card_collection"].includes(order.payment_option);
   const paymentLabel = order.payment_option === "cash_delivery"
-    ? "Cash on delivery"
+    ? "COD"
     : order.payment_option === "card_delivery"
       ? "Card on delivery"
       : order.payment_option === "cash_collection"
@@ -325,7 +325,7 @@ export function OrderDetail({ id }: { id: string }) {
       {order.cancel_reason && <p className="cm-cart-warning">{order.cancel_reason}</p>}
       {error && <p className="cm-form-error" role="alert">{error}</p>}
       <div className="cm-od-act">
-        {active && ["pending_payment", "scheduled", "awaiting_vendor"].includes(order.status) && <button className="cm-button cm-button--secondary" aria-busy={busy} disabled={busy} onClick={() => void cancel()}>{busy ? "Cancelling…" : "Cancel order"}</button>}
+        {active && ["pending_payment", "confirmed", "scheduled", "awaiting_vendor"].includes(order.status) && <button className="cm-button cm-button--secondary" aria-busy={busy} disabled={busy} onClick={() => void cancel()}>{busy ? "Cancelling…" : "Cancel order"}</button>}
         {supportStatus?.eligible && <Link className="cm-button cm-button--secondary" href={supportStatus.existingTicket ? `/account/help/${supportStatus.existingTicket.id}` : `/orders/${id}/help`}>
           {supportStatus.existingTicket ? `View your request (T-${supportStatus.existingTicket.number})` : "Get help with this order"}
         </Link>}

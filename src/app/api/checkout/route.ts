@@ -23,6 +23,7 @@ import { createAutomaticMenuOptionLoader } from "@/lib/automatic-menu-options";
 import { estimateShopOrderSchedule } from "@/lib/shop-schedule-service";
 import { isSingleVendorEatsOrderAllowed } from "@/lib/order-vendor-rules";
 import { enforce } from "@/lib/limits/rateLimit";
+import { shouldCreateOrderAtCheckout } from "@/lib/checkout-order-policy";
 
 const PaymentOptionSchema = z.enum([
   "apple_pay", "google_pay", "card", "saved_card", "pay_online",
@@ -79,23 +80,26 @@ export async function POST(request: Request) {
     if (user.is_anonymous) throw new HttpError(401, "Sign in or save your customer account before placing an order.", "customer_account_required");
     const body = Body.parse(await request.json());
     const headerKey = request.headers.get("Idempotency-Key");
-    if (headerKey && headerKey !== body.idempotencyKey) {
-      throw new HttpError(400, "The payment request key changed. Try again.");
+    if (!headerKey || headerKey !== body.idempotencyKey) {
+      throw new HttpError(400, "A valid payment request key is required. Try again.");
     }
     const admin = supabaseAdmin();
-    const { data: priorOrders, error: priorOrdersError } = await admin
-      .from("orders")
-      .select("id,group_id")
+    const { data: priorAttempt, error: priorAttemptError } = await admin
+      .from("checkout_groups")
+      .select("id,payment_redirect_url")
       .eq("customer_id", user.id)
       .eq("idempotency_key", body.idempotencyKey)
-      .limit(40);
-    if (priorOrdersError) throw priorOrdersError;
-    if (priorOrders?.length) {
-      const groupId = priorOrders[0].group_id;
+      .maybeSingle();
+    if (priorAttemptError) throw priorAttemptError;
+    if (priorAttempt) {
+      const { data: priorOrders, error: priorOrdersError } = await admin
+        .from("orders").select("id").eq("group_id", priorAttempt.id);
+      if (priorOrdersError) throw priorOrdersError;
       return Response.json({
-        groupId,
-        orderIds: priorOrders.map((order) => order.id),
+        groupId: priorAttempt.id,
+        orderIds: (priorOrders ?? []).map((order) => order.id),
         alreadyProcessed: true,
+        ...(priorAttempt.payment_redirect_url ? { redirectUrl: priorAttempt.payment_redirect_url } : {}),
       });
     }
     const phone = normalizePhone(body.contactPhone);
@@ -105,6 +109,9 @@ export async function POST(request: Request) {
     const onlinePayment = paymentRoute.online;
     const walletPayment = paymentRoute.wallet;
     const actualPaymentMethod = paymentRoute.paymentMethod;
+    if (manualPayment && !shouldCreateOrderAtCheckout(body.paymentOption, body.fulfilment)) {
+      throw new HttpError(400, "Pay at collection is unavailable right now. Choose an online payment method.");
+    }
     if (body.scheduledShop && manualPayment) {
       throw new HttpError(400, "Scheduled Shop orders must be paid online or with your Fetcha wallet.", "scheduled_payment_required");
     }
@@ -186,7 +193,7 @@ export async function POST(request: Request) {
     }));
     const vendorById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
     const { data: activeOrderRows, error: activeOrdersError } = await admin.from("orders")
-      .select("vendor_id").in("vendor_id", vendorIds).in("status", ["pending_payment", "awaiting_vendor", "preparing"]);
+      .select("vendor_id").in("vendor_id", vendorIds).in("status", ["pending_payment", "confirmed", "awaiting_vendor", "preparing"]);
     if (activeOrdersError) throw activeOrdersError;
     const activeCountByVendor = new Map<string, number>();
     for (const order of activeOrderRows ?? []) activeCountByVendor.set(order.vendor_id, (activeCountByVendor.get(order.vendor_id) ?? 0) + 1);
@@ -333,14 +340,15 @@ export async function POST(request: Request) {
         options_snapshot: selectedLines[index].optionSnapshot,
       })),
       p_expires_minutes: Number(settings.unpaid_expiry_minutes),
+      p_idempotency_key: body.idempotencyKey,
+      p_payment_option: body.paymentOption,
+      p_ref: body.ref ?? null,
+      p_delivery_distances: deliveryDistances,
+      p_delivery_accuracy_m: body.deliveryAccuracyM ?? null,
+      p_scheduled_release_at: body.scheduledShop ? shopSchedule!.releaseAt.toISOString() : null,
+      p_scheduled_delivery_at: body.scheduledShop ? shopSchedule!.deliveryAt.toISOString() : null,
     };
-    const { data: result, error: checkoutError } = body.scheduledShop
-      ? await admin.rpc("place_scheduled_shop_checkout", {
-        ...checkoutArgs,
-        p_scheduled_release_at: shopSchedule!.releaseAt.toISOString(),
-        p_scheduled_delivery_at: shopSchedule!.deliveryAt.toISOString(),
-      })
-      : await admin.rpc("place_checkout", checkoutArgs);
+    const { data: result, error: checkoutError } = await admin.rpc("place_checkout_attempt", checkoutArgs);
     if (checkoutError) {
       const code = checkoutError.message.split(":")[0];
       if (code === "livestock_order_limit") {
@@ -371,36 +379,6 @@ export async function POST(request: Request) {
       });
       throw new HttpError(500, "We couldn't create your order. Please try again. If this keeps happening, contact support.", "checkout_failed");
     }
-    const { error: idempotencyError } = await admin
-      .from("orders")
-      .update({ idempotency_key: body.idempotencyKey })
-      .in("id", result.order_ids);
-    if (idempotencyError) throw idempotencyError;
-    if (body.fulfilment === "delivery" && body.deliveryAccuracyM !== undefined) {
-      const { error: accuracyError } = await admin.from("checkout_groups")
-        .update({ delivery_location_accuracy_m: body.deliveryAccuracyM })
-        .eq("id", result.group_id);
-      if (accuracyError) {
-        if (accuracyError.code === "42703" || accuracyError.code === "PGRST204") {
-          console.warn("Order GPS accuracy was not saved; apply the order delivery accuracy migration.");
-        } else {
-          console.error("Could not save order GPS accuracy.", { code: accuracyError.code });
-        }
-      }
-    }
-    if (body.ref) {
-      const { error } = await admin.from("orders").update({ ref: body.ref }).in("id", result.order_ids);
-      if (error) throw error;
-    }
-    if (body.fulfilment === "delivery") {
-      const updates = Object.entries(deliveryDistances).map(([vendorId, distanceM]) =>
-        admin.from("orders").update({ distance_km: distanceM === null ? null : distanceM / 1_000 })
-          .eq("group_id", result.group_id).eq("vendor_id", vendorId),
-      );
-      const updateResults = await Promise.all(updates);
-      const distanceError = updateResults.find((result) => result.error)?.error;
-      if (distanceError) throw distanceError;
-    }
 
     if (walletPayment) {
       const { data: payment, error: walletPaymentError } = await admin.rpc("pay_checkout_with_wallet", {
@@ -426,36 +404,23 @@ export async function POST(request: Request) {
         if (failError) throw failError;
         throw new HttpError(409, "Your wallet balance changed before payment. No funds were taken; add funds or choose another payment method.", "wallet_insufficient");
       }
-      for (const id of result.order_ids as string[]) await processNewVendorOrder(id);
+      const { data: paidOrders, error: paidOrdersError } = await admin.from("orders")
+        .select("id").eq("group_id", result.group_id);
+      if (paidOrdersError) throw paidOrdersError;
+      for (const order of paidOrders ?? []) await processNewVendorOrder(order.id);
       await dispatchOutbox(5, { channel: "whatsapp", vendorOrdersOnly: true });
-      return Response.json({ groupId: result.group_id, orderIds: result.order_ids, publicCode: result.code });
+      return Response.json({ groupId: result.group_id, orderIds: (paidOrders ?? []).map((order) => order.id), publicCode: result.code });
     }
 
     if (manualPayment) {
-      const { error: optionError } = await admin.from("checkout_groups")
-        .update({ payment_option: body.paymentOption, payment_status: "unpaid" })
-        .eq("id", result.group_id);
-      if (optionError) throw optionError;
-      const { data: orders, error: ordersError } = await admin.from("orders")
-        .select("id").eq("group_id", result.group_id);
-      if (ordersError) throw ordersError;
-      const { error: orderError } = await admin.from("orders")
-        .update({ status: "awaiting_vendor", awaiting_since: new Date().toISOString() })
-        .eq("group_id", result.group_id).eq("status", "pending_payment");
-      if (orderError) throw orderError;
-      const { error: eventError } = await admin.from("order_events").insert(
-        (orders ?? []).map((order) => ({
-          order_id: order.id,
-          actor_role: "system",
-          from_status: "pending_payment",
-          to_status: "awaiting_vendor",
-          note: "manual payment selected; awaiting collection",
-        })),
-      );
-      if (eventError) throw eventError;
-      for (const id of result.order_ids as string[]) await processNewVendorOrder(id);
+      const { data: created, error: createOrdersError } = await admin.rpc("create_manual_delivery_orders", {
+        p_group: result.group_id,
+      });
+      if (createOrdersError) throw createOrdersError;
+      const orderIds = (created?.order_ids ?? []) as string[];
+      for (const id of orderIds) await processNewVendorOrder(id);
       await dispatchOutbox(5, { channel: "whatsapp", vendorOrdersOnly: true });
-      return Response.json({ groupId: result.group_id, orderIds: result.order_ids, publicCode: result.code });
+      return Response.json({ groupId: result.group_id, orderIds, publicCode: result.code });
     }
     const requestOrigin = new URL(request.url).origin;
     const appUrl = process.env.NODE_ENV !== "production" && process.env.PAYMENT_PROVIDER === "mock"
@@ -524,22 +489,19 @@ export async function POST(request: Request) {
       if (failureError) throw failureError;
       throw paymentError;
     }
-    if (payment.providerRef) {
-      const { error: referenceError } = await admin.from("checkout_groups")
-        .update({
-          payment_option: body.paymentOption,
-          provider: paymentAccountingProvider(provider.name),
-          provider_reference: payment.providerRef,
-        }).eq("id", result.group_id);
-      if (referenceError) throw referenceError;
-    }
+    const { error: referenceError } = await admin.from("checkout_groups")
+      .update({
+        provider: paymentAccountingProvider(provider.name),
+        provider_reference: payment.providerRef ?? result.group_id,
+        payment_redirect_url: payment.redirectUrl ?? null,
+      }).eq("id", result.group_id);
+    if (referenceError) throw referenceError;
     const { error: transactionUpdateError } = await admin.from("payment_transactions")
       .update({ provider_reference: payment.providerRef ?? result.group_id, status: "pending" })
       .eq("id", transaction.id);
     if (transactionUpdateError) throw transactionUpdateError;
     return Response.json({
       groupId: result.group_id,
-      orderIds: result.order_ids,
       publicCode: result.code,
       redirectUrl: payment.redirectUrl,
     });

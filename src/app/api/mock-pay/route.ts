@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { dispatchOutbox, processNewVendorOrder } from "@/lib/notify";
 import { markParcelOnlinePaymentFailed, markParcelOnlinePaymentPaid } from "@/lib/payments/parcel";
+import { signMockPayment } from "@/lib/payments/mock";
+import { POST as paymentsWebhook } from "@/app/api/webhooks/payments/route";
 
 const Input = z.union([
   z.object({ groupId: z.string().uuid(), outcome: z.enum(["paid", "failed"]).default("paid") }),
@@ -62,30 +64,29 @@ export async function POST(request: Request) {
     const { groupId, outcome } = input;
     const { data: group, error: groupError } = await admin.from("checkout_groups").select("id,customer_id,payment_status,total_cents").eq("id", groupId).single();
     if (groupError || group.customer_id !== user.id) throw new HttpError(404, "Payment was not found.");
-    const { data, error } = outcome === "paid"
-      ? await admin.rpc("mark_group_paid", { p_group: groupId, p_provider: "mock", p_reference: `mock-${groupId}` })
-      : await admin.rpc("fail_group_payment", { p_group: groupId, p_provider: "mock", p_reference: `mock-${groupId}` });
-    if (error) throw error;
-    if (outcome === "failed") {
-      const { data: orders, error: ordersError } = await admin.from("orders").select("id").eq("group_id", groupId);
-      if (ordersError) throw ordersError;
-      return Response.json({ status: data, orderId: orders?.[0]?.id });
-    }
-    if (data === "late") {
-      const { error: refundError } = await admin.from("checkout_groups").update({ payment_status: "refunded" }).eq("id", groupId);
-      if (refundError) throw refundError;
-      const { error: refundRecordError } = await admin.from("refunds").insert({ group_id: groupId, amount_cents: group.total_cents, reason: "Late payment automatically reversed by mock provider.", status: "done", provider_ref: `mock-late-refund-${groupId}` });
-      if (refundRecordError) throw refundRecordError;
+    const raw = JSON.stringify({
+      eventId: `mock-${randomUUID()}`,
+      reference: groupId,
+      status: outcome,
+      amountCents: group.total_cents,
+      providerRef: `mock-${groupId}`,
+    });
+    const webhookResponse = await paymentsWebhook(new Request(new URL("/api/webhooks/payments", request.url), {
+      method: "POST",
+      headers: { "x-mock-payment-signature": signMockPayment(raw) },
+      body: raw,
+    }));
+    if (!webhookResponse.ok) throw new HttpError(webhookResponse.status, "Mock payment could not be processed.");
+    const { data: updatedGroup, error: updatedGroupError } = await admin.from("checkout_groups")
+      .select("payment_status").eq("id", groupId).single();
+    if (updatedGroupError) throw updatedGroupError;
+    if (updatedGroup.payment_status === "refunded") {
       throw new HttpError(409, "This checkout expired. The late payment was reversed.");
     }
     const { data: orders, error: ordersError } = await admin.from("orders").select("id").eq("group_id", groupId);
     if (ordersError) throw ordersError;
-    if (data === "ok") {
-      for (const order of orders ?? []) await processNewVendorOrder(order.id);
-      await dispatchOutbox(5, { channel: "whatsapp", vendorOrdersOnly: true });
-    }
     const order = orders?.[0];
-    return Response.json({ status: data, orderId: order?.id });
+    return Response.json({ status: updatedGroup.payment_status, orderId: order?.id });
   } catch (error) {
     return toResponse(error);
   }

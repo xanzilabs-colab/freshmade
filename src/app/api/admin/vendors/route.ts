@@ -79,7 +79,7 @@ export async function POST(request: Request) {
       if (current.platform_managed && !input.platformManaged) {
         const { count, error: activeOrdersError } = await admin.from("orders").select("id", { count: "exact", head: true })
           .eq("vendor_id", input.vendorId)
-          .in("status", ["awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"]);
+          .in("status", ["confirmed", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"]);
         if (activeOrdersError) throw activeOrdersError;
         if ((count ?? 0) > 0) throw new HttpError(409, "Complete all active orders before turning off platform-managed handling.");
       }

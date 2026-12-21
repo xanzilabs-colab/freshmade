@@ -2,7 +2,6 @@ import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { getPayments, paymentAccountingProvider } from "@/lib/payments";
-import { dispatchOutbox, processNewVendorOrder } from "@/lib/notify";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { saveReusableCard } from "@/lib/payments/saved-cards";
 import { markParcelOnlinePaymentFailed, markParcelOnlinePaymentPaid } from "@/lib/payments/parcel";
@@ -168,39 +167,6 @@ export async function GET(request: Request) {
     }
 
     if (event.status === "paid") {
-      const { data: result, error } = await admin.rpc("mark_group_paid", {
-        p_group: group.id,
-        p_provider: paymentAccountingProvider(provider.name),
-        p_reference: event.providerRef ?? event.eventId,
-      });
-      if (error) throw error;
-      if (result === "ok") {
-        const { data: orders, error: ordersError } = await admin.from("orders").select("id").eq("group_id", group.id);
-        if (ordersError) throw ordersError;
-        for (const order of orders ?? []) await processNewVendorOrder(order.id);
-        await dispatchOutbox(5, { channel: "whatsapp", vendorOrdersOnly: true });
-      } else if (result === "late") {
-        const providerRef = event.providerRef ?? event.eventId;
-        const refund = await provider.refund({
-          providerRef,
-          amountCents: group.total_cents,
-          reason: "Late payment after expiry",
-        });
-        const { error: refundError } = await admin.from("refunds").insert({
-          group_id: group.id,
-          amount_cents: group.total_cents,
-          reason: "Late payment after expiry",
-          status: "done",
-          provider_ref: refund.refundRef,
-        });
-        if (refundError) throw refundError;
-        const { error: updateError } = await admin.from("checkout_groups")
-          .update({ payment_status: "refunded" }).eq("id", group.id);
-        if (updateError) throw updateError;
-        return ordersRedirect(request, "payment=refunded");
-      } else if (result !== "already_paid") {
-        throw new HttpError(409, "This payment could not be applied to the order.");
-      }
       return ordersRedirect(request, `paid=${group.id}`);
     }
 

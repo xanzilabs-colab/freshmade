@@ -5,6 +5,7 @@ import { dispatchOutbox, dispatchShopListNotifications, processNewVendorOrder } 
 import { encryptBankAccount } from "@/lib/crypto";
 import { saveReusableCard } from "@/lib/payments/saved-cards";
 import { markParcelOnlinePaymentFailed, markParcelOnlinePaymentPaid } from "@/lib/payments/parcel";
+import { isSuccessfulCheckoutPayment } from "@/lib/checkout-order-policy";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -157,7 +158,7 @@ export async function POST(request: Request) {
       await dispatchShopListNotifications(shopList.id);
     }
 
-    if (group && event.status === "paid") {
+    if (group && isSuccessfulCheckoutPayment(event.status)) {
       const { data: result, error } = await admin.rpc("mark_group_paid", {
         p_group: group.id, p_provider: paymentAccountingProvider(provider.name), p_reference: event.providerRef ?? event.eventId,
       });

@@ -32,7 +32,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 
     const [{ data: isOpen, error: openError }, { data: activeOrders, error: activeOrdersError }, { data: optionRows, error: optionError }, reviewSummary, { data: recentReviews, error: reviewsError }] = await Promise.all([
       admin.rpc("vendor_is_open_now", { p_vendor: vendor.id }),
-      admin.from("orders").select("id").eq("vendor_id", vendor.id).in("status", ["pending_payment", "awaiting_vendor", "preparing"]),
+      admin.from("orders").select("id").eq("vendor_id", vendor.id).in("status", ["pending_payment", "confirmed", "awaiting_vendor", "preparing"]),
       admin.from("product_option_groups")
         .select("id,product_id,name,selection_type,is_required,max_selections,sort_order,product_options(id,name,price_delta_cents,sort_order)")
         .eq("product_id", product.id).order("sort_order"),

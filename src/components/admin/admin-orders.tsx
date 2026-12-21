@@ -6,7 +6,7 @@ import { Loader } from "@/components/ui/loader";
 import { usePolling } from "@/lib/polling/usePolling";
 
 const statuses = [
-  "all", "pending_payment", "awaiting_vendor", "preparing", "ready", "picked_up",
+  "all", "pending_payment", "confirmed", "awaiting_vendor", "preparing", "ready", "picked_up",
   "out_for_delivery", "delivered", "collected", "declined", "cancelled", "expired",
   "refunded", "no_show",
 ] as const;

@@ -15,14 +15,14 @@ type Dropoff = { lat: number; lng: number; delivery_landmark: string | null; del
 export type VendorDemoOrder = { id: string; number: number; status: string; fulfilment: string; total_cents: number; payment_method?: string; payment_option?: string; payment_status?: string; amount_received?: number; created_at: string; delivered_at?: string | null; ready_eta: string | null; ready_at: string | null; prep_minutes: number; is_immediate: boolean; handoverPin?: string | null; dropoff?: Dropoff | null; checkout_groups?: CheckoutGroup | CheckoutGroup[] | null; order_items: { name_snapshot: string; quantity: number; line_total_cents: number; options_snapshot?: OptionSnapshot[] | null }[] };
 
 const tabs = [
-  ["new", "New", ["awaiting_vendor"]],
+  ["new", "New", ["confirmed", "awaiting_vendor"]],
   ["preparing", "Preparing", ["preparing"]],
   ["ready", "Ready", ["ready"]],
   ["in_delivery", "With driver", ["picked_up", "out_for_delivery"]],
   ["completed", "Completed today", ["delivered", "collected"]],
   ["history", "History", ["delivered", "collected", "declined", "cancelled", "expired", "no_show"]],
 ] as const;
-const LABEL: Record<string, string> = { awaiting_vendor: "New order", preparing: "Preparing", ready: "Ready", picked_up: "Picked up", out_for_delivery: "Out for delivery", delivered: "Completed", collected: "Completed", declined: "Declined", cancelled: "Cancelled", expired: "Expired", no_show: "No-show" };
+const LABEL: Record<string, string> = { confirmed: "Confirmed · payment at delivery", awaiting_vendor: "New order", preparing: "Preparing", ready: "Ready", picked_up: "Picked up", out_for_delivery: "Out for delivery", delivered: "Completed", collected: "Completed", declined: "Declined", cancelled: "Cancelled", expired: "Expired", no_show: "No-show" };
 const EMPTY: Record<string, [string, string]> = {
   new: ["No new orders", "New orders appear here. Keep the app open while you are trading."],
   preparing: ["Nothing being prepared", "Accepted orders show here until you mark them ready."],
@@ -144,9 +144,9 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [] }: { re
         <div className="oc-items">{order.order_items.map((item, i) => { const options = optionSummary(item.options_snapshot ?? []); return <div key={`${item.name_snapshot}-${i}`}><span className="q">{item.quantity}</span><span>{item.name_snapshot}{options && <small className="oc-item-options">{options}</small>}</span></div>; })}</div>
         <div className="oc-foot"><span>Total</span><b>{zar(order.total_cents)}</b></div>
         {!readOnly && <Link className="vendor-order-help" href={`/vendor/help/new?orderId=${order.id}`}>Report a problem</Link>}
-        {!readOnly && (order.status === "awaiting_vendor" || order.status === "preparing" || order.status === "ready") && <div className="oc-b">
+        {!readOnly && (order.status === "confirmed" || order.status === "awaiting_vendor" || order.status === "preparing" || order.status === "ready") && <div className="oc-b">
           {order.status === "ready" && order.handoverPin && <div className="rcode"><small>{order.fulfilment === "delivery" ? "DRIVER CODE · CHECK THE DRIVER'S PHONE" : "CUSTOMER COLLECTION CODE"}</small><b>{order.handoverPin.slice(0, 3)} {order.handoverPin.slice(3)}</b></div>}
-          {order.status === "awaiting_vendor" && <div className="acts">
+          {(order.status === "confirmed" || order.status === "awaiting_vendor") && <div className="acts">
             <button className="btn btn-secondary" aria-busy={busyOrders[order.id] === "decline"} disabled={Boolean(busyOrders[order.id])} onClick={() => void act(order.id, "decline")}>{busyOrders[order.id] === "decline" ? "Declining…" : "Decline"}</button>
             <button className="btn btn-primary" aria-busy={busyOrders[order.id] === "accept"} disabled={Boolean(busyOrders[order.id])} onClick={() => void act(order.id, "accept")}>{busyOrders[order.id] === "accept" ? "Accepting…" : `Accept · ${order.is_immediate ? "Ready now" : "20 min"}`}</button>
           </div>}

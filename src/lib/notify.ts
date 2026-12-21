@@ -131,7 +131,7 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
     }
   }
   if (event === "awaiting_vendor") {
-    const autoAccepted = order.status !== "awaiting_vendor";
+    const autoAccepted = order.status !== "awaiting_vendor" && order.status !== "confirmed";
     if (vendor.whatsapp_e164) {
       await enqueue(vendor.whatsapp_e164, event, { kind: "vendor_new_order", autoAccepted, orderId, number: order.number, items, itemCount, total: order.total_cents }, `wa:${orderId}:vendor:${event}`);
     }
@@ -384,7 +384,7 @@ export async function advanceVendorOrderQueue(vendorId: string) {
   if (vendorError) throw vendorError;
   if (vendor.platform_managed) return 0;
   const { data: waiting, error } = await supabaseAdmin().from("orders")
-    .select("id").eq("vendor_id", vendorId).eq("status", "awaiting_vendor")
+    .select("id").eq("vendor_id", vendorId).in("status", ["confirmed", "awaiting_vendor"])
     .order("awaiting_since", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true });
   if (error) throw error;
   let advanced = 0;
@@ -430,7 +430,7 @@ export async function recoverVendorOrderNotifications() {
   const orderIds = [...new Set(messages.map((message) => message.orderId))];
   if (!orderIds.length) return 0;
   const { data: waitingOrders, error: waitingError } = await admin.from("orders")
-    .select("id").in("id", orderIds).eq("status", "awaiting_vendor");
+    .select("id").in("id", orderIds).in("status", ["confirmed", "awaiting_vendor"]);
   if (waitingError) throw waitingError;
   const waitingIds = new Set((waitingOrders ?? []).map((order) => order.id));
   const messageIds = messages.filter((message) => waitingIds.has(message.orderId)).map((message) => message.id);

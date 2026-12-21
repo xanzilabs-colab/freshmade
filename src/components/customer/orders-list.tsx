@@ -15,7 +15,7 @@ import { customerOrderStep, customerOrderStatusLabel, customerOrderSteps } from 
 import { OrdersBottomDock } from "./orders-bottom-dock";
 import { ReviewOrderForm } from "./review-order-form";
 
-const ACTIVE = ["pending_payment", "scheduled", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
+const ACTIVE = ["pending_payment", "confirmed", "scheduled", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
 const PIN_STATUSES = ["ready", "picked_up", "out_for_delivery"];
 function orderDate(value: string) {
   return new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
@@ -23,6 +23,7 @@ function orderDate(value: string) {
 
 function activeHeading(order: CustomerOrder) {
   if (order.status === "pending_payment") return "Complete your payment";
+  if (order.status === "confirmed") return "Your order is confirmed";
   if (order.status === "scheduled") return "Your order is scheduled";
   if (order.status === "awaiting_vendor") return "Your order was sent";
   if (order.status === "preparing") return "Your food is being prepared";

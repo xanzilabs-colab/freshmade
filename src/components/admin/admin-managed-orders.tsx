@@ -9,7 +9,7 @@ import { usePolling } from "@/lib/polling/usePolling";
 import { zar } from "@/lib/money";
 
 const tabs = [
-  ["new", "New", ["awaiting_vendor"]],
+  ["new", "New", ["confirmed", "awaiting_vendor"]],
   ["preparing", "Preparing", ["preparing"]],
   ["ready", "Ready", ["ready"]],
   ["in_delivery", "With driver", ["picked_up", "out_for_delivery"]],
@@ -44,9 +44,10 @@ type Order = {
   handoverPin: string | null;
 };
 type Action = "accept" | "decline" | "ready" | "collected" | "no_show";
-const activeStatuses = ["awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
+const activeStatuses = ["confirmed", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
 const historyStatuses = ["delivered", "collected", "declined", "cancelled", "expired", "no_show"];
 const statusLabel: Record<string, string> = {
+  confirmed: "Confirmed · payment at delivery",
   awaiting_vendor: "New order",
   preparing: "Preparing",
   ready: "Ready",
@@ -235,7 +236,7 @@ export function AdminManagedOrders() {
               </div>
               <div className="flex min-w-[180px] flex-col gap-2 lg:items-end">
                 <p className="text-xl font-black">{zar(order.total_cents)}</p>
-                {order.status === "awaiting_vendor" && <div className="flex gap-2">
+                {(order.status === "confirmed" || order.status === "awaiting_vendor") && <div className="flex gap-2">
                   <button className="btn btn-secondary" type="button" disabled={Boolean(busy[order.id])} onClick={() => void act(order, "decline")}>{busy[order.id] === "decline" ? "Declining…" : "Decline"}</button>
                   <button className="btn btn-primary" type="button" disabled={Boolean(busy[order.id])} onClick={() => void accept(order)}>{busy[order.id] === "accept" ? "Accepting…" : `Accept · ${order.is_immediate ? "Ready now" : `${order.prep_minutes ?? order.default_prep_minutes} min`}`}</button>
                 </div>}

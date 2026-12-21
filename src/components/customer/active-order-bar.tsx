@@ -16,10 +16,11 @@ type ActiveOrder = {
   vendors?: { business_name: string; department?: string | null } | null;
 };
 
-const ACTIVE = new Set(["pending_payment", "scheduled", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"]);
+const ACTIVE = new Set(["pending_payment", "confirmed", "scheduled", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"]);
 
 function statusLine(order: ActiveOrder) {
   if (order.status === "pending_payment") return "Finish your payment";
+  if (order.status === "confirmed") return "Order confirmed";
   if (order.status === "scheduled") return order.scheduled_delivery_at
     ? `Scheduled · delivery from ${new Intl.DateTimeFormat("en-ZA", { timeZone: "Africa/Johannesburg", hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }).format(new Date(order.scheduled_delivery_at))}`
     : "Scheduled for the next delivery window";

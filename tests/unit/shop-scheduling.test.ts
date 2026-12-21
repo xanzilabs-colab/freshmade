@@ -48,12 +48,12 @@ describe("Shop scheduled delivery estimates", () => {
     expect(estimate?.deliveryAt.toISOString()).toBe("2026-12-18T08:30:00.000Z");
   });
 
-  it("pushes the estimate back for active and previously scheduled orders", () => {
+  it("pushes the estimate back for confirmed and previously scheduled orders", () => {
     const estimate = estimateShopSchedule(
       new Date("2026-12-17T15:06:00.000Z"),
       hours,
       [
-        order({ status: "awaiting_vendor", prep_minutes: 20 }),
+        order({ status: "confirmed", prep_minutes: 20 }),
         order({ status: "scheduled", scheduled_release_at: "2026-12-18T07:00:00.000Z" }),
       ],
       20,

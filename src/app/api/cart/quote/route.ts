@@ -105,7 +105,7 @@ export async function POST(request: Request) {
     }));
     const vendorById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
     const { data: activeOrderRows, error: activeOrdersError } = await admin.from("orders")
-      .select("vendor_id").in("vendor_id", vendorIds).in("status", ["pending_payment", "awaiting_vendor", "preparing"]);
+      .select("vendor_id").in("vendor_id", vendorIds).in("status", ["pending_payment", "confirmed", "awaiting_vendor", "preparing"]);
     if (activeOrdersError) throw activeOrdersError;
     const activeCountByVendor = new Map<string, number>();
     for (const order of activeOrderRows ?? []) activeCountByVendor.set(order.vendor_id, (activeCountByVendor.get(order.vendor_id) ?? 0) + 1);

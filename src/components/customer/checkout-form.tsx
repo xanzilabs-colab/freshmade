@@ -137,8 +137,7 @@ export function CheckoutForm() {
       "wallet",
       "card",
       "pay_online",
-      fulfilment === "delivery" ? "cash_delivery" : "cash_collection",
-      fulfilment === "delivery" ? "card_delivery" : "card_collection",
+      ...(fulfilment === "delivery" ? ["cash_delivery", "card_delivery"] as const : []),
     ];
   useEffect(() => {
     if (scheduledShop && (paymentOption.includes("cash") || paymentOption.includes("_delivery") || paymentOption.includes("_collection"))) {
@@ -497,11 +496,8 @@ export function CheckoutForm() {
                   className={fulfilment === value ? "is-on" : ""}
                   onClick={() => {
                     setFulfilment(value);
-                    if (paymentOption === "cash_delivery" || paymentOption === "card_delivery") {
-                      setPaymentOption(value === "delivery" ? "card" : "cash_collection");
-                    }
-                    if (paymentOption === "cash_collection" || paymentOption === "card_collection") {
-                      setPaymentOption(value === "delivery" ? "card" : "card_collection");
+                    if (value === "collection" && (paymentOption === "cash_delivery" || paymentOption === "card_delivery")) {
+                      setPaymentOption("card");
                     }
                   }}
                 >
@@ -654,7 +650,7 @@ export function CheckoutForm() {
               <label className="cm-pay-save"><input type="checkbox" checked={saveCard} onChange={(event) => setSaveCard(event.target.checked)} /><span>Save this card for next time. Paystack securely stores the reusable authorization.</span></label>
               <p className="cm-co-secure">{Icon.lock}You will enter card details on Paystack. Fetcha never stores your PAN or CVV.</p>
             </div>}
-            {paymentOption === "card_delivery" || paymentOption === "card_collection"
+            {paymentOption === "card_delivery"
               ? <p className="cm-co-secure">{Icon.lock}The order stays unpaid until the vendor or driver confirms payment received.</p>
               : <p className="cm-co-secure">{Icon.lock}Online payments are verified by Paystack before the order is accepted.</p>}
           </section>

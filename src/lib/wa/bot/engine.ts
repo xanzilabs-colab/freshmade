@@ -379,12 +379,12 @@ async function listVendorOrders(vendorId: string, reply: Reply) {
   const { data: orders, error } = await supabaseAdmin().from("orders")
     .select("id,number,status,fulfilment,total_cents,order_items(name_snapshot,quantity)")
     .eq("vendor_id", vendorId)
-    .in("status", ["awaiting_vendor", "preparing", "ready"])
+    .in("status", ["confirmed", "awaiting_vendor", "preparing", "ready"])
     .order("created_at", { ascending: false })
     .limit(10);
   if (error) throw error;
   if (!orders?.length) return reply({ type: "text", body: "There are no active orders to manage right now. I’ll message you when a new order arrives. Type MENU to manage your shop or HELP for WhatsApp commands." });
-  const newCount = orders.filter((order) => order.status === "awaiting_vendor").length;
+  const newCount = orders.filter((order) => order.status === "confirmed" || order.status === "awaiting_vendor").length;
   const preparingCount = orders.filter((order) => order.status === "preparing").length;
   const readyCount = orders.filter((order) => order.status === "ready").length;
   return reply({
@@ -395,7 +395,7 @@ async function listVendorOrders(vendorId: string, reply: Reply) {
       title: "Active orders",
       rows: orders.map((order) => ({
         id: `ord:open:${order.id}`,
-        title: `#${order.number} · ${order.status === "awaiting_vendor" ? "New" : order.status === "preparing" ? "Preparing" : "Ready"}`,
+        title: `#${order.number} · ${order.status === "confirmed" || order.status === "awaiting_vendor" ? "New" : order.status === "preparing" ? "Preparing" : "Ready"}`,
         description: `${order.order_items.length} item${order.order_items.length === 1 ? "" : "s"} · R${(order.total_cents / 100).toFixed(2)}`,
       })),
     }],
@@ -415,7 +415,7 @@ async function handleOrderButton(input: WaIn, reply: Reply, vendor: { id: string
   const itemLines = order.order_items.map((item) => `${item.quantity}× ${item.name_snapshot}`).join("\n");
   const summary = `Order #${order.number}\n${itemLines}\nTotal: R${(order.total_cents / 100).toFixed(2)}`;
   if (action === "open") {
-    if (order.status === "awaiting_vendor") {
+    if (order.status === "confirmed" || order.status === "awaiting_vendor") {
       return reply(buttons(`${summary}\n\nWould you like to accept this order?`, [
         { id: `ord:acc:${order.id}`, title: "Accept" },
         { id: `ord:dec:${order.id}`, title: "Decline" },
@@ -433,7 +433,7 @@ async function handleOrderButton(input: WaIn, reply: Reply, vendor: { id: string
     }
     return reply({ type: "text", body: `${summary}\n\nThis order is waiting for its driver. No vendor action is needed.` });
   }
-  if (action === "acc" && order.status === "awaiting_vendor") {
+  if (action === "acc" && (order.status === "confirmed" || order.status === "awaiting_vendor")) {
     const updated = await vendorAccept(order.id, vendor.id);
     if (updated.status === "preparing") {
       return reply(buttons(`${summary}\n\nOrder accepted. Mark it ready when preparation is complete.`, [
@@ -442,7 +442,7 @@ async function handleOrderButton(input: WaIn, reply: Reply, vendor: { id: string
     }
     return reply({ type: "text", body: `Order #${order.number} accepted and marked ready. Check the vendor app for its handover code.` });
   }
-  if (action === "dec" && order.status === "awaiting_vendor") {
+  if (action === "dec" && (order.status === "confirmed" || order.status === "awaiting_vendor")) {
     await transitionOrder({ orderId: order.id, to: "declined", actor: { role: "vendor", vendorId: vendor.id }, note: "Declined on WhatsApp" });
     return reply({ type: "text", body: `Order #${order.number} declined. The customer will be notified.` });
   }
@@ -473,13 +473,13 @@ async function handleVendorOrderCommand(
   if (error) throw error;
   if (!order) return reply({ type: "text", body: `I couldn't find order #${input.orderNumber} for your shop. Reply ORDERS to see your open orders.` });
 
-  if (input.action === "accept" && order.status === "awaiting_vendor") {
+  if (input.action === "accept" && (order.status === "confirmed" || order.status === "awaiting_vendor")) {
     const updated = await vendorAccept(order.id, vendor.id);
     return reply({ type: "text", body: updated.status === "preparing"
       ? `Order #${order.number} accepted. It is now being prepared. Reply READY ${order.number} when it is finished.`
       : `Order #${order.number} accepted and marked ready. The driver will collect it.` });
   }
-  if (input.action === "decline" && order.status === "awaiting_vendor") {
+  if (input.action === "decline" && (order.status === "confirmed" || order.status === "awaiting_vendor")) {
     await transitionOrder({ orderId: order.id, to: "declined", actor: { role: "vendor", vendorId: vendor.id }, note: "Declined on WhatsApp" });
     return reply({ type: "text", body: `Order #${order.number} declined. The customer will be notified.` });
   }

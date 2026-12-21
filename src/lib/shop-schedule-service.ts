@@ -12,7 +12,7 @@ export async function estimateShopOrderSchedule(vendorIds: readonly string[], no
     admin.from("vendor_hours").select("vendor_id,dow,open_time,close_time").in("vendor_id", ids),
     admin.from("orders")
       .select("vendor_id,status,prep_minutes,ready_eta,awaiting_since,created_at,scheduled_release_at")
-      .in("vendor_id", ids).in("status", ["awaiting_vendor", "preparing", "scheduled"]),
+      .in("vendor_id", ids).in("status", ["confirmed", "awaiting_vendor", "preparing", "scheduled"]),
   ]);
   if (vendorError) throw vendorError;
   if (hoursError) throw hoursError;

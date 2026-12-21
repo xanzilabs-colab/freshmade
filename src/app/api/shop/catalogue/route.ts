@@ -153,7 +153,7 @@ export async function GET(request: Request) {
   const [{ data: vendorHours, error: hoursError }, queueResult] = await Promise.all([
     admin.from("vendor_hours").select("vendor_id,dow,open_time,close_time").in("vendor_id", eligibleVendorIds),
     admin.from("orders").select("vendor_id,status,prep_minutes,ready_eta,awaiting_since,created_at,scheduled_release_at")
-      .in("vendor_id", eligibleVendorIds).in("status", ["awaiting_vendor", "preparing", "scheduled"]),
+      .in("vendor_id", eligibleVendorIds).in("status", ["confirmed", "awaiting_vendor", "preparing", "scheduled"]),
   ]);
   if (hoursError) {
     console.error("Could not load Shop opening hours.", hoursError);
@@ -179,7 +179,7 @@ export async function GET(request: Request) {
     console.warn("Scheduled Shop migration is not applied; showing products without schedule estimates.");
     const { data: legacyQueue, error: legacyQueueError } = await admin.from("orders")
       .select("vendor_id,status,prep_minutes,ready_eta,awaiting_since,created_at")
-      .in("vendor_id", eligibleVendorIds).in("status", ["awaiting_vendor", "preparing"]);
+      .in("vendor_id", eligibleVendorIds).in("status", ["confirmed", "awaiting_vendor", "preparing"]);
     if (legacyQueueError) {
       console.error("Could not load Shop order queue.", legacyQueueError);
       return NextResponse.json({ error: "Could not load shop availability." }, { status: 500 });

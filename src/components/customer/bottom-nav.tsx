@@ -15,7 +15,7 @@ const items = [
   { href: "/parcels", label: "Parcel", icon: "parcel" },
 ] as const;
 
-const LIVE_STATUSES = ["pending_payment", "scheduled", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
+const LIVE_STATUSES = ["pending_payment", "confirmed", "scheduled", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
 
 const navIconAssets = {
   eats: ["/assets/icons-more/eats-unselected.svg", "/assets/icons-more/eats-selected.svg"],

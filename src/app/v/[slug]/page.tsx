@@ -29,7 +29,7 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
   if (!vendor || (vendor.compliance_documents_due_at && Date.parse(vendor.compliance_documents_due_at) <= Date.now())) notFound();
   const [{ data: isOpen, error: openError }, { data: activeOrders, error: activeOrdersError }, reviewStats, platformSettings, { data: categories, error: categoryError }] = await Promise.all([
     admin.rpc("vendor_is_open_now", { p_vendor: vendor.id }),
-    admin.from("orders").select("id").eq("vendor_id", vendor.id).in("status", ["pending_payment", "awaiting_vendor", "preparing"]),
+    admin.from("orders").select("id").eq("vendor_id", vendor.id).in("status", ["pending_payment", "confirmed", "awaiting_vendor", "preparing"]),
     getReviewStats(admin, "shop", vendor.id),
     getSettings(),
     admin.from("categories").select("id,slug,parent_id"),

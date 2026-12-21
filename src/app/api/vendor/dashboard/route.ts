@@ -35,7 +35,7 @@ export async function GET() {
       admin.from("vendor_private").select("location_confirmed_at,bank_name,account_type,account_holder,account_number_enc,branch_code,id_doc_path,selfie_path,bank_proof_path").eq("vendor_id", vendor.id).maybeSingle(),
       admin.rpc("vendor_wallet", { p_vendor: vendor.id }).single(),
       admin.from("orders").select("id,status,total_cents").eq("vendor_id", vendor.id).gte("created_at", new Date(new Date().setHours(0, 0, 0, 0)).toISOString()),
-      admin.from("orders").select("id").eq("vendor_id", vendor.id).in("status", ["pending_payment", "awaiting_vendor", "preparing"]),
+      admin.from("orders").select("id").eq("vendor_id", vendor.id).in("status", ["pending_payment", "confirmed", "awaiting_vendor", "preparing"]),
     ]);
     const queryError = itemsError ?? catalogueItemsError ?? hoursError ?? pinError ?? walletError ?? ordersError ?? activeOrdersError;
     if (queryError) throw queryError;

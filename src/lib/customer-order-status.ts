@@ -27,6 +27,7 @@ export function customerOrderStep(order: CustomerOrderStatus) {
 
 export function customerOrderStatusLabel(order: CustomerOrderStatus) {
   if (order.status === "pending_payment") return "Payment required";
+  if (order.status === "confirmed") return "Order confirmed";
   if (order.status === "scheduled") return "Scheduled for shop opening";
   if (order.status === "awaiting_vendor") return "Waiting for shop acceptance";
   if (order.status === "preparing") return "Being prepared";

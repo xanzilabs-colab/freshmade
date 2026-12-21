@@ -126,7 +126,7 @@ export async function GET(request: Request) {
   const [statuses, { data: activeOrders, error: activeOrdersError }] = await Promise.all([
     Promise.all(visibleRows.map((vendor) => admin.rpc("vendor_is_open_now", { p_vendor: vendor.id }))),
     visibleRows.length
-      ? admin.from("orders").select("vendor_id").in("vendor_id", visibleRows.map((vendor) => vendor.id)).in("status", ["pending_payment", "awaiting_vendor", "preparing"])
+      ? admin.from("orders").select("vendor_id").in("vendor_id", visibleRows.map((vendor) => vendor.id)).in("status", ["pending_payment", "confirmed", "awaiting_vendor", "preparing"])
       : Promise.resolve({ data: [], error: null }),
   ]);
   if (statuses.some((status) => status.error)) return Response.json({ error: "Could not load vendor availability." }, { status: 500 });

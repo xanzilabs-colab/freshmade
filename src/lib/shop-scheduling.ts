@@ -80,7 +80,7 @@ export function estimateShopSchedule(
 
   let releaseAt = firstSlot.opensAt;
   const waitingOrders = queue
-    .filter((order) => order.status === "awaiting_vendor")
+    .filter((order) => order.status === "confirmed" || order.status === "awaiting_vendor")
     .slice()
     .sort((a, b) => (a.awaiting_since ?? a.created_at).localeCompare(b.awaiting_since ?? b.created_at));
   const preparingOrders = queue.filter((order) => order.status === "preparing");
