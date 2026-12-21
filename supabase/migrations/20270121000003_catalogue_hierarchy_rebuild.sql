@@ -2893,9 +2893,9 @@ where mapping.legacy_category_id = product.category_id;
 update public.shop_catalogue_products product
 set subcategory_id = only_subcategory.id
 from (
-  select category_id, min(id) id, count(*) subcategory_count
-  from public.shop_catalogue_subcategories
-  group by category_id
+  select subcategory.category_id
+  from public.shop_catalogue_subcategories subcategory
+  group by subcategory.category_id
   having count(*) = 1
 ) only_category
 join public.shop_catalogue_subcategories only_subcategory

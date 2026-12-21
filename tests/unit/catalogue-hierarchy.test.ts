@@ -13,6 +13,7 @@ describe("new catalogue hierarchy source", () => {
     expect(migration).toContain("-- alter table public.shop_catalogue_products alter column subcategory_id set not null;");
     expect(migration).toContain("category_slug_conflicts");
     expect(migration).toContain("-legacy-");
+    expect(migration).not.toContain("min(id)");
     expect(rollback).toContain("drop table if exists public.shop_catalogue_subcategories");
   });
 });
