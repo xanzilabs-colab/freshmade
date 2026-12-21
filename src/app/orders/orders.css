@@ -3216,7 +3216,9 @@ dialog.cm-rsheet .cm-rmodal h2 {
 
 .otk{position:fixed;inset:0;z-index:90;max-width:480px;margin:0 auto;overflow:hidden;background:#fff;color:var(--fm-ink);font-family:var(--fm-body)}
 .otk--empty{display:grid;place-content:center;justify-items:center;gap:12px}
-.otk .otk-map{position:absolute;inset:0}
+.otk .otk-map{position:absolute;inset:0;z-index:0;background:#eef0ec}
+.otk-map-error{position:absolute;z-index:1;top:50%;left:50%;max-width:calc(100% - 40px);margin:0;padding:12px 16px;transform:translate(-50%,-50%);border-radius:14px;background:#fff;color:var(--fm-ink);box-shadow:0 4px 18px #0d242325;text-align:center}
+.otk .maplibregl-ctrl-bottom-right{bottom:196px}
 .otk-head{position:absolute;inset:0 0 auto;z-index:2;padding:calc(12px + env(safe-area-inset-top)) 18px 34px;background:linear-gradient(var(--tone) 55%,transparent);pointer-events:none}
 .otk-head button,.otk-head a{pointer-events:auto}
 .otk-nav,.otk-between,.otk-hero,.otk-line{display:flex;align-items:center;justify-content:space-between;gap:12px}

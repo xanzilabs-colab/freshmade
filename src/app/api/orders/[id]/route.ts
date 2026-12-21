@@ -88,12 +88,21 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       )];
     }));
     const codeVisible = ["ready", "picked_up", "out_for_delivery", "delivered", "collected"].includes(order.status);
-    const [{ data: pin }, { data: location }] = codeVisible ? await Promise.all([
-      admin.from("order_pins").select("pin").eq("order_id", id).eq("kind", "customer").maybeSingle(),
-      order.fulfilment === "collection" && order.status !== "awaiting_vendor" && order.status !== "pending_payment"
-        ? admin.from("vendor_pin_v").select("lat,lng,landmark_note,entrance_photo_path").eq("vendor_id", order.vendor_id).maybeSingle()
-        : Promise.resolve({ data: null }),
-    ]) : [{ data: null }, { data: null }];
+    const [pinResult, shopResult, homeResult] = await Promise.all([
+      codeVisible
+        ? admin.from("order_pins").select("pin").eq("order_id", id).eq("kind", "customer").maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      admin.from("vendor_pin_v").select("lat,lng,landmark_note,entrance_photo_path")
+        .eq("vendor_id", order.vendor_id).maybeSingle(),
+      order.fulfilment === "collection"
+        ? Promise.resolve({ data: null, error: null })
+        : admin.from("group_dropoff_v").select("lat,lng").eq("group_id", order.group_id).maybeSingle(),
+    ]);
+    if (pinResult.error) throw pinResult.error;
+    if (shopResult.error) throw shopResult.error;
+    if (homeResult.error) throw homeResult.error;
+    const pin = pinResult.data;
+    const location = order.fulfilment === "collection" && codeVisible ? shopResult.data : null;
     let review = null;
     if (["delivered", "collected"].includes(order.status) && !order.is_demo) {
       const [{ data: shopReview, error: shopReviewError }, { data: productReviews, error: productReviewsError }] = await Promise.all([
@@ -126,6 +135,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       group,
       pin: pin?.pin ?? null,
       tracking: {
+        shop: shopResult.data ? { lat: shopResult.data.lat, lng: shopResult.data.lng } : null,
+        home: homeResult.data ? { lat: homeResult.data.lat, lng: homeResult.data.lng } : null,
         driver: driverLocation,
         paymentMethod: group?.payment_method ?? order.payment_method,
         paymentStatus: group?.payment_status ?? order.payment_status,

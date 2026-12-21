@@ -16,8 +16,10 @@ import { usePolling } from "@/lib/polling/usePolling";
 import { formatOrderNumber } from "@/lib/order-number";
 import { customerOrderStatusLabel } from "@/lib/customer-order-status";
 import { ReviewOrderForm } from "./review-order-form";
+import { PushSubscribe } from "./push-subscribe";
 
 type Point = { lat: number; lng: number };
+type SupportStatus = { eligible: boolean; existingTicket: { id: string; number: number } | null };
 /** GET /api/orders/[id] should return this as `tracking`. Every field is optional. */
 export type TrackingDetails = {
   shop?: Point | null; home?: Point | null; driver?: Point | null; driverPhone?: string | null;
@@ -44,19 +46,56 @@ function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point
   const map = useRef<GLMap | null>(null);
   const markers = useRef<Record<string, Marker>>({});
   const fitted = useRef("");
+  const initialFocus = useRef(shop ?? home ?? driver);
   const [ready, setReady] = useState(false);
+  const [mapError, setMapError] = useState("");
   const lib = useRef<typeof import("maplibre-gl") | null>(null);
 
   useEffect(() => {
     let dead = false;
+    let loaded = false;
+    let reportedError = false;
+    let instance: GLMap | null = null;
+    let resizeObserver: ResizeObserver | null = null;
     void import("maplibre-gl").then((gl) => {
       if (dead || !box.current) return;
       lib.current = gl;
-      const m = new gl.Map({ container: box.current, style: "https://tiles.openfreemap.org/styles/positron", center: [29.4689, -23.9045], zoom: 12, attributionControl: { compact: true } });
+      const focus = initialFocus.current;
+      const m = new gl.Map({
+        container: box.current,
+        style: "https://tiles.openfreemap.org/styles/positron",
+        center: focus ? [focus.lng, focus.lat] : [29.4689, -23.9045],
+        zoom: focus ? 13 : 12,
+        attributionControl: { compact: true },
+      });
+      instance = m;
       map.current = m;
-      m.on("load", () => setReady(true));
+      resizeObserver = new ResizeObserver(() => m.resize());
+      resizeObserver.observe(box.current);
+      m.on("load", () => {
+        loaded = true;
+        setMapError("");
+        m.resize();
+        setReady(true);
+      });
+      m.on("error", (event) => {
+        if (loaded || reportedError) return;
+        reportedError = true;
+        console.error("Order tracking map failed to load.", event.error);
+        setMapError("The map could not load. Check your connection and try again.");
+      });
+    }).catch((reason: unknown) => {
+      if (dead) return;
+      console.error("Could not initialize the order tracking map.", reason);
+      setMapError("The map could not load. Check your connection and try again.");
     });
-    return () => { dead = true; map.current?.remove(); map.current = null; markers.current = {}; };
+    return () => {
+      dead = true;
+      resizeObserver?.disconnect();
+      instance?.remove();
+      if (map.current === instance) map.current = null;
+      markers.current = {};
+    };
   }, []);
 
   useEffect(() => {
@@ -89,7 +128,9 @@ function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point
     m.fitBounds(bounds, { padding: { top: 230, bottom: 250, left: 50, right: 50 }, maxZoom: 15, duration: 500 });
   }, [ready, shop, home, driver]);
 
-  return <div ref={box} className="otk-map" aria-label="Delivery map" />;
+  return <div ref={box} className="otk-map" aria-label="Delivery map">
+    {mapError && <p className="otk-map-error" role="status">{mapError}</p>}
+  </div>;
 }
 
 export function OrderTracking({ orderId, children }: { orderId: string; children?: ReactNode }) {
@@ -100,6 +141,8 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
   const [pin, setPin] = useState<string | null>(null);
   const [info, setInfo] = useState<TrackingDetails>({});
   const [error, setError] = useState("");
+  const [supportStatus, setSupportStatus] = useState<SupportStatus | null>(null);
+  const [supportError, setSupportError] = useState("");
   const [open, setOpen] = useState(false);
   const [showSteps, setShowSteps] = useState(true);
   const [review, setReview] = useState(false);
@@ -110,6 +153,25 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
   useEffect(() => {
     requireSavedCustomerSession().then(setCustomerId).catch(() => setError("Sign in to see this order."));
   }, []);
+
+  useEffect(() => {
+    if (!customerId) return;
+    let active = true;
+    setSupportStatus(null);
+    setSupportError("");
+    void fetch(`/api/support/order-status?orderId=${encodeURIComponent(orderId)}`, { cache: "no-store" })
+      .then(async (response) => {
+        const body = await response.json() as SupportStatus & { error?: string };
+        if (!response.ok) throw new Error(body.error ?? "Could not check order help options.");
+        if (active) setSupportStatus(body);
+      })
+      .catch((reason: unknown) => {
+        if (!active) return;
+        console.error("Could not load order support status.", reason);
+        setSupportError("Help options could not be loaded. Please try again shortly.");
+      });
+    return () => { active = false; };
+  }, [customerId, orderId]);
 
   const reload = useCallback(async (signal?: AbortSignal) => {
     if (!customerId) return;
@@ -152,6 +214,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
   const shop = info.shop ?? DEMO?.shop;
   const home = collection ? null : info.home ?? DEMO?.home;
   const driver = !collection && (stage === 3 || stage === 4) ? info.driver : null;
+  const helpHref = supportStatus?.existingTicket ? `/account/help/${supportStatus.existingTicket.id}` : `/orders/${orderId}/help`;
   const outside = stage === 4 && Boolean(info.driver && info.home && metres(info.driver, info.home) < 150);
   const name = order.vendors?.business_name ?? "Local shop";
   const title = stopped ? customerOrderStatusLabel(order) : outside ? "Driver outside" : done && collection ? "Collected" : order.status === "pending_payment" ? "Complete your payment" : order.status === "scheduled" ? "Order scheduled" : HEAD[stage];
@@ -208,7 +271,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
     <header className="otk-head" style={{ ["--tone" as string]: stopped ? "#f2f6f6" : TONE[stage] }}>
       <div className="otk-nav">
         <button className="otk-round" type="button" aria-label="Back to orders" onClick={() => router.push("/orders")}>‹</button>
-        <Link className="otk-help" href={`/account/support?order=${order.id}`}>Help</Link>
+        {supportStatus?.eligible && <Link className="otk-help" href={helpHref}>Help</Link>}
       </div>
       <div className="otk-hero">
         <div><h1>{title}</h1>{big && <p>{big}</p>}</div>
@@ -266,8 +329,12 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
         <section>
           <div className="otk-between"><h2>Order details</h2><em>#{formatOrderNumber(order)}</em></div>
           <dl>{rows.map(([label, value]) => value ? <div key={label}><dt>{label}</dt><dd>{value}</dd></div> : null)}</dl>
-          <Link className="otk-cta otk-cta--soft" href={`/account/support?order=${order.id}`}>Get help with this order</Link>
+          {supportStatus?.eligible && <Link className="otk-cta otk-cta--soft" href={helpHref}>
+            {supportStatus.existingTicket ? `View your request (T-${supportStatus.existingTicket.number})` : "Get help with this order"}
+          </Link>}
+          {supportError && <small className="otk-support-error" role="status">{supportError}</small>}
         </section>
+        <PushSubscribe appearance="order-switch" />
         {children}
         {(done || stopped) && order.status !== "cancelled" && <button className="otk-cta otk-stick" type="button" onClick={reorder}>↻ Reorder</button>}
       </div>
