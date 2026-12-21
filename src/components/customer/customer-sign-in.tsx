@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { usePolling } from "@/lib/polling/usePolling";
 import { clearClientReadCache } from "@/lib/client-read-cache";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { startGoogleAuth } from "@/lib/supabase/google";
@@ -46,59 +47,50 @@ export function CustomerSignIn({ mode = "sign_in" }: { mode?: "sign_in" | "sign_
     }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not check the current account."));
   }, []);
 
-  useEffect(() => {
-    if (!pendingLogin || loginTimedOut || loginFailed) return;
-    let active = true;
-    const supabase = supabaseBrowser();
-    const pollStatus = async () => {
-      try {
-        const response = await fetch(`/api/customer/auth/whatsapp/status?id=${encodeURIComponent(pendingLogin.id)}`, { cache: "no-store" });
-        const result = await response.json() as { status?: string; expiresAt?: string; error?: string };
-        if (!response.ok) throw new Error(result.error ?? "Could not check WhatsApp login status.");
-        if (!active) return;
-        if (result.status === "completed" && !exchangingLogin.current) {
-          exchangingLogin.current = true;
-          const exchange = await fetch("/api/customer/auth/whatsapp/exchange", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ pendingLoginId: pendingLogin.id }),
-          });
-          const exchangeResult = await exchange.json() as { error?: string };
-          if (!exchange.ok) throw new Error(exchangeResult.error ?? "Could not sign in to this customer account.");
-          window.location.assign("/orders");
-          return;
-        }
-        if (result.status === "failed") {
-          setLoginFailed(true);
-          return;
-        }
-        const expiry = result.expiresAt ? Date.parse(result.expiresAt) : Date.parse(pendingLogin.expiresAt);
-        if (result.status === "expired" || expiry <= Date.now()) setLoginTimedOut(true);
-      } catch (reason) {
-        if (active) {
-          setError(reason instanceof Error ? reason.message : "Could not check WhatsApp login status.");
-          exchangingLogin.current = false;
-        }
+  const pollStatus = useCallback(async (signal: AbortSignal) => {
+    if (!pendingLogin) return;
+    try {
+      const response = await fetch(`/api/customer/auth/whatsapp/status?id=${encodeURIComponent(pendingLogin.id)}`, {
+        cache: "no-store",
+        signal,
+      });
+      const result = await response.json() as { status?: string; expiresAt?: string; error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not check WhatsApp login status.");
+      if (signal.aborted) return;
+      if (result.status === "completed" && !exchangingLogin.current) {
+        exchangingLogin.current = true;
+        const exchange = await fetch("/api/customer/auth/whatsapp/exchange", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pendingLoginId: pendingLogin.id }),
+          signal,
+        });
+        const exchangeResult = await exchange.json() as { error?: string };
+        if (!exchange.ok) throw new Error(exchangeResult.error ?? "Could not sign in to this customer account.");
+        window.location.assign("/orders");
+        return;
       }
-    };
+      if (result.status === "failed") {
+        setLoginFailed(true);
+        return;
+      }
+      const expiry = result.expiresAt ? Date.parse(result.expiresAt) : Date.parse(pendingLogin.expiresAt);
+      if (result.status === "expired" || expiry <= Date.now()) setLoginTimedOut(true);
+    } catch (reason) {
+      if (!signal.aborted) {
+        setError(reason instanceof Error ? reason.message : "Could not check WhatsApp login status.");
+        exchangingLogin.current = false;
+      }
+    }
+  }, [pendingLogin]);
 
-    const channel = supabase.channel(`pending-login-${pendingLogin.id}`)
-      .on("postgres_changes", {
-        event: "UPDATE",
-        schema: "public",
-        table: "pending_logins",
-        filter: `id=eq.${pendingLogin.id}`,
-      }, () => { void pollStatus(); })
-      .subscribe();
-    const interval = window.setInterval(() => { void pollStatus(); }, 2000);
-    void pollStatus();
+  usePolling(pollStatus, 2000, Boolean(pendingLogin) && !loginTimedOut && !loginFailed);
 
-    return () => {
-      active = false;
-      window.clearInterval(interval);
-      void supabase.removeChannel(channel);
-    };
-  }, [loginFailed, loginTimedOut, pendingLogin]);
+  useEffect(() => {
+    if (!pendingLogin) return;
+    const timer = window.setTimeout(() => setLoginTimedOut(true), 120_000);
+    return () => window.clearTimeout(timer);
+  }, [pendingLogin]);
 
   async function startWhatsAppLogin(mode: "new" | "returning") {
     setBusy(true);
