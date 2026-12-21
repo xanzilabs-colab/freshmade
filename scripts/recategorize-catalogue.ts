@@ -9,7 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has("--dry-run");
 const batchArg = process.argv.find((arg) => arg.startsWith("--batch="));
-const batchSize = Math.max(1, Math.min(25, Number(batchArg?.split("=")[1] ?? 5)));
+const batchSize = Math.max(1, Math.min(10, Number(batchArg?.split("=")[1] ?? 5)));
 const sourceFile = process.argv.find((arg) => arg.startsWith("--source="))?.split("=")[1]
   ?? path.resolve(process.cwd(), "grocery_catalogue (2).json");
 const limitArg = process.argv.find((arg) => arg.startsWith("--limit="));
@@ -19,9 +19,10 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!supabaseUrl || !serviceRoleKey) throw new Error("Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
 
+const geminiKey = process.env.GEMINI_API_KEY;
 const openRouterKey = process.env.OPENROUTER_API_KEY;
 const groqKey = process.env.GROQ_API_KEY;
-if (!openRouterKey && !groqKey) throw new Error("Set OPENROUTER_API_KEY or GROQ_API_KEY.");
+if (!geminiKey && !openRouterKey && !groqKey) throw new Error("Set GEMINI_API_KEY, OPENROUTER_API_KEY, or GROQ_API_KEY.");
 
 const supabase = createClient(supabaseUrl, serviceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -47,6 +48,8 @@ type ProductRow = {
   category_id: string | null;
   department_id: string | null;
 };
+
+class AIProviderError extends Error {}
 
 async function loadHierarchy(): Promise<HierarchyRow[]> {
   const [{ data: departments, error: departmentError }, { data: categories, error: categoryError }, { data: subcategories, error: subcategoryError }] =
@@ -92,51 +95,71 @@ async function loadProducts(): Promise<ProductRow[]> {
 
 async function requestModel(prompt: string): Promise<unknown> {
   const providers = [
+    geminiKey ? {
+      kind: "gemini" as const,
+      endpoint: `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(geminiKey)}`,
+      title: "Gemini",
+    } : null,
     openRouterKey ? {
+      kind: "openai" as const,
       endpoint: "https://openrouter.ai/api/v1/chat/completions",
       model: "openai/gpt-6-luna",
-      key: openRouterKey,
+      apiKey: openRouterKey,
       title: "OpenRouter",
     } : null,
     groqKey ? {
+      kind: "openai" as const,
       endpoint: "https://api.groq.com/openai/v1/chat/completions",
       model: "openai/gpt-oss-120b",
-      key: groqKey,
+      apiKey: groqKey,
       title: "Groq",
     } : null,
   ].filter((provider): provider is NonNullable<typeof provider> => provider !== null);
 
-  let lastError: unknown;
+  const providerErrors: string[] = [];
   for (const provider of providers) {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
         const response = await fetch(provider.endpoint, {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${provider.key}`,
             "Content-Type": "application/json",
-            ...(provider.title === "OpenRouter" ? { "X-Title": "Fetcha catalogue re-categorisation" } : {}),
+            ...(provider.kind === "openai" ? {
+              Authorization: `Bearer ${provider.apiKey}`,
+              ...(provider.title === "OpenRouter" ? { "X-Title": "Fetcha catalogue re-categorisation" } : {}),
+            } : {}),
           },
-          body: JSON.stringify({
-            model: provider.model,
-            messages: [{ role: "user", content: prompt }],
-            temperature: 0,
-            max_tokens: 4_096,
-            response_format: { type: "json_object" },
-          }),
+          body: JSON.stringify(provider.kind === "gemini"
+            ? {
+              generationConfig: { responseMimeType: "application/json", temperature: 0, maxOutputTokens: 1_024 },
+              contents: [{ parts: [{ text: prompt }] }],
+            }
+            : {
+              model: provider.model,
+              messages: [{ role: "user", content: prompt }],
+              temperature: 0,
+              max_tokens: 1_024,
+              response_format: { type: "json_object" },
+            }),
           signal: AbortSignal.timeout(60_000),
         });
         const body = await response.json() as {
           choices?: Array<{ message?: { content?: string } }>;
-          error?: { message?: string };
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          error?: { message?: string; status?: string };
         };
-        if (!response.ok) throw new Error(body.error?.message ?? `${provider.title} returned HTTP ${response.status}.`);
-        const content = body.choices?.[0]?.message?.content;
+        if (!response.ok) throw new Error(`${provider.title} returned HTTP ${response.status}: ${body.error?.message ?? "request failed"}`);
+        const content = provider.kind === "gemini"
+          ? body.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("")
+          : body.choices?.[0]?.message?.content;
         if (!content) throw new Error(`${provider.title} returned no content.`);
         return JSON.parse(content) as unknown;
       } catch (error) {
-        lastError = error;
         const message = error instanceof Error ? error.message : String(error);
+        providerErrors.push(message);
+        const status = Number(message.match(/HTTP (\d{3})/)?.[1] ?? 0);
+        if ((status >= 400 && status < 500 && status !== 429)
+          || /\bRPD\b|requests per day|available credits|weight_exceeds_budget|RESOURCE_EXHAUSTED/i.test(message)) break;
         const retryMatch = message.match(/try again in ([0-9.]+)s/i);
         const delaySeconds = retryMatch ? Number(retryMatch[1]) : null;
         const delay = delaySeconds && Number.isFinite(delaySeconds)
@@ -146,7 +169,7 @@ async function requestModel(prompt: string): Promise<unknown> {
       }
     }
   }
-  throw lastError instanceof Error ? lastError : new Error("All AI providers failed.");
+  throw new AIProviderError(providerErrors.join(" | ") || "All AI providers failed.");
 }
 
 type DepartmentCategoryAssignment = {
@@ -167,10 +190,10 @@ function classifyPrompt(hierarchy: HierarchyRow[], products: ProductRow[]) {
     "Choose the exact department and category name for each product.",
     "Use null only if no department or category fits.",
     "Return only JSON:",
-    '{"assignments":[{"product_id":"uuid","department_name":"exact department or null","category_name":"exact category or null","confidence":0-1,"reason":"short reason"}]}',
+    '{"assignments":[{"product_index":0,"department_name":"exact department or null","category_name":"exact category or null","confidence":0-1,"reason":"short reason"}]}',
     `Departments and categories: ${JSON.stringify(departments)}`,
-    `Products: ${JSON.stringify(products.map((product) => ({
-      id: product.id,
+    `Products: ${JSON.stringify(products.map((product, product_index) => ({
+      product_index,
       name: product.name,
       description: product.description,
       brand: product.brand,
@@ -233,15 +256,16 @@ function validateDepartmentCategoryAssignments(value: unknown, hierarchy: Hierar
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid AI response.");
   const assignments = (value as { assignments?: unknown }).assignments;
   if (!Array.isArray(assignments)) throw new Error("AI response has no assignments array.");
-  const productIds = new Set(products.map((product) => product.id));
-  const seen = new Set<string>();
+  const seen = new Set<number>();
   const normalized = assignments.map((entry) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("Invalid assignment.");
     const row = entry as Record<string, unknown>;
-    if (typeof row.product_id !== "string" || !productIds.has(row.product_id) || seen.has(row.product_id)) {
-      throw new Error("Invalid or duplicate product ID.");
+    if (typeof row.product_index !== "number" || !Number.isInteger(row.product_index)
+      || row.product_index < 0 || row.product_index >= products.length || seen.has(row.product_index)) {
+      throw new Error("Invalid or duplicate product index.");
     }
-    seen.add(row.product_id);
+    seen.add(row.product_index);
+    const product = products[row.product_index];
     const departmentNameRaw = row.department_name === null ? null : typeof row.department_name === "string" ? row.department_name : undefined;
     const categoryNameRaw = row.category_name === null ? null : typeof row.category_name === "string" ? row.category_name : undefined;
     const department = departmentNameRaw ? nearestCatalogueName(departmentNameRaw, hierarchy) : null;
@@ -253,7 +277,7 @@ function validateDepartmentCategoryAssignments(value: unknown, hierarchy: Hierar
     if (typeof row.confidence !== "number" || row.confidence < 0 || row.confidence > 1) throw new Error("Invalid confidence.");
     if (typeof row.reason !== "string") throw new Error("Missing reason.");
     return {
-      product_id: row.product_id,
+      product_id: product.id,
       department_name: departmentName ?? null,
       category_name: categoryName ?? null,
       confidence: row.confidence,
@@ -270,11 +294,11 @@ function subcategoryPrompt(category: HierarchyRow["categories"][number], product
     "Use only subcategory names supplied below.",
     "Use null only if no subcategory fits.",
     "Return only JSON:",
-    '{"assignments":[{"product_id":"uuid","subcategory_name":"exact subcategory name or null","confidence":0-1,"reason":"short reason"}]}',
+    '{"assignments":[{"product_index":0,"subcategory_name":"exact subcategory name or null","confidence":0-1,"reason":"short reason"}]}',
     `Category: ${category.name}`,
     `Subcategories: ${JSON.stringify(category.subcategories.map((subcategory) => subcategory.name))}`,
-    `Products: ${JSON.stringify(products.map((product) => ({
-      id: product.id,
+    `Products: ${JSON.stringify(products.map((product, product_index) => ({
+      product_index,
       name: product.name,
       description: product.description,
       brand: product.brand,
@@ -291,15 +315,16 @@ function validateSubcategoryAssignments(
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid subcategory AI response.");
   const assignments = (value as { assignments?: unknown }).assignments;
   if (!Array.isArray(assignments)) throw new Error("Subcategory AI response has no assignments array.");
-  const productIds = new Set(products.map((product) => product.id));
-  const seen = new Set<string>();
+  const seen = new Set<number>();
   const normalized = assignments.map((entry) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("Invalid subcategory assignment.");
     const row = entry as Record<string, unknown>;
-    if (typeof row.product_id !== "string" || !productIds.has(row.product_id) || seen.has(row.product_id)) {
-      throw new Error("Invalid or duplicate subcategory product ID.");
+    if (typeof row.product_index !== "number" || !Number.isInteger(row.product_index)
+      || row.product_index < 0 || row.product_index >= products.length || seen.has(row.product_index)) {
+      throw new Error("Invalid or duplicate subcategory product index.");
     }
-    seen.add(row.product_id);
+    seen.add(row.product_index);
+    const product = products[row.product_index];
     const subcategoryName = row.subcategory_name === null
       ? null
       : typeof row.subcategory_name === "string"
@@ -312,7 +337,7 @@ function validateSubcategoryAssignments(
     if (typeof row.confidence !== "number" || row.confidence < 0 || row.confidence > 1) throw new Error("Invalid subcategory confidence.");
     if (typeof row.reason !== "string") throw new Error("Missing subcategory reason.");
     return {
-      product_id: row.product_id,
+      product_id: product.id,
       subcategory: resolvedSubcategory,
       confidence: row.confidence,
       reason: row.reason.slice(0, 500),
@@ -368,6 +393,7 @@ async function main() {
         if (product) departmentCategoryAssignments.push({ ...assignment, product });
       }
     } catch (error) {
+      if (error instanceof AIProviderError) throw error;
       failed += batch.length;
       console.error(JSON.stringify({
         batch: `${offset + 1}-${Math.min(offset + batchSize, products.length)}`,
@@ -418,8 +444,8 @@ async function main() {
     const category = department?.categories.find((row) => row.name === first.category_name);
     if (!department || !category) continue;
 
-    for (let offset = 0; offset < assignmentGroup.length; offset += 25) {
-      const groupBatch = assignmentGroup.slice(offset, offset + 25);
+    for (let offset = 0; offset < assignmentGroup.length; offset += 10) {
+      const groupBatch = assignmentGroup.slice(offset, offset + 10);
       try {
         const response = await requestModel(subcategoryPrompt(category, groupBatch.map((item) => item.product)));
         const subcategoryAssignments = validateSubcategoryAssignments(
@@ -448,6 +474,12 @@ async function main() {
                 .eq("catalogue_product_id", subcategoryAssignment.product_id)
                 .is("subcategory_id", null);
               if (vendorProductError) throw vendorProductError;
+              const { error: reviewError } = await supabase.from("shop_catalogue_category_review")
+                .update({ status: "applied" })
+                .eq("product_kind", "catalogue")
+                .eq("product_id", subcategoryAssignment.product_id)
+                .eq("status", "needs_review");
+              if (reviewError) throw reviewError;
             }
             autoAssigned += 1;
           } else {
@@ -481,6 +513,7 @@ async function main() {
           }
         }
       } catch (error) {
+        if (error instanceof AIProviderError) throw error;
         failed += groupBatch.length;
         console.error(JSON.stringify({
           category: `${first.department_name} > ${first.category_name}`,
