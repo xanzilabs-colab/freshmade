@@ -11,6 +11,8 @@ import { optionSummary } from "@/lib/product-options";
 import { requireSavedCustomerSession } from "@/lib/customer-session";
 import { getCustomerOrderSnapshot, setCustomerOrderSnapshot, type CustomerOrder } from "@/lib/customer-order-cache";
 import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
+import { usePolling } from "@/lib/polling/usePolling";
+import { shouldWaitForPaidOrder } from "@/lib/paid-order-confirmation";
 import { customerOrderStep, customerOrderStatusLabel, customerOrderSteps } from "@/lib/customer-order-status";
 import { OrdersBottomDock } from "./orders-bottom-dock";
 import { ReviewOrderForm } from "./review-order-form";
@@ -48,7 +50,7 @@ function itemCount(order: CustomerOrder) {
   return order.order_items.reduce((count, item) => count + item.quantity, 0);
 }
 
-export function OrdersList({ paymentComplete = false }: { paymentComplete?: boolean }) {
+export function OrdersList({ paymentComplete = false, paidGroupId }: { paymentComplete?: boolean; paidGroupId?: string }) {
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [pins, setPins] = useState<Record<string, string>>({});
   const [loaded, setLoaded] = useState(false);
@@ -60,6 +62,9 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
   const [hasSnapshot, setHasSnapshot] = useState(false);
   const [filter, setFilter] = useState<"all" | "live" | "past">("all");
   const [reviewOrderId, setReviewOrderId] = useState<string | null>(null);
+  const [paymentConfirmation, setPaymentConfirmation] = useState<"checking" | "delayed" | "failed" | "refunded" | null>(paidGroupId ? "checking" : null);
+  const [paymentCheckError, setPaymentCheckError] = useState<string | null>(null);
+  const [paymentCheckAttempt, setPaymentCheckAttempt] = useState(0);
   const cart = useCart();
   const router = useRouter();
 
@@ -67,12 +72,13 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
     if (paymentComplete && cart.lines.length) cart.clear();
   }, [cart, paymentComplete]);
 
-  const reload = useCallback(async () => {
-    if (!customerId) return;
+  const reload = useCallback(async (signal?: AbortSignal) => {
+    if (!customerId || signal?.aborted) return;
     try {
-      const response = await fetch("/api/orders", { cache: "no-store" });
+      const response = await fetch("/api/orders", { cache: "no-store", signal });
       const body = await response.json() as { orders?: CustomerOrder[]; error?: string; accountRequired?: boolean };
       if (!response.ok) throw new Error(body.error ?? "Could not load orders.");
+      if (signal?.aborted) return;
       const snapshot = { orders: body.orders ?? [], accountRequired: Boolean(body.accountRequired) };
       setCustomerOrderSnapshot(customerId, snapshot);
       setOrders(snapshot.orders);
@@ -80,9 +86,10 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
       setHasSnapshot(true);
       setError("");
     } catch (reason) {
+      if (signal?.aborted) return;
       setError(reason instanceof Error ? reason.message : "Could not load orders.");
     } finally {
-      setLoaded(true);
+      if (!signal?.aborted) setLoaded(true);
     }
   }, [customerId]);
 
@@ -116,12 +123,61 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
   }, []);
 
   const customerOrdersFilter = customerId ? `customer_id=eq.${customerId}` : undefined;
-  useRealtimeRow({ table: "orders", filter: customerOrdersFilter, onChange: reload, enabled: sessionReady && Boolean(customerId) });
+  useRealtimeRow({ table: "orders", filter: customerOrdersFilter, onChange: () => { void reload(); }, enabled: sessionReady && Boolean(customerId) });
+  usePolling(reload, 3_000, sessionReady && Boolean(customerId), false);
 
   useEffect(() => {
     if (!sessionReady) return;
     void reload();
   }, [reload, sessionReady]);
+
+  useEffect(() => {
+    if (!paidGroupId) {
+      setPaymentConfirmation(null);
+      setPaymentCheckError(null);
+      return;
+    }
+    if (!sessionReady || !customerId) return;
+    let active = true;
+    let timer: number | undefined;
+    const deadline = Date.now() + 60_000;
+
+    const checkPaymentOrder = async () => {
+      try {
+        const response = await fetch(`/api/orders?paidGroupId=${encodeURIComponent(paidGroupId)}`, { cache: "no-store" });
+        const body = await response.json() as { orderCreated?: boolean; paymentStatus?: string; error?: string };
+        if (!response.ok) throw new Error(body.error ?? "Could not confirm your order.");
+        if (!active) return;
+        setPaymentCheckError(null);
+        if (body.orderCreated) {
+          setPaymentConfirmation(null);
+          await reload();
+          return;
+        }
+        if (!shouldWaitForPaidOrder(body.paymentStatus ?? "", Boolean(body.orderCreated))) {
+          setPaymentConfirmation(body.paymentStatus === "failed" ? "failed" : "refunded");
+          return;
+        }
+      } catch (reason) {
+        if (active) setPaymentCheckError(reason instanceof Error ? reason.message : "Could not confirm your order.");
+      }
+
+      if (!active) return;
+      if (Date.now() >= deadline) {
+        setPaymentConfirmation("delayed");
+        return;
+      }
+      timer = window.setTimeout(() => void checkPaymentOrder(), 3000);
+    };
+
+    setPaymentConfirmation("checking");
+    setPaymentCheckError(null);
+    void checkPaymentOrder();
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [customerId, paidGroupId, paymentCheckAttempt, reload, sessionReady]);
 
   // fetch PINs for active orders that have one
   const pinIds = orders.filter((o) => PIN_STATUSES.includes(o.status)).map((o) => o.id).join(",");
@@ -177,6 +233,12 @@ export function OrdersList({ paymentComplete = false }: { paymentComplete?: bool
   return <div className="customer-app cm-orders-page cm-opage">
     <main className="cm-page">
       <div className="cm-orders-heading"><h1>Your orders</h1></div>
+      {paymentConfirmation === "checking" && <p className="fm-snackbar fm-snackbar--info" role="status">Payment received. We’re confirming your order and will show it here automatically.</p>}
+      {paymentConfirmation === "delayed" && <p className="fm-snackbar fm-snackbar--info" role="status">
+        {paymentCheckError ? `We couldn’t confirm your order yet: ${paymentCheckError}` : "Your payment was received, but the order is taking longer than usual to appear."} Please don’t pay again. <button type="button" onClick={() => setPaymentCheckAttempt((attempt) => attempt + 1)}>Check again</button>
+      </p>}
+      {paymentConfirmation === "failed" && <p className="fm-snackbar fm-snackbar--info" role="status">The checkout was marked failed, so no order was placed. If you were charged, contact support.</p>}
+      {paymentConfirmation === "refunded" && <p className="fm-snackbar fm-snackbar--info" role="status">The payment was refunded, so no order was placed. Check your payment method for the refund.</p>}
       <div className="cm-orders-filters" aria-label="Filter orders">
         {([
           ["all", "All"],

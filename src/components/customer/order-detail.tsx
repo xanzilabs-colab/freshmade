@@ -12,6 +12,7 @@ import { Loader } from "@/components/ui/loader";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { requireSavedCustomerSession } from "@/lib/customer-session";
 import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
+import { usePolling } from "@/lib/polling/usePolling";
 import { customerOrderStep, customerOrderStatusLabel, customerOrderSteps } from "@/lib/customer-order-status";
 import { OrderPinCard, OrderThumb } from "./order-ui";
 import { OrdersBottomDock } from "./orders-bottom-dock";
@@ -80,18 +81,31 @@ export function OrderDetail({ id }: { id: string }) {
   const [reviewRating, setReviewRating] = useState<number | undefined>();
   const cart = useCart();
   const router = useRouter();
-  const reload = useCallback(() => fetch(`/api/orders/${id}`, { cache: "no-store" }).then(async (response) => {
-    const body = await response.json() as Details & { error?: string };
-    if (!response.ok) throw new Error(body.error ?? "Could not load this order.");
-    setData(body);
-    setError("");
-  }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load this order.")), [id]);
+  const reload = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const response = await fetch(`/api/orders/${id}`, { cache: "no-store", signal });
+      const body = await response.json() as Details & { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not load this order.");
+      if (signal?.aborted) return;
+      setData(body);
+      setError("");
+    } catch (reason) {
+      if (signal?.aborted) return;
+      setError(reason instanceof Error ? reason.message : "Could not load this order.");
+    }
+  }, [id]);
   useRealtimeRow({
     table: "orders",
     filter: customerId ? `customer_id=eq.${customerId}` : undefined,
-    onChange: reload,
+    onChange: () => { void reload(); },
     enabled: sessionReady && Boolean(customerId),
   });
+  usePolling(
+    reload,
+    3_000,
+    sessionReady && Boolean(customerId) && !["delivered", "collected", "declined", "cancelled", "expired", "refunded", "no_show"].includes(data?.order.status ?? ""),
+    false,
+  );
 
   useEffect(() => {
     let active = true;

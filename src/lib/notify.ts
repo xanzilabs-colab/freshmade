@@ -495,7 +495,11 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
     .lte("next_attempt_at", new Date().toISOString()).order("created_at");
   if (options.channel) query = query.eq("channel", options.channel);
   if (options.vendorOrdersOnly) query = query.contains("payload", { kind: "vendor_new_order" });
-  if (options.orderId) query = query.contains("payload", { orderId: options.orderId });
+  if (options.orderId) {
+    query = options.channel === "push"
+      ? query.like("dedupe_key", `push:${options.orderId}:%`)
+      : query.contains("payload", { orderId: options.orderId });
+  }
   if (options.parcelId) query = query.contains("payload", { parcelId: options.parcelId });
   if (options.shopListId) query = query.contains("payload", { shopListId: options.shopListId });
   if (options.walletTransferId) query = query.contains("payload", { transferId: options.walletTransferId });

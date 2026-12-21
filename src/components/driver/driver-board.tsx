@@ -244,7 +244,10 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
             <article className="driver-card driver-job">
               <div className="driver-job-head">
                 <div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>{order.isParcel ? `Parcel ${formatOrderNumber(order)}` : `Order #${formatOrderNumber(order)}`} · {order.status === "ready" ? "Ready for pickup" : "Preparing"}{order.is_livestock_order ? " · Direct Live Stock delivery" : ""}</small></div>
-                <span className={`driver-chip ${order.status === "ready" ? "driver-chip-green" : "driver-chip-yellow"}`}>{order.status === "ready" ? "Ready" : "Preparing"}</span>
+                <span
+                  className={`driver-chip driver-status-chip ${order.status === "ready" ? "driver-chip-green" : "driver-chip-yellow"}`}
+                  aria-label={`Order status: ${order.status === "ready" ? "Ready for pickup" : "Preparing"}`}
+                >{order.status === "ready" ? "Ready" : "Preparing"}</span>
               </div>
               {order.pickup && <div className="driver-route"><div className="driver-stop">
                 <span className="driver-pin driver-pin-pickup">P</span><div><b>Pickup location</b><small>{order.pickup.landmark_note ?? "Vendor pickup point"}</small></div>
@@ -464,7 +467,7 @@ function DriverOrder({ order, reload }: { order: Order; reload: () => Promise<vo
   }
 
   return <article className="driver-card driver-job driver-job-active">
-    <div className="driver-job-head"><div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>{order.isParcel ? `Parcel ${formatOrderNumber(order)}` : `Order #${formatOrderNumber(order)}`}</small></div><span className="driver-chip driver-chip-green">{order.isParcel ? parcelStatusLabel(order.status, order.driver_arrived_at) : order.status.replaceAll("_", " ")}</span></div>
+    <div className="driver-job-head"><div><b>{order.vendors?.business_name ?? "Local vendor"}</b><small>{order.isParcel ? `Parcel ${formatOrderNumber(order)}` : `Order #${formatOrderNumber(order)}`}</small></div><span className="driver-chip driver-chip-green driver-status-chip" aria-label={order.isParcel ? parcelStatusLabel(order.status, order.driver_arrived_at) : order.status === "ready" ? "Ready for pickup" : order.status.replaceAll("_", " ")}>{order.isParcel ? parcelStatusLabel(order.status, order.driver_arrived_at) : order.status === "ready" ? "Ready" : order.status.replaceAll("_", " ")}</span></div>
     <div className="driver-facts"><span className="driver-chip">{deliveryEarning(order)}</span></div>
     {order.isParcel && <div className="driver-notice">{order.payment_status === "paid"
       ? order.paymentReceivedMethod ? `${order.paymentReceivedMethod === "cash" ? "Cash" : "Card"} fare collected.` : "Online payment received."

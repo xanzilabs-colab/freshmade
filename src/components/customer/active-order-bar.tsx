@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { usePolling } from "@/lib/polling/usePolling";
 import { formatOrderNumber } from "@/lib/order-number";
 
 type ActiveOrder = {
@@ -45,22 +46,25 @@ export function ActiveOrderBar() {
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [orders, setOrders] = useState<ActiveOrder[]>([]);
   const [paymentReturn, setPaymentReturn] = useState(false);
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch("/api/orders", { cache: "no-store" });
+      const response = await fetch("/api/orders", { cache: "no-store", signal });
       if (!response.ok) return;
       const body = await response.json() as { orders?: ActiveOrder[] };
+      if (signal?.aborted) return;
       setOrders((body.orders ?? []).filter((order) => ACTIVE.has(order.status)));
     } catch (error) {
+      if (signal?.aborted) return;
       console.error("Could not refresh active orders.", error);
     }
   }, []);
   useRealtimeRow({
     table: "orders",
     filter: customerId ? `customer_id=eq.${customerId}` : undefined,
-    onChange: reload,
+    onChange: () => { void reload(); },
     enabled: Boolean(customerId),
   });
+  usePolling(reload, 5_000, Boolean(customerId), false);
 
   useEffect(() => {
     let active = true;
@@ -81,10 +85,11 @@ export function ActiveOrderBar() {
   useEffect(() => {
     void reload();
     const authRetry = window.setTimeout(() => void reload(), 1500);
-    window.addEventListener("focus", reload);
+    const onFocus = () => { void reload(); };
+    window.addEventListener("focus", onFocus);
     return () => {
       window.clearTimeout(authRetry);
-      window.removeEventListener("focus", reload);
+      window.removeEventListener("focus", onFocus);
     };
   }, [reload]);
 
