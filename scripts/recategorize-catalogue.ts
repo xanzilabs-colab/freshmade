@@ -1,15 +1,19 @@
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
-import "dotenv/config";
+import dotenv from "dotenv";
+dotenv.config({ path: path.resolve(process.cwd(), ".env.local") });
+dotenv.config();
 import { createClient } from "@supabase/supabase-js";
 
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has("--dry-run");
 const batchArg = process.argv.find((arg) => arg.startsWith("--batch="));
-const batchSize = Math.max(1, Math.min(50, Number(batchArg?.split("=")[1] ?? 25)));
+const batchSize = Math.max(1, Math.min(25, Number(batchArg?.split("=")[1] ?? 5)));
 const sourceFile = process.argv.find((arg) => arg.startsWith("--source="))?.split("=")[1]
   ?? path.resolve(process.cwd(), "grocery_catalogue (2).json");
+const limitArg = process.argv.find((arg) => arg.startsWith("--limit="));
+const limit = limitArg ? Math.max(1, Number(limitArg.split("=")[1])) : null;
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -46,6 +50,8 @@ type ProductRow = {
 
 type Assignment = {
   product_id: string;
+  department_name: string | null;
+  category_name: string | null;
   subcategory_id: string | null;
   confidence: number;
   reason: string;
@@ -139,63 +145,151 @@ async function requestModel(prompt: string): Promise<unknown> {
         return JSON.parse(content) as unknown;
       } catch (error) {
         lastError = error;
-        await new Promise((resolve) => setTimeout(resolve, 750 * (attempt + 1)));
+        const message = error instanceof Error ? error.message : String(error);
+        const retryMatch = message.match(/try again in ([0-9.]+)s/i);
+        const delaySeconds = retryMatch ? Number(retryMatch[1]) : null;
+        const delay = delaySeconds && Number.isFinite(delaySeconds)
+          ? Math.min(Math.max(delaySeconds + 1, 15), 60) * 1000
+          : 750 * (attempt + 1);
+        await new Promise((resolve) => setTimeout(resolve, delay));
       }
     }
   }
   throw lastError instanceof Error ? lastError : new Error("All AI providers failed.");
 }
 
-function promptFor(hierarchy: HierarchyRow[], products: ProductRow[]) {
+type DepartmentCategoryAssignment = {
+  product_id: string;
+  department_name: string | null;
+  category_name: string | null;
+  confidence: number;
+  reason: string;
+};
+
+function classifyPrompt(hierarchy: HierarchyRow[], products: ProductRow[]) {
+  const departments = hierarchy.map((department) => ({
+    department: department.name,
+    categories: department.categories.map((category) => category.name),
+  }));
   return [
-    "You are categorising a South African shop catalogue.",
-    "Choose exactly one subcategory ID for each product.",
-    "Return only JSON with this shape:",
-    '{"assignments":[{"product_id":"uuid","subcategory_id":"uuid-or-null","confidence":0-1,"reason":"short reason"}]}',
-    "subcategory_id must be one of the supplied subcategory IDs. Use null only if no subcategory fits.",
-    "Do not invent IDs or rename categories.",
-    `Hierarchy: ${JSON.stringify(hierarchy)}`,
-    `Products: ${JSON.stringify(products)}`,
+    "Classify South African shop catalogue products.",
+    "Choose the exact department and category name for each product.",
+    "Use null only if no department or category fits.",
+    "Return only JSON:",
+    '{"assignments":[{"product_id":"uuid","department_name":"exact department or null","category_name":"exact category or null","confidence":0-1,"reason":"short reason"}]}',
+    `Departments and categories: ${JSON.stringify(departments)}`,
+    `Products: ${JSON.stringify(products.map((product) => ({
+      id: product.id,
+      name: product.name,
+      description: product.description,
+      brand: product.brand,
+      size: product.size_label,
+      current_department_id: product.department_id,
+      current_category_id: product.category_id,
+    })))}`,
   ].join("\n");
 }
 
-function validateAssignments(value: unknown, hierarchy: HierarchyRow[], products: ProductRow[]) {
+function validateDepartmentCategoryAssignments(value: unknown, hierarchy: HierarchyRow[], products: ProductRow[]) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid AI response.");
   const assignments = (value as { assignments?: unknown }).assignments;
   if (!Array.isArray(assignments)) throw new Error("AI response has no assignments array.");
-
   const productIds = new Set(products.map((product) => product.id));
-  const subcategories = new Map(hierarchy.flatMap((department) =>
-    department.categories.flatMap((category) =>
-      category.subcategories.map((subcategory) => [subcategory.id, subcategory] as const),
-    ),
-  ));
+  const departments = new Map(hierarchy.map((department) => [department.name, department]));
   const seen = new Set<string>();
-  return assignments.map((entry) => {
+  const normalized = assignments.map((entry) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("Invalid assignment.");
     const row = entry as Record<string, unknown>;
     if (typeof row.product_id !== "string" || !productIds.has(row.product_id) || seen.has(row.product_id)) {
       throw new Error("Invalid or duplicate product ID.");
     }
     seen.add(row.product_id);
-    if (row.subcategory_id !== null && (typeof row.subcategory_id !== "string" || !subcategories.has(row.subcategory_id))) {
-      throw new Error("AI chose an invalid subcategory ID.");
+    const departmentName = row.department_name === null ? null : typeof row.department_name === "string" ? row.department_name : undefined;
+    const categoryName = row.category_name === null ? null : typeof row.category_name === "string" ? row.category_name : undefined;
+    if (departmentName !== null && departmentName !== undefined && !departments.has(departmentName)) {
+      throw new Error(`Invalid department: ${departmentName}`);
     }
-    if (typeof row.confidence !== "number" || row.confidence < 0 || row.confidence > 1) {
-      throw new Error("Invalid confidence.");
+    if (departmentName && categoryName) {
+      const department = departments.get(departmentName);
+      if (!department?.categories.some((category) => category.name === categoryName)) {
+        throw new Error(`Invalid category ${categoryName} for ${departmentName}`);
+      }
     }
+    if (typeof row.confidence !== "number" || row.confidence < 0 || row.confidence > 1) throw new Error("Invalid confidence.");
     if (typeof row.reason !== "string") throw new Error("Missing reason.");
     return {
       product_id: row.product_id,
-      subcategory_id: row.subcategory_id as string | null,
+      department_name: departmentName ?? null,
+      category_name: categoryName ?? null,
       confidence: row.confidence,
       reason: row.reason.slice(0, 500),
-    } satisfies Assignment;
-  }).filter((assignment) => productIds.has(assignment.product_id));
+    } satisfies DepartmentCategoryAssignment;
+  });
+  if (normalized.length !== products.length) throw new Error(`AI returned ${normalized.length} assignments for ${products.length} products.`);
+  return normalized;
+}
+
+function subcategoryPrompt(category: HierarchyRow["categories"][number], products: ProductRow[]) {
+  return [
+    "Choose exactly one subcategory for each product.",
+    "Use only subcategory names supplied below.",
+    "Use null only if no subcategory fits.",
+    "Return only JSON:",
+    '{"assignments":[{"product_id":"uuid","subcategory_name":"exact subcategory name or null","confidence":0-1,"reason":"short reason"}]}',
+    `Category: ${category.name}`,
+    `Subcategories: ${JSON.stringify(category.subcategories.map((subcategory) => subcategory.name))}`,
+    `Products: ${JSON.stringify(products.map((product) => ({
+      id: product.id,
+      name: product.name,
+      description: product.description,
+      brand: product.brand,
+      size: product.size_label,
+    })))}`,
+  ].join("\n");
+}
+
+function validateSubcategoryAssignments(
+  value: unknown,
+  category: HierarchyRow["categories"][number],
+  products: ProductRow[],
+) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid subcategory AI response.");
+  const assignments = (value as { assignments?: unknown }).assignments;
+  if (!Array.isArray(assignments)) throw new Error("Subcategory AI response has no assignments array.");
+  const productIds = new Set(products.map((product) => product.id));
+  const subcategories = new Map(category.subcategories.map((subcategory) => [subcategory.name, subcategory]));
+  const seen = new Set<string>();
+  const normalized = assignments.map((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("Invalid subcategory assignment.");
+    const row = entry as Record<string, unknown>;
+    if (typeof row.product_id !== "string" || !productIds.has(row.product_id) || seen.has(row.product_id)) {
+      throw new Error("Invalid or duplicate subcategory product ID.");
+    }
+    seen.add(row.product_id);
+    const subcategoryName = row.subcategory_name === null
+      ? null
+      : typeof row.subcategory_name === "string"
+        ? row.subcategory_name
+        : undefined;
+    if (subcategoryName !== null && subcategoryName !== undefined && !subcategories.has(subcategoryName)) {
+      throw new Error(`Invalid subcategory name: ${subcategoryName}`);
+    }
+    if (typeof row.confidence !== "number" || row.confidence < 0 || row.confidence > 1) throw new Error("Invalid subcategory confidence.");
+    if (typeof row.reason !== "string") throw new Error("Missing subcategory reason.");
+    return {
+      product_id: row.product_id,
+      subcategory: subcategoryName ? subcategories.get(subcategoryName) ?? null : null,
+      confidence: row.confidence,
+      reason: row.reason.slice(0, 500),
+    };
+  });
+  if (normalized.length !== products.length) throw new Error(`Subcategory AI returned ${normalized.length} assignments for ${products.length} products.`);
+  return normalized;
 }
 
 async function confirmLiveRun() {
   if (dryRun) return true;
+  if (process.env.CATALOGUE_ALLOW_LIVE === "1") return true;
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   const answer = await new Promise<string>((resolve) => rl.question("Type APPLY to write assignments: ", resolve));
   rl.close();
@@ -205,7 +299,8 @@ async function confirmLiveRun() {
 async function main() {
   const hierarchy = await loadHierarchy();
   const sourceName = fs.existsSync(sourceFile) ? path.basename(sourceFile) : "supplied catalogue JSON";
-  const products = await loadProducts();
+  const allProducts = await loadProducts();
+  const products = limit ? allProducts.slice(0, limit) : allProducts;
   const batches = Math.ceil(products.length / batchSize);
   console.log(JSON.stringify({
     mode: dryRun ? "dry-run" : "live",
@@ -227,41 +322,15 @@ async function main() {
   let needsReview = 0;
   let failed = 0;
 
+  const departmentCategoryAssignments: Array<DepartmentCategoryAssignment & { product: ProductRow }> = [];
   for (let offset = 0; offset < products.length; offset += batchSize) {
     const batch = products.slice(offset, offset + batchSize);
     try {
-      const response = await requestModel(promptFor(hierarchy, batch));
-      const assignments = validateAssignments(response, hierarchy, batch);
+      const response = await requestModel(classifyPrompt(hierarchy, batch));
+      const assignments = validateDepartmentCategoryAssignments(response, hierarchy, batch);
       for (const assignment of assignments) {
-        if (assignment.subcategory_id && assignment.confidence >= 0.85) {
-          if (!dryRun) {
-            const { error } = await supabase.from("shop_catalogue_products")
-              .update({ subcategory_id: assignment.subcategory_id })
-              .eq("id", assignment.product_id)
-              .is("subcategory_id", null);
-            if (error) throw error;
-          }
-          autoAssigned += 1;
-        } else {
-          needsReview += 1;
-          if (!dryRun) {
-            const product = batch.find((row) => row.id === assignment.product_id);
-            const { error } = await supabase.from("shop_catalogue_category_review").upsert({
-              product_kind: "catalogue",
-              product_id: assignment.product_id,
-              catalogue_product_id: assignment.product_id,
-              current_department_id: product?.department_id ?? null,
-              current_category_id: product?.category_id ?? null,
-              proposed_subcategory_id: assignment.subcategory_id,
-              confidence: assignment.confidence,
-              reason: assignment.reason,
-              status: "needs_review",
-            }, { onConflict: "product_kind,product_id" });
-            if (error) throw error;
-          } else {
-            console.log(JSON.stringify({ proposal: assignment, mode: "review" }));
-          }
-        }
+        const product = batch.find((row) => row.id === assignment.product_id);
+        if (product) departmentCategoryAssignments.push({ ...assignment, product });
       }
     } catch (error) {
       failed += batch.length;
@@ -288,6 +357,129 @@ async function main() {
     }
     await new Promise((resolve) => setTimeout(resolve, 600));
   }
+
+  const grouped = new Map<string, Array<DepartmentCategoryAssignment & { product: ProductRow }>>();
+  for (const assignment of departmentCategoryAssignments) {
+    if (!assignment.department_name || !assignment.category_name) continue;
+    const key = `${assignment.department_name}\u0000${assignment.category_name}`;
+    const group = grouped.get(key) ?? [];
+    group.push(assignment);
+    grouped.set(key, group);
+  }
+
+  for (const [, assignmentGroup] of grouped) {
+    const first = assignmentGroup[0];
+    if (!first.department_name || !first.category_name) continue;
+    const department = hierarchy.find((row) => row.name === first.department_name);
+    const category = department?.categories.find((row) => row.name === first.category_name);
+    if (!department || !category) continue;
+
+    for (let offset = 0; offset < assignmentGroup.length; offset += 25) {
+      const groupBatch = assignmentGroup.slice(offset, offset + 25);
+      try {
+        const response = await requestModel(subcategoryPrompt(category, groupBatch.map((item) => item.product)));
+        const subcategoryAssignments = validateSubcategoryAssignments(
+          response,
+          category,
+          groupBatch.map((item) => item.product),
+        );
+        for (let index = 0; index < subcategoryAssignments.length; index += 1) {
+          const subcategoryAssignment = subcategoryAssignments[index];
+          const parentAssignment = groupBatch.find((item) => item.product_id === subcategoryAssignment.product_id);
+          if (!parentAssignment) continue;
+          if (subcategoryAssignment.subcategory && subcategoryAssignment.confidence >= 0.85
+            && parentAssignment.confidence >= 0.75) {
+            if (!dryRun) {
+              const { error } = await supabase.from("shop_catalogue_products")
+                .update({
+                  department_id: department.id,
+                  category_id: category.id,
+                  subcategory_id: subcategoryAssignment.subcategory.id,
+                })
+                .eq("id", subcategoryAssignment.product_id)
+                .is("subcategory_id", null);
+              if (error) throw error;
+              await supabase.from("products")
+                .update({ subcategory_id: subcategoryAssignment.subcategory.id })
+                .eq("catalogue_product_id", subcategoryAssignment.product_id)
+                .is("subcategory_id", null);
+            }
+            autoAssigned += 1;
+          } else {
+            needsReview += 1;
+            if (!dryRun) {
+              await supabase.from("shop_catalogue_category_review").upsert({
+                product_kind: "catalogue",
+                product_id: subcategoryAssignment.product_id,
+                catalogue_product_id: subcategoryAssignment.product_id,
+                current_department_id: department.id,
+                current_category_id: category.id,
+                proposed_subcategory_id: subcategoryAssignment.subcategory?.id ?? null,
+                confidence: subcategoryAssignment.confidence,
+                reason: subcategoryAssignment.reason,
+                status: "needs_review",
+              }, { onConflict: "product_kind,product_id" });
+            } else {
+              console.log(JSON.stringify({
+                proposal: {
+                  product_id: subcategoryAssignment.product_id,
+                  department_name: department.name,
+                  category_name: category.name,
+                  subcategory_id: subcategoryAssignment.subcategory?.id ?? null,
+                  confidence: subcategoryAssignment.confidence,
+                  reason: subcategoryAssignment.reason,
+                },
+                mode: "review",
+              }));
+            }
+          }
+        }
+      } catch (error) {
+        failed += groupBatch.length;
+        console.error(JSON.stringify({
+          category: `${first.department_name} > ${first.category_name}`,
+          failed: groupBatch.length,
+          error: error instanceof Error ? error.message : String(error),
+        }));
+        if (!dryRun) {
+          for (const assignment of groupBatch) {
+            await supabase.from("shop_catalogue_category_review").upsert({
+              product_kind: "catalogue",
+              product_id: assignment.product_id,
+              catalogue_product_id: assignment.product_id,
+              current_department_id: department.id,
+              current_category_id: category.id,
+              proposed_subcategory_id: null,
+              confidence: null,
+              reason: "AI subcategory categorisation failed.",
+              status: "needs_review",
+            }, { onConflict: "product_kind,product_id" });
+          }
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 600));
+    }
+  }
+
+  for (const assignment of departmentCategoryAssignments) {
+    if (!assignment.department_name || !assignment.category_name) {
+      needsReview += 1;
+      if (!dryRun) {
+        await supabase.from("shop_catalogue_category_review").upsert({
+          product_kind: "catalogue",
+          product_id: assignment.product_id,
+          catalogue_product_id: assignment.product_id,
+          current_department_id: assignment.product.department_id,
+          current_category_id: assignment.product.category_id,
+          proposed_subcategory_id: null,
+          confidence: assignment.confidence,
+          reason: assignment.reason,
+          status: "needs_review",
+        }, { onConflict: "product_kind,product_id" });
+      }
+    }
+  }
+
   console.log(JSON.stringify({ mode: dryRun ? "dry-run" : "live", autoAssigned, needsReview, failed }, null, 2));
 }
 
