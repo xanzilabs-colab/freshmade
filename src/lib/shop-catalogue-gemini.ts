@@ -6,6 +6,22 @@ type CatalogueSubcategoryOption = { department: string; category: string; name: 
 type EdgeFunctionError = { message?: string; context?: unknown };
 export type CatalogueSuggestionResult = { suggestions: CatalogueFieldSuggestion[]; provider: string };
 const MAX_PRODUCTS_PER_REQUEST = 200;
+const EDGE_REQUEST_TIMEOUT_MS = 15_000;
+const FALLBACK_REQUEST_TIMEOUT_MS = 45_000;
+
+async function invokeEdge(body: object) {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      supabaseBrowser().functions.invoke("shop-catalogue-enrich", { body }),
+      new Promise<never>((_resolve, reject) => {
+        timeout = setTimeout(() => reject(new Error("Gemini Edge Function timed out after 15 seconds.")), EDGE_REQUEST_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
 
 function isNullableText(value: unknown): value is string | null {
   return value === null || typeof value === "string";
@@ -60,6 +76,7 @@ async function requestFallback(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(FALLBACK_REQUEST_TIMEOUT_MS),
     });
   } catch (fallbackError) {
     const message = fallbackError instanceof Error ? fallbackError.message : "The fallback request failed.";
@@ -96,7 +113,15 @@ export async function suggestCatalogueFields(
     const batch = requests.slice(offset, offset + MAX_PRODUCTS_PER_REQUEST);
     const body = { products: batch, departments, categories, subcategories };
     const expectedIndexes = new Set(batch.map((product) => product.index));
-    const { data, error } = await supabaseBrowser().functions.invoke("shop-catalogue-enrich", { body });
+    let data: unknown;
+    let error: unknown;
+    try {
+      const result = await invokeEdge(body);
+      data = result.data;
+      error = result.error;
+    } catch (reason) {
+      error = reason;
+    }
     if (error) {
       const edgeError = error as EdgeFunctionError;
       let detail = "";

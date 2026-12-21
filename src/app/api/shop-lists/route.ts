@@ -41,8 +41,11 @@ export async function POST(request: Request) {
       kind: input.kind,
       budget_cents: input.budgetCents,
       source: input.source,
-      delivery_phone_e164: deliveryPhone,
+      ...(deliveryPhone ? { delivery_phone_e164: deliveryPhone } : {}),
     }).select("id,name,kind,status,budget_cents").single();
+    if (error?.code === "PGRST204" && error.message?.includes("delivery_phone_e164")) {
+      throw new HttpError(503, "Custom delivery phone is unavailable until the shop-list database migration is applied. Leave the field blank to use your registered number.");
+    }
     if (error) throw error;
     return Response.json({ list: data }, { status: 201 });
   } catch (error) {

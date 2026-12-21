@@ -236,7 +236,7 @@ export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
           deliveryLat: location?.lat ?? null,
           deliveryLng: location?.lng ?? null,
           deliveryAddressText: address || null,
-          deliveryPhone: deliveryPhone.trim() || null,
+          ...(deliveryPhone.trim() ? { deliveryPhone: deliveryPhone.trim() } : {}),
         }),
       });
       const metadata = await metadataResponse.json() as { error?: string };

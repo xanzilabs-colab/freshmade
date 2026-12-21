@@ -28,6 +28,7 @@ const suggestions = [{
 const subcategories = [{ department: "Maize", category: "White", name: "Maize Meal" }];
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   mocks.invoke.mockReset();
 });
@@ -69,6 +70,22 @@ describe("catalogue enrichment failover", () => {
 
     await expect(suggestCatalogueFields([product], departments, categories, subcategories))
       .rejects.toThrow("Gemini failed: Gemini quota exhausted. Fallback AI failed: OpenRouter and Groq quota exhausted.");
+  });
+
+  it("uses the protected server fallback when the Edge Function hangs", async () => {
+    vi.useFakeTimers();
+    mocks.invoke.mockReturnValue(new Promise(() => {}));
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      suggestions,
+      provider: "Groq",
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = suggestCatalogueFields([product], departments, categories, subcategories);
+    await vi.advanceTimersByTimeAsync(15_000);
+
+    await expect(result).resolves.toEqual({ suggestions, provider: "Groq" });
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it("splits large files into requests of at most 200 products and preserves indexes", async () => {

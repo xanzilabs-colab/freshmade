@@ -131,6 +131,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const { data, error } = await admin.from("shop_lists")
       .update(update).eq("id", id).eq("owner_id", user.id).eq("status", "draft")
       .select("id,name,kind,budget_cents,delivery_lat,delivery_lng,delivery_address_text").single();
+    if (error?.code === "PGRST204" && error.message?.includes("delivery_phone_e164")) {
+      throw new HttpError(503, "Custom delivery phone is unavailable until the shop-list database migration is applied. Leave the field blank to use your registered number.");
+    }
     if (error) throw error;
     return Response.json({ list: data });
   } catch (error) {
