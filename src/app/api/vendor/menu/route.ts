@@ -36,11 +36,11 @@ export async function GET() {
     const [menuResult, departmentResult, categoryResult, subcategoryResult, categorySlugs] = await Promise.all([
       admin.from("products").select("id,name,description,menu_category,subcategory_id,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,catalogue_product_id,available_for_delivery,available_for_collection,local_market_listing_id,product_images(path,sort_order)").eq("vendor_id", vendor.id).is("deleted_at", null).is("local_market_listing_id", null).is("local_market_category_id", null).order("sort_order"),
       fetchAllPages((from, to) => admin.from("shop_catalogue_departments")
-        .select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
+        .select("id,name,sort_order").order("sort_order").order("name").order("id").range(from, to)),
       fetchAllPages((from, to) => admin.from("shop_catalogue_categories")
-        .select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
+        .select("id,department_id,name,sort_order").order("sort_order").order("name").order("id").range(from, to)),
       fetchAllPages((from, to) => admin.from("shop_catalogue_subcategories")
-        .select("id,category_id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
+        .select("id,category_id,name,sort_order").order("sort_order").order("name").order("id").range(from, to)),
       vendorCategorySlugs(admin, vendor.id, vendor.category_id),
     ]);
     let { data, error } = menuResult;
