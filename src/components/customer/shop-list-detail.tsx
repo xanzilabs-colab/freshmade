@@ -76,6 +76,13 @@ function ShopListItemStatus({ item }: { item: Item }) {
   </span>;
 }
 
+function StatusIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M6 8h12l-1 13H7zM9 8V6a3 3 0 0 1 6 0v2" />
+    <path d="m9.5 14 1.8 1.8 3.7-4" />
+  </svg>;
+}
+
 export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "" }: {
   listId: string;
   initialWarning?: string;
@@ -364,6 +371,22 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
   const walletCanPay = Boolean(list && list.wallet_balance_cents >= list.total_cents);
   const currentStep = tracking?.step ?? 0;
   const trackingSteps = ["List", "Submitted", "Shopper accepted", "Payment", "Shopping", "Delivery"];
+  const itemCount = list?.shop_list_items.length ?? 0;
+  const updatedItemCount = list?.shop_list_items.filter((item) =>
+    ["found", "not_found", "substituted", "skipped"].includes(item.status),
+  ).length ?? 0;
+  const itemProgress = itemCount ? Math.round(updatedItemCount / itemCount * 100) : 0;
+  const statusEyebrow = tracking?.status === "submitted"
+    ? "Your list is submitted"
+    : tracking?.status === "claimed"
+      ? "A shopper accepted"
+      : tracking?.status === "shopping"
+        ? "Shopping is underway"
+        : tracking?.status === "packed"
+          ? "Ready for delivery"
+          : tracking?.status === "out_for_delivery"
+            ? "Your delivery is moving"
+            : "Shop List update";
   const budgetEstimate = (list?.subtotal_cents ?? 0) + (list?.fee_cents ?? 0);
   const budgetProgress = list?.budget_cents ? Math.min(100, budgetEstimate / list.budget_cents * 100) : 0;
   return <div className="customer-app cm-shoplist-app">
@@ -383,10 +406,20 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
           <h1>{list.status === "draft" ? "Matched & grouped" : list.name}</h1>
           <p className="cm-account-subtitle">{list.status === "draft" ? `${list.name} · Matched items are grouped by aisle. Reorder sections or move items to suit how you shop.` : `Status: ${tracking?.label ?? list.status}${list.delivery_address_text ? ` · Deliver to ${list.delivery_address_text}` : ""}`}</p>
           {list.status !== "draft" && tracking && <section className="cm-shoplist-status-card" role="status" aria-live="polite">
-            <strong>{tracking.label}</strong>
-            <span>{tracking.detail}{claimExpiry && !tracking.claimExpired && tracking.status === "claimed"
-              ? ` Pay by ${new Date(claimExpiry).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
-              : ""}</span>
+            <div className="cm-shoplist-status-hero">
+              <span className="cm-shoplist-status-icon"><StatusIcon /></span>
+              <div>
+                <small>{statusEyebrow}</small>
+                <strong>{tracking.label}</strong>
+                <span>{tracking.detail}{claimExpiry && !tracking.claimExpired && tracking.status === "claimed"
+                  ? ` Pay by ${new Date(claimExpiry).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
+                  : ""}</span>
+              </div>
+            </div>
+            <div className="cm-shoplist-item-progress" aria-label={`${updatedItemCount} of ${itemCount} items updated`}>
+              <div><span>Shopping progress</span><strong>{updatedItemCount} / {itemCount} items</strong></div>
+              <i><span style={{ width: `${itemProgress}%` }} /></i>
+            </div>
             <div className="cm-shoplist-timeline" aria-label={tracking.label}>
               {trackingSteps.map((step, index) => <i key={step} className={index <= tracking.step ? "is-on" : ""} />)}
             </div>
