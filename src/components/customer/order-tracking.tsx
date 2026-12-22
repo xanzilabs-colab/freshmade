@@ -292,6 +292,8 @@ function TrackingMap({ orderId, shop, home, driver, driverTrackingActive }: {
         style: "https://tiles.openfreemap.org/styles/positron",
         center: focus ? [focus.lng, focus.lat] : [29.4689, -23.9045],
         zoom: focus ? 13 : 12,
+        pitch: 55,
+        bearing: -18,
         attributionControl: { compact: true },
         maxTileCacheSize: 256,
       });
@@ -373,7 +375,13 @@ function TrackingMap({ orderId, shop, home, driver, driverTrackingActive }: {
     fitted.current = key;
     const bounds = new gl.LngLatBounds();
     points.forEach((p) => bounds.extend([p.lng, p.lat]));
-    m.fitBounds(bounds, { padding: { top: 280, bottom: 270, left: 50, right: 50 }, maxZoom: 15, duration: 500 });
+    m.fitBounds(bounds, {
+      padding: { top: 280, bottom: 270, left: 50, right: 50 },
+      maxZoom: 15,
+      pitch: 55,
+      bearing: -18,
+      duration: 500,
+    });
   }, [ready, shop, home, driver, driverBearing]);
 
   useEffect(() => {
@@ -406,7 +414,13 @@ function TrackingMap({ orderId, shop, home, driver, driverTrackingActive }: {
     if (!ready || !m || !gl || routeCoordinates.length < 2) return;
     const bounds = new gl.LngLatBounds();
     routeCoordinates.forEach((point) => bounds.extend(point));
-    m.fitBounds(bounds, { padding: { top: 280, bottom: 270, left: 50, right: 50 }, maxZoom: 15, duration: 500 });
+    m.fitBounds(bounds, {
+      padding: { top: 280, bottom: 270, left: 50, right: 50 },
+      maxZoom: 15,
+      pitch: 55,
+      bearing: -18,
+      duration: 500,
+    });
   }, [ready, routeCoordinates]);
 
   useEffect(() => {
