@@ -75,7 +75,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const admin = supabaseAdmin();
     const body = await request.json();
     const categorySlugs = await vendorCategorySlugs(admin, vendor.id, vendor.category_id);
-    if (categorySlugs.includes("local-markets")) {
+    if (categorySlugs.includes("local-markets") || vendor.department === "gardens_local_market") {
       const input = LocalMarketMenuSchema.parse(body);
       const category = (await localMarketProductCategories(admin))
         .find((item) => item.id === input.localMarketCategoryId);

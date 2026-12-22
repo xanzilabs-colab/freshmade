@@ -8,7 +8,8 @@ import { groupByMenuCategory } from "@/lib/menu-categories";
 import { canManageManualMenu } from "@/lib/vendor-menu-policy";
 import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
 import { localMarketProductCategories } from "@/lib/local-markets-server";
-import { VendorMenuCreateSchema } from "@/lib/vendor-menu-schema";
+import { localMarketOrderName } from "@/lib/local-markets";
+import { LocalMarketMenuSchema, VendorMenuCreateSchema } from "@/lib/vendor-menu-schema";
 import { fetchAllPages, isPostgrestCode } from "@/lib/supabase/paginate";
 
 const Update = z.object({
@@ -86,8 +87,43 @@ export async function POST(request: Request) {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
     const categorySlugs = await vendorCategorySlugs(admin, vendor.id, vendor.category_id);
-    if (categorySlugs.includes("local-markets") || vendor.department === "gardens_local_market") {
-      throw new HttpError(409, "Use Fresh from local markets to manage produce listings.");
+    const localMarketMode = categorySlugs.includes("local-markets") || vendor.department === "gardens_local_market";
+    if (localMarketMode) {
+      const body = await request.json();
+      const input = LocalMarketMenuSchema.parse(body);
+      const category = (await localMarketProductCategories(admin))
+        .find((item) => item.id === input.localMarketCategoryId);
+      if (!category) throw new HttpError(400, "Choose an active Local Markets item.");
+      const productName = localMarketOrderName(category.name, {
+        market_bundle_type: input.bundleType,
+        market_bundle_value: input.bundleValue,
+        market_bundle_unit: input.bundleUnit,
+      });
+      const { data: productId, error } = await admin.rpc("save_vendor_menu_item", {
+        p_product_id: null,
+        p_vendor_id: vendor.id,
+        p_product: {
+          name: productName,
+          description: "",
+          menu_category: "Local Markets",
+          price_cents: input.priceCents,
+          is_available: input.isAvailable,
+          ready_now: true,
+          prep_minutes: null,
+          available_for_delivery: input.availableForDelivery,
+          available_for_collection: input.availableForCollection,
+          track_stock: false,
+          stock_count: null,
+          local_market_category_id: input.localMarketCategoryId,
+          market_bundle_type: input.bundleType,
+          market_bundle_value: input.bundleValue,
+          market_bundle_unit: input.bundleUnit,
+        },
+        p_groups: optionGroupsForRpc([]),
+      });
+      if (error) throw error;
+      if (!productId) throw new HttpError(500, "The Local Markets item could not be saved.");
+      return Response.json({ productId }, { status: 201 });
     }
     if (!canManageManualMenu(categorySlugs)) {
       throw new HttpError(403, "Choose items from the shop catalogue to add products to your menu.");
