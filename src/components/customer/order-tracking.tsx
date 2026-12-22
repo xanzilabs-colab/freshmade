@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import type { Map as GLMap, Marker, GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { zar } from "@/lib/money";
@@ -61,6 +61,14 @@ function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point
   const [mapError, setMapError] = useState("");
   const [routeError, setRouteError] = useState("");
   const [routeCoordinates, setRouteCoordinates] = useState<[number, number][]>([]);
+  const liveRouteCoordinates = useMemo<[number, number][]>(() => {
+    if (routeCoordinates.length < 2 || !routeOrigin || !home) return routeCoordinates;
+    return [
+      [routeOrigin.lng, routeOrigin.lat],
+      ...routeCoordinates,
+      [home.lng, home.lat],
+    ];
+  }, [routeCoordinates, routeOrigin, home]);
   const lib = useRef<typeof import("maplibre-gl") | null>(null);
 
   useEffect(() => {
@@ -155,20 +163,22 @@ function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point
       });
     }
     const source = m.getSource("route") as GeoJSONSource;
-    const hasRoadRoute = routeCoordinates.length >= 2;
+    const hasRoadRoute = liveRouteCoordinates.length >= 2;
     source.setData(hasRoadRoute
       ? {
         type: "Feature",
         properties: {},
-        geometry: { type: "LineString", coordinates: routeCoordinates },
+        geometry: { type: "LineString", coordinates: liveRouteCoordinates },
       }
       : empty);
-    const gl = lib.current;
-    if (hasRoadRoute && gl) {
-      const bounds = new gl.LngLatBounds();
-      routeCoordinates.forEach((point) => bounds.extend(point));
-      m.fitBounds(bounds, { padding: { top: 230, bottom: 250, left: 50, right: 50 }, maxZoom: 15, duration: 500 });
-    }
+  }, [ready, liveRouteCoordinates]);
+
+  useEffect(() => {
+    const m = map.current, gl = lib.current;
+    if (!ready || !m || !gl || routeCoordinates.length < 2) return;
+    const bounds = new gl.LngLatBounds();
+    routeCoordinates.forEach((point) => bounds.extend(point));
+    m.fitBounds(bounds, { padding: { top: 230, bottom: 250, left: 50, right: 50 }, maxZoom: 15, duration: 500 });
   }, [ready, routeCoordinates]);
 
   useEffect(() => {
