@@ -30,7 +30,7 @@ export async function GET() {
     const manualMenuAllowed = canManageManualMenu(categorySlugs);
     const requiresDailyStock = requiresDailyStockTracking(categorySlugs, vendor.department);
     const [{ count: items, error: itemsError }, { count: catalogueItems, error: catalogueItemsError }, { count: hours, error: hoursError }, { data: pin, error: pinError }, { data: wallet, error: walletError }, { data: orders, error: ordersError }, { data: activeOrders, error: activeOrdersError }] = await Promise.all([
-      admin.from("products").select("id,product_images!inner(id)", { count: "exact", head: true }).eq("vendor_id", vendor.id).is("deleted_at", null).eq("is_available", true),
+      admin.from("products").select("id,product_images!inner(id)", { count: "exact", head: true }).eq("vendor_id", vendor.id).is("deleted_at", null),
       admin.from("products").select("id", { count: "exact", head: true }).eq("vendor_id", vendor.id).is("deleted_at", null).eq("is_available", true).not("catalogue_product_id", "is", null),
       admin.from("vendor_hours").select("id", { count: "exact", head: true }).eq("vendor_id", vendor.id),
       admin.from("vendor_private").select("location_confirmed_at,bank_name,account_type,account_holder,account_number_enc,branch_code,id_doc_path,selfie_path,bank_proof_path").eq("vendor_id", vendor.id).maybeSingle(),
