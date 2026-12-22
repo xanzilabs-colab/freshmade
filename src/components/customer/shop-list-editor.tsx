@@ -275,12 +275,15 @@ export function ShopListEditor({ kind = "shopping" }: { kind?: ShopListKind }) {
       }
       if (kind !== "errands") {
         for (const item of saved.items) {
-          const { error: matchError } = await supabaseBrowser().functions.invoke("shop-list-match", {
-            body: { listId: id, itemId: item.id },
-          });
-          if (matchError) {
-            groupingError = groupingError || `Some catalogue matches could not load: ${matchError.message}`;
-            break;
+          try {
+            const response = await fetch(`/api/shop-lists/${id}/items/${item.id}/match`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+            });
+            const body = await response.json() as { error?: string };
+            if (!response.ok) throw new Error(body.error ?? "Could not load this catalogue match.");
+          } catch (reason) {
+            groupingError = groupingError || `Some catalogue matches could not load: ${reason instanceof Error ? reason.message : "Matching service unavailable."}`;
           }
         }
       }

@@ -5719,11 +5719,12 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shoplist-app .cm-shoplist-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;margin:22px 0 16px}
 .cm-shoplist-app .cm-shoplist-tabs{min-width:0;justify-content:space-between}
 .cm-shoplist-app .cm-shoplist-tabs button{flex:1;min-width:0;padding-inline:10px}
-.cm-shoplist-app .cm-shoplist-list .cm-shoplist-card-row{grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:82px;padding:14px;border:1px solid var(--sl-line);border-radius:16px;background:#fff;box-shadow:0 3px 14px rgba(16,33,31,.05)}
+.cm-shoplist-app .cm-shoplist-list .cm-shoplist-card-row{grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:82px;padding:14px;border:1px solid var(--sl-line);border-radius:16px;background:#fff;box-shadow:0 3px 14px rgba(16,33,31,.05);writing-mode:horizontal-tb}
 .cm-shoplist-app .cm-shoplist-list .cm-cart-circle-icon{width:44px;height:44px;flex:none}
 .cm-shoplist-app .cm-shoplist-list .cm-shoplist-card-row-copy{grid-column:auto}
 .cm-shoplist-app .cm-shoplist-list .cm-shoplist-card-row-copy strong{overflow-wrap:anywhere}
-.cm-shoplist-app .cm-shoplist-list .cm-shoplist-status{justify-self:end}
+.cm-shoplist-app .cm-shoplist-list .cm-shoplist-status{justify-self:end;max-width:150px;overflow-wrap:anywhere;white-space:normal;text-align:center;line-height:1.25}
+.cm-shoplist-app .cm-shoplist-list .cm-shoplist-row-end{min-width:0;max-width:170px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .cm-shoplist-status-card{display:grid;gap:6px;margin-top:16px;padding:18px;border-radius:14px;background:var(--sl-ink);color:#fff}
 .cm-shoplist-status-card strong{font-size:18px}
 .cm-shoplist-status-card span{color:#b9c7c5;font-size:14px;line-height:1.4}
@@ -5785,7 +5786,8 @@ body.is-landing .m-sign{border-radius:0!important}
   .cm-shoplist-cta{padding-inline:16px}
   .cm-shoplist-app .cm-shoplist-list .cm-shoplist-card-row{grid-template-columns:40px minmax(0,1fr);gap:10px}
   .cm-shoplist-app .cm-shoplist-list .cm-cart-circle-icon{width:40px;height:40px}
-  .cm-shoplist-app .cm-shoplist-list .cm-shoplist-status{grid-column:2;justify-self:start}
+  .cm-shoplist-app .cm-shoplist-list .cm-shoplist-status{grid-column:2;justify-self:start;max-width:100%}
+  .cm-shoplist-app .cm-shoplist-list .cm-shoplist-row-end{grid-column:2;max-width:100%;justify-self:start}
 }
 @media(max-width:340px){
   .cm-shoplist-edit-grid{grid-template-columns:108px minmax(0,1fr);gap:8px}
