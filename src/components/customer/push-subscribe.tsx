@@ -34,8 +34,11 @@ export function PushSubscribe({ embedded = false, onEnabled, app = "customer", a
       if (!response.ok) throw new Error("Could not check notification settings.");
       const result = await response.json() as { publicKey: string | null; configured?: boolean };
       const hasPublicKey = Boolean(result.publicKey && result.configured !== false);
-      const subscription = "serviceWorker" in navigator && "Notification" in window
-        ? await navigator.serviceWorker.getRegistration().then((registration) => registration?.pushManager.getSubscription())
+      const registration = "serviceWorker" in navigator
+        ? await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
+        : null;
+      const subscription = registration && "Notification" in window
+        ? await registration.pushManager.getSubscription()
         : null;
       const permitted = Boolean(subscription) && "Notification" in window && Notification.permission === "granted";
       if (hasPublicKey && permitted && subscription) {

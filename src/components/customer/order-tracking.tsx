@@ -619,6 +619,13 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
     router.push("/cart");
   }
 
+  function backToOrders() {
+    router.push("/orders");
+    window.setTimeout(() => {
+      if (!window.location.pathname.startsWith("/orders")) window.location.assign("/orders");
+    }, 300);
+  }
+
   const down = (e: PointerEvent) => {
     // When open, only the handle drags, so the content can scroll.
     if (open && !(e.target as Element).closest(".otk-handle")) return;
@@ -660,7 +667,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
     <TrackingMap orderId={orderId} shop={shop} home={home} driver={driver} driverTrackingActive={stage === 4} />
     <header className="otk-head" style={{ ["--tone" as string]: stopped ? "#f2f6f6" : TONE[stage] }}>
       <div className="otk-nav">
-        <button className="otk-round" type="button" aria-label="Back to orders" onClick={() => router.push("/orders")}>‹</button>
+        <button className="otk-round" type="button" aria-label="Back to orders" onClick={backToOrders}>‹</button>
         {supportStatus?.eligible && <Link className="otk-help" href={helpHref}>Help</Link>}
       </div>
       <div className="otk-hero">

@@ -193,9 +193,25 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
     };
   }, [shouldShareLocation, profile?.is_demo, isDemo, locate, cancelLocation]);
 
-  const requestLocationUpdate = useCallback(() => {
-    void sendLocationNow.current?.();
-  }, []);
+  const requestLocationUpdate = useCallback(async () => {
+    if (sendLocationNow.current) {
+      await sendLocationNow.current();
+      return;
+    }
+    try {
+      const coords = await locate();
+      if (coords.accuracy > 100) return;
+      const response = await fetch("/api/driver/ping", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lat: coords.lat, lng: coords.lng, accuracy: coords.accuracy }),
+      });
+      if (!response.ok) setLocationError("Location update failed. Check your connection.");
+      else setLocationError("");
+    } catch (reason) {
+      setLocationError(reason instanceof Error ? reason.message : "Could not share your location.");
+    }
+  }, [locate]);
 
   async function claim(orderId: string) {
     setClaiming((current) => new Set(current).add(orderId));
@@ -299,7 +315,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   </main>;
 }
 
-function DriverOrder({ order, reload, requestLocationUpdate }: { order: Order; reload: () => Promise<void>; requestLocationUpdate: () => void }) {
+function DriverOrder({ order, reload, requestLocationUpdate }: { order: Order; reload: () => Promise<void>; requestLocationUpdate: () => Promise<void> }) {
   const [pinDigits, setPinDigits] = useState(["", "", "", "", "", ""]);
   const [pickupPhotos, setPickupPhotos] = useState<PickupPhoto[]>([]);
   const [pickupPhotoPreviews, setPickupPhotoPreviews] = useState<string[]>([]);
@@ -418,7 +434,7 @@ function DriverOrder({ order, reload, requestLocationUpdate }: { order: Order; r
       });
       const body = await response.json() as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not update delivery.");
-      if (action === "on_the_way") requestLocationUpdate();
+      if (action === "on_the_way") await requestLocationUpdate();
       setKeypadOpen(false);
       setPickupEvidenceOpen(false);
       setPinDigits(["", "", "", "", "", ""]);
