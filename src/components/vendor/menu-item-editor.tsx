@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
@@ -101,6 +101,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   const [optionGroups, setOptionGroups] = useState<EditorOptionGroup[]>([]);
   const [localMarketMode, setLocalMarketMode] = useState(false);
   const [localMarketCategories, setLocalMarketCategories] = useState<LocalMarketCategory[]>([]);
+  const [localMarketGroupId, setLocalMarketGroupId] = useState("");
   const [localMarketCategoryId, setLocalMarketCategoryId] = useState("");
   const [bundleType, setBundleType] = useState<LocalMarketBundleType>("single");
   const [bundleValue, setBundleValue] = useState("");
@@ -114,6 +115,18 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   const [menuModeError, setMenuModeError] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  const localMarketGroups = useMemo(() => {
+    const groups = new Map<string, string>();
+    for (const category of localMarketCategories) {
+      groups.set(category.parentCategoryId, category.parentCategoryName);
+    }
+    return [...groups].map(([id, groupName]) => ({ id, name: groupName }));
+  }, [localMarketCategories]);
+  const localMarketItems = useMemo(
+    () => localMarketCategories.filter((category) => category.parentCategoryId === localMarketGroupId),
+    [localMarketCategories, localMarketGroupId],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -152,6 +165,21 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
     });
     return () => { cancelled = true; };
   }, [isNew]);
+
+  useEffect(() => {
+    if (!localMarketCategories.length) return;
+    const selectedItem = localMarketCategories.find((category) => category.id === localMarketCategoryId);
+    if (selectedItem) {
+      if (selectedItem.parentCategoryId !== localMarketGroupId) setLocalMarketGroupId(selectedItem.parentCategoryId);
+      return;
+    }
+    const selectedGroup = localMarketGroups.find((group) => group.id === localMarketGroupId) ?? localMarketGroups[0];
+    if (!selectedGroup) return;
+    if (selectedGroup.id !== localMarketGroupId) setLocalMarketGroupId(selectedGroup.id);
+    setLocalMarketCategoryId(
+      localMarketCategories.find((category) => category.parentCategoryId === selectedGroup.id)?.id ?? "",
+    );
+  }, [localMarketCategories, localMarketCategoryId, localMarketGroupId, localMarketGroups]);
 
   useEffect(() => {
     if (isNew) return;
@@ -232,7 +260,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       if (!Number.isSafeInteger(priceCents) || priceCents < 1) throw new Error("Enter a valid price greater than zero.");
       let productId = itemId;
       if (localMarketMode) {
-        if (!localMarketCategoryId) throw new Error("Choose a produce category.");
+        if (!localMarketCategoryId) throw new Error("Choose an item.");
         const numericBundleValue = bundleType === "single" ? null : Number(bundleValue);
         if (bundleType !== "single" && (!Number.isFinite(numericBundleValue) || numericBundleValue === null || numericBundleValue <= 0)) {
           throw new Error("Enter a valid bundle quantity.");
@@ -393,14 +421,24 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         {files.length > 0 && <p className="mt-2 text-sm">{files.length} photo(s) selected</p>}
       </section>}
       {localMarketMode ? <section className="card space-y-4 p-4">
-        <p className="text-sm text-[var(--text-2)]">Choose the produce type, set how much is in each item or bundle, and enter its price. The produce category becomes the listing name.</p>
-        <label className="block text-sm font-semibold">Produce category
-          <select className="field mt-1" required value={localMarketCategoryId} onChange={(event) => setLocalMarketCategoryId(event.target.value)}>
-            <option value="" disabled>Choose produce</option>
-            {localMarketCategories.map((category) => <option key={category.id} value={category.id}>{category.name} · {category.parentCategoryName}</option>)}
+        <p className="text-sm text-[var(--text-2)]">Choose a category, then select the item to list. Set its quantity and price below.</p>
+        <label className="block text-sm font-semibold">Category
+          <select className="field mt-1" required value={localMarketGroupId} onChange={(event) => {
+            const nextGroupId = event.target.value;
+            setLocalMarketGroupId(nextGroupId);
+            setLocalMarketCategoryId(localMarketCategories.find((category) => category.parentCategoryId === nextGroupId)?.id ?? "");
+          }}>
+            <option value="" disabled>Choose a category</option>
+            {localMarketGroups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
           </select>
         </label>
-        {localMarketCategories.length === 0 && <p className="text-sm text-[var(--danger)]" role="alert">No Local Markets produce categories are available.</p>}
+        <label className="block text-sm font-semibold">Item
+          <select className="field mt-1" required value={localMarketCategoryId} onChange={(event) => setLocalMarketCategoryId(event.target.value)}>
+            <option value="" disabled>Choose an item</option>
+            {localMarketItems.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+          </select>
+        </label>
+        {localMarketCategories.length === 0 && <p className="text-sm text-[var(--danger)]" role="alert">No Local Markets items are available yet.</p>}
         <label className="block text-sm font-semibold">Selling unit
           <select className="field mt-1" value={bundleType} onChange={(event) => {
             const nextType = event.target.value as LocalMarketBundleType;
