@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 describe("catalogue enrichment failover", () => {
-  it("uses the protected server fallback after any Edge Function error", async () => {
+  it("uses the protected server fallback before the Edge Function", async () => {
     mocks.invoke.mockResolvedValue({
       data: null,
       error: {
@@ -54,6 +54,23 @@ describe("catalogue enrichment failover", () => {
     });
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(String(fetchMock.mock.calls[0][0])).toBe("/api/admin/shop-catalogue-enrich");
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
+  it("uses the Edge Function when the protected server fallback fails", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      error: "OpenRouter and Groq quota exhausted.",
+    }), { status: 503 })));
+    mocks.invoke.mockResolvedValue({
+      data: { suggestions },
+      error: null,
+    });
+
+    await expect(suggestCatalogueFields([product], departments, categories, subcategories)).resolves.toEqual({
+      suggestions,
+      provider: "Gemini",
+    });
+    expect(mocks.invoke).toHaveBeenCalledOnce();
   });
 
   it("reports both provider failures when the fallback also fails", async () => {
@@ -69,7 +86,7 @@ describe("catalogue enrichment failover", () => {
     }), { status: 503 })));
 
     await expect(suggestCatalogueFields([product], departments, categories, subcategories))
-      .rejects.toThrow("Gemini failed: Gemini quota exhausted. Fallback AI failed: OpenRouter and Groq quota exhausted.");
+      .rejects.toThrow("Fallback AI failed: OpenRouter and Groq quota exhausted. Gemini Edge Function failed: Gemini quota exhausted.");
   });
 
   it("uses the protected server fallback when the Edge Function hangs", async () => {

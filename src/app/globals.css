@@ -4828,6 +4828,8 @@ html body .cm-address-options-backdrop{background:rgba(0,20,19,.45)}
 .vendor-catalogue-results-heading h2{margin:0;font-size:20px;font-weight:900;letter-spacing:-.025em}
 .vendor-catalogue-results-heading>span{flex:none;padding:6px 9px;border-radius:99px;background:var(--fm-soft);color:var(--fm-mute);font-size:11px;font-weight:800}
 .vendor-catalogue-products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.vendor-catalogue-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px}
+.vendor-catalogue-pagination span{color:var(--fm-mute);font-size:12px;font-weight:700}
 .vendor-catalogue-product{display:flex;min-width:0;flex-direction:column;overflow:hidden;border:1px solid var(--fm-line);border-radius:16px;background:#fff;box-shadow:var(--fm-shadow-sm)}
 .vendor-catalogue-product-image{position:relative;display:grid;aspect-ratio:4/3;place-items:center;overflow:hidden;background:#f7f8f6}
 .vendor-catalogue-product-image img{object-fit:contain;padding:12px}

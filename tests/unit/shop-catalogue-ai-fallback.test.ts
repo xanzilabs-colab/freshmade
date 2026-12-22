@@ -2,6 +2,46 @@ import { describe, expect, it, vi } from "vitest";
 import { suggestCatalogueFieldsWithFallback } from "@/lib/shop-catalogue-ai-fallback";
 
 describe("Shop catalogue AI fallbacks", () => {
+  it("uses Gemini as the first protected server provider", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      candidates: [{
+        content: {
+          parts: [{
+            text: JSON.stringify({
+              suggestions: [{
+                index: 0,
+                brand: "White Star Super",
+                sizeLabel: "1kg",
+                department: "Maize",
+                category: "White",
+                subcategory: "Maize Meal",
+              }],
+            }),
+          }],
+        },
+      }],
+    }), { status: 200 }));
+
+    const result = await suggestCatalogueFieldsWithFallback({
+      products: [{
+        index: 0,
+        name: "White Star Super Maize Meal 1kg",
+        brand: null,
+        sizeLabel: null,
+        department: null,
+        category: null,
+        subcategory: null,
+      }],
+      departments: ["Maize"],
+      categories: [{ department: "Maize", name: "White" }],
+      subcategories: [{ department: "Maize", category: "White", name: "Maize Meal" }],
+    }, { gemini: "test-gemini-key", openRouter: "test-openrouter-key", groq: "test-groq-key" }, fetchMock);
+
+    expect(result.provider).toBe("Gemini");
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(String(fetchMock.mock.calls[0][0])).toContain("gemini-3.5-flash-lite");
+  });
+
   it("uses Groq when OpenRouter is unavailable and validates the catalogue assignment", async () => {
     const fetchMock = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: "Temporarily unavailable." } }), { status: 503 }))

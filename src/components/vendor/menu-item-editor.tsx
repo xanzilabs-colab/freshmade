@@ -117,7 +117,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    void cachedFetch("/api/vendor/menu").then(async (response) => {
+    void cachedFetch("/api/vendor/menu", { cache: "no-store" }).then(async (response) => {
       const body = await response.json() as {
         menuCategories?: string[];
         defaultPrepMinutes?: number;

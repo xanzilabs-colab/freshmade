@@ -75,7 +75,7 @@ export async function GET() {
       defaultPrepMinutes: vendor.default_prep_minutes,
       canManageManualMenu: canManageManualMenu(categorySlugs),
       localMarketMode,
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return toResponse(error); }
 }
 export async function POST(request: Request) {

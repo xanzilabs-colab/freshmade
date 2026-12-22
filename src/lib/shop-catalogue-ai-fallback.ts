@@ -7,12 +7,13 @@ export type CatalogueFallbackInput = {
   subcategories: Array<{ department: string; category: string; name: string }>;
 };
 
-type ProviderName = "OpenRouter" | "Groq";
+type ProviderName = "Gemini" | "OpenRouter" | "Groq";
 type Provider = {
   name: ProviderName;
   endpoint: string;
   model: string;
   apiKey: string;
+  kind: "gemini" | "openai";
 };
 
 const BATCH_SIZE = 25;
@@ -145,31 +146,44 @@ async function requestProvider(
   prompt: string,
   fetcher: typeof fetch,
 ): Promise<unknown> {
-  const response = await fetcher(provider.endpoint, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${provider.apiKey}`,
-      "Content-Type": "application/json",
-      ...(provider.name === "OpenRouter" ? { "X-Title": "Fetcha catalogue enrichment" } : {}),
-    },
-    body: JSON.stringify({
-      model: provider.model,
-      messages: [{ role: "user", content: prompt }],
-      temperature: 0,
-      max_tokens: 2_048,
-      response_format: { type: "json_object" },
-    }),
-    signal: AbortSignal.timeout(30_000),
-  });
+  const response = await fetcher(provider.endpoint, provider.kind === "gemini"
+    ? {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        generationConfig: { responseMimeType: "application/json", temperature: 0 },
+        contents: [{ parts: [{ text: prompt }] }],
+      }),
+      signal: AbortSignal.timeout(30_000),
+    }
+    : {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${provider.apiKey}`,
+        "Content-Type": "application/json",
+        ...(provider.name === "OpenRouter" ? { "X-Title": "Fetcha catalogue enrichment" } : {}),
+      },
+      body: JSON.stringify({
+        model: provider.model,
+        messages: [{ role: "user", content: prompt }],
+        temperature: 0,
+        max_tokens: 2_048,
+        response_format: { type: "json_object" },
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
   const result = await response.json() as {
     choices?: Array<{ message?: { content?: unknown } }>;
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     error?: { message?: string };
   };
   if (!response.ok) {
     const message = result.error?.message ?? `${provider.name} returned HTTP ${response.status}.`;
     throw new ProviderRequestError(message, retryDelayMs(response, message));
   }
-  const content = result.choices?.[0]?.message?.content;
+  const content = provider.kind === "gemini"
+    ? result.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("").trim()
+    : result.choices?.[0]?.message?.content;
   if (typeof content !== "string") throw new Error(`${provider.name} returned no JSON content.`);
   try {
     return JSON.parse(content) as unknown;
@@ -180,24 +194,33 @@ async function requestProvider(
 
 export async function suggestCatalogueFieldsWithFallback(
   input: CatalogueFallbackInput,
-  apiKeys: { openRouter?: string; groq?: string },
+  apiKeys: { gemini?: string; openRouter?: string; groq?: string },
   fetcher: typeof fetch = fetch,
 ): Promise<{ suggestions: CatalogueFieldSuggestion[]; provider: string }> {
   const providers: Provider[] = [
+    apiKeys.gemini ? {
+      name: "Gemini",
+      endpoint: `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKeys.gemini)}`,
+      model: "gemini-3.5-flash-lite",
+      apiKey: apiKeys.gemini,
+      kind: "gemini",
+    } : null,
     apiKeys.openRouter ? {
       name: "OpenRouter",
       endpoint: "https://openrouter.ai/api/v1/chat/completions",
       model: "openai/gpt-6-luna",
       apiKey: apiKeys.openRouter,
+      kind: "openai",
     } : null,
     apiKeys.groq ? {
       name: "Groq",
       endpoint: "https://api.groq.com/openai/v1/chat/completions",
       model: "openai/gpt-oss-120b",
       apiKey: apiKeys.groq,
+      kind: "openai",
     } : null,
   ].filter((provider): provider is Provider => provider !== null);
-  if (!providers.length) throw new Error("Set OPENROUTER_API_KEY or GROQ_API_KEY in the Vercel server environment.");
+  if (!providers.length) throw new Error("Set GEMINI_API_KEY, OPENROUTER_API_KEY, or GROQ_API_KEY in the Vercel server environment.");
 
   const suggestions: CatalogueFieldSuggestion[] = [];
   const usedProviders = new Set<ProviderName>();

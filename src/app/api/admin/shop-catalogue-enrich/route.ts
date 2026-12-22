@@ -36,6 +36,7 @@ export async function POST(request: Request) {
     await requireRole("admin");
     const input = Input.parse(await request.json());
     const result = await suggestCatalogueFieldsWithFallback(input, {
+      gemini: process.env.GEMINI_API_KEY,
       openRouter: process.env.OPENROUTER_API_KEY,
       groq: process.env.GROQ_API_KEY,
     }).catch((error: unknown) => {

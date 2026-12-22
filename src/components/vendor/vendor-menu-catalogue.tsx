@@ -2,11 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { zar } from "@/lib/money";
 import { Loader } from "@/components/ui/loader";
 import { clearClientReadCache } from "@/lib/client-read-cache";
-import { filterVendorMenuCatalogueProducts } from "@/lib/vendor-menu-catalogue-filter";
 
 type Department = { id: string; name: string; sort_order: number };
 type Category = { id: string; department_id: string; name: string; sort_order: number };
@@ -29,11 +28,14 @@ type Catalogue = {
   departments: Department[];
   categories: Category[];
   subcategories: Subcategory[];
+  departmentCounts: Record<string, number>;
   products: CatalogueProduct[];
+  page: number;
+  pageSize: number;
+  totalProducts: number;
+  hasMore: boolean;
   addedCatalogueProductIds: string[];
 };
-
-const EMPTY_PRODUCTS: CatalogueProduct[] = [];
 
 export function VendorMenuCatalogue() {
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
@@ -47,18 +49,31 @@ export function VendorMenuCatalogue() {
   const [pendingProduct, setPendingProduct] = useState<CatalogueProduct | null>(null);
   const [stockCount, setStockCount] = useState("");
   const [loading, setLoading] = useState(true);
+  const [productsLoading, setProductsLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(24);
+  const [totalProducts, setTotalProducts] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [products, setProducts] = useState<CatalogueProduct[]>([]);
+  const [departmentCounts, setDepartmentCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
     let active = true;
-    void fetch("/api/vendor/menu/catalogue", { cache: "no-store" }).then(async (response) => {
+    void fetch("/api/vendor/menu/catalogue?page=0&pageSize=24", { cache: "no-store" }).then(async (response) => {
       const body = await response.json() as Catalogue & { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load the shop catalogue.");
       if (active) {
         setCatalogue(body);
         setDepartmentId(body.departments[0]?.id ?? "");
         setAddedIds(new Set(body.addedCatalogueProductIds));
+        setProducts(body.products);
+        setPage(body.page);
+        setPageSize(body.pageSize);
+        setTotalProducts(body.totalProducts);
+        setHasMore(body.hasMore);
+        setDepartmentCounts(body.departmentCounts);
       }
     }).catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : "Could not load the shop catalogue.");
@@ -68,27 +83,52 @@ export function VendorMenuCatalogue() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (!catalogue) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setProductsLoading(true);
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(pageSize),
+      });
+      if (departmentId) params.set("departmentId", departmentId);
+      if (categoryId) params.set("categoryId", categoryId);
+      if (subcategoryId) params.set("subcategoryId", subcategoryId);
+      if (search.trim()) params.set("search", search.trim());
+      void fetch(`/api/vendor/menu/catalogue?${params.toString()}`, { cache: "no-store" })
+        .then(async (response) => {
+          const body = await response.json() as Catalogue & { error?: string };
+          if (!response.ok) throw new Error(body.error ?? "Could not load catalogue products.");
+          if (!active) return;
+          setProducts(body.products);
+          setPage(body.page);
+          setPageSize(body.pageSize);
+          setTotalProducts(body.totalProducts);
+          setHasMore(body.hasMore);
+          setDepartmentCounts(body.departmentCounts);
+          setError("");
+        })
+        .catch((reason: unknown) => {
+          if (active) setError(reason instanceof Error ? reason.message : "Could not load catalogue products.");
+        })
+        .finally(() => {
+          if (active) setProductsLoading(false);
+        });
+    }, search ? 300 : 0);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [catalogue, page, pageSize, departmentId, categoryId, subcategoryId, search]);
+
   const departments = catalogue?.departments ?? [];
   const categories = catalogue?.categories ?? [];
   const subcategories = catalogue?.subcategories ?? [];
-  const products = catalogue?.products ?? EMPTY_PRODUCTS;
-  const counts = useMemo(() => {
-    const result = new Map<string, number>();
-    for (const product of products) {
-      if (product.department_id) result.set(product.department_id, (result.get(product.department_id) ?? 0) + 1);
-    }
-    return result;
-  }, [products]);
+  const visibleProducts = products;
   const visibleCategories = categories.filter((category) => category.department_id === departmentId);
   const query = search.trim().toLocaleLowerCase();
-  const visibleProducts = filterVendorMenuCatalogueProducts(
-    products,
-    search,
-    departmentId,
-    categoryId,
-    departments,
-    categories,
-  ).filter((product) => !subcategoryId || product.subcategory_id === subcategoryId);
+  const totalPages = Math.ceil(totalProducts / pageSize);
 
   async function addCatalogueProduct(product: CatalogueProduct, count: number) {
     if (addingId) return;
@@ -136,7 +176,7 @@ export function VendorMenuCatalogue() {
     </header>
     <div className="vendor-catalogue-summary" aria-label="Catalogue overview">
       <div><strong>{departments.length}</strong><span>Departments</span></div>
-      <div><strong>{products.length}</strong><span>Products available</span></div>
+      <div><strong>{totalProducts}</strong><span>Products available</span></div>
       <div><strong>{addedCount}</strong><span>Added to your menu</span></div>
     </div>
     {error && <p className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}
@@ -146,19 +186,26 @@ export function VendorMenuCatalogue() {
       : <div className="vendor-catalogue-layout">
         <aside className="vendor-catalogue-filters" aria-label="Catalogue filters">
           <label className="vendor-catalogue-search">Search products
-            <input className="field" aria-label="Search catalogue products" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, brand, size, or barcode" />
+            <input className="field" aria-label="Search catalogue products" value={search} onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(0);
+            }} placeholder="Name, brand, size, or barcode" />
           </label>
-          {search && <button type="button" className="vendor-catalogue-clear" onClick={() => setSearch("")}>Clear search</button>}
+          {search && <button type="button" className="vendor-catalogue-clear" onClick={() => {
+            setSearch("");
+            setPage(0);
+          }}>Clear search</button>}
           {!query && <>
             <label className="vendor-catalogue-filter-section">Department
               <select className="field mt-1" aria-label="Catalogue department" value={departmentId} onChange={(event) => {
                 setDepartmentId(event.target.value);
                 setCategoryId("");
                 setSubcategoryId("");
+                setPage(0);
               }}>
                 <option value="">All departments</option>
                 {departments.map((department) => <option key={department.id} value={department.id}>
-                  {department.name} ({counts.get(department.id) ?? 0})
+                  {department.name} ({departmentCounts[department.id] ?? 0})
                 </option>)}
               </select>
             </label>
@@ -166,13 +213,17 @@ export function VendorMenuCatalogue() {
               <select className="field mt-1" aria-label="Catalogue category" disabled={!departmentId} value={categoryId} onChange={(event) => {
                 setCategoryId(event.target.value);
                 setSubcategoryId("");
+                setPage(0);
               }}>
                 <option value="">All categories</option>
                 {visibleCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
               </select>
             </label>
             <label className="vendor-catalogue-filter-section">Subcategory
-              <select className="field mt-1" aria-label="Catalogue subcategory" disabled={!categoryId} value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)}>
+              <select className="field mt-1" aria-label="Catalogue subcategory" disabled={!categoryId} value={subcategoryId} onChange={(event) => {
+                setSubcategoryId(event.target.value);
+                setPage(0);
+              }}>
                 <option value="">All subcategories</option>
                 {subcategories.filter((item) => item.category_id === categoryId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
@@ -186,7 +237,7 @@ export function VendorMenuCatalogue() {
               <p className="vendor-page-kicker">{query ? "Search results" : selectedDepartment?.name ?? "All departments"}</p>
               <h2>{selectedCategory?.name ?? (query ? "Matching products" : "Choose products")}</h2>
             </div>
-            <span aria-live="polite">{visibleProducts.length} {visibleProducts.length === 1 ? "product" : "products"}</span>
+            <span aria-live="polite">{totalProducts} {totalProducts === 1 ? "product" : "products"}</span>
           </header>
           <label className="mb-4 flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
             <input
@@ -200,7 +251,8 @@ export function VendorMenuCatalogue() {
               <small className="text-[var(--text-2)]">Skip the stock prompt; you can edit each item’s stock later.</small>
             </span>
           </label>
-          {visibleProducts.length ? <div className="vendor-catalogue-products">
+          {productsLoading ? <div className="card p-5"><Loader size={48} label="Loading products…" className="fm-loader--block" /></div>
+            : visibleProducts.length ? <div className="vendor-catalogue-products">
             {visibleProducts.map((product) => {
               const added = addedIds.has(product.id);
               const department = departments.find((entry) => entry.id === product.department_id);
@@ -235,6 +287,11 @@ export function VendorMenuCatalogue() {
             <strong>{query ? "No matching products" : "No products in this section"}</strong>
             <p>{query ? "Try a different name, brand, size, or barcode." : "Choose another department or category to browse more products."}</p>
           </div>}
+          {totalPages > 1 && <nav className="vendor-catalogue-pagination" aria-label="Catalogue pages">
+            <button type="button" className="btn btn-secondary" disabled={page === 0 || productsLoading} onClick={() => setPage((current) => Math.max(0, current - 1))}>Previous</button>
+            <span>Page {page + 1} of {totalPages}</span>
+            <button type="button" className="btn btn-secondary" disabled={!hasMore || productsLoading} onClick={() => setPage((current) => current + 1)}>Next</button>
+          </nav>}
         </section>
       </div>}
 

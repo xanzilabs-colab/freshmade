@@ -68,7 +68,7 @@ async function requestFallback(
     subcategories: CatalogueSubcategoryOption[];
   },
   expectedIndexes: Set<number>,
-  edgeFailure: string,
+  edgeFailure?: string,
 ): Promise<{ suggestions: CatalogueFieldSuggestion[]; provider: string }> {
   let response: Response;
   try {
@@ -80,12 +80,16 @@ async function requestFallback(
     });
   } catch (fallbackError) {
     const message = fallbackError instanceof Error ? fallbackError.message : "The fallback request failed.";
-    throw new Error(`Gemini failed: ${withoutTrailingPunctuation(edgeFailure)}. Fallback AI failed: ${withoutTrailingPunctuation(message)}.`);
+    throw new Error(edgeFailure
+      ? `Gemini failed: ${withoutTrailingPunctuation(edgeFailure)}. Fallback AI failed: ${withoutTrailingPunctuation(message)}.`
+      : withoutTrailingPunctuation(message));
   }
   const result = await response.json() as { suggestions?: unknown; provider?: unknown; error?: string };
   if (!response.ok) {
     const fallbackFailure = result.error ?? `Fallback AI returned HTTP ${response.status}.`;
-    throw new Error(`Gemini failed: ${withoutTrailingPunctuation(edgeFailure)}. Fallback AI failed: ${withoutTrailingPunctuation(fallbackFailure)}.`);
+    throw new Error(edgeFailure
+      ? `Gemini failed: ${withoutTrailingPunctuation(edgeFailure)}. Fallback AI failed: ${withoutTrailingPunctuation(fallbackFailure)}.`
+      : withoutTrailingPunctuation(fallbackFailure));
   }
   if (typeof result.provider !== "string" || !result.provider) {
     throw new Error("The fallback AI response did not identify its provider.");
@@ -113,32 +117,39 @@ export async function suggestCatalogueFields(
     const batch = requests.slice(offset, offset + MAX_PRODUCTS_PER_REQUEST);
     const body = { products: batch, departments, categories, subcategories };
     const expectedIndexes = new Set(batch.map((product) => product.index));
-    let data: unknown;
-    let error: unknown;
+    let fallbackFailure: unknown;
     try {
-      const result = await invokeEdge(body);
-      data = result.data;
-      error = result.error;
-    } catch (reason) {
-      error = reason;
-    }
-    if (error) {
-      const edgeError = error as EdgeFunctionError;
-      let detail = "";
-      let status: number | null = null;
-      if (edgeError.context instanceof Response) {
-        status = edgeError.context.status;
-        try {
-          const errorBody = await edgeError.context.clone().json() as { error?: string };
-          detail = errorBody.error ?? "";
-        } catch { /* Use the SDK error when the response body is not JSON. */ }
-      }
-      const edgeFailure = detail || edgeError.message
-        || (status ? `Gemini Edge Function returned HTTP ${status}.` : "Gemini Edge Function request failed.");
-      const fallback = await requestFallback(body, expectedIndexes, edgeFailure);
+      const fallback = await requestFallback(body, expectedIndexes);
       allSuggestions.push(...fallback.suggestions);
       providers.add(fallback.provider);
       continue;
+    } catch (reason) {
+      fallbackFailure = reason;
+    }
+    let data: unknown;
+    let edgeError: unknown;
+    try {
+      const result = await invokeEdge(body);
+      data = result.data;
+      edgeError = result.error;
+    } catch (reason) {
+      edgeError = reason;
+    }
+    if (edgeError) {
+      const edgeFailure = edgeError as EdgeFunctionError;
+      let detail = "";
+      let status: number | null = null;
+      if (edgeFailure.context instanceof Response) {
+        status = edgeFailure.context.status;
+        try {
+          const errorBody = await edgeFailure.context.clone().json() as { error?: string };
+          detail = errorBody.error ?? "";
+        } catch { /* Use the SDK error when the response body is not JSON. */ }
+      }
+      const edgeFailureMessage = detail || edgeFailure.message
+        || (status ? `Gemini Edge Function returned HTTP ${status}.` : "Gemini Edge Function request failed.");
+      const fallbackFailureMessage = fallbackFailure instanceof Error ? fallbackFailure.message : "Protected server fallback failed.";
+      throw new Error(`Fallback AI failed: ${fallbackFailureMessage}. Gemini Edge Function failed: ${edgeFailureMessage}`);
     }
     try {
       if (!data || typeof data !== "object" || Array.isArray(data)) {
@@ -148,10 +159,9 @@ export async function suggestCatalogueFields(
       allSuggestions.push(...parseSuggestions(result.suggestions, expectedIndexes));
       providers.add("Gemini");
     } catch (error) {
-      const edgeFailure = error instanceof Error ? error.message : "Gemini returned an invalid catalogue response.";
-      const fallback = await requestFallback(body, expectedIndexes, edgeFailure);
-      allSuggestions.push(...fallback.suggestions);
-      providers.add(fallback.provider);
+      const edgeFailureMessage = error instanceof Error ? error.message : "Gemini returned an invalid catalogue response.";
+      const fallbackFailureMessage = fallbackFailure instanceof Error ? fallbackFailure.message : "Protected server fallback failed.";
+      throw new Error(`Fallback AI failed: ${fallbackFailureMessage}. Gemini Edge Function failed: ${edgeFailureMessage}`);
     }
   }
 
