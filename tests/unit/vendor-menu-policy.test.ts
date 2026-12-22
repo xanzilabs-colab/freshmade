@@ -26,6 +26,7 @@ describe("vendor menu policy", () => {
       "bakeries-cafes",
       "desserts-ice-cream",
       "restaurants-fast-food",
+      "local-markets",
     ];
     const catalogueCategories = [
       "livestock",
