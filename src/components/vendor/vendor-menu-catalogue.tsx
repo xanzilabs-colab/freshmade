@@ -43,7 +43,7 @@ export function VendorMenuCatalogue() {
   const [categoryId, setCategoryId] = useState("");
   const [subcategoryId, setSubcategoryId] = useState("");
   const [search, setSearch] = useState("");
-  const [addingId, setAddingId] = useState("");
+  const [addingIds, setAddingIds] = useState<Set<string>>(() => new Set());
   const [addedIds, setAddedIds] = useState<Set<string>>(() => new Set());
   const [quickStockAdd, setQuickStockAdd] = useState(true);
   const [pendingProduct, setPendingProduct] = useState<CatalogueProduct | null>(null);
@@ -131,8 +131,8 @@ export function VendorMenuCatalogue() {
   const totalPages = Math.ceil(totalProducts / pageSize);
 
   async function addCatalogueProduct(product: CatalogueProduct, count: number) {
-    if (addingId) return;
-    setAddingId(product.id);
+    if (addingIds.has(product.id)) return;
+    setAddingIds((current) => new Set(current).add(product.id));
     setError("");
     setMessage("");
     try {
@@ -151,7 +151,11 @@ export function VendorMenuCatalogue() {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not add this catalogue item.");
     } finally {
-      setAddingId("");
+      setAddingIds((current) => {
+        const next = new Set(current);
+        next.delete(product.id);
+        return next;
+      });
     }
   }
 
@@ -269,7 +273,7 @@ export function VendorMenuCatalogue() {
                   {product.description && <p className="vendor-catalogue-product-description">{product.description}</p>}
                   <div className="vendor-catalogue-product-footer">
                     <strong>{product.price_cents > 0 ? zar(product.price_cents) : "Price unavailable"}</strong>
-                    <button type="button" className="btn btn-primary" disabled={added || Boolean(addingId) || product.price_cents < 1} onClick={() => {
+                    <button type="button" className="btn btn-primary" disabled={added || addingIds.has(product.id) || product.price_cents < 1} onClick={() => {
                       if (quickStockAdd) {
                         void addCatalogueProduct(product, 50);
                       } else {
@@ -277,7 +281,7 @@ export function VendorMenuCatalogue() {
                         setStockCount("");
                       }
                     }}>
-                      {addingId === product.id ? "Adding…" : added ? "On your menu" : "Add item"}
+                      {addingIds.has(product.id) ? "Adding…" : added ? "On your menu" : "Add item"}
                     </button>
                   </div>
                 </div>
@@ -295,9 +299,9 @@ export function VendorMenuCatalogue() {
         </section>
       </div>}
 
-    {pendingProduct && <div className="vendor-catalogue-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !addingId) setPendingProduct(null); }} onKeyDown={(event) => { if (event.key === "Escape" && !addingId) setPendingProduct(null); }}>
+    {pendingProduct && <div className="vendor-catalogue-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !addingIds.has(pendingProduct.id)) setPendingProduct(null); }} onKeyDown={(event) => { if (event.key === "Escape" && !addingIds.has(pendingProduct.id)) setPendingProduct(null); }}>
       <section className="vendor-catalogue-stock-dialog" role="dialog" aria-modal="true" aria-labelledby="vendor-catalogue-stock-title">
-        <button className="vendor-catalogue-dialog-close" type="button" aria-label="Close" disabled={Boolean(addingId)} onClick={() => setPendingProduct(null)}>×</button>
+        <button className="vendor-catalogue-dialog-close" type="button" aria-label="Close" disabled={addingIds.has(pendingProduct.id)} onClick={() => setPendingProduct(null)}>×</button>
         <p className="vendor-page-kicker">Add to your menu</p>
         <h2 id="vendor-catalogue-stock-title">{pendingProduct.name}</h2>
         <p>Enter how many units you have on hand right now. Orders will automatically reduce this count, and you can update it whenever you restock or sell in-store.</p>
@@ -308,8 +312,8 @@ export function VendorMenuCatalogue() {
             <span>units</span>
           </div>
           <small>Enter 0 if you need to list the item now but have no stock yet.</small>
-          <button className="btn btn-primary w-full" type="submit" disabled={Boolean(addingId) || stockCount === ""} aria-busy={Boolean(addingId)}>
-            {addingId ? "Adding item…" : "Add item with stock"}
+          <button className="btn btn-primary w-full" type="submit" disabled={addingIds.has(pendingProduct.id) || stockCount === ""} aria-busy={addingIds.has(pendingProduct.id)}>
+            {addingIds.has(pendingProduct.id) ? "Adding item…" : "Add item with stock"}
           </button>
         </form>
       </section>

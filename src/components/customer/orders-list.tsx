@@ -25,11 +25,12 @@ function orderDate(value: string) {
 }
 
 function activeHeading(order: CustomerOrder) {
+  const shopOrder = order.vendors?.department === "shop";
   if (order.status === "pending_payment") return "Complete your payment";
   if (order.status === "confirmed") return "Your order is confirmed";
   if (order.status === "scheduled") return "Your order is scheduled";
   if (order.status === "awaiting_vendor") return "Your order was sent";
-  if (order.status === "preparing") return "Your food is being prepared";
+  if (order.status === "preparing") return shopOrder ? "Your shopping has started" : "Your food is being prepared";
   if (order.status === "ready") return order.fulfilment === "collection" ? "Ready to collect" : "Ready for pickup";
   if (order.status === "picked_up") return "Your order is on its way";
   return "Your driver is heading to you";
