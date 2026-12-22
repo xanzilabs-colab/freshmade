@@ -456,9 +456,10 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
             <input
               className="field mt-1"
               type="number"
-              min="0.001"
+              min={bundleType === "weight" ? "0.001" : "1"}
               max="9999"
               step={bundleType === "weight" ? "0.001" : "1"}
+              inputMode={bundleType === "weight" ? "decimal" : "numeric"}
               required
               value={bundleValue}
               onChange={(event) => setBundleValue(event.target.value)}
