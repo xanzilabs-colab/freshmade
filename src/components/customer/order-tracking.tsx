@@ -32,7 +32,6 @@ export type TrackingDetails = {
 };
 
 const STAGE: Record<string, number> = { pending_payment: 0, confirmed: 0, scheduled: 0, awaiting_vendor: 0, preparing: 1, ready: 2, picked_up: 3, out_for_delivery: 4, delivered: 5, collected: 5 };
-const STEPS = [["awaiting_vendor", "Order sent"], ["preparing", "Being prepared"], ["ready", "Ready for pickup"], ["picked_up", "Driver collected"], ["out_for_delivery", "On the way"], ["delivered", "Delivered"]];
 const HEAD = ["Order sent", "Preparing your food", "Ready for pickup", "Order collected", "On the way", "Delivered"];
 const TONE = ["#FFF4DC", "#FFE7AE", "#FFC149", "#C4ECE4", "#92DCCF", "#92DCCF"];
 const art = (name: string) => `/fetcha-assets/tracking/${name}.webp`;
@@ -167,18 +166,22 @@ function Icon({ d }: { d: string }) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 }
 
-type Milestone = { name: string; icon: string; keys: string[] };
-const DELIVERY_MILESTONES: Milestone[] = [
-  { name: "Order placed", icon: ICONS.placed, keys: ["awaiting_vendor"] },
-  { name: "Preparing", icon: ICONS.preparing, keys: ["preparing", "ready"] },
-  { name: "On the way", icon: ICONS.way, keys: ["picked_up", "out_for_delivery"] },
-  { name: "Delivered", icon: ICONS.done, keys: ["delivered"] },
+// col = which of the 4 horizontal slots a step sits in. short = its horizontal label.
+// Ready, picked up and on the way share slot 2 when closed, and split apart when open.
+type Step = { key: string; name: string; short: string; icon: string; col: number };
+const DELIVERY_STEPS: Step[] = [
+  { key: "awaiting_vendor", name: "Order placed", short: "Order placed", icon: ICONS.placed, col: 0 },
+  { key: "preparing", name: "Being prepared", short: "Preparing", icon: ICONS.preparing, col: 1 },
+  { key: "ready", name: "Ready for driver pickup", short: "Ready for pickup", icon: ICONS.ready, col: 2 },
+  { key: "picked_up", name: "Driver picked up", short: "Picked up", icon: ICONS.ready, col: 2 },
+  { key: "out_for_delivery", name: "On the way", short: "On the way", icon: ICONS.way, col: 2 },
+  { key: "delivered", name: "Delivered", short: "Delivered", icon: ICONS.done, col: 3 },
 ];
-const COLLECTION_MILESTONES: Milestone[] = [
-  { name: "Order placed", icon: ICONS.placed, keys: ["awaiting_vendor"] },
-  { name: "Preparing", icon: ICONS.preparing, keys: ["preparing"] },
-  { name: "Ready", icon: ICONS.ready, keys: ["ready"] },
-  { name: "Collected", icon: ICONS.done, keys: ["delivered"] },
+const COLLECTION_STEPS: Step[] = [
+  { key: "awaiting_vendor", name: "Order placed", short: "Order placed", icon: ICONS.placed, col: 0 },
+  { key: "preparing", name: "Being prepared", short: "Preparing", icon: ICONS.preparing, col: 1 },
+  { key: "ready", name: "Ready for pickup", short: "Ready", icon: ICONS.ready, col: 2 },
+  { key: "delivered", name: "Collected", short: "Collected", icon: ICONS.done, col: 3 },
 ];
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
@@ -192,17 +195,22 @@ function morphTracker(box: HTMLElement, v: number) {
   const labels = box.querySelectorAll<HTMLElement>(".otk-label");
   const details = box.querySelectorAll<HTMLElement>(".otk-detail");
   const lines = box.querySelectorAll<HTMLElement>(".otk-link");
-  const points = Array.from(nodes, (_, i) => {
-    const k = smooth(clamp(v * 1.15 - i * 0.05)); // each step leaves a beat after the one before
-    return { k, x: mix(column * (i + 0.5), 20, Math.pow(k, 0.8)), y: mix(18, 22 + i * 64, Math.pow(k, 1.25)) };
+  const points = Array.from(nodes, (node, i) => {
+    const k = smooth(clamp(v * 1.25 - i * 0.05)); // each step leaves a beat after the one before
+    const col = Number(node.dataset.col);
+    return { k, x: mix(column * (col + 0.5), 20, Math.pow(k, 0.8)), y: mix(18, 22 + i * 54, Math.pow(k, 1.25)) };
   });
   points.forEach(({ k, x, y }, i) => {
     const spin = Math.sin(Math.PI * k);
+    const front = nodes[i].dataset.front === "1"; // the step that represents its slot when closed
     nodes[i].style.transform = `translate(${x}px,${y}px) scale(${1 + 0.18 * spin}) rotate(${-20 * spin}deg)`;
+    nodes[i].style.opacity = String(front ? 1 : clamp(k * 4));
+    nodes[i].style.zIndex = front ? "2" : "1";
     const label = labels[i];
-    label.style.fontSize = `${mix(12, 16, k)}px`;
+    label.dataset.full = k >= 0.5 ? "1" : ""; // swaps wording while the label is faded out
+    label.style.fontSize = `${mix(11, 15, k)}px`;
     label.style.transform = `translate(${x + mix(-label.offsetWidth / 2, 32, k)}px,${y + mix(24, -18, k)}px)`;
-    label.style.opacity = String(Math.max(0, 1 - 1.15 * spin));
+    label.style.opacity = String(front || k >= 0.5 ? Math.max(0, 1 - 1.15 * spin) : 0);
     const shown = clamp((k - 0.7) / 0.3);
     details[i].style.transform = `translate(${x + 32 + (1 - shown) * 14}px,${y + 2}px)`;
     details[i].style.opacity = String(shown);
@@ -212,7 +220,7 @@ function morphTracker(box: HTMLElement, v: number) {
     line.style.width = `${Math.hypot(dx, dy)}px`;
     line.style.transform = `translate(${a.x}px,${a.y}px) rotate(${Math.atan2(dy, dx)}rad)`;
   });
-  box.style.height = `${mix(68, 240, smooth(clamp(v)))}px`;
+  box.style.height = `${mix(68, 22 + (nodes.length - 1) * 54 + 30, smooth(clamp(v)))}px`;
 }
 
 function TrackingMap({ orderId, shop, home, driver, driverTrackingActive }: {
@@ -557,14 +565,10 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
   const image = art(outside ? "outside-1" : images[Math.floor(variant * images.length)]);
   const items = order.order_items.reduce((n, i) => n + i.quantity, 0);
   const thumb = order.order_items.find((i) => i.image_url)?.image_url ?? order.vendor_logo_url;
-  const milestones = collection ? COLLECTION_MILESTONES : DELIVERY_MILESTONES;
-  const current = Math.max(0, milestones.findIndex((m) => m.keys.some((key) => STAGE[key] === stage)));
-  const detail = ({ name: milestone, keys }: Milestone) => {
-    const key = keys.filter((k) => STAGE[k] <= stage).pop();
-    if (!key) return "Coming up";
-    const label = STEPS.find(([k]) => k === key)?.[1];
-    return [label === milestone || key === "delivered" ? "" : label, time(info.timeline?.[key])].filter(Boolean).join(" · ");
-  };
+  const progressSteps = collection ? COLLECTION_STEPS : DELIVERY_STEPS;
+  const current = Math.max(0, progressSteps.findIndex((s) => STAGE[s.key] === stage));
+  // Slot 2 shows the live step (ready, picked up or on the way), otherwise "On the way".
+  const slotTwo = !collection && (stage === 2 || stage === 3) ? stage : collection ? 2 : 4;
   const say = outside ? "Meet your driver at the door"
     : order.status === "pending_payment" ? "We’ll start once you’ve paid"
     : order.status === "scheduled" ? "We’ll start it in good time"
@@ -641,7 +645,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
         {!stopped && <img src={image} alt="" />}
       </div>
       {!stopped && <div className="otk-island" role="status">
-        <span className="otk-island-icon"><Icon d={done ? ICONS.check : milestones[current].icon} /></span>
+        <span className="otk-island-icon"><Icon d={done ? ICONS.check : progressSteps[current].icon} /></span>
         <div><small>{card.label}</small><strong>{card.value}</strong></div>
         {card.chip && <em>{card.chip}</em>}
       </div>}
@@ -653,13 +657,14 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
 
       <div className="otk-body">
         {!stopped && <div ref={setTrack} className="otk-track" role="list" aria-label="Order progress" onClick={() => setOpen(!open)}>
-          {[0, 1, 2].map((i) => <i key={i} className={`otk-link${i < current ? " on" : ""}`} />)}
-          {milestones.map((m, i) => {
+          {progressSteps.slice(1).map((s, i) => <i key={s.key} className={`otk-link${i < current ? " on" : ""}`} />)}
+          {progressSteps.map((s, i) => {
             const state = done || i < current ? "done" : i === current ? "now" : "";
-            return <div key={m.name} role="listitem" aria-current={state === "now" ? "step" : undefined}>
-              <span className={`otk-node ${state}`}><Icon d={state === "done" ? ICONS.check : m.icon} /></span>
-              <span className={`otk-label ${state}`}>{m.name}</span>
-              <span className="otk-detail">{detail(m)}</span>
+            const front = s.col !== 2 || i === slotTwo;
+            return <div key={s.key} role="listitem" aria-current={state === "now" ? "step" : undefined}>
+              <span className={`otk-node ${state}`} data-col={s.col} data-front={front ? "1" : ""}><Icon d={state === "done" ? ICONS.check : s.icon} /></span>
+              <span className={`otk-label ${state}`}><span className="otk-short">{s.short}</span><span className="otk-full">{s.name}</span></span>
+              <span className="otk-detail">{time(info.timeline?.[s.key]) || (state === "done" ? "Done" : state === "now" ? "Now" : "Coming up")}</span>
             </div>;
           })}
         </div>}

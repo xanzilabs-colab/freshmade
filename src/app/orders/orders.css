@@ -3251,8 +3251,9 @@ dialog.cm-rsheet .cm-rmodal h2 {
 .otk-node.now{background:#17b3a3;color:#fff;box-shadow:0 0 0 6px #17b3a32e}
 .otk-node.now::after{content:"";position:absolute;inset:-2px;border:2px solid #17b3a3;border-radius:50%;animation:otk-ping 1.8s ease-out infinite}
 .otk-label,.otk-detail{position:absolute;top:0;left:0;white-space:nowrap;line-height:18px}
-.otk-label{color:var(--fm-mute);font-size:12px;font-weight:600}.otk-label.done,.otk-label.now{color:var(--fm-ink)}.otk-label.now{font-weight:800}
+.otk-label{color:var(--fm-mute);font-size:11px;font-weight:600}.otk-label.done,.otk-label.now{color:var(--fm-ink)}.otk-label.now{font-weight:800}
 .otk-detail{color:var(--fm-mute);font-size:13px}
+.otk .otk-label .otk-full,.otk .otk-label[data-full="1"] .otk-short{display:none}.otk .otk-label[data-full="1"] .otk-full{display:inline}
 .otk-line{justify-content:flex-start;padding-top:12px}.otk-line>div{flex:1;min-width:0}
 .otk b{display:block}.otk small{display:block;color:var(--fm-mute);font-size:13px}
 .otk-thumb,.otk-avatar{width:52px;height:52px;flex:none;border-radius:16px;object-fit:cover;background:var(--fm-soft)}
