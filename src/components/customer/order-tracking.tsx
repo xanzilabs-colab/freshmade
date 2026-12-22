@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import type { Map as GLMap, Marker, GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { zar } from "@/lib/money";
@@ -151,6 +151,70 @@ function routeBearingAt(point: Point, coordinates: [number, number][]) {
   return nearestBearing;
 }
 
+// Sheet height that stays visible when closed. Keep in step with .otk-sheet in the CSS.
+const PEEK = 240;
+
+const ICONS = {
+  placed: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
+  preparing: "M5 10h14v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM3 10h18M9 3v3M15 3v3",
+  way: "M3 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0M15 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0M6 17l4-7h6l2 7M10 10 8 7H5M14 10l1-4h3",
+  ready: "M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2",
+  done: "M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6",
+  check: "M5 12l5 5 9-10",
+};
+
+function Icon({ d }: { d: string }) {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+}
+
+type Milestone = { name: string; icon: string; keys: string[] };
+const DELIVERY_MILESTONES: Milestone[] = [
+  { name: "Order placed", icon: ICONS.placed, keys: ["awaiting_vendor"] },
+  { name: "Preparing", icon: ICONS.preparing, keys: ["preparing", "ready"] },
+  { name: "On the way", icon: ICONS.way, keys: ["picked_up", "out_for_delivery"] },
+  { name: "Delivered", icon: ICONS.done, keys: ["delivered"] },
+];
+const COLLECTION_MILESTONES: Milestone[] = [
+  { name: "Order placed", icon: ICONS.placed, keys: ["awaiting_vendor"] },
+  { name: "Preparing", icon: ICONS.preparing, keys: ["preparing"] },
+  { name: "Ready", icon: ICONS.ready, keys: ["ready"] },
+  { name: "Collected", icon: ICONS.done, keys: ["delivered"] },
+];
+
+const clamp = (v: number) => Math.min(1, Math.max(0, v));
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const smooth = (k: number) => k * k * (3 - 2 * k);
+
+/** Lays out the tracker. v = 0 is horizontal (sheet closed), 1 is vertical (sheet open). */
+function morphTracker(box: HTMLElement, v: number) {
+  const column = box.clientWidth / 4;
+  const nodes = box.querySelectorAll<HTMLElement>(".otk-node");
+  const labels = box.querySelectorAll<HTMLElement>(".otk-label");
+  const details = box.querySelectorAll<HTMLElement>(".otk-detail");
+  const lines = box.querySelectorAll<HTMLElement>(".otk-link");
+  const points = Array.from(nodes, (_, i) => {
+    const k = smooth(clamp(v * 1.15 - i * 0.05)); // each step leaves a beat after the one before
+    return { k, x: mix(column * (i + 0.5), 20, Math.pow(k, 0.8)), y: mix(18, 22 + i * 64, Math.pow(k, 1.25)) };
+  });
+  points.forEach(({ k, x, y }, i) => {
+    const spin = Math.sin(Math.PI * k);
+    nodes[i].style.transform = `translate(${x}px,${y}px) scale(${1 + 0.18 * spin}) rotate(${-20 * spin}deg)`;
+    const label = labels[i];
+    label.style.fontSize = `${mix(12, 16, k)}px`;
+    label.style.transform = `translate(${x + mix(-label.offsetWidth / 2, 32, k)}px,${y + mix(24, -18, k)}px)`;
+    label.style.opacity = String(Math.max(0, 1 - 1.15 * spin));
+    const shown = clamp((k - 0.7) / 0.3);
+    details[i].style.transform = `translate(${x + 32 + (1 - shown) * 14}px,${y + 2}px)`;
+    details[i].style.opacity = String(shown);
+  });
+  lines.forEach((line, i) => {
+    const a = points[i], b = points[i + 1], dx = b.x - a.x, dy = b.y - a.y;
+    line.style.width = `${Math.hypot(dx, dy)}px`;
+    line.style.transform = `translate(${a.x}px,${a.y}px) rotate(${Math.atan2(dy, dx)}rad)`;
+  });
+  box.style.height = `${mix(68, 240, smooth(clamp(v)))}px`;
+}
+
 function TrackingMap({ orderId, shop, home, driver, driverTrackingActive }: {
   orderId: string;
   shop?: Point | null;
@@ -286,7 +350,7 @@ function TrackingMap({ orderId, shop, home, driver, driverTrackingActive }: {
     fitted.current = key;
     const bounds = new gl.LngLatBounds();
     points.forEach((p) => bounds.extend([p.lng, p.lat]));
-    m.fitBounds(bounds, { padding: { top: 230, bottom: 250, left: 50, right: 50 }, maxZoom: 15, duration: 500 });
+    m.fitBounds(bounds, { padding: { top: 280, bottom: 270, left: 50, right: 50 }, maxZoom: 15, duration: 500 });
   }, [ready, shop, home, driver, driverBearing]);
 
   useEffect(() => {
@@ -319,7 +383,7 @@ function TrackingMap({ orderId, shop, home, driver, driverTrackingActive }: {
     if (!ready || !m || !gl || routeCoordinates.length < 2) return;
     const bounds = new gl.LngLatBounds();
     routeCoordinates.forEach((point) => bounds.extend(point));
-    m.fitBounds(bounds, { padding: { top: 230, bottom: 250, left: 50, right: 50 }, maxZoom: 15, duration: 500 });
+    m.fitBounds(bounds, { padding: { top: 280, bottom: 270, left: 50, right: 50 }, maxZoom: 15, duration: 500 });
   }, [ready, routeCoordinates]);
 
   useEffect(() => {
@@ -364,11 +428,47 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
   const [supportStatus, setSupportStatus] = useState<SupportStatus | null>(null);
   const [supportError, setSupportError] = useState("");
   const [open, setOpen] = useState(false);
-  const [showSteps, setShowSteps] = useState(true);
   const [review, setReview] = useState(false);
   const [variant] = useState(() => Math.random());
   const sheet = useRef<HTMLElement>(null);
   const drag = useRef<{ y: number; base: number; moved: boolean } | null>(null);
+  const [track, setTrack] = useState<HTMLDivElement | null>(null);
+  const progress = useRef(0);
+  const frame = useRef(0);
+
+  const morph = useCallback((v: number) => {
+    progress.current = v;
+    if (track) morphTracker(track, v);
+  }, [track]);
+
+  const morphTo = useCallback((to: number) => {
+    cancelAnimationFrame(frame.current);
+    const from = progress.current;
+    if (from === to || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return morph(to);
+    let start: number | undefined;
+    const step = (now: number) => {
+      start ??= now;
+      const k = clamp((now - start) / 750);
+      morph(mix(from, to, 1 - Math.pow(1 - k, 3)));
+      if (k < 1) frame.current = requestAnimationFrame(step);
+    };
+    frame.current = requestAnimationFrame(step);
+  }, [morph]);
+
+  // Re-apply after every render, so new steps are positioned before they are painted.
+  useLayoutEffect(() => { morph(progress.current); });
+  useEffect(() => {
+    morphTo(open ? 1 : 0);
+    if (!open) sheet.current?.querySelector(".otk-body")?.scrollTo({ top: 0 });
+    return () => cancelAnimationFrame(frame.current);
+  }, [open, morphTo]);
+  useEffect(() => {
+    if (!track) return;
+    const observer = new ResizeObserver(() => morphTracker(track, progress.current));
+    observer.observe(track);
+    void document.fonts.ready.then(() => morphTracker(track, progress.current));
+    return () => observer.disconnect();
+  }, [track]);
 
   useEffect(() => {
     requireSavedCustomerSession().then(setCustomerId).catch(() => setError("Sign in to see this order."));
@@ -453,12 +553,30 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
   const outside = stage === 4 && Boolean(info.driver && info.home && metres(info.driver, info.home) < 150);
   const name = order.vendors?.business_name ?? "Local shop";
   const title = stopped ? customerOrderStatusLabel(order) : outside ? "Driver outside" : done && collection ? "Collected" : order.status === "pending_payment" ? "Complete your payment" : order.status === "scheduled" ? "Order scheduled" : HEAD[stage];
-  const big = stopped ? "" : done ? time(order.completed_at) : outside ? (pin ? `PIN ${pin}` : "") : order.status === "scheduled" ? time(order.scheduled_delivery_at) : info.etaMinutes != null ? `${info.etaMinutes} min` : "";
   const images = ART[Math.max(stage, 0)];
   const image = art(outside ? "outside-1" : images[Math.floor(variant * images.length)]);
   const items = order.order_items.reduce((n, i) => n + i.quantity, 0);
   const thumb = order.order_items.find((i) => i.image_url)?.image_url ?? order.vendor_logo_url;
-  const steps = STEPS.filter(([key]) => !collection || (key !== "picked_up" && key !== "out_for_delivery"));
+  const milestones = collection ? COLLECTION_MILESTONES : DELIVERY_MILESTONES;
+  const current = Math.max(0, milestones.findIndex((m) => m.keys.some((key) => STAGE[key] === stage)));
+  const detail = ({ name: milestone, keys }: Milestone) => {
+    const key = keys.filter((k) => STAGE[k] <= stage).pop();
+    if (!key) return "Coming up";
+    const label = STEPS.find(([k]) => k === key)?.[1];
+    return [label === milestone || key === "delivered" ? "" : label, time(info.timeline?.[key])].filter(Boolean).join(" · ");
+  };
+  const say = outside ? "Meet your driver at the door"
+    : order.status === "pending_payment" ? "We’ll start once you’ve paid"
+    : order.status === "scheduled" ? "We’ll start it in good time"
+    : [`Waiting for ${name} to accept`, `${name} is making it fresh`, collection ? "Come and collect it" : "Waiting for your driver", "Your driver has your order", "Sit tight, it’s coming", "Enjoy your order"][stage];
+  const eta = info.etaMinutes;
+  const card: { label: string; value: string; chip?: string } =
+    done ? { label: collection ? "Collected at" : "Delivered at", value: time(order.completed_at) || "Done" }
+    : outside && pin ? { label: "Your drop-off PIN", value: pin }
+    : order.status === "scheduled" ? { label: "Scheduled for", value: time(order.scheduled_delivery_at) || "Later" }
+    : order.status === "pending_payment" ? { label: "Payment", value: "Not paid yet" }
+    : eta != null ? { label: collection ? "Ready around" : "Estimated arrival", value: time(new Date(Date.now() + eta * 60_000).toISOString()), chip: `${eta} min` }
+    : { label: "Status", value: HEAD[stage] };
 
   function reorder() {
     const slug = order!.vendors?.slug;
@@ -474,25 +592,34 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
   }
 
   const down = (e: PointerEvent) => {
+    // When open, only the handle drags, so the content can scroll.
+    if (open && !(e.target as Element).closest(".otk-handle")) return;
     const el = sheet.current!;
     drag.current = { y: e.clientY, base: new DOMMatrix(getComputedStyle(el).transform).m42, moved: false };
   };
   const move = (e: PointerEvent) => {
     const d = drag.current, el = sheet.current!;
     if (!d) return;
+    if (e.pointerType === "mouse" && e.buttons === 0) { drag.current = null; return; }
     const delta = e.clientY - d.y;
     if (!d.moved && Math.abs(delta) < 8) return;
     d.moved = true;
     e.currentTarget.setPointerCapture(e.pointerId);
+    const max = el.offsetHeight - PEEK;
+    const y = Math.min(max, Math.max(0, d.base + delta));
     el.style.transition = "none";
-    el.style.transform = `translateY(${Math.max(0, d.base + delta)}px)`;
+    el.style.transform = `translateY(${y}px)`;
+    cancelAnimationFrame(frame.current);
+    morph(clamp(1 - y / max));
   };
   const up = (e: PointerEvent) => {
     const d = drag.current, el = sheet.current!;
     drag.current = null;
     if (!d?.moved) return;
     el.style.transition = el.style.transform = "";
-    if (Math.abs(e.clientY - d.y) > 40) setOpen(e.clientY < d.y);
+    const next = e.type !== "pointercancel" && Math.abs(e.clientY - d.y) > 40 ? e.clientY < d.y : open;
+    setOpen(next);
+    morphTo(next ? 1 : 0);
   };
 
   const rows: [string, ReactNode][] = [
@@ -509,29 +636,42 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
         {supportStatus?.eligible && <Link className="otk-help" href={helpHref}>Help</Link>}
       </div>
       <div className="otk-hero">
-        <div><h1>{title}</h1>{big && <p>{big}</p>}</div>
+        <div><h1>{title}</h1>{!stopped && <p className="otk-say">{say}</p>}</div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {!stopped && <img src={image} alt="" />}
       </div>
+      {!stopped && <div className="otk-island" role="status">
+        <span className="otk-island-icon"><Icon d={done ? ICONS.check : milestones[current].icon} /></span>
+        <div><small>{card.label}</small><strong>{card.value}</strong></div>
+        {card.chip && <em>{card.chip}</em>}
+      </div>}
       {DEMO && (!info.shop || !info.home) && <small>Demo map locations (development only)</small>}
     </header>
 
-    <section ref={sheet} className={`otk-sheet${open ? " is-open" : ""}`}>
-      <div className="otk-grip" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-        <button className="otk-handle" type="button" aria-expanded={open} aria-label="Order details" onClick={() => setOpen(!open)}><i /></button>
-        {!stopped && <div className="otk-seg">{STEPS.map(([key], i) => <i key={key} className={i <= stage ? "on" : ""} />)}</div>}
+    <section ref={sheet} className={`otk-sheet${open ? " is-open" : ""}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      <button className="otk-handle" type="button" aria-expanded={open} aria-label="Order details" onClick={() => setOpen(!open)}><i /></button>
+
+      <div className="otk-body">
+        {!stopped && <div ref={setTrack} className="otk-track" role="list" aria-label="Order progress" onClick={() => setOpen(!open)}>
+          {[0, 1, 2].map((i) => <i key={i} className={`otk-link${i < current ? " on" : ""}`} />)}
+          {milestones.map((m, i) => {
+            const state = done || i < current ? "done" : i === current ? "now" : "";
+            return <div key={m.name} role="listitem" aria-current={state === "now" ? "step" : undefined}>
+              <span className={`otk-node ${state}`}><Icon d={state === "done" ? ICONS.check : m.icon} /></span>
+              <span className={`otk-label ${state}`}>{m.name}</span>
+              <span className="otk-detail">{detail(m)}</span>
+            </div>;
+          })}
+        </div>}
         <div className="otk-line">
           {thumb ? <img className="otk-thumb" src={thumb} alt="" /> : <span className="otk-thumb" />}
           <div><b>{name}</b><small>{items} {items === 1 ? "item" : "items"} · {zar(order.total_cents)}</small></div>
         </div>
-        {!collection && !stopped && <div className="otk-line">
+        {!collection && !stopped && <div className="otk-line otk-line--driver">
           <span className="otk-avatar">🛵</span>
           <div><b>{stage >= 3 ? "Fetcha driver" : "Driver not assigned yet"}</b><small>{done ? "Delivered your order" : stage >= 3 ? "Your delivery partner" : "We’ll update you here"}</small></div>
           {info.driverPhone && !done && <a className="otk-round" href={`tel:${info.driverPhone}`} aria-label="Call driver">📞</a>}
         </div>}
-      </div>
-
-      <div className="otk-body">
         {pin && ["ready", "picked_up", "out_for_delivery"].includes(order.status) && <section>
           <h3>{collection ? "Collection PIN" : "Drop-off PIN"}</h3>
           <div className="otk-pinrow">{[...pin].map((n, i) => <span key={i}>{n}</span>)}</div>
@@ -541,13 +681,6 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
           <h2>How was your food?</h2><small>{name}</small>
           <div>{"★★★★★".split("").map((s, i) => <span key={i} className={i < (order.review_rating ?? 0) ? "on" : ""}>{s}</span>)}</div>
           <button className="otk-cta" type="button" onClick={() => setReview(true)}>{order.has_review ? "Edit review" : "★ Rate order"}</button>
-        </section>}
-        {!stopped && <section>
-          <div className="otk-between"><h3>{HEAD[stage]}</h3><button type="button" onClick={() => setShowSteps(!showSteps)}>{showSteps ? "Hide" : "Show"}</button></div>
-          {showSteps && <ol>{steps.map(([key, label]) => {
-            const at = STAGE[key];
-            return <li key={key} className={at <= stage ? "on" : ""}><span>{key === "delivered" && collection ? "Collected" : label}</span><time>{time(info.timeline?.[key]) || "–"}</time></li>;
-          })}</ol>}
         </section>}
         <section>
           {order.vendors?.slug && <Link className="otk-between" href={`/${order.vendors.department === "shop" ? "shop" : "store"}/${order.vendors.slug}`}><b>{name}<small>View store</small></b><span>›</span></Link>}
