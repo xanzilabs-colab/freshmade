@@ -138,7 +138,7 @@ export default function DeliveryLocationPicker({
     {hasTomTomMap
       ? <TomTomMapCanvas
         className={styles.map}
-        center={initialCenter}
+        center={point ?? initialCenter}
         zoom={17}
         style={tileStyle === "satellite" ? "streetSatellite" : "streetLight"}
         onReady={onMapReady}
