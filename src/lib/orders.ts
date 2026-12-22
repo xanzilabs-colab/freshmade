@@ -139,6 +139,8 @@ export async function vendorAccept(orderId: string, vendorId: string, prepMinute
   const admin = supabaseAdmin();
   const { data: order, error } = await admin.from("orders").select("id,is_immediate,vendor_id,prep_minutes").eq("id", orderId).single();
   if (error || !order || order.vendor_id !== vendorId) throw new HttpError(403, "This is not your order.");
+  const { data: vendor, error: vendorError } = await admin.from("vendors").select("department").eq("id", vendorId).single();
+  if (vendorError || !vendor) throw new HttpError(403, "This vendor profile could not be loaded.");
   let effectivePrepMinutes = prepMinutes ?? order.prep_minutes;
   if (effectivePrepMinutes === null || effectivePrepMinutes === undefined) {
     const { data: vendor, error: vendorError } = await admin.from("vendors").select("default_prep_minutes").eq("id", vendorId).single();
@@ -147,7 +149,7 @@ export async function vendorAccept(orderId: string, vendorId: string, prepMinute
   }
   return transitionOrder({
     orderId,
-    to: order.is_immediate ? "ready" : "preparing",
+    to: vendor.department === "shop" ? "preparing" : order.is_immediate ? "ready" : "preparing",
     actor: { role: "vendor", vendorId },
     prepMinutes: effectivePrepMinutes,
   });

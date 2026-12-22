@@ -560,7 +560,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
     table: "order_tracking_locations",
     filter: `order_id=eq.${orderId}`,
     onChange: refreshFromRealtime,
-    enabled: Boolean(customerId) && order?.status === "out_for_delivery",
+    enabled: Boolean(customerId),
   });
   usePolling(reload, 5_000, Boolean(customerId), false);
 

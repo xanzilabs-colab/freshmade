@@ -104,7 +104,9 @@ export async function POST(request: Request) {
     if (input.action === "item") {
       if (!input.itemId || !input.operation) throw new HttpError(400, "Choose a checklist item and its result.");
       if (!isShopOrder) throw new HttpError(409, "Item checklists are available for Shop orders only.");
-      if (current.status !== "preparing") throw new HttpError(409, "Checklist items can only be updated while the order is being prepared.");
+      if (!["preparing", "ready"].includes(current.status)) {
+        throw new HttpError(409, "Checklist items can only be updated while the Shop order is being prepared.");
+      }
       const { data: item, error: itemError } = await admin.from("order_items")
         .select("id,quantity").eq("id", input.itemId).eq("order_id", input.orderId).maybeSingle();
       if (itemError) throw itemError;

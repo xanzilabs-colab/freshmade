@@ -5,13 +5,20 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { dispatchOutbox, notifyOrderEvent } from "@/lib/notify";
 import { transitionOrder } from "@/lib/orders";
+import { geoPointWkt } from "@/lib/geo";
 
-const Action = z.object({ action: z.enum(["picked_up", "on_the_way", "driver_outside", "delivered"]), pin: z.string().optional() });
+const Action = z.object({
+  action: z.enum(["picked_up", "on_the_way", "driver_outside", "delivered"]),
+  pin: z.string().optional(),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+  accuracy: z.number().min(0).max(100).optional(),
+});
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireRole("driver");
     const { id } = await params;
-    const { action, pin } = Action.parse(await request.json());
+    const { action, pin, lat, lng, accuracy } = Action.parse(await request.json());
     if (action === "driver_outside") {
       const { data, error } = await supabaseAdmin().rpc("mark_order_driver_outside", {
         p_order_id: id,
@@ -35,6 +42,26 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
     const to = action === "picked_up" ? "picked_up" : action === "on_the_way" ? "out_for_delivery" : "delivered";
     const order = await transitionOrder({ orderId: id, to, actor: { role: "driver", userId: user.id }, ...(pin ? { pin } : {}) });
+    if (action === "on_the_way" && lat !== undefined && lng !== undefined && accuracy !== undefined) {
+      const updatedAt = new Date().toISOString();
+      const admin = supabaseAdmin();
+      const [{ error: profileError }, { error: trackingError }] = await Promise.all([
+        admin.from("driver_profiles").update({
+          last_location: geoPointWkt({ lat, lng }),
+          last_seen_at: updatedAt,
+        }).eq("user_id", user.id),
+        admin.from("order_tracking_locations").upsert({
+          order_id: id,
+          customer_id: order.customer_id,
+          driver_id: user.id,
+          lat,
+          lng,
+          updated_at: updatedAt,
+        }, { onConflict: "order_id" }),
+      ]);
+      if (profileError) throw profileError;
+      if (trackingError) throw trackingError;
+    }
     return Response.json({ order });
   } catch (error) { return toResponse(error); }
 }

@@ -188,7 +188,7 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [], vendor
                     <small>Quantity: {item.quantity}</small>
                     {status !== "pending" && <span className="oc-shop-item-status">{status === "found" ? "✓ Found" : "! Not found"}</span>}
                   </div>
-                  {!readOnly && order.status === "preparing" && item.id && status === "pending" && <div className="oc-shop-item-actions">
+                  {!readOnly && ["preparing", "ready"].includes(order.status) && item.id && status === "pending" && <div className="oc-shop-item-actions">
                     <button type="button" disabled={isBusy} onClick={() => void updateChecklistItem(order.id, item.id!, "found")}>Found</button>
                     <button type="button" disabled={isBusy} onClick={() => void updateChecklistItem(order.id, item.id!, "not_found")}>Not found</button>
                   </div>}
@@ -203,7 +203,7 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [], vendor
           {order.status === "ready" && order.handoverPin && <div className="rcode"><small>{order.fulfilment === "delivery" ? "DRIVER CODE · CHECK THE DRIVER'S PHONE" : "CUSTOMER COLLECTION CODE"}</small><b>{order.handoverPin.slice(0, 3)} {order.handoverPin.slice(3)}</b></div>}
           {(order.status === "confirmed" || order.status === "awaiting_vendor") && <div className="acts">
             <button className="btn btn-secondary" aria-busy={busyOrders[order.id] === "decline"} disabled={Boolean(busyOrders[order.id])} onClick={() => void act(order.id, "decline")}>{busyOrders[order.id] === "decline" ? "Declining…" : "Decline"}</button>
-            <button className="btn btn-primary" aria-busy={busyOrders[order.id] === "accept"} disabled={Boolean(busyOrders[order.id])} onClick={() => void act(order.id, "accept")}>{busyOrders[order.id] === "accept" ? "Accepting…" : `Accept · ${order.is_immediate ? "Ready now" : "20 min"}`}</button>
+            <button className="btn btn-primary" aria-busy={busyOrders[order.id] === "accept"} disabled={Boolean(busyOrders[order.id])} onClick={() => void act(order.id, "accept")}>{busyOrders[order.id] === "accept" ? "Accepting…" : isShop ? "Accept · Start checklist" : `Accept · ${order.is_immediate ? "Ready now" : "20 min"}`}</button>
           </div>}
           {order.status === "preparing" && <div className="acts one">
             {isShop && !checklistComplete && <small className="oc-shop-checklist-required">Check every item as found or not found before marking this order ready.</small>}

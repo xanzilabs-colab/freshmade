@@ -10,6 +10,7 @@ import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
 import { usePolling } from "@/lib/polling/usePolling";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
+import type { AccurateLocation } from "@/hooks/useAccurateLocation";
 import { googleMapsNavigationUrl, openGoogleMapsNavigation } from "@/lib/navigation";
 import { uploadParcelImage } from "@/lib/parcel-images";
 import { parcelStatusLabel } from "@/lib/parcel-notifications";
@@ -193,23 +194,18 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
     };
   }, [shouldShareLocation, profile?.is_demo, isDemo, locate, cancelLocation]);
 
-  const requestLocationUpdate = useCallback(async () => {
-    if (sendLocationNow.current) {
-      await sendLocationNow.current();
-      return;
-    }
+  const requestLocationUpdate = useCallback(async (): Promise<AccurateLocation | null> => {
     try {
       const coords = await locate();
-      if (coords.accuracy > 100) return;
-      const response = await fetch("/api/driver/ping", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lat: coords.lat, lng: coords.lng, accuracy: coords.accuracy }),
-      });
-      if (!response.ok) setLocationError("Location update failed. Check your connection.");
-      else setLocationError("");
+      if (coords.accuracy > 100) {
+        setLocationError("Location accuracy is too low. Move to an open area and try again.");
+        return null;
+      }
+      setLocationError("");
+      return coords;
     } catch (reason) {
       setLocationError(reason instanceof Error ? reason.message : "Could not share your location.");
+      return null;
     }
   }, [locate]);
 
@@ -315,7 +311,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   </main>;
 }
 
-function DriverOrder({ order, reload, requestLocationUpdate }: { order: Order; reload: () => Promise<void>; requestLocationUpdate: () => Promise<void> }) {
+function DriverOrder({ order, reload, requestLocationUpdate }: { order: Order; reload: () => Promise<void>; requestLocationUpdate: () => Promise<AccurateLocation | null> }) {
   const [pinDigits, setPinDigits] = useState(["", "", "", "", "", ""]);
   const [pickupPhotos, setPickupPhotos] = useState<PickupPhoto[]>([]);
   const [pickupPhotoPreviews, setPickupPhotoPreviews] = useState<string[]>([]);
@@ -420,6 +416,7 @@ function DriverOrder({ order, reload, requestLocationUpdate }: { order: Order; r
     setBusy(true);
     setError("");
     try {
+      const location = action === "on_the_way" ? await requestLocationUpdate() : null;
       const pickupImagePaths = action === "picked_up"
         ? await Promise.all(pickupPhotos.map(uploadPickupPhoto))
         : [];
@@ -428,13 +425,13 @@ function DriverOrder({ order, reload, requestLocationUpdate }: { order: Order; r
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action,
+          ...(location ? { lat: location.lat, lng: location.lng, accuracy: location.accuracy } : {}),
           ...(handoverPin ? { pin: handoverPin } : {}),
           ...(action === "picked_up" ? { pickupImagePaths } : {}),
         }),
       });
       const body = await response.json() as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not update delivery.");
-      if (action === "on_the_way") await requestLocationUpdate();
       setKeypadOpen(false);
       setPickupEvidenceOpen(false);
       setPinDigits(["", "", "", "", "", ""]);
