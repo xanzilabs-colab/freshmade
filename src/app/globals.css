@@ -1459,6 +1459,7 @@ textarea.cm-input{min-height:76px}
 .oc-shop-item-actions button{flex:1;min-height:38px;border:1px solid var(--fm-line);border-radius:10px;background:#fff;font-weight:800}
 .oc-shop-item-actions button:first-child{border-color:#9fd4bd;background:#effaf5;color:#17633c}
 .oc-shop-item-actions button:last-child{border-color:#f2c29e;background:#fff8f2;color:#a74916}
+.oc-shop-checklist-required{display:block;margin-bottom:8px;color:#a74916;font-size:12px;font-weight:700;text-align:center}
 .oc-foot{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-top:1px solid var(--fm-line);font-size:14px;color:var(--fm-mute);font-weight:500}
 .oc-foot b{font-size:17px;font-weight:700;color:var(--fm-ink)}
 .oc-b{padding:0 16px 16px}

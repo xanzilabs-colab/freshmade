@@ -14,7 +14,7 @@ import { Loader } from "@/components/ui/loader";
 
 type CheckoutGroup = { contact_name: string; payment_method: string; payment_status: string };
 type Dropoff = { lat: number; lng: number; delivery_landmark: string | null; delivery_note: string | null };
-export type VendorDemoOrder = { id: string; number: number; service_number?: string | null; status: string; fulfilment: string; total_cents: number; payment_method?: string; payment_option?: string; payment_status?: string; amount_received?: number; created_at: string; delivered_at?: string | null; ready_eta: string | null; ready_at: string | null; prep_minutes: number; is_immediate: boolean; handoverPin?: string | null; dropoff?: Dropoff | null; checkout_groups?: CheckoutGroup | CheckoutGroup[] | null; order_items: { id?: string; name_snapshot: string; quantity: number; line_total_cents: number; options_snapshot?: OptionSnapshot[] | null; fulfillment_status?: "pending" | "found" | "not_found"; found_qty?: number | null; checked_at?: string | null; image_url?: string | null }[] };
+export type VendorDemoOrder = { id: string; number: number; service_number?: string | null; status: string; fulfilment: string; total_cents: number; payment_method?: string; payment_option?: string; payment_status?: string; amount_received?: number; created_at: string; delivered_at?: string | null; ready_eta: string | null; ready_at: string | null; prep_minutes: number; is_immediate: boolean; is_shop_order?: boolean; handoverPin?: string | null; dropoff?: Dropoff | null; checkout_groups?: CheckoutGroup | CheckoutGroup[] | null; order_items: { id?: string; name_snapshot: string; quantity: number; line_total_cents: number; options_snapshot?: OptionSnapshot[] | null; fulfillment_status?: "pending" | "found" | "not_found"; found_qty?: number | null; checked_at?: string | null; image_url?: string | null }[] };
 
 const tabs = [
   ["new", "New", ["confirmed", "awaiting_vendor"]],
@@ -160,8 +160,9 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [], vendor
     {list.map((order) => {
       const g = Array.isArray(order.checkout_groups) ? order.checkout_groups[0] : order.checkout_groups;
       const manual = ["cash_delivery", "card_delivery", "cash_collection", "card_collection"].includes(order.payment_option ?? "");
-      const isShop = department === "shop";
+      const isShop = department === "shop" || order.is_shop_order === true || order.service_number?.startsWith("FS");
       const checkedItems = order.order_items.filter((item) => item.fulfillment_status && item.fulfillment_status !== "pending").length;
+      const checklistComplete = checkedItems === order.order_items.length && order.order_items.length > 0;
       return <article key={order.id} className={`oc ${order.status}`}>
         <div className="oc-h"><span className="oc-id">Order #{formatOrderNumber(order)}</span><span className="oc-st">{LABEL[order.status] ?? order.status}</span></div>
         <div className="oc-sub">{g?.contact_name} · {ago(order.created_at)}</div>
@@ -204,7 +205,10 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [], vendor
             <button className="btn btn-secondary" aria-busy={busyOrders[order.id] === "decline"} disabled={Boolean(busyOrders[order.id])} onClick={() => void act(order.id, "decline")}>{busyOrders[order.id] === "decline" ? "Declining…" : "Decline"}</button>
             <button className="btn btn-primary" aria-busy={busyOrders[order.id] === "accept"} disabled={Boolean(busyOrders[order.id])} onClick={() => void act(order.id, "accept")}>{busyOrders[order.id] === "accept" ? "Accepting…" : `Accept · ${order.is_immediate ? "Ready now" : "20 min"}`}</button>
           </div>}
-          {order.status === "preparing" && <div className="acts one"><button className="btn btn-primary" aria-busy={busyOrders[order.id] === "ready"} disabled={Boolean(busyOrders[order.id])} onClick={() => void act(order.id, "ready")}>{busyOrders[order.id] ? "Updating…" : "Mark as ready"}</button></div>}
+          {order.status === "preparing" && <div className="acts one">
+            {isShop && !checklistComplete && <small className="oc-shop-checklist-required">Check every item as found or not found before marking this order ready.</small>}
+            <button className="btn btn-primary" aria-busy={busyOrders[order.id] === "ready"} disabled={Boolean(busyOrders[order.id]) || (isShop && !checklistComplete)} onClick={() => void act(order.id, "ready")}>{busyOrders[order.id] ? "Updating…" : "Mark as ready"}</button>
+          </div>}
           {order.status === "ready" && order.fulfilment === "collection" && <div className="acts one">
             {manual && order.payment_status !== "paid" && <>
               <button className="btn green" disabled={Boolean(busyOrders[order.id])} onClick={() => void confirmPayment(order.id, "paid")}>Confirm payment</button>

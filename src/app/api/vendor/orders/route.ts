@@ -62,6 +62,7 @@ export async function GET() {
     }));
     const orders = rawOrders.map((order) => ({
       ...order,
+      is_shop_order: vendor.department === "shop" || order.service_number?.startsWith("FS") === true,
       order_items: order.order_items.map((item) => ({
         ...item,
         fulfillment_status: "fulfillment_status" in item ? item.fulfillment_status : "pending",
@@ -97,10 +98,12 @@ export async function POST(request: Request) {
     const { vendor } = await requireVendor();
     const input = Action.parse(await request.json());
     const admin = supabaseAdmin();
-    const { data: current, error } = await admin.from("orders").select("id,status,fulfilment").eq("id", input.orderId).eq("vendor_id", vendor.id).single();
+    const { data: current, error } = await admin.from("orders").select("id,status,fulfilment,service_number").eq("id", input.orderId).eq("vendor_id", vendor.id).single();
     if (error || !current) throw new HttpError(404, "Order not found.");
+    const isShopOrder = vendor.department === "shop" || current.service_number?.startsWith("FS") === true;
     if (input.action === "item") {
       if (!input.itemId || !input.operation) throw new HttpError(400, "Choose a checklist item and its result.");
+      if (!isShopOrder) throw new HttpError(409, "Item checklists are available for Shop orders only.");
       if (current.status !== "preparing") throw new HttpError(409, "Checklist items can only be updated while the order is being prepared.");
       const { data: item, error: itemError } = await admin.from("order_items")
         .select("id,quantity").eq("id", input.itemId).eq("order_id", input.orderId).maybeSingle();
@@ -114,7 +117,7 @@ export async function POST(request: Request) {
       if (updateError) throw updateError;
       return Response.json({ item: { id: item.id, fulfillment_status: input.operation } });
     }
-    if (input.action === "ready" && vendor.department === "shop") {
+    if (input.action === "ready" && isShopOrder) {
       const { data: items, error: itemsError } = await admin.from("order_items")
         .select("fulfillment_status").eq("order_id", input.orderId);
       if (itemsError) throw itemsError;
