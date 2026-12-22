@@ -198,7 +198,7 @@ export function VendorInventoryControls() {
           Save
         </button>}
       </div>)}
-    </form> : <p className="rounded-lg bg-[var(--bg)] p-3 text-sm text-[var(--text-2)]">Add at least one catalogue menu item before recording stock.</p>}
+    </form> : <p className="rounded-lg bg-[var(--bg)] p-3 text-sm text-[var(--text-2)]">Add at least one menu item before recording stock.</p>}
 
     {data.isLivestock && <form className="space-y-3 border-t border-[var(--line)] pt-4" onSubmit={(event) => { event.preventDefault(); void submit("set_order_cap"); }}>
       <h3 className="font-bold">Per-order bird limit</h3>

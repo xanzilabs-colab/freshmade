@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { isDailyStockConfirmationCurrent } from "@/lib/daily-stock";
-import { canManageManualMenu } from "@/lib/vendor-menu-policy";
+import { requiresDailyStockTracking } from "@/lib/vendor-menu-policy";
 import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -21,10 +21,10 @@ const Input = z.discriminatedUnion("action", [
   }),
 ]);
 
-async function inventoryStatus(vendor: { id: string; category_id: string | null }) {
+async function inventoryStatus(vendor: { id: string; category_id: string | null; department?: string | null }) {
   const admin = supabaseAdmin();
   const categorySlugs = await vendorCategorySlugs(admin, vendor.id, vendor.category_id);
-  const requiresDailyStock = !canManageManualMenu(categorySlugs);
+  const requiresDailyStock = requiresDailyStockTracking(categorySlugs, vendor.department);
   const [{ data: details, error: vendorError }, { data: products, error: productsError }, { data: isLivestock, error: categoryError }] = await Promise.all([
     admin.from("vendors").select("last_stock_update_timestamp").eq("id", vendor.id).single(),
     requiresDailyStock
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     const { vendor } = await requireVendor();
     const input = Input.parse(await request.json());
     const currentStatus = await inventoryStatus(vendor);
-    if (!currentStatus.requiresDailyStock) throw new HttpError(403, "Daily stock tracking is only required for catalogue shops.");
+    if (!currentStatus.requiresDailyStock) throw new HttpError(403, "Daily stock tracking is not required for this shop.");
     const admin = supabaseAdmin();
     const { error } = input.action === "update_daily_stock"
       ? await admin.rpc("update_vendor_stock", {

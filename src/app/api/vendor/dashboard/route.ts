@@ -7,7 +7,7 @@ import { advanceVendorOrderQueue } from "@/lib/notify";
 import { randomUUID } from "node:crypto";
 import { vendorLegalDocumentHashes } from "@/lib/vendor-legal-acceptance";
 import { validateVendorPrivateDocument } from "@/lib/vendor-private-documents";
-import { canManageManualMenu } from "@/lib/vendor-menu-policy";
+import { canManageManualMenu, requiresDailyStockTracking } from "@/lib/vendor-menu-policy";
 import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
 import { isDailyStockConfirmationCurrent } from "@/lib/daily-stock";
 
@@ -28,6 +28,7 @@ export async function GET() {
     const admin = supabaseAdmin();
     const categorySlugs = await vendorCategorySlugs(admin, vendor.id, vendor.category_id);
     const manualMenuAllowed = canManageManualMenu(categorySlugs);
+    const requiresDailyStock = requiresDailyStockTracking(categorySlugs, vendor.department);
     const [{ count: items, error: itemsError }, { count: catalogueItems, error: catalogueItemsError }, { count: hours, error: hoursError }, { data: pin, error: pinError }, { data: wallet, error: walletError }, { data: orders, error: ordersError }, { data: activeOrders, error: activeOrdersError }] = await Promise.all([
       admin.from("products").select("id,product_images!inner(id)", { count: "exact", head: true }).eq("vendor_id", vendor.id).is("deleted_at", null).eq("is_available", true),
       admin.from("products").select("id", { count: "exact", head: true }).eq("vendor_id", vendor.id).is("deleted_at", null).eq("is_available", true).not("catalogue_product_id", "is", null),
@@ -57,8 +58,8 @@ export async function GET() {
     return Response.json({
       vendor,
       dailyStockStatus: {
-        requiresDailyStock: !manualMenuAllowed,
-        stockConfirmedForCurrentCycle: !manualMenuAllowed
+        requiresDailyStock,
+        stockConfirmedForCurrentCycle: requiresDailyStock
           ? isDailyStockConfirmationCurrent(vendor.last_stock_update_timestamp)
           : false,
       },

@@ -56,6 +56,11 @@ export function canManageManualMenu(categorySlugs: Iterable<string>): boolean {
   return MANUAL_MENU_CATEGORY_SLUGS.some((slug) => slugs.has(slug));
 }
 
+export function requiresDailyStockTracking(categorySlugs: Iterable<string>, department?: string | null): boolean {
+  const slugs = new Set(categorySlugs);
+  return department === "gardens_local_market" || slugs.has("local-markets") || !canManageManualMenu(slugs);
+}
+
 export function canManageAdCampaigns(categorySlugs: Iterable<string>): boolean {
   return canManageManualMenu(categorySlugs);
 }

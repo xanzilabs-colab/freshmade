@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { canManageAdCampaigns, canManageManualMenu, rankCatalogueDepartments, vendorMenuSetupStep } from "@/lib/vendor-menu-policy";
+import {
+  canManageAdCampaigns,
+  canManageManualMenu,
+  rankCatalogueDepartments,
+  requiresDailyStockTracking,
+  vendorMenuSetupStep,
+} from "@/lib/vendor-menu-policy";
 
 const departments = [
   { name: "Bakery", sort_order: 10 },
@@ -41,6 +47,14 @@ describe("vendor menu policy", () => {
     expect(catalogueCategories.every((slug) => canManageManualMenu([slug]))).toBe(false);
     expect(manualCategories.every((slug) => canManageAdCampaigns([slug]))).toBe(true);
     expect(catalogueCategories.every((slug) => canManageAdCampaigns([slug]))).toBe(false);
+  });
+
+  it("requires daily stock for Local Markets while keeping manual menu access", () => {
+    expect(canManageManualMenu(["local-markets"])).toBe(true);
+    expect(requiresDailyStockTracking(["local-markets"])).toBe(true);
+    expect(requiresDailyStockTracking([], "gardens_local_market")).toBe(true);
+    expect(requiresDailyStockTracking(["restaurants-fast-food"])).toBe(false);
+    expect(requiresDailyStockTracking(["groceries-retail"])).toBe(true);
   });
 
   it("sends catalogue vendors straight to catalogue setup from the checklist", () => {
