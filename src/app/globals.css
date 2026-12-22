@@ -4125,6 +4125,11 @@ html body .fp .fp-submit .fp-btn:disabled{background:#e4e5e0;color:#a2a79f;curso
 .driver-shop-run-progress span{display:block;height:100%;border-radius:inherit;background:var(--fm-teal);transition:width .2s}
 .driver-shop-run-controls,.driver-shop-run-complete{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
 .driver-shop-run-controls label,.driver-shop-run-complete label{display:grid;gap:5px;font-size:13px;font-weight:700}
+.driver-bag-stepper{display:grid;gap:6px;font-size:13px;font-weight:700}
+.driver-bag-stepper>div{display:grid;grid-template-columns:42px minmax(64px,1fr) 42px;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:#fff}
+.driver-bag-stepper button{min-height:42px;border:0;background:var(--fm-soft);color:var(--fm-teal-dark);font-size:20px;font-weight:900}
+.driver-bag-stepper button:disabled{opacity:.45}
+.driver-bag-stepper input{width:100%;min-width:0;min-height:42px;border:0;border-right:1px solid var(--line);border-left:1px solid var(--line);background:#fff;text-align:center;font-size:16px;font-weight:800}
 .driver-shop-run-controls select,.driver-shop-run-complete input,.driver-shop-run-item-actions input{width:100%;min-width:0;min-height:42px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .driver-shop-run-items{display:grid;gap:14px}
 .driver-shop-run-items h4{margin:8px 0;font-size:15px}
@@ -5719,12 +5724,12 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shoplist-app .cm-shoplist-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;margin:22px 0 16px}
 .cm-shoplist-app .cm-shoplist-tabs{min-width:0;justify-content:space-between}
 .cm-shoplist-app .cm-shoplist-tabs button{flex:1;min-width:0;padding-inline:10px}
-.cm-shoplist-app .cm-shoplist-list .cm-shoplist-card-row{grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:82px;padding:14px;border:1px solid var(--sl-line);border-radius:16px;background:#fff;box-shadow:0 3px 14px rgba(16,33,31,.05);writing-mode:horizontal-tb}
+.cm-shoplist-app .cm-shoplist-list .cm-shoplist-card-row{grid-template-columns:44px minmax(0,1fr) minmax(96px,auto);align-items:center;gap:12px;min-height:82px;padding:14px;border:1px solid var(--sl-line);border-radius:16px;background:#fff;box-shadow:0 3px 14px rgba(16,33,31,.05);writing-mode:horizontal-tb}
 .cm-shoplist-app .cm-shoplist-list .cm-cart-circle-icon{width:44px;height:44px;flex:none}
 .cm-shoplist-app .cm-shoplist-list .cm-shoplist-card-row-copy{grid-column:auto}
 .cm-shoplist-app .cm-shoplist-list .cm-shoplist-card-row-copy strong{overflow-wrap:anywhere}
-.cm-shoplist-app .cm-shoplist-list .cm-shoplist-status{justify-self:end;max-width:150px;overflow-wrap:anywhere;white-space:normal;text-align:center;line-height:1.25}
-.cm-shoplist-app .cm-shoplist-list .cm-shoplist-row-end{min-width:0;max-width:170px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.cm-shoplist-app .cm-shoplist-list .cm-shoplist-status{justify-self:end;max-width:120px;overflow-wrap:anywhere;white-space:normal;text-align:center;line-height:1.25}
+.cm-shoplist-app .cm-shoplist-list .cm-shoplist-row-end{min-width:0;max-width:136px;align-items:center;justify-content:flex-end;flex-wrap:nowrap}
 .cm-shoplist-status-card{display:grid;gap:6px;margin-top:16px;padding:18px;border-radius:14px;background:var(--sl-ink);color:#fff}
 .cm-shoplist-status-card strong{font-size:18px}
 .cm-shoplist-status-card span{color:#b9c7c5;font-size:14px;line-height:1.4}

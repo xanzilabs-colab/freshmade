@@ -47,12 +47,20 @@ const emptyCopy: Record<ShopListHomeTab, { title: string; body: string }> = {
 
 function statusLabel(list: ShopList) {
   const run = list.shop_runs?.find((item) => item.status !== "open") ?? list.shop_runs?.[0];
-  return shopListTracking({
+  const tracking = shopListTracking({
     listStatus: list.status,
     paymentStatus: list.payment_status,
     runStatus: run?.status,
     claimExpiresAt: run?.claim_expires_at,
-  }).label;
+  });
+  if (tracking.status === "draft") return "Draft";
+  if (tracking.status === "submitted") return list.payment_status === "paid" ? "Paid" : "Submitted";
+  if (tracking.status === "claimed") return tracking.claimExpired ? "Expired" : list.payment_status === "paid" ? "Ready to shop" : "Pay now";
+  if (tracking.status === "shopping") return "Shopping";
+  if (tracking.status === "packed") return "Packed";
+  if (tracking.status === "out_for_delivery") return "On the way";
+  if (tracking.status === "delivered" || tracking.status === "closed") return "Delivered";
+  return tracking.label;
 }
 
 export function ShopListsHome() {

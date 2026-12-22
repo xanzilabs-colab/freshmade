@@ -388,9 +388,23 @@ export function DriverShopRuns({ board, active, onReload }: {
             event.currentTarget.value = "";
           }} /></label>
         </div>}
-        <label>Brown bags
-          <input type="number" min="0" max="100" value={bagCounts[run.id] ?? 0} onChange={(event) => setBagCounts((current) => ({ ...current, [run.id]: Number(event.target.value) }))} />
-        </label>
+        <div className="driver-bag-stepper">
+          <span>Brown bags</span>
+          <div role="group" aria-label="Brown bag quantity">
+            <button type="button" aria-label="Decrease brown bags" disabled={(bagCounts[run.id] ?? 0) <= 0 || busy !== ""} onClick={() => setBagCounts((current) => ({
+              ...current,
+              [run.id]: Math.max(0, (current[run.id] ?? 0) - 1),
+            }))}>−</button>
+            <input type="number" min="0" max="100" value={bagCounts[run.id] ?? 0} onChange={(event) => setBagCounts((current) => ({
+              ...current,
+              [run.id]: Math.max(0, Math.min(100, Number(event.target.value) || 0)),
+            }))} />
+            <button type="button" aria-label="Increase brown bags" disabled={(bagCounts[run.id] ?? 0) >= 100 || busy !== ""} onClick={() => setBagCounts((current) => ({
+              ...current,
+              [run.id]: Math.min(100, (current[run.id] ?? 0) + 1),
+            }))}>+</button>
+          </div>
+        </div>
         <button type="button" className="driver-button" disabled={busy !== ""} onClick={() => void send(run.id, { action: "complete", bagCount: bagCounts[run.id] ?? 0 })}>
           {busy === `${run.id}:complete` ? "Packing and completing…" : "Pack and complete shopping"}
         </button>
