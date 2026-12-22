@@ -718,9 +718,9 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
           <button className="otk-cta" type="button" onClick={() => setReview(true)}>{order.has_review ? "Edit review" : "★ Rate order"}</button>
         </section>}
         <section>
-          {order.vendors?.slug && <Link className="otk-between" href={`/${order.vendors.department === "shop" ? "shop" : "store"}/${order.vendors.slug}`}><b>{name}<small>View store</small></b><span>›</span></Link>}
+          {order.vendors?.slug && <Link className="otk-between" href={`/v/${order.vendors.slug}`}><b>{name}<small>View store</small></b><span>›</span></Link>}
           {isShop
-            ? <details className="otk-shop-checklist">
+            ? <details className="otk-item-checklist">
               <summary>
                 <span>Shopping checklist</span>
                 <small>{order.order_items.filter((item) => item.fulfillment_status === "found").length} found · {order.order_items.filter((item) => item.fulfillment_status === "not_found").length} not found</small>
@@ -744,11 +744,31 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
                 })}
               </div>
             </details>
-            : order.order_items.map((item, i) => <div className="otk-item" key={i}>
-              <span>{item.quantity}</span>
-              <div><b>{item.name_snapshot}</b><small>{optionSummary(item.options_snapshot ?? [])}</small><small>{zar(item.unit_price_cents)} each</small></div>
-              <b>{zar(item.unit_price_cents * item.quantity)}</b>
-            </div>)}
+            : order.order_items.length > 2
+              ? <details className="otk-item-checklist">
+              <summary>
+                <span>Your items</span>
+                <small>{items} {items === 1 ? "item" : "items"}</small>
+              </summary>
+              <div className="otk-shop-checklist-items">
+                {order.order_items.map((item, i) => <div className="otk-shop-item" key={i}>
+                  <span className="otk-shop-item-image" aria-hidden="true">
+                    {item.image_url ? <Image src={item.image_url} alt="" width={64} height={64} unoptimized /> : <span>□</span>}
+                  </span>
+                  <div className="otk-shop-item-copy">
+                    <b>{item.name_snapshot}</b>
+                    <small>{item.quantity} × {zar(item.unit_price_cents)} each</small>
+                    {optionSummary(item.options_snapshot ?? []) && <small>{optionSummary(item.options_snapshot ?? [])}</small>}
+                  </div>
+                  <b className="otk-food-item-total">{zar(item.unit_price_cents * item.quantity)}</b>
+                </div>)}
+              </div>
+              </details>
+              : order.order_items.map((item, i) => <div className="otk-item" key={i}>
+                <span>{item.quantity}</span>
+                <div><b>{item.name_snapshot}</b><small>{optionSummary(item.options_snapshot ?? [])}</small><small>{zar(item.unit_price_cents)} each</small></div>
+                <b>{zar(item.unit_price_cents * item.quantity)}</b>
+              </div>)}
         </section>
         <section className="otk-bill">
           {([["Subtotal", info.subtotalCents], ["Delivery fee", info.deliveryFeeCents], ["Service fee", info.serviceFeeCents], ["Discount", info.discountCents ? -info.discountCents : null]] as const).map(([label, cents]) => cents != null && <p key={label}><span>{label}</span><b>{zar(cents)}</b></p>)}
