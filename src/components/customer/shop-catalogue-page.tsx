@@ -22,6 +22,7 @@ type ShopProduct = {
   partnerCount: number;
   selectedVendorStock: number;
   availableNow: boolean;
+  businessOpenNow: boolean;
   scheduledReleaseAt: string | null;
   estimatedDeliveryAt: string | null;
   vendorId: string;
@@ -276,7 +277,7 @@ export function ShopCataloguePage({
       qty: 1,
       image: product.image,
       department: "shop",
-      scheduleWhenClosed: !product.availableNow,
+      scheduleWhenClosed: !product.businessOpenNow,
       scheduledReleaseAt: product.scheduledReleaseAt,
       estimatedDeliveryAt: product.estimatedDeliveryAt,
       optionIds: [],
@@ -345,7 +346,7 @@ export function ShopCataloguePage({
     const quantity = quantityFor(product.menuProductId);
     const stock = product.combinedStock;
     const maxQuantity = Math.min(50, product.selectedVendorStock);
-    const canSchedule = Boolean(product.scheduledReleaseAt && product.estimatedDeliveryAt);
+    const canSchedule = !product.businessOpenNow && Boolean(product.scheduledReleaseAt && product.estimatedDeliveryAt);
     return <article className={`cm-shop-redesign-card cm-shop-redesign-card--${variant}`} key={product.id}>
       <div className="cm-shop-redesign-media">
         {product.image
@@ -358,8 +359,10 @@ export function ShopCataloguePage({
             <span>{quantity}</span>
             <button type="button" aria-label={`Add one ${product.name}`} disabled={quantity >= maxQuantity} onClick={() => setQuantity(product.menuProductId, quantity + 1, maxQuantity, () => addProduct(product))}>+</button>
           </div>
-          : <button className="cm-shop-redesign-add" type="button" aria-label={`Add ${product.name}`} disabled={!product.availableNow && !canSchedule} onClick={() => addProduct(product)}>
-            <Image src="/assets/icons-more/plus.png" alt="" width={24} height={24} unoptimized />
+          : <button className={`cm-shop-redesign-add${canSchedule ? " cm-shop-redesign-add--schedule" : ""}`} type="button" aria-label={`${canSchedule ? "Schedule" : "Add"} ${product.name}`} disabled={!product.availableNow && !canSchedule} onClick={() => addProduct(product)}>
+            {canSchedule
+              ? "Schedule"
+              : <Image src="/assets/icons-more/plus.png" alt="" width={24} height={24} unoptimized />}
           </button>)}
         {variant === "compact" && <>
           <span className="cm-shop-compact-price">{zar(product.priceCents)}</span>
@@ -370,7 +373,7 @@ export function ShopCataloguePage({
               <span aria-live="polite">{quantity}</span>
               <button type="button" aria-label={`Add one ${product.name}`} disabled={quantity >= maxQuantity} onClick={() => setQuantity(product.menuProductId, quantity + 1, maxQuantity, () => addProduct(product))}>+</button>
             </div>
-            : <button className="cm-shop-compact-add" type="button" aria-label={`Add ${product.name}`} disabled={(!product.availableNow && !canSchedule) || maxQuantity === 0} onClick={() => addProduct(product)}>+</button>}
+            : <button className={`cm-shop-compact-add${canSchedule ? " cm-shop-compact-add--schedule" : ""}`} type="button" aria-label={`${canSchedule ? "Schedule" : "Add"} ${product.name}`} disabled={(!product.availableNow && !canSchedule) || maxQuantity === 0} onClick={() => addProduct(product)}>{canSchedule ? "Schedule" : "+"}</button>}
         </>}
       </div>
       {variant === "list" && <div className="cm-shop-redesign-list-action">
@@ -380,8 +383,10 @@ export function ShopCataloguePage({
             <span aria-live="polite">{quantity}</span>
             <button type="button" aria-label={`Add one ${product.name}`} disabled={quantity >= maxQuantity} onClick={() => setQuantity(product.menuProductId, quantity + 1, maxQuantity, () => addProduct(product))}>+</button>
           </div>
-          : <button className="cm-shop-redesign-add cm-shop-redesign-list-add" type="button" aria-label={`Add ${product.name}`} disabled={!product.availableNow && !canSchedule} onClick={() => addProduct(product)}>
-            <Image src="/assets/icons-more/plus.png" alt="" width={24} height={24} unoptimized />
+          : <button className={`cm-shop-redesign-add cm-shop-redesign-list-add${canSchedule ? " cm-shop-redesign-add--schedule" : ""}`} type="button" aria-label={`${canSchedule ? "Schedule" : "Add"} ${product.name}`} disabled={!product.availableNow && !canSchedule} onClick={() => addProduct(product)}>
+            {canSchedule
+              ? "Schedule"
+              : <Image src="/assets/icons-more/plus.png" alt="" width={24} height={24} unoptimized />}
           </button>}
       </div>}
       {variant !== "compact" && <div className="cm-shop-redesign-copy">
@@ -391,7 +396,6 @@ export function ShopCataloguePage({
         {stock > 0 && <span className={stock <= 10 ? "cm-shop-redesign-stock is-low" : "cm-shop-redesign-stock"}>
           {stock > 10 ? `${stock} in stock` : `Only ${stock} left`}
         </span>}
-        <small className="cm-shop-partners">Available from {product.partnerCount} nearby {product.partnerCount === 1 ? "partner" : "partners"}</small>
       </div>}
       {variant === "hero" && <button className="cm-shop-hero-action" type="button" onClick={() => openGrid({
         id: "popular", title: "Popular near you", products: popular, variant: "hero",

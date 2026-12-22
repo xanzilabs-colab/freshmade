@@ -37,6 +37,7 @@ type CartContextValue = {
   replace: (lineKey: string, line: AddCartLine) => void;
   remove: (lineKey: string) => void;
   setQty: (lineKey: string, qty: number) => void;
+  setScheduledShop: (scheduled: boolean) => void;
   clear: () => void;
   openOptions: (productId: string, lineKey?: string) => void;
 };
@@ -176,6 +177,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setQty: (lineKey, qty) => setLines((current) => qty < 1
       ? current.filter((line) => line.lineKey !== lineKey)
       : current.map((line) => line.lineKey === lineKey ? { ...line, qty: Math.min(50, qty) } : line)),
+    setScheduledShop: (scheduled) => setLines((current) => {
+      if (!current.some((line) => line.department === "shop" && line.scheduleWhenClosed !== scheduled)) return current;
+      return current.map((line) => line.department === "shop"
+        ? { ...line, scheduleWhenClosed: scheduled }
+        : line);
+    }),
     clear: () => setLines([]),
     openOptions: (productId, lineKey) => setSelectedItem({ productId, ...(lineKey ? { lineKey } : {}) }),
   }), [lines, ready]);

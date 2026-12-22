@@ -340,19 +340,43 @@ export function CheckoutForm() {
     }
     let active = true;
     const timer = window.setTimeout(() => {
-      void fetch("/api/cart/quote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          lines: cart.lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })),
-          fulfilment,
-          scheduledShop,
-          ...(location ? { lat: location.lat, lng: location.lng } : {}),
-          ...(fulfilment === "collection" && contactPhone.trim() ? { phone: contactPhone } : {}),
-        }),
-      }).then(async (response) => {
-        const result = await response.json() as { subtotalCents?: number; discountCents?: number; deliveryFeeCents?: number; serviceFeeCents?: number; totalCents?: number; minimumOrderViolations?: MinimumOrderViolation[]; scheduledReleaseAt?: string | null; scheduledDeliveryAt?: string | null; error?: string };
-        if (!response.ok) throw new Error(result.error ?? "Could not confirm your order total.");
+      const fetchQuote = async (isScheduledShop: boolean) => {
+        const response = await fetch("/api/cart/quote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            lines: cart.lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })),
+            fulfilment,
+            scheduledShop: isScheduledShop,
+            ...(location ? { lat: location.lat, lng: location.lng } : {}),
+            ...(fulfilment === "collection" && contactPhone.trim() ? { phone: contactPhone } : {}),
+          }),
+        });
+        const result = await response.json() as { subtotalCents?: number; discountCents?: number; deliveryFeeCents?: number; serviceFeeCents?: number; totalCents?: number; minimumOrderViolations?: MinimumOrderViolation[]; scheduledReleaseAt?: string | null; scheduledDeliveryAt?: string | null; error?: string; code?: string };
+        if (!response.ok) {
+          throw Object.assign(new Error(result.error ?? "Could not confirm your order total."), { code: result.code });
+        }
+        return result;
+      };
+      void (async () => {
+        let result: Awaited<ReturnType<typeof fetchQuote>>;
+        if (unifiedShopOrder) {
+          try {
+            result = await fetchQuote(false);
+            if (active && scheduledShop) cart.setScheduledShop(false);
+          } catch (reason) {
+            const code = reason instanceof Error && "code" in reason ? reason.code : null;
+            if (code === "vendor_closed") {
+              result = await fetchQuote(true);
+              if (active) cart.setScheduledShop(true);
+            } else {
+              if (active && scheduledShop) cart.setScheduledShop(false);
+              throw reason;
+            }
+          }
+        } else {
+          result = await fetchQuote(false);
+        }
         if (active) {
           setQuote({
             subtotalCents: result.subtotalCents ?? subtotalCents,
@@ -366,7 +390,7 @@ export function CheckoutForm() {
           });
           setQuoteError("");
         }
-      }).catch((reason: unknown) => {
+      })().catch((reason: unknown) => {
         if (active) {
           setQuote(null);
           setQuoteError(reason instanceof Error ? reason.message : "Could not confirm your order total.");
@@ -377,7 +401,7 @@ export function CheckoutForm() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [cart.lines, contactPhone, fulfilment, fulfilmentOptions, fulfilmentOptionsError, location, scheduledShop, subtotalCents]);
+  }, [cart, contactPhone, fulfilment, fulfilmentOptions, fulfilmentOptionsError, location, scheduledShop, subtotalCents, unifiedShopOrder]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

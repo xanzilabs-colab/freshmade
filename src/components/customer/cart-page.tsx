@@ -30,7 +30,7 @@ function scheduleTime(value: string) {
 }
 
 export function CartPage() {
-  const { lines, ready, setQty, remove, openOptions } = useCart();
+  const { lines, ready, setQty, remove, openOptions, setScheduledShop } = useCart();
   const router = useRouter();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [shopDetails, setShopDetails] = useState<ShopDetail[]>([]);
@@ -74,14 +74,37 @@ export function CartPage() {
     setShopDetails([]);
     setQuoteError("");
     const requestQuote = async (fulfilment: CartFulfilment, lat?: number, lng?: number) => {
-      try {
+      const fetchQuote = async (scheduledShop: boolean) => {
         const response = await fetch("/api/cart/quote", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ lines: lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })), fulfilment, scheduledShop: scheduledShopOrder, ...(promoCode ? { promoCode } : {}), ...(lat === undefined ? {} : { lat, lng }) }),
-});
-        const result = await response.json() as Quote & { minimumOrderViolations?: MinimumOrderViolation[]; discountCode?: string | null; error?: string };
-        if (!response.ok) throw new Error(result.error ?? "Could not confirm your cart.");
+          body: JSON.stringify({ lines: lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })), fulfilment, scheduledShop, ...(promoCode ? { promoCode } : {}), ...(lat === undefined ? {} : { lat, lng }) }),
+        });
+        const result = await response.json() as Quote & { minimumOrderViolations?: MinimumOrderViolation[]; discountCode?: string | null; error?: string; code?: string };
+        if (!response.ok) {
+          throw Object.assign(new Error(result.error ?? "Could not confirm your cart."), { code: result.code });
+        }
+        return result;
+      };
+      try {
+        let result: Awaited<ReturnType<typeof fetchQuote>>;
+        if (unifiedShopOrder) {
+          try {
+            result = await fetchQuote(false);
+            if (active && scheduledShopOrder) setScheduledShop(false);
+          } catch (reason) {
+            const code = reason instanceof Error && "code" in reason ? reason.code : null;
+            if (code === "vendor_closed") {
+              result = await fetchQuote(true);
+              if (active) setScheduledShop(true);
+            } else {
+              if (active && scheduledShopOrder) setScheduledShop(false);
+              throw reason;
+            }
+          }
+        } else {
+          result = await fetchQuote(false);
+        }
         if (active) {
           setQuote({ ...result, minimumOrderViolations: result.minimumOrderViolations ?? [] });
           setQuoteFulfilment(fulfilment);
@@ -139,7 +162,7 @@ export function CartPage() {
       setQuoteError(reason instanceof Error ? reason.message : "Could not confirm your cart.");
     });
     return () => { active = false; };
-  }, [lines, locationRevision, promoCode, scheduledShopOrder]);
+  }, [lines, locationRevision, promoCode, scheduledShopOrder, setScheduledShop, unifiedShopOrder]);
 
   const vendors = [...new Set(lines.map((line) => line.vendorName))];
   const representativeShop = shopDetails.find((shop) => shop.businessName === vendors[0]) ?? shopDetails[0];

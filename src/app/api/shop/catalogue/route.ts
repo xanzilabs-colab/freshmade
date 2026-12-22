@@ -163,11 +163,15 @@ export async function GET(request: Request) {
   } else {
     vendorRows = (vendorsWithDepartment.data ?? []) as ShopVendorRow[];
   }
-  const statusResults = await Promise.all(vendorRows.map((vendor) =>
-    admin.rpc("vendor_is_open_now", { p_vendor: vendor.id }),
-  ));
-  if (statusResults.some((status) => status.error)) {
-    console.error("Could not load Shop vendor availability.", statusResults.filter((status) => status.error));
+  const [statusResults, businessStatusResults] = await Promise.all([
+    Promise.all(vendorRows.map((vendor) => admin.rpc("vendor_is_open_now", { p_vendor: vendor.id }))),
+    Promise.all(vendorRows.map((vendor) => admin.rpc("vendor_business_open_now", { p_vendor: vendor.id }))),
+  ]);
+  if (statusResults.some((status) => status.error) || businessStatusResults.some((status) => status.error)) {
+    console.error("Could not load Shop vendor availability.", [
+      ...statusResults.filter((status) => status.error),
+      ...businessStatusResults.filter((status) => status.error),
+    ]);
     return NextResponse.json({ error: "Could not load shop availability." }, { status: 500 });
   }
   const vendorsById = new Map(vendorRows
@@ -239,6 +243,7 @@ export async function GET(request: Request) {
       : null;
     return [vendor.id, {
       openNow: statusResults[index].data === true,
+      businessOpenNow: businessStatusResults[index].data === true,
       scheduledReleaseAt: schedule?.releaseAt.toISOString() ?? null,
       estimatedDeliveryAt: schedule?.deliveryAt.toISOString() ?? null,
     }];
@@ -309,6 +314,7 @@ export async function GET(request: Request) {
       partnerCount: aggregate.partnerCount,
       selectedVendorStock: aggregate.selectedVendorStock,
       availableNow: availability?.openNow ?? false,
+      businessOpenNow: availability?.businessOpenNow ?? false,
       scheduledReleaseAt: availability?.scheduledReleaseAt ?? null,
       estimatedDeliveryAt: availability?.estimatedDeliveryAt ?? null,
       vendorId: vendor.id,
