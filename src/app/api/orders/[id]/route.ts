@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { transitionOrder } from "@/lib/orders";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { isMissingScheduledShopSchema } from "@/lib/shop-scheduling";
+import { isMissingOrderItemChecklistSchema } from "@/lib/order-item-checklist";
 
 const Action = z.object({ action: z.literal("cancel") });
 
@@ -40,17 +41,27 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const admin = supabaseAdmin();
     const orderQuery = await admin.from("orders")
-      .select("id,number,service_number,status,fulfilment,is_demo,total_cents,subtotal_cents,discount_cents,delivery_fee_cents,payment_method,payment_option,payment_status,amount_received,created_at,ready_eta,ready_at,scheduled_release_at,scheduled_delivery_at,driver_id,driver_arrived_at,cancel_reason,vendor_id,group_id,vendors(business_name,slug,department),order_items(product_id,name_snapshot,quantity,unit_price_cents,line_total_cents,options_snapshot)")
+      .select("id,number,service_number,status,fulfilment,is_demo,total_cents,subtotal_cents,discount_cents,delivery_fee_cents,payment_method,payment_option,payment_status,amount_received,created_at,ready_eta,ready_at,scheduled_release_at,scheduled_delivery_at,driver_id,driver_arrived_at,cancel_reason,vendor_id,group_id,vendors(business_name,slug,department),order_items(product_id,name_snapshot,quantity,unit_price_cents,line_total_cents,options_snapshot,fulfillment_status,found_qty,checked_at)")
       .eq("id", id).eq("customer_id", user.id).maybeSingle();
     let order = orderQuery.data;
     if (orderQuery.error) {
-      if (!isMissingScheduledShopSchema(orderQuery.error)) throw orderQuery.error;
-      console.warn("Scheduled Shop migration is not applied; loading order without schedule dates.");
+      if (!isMissingScheduledShopSchema(orderQuery.error) && !isMissingOrderItemChecklistSchema(orderQuery.error)) throw orderQuery.error;
+      console.warn("A newer order schema migration is not applied; loading legacy order fields.");
       const { data: legacyOrder, error: legacyError } = await admin.from("orders")
         .select("id,number,service_number,status,fulfilment,is_demo,total_cents,subtotal_cents,discount_cents,delivery_fee_cents,payment_method,payment_option,payment_status,amount_received,created_at,ready_eta,ready_at,driver_id,driver_arrived_at,cancel_reason,vendor_id,group_id,vendors(business_name,slug,department),order_items(product_id,name_snapshot,quantity,unit_price_cents,line_total_cents,options_snapshot)")
         .eq("id", id).eq("customer_id", user.id).maybeSingle();
       if (legacyError) throw legacyError;
-      order = legacyOrder ? { ...legacyOrder, scheduled_release_at: null, scheduled_delivery_at: null } : null;
+      order = legacyOrder ? {
+        ...legacyOrder,
+        scheduled_release_at: null,
+        scheduled_delivery_at: null,
+        order_items: legacyOrder.order_items.map((item) => ({
+          ...item,
+          fulfillment_status: "pending",
+          found_qty: null,
+          checked_at: null,
+        })),
+      } : null;
     }
     if (!order) throw new HttpError(404, "This order is not linked to the account currently signed in.");
     const { data: group, error: groupError } = await admin.from("checkout_groups")
@@ -140,6 +151,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         ...order,
         order_items: order.order_items.map((item) => ({
           ...item,
+          fulfillment_status: item.fulfillment_status ?? "pending",
+          found_qty: item.found_qty ?? null,
+          checked_at: item.checked_at ?? null,
           image_url: itemImageUrls.get(item.product_id) ?? null,
         })),
         delivery_landmark: group?.delivery_landmark ?? null,

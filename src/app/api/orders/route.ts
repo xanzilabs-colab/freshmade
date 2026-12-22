@@ -1,28 +1,55 @@
+import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
-import { toResponse } from "@/lib/errors";
+import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { oneRelation } from "@/lib/supabase/relations";
 import { isMissingScheduledShopSchema } from "@/lib/shop-scheduling";
+import { isMissingOrderItemChecklistSchema } from "@/lib/order-item-checklist";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const user = await requireCustomer();
+    const paidGroupId = new URL(request.url).searchParams.get("paidGroupId");
+    if (paidGroupId) {
+      const parsedGroupId = z.string().uuid().safeParse(paidGroupId);
+      if (!parsedGroupId.success) throw new HttpError(400, "Invalid checkout reference.");
+      const admin = supabaseAdmin();
+      const [{ data: group, error: groupError }, { count, error: ordersError }] = await Promise.all([
+        admin.from("checkout_groups").select("payment_status")
+          .eq("id", parsedGroupId.data).eq("customer_id", user.id).maybeSingle(),
+        admin.from("orders").select("id", { count: "exact", head: true })
+          .eq("group_id", parsedGroupId.data).eq("customer_id", user.id),
+      ]);
+      if (groupError) throw groupError;
+      if (ordersError) throw ordersError;
+      if (!group) throw new HttpError(404, "This checkout could not be found.");
+      return Response.json({ orderCreated: (count ?? 0) > 0, paymentStatus: group.payment_status });
+    }
     if (user.is_anonymous) return Response.json({ orders: [], accountRequired: true });
     const admin = supabaseAdmin();
-    const orderSelection = "id,number,group_id,service_number,status,fulfilment,total_cents,created_at,ready_eta,scheduled_delivery_at,vendor_id,is_demo,vendors(business_name,slug,logo_path,department),checkout_groups(service_number),order_items(product_id,name_snapshot,quantity,unit_price_cents,options_snapshot)";
+    const orderSelection = "id,number,group_id,service_number,status,fulfilment,total_cents,created_at,ready_eta,scheduled_delivery_at,vendor_id,is_demo,vendors(business_name,slug,logo_path,department),checkout_groups(service_number),order_items(product_id,name_snapshot,quantity,unit_price_cents,options_snapshot,fulfillment_status,found_qty,checked_at)";
     const orderQuery = await admin.from("orders")
       .select(orderSelection)
       .eq("customer_id", user.id).order("created_at", { ascending: false }).limit(50);
     let data = orderQuery.data;
     if (orderQuery.error) {
-      if (!isMissingScheduledShopSchema(orderQuery.error)) throw orderQuery.error;
-      console.warn("Scheduled Shop migration is not applied; loading orders without schedule dates.");
+      if (!isMissingScheduledShopSchema(orderQuery.error) && !isMissingOrderItemChecklistSchema(orderQuery.error)) throw orderQuery.error;
+      console.warn("A newer order schema migration is not applied; loading legacy order fields.");
       const { data: legacyOrders, error: legacyError } = await admin.from("orders")
         .select("id,number,group_id,service_number,status,fulfilment,total_cents,created_at,ready_eta,vendor_id,is_demo,vendors(business_name,slug,logo_path,department),checkout_groups(service_number),order_items(product_id,name_snapshot,quantity,unit_price_cents,options_snapshot)")
         .eq("customer_id", user.id).order("created_at", { ascending: false }).limit(50);
       if (legacyError) throw legacyError;
-      data = (legacyOrders ?? []).map((order) => ({ ...order, scheduled_delivery_at: null }));
+      data = (legacyOrders ?? []).map((order) => ({
+        ...order,
+        scheduled_delivery_at: null,
+        order_items: order.order_items.map((item) => ({
+          ...item,
+          fulfillment_status: "pending",
+          found_qty: null,
+          checked_at: null,
+        })),
+      }));
     }
     const orderIds = (data ?? []).map((order) => order.id);
     const groupIds = [...new Set((data ?? []).map((order) => order.group_id))];
@@ -67,6 +94,9 @@ export async function GET() {
         completed_at: completedAt.get(order.id) ?? null,
         order_items: order.order_items.map((item) => ({
           ...item,
+          fulfillment_status: item.fulfillment_status ?? "pending",
+          found_qty: item.found_qty ?? null,
+          checked_at: item.checked_at ?? null,
           image_url: itemImageUrls.get(item.product_id) ?? null,
         })),
         vendor_logo_url: catalogImageUrl(oneRelation(order.vendors)?.logo_path ?? null, (path) =>

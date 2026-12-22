@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import type { Map as GLMap, Marker, GeoJSONSource } from "maplibre-gl";
@@ -177,10 +178,24 @@ const DELIVERY_STEPS: Step[] = [
   { key: "out_for_delivery", name: "On the way", short: "On the way", icon: ICONS.way, col: 2 },
   { key: "delivered", name: "Delivered", short: "Delivered", icon: ICONS.done, col: 3 },
 ];
+const SHOP_DELIVERY_STEPS: Step[] = [
+  { key: "awaiting_vendor", name: "Order received", short: "Order received", icon: ICONS.placed, col: 0 },
+  { key: "preparing", name: "Checking your items", short: "Checking items", icon: ICONS.preparing, col: 1 },
+  { key: "ready", name: "Order ready", short: "Order ready", icon: ICONS.ready, col: 2 },
+  { key: "picked_up", name: "Driver picked up", short: "Picked up", icon: ICONS.ready, col: 2 },
+  { key: "out_for_delivery", name: "On the way", short: "On the way", icon: ICONS.way, col: 2 },
+  { key: "delivered", name: "Delivered", short: "Delivered", icon: ICONS.done, col: 3 },
+];
 const COLLECTION_STEPS: Step[] = [
   { key: "awaiting_vendor", name: "Order placed", short: "Order placed", icon: ICONS.placed, col: 0 },
   { key: "preparing", name: "Being prepared", short: "Preparing", icon: ICONS.preparing, col: 1 },
   { key: "ready", name: "Ready for pickup", short: "Ready", icon: ICONS.ready, col: 2 },
+  { key: "delivered", name: "Collected", short: "Collected", icon: ICONS.done, col: 3 },
+];
+const SHOP_COLLECTION_STEPS: Step[] = [
+  { key: "awaiting_vendor", name: "Order received", short: "Order received", icon: ICONS.placed, col: 0 },
+  { key: "preparing", name: "Checking your items", short: "Checking items", icon: ICONS.preparing, col: 1 },
+  { key: "ready", name: "Order ready", short: "Order ready", icon: ICONS.ready, col: 2 },
   { key: "delivered", name: "Collected", short: "Collected", icon: ICONS.done, col: 3 },
 ];
 
@@ -554,20 +569,22 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
   const stage = STAGE[order.status] ?? -1;
   const done = stage === 5, stopped = stage === -1;
   const collection = order.fulfilment === "collection";
+  const isShop = order.vendors?.department === "shop";
   const shop = info.shop ?? DEMO?.shop;
   const home = collection ? null : info.home ?? DEMO?.home;
   const driver = !collection && (stage === 3 || stage === 4) ? info.driver : null;
   const helpHref = supportStatus?.existingTicket ? `/account/help/${supportStatus.existingTicket.id}` : `/orders/${orderId}/help`;
   const outside = stage === 4 && Boolean(info.driver && info.home && metres(info.driver, info.home) < 150);
   const name = order.vendors?.business_name ?? "Local shop";
-  const title = stopped ? customerOrderStatusLabel(order) : outside ? "Driver outside" : done && collection ? "Collected" : order.status === "pending_payment" ? "Complete your payment" : order.status === "scheduled" ? "Order scheduled" : HEAD[stage];
+  const head = isShop ? ["Order received", "Checking your items", "Order ready", "Order picked up", "On the way", "Delivered"] : HEAD;
+  const title = stopped ? customerOrderStatusLabel(order) : outside ? "Driver outside" : done && collection ? "Collected" : order.status === "pending_payment" ? "Complete your payment" : order.status === "scheduled" ? "Order scheduled" : head[stage];
   const images = ART[Math.max(stage, 0)];
   const image = art(outside ? "outside-1" : images[Math.floor(variant * images.length)]);
   const items = order.order_items.reduce((n, i) => n + i.quantity, 0);
   const thumb = order.order_items.find((i) => i.image_url)?.image_url ?? order.vendor_logo_url;
   const progressSteps = collection
-    ? COLLECTION_STEPS
-    : DELIVERY_STEPS.map((step) => outside && step.key === "out_for_delivery"
+    ? isShop ? SHOP_COLLECTION_STEPS : COLLECTION_STEPS
+    : (isShop ? SHOP_DELIVERY_STEPS : DELIVERY_STEPS).map((step) => outside && step.key === "out_for_delivery"
       ? { ...step, name: "I'm outside", short: "I'm outside" }
       : step);
   const current = Math.max(0, progressSteps.findIndex((s) => STAGE[s.key] === stage));
@@ -576,7 +593,9 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
   const say = outside ? "Meet your driver at the door"
     : order.status === "pending_payment" ? "We’ll start once you’ve paid"
     : order.status === "scheduled" ? "We’ll start it in good time"
-    : [`Waiting for ${name} to accept`, `${name} is making it fresh`, collection ? "Come and collect it" : "Waiting for your driver", "Your driver has your order", "Sit tight, it’s coming", "Enjoy your order"][stage];
+    : isShop
+      ? ["We’ve received your Shop order", "Your items are being checked", collection ? "Your order is ready to collect" : "Your order is ready for pickup", "Your driver has your order", "Your Shop order is on the way", "Your Shop order was delivered"][stage]
+      : [`Waiting for ${name} to accept`, `${name} is making it fresh`, collection ? "Come and collect it" : "Waiting for your driver", "Your driver has your order", "Sit tight, it’s coming", "Enjoy your order"][stage];
   const eta = info.etaMinutes;
   const card: { label: string; value: string; chip?: string } =
     done ? { label: collection ? "Collected at" : "Delivered at", value: time(order.completed_at) || "Done" }
@@ -584,7 +603,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
     : order.status === "scheduled" ? { label: "Scheduled for", value: time(order.scheduled_delivery_at) || "Later" }
     : order.status === "pending_payment" ? { label: "Payment", value: "Not paid yet" }
     : eta != null ? { label: collection ? "Ready around" : "Estimated arrival", value: time(new Date(Date.now() + eta * 60_000).toISOString()), chip: `${eta} min` }
-    : { label: "Status", value: HEAD[stage] };
+    : { label: "Status", value: head[stage] };
 
   function reorder() {
     const slug = order!.vendors?.slug;
@@ -646,8 +665,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
       </div>
       <div className="otk-hero">
         <div><h1>{title}</h1>{!stopped && <p className="otk-say">{say}</p>}</div>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {!stopped && <img src={image} alt="" />}
+        {!stopped && <Image src={image} alt="" width={180} height={112} unoptimized />}
       </div>
       {!stopped && <div className="otk-island" role="status">
         <span className="otk-island-icon"><Icon d={done ? ICONS.check : progressSteps[current].icon} /></span>
@@ -674,7 +692,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
           })}
         </div>}
         <div className="otk-line">
-          {thumb ? <img className="otk-thumb" src={thumb} alt="" /> : <span className="otk-thumb" />}
+          {thumb ? <Image className="otk-thumb" src={thumb} alt="" width={52} height={52} unoptimized /> : <span className="otk-thumb" />}
           <div><b>{name}</b><small>{items} {items === 1 ? "item" : "items"} · {zar(order.total_cents)}</small></div>
         </div>
         {!collection && !stopped && <div className="otk-line otk-line--driver">
@@ -694,11 +712,36 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
         </section>}
         <section>
           {order.vendors?.slug && <Link className="otk-between" href={`/${order.vendors.department === "shop" ? "shop" : "store"}/${order.vendors.slug}`}><b>{name}<small>View store</small></b><span>›</span></Link>}
-          {order.order_items.map((item, i) => <div className="otk-item" key={i}>
-            <span>{item.quantity}</span>
-            <div><b>{item.name_snapshot}</b><small>{optionSummary(item.options_snapshot ?? [])}</small><small>{zar(item.unit_price_cents)} each</small></div>
-            <b>{zar(item.unit_price_cents * item.quantity)}</b>
-          </div>)}
+          {isShop
+            ? <details className="otk-shop-checklist">
+              <summary>
+                <span>Shopping checklist</span>
+                <small>{order.order_items.filter((item) => item.fulfillment_status === "found").length} found · {order.order_items.filter((item) => item.fulfillment_status === "not_found").length} not found</small>
+              </summary>
+              <div className="otk-shop-checklist-items">
+                {order.order_items.map((item, i) => {
+                  const status = item.fulfillment_status ?? "pending";
+                  return <div className={`otk-shop-item is-${status}`} key={i}>
+                    <span className="otk-shop-item-image" aria-hidden="true">
+                      {item.image_url ? <Image src={item.image_url} alt="" width={64} height={64} unoptimized /> : <span>□</span>}
+                    </span>
+                    <div className="otk-shop-item-copy">
+                      <b>{item.name_snapshot}</b>
+                      <small>{item.quantity} requested · {zar(item.unit_price_cents)} each</small>
+                      {optionSummary(item.options_snapshot ?? []) && <small>{optionSummary(item.options_snapshot ?? [])}</small>}
+                    </div>
+                    <span className={`otk-shop-item-status is-${status}`}>
+                      {status === "found" ? "✓ Found" : status === "not_found" ? "! Not found" : "Checking"}
+                    </span>
+                  </div>;
+                })}
+              </div>
+            </details>
+            : order.order_items.map((item, i) => <div className="otk-item" key={i}>
+              <span>{item.quantity}</span>
+              <div><b>{item.name_snapshot}</b><small>{optionSummary(item.options_snapshot ?? [])}</small><small>{zar(item.unit_price_cents)} each</small></div>
+              <b>{zar(item.unit_price_cents * item.quantity)}</b>
+            </div>)}
         </section>
         <section className="otk-bill">
           {([["Subtotal", info.subtotalCents], ["Delivery fee", info.deliveryFeeCents], ["Service fee", info.serviceFeeCents], ["Discount", info.discountCents ? -info.discountCents : null]] as const).map(([label, cents]) => cents != null && <p key={label}><span>{label}</span><b>{zar(cents)}</b></p>)}

@@ -469,7 +469,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
 
     <section className="vendor-sec">
       <div className="vendor-sec-h"><h2>Live orders</h2>{!readOnly && <Link href="/vendor/orders">All orders</Link>}</div>
-      <VendorOrdersBoard readOnly={readOnly} initialOrders={initialOrders} />
+      <VendorOrdersBoard readOnly={readOnly} initialOrders={initialOrders} vendorDepartment={vendor.department} />
     </section>
 
     <section className="vendor-sec">

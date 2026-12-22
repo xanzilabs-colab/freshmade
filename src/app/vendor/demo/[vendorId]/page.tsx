@@ -12,7 +12,7 @@ export default async function DemoVendorWorkspace({ params }: { params: Promise<
   const { vendorId } = await params;
   const admin = supabaseAdmin();
   const { data: vendor, error: vendorError } = await admin.from("vendors")
-    .select("id,business_name,status,is_checked_in,is_demo,owner_id")
+    .select("id,business_name,status,is_checked_in,is_demo,owner_id,department")
     .eq("id", vendorId)
     .eq("is_demo", true)
     .not("owner_id", "is", null)
@@ -31,7 +31,7 @@ export default async function DemoVendorWorkspace({ params }: { params: Promise<
   }
 
   const { data: orders, error: ordersError } = await admin.from("orders")
-    .select("id,number,status,fulfilment,total_cents,created_at,ready_eta,ready_at,prep_minutes,is_immediate,checkout_groups(contact_name,payment_method,payment_status),order_items(name_snapshot,quantity,line_total_cents,options_snapshot)")
+    .select("id,number,service_number,status,fulfilment,total_cents,created_at,ready_eta,ready_at,prep_minutes,is_immediate,checkout_groups(contact_name,payment_method,payment_status,service_number),order_items(name_snapshot,quantity,line_total_cents,options_snapshot)")
     .eq("vendor_id", vendor.id)
     .eq("is_demo", true)
     .order("created_at", { ascending: false })

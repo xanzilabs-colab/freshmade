@@ -3265,6 +3265,22 @@ dialog.cm-rsheet .cm-rmodal h2 {
 .otk-pinrow{display:flex;gap:6px;margin:10px 0}.otk-pinrow span{flex:1;padding:10px 0;border:2px solid var(--fm-teal-2);border-radius:14px;text-align:center;font-size:24px;font-weight:800}
 .otk-rate{text-align:center}.otk-rate span{padding:0 8px;font-size:40px;color:var(--fm-line)}.otk-rate span.on{color:var(--fm-yellow)}
 .otk-item{display:flex;gap:12px;padding-top:16px}.otk-item>div{flex:1}.otk-item>span{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--fm-soft);font-weight:800}
+.otk-shop-checklist{margin-top:14px;border:1px solid var(--fm-line);border-radius:18px;overflow:hidden}
+.otk-shop-checklist summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;cursor:pointer;list-style:none;font-weight:800}
+.otk-shop-checklist summary::-webkit-details-marker{display:none}
+.otk-shop-checklist summary::after{content:"+";font-size:22px}
+.otk-shop-checklist[open] summary::after{content:"−"}
+.otk-shop-checklist summary small{margin-left:auto;color:var(--fm-mute);font-size:12px;font-weight:600}
+.otk-shop-checklist-items{border-top:1px solid var(--fm-line)}
+.otk-shop-item{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--fm-line)}
+.otk-shop-item:last-child{border-bottom:0}
+.otk-shop-item-image{display:grid;place-items:center;width:64px;height:64px;border-radius:14px;background:var(--fm-soft);overflow:hidden}
+.otk-shop-item-image img{width:100%;height:100%;object-fit:cover}
+.otk-shop-item-copy{min-width:0}.otk-shop-item-copy b{overflow-wrap:anywhere}
+.otk-shop-item-status{padding:7px 9px;border-radius:999px;background:var(--fm-soft);font-size:11px;font-weight:800;white-space:nowrap}
+.otk-shop-item-status.is-found{background:#daf4e8;color:#17633c}
+.otk-shop-item-status.is-not_found{background:#fff0e5;color:#a74916}
+.otk-shop-item-status.is-pending{background:#fff7dc;color:#8a6414}
 .otk-bill p{display:flex;justify-content:space-between;margin:0;padding:6px 0}
 .otk-bill .otk-total{margin-top:8px;padding-top:14px;border-top:2px dashed var(--fm-line);font-size:24px;font-weight:800}
 .otk em{padding:7px 13px;border-radius:99px;background:var(--fm-soft);font-style:normal;font-size:13px;font-weight:700}
