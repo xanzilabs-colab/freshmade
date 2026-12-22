@@ -43,6 +43,46 @@ const DEMO = process.env.NODE_ENV !== "production" ? { shop: { lat: -23.8585, ln
 const time = (iso?: string | null) => iso ? new Intl.DateTimeFormat("en-ZA", { hour: "2-digit", minute: "2-digit" }).format(new Date(iso)) : "";
 const metres = (a: Point, b: Point) => Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos(a.lat * Math.PI / 180)) * 111_320;
 
+function bearingBetween(from: Point, to: Point) {
+  const radians = Math.PI / 180;
+  const lat1 = from.lat * radians;
+  const lat2 = to.lat * radians;
+  const deltaLng = (to.lng - from.lng) * radians;
+  const y = Math.sin(deltaLng) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2)
+    - Math.sin(lat1) * Math.cos(lat2) * Math.cos(deltaLng);
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+
+function routeBearingAt(point: Point, coordinates: [number, number][]) {
+  if (coordinates.length < 2) return null;
+  const longitudeScale = 111_320 * Math.cos(point.lat * Math.PI / 180);
+  let nearestDistance = Number.POSITIVE_INFINITY;
+  let nearestBearing: number | null = null;
+  for (let index = 0; index < coordinates.length - 1; index += 1) {
+    const [fromLng, fromLat] = coordinates[index];
+    const [toLng, toLat] = coordinates[index + 1];
+    const from = {
+      x: (fromLng - point.lng) * longitudeScale,
+      y: (fromLat - point.lat) * 111_320,
+    };
+    const to = {
+      x: (toLng - point.lng) * longitudeScale,
+      y: (toLat - point.lat) * 111_320,
+    };
+    const segment = { x: to.x - from.x, y: to.y - from.y };
+    const lengthSquared = segment.x ** 2 + segment.y ** 2;
+    if (lengthSquared < 1) continue;
+    const progress = Math.max(0, Math.min(1, -(from.x * segment.x + from.y * segment.y) / lengthSquared));
+    const distance = Math.hypot(from.x + progress * segment.x, from.y + progress * segment.y);
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestBearing = bearingBetween({ lat: fromLat, lng: fromLng }, { lat: toLat, lng: toLng });
+    }
+  }
+  return nearestBearing;
+}
+
 function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point | null; driver?: Point | null }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<GLMap | null>(null);
@@ -61,6 +101,7 @@ function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point
   const [mapError, setMapError] = useState("");
   const [routeError, setRouteError] = useState("");
   const [routeCoordinates, setRouteCoordinates] = useState<[number, number][]>([]);
+  const driverRotation = useRef<number | null>(null);
   const liveRouteCoordinates = useMemo<[number, number][]>(() => {
     if (routeCoordinates.length < 2 || !routeOrigin || !home) return routeCoordinates;
     return [
@@ -69,6 +110,10 @@ function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point
       [home.lng, home.lat],
     ];
   }, [routeCoordinates, routeOrigin, home]);
+  const driverBearing = useMemo(() => {
+    if (!driver) return null;
+    return routeBearingAt(driver, routeCoordinates) ?? (home ? bearingBetween(driver, home) : null);
+  }, [driver, home, routeCoordinates]);
   const lib = useRef<typeof import("maplibre-gl") | null>(null);
 
   useEffect(() => {
@@ -122,20 +167,41 @@ function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point
     const m = map.current, gl = lib.current;
     if (!ready || !m || !gl) return;
     for (const [key, point, icon] of [["shop", shop, "🏪"], ["home", home, "🏠"], ["driver", driver, "🛵"]] as const) {
-      if (!point) { markers.current[key]?.remove(); delete markers.current[key]; continue; }
+      if (!point) {
+        markers.current[key]?.remove();
+        delete markers.current[key];
+        if (key === "driver") driverRotation.current = null;
+        continue;
+      }
       if (!markers.current[key]) {
         const el = document.createElement("div");
         el.className = `otk-pin otk-pin--${key}`;
         if (key === "driver") {
           el.setAttribute("role", "img");
           el.setAttribute("aria-label", "Driver location");
-          el.innerHTML = '<svg viewBox="0 0 48 62" aria-hidden="true"><path d="M24 2C11.8 2 2 11.8 2 24c0 16.3 22 35.8 22 35.8S46 40.3 46 24C46 11.8 36.2 2 24 2Z" fill="#087f76" stroke="#fff" stroke-width="3"/><g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"><circle cx="15" cy="34" r="4.3"/><circle cx="34" cy="34" r="4.3"/><path d="m15 34 8-12 6 12h5l-6-15h-7l-4-6h-5m18 4 5-3M22 22l-5 1m11 5-7 1-3 5m10-14 3 2"/></g><circle cx="28" cy="11" r="3" fill="#fff"/><path d="m26 16-5 7 7 4 3 7" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/></svg>';
+          const image = document.createElement("img");
+          image.src = "/fetcha-assets/tracking/driver_ping.webp";
+          image.alt = "";
+          image.draggable = false;
+          el.append(image);
           markers.current[key] = new gl.Marker({ element: el, anchor: "bottom" }).setLngLat([point.lng, point.lat]).addTo(m);
         } else {
           el.textContent = icon;
           markers.current[key] = new gl.Marker({ element: el }).setLngLat([point.lng, point.lat]).addTo(m);
         }
       } else markers.current[key].setLngLat([point.lng, point.lat]);
+    }
+    if (driverBearing !== null) {
+      const image = markers.current.driver?.getElement().querySelector("img");
+      if (image) {
+        const targetRotation = (driverBearing - 180 + 360) % 360;
+        const currentRotation = driverRotation.current;
+        const rotation = currentRotation === null
+          ? targetRotation
+          : targetRotation + 360 * Math.round((currentRotation - targetRotation) / 360);
+        image.style.transform = `rotate(${rotation}deg)`;
+        driverRotation.current = rotation;
+      }
     }
     const points = [shop, driver, home].filter(Boolean) as Point[];
     if (!points.length) return;
@@ -146,7 +212,7 @@ function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point
     const bounds = new gl.LngLatBounds();
     points.forEach((p) => bounds.extend([p.lng, p.lat]));
     m.fitBounds(bounds, { padding: { top: 230, bottom: 250, left: 50, right: 50 }, maxZoom: 15, duration: 500 });
-  }, [ready, shop, home, driver]);
+  }, [ready, shop, home, driver, driverBearing]);
 
   useEffect(() => {
     const m = map.current;
