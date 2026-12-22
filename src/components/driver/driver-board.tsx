@@ -141,13 +141,14 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   const locationIntervalMs = useRef(20_000);
   locationIntervalMs.current = hasDeliveryInProgress ? 5_000 : 20_000;
   useEffect(() => {
-    if (!shouldShareLocation || profile?.is_demo || isDemo) {
+    if (profile?.is_demo || isDemo) {
+      sendLocationNow.current = null;
       setLocationError("");
       return;
     }
     let active = true;
     const sendLocationPing = async (force = false) => {
-      if (!active) return;
+      if (!active || (!force && !shouldShareLocation)) return;
       if (!force && Date.now() - lastLocationSentAt.current < locationIntervalMs.current) return;
       if (locationRequestInFlight.current) {
         if (force) retryLocationImmediately.current = true;
@@ -179,13 +180,13 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
       }
     };
     sendLocationNow.current = () => sendLocationPing(true);
-    void sendLocationPing(true);
-    const timer = window.setInterval(() => {
-      void sendLocationPing();
-    }, 5_000);
+    if (shouldShareLocation) void sendLocationPing(true);
+    const timer = shouldShareLocation
+      ? window.setInterval(() => { void sendLocationPing(); }, 5_000)
+      : null;
     return () => {
       active = false;
-      window.clearInterval(timer);
+      if (timer !== null) window.clearInterval(timer);
       sendLocationNow.current = null;
       retryLocationImmediately.current = false;
       cancelLocation();

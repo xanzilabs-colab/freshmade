@@ -71,12 +71,22 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     if (eventsError) throw eventsError;
     let driverLocation: { lat: number; lng: number } | null = null;
     if (order.status === "out_for_delivery" && order.driver_id) {
-      const { data: driver, error: driverError } = await admin.from("driver_profiles")
-        .select("last_location,last_seen_at")
-        .eq("user_id", order.driver_id)
-        .maybeSingle();
+      const [{ data: trackingLocation, error: trackingError }, { data: driver, error: driverError }] = await Promise.all([
+        admin.from("order_tracking_locations")
+          .select("lat,lng,updated_at")
+          .eq("order_id", id)
+          .eq("driver_id", order.driver_id)
+          .maybeSingle(),
+        admin.from("driver_profiles")
+          .select("last_location,last_seen_at")
+          .eq("user_id", order.driver_id)
+          .maybeSingle(),
+      ]);
+      if (trackingError && trackingError.code !== "PGRST205" && trackingError.code !== "42P01") throw trackingError;
       if (driverError) throw driverError;
-      if (driver?.last_location && driver.last_seen_at
+      if (trackingLocation && Date.parse(trackingLocation.updated_at) > Date.now() - 120_000) {
+        driverLocation = { lat: trackingLocation.lat, lng: trackingLocation.lng };
+      } else if (driver?.last_location && driver.last_seen_at
         && Date.parse(driver.last_seen_at) > Date.now() - 120_000) {
         driverLocation = parseDriverLocation(driver.last_location);
       }

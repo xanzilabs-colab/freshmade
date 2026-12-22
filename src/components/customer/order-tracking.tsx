@@ -118,8 +118,15 @@ function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point
       if (!markers.current[key]) {
         const el = document.createElement("div");
         el.className = `otk-pin otk-pin--${key}`;
-        el.textContent = icon;
-        markers.current[key] = new gl.Marker({ element: el }).setLngLat([point.lng, point.lat]).addTo(m);
+        if (key === "driver") {
+          el.setAttribute("role", "img");
+          el.setAttribute("aria-label", "Driver location");
+          el.innerHTML = '<svg viewBox="0 0 48 62" aria-hidden="true"><path d="M24 2C11.8 2 2 11.8 2 24c0 16.3 22 35.8 22 35.8S46 40.3 46 24C46 11.8 36.2 2 24 2Z" fill="#087f76" stroke="#fff" stroke-width="3"/><g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"><circle cx="15" cy="34" r="4.3"/><circle cx="34" cy="34" r="4.3"/><path d="m15 34 8-12 6 12h5l-6-15h-7l-4-6h-5m18 4 5-3M22 22l-5 1m11 5-7 1-3 5m10-14 3 2"/></g><circle cx="28" cy="11" r="3" fill="#fff"/><path d="m26 16-5 7 7 4 3 7" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/></svg>';
+          markers.current[key] = new gl.Marker({ element: el, anchor: "bottom" }).setLngLat([point.lng, point.lat]).addTo(m);
+        } else {
+          el.textContent = icon;
+          markers.current[key] = new gl.Marker({ element: el }).setLngLat([point.lng, point.lat]).addTo(m);
+        }
       } else markers.current[key].setLngLat([point.lng, point.lat]);
     }
     const points = [shop, driver, home].filter(Boolean) as Point[];

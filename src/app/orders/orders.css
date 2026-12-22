@@ -3260,3 +3260,5 @@ dialog.cm-rsheet .cm-rmodal h2 {
 .otk .otk-stick{position:sticky;bottom:0}
 .otk-pin{display:grid;place-items:center;width:40px;height:40px;border:3px solid #fff;border-radius:50%;background:#2D6762;box-shadow:0 0 0 8px #43989133;font-size:18px}
 .otk-pin--home{background:#fff}
+.otk-pin--driver{display:block;width:52px;height:66px;border:0;border-radius:0;background:none;box-shadow:none}
+.otk-pin--driver svg{display:block;width:100%;height:100%;filter:drop-shadow(0 3px 4px #0d242355)}
