@@ -89,11 +89,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       ]);
       if (trackingError && trackingError.code !== "PGRST205" && trackingError.code !== "42P01") throw trackingError;
       if (driverError) throw driverError;
-      if (trackingLocation && Date.parse(trackingLocation.updated_at) > Date.now() - 120_000) {
+      const profileLocation = driver?.last_location ? parseDriverLocation(driver.last_location) : null;
+      const profileSeenAt = driver?.last_seen_at ? Date.parse(driver.last_seen_at) : Number.NaN;
+      const trackingUpdatedAt = trackingLocation ? Date.parse(trackingLocation.updated_at) : Number.NaN;
+      if (trackingLocation && (!profileLocation || !Number.isFinite(profileSeenAt) || trackingUpdatedAt >= profileSeenAt)) {
         driverLocation = { lat: trackingLocation.lat, lng: trackingLocation.lng };
-      } else if (driver?.last_location && driver.last_seen_at
-        && Date.parse(driver.last_seen_at) > Date.now() - 120_000) {
-        driverLocation = parseDriverLocation(driver.last_location);
+      } else if (profileLocation && (trackingLocation || profileSeenAt > Date.now() - 120_000)) {
+        driverLocation = profileLocation;
+      } else if (trackingLocation) {
+        driverLocation = { lat: trackingLocation.lat, lng: trackingLocation.lng };
       }
     }
     const itemImageUrls = new Map((products ?? []).map((product) => {

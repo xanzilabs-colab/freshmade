@@ -42,6 +42,74 @@ const DEMO = process.env.NODE_ENV !== "production" ? { shop: { lat: -23.8585, ln
 
 const time = (iso?: string | null) => iso ? new Intl.DateTimeFormat("en-ZA", { hour: "2-digit", minute: "2-digit" }).format(new Date(iso)) : "";
 const metres = (a: Point, b: Point) => Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos(a.lat * Math.PI / 180)) * 111_320;
+const driverCacheKey = (orderId: string) => `freshmade-tracking-driver:${orderId}`;
+const routeCacheKey = (orderId: string) => `freshmade-tracking-route:${orderId}`;
+
+function isPoint(value: unknown): value is Point {
+  if (!value || typeof value !== "object" || !("lat" in value) || !("lng" in value)) return false;
+  return typeof value.lat === "number" && Number.isFinite(value.lat) && Math.abs(value.lat) <= 90
+    && typeof value.lng === "number" && Number.isFinite(value.lng) && Math.abs(value.lng) <= 180;
+}
+
+function isRouteCoordinates(value: unknown): value is [number, number][] {
+  return Array.isArray(value) && value.length >= 2 && value.every((coordinate) =>
+    Array.isArray(coordinate) && coordinate.length === 2
+    && typeof coordinate[0] === "number" && Number.isFinite(coordinate[0]) && Math.abs(coordinate[0]) <= 180
+    && typeof coordinate[1] === "number" && Number.isFinite(coordinate[1]) && Math.abs(coordinate[1]) <= 90);
+}
+
+function readCachedDriver(orderId: string) {
+  try {
+    const raw = sessionStorage.getItem(driverCacheKey(orderId));
+    if (!raw) return null;
+    const cached = JSON.parse(raw) as { point?: unknown; savedAt?: unknown };
+    if (!isPoint(cached.point) || typeof cached.savedAt !== "number" || Date.now() - cached.savedAt > 12 * 60 * 60_000) return null;
+    return cached.point;
+  } catch (reason) {
+    console.warn("Could not read the cached driver location.", reason);
+    return null;
+  }
+}
+
+function cacheDriver(orderId: string, point: Point) {
+  try {
+    sessionStorage.setItem(driverCacheKey(orderId), JSON.stringify({ point, savedAt: Date.now() }));
+  } catch (reason) {
+    console.warn("Could not cache the driver location for this browser session.", reason);
+  }
+}
+
+function readCachedRoute(orderId: string, home: Point) {
+  try {
+    const raw = sessionStorage.getItem(routeCacheKey(orderId));
+    if (!raw) return null;
+    const cached = JSON.parse(raw) as { home?: unknown; coordinates?: unknown; savedAt?: unknown };
+    if (!isPoint(cached.home) || !isRouteCoordinates(cached.coordinates)
+      || typeof cached.savedAt !== "number" || Date.now() - cached.savedAt > 12 * 60 * 60_000
+      || metres(cached.home, home) > 10) return null;
+    return cached.coordinates;
+  } catch (reason) {
+    console.warn("Could not read the cached order route.", reason);
+    return null;
+  }
+}
+
+function cacheRoute(orderId: string, home: Point, coordinates: [number, number][]) {
+  try {
+    sessionStorage.setItem(routeCacheKey(orderId), JSON.stringify({ home, coordinates, savedAt: Date.now() }));
+  } catch (reason) {
+    console.warn("Could not cache the order route for this browser session.", reason);
+  }
+}
+
+function clearTrackingCache(orderId: string) {
+  try {
+    sessionStorage.removeItem(driverCacheKey(orderId));
+    sessionStorage.removeItem(routeCacheKey(orderId));
+  } catch (reason) {
+    console.warn("Could not clear the cached order tracking data.", reason);
+  }
+}
 
 function bearingBetween(from: Point, to: Point) {
   const radians = Math.PI / 180;
@@ -83,13 +151,19 @@ function routeBearingAt(point: Point, coordinates: [number, number][]) {
   return nearestBearing;
 }
 
-function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point | null; driver?: Point | null }) {
+function TrackingMap({ orderId, shop, home, driver, driverTrackingActive }: {
+  orderId: string;
+  shop?: Point | null;
+  home?: Point | null;
+  driver?: Point | null;
+  driverTrackingActive: boolean;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<GLMap | null>(null);
   const markers = useRef<Record<string, Marker>>({});
   const fitted = useRef("");
   const initialFocus = useRef(shop ?? home ?? driver);
-  const routeOrigin = driver ?? shop;
+  const routeOrigin = driverTrackingActive ? driver : driver ?? shop;
   const routeOriginRef = useRef(routeOrigin);
   routeOriginRef.current = routeOrigin;
   const routeDestinationRef = useRef(home);
@@ -132,12 +206,13 @@ function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point
         center: focus ? [focus.lng, focus.lat] : [29.4689, -23.9045],
         zoom: focus ? 13 : 12,
         attributionControl: { compact: true },
+        maxTileCacheSize: 256,
       });
       instance = m;
       map.current = m;
       resizeObserver = new ResizeObserver(() => m.resize());
       resizeObserver.observe(box.current);
-      m.on("load", () => {
+      m.on("style.load", () => {
         loaded = true;
         setMapError("");
         m.resize();
@@ -257,13 +332,20 @@ function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point
     }
     const controller = new AbortController();
     setRouteError("");
+    const cachedRoute = driverTrackingActive ? readCachedRoute(orderId, destination) : null;
+    setRouteCoordinates(cachedRoute ?? []);
     void fetchRoadRoute(origin, destination, setRouteError, controller.signal).then((result) => {
       if (controller.signal.aborted) return;
-      setRouteCoordinates(result?.coordinates ?? []);
-      if (!result) setRouteError((current) => current || "Road directions are temporarily unavailable.");
+      if (result) {
+        setRouteCoordinates(result.coordinates);
+        if (driverTrackingActive) cacheRoute(orderId, destination, result.coordinates);
+      } else {
+        if (!cachedRoute) setRouteCoordinates([]);
+        setRouteError((current) => current || "Road directions are temporarily unavailable.");
+      }
     });
     return () => controller.abort();
-  }, [ready, routeOriginBucket, home?.lat, home?.lng]);
+  }, [ready, routeOriginBucket, home?.lat, home?.lng, orderId, driverTrackingActive]);
 
   return <div ref={box} className="otk-map" aria-label="Delivery map">
     {mapError && <p className="otk-map-error" role="status">{mapError}</p>}
@@ -322,10 +404,25 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
       const found = ((await list.json()) as { orders?: CustomerOrder[] }).orders?.find((o) => o.id === orderId);
       if (!found) throw new Error("Order not found.");
       setOrder(found);
+      const cachedDriver = found.status === "out_for_delivery" ? readCachedDriver(orderId) : null;
+      if (found.status === "out_for_delivery" && cachedDriver) {
+        setInfo((current) => current.driver ? current : { ...current, driver: cachedDriver });
+      } else if (found.status !== "out_for_delivery") {
+        clearTrackingCache(orderId);
+      }
       if (one.ok) {
         const body = (await one.json()) as { pin?: string | null; tracking?: TrackingDetails };
         setPin(body.pin ?? null);
-        setInfo(body.tracking ?? {});
+        const tracking = body.tracking ?? {};
+        if (found.status === "out_for_delivery") {
+          setInfo((current) => ({
+            ...tracking,
+            driver: tracking.driver ?? current.driver ?? cachedDriver,
+          }));
+          if (tracking.driver) cacheDriver(orderId, tracking.driver);
+        } else {
+          setInfo(tracking);
+        }
       }
       setError("");
     } catch (reason) {
@@ -405,7 +502,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
   ];
 
   return <div className="otk">
-    <TrackingMap shop={shop} home={home} driver={driver} />
+    <TrackingMap orderId={orderId} shop={shop} home={home} driver={driver} driverTrackingActive={stage === 4} />
     <header className="otk-head" style={{ ["--tone" as string]: stopped ? "#f2f6f6" : TONE[stage] }}>
       <div className="otk-nav">
         <button className="otk-round" type="button" aria-label="Back to orders" onClick={() => router.push("/orders")}>‹</button>
