@@ -16,6 +16,7 @@ import { usePolling } from "@/lib/polling/usePolling";
 import { formatOrderNumber } from "@/lib/order-number";
 import { customerOrderStatusLabel } from "@/lib/customer-order-status";
 import { loadMapLibre } from "@/lib/maps/maplibre-worker";
+import { route as fetchRoadRoute } from "@/lib/maps/tomtom";
 import { ReviewOrderForm } from "./review-order-form";
 import { PushSubscribe } from "./push-subscribe";
 
@@ -48,8 +49,18 @@ function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point
   const markers = useRef<Record<string, Marker>>({});
   const fitted = useRef("");
   const initialFocus = useRef(shop ?? home ?? driver);
+  const routeOrigin = driver ?? shop;
+  const routeOriginRef = useRef(routeOrigin);
+  routeOriginRef.current = routeOrigin;
+  const routeDestinationRef = useRef(home);
+  routeDestinationRef.current = home;
+  const routeOriginBucket = routeOrigin
+    ? `${Math.round(routeOrigin.lat * 500)},${Math.round(routeOrigin.lng * 500)}`
+    : "";
   const [ready, setReady] = useState(false);
   const [mapError, setMapError] = useState("");
+  const [routeError, setRouteError] = useState("");
+  const [routeCoordinates, setRouteCoordinates] = useState<[number, number][]>([]);
   const lib = useRef<typeof import("maplibre-gl") | null>(null);
 
   useEffect(() => {
@@ -113,13 +124,6 @@ function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point
     }
     const points = [shop, driver, home].filter(Boolean) as Point[];
     if (!points.length) return;
-    const data = { type: "Feature" as const, properties: {}, geometry: { type: "LineString" as const, coordinates: points.map((p) => [p.lng, p.lat]) } };
-    const source = m.getSource("route") as GeoJSONSource | undefined;
-    if (source) source.setData(data);
-    else {
-      m.addSource("route", { type: "geojson", data });
-      m.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": "#2D6762", "line-width": 4, "line-dasharray": [2, 1.5] } });
-    }
     // Refit only when the set of places changes, not on every driver ping.
     const key = JSON.stringify([shop, home, Boolean(driver)]);
     if (key === fitted.current) return;
@@ -129,8 +133,58 @@ function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point
     m.fitBounds(bounds, { padding: { top: 230, bottom: 250, left: 50, right: 50 }, maxZoom: 15, duration: 500 });
   }, [ready, shop, home, driver]);
 
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    const empty = { type: "FeatureCollection" as const, features: [] };
+    if (!m.getSource("route")) {
+      m.addSource("route", { type: "geojson", data: empty });
+      m.addLayer({
+        id: "route",
+        type: "line",
+        source: "route",
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": "#2D6762", "line-width": 5 },
+      });
+    }
+    const source = m.getSource("route") as GeoJSONSource;
+    const hasRoadRoute = routeCoordinates.length >= 2;
+    source.setData(hasRoadRoute
+      ? {
+        type: "Feature",
+        properties: {},
+        geometry: { type: "LineString", coordinates: routeCoordinates },
+      }
+      : empty);
+    const gl = lib.current;
+    if (hasRoadRoute && gl) {
+      const bounds = new gl.LngLatBounds();
+      routeCoordinates.forEach((point) => bounds.extend(point));
+      m.fitBounds(bounds, { padding: { top: 230, bottom: 250, left: 50, right: 50 }, maxZoom: 15, duration: 500 });
+    }
+  }, [ready, routeCoordinates]);
+
+  useEffect(() => {
+    const origin = routeOriginRef.current;
+    const destination = routeDestinationRef.current;
+    if (!ready || !origin || !destination || !routeOriginBucket) {
+      setRouteCoordinates([]);
+      setRouteError("");
+      return;
+    }
+    const controller = new AbortController();
+    setRouteError("");
+    void fetchRoadRoute(origin, destination, setRouteError, controller.signal).then((result) => {
+      if (controller.signal.aborted) return;
+      setRouteCoordinates(result?.coordinates ?? []);
+      if (!result) setRouteError((current) => current || "Road directions are temporarily unavailable.");
+    });
+    return () => controller.abort();
+  }, [ready, routeOriginBucket, home?.lat, home?.lng]);
+
   return <div ref={box} className="otk-map" aria-label="Delivery map">
     {mapError && <p className="otk-map-error" role="status">{mapError}</p>}
+    {routeError && <p className="otk-route-error" role="status">{routeError}</p>}
   </div>;
 }
 

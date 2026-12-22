@@ -272,13 +272,14 @@ export async function route(
   from: MapPoint,
   to: MapPoint,
   onFailure?: TomTomFailure,
+  signal?: AbortSignal,
 ): Promise<TomTomRouteResult | null> {
   if (!validSouthAfricanPoint(from) || !validSouthAfricanPoint(to) || !initTomTom()) return null;
   const params = new URLSearchParams({ travelMode: "car", routeType: "fastest", language: "en-GB" });
   const response = await fetchJson<TomTomRouteResponse>(
     `/routing/1/calculateRoute/${from.lat},${from.lng}:${to.lat},${to.lng}/json`,
     params,
-    undefined,
+    signal,
     onFailure,
   );
   const result = response?.routes?.[0];
