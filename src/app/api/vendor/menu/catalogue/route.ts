@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { catalogImageUrl } from "@/lib/catalog-images";
+import { isMissingShopCatalogueProductSubcategoryColumn } from "@/lib/shop-catalogue-schema";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { canManageManualMenu, rankCatalogueDepartments } from "@/lib/vendor-menu-policy";
 import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
@@ -32,7 +33,17 @@ export async function GET() {
     if (departmentResult.error) throw departmentResult.error;
     if (categoryResult.error) throw categoryResult.error;
     if (subcategoryResult.error && !isPostgrestCode(subcategoryResult.error, "PGRST205")) throw subcategoryResult.error;
-    if (productResult.error) throw productResult.error;
+    let catalogueProducts = productResult.data;
+    if (isMissingShopCatalogueProductSubcategoryColumn(productResult.error)) {
+      console.warn("shop_catalogue_products.subcategory_id is not installed; loading vendor catalogue without subcategory assignments.");
+      const legacyProductResult = await fetchAllPages((from, to) => admin.from("shop_catalogue_products")
+        .select("id,name,description,brand,size_label,barcode,external_id,price_cents,image_path,department_id,category_id")
+        .eq("is_active", true).order("name").order("id").range(from, to), { maxRows: 5_000 });
+      if (legacyProductResult.error) throw legacyProductResult.error;
+      catalogueProducts = legacyProductResult.data.map((product) => ({ ...product, subcategory_id: null }));
+    } else if (productResult.error) {
+      throw productResult.error;
+    }
     if (addedResult.error) throw addedResult.error;
 
     const departments = rankCatalogueDepartments(departmentResult.data, categorySlugs);
@@ -42,7 +53,7 @@ export async function GET() {
       departments,
       categories: categoryResult.data,
       subcategories: isPostgrestCode(subcategoryResult.error, "PGRST205") ? [] : subcategoryResult.data,
-      products: productResult.data.map((product) => ({
+      products: catalogueProducts.map((product) => ({
         ...product,
         department_id: product.department_id && activeDepartmentIds.has(product.department_id)
           ? product.department_id

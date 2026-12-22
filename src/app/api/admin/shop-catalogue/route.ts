@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { normalizeCatalogueImport } from "@/lib/shop-catalogue-import";
 import { getCatalogueProductIdsForBrandRemoval, getUniqueCatalogueBrands } from "@/lib/shop-catalogue-filter";
+import { isMissingShopCatalogueProductSubcategoryColumn } from "@/lib/shop-catalogue-schema";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { fetchAllPages, isPostgrestCode } from "@/lib/supabase/paginate";
 
@@ -106,12 +107,22 @@ export async function GET(request: Request) {
     if (categoryResult.error) throw categoryResult.error;
     const subcategories = isPostgrestCode(subcategoryResult.error, "PGRST205") ? [] : subcategoryResult.data;
     if (subcategoryResult.error && !isPostgrestCode(subcategoryResult.error, "PGRST205")) throw subcategoryResult.error;
-    if (productResult.error) throw productResult.error;
+    let catalogueProducts = productResult.data;
+    if (isMissingShopCatalogueProductSubcategoryColumn(productResult.error)) {
+      console.warn("shop_catalogue_products.subcategory_id is not installed; loading catalogue without subcategory assignments.");
+      const legacyProductResult = await fetchAllPages((from, to) => admin.from("shop_catalogue_products")
+        .select("id,name,description,brand,size_label,barcode,external_id,source_url,price_cents,image_path,department_id,category_id,is_active")
+        .order("name").order("id").range(from, to), { maxRows: 5_000 });
+      if (legacyProductResult.error) throw legacyProductResult.error;
+      catalogueProducts = legacyProductResult.data.map((product) => ({ ...product, subcategory_id: null }));
+    } else if (productResult.error) {
+      throw productResult.error;
+    }
     return Response.json({
       departments: departmentResult.data,
       categories: categoryResult.data,
       subcategories,
-      products: productResult.data,
+      products: catalogueProducts,
     }, {
       headers: { "Cache-Control": "private, no-store" },
     });
