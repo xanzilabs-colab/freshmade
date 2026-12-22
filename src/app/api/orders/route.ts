@@ -10,7 +10,7 @@ export async function GET() {
     const user = await requireCustomer();
     if (user.is_anonymous) return Response.json({ orders: [], accountRequired: true });
     const admin = supabaseAdmin();
-    const orderSelection = "id,number,service_number,status,fulfilment,total_cents,created_at,ready_eta,scheduled_delivery_at,vendor_id,is_demo,vendors(business_name,slug,logo_path,department),checkout_groups(service_number),order_items(product_id,name_snapshot,quantity,unit_price_cents,options_snapshot)";
+    const orderSelection = "id,number,group_id,service_number,status,fulfilment,total_cents,created_at,ready_eta,scheduled_delivery_at,vendor_id,is_demo,vendors(business_name,slug,logo_path,department),checkout_groups(service_number),order_items(product_id,name_snapshot,quantity,unit_price_cents,options_snapshot)";
     const orderQuery = await admin.from("orders")
       .select(orderSelection)
       .eq("customer_id", user.id).order("created_at", { ascending: false }).limit(50);
@@ -19,14 +19,15 @@ export async function GET() {
       if (!isMissingScheduledShopSchema(orderQuery.error)) throw orderQuery.error;
       console.warn("Scheduled Shop migration is not applied; loading orders without schedule dates.");
       const { data: legacyOrders, error: legacyError } = await admin.from("orders")
-        .select("id,number,service_number,status,fulfilment,total_cents,created_at,ready_eta,vendor_id,is_demo,vendors(business_name,slug,logo_path,department),checkout_groups(service_number),order_items(product_id,name_snapshot,quantity,unit_price_cents,options_snapshot)")
+        .select("id,number,group_id,service_number,status,fulfilment,total_cents,created_at,ready_eta,vendor_id,is_demo,vendors(business_name,slug,logo_path,department),checkout_groups(service_number),order_items(product_id,name_snapshot,quantity,unit_price_cents,options_snapshot)")
         .eq("customer_id", user.id).order("created_at", { ascending: false }).limit(50);
       if (legacyError) throw legacyError;
       data = (legacyOrders ?? []).map((order) => ({ ...order, scheduled_delivery_at: null }));
     }
     const orderIds = (data ?? []).map((order) => order.id);
+    const groupIds = [...new Set((data ?? []).map((order) => order.group_id))];
     const productIds = [...new Set((data ?? []).flatMap((order) => order.order_items.map((item) => item.product_id)))];
-    const [{ data: reviews, error: reviewError }, { data: products, error: productError }, { data: statusEvents, error: eventsError }] = await Promise.all([
+    const [{ data: reviews, error: reviewError }, { data: products, error: productError }, { data: statusEvents, error: eventsError }, { data: checkoutOrders, error: checkoutOrdersError }] = await Promise.all([
       orderIds.length
         ? admin.from("shop_reviews").select("order_id,rating").in("order_id", orderIds)
         : Promise.resolve({ data: [], error: null }),
@@ -36,10 +37,18 @@ export async function GET() {
       orderIds.length
         ? admin.from("order_events").select("order_id,to_status,created_at").in("order_id", orderIds).in("to_status", ["delivered", "collected"])
         : Promise.resolve({ data: [], error: null }),
+      groupIds.length
+        ? admin.from("orders").select("group_id").in("group_id", groupIds).eq("customer_id", user.id)
+        : Promise.resolve({ data: [], error: null }),
     ]);
     if (reviewError) throw reviewError;
     if (productError) throw productError;
     if (eventsError) throw eventsError;
+    if (checkoutOrdersError) throw checkoutOrdersError;
+    const ordersPerGroup = new Map<string, number>();
+    for (const checkoutOrder of checkoutOrders ?? []) {
+      ordersPerGroup.set(checkoutOrder.group_id, (ordersPerGroup.get(checkoutOrder.group_id) ?? 0) + 1);
+    }
     const reviewedOrders = new Map((reviews ?? []).map((review) => [review.order_id, review.rating]));
     const completedAt = new Map<string, string>();
     for (const event of statusEvents ?? []) {

@@ -53,10 +53,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       order = legacyOrder ? { ...legacyOrder, scheduled_release_at: null, scheduled_delivery_at: null } : null;
     }
     if (!order) throw new HttpError(404, "This order is not linked to the account currently signed in.");
-    const { data: group, error: groupError } = await admin.from("checkout_groups")
-      .select("service_fee_cents,contact_phone_e164,public_code,service_number,payment_method,payment_status,delivery_landmark,delivery_note,contact_name")
-      .eq("id", order.group_id).eq("customer_id", user.id).maybeSingle();
+    const [{ data: group, error: groupError }, { count: groupOrderCount, error: groupOrdersError }] = await Promise.all([
+      admin.from("checkout_groups")
+        .select("service_fee_cents,contact_phone_e164,public_code,service_number,payment_method,payment_status,delivery_landmark,delivery_note,contact_name")
+        .eq("id", order.group_id).eq("customer_id", user.id).maybeSingle(),
+      admin.from("orders").select("id", { count: "exact", head: true })
+        .eq("group_id", order.group_id).eq("customer_id", user.id),
+    ]);
     if (groupError) throw groupError;
+    if (groupOrdersError) throw groupOrdersError;
     const productIds = [...new Set(order.order_items.map((item) => item.product_id))];
     const { data: products, error: productError } = productIds.length
       ? await admin.from("products")
@@ -142,7 +147,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         delivery_note: group?.delivery_note ?? null,
         contact_name: group?.contact_name ?? null,
       },
-      group,
+      group: group ? { ...group, service_number: (groupOrderCount ?? 0) > 1 ? group.service_number : null } : null,
       pin: pin?.pin ?? null,
       tracking: {
         shop: shopResult.data ? { lat: shopResult.data.lat, lng: shopResult.data.lng } : null,
