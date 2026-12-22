@@ -22,6 +22,13 @@ const Update = z.object({
   available_for_delivery: z.boolean().optional(),
   available_for_collection: z.boolean().optional(),
 });
+
+function isMissingProductSubcategoryColumn(error: unknown) {
+  if ((!isPostgrestCode(error, "42703") && !isPostgrestCode(error, "PGRST204"))
+    || typeof error !== "object" || error === null || !("message" in error)) return false;
+  return typeof error.message === "string" && error.message.includes("subcategory_id");
+}
+
 export async function GET() {
   try {
     const { vendor } = await requireVendor();
@@ -36,7 +43,17 @@ export async function GET() {
         .select("id,category_id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
       vendorCategorySlugs(admin, vendor.id, vendor.category_id),
     ]);
-    const { data, error } = menuResult;
+    let { data, error } = menuResult;
+    if (isMissingProductSubcategoryColumn(error)) {
+      console.warn("products.subcategory_id is not installed; loading vendor menu without subcategory assignments.");
+      const legacyMenuResult = await admin.from("products")
+        .select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,catalogue_product_id,available_for_delivery,available_for_collection,local_market_listing_id,product_images(path,sort_order)")
+        .eq("vendor_id", vendor.id).is("deleted_at", null).is("local_market_listing_id", null)
+        .is("local_market_category_id", null).order("sort_order");
+      if (legacyMenuResult.error) throw legacyMenuResult.error;
+      data = (legacyMenuResult.data ?? []).map((product) => ({ ...product, subcategory_id: null }));
+      error = null;
+    }
     if (error) throw error;
     if (departmentResult.error) throw departmentResult.error;
     if (categoryResult.error) throw categoryResult.error;

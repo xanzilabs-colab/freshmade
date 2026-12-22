@@ -5,6 +5,8 @@ import { geoPointWkt } from "@/lib/geo";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const Input = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), accuracy: z.number().min(0).max(100) });
+let warnedMissingTrackingTable = false;
+
 export async function POST(request: Request) {
   try {
     const user = await requireRole("driver");
@@ -45,7 +47,14 @@ export async function POST(request: Request) {
         })),
         { onConflict: "order_id" },
       );
-      if (trackingError) throw trackingError;
+      if (trackingError?.code === "PGRST205" || trackingError?.code === "42P01") {
+        if (!warnedMissingTrackingTable) {
+          console.warn("order_tracking_locations is not installed; driver coordinates are saved to driver_profiles until its migration is applied.");
+          warnedMissingTrackingTable = true;
+        }
+      } else if (trackingError) {
+        throw trackingError;
+      }
     }
     return Response.json({ saved: true });
   } catch (error) { return toResponse(error); }
