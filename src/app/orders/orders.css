@@ -2585,7 +2585,7 @@ dialog.cm-rsheet {
   overscroll-behavior: contain;
   border: 0;
   border-radius: 0;
-  background: var(--fm-soft);
+  background: #fff;
   color: var(--fm-ink);
   text-align: left;
   font: 400 15px/1.4 var(--fm-body);
