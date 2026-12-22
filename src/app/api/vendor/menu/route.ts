@@ -7,6 +7,7 @@ import { optionGroupsForRpc } from "@/lib/vendor-menu-options";
 import { groupByMenuCategory } from "@/lib/menu-categories";
 import { canManageManualMenu } from "@/lib/vendor-menu-policy";
 import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
+import { localMarketProductCategories } from "@/lib/local-markets-server";
 import { VendorMenuCreateSchema } from "@/lib/vendor-menu-schema";
 import { fetchAllPages, isPostgrestCode } from "@/lib/supabase/paginate";
 
@@ -59,6 +60,7 @@ export async function GET() {
     if (categoryResult.error) throw categoryResult.error;
     if (subcategoryResult.error && !isPostgrestCode(subcategoryResult.error, "PGRST205")) throw subcategoryResult.error;
     const localMarketMode = categorySlugs.includes("local-markets") || vendor.department === "gardens_local_market";
+    const localMarketCategories = localMarketMode ? await localMarketProductCategories(admin) : [];
     const products = (data ?? []).map((product) => ({
       ...product,
       product_images: (product.product_images ?? []).map((image) => ({
@@ -75,6 +77,7 @@ export async function GET() {
       defaultPrepMinutes: vendor.default_prep_minutes,
       canManageManualMenu: canManageManualMenu(categorySlugs),
       localMarketMode,
+      localMarketCategories,
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return toResponse(error); }
 }
