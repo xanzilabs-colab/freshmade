@@ -330,7 +330,7 @@ function TrackingMap({ orderId, shop, home, driver, driverTrackingActive }: {
   useEffect(() => {
     const m = map.current, gl = lib.current;
     if (!ready || !m || !gl) return;
-    for (const [key, point, icon] of [["shop", shop, "🏪"], ["home", home, "🏠"], ["driver", driver, "🛵"]] as const) {
+    for (const [key, point] of [["shop", shop], ["home", home], ["driver", driver]] as const) {
       if (!point) {
         markers.current[key]?.remove();
         delete markers.current[key];
@@ -340,18 +340,19 @@ function TrackingMap({ orderId, shop, home, driver, driverTrackingActive }: {
       if (!markers.current[key]) {
         const el = document.createElement("div");
         el.className = `otk-pin otk-pin--${key}`;
-        if (key === "driver") {
+        if (key === "driver" || key === "shop" || key === "home") {
           el.setAttribute("role", "img");
-          el.setAttribute("aria-label", "Driver location");
+          el.setAttribute("aria-label", key === "driver" ? "Driver location" : key === "shop" ? "Store location" : "Home location");
           const image = document.createElement("img");
-          image.src = "/fetcha-assets/tracking/driver_ping.webp";
+          image.src = key === "driver"
+            ? "/fetcha-assets/tracking/driver_ping.webp"
+            : key === "shop"
+              ? "/fetcha-assets/tracking/store-pin.webp"
+              : "/fetcha-assets/tracking/home-pin.webp";
           image.alt = "";
           image.draggable = false;
           el.append(image);
           markers.current[key] = new gl.Marker({ element: el, anchor: "bottom" }).setLngLat([point.lng, point.lat]).addTo(m);
-        } else {
-          el.textContent = icon;
-          markers.current[key] = new gl.Marker({ element: el }).setLngLat([point.lng, point.lat]).addTo(m);
         }
       } else markers.current[key].setLngLat([point.lng, point.lat]);
     }
