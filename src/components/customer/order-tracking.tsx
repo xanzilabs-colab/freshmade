@@ -15,6 +15,7 @@ import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
 import { usePolling } from "@/lib/polling/usePolling";
 import { formatOrderNumber } from "@/lib/order-number";
 import { customerOrderStatusLabel } from "@/lib/customer-order-status";
+import { loadMapLibre } from "@/lib/maps/maplibre-worker";
 import { ReviewOrderForm } from "./review-order-form";
 import { PushSubscribe } from "./push-subscribe";
 
@@ -57,7 +58,7 @@ function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point
     let reportedError = false;
     let instance: GLMap | null = null;
     let resizeObserver: ResizeObserver | null = null;
-    void import("maplibre-gl").then((gl) => {
+    void loadMapLibre().then((gl) => {
       if (dead || !box.current) return;
       lib.current = gl;
       const focus = initialFocus.current;
@@ -82,12 +83,12 @@ function TrackingMap({ shop, home, driver }: { shop?: Point | null; home?: Point
         if (loaded || reportedError) return;
         reportedError = true;
         console.error("Order tracking map failed to load.", event.error);
-        setMapError("The map could not load. Check your connection and try again.");
+        setMapError("The map could not start. Please try reloading this page.");
       });
     }).catch((reason: unknown) => {
       if (dead) return;
       console.error("Could not initialize the order tracking map.", reason);
-      setMapError("The map could not load. Check your connection and try again.");
+      setMapError("The map could not start. Please try reloading this page.");
     });
     return () => {
       dead = true;

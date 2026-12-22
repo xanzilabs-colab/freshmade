@@ -1,5 +1,6 @@
 import { TomTomConfig } from "@tomtom-org/maps-sdk/core";
 import type { TomTomMap } from "@tomtom-org/maps-sdk/map";
+import { loadMapLibre } from "./maplibre-worker";
 
 export type MapPoint = { lat: number; lng: number };
 export type MapBounds = { south: number; west: number; north: number; east: number };
@@ -304,7 +305,7 @@ export async function createTomTomMap(
 
   try {
     const { TomTomMap: TomTomMapConstructor } = await import("@tomtom-org/maps-sdk/map");
-    const { Marker } = await import("maplibre-gl");
+    const { Marker } = await loadMapLibre();
     const map: TomTomMap = new TomTomMapConstructor({
       style: options.style ?? "streetLight",
       mapLibre: {
