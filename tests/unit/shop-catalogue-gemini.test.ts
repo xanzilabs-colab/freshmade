@@ -105,8 +105,8 @@ describe("catalogue enrichment failover", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
-  it("splits large files into requests of at most 200 products and preserves indexes", async () => {
-    const products = Array.from({ length: 293 }, (_, index) => ({
+  it("splits large files into requests of at most 16 products and preserves indexes", async () => {
+    const products = Array.from({ length: 35 }, (_, index) => ({
       ...product,
       name: `Product ${index}`,
     }));
@@ -126,9 +126,9 @@ describe("catalogue enrichment failover", () => {
 
     const result = await suggestCatalogueFields(products, departments, categories, subcategories);
 
-    expect(mocks.invoke).toHaveBeenCalledTimes(2);
-    expect(mocks.invoke.mock.calls.map(([, options]) => options.body.products.length)).toEqual([200, 93]);
-    expect(result.suggestions).toHaveLength(293);
-    expect(result.suggestions.map((suggestion) => suggestion.index)).toEqual(Array.from({ length: 293 }, (_, index) => index));
+    expect(mocks.invoke).toHaveBeenCalledTimes(3);
+    expect(mocks.invoke.mock.calls.map(([, options]) => options.body.products.length)).toEqual([16, 16, 3]);
+    expect(result.suggestions).toHaveLength(35);
+    expect(result.suggestions.map((suggestion) => suggestion.index)).toEqual(Array.from({ length: 35 }, (_, index) => index));
   });
 });

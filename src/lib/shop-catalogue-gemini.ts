@@ -5,9 +5,9 @@ type CatalogueCategoryOption = { department: string; name: string };
 type CatalogueSubcategoryOption = { department: string; category: string; name: string };
 type EdgeFunctionError = { message?: string; context?: unknown };
 export type CatalogueSuggestionResult = { suggestions: CatalogueFieldSuggestion[]; provider: string };
-const MAX_PRODUCTS_PER_REQUEST = 200;
+const MAX_PRODUCTS_PER_REQUEST = 16;
 const EDGE_REQUEST_TIMEOUT_MS = 15_000;
-const FALLBACK_REQUEST_TIMEOUT_MS = 45_000;
+const FALLBACK_REQUEST_TIMEOUT_MS = 55_000;
 
 async function invokeEdge(body: object) {
   let timeout: ReturnType<typeof setTimeout> | undefined;

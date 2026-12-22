@@ -16,7 +16,7 @@ type Provider = {
   kind: "gemini" | "openai";
 };
 
-const BATCH_SIZE = 25;
+const BATCH_SIZE = 16;
 const RETRIES_PER_PROVIDER = 1;
 const DEFAULT_RETRY_DELAY_MS = 1_000;
 const MAX_RETRY_DELAY_MS = 30_000;
@@ -167,7 +167,7 @@ async function requestProvider(
         model: provider.model,
         messages: [{ role: "user", content: prompt }],
         temperature: 0,
-        max_tokens: 2_048,
+        max_tokens: 1_024,
         response_format: { type: "json_object" },
       }),
       signal: AbortSignal.timeout(30_000),

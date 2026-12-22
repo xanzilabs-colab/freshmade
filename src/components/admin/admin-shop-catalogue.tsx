@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Loader } from "@/components/ui/loader";
-import { normalizeCatalogueImport, parseCatalogueJson, type CatalogueImportRow } from "@/lib/shop-catalogue-import";
+import { filterExistingCatalogueRows, normalizeCatalogueImport, parseCatalogueJson, type CatalogueImportRow } from "@/lib/shop-catalogue-import";
 import { filterShopCatalogueProducts } from "@/lib/shop-catalogue-filter";
 import { applyCatalogueFieldSuggestions } from "@/lib/shop-catalogue-enrichment";
 import { suggestCatalogueFields } from "@/lib/shop-catalogue-gemini";
@@ -199,10 +199,11 @@ export function AdminShopCatalogue() {
     }
   }
 
-  async function suggestMissingImportFields(rows: CatalogueImportRow[]) {
+  async function suggestMissingImportFields(rows: CatalogueImportRow[], skippedCount = 0) {
     setFillingFields(true);
     setError("");
-    setMessage(`Asking AI to fill missing brand, size, department, category and subcategory fields for ${rows.length} products…`);
+    const skipNote = skippedCount ? `Skipped ${skippedCount} already in the catalogue. ` : "";
+    setMessage(`${skipNote}Asking AI to fill missing brand, size, department, category and subcategory fields for ${rows.length} products…`);
     try {
       const { suggestions, provider } = await suggestCatalogueFields(rows, ...activeTaxonomy());
       const enrichedRows = applyCatalogueFieldSuggestions(rows, suggestions);
@@ -210,12 +211,12 @@ export function AdminShopCatalogue() {
         "brand", "sizeLabel", "department", "category", "subcategory",
       ] as const).filter((field) => !row[field]?.trim() && Boolean(enrichedRows[index][field]?.trim())).length, 0);
       setImportRows((current) => applyCatalogueFieldSuggestions(current, suggestions));
-      setMessage(filledFields
+      setMessage(`${skipNote}${filledFields
         ? `${provider} suggested ${filledFields} missing fields across ${rows.length} products. Review before importing.`
-        : `${rows.length} products are ready to review; ${provider} found no additional fields to fill.`);
+        : `${rows.length} products are ready to review; ${provider} found no additional fields to fill.`}`);
     } catch (reason) {
       setError(`The JSON was read, but AI could not suggest missing fields. Review and fill them manually. ${reason instanceof Error ? reason.message : ""}`.trim());
-      setMessage(`${rows.length} products were parsed and remain available to review and import.`);
+      setMessage(`${skipNote}${rows.length} products were parsed and remain available to review and import.`);
     } finally {
       setFillingFields(false);
     }
@@ -232,14 +233,22 @@ export function AdminShopCatalogue() {
     try {
       if (file.size > 10 * 1024 * 1024) throw new Error("JSON files must be 10 MB or smaller.");
       const parsed = parseCatalogueJson(await file.text());
-      const rows = normalizeCatalogueImport(parsed);
-      if (!rows.length) throw new Error("This JSON contains no products. Upload a products file; hierarchy-only JSON files cannot be imported here.");
+      const normalizedRows = normalizeCatalogueImport(parsed);
+      if (!normalizedRows.length) throw new Error("This JSON contains no products. Upload a products file; hierarchy-only JSON files cannot be imported here.");
+      const filtered = filterExistingCatalogueRows(normalizedRows, data?.products ?? []);
+      const rows = filtered.rows;
+      if (!rows.length) {
+        setImportRows([]);
+        setImportName(file.name);
+        setMessage(`${filtered.skippedCount} product${filtered.skippedCount === 1 ? "" : "s"} already exist in the catalogue. Nothing needs to be filled.`);
+        return;
+      }
       setImportRows(rows);
       setImportName(file.name);
       setImportDepartmentId("");
       setImportCategoryId("");
       setImportSubcategoryId("");
-      await suggestMissingImportFields(rows);
+      await suggestMissingImportFields(rows, filtered.skippedCount);
     } catch (reason) {
       setImportRows([]);
       setImportName("");

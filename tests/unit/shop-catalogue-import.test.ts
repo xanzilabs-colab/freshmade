@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeCatalogueImport, parseCatalogueJson } from "@/lib/shop-catalogue-import";
+import { filterExistingCatalogueRows, normalizeCatalogueImport, parseCatalogueJson } from "@/lib/shop-catalogue-import";
 
 describe("Shop catalogue JSON import", () => {
   it("normalizes the reference Checkers product structure", () => {
@@ -124,5 +124,22 @@ describe("Shop catalogue JSON import", () => {
       sourceUrl: "https://cdn.example.test/brown-bread.webp?width=600",
       imagePath: "https://cdn.example.test/brown-bread.webp?width=600",
     });
+  });
+
+  it("skips rows already present in the catalogue before AI enrichment", () => {
+    const rows = normalizeCatalogueImport([
+      { name: "White bread", brand: "Albany", size: "700g", price: "R18.99", id: "bread-1" },
+      { name: "Brown bread", brand: "Albany", size: "700g", price: "R19.99", id: "bread-2" },
+    ]);
+    const result = filterExistingCatalogueRows(rows, [{
+      name: "White bread",
+      brand: "Albany",
+      size_label: "700g",
+      barcode: null,
+      external_id: "bread-1",
+    }]);
+    expect(result.skippedCount).toBe(1);
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0].name).toBe("Brown bread");
   });
 });

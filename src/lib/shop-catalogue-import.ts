@@ -13,6 +13,14 @@ export type CatalogueImportRow = {
   subcategory: string | null;
 };
 
+export type ExistingCatalogueProduct = {
+  name: string;
+  brand: string | null;
+  size_label: string | null;
+  barcode: string | null;
+  external_id: string | null;
+};
+
 type UnknownRecord = Record<string, unknown>;
 
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
@@ -106,6 +114,34 @@ function priceToCents(value: unknown): number {
 
 function normalizedKey(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function rowKeys(row: CatalogueImportRow): string[] {
+  const keys: string[] = [];
+  if (row.externalId) keys.push(`id:${normalizedKey(row.externalId)}`);
+  if (row.barcode) keys.push(`barcode:${normalizedKey(row.barcode)}`);
+  keys.push(`product:${normalizedKey([row.name, row.brand ?? "", row.sizeLabel ?? ""].join(" "))}`);
+  return keys;
+}
+
+function existingProductKeys(product: ExistingCatalogueProduct): string[] {
+  const keys: string[] = [];
+  if (product.external_id) keys.push(`id:${normalizedKey(product.external_id)}`);
+  if (product.barcode) keys.push(`barcode:${normalizedKey(product.barcode)}`);
+  keys.push(`product:${normalizedKey([product.name, product.brand ?? "", product.size_label ?? ""].join(" "))}`);
+  return keys;
+}
+
+export function filterExistingCatalogueRows(
+  rows: CatalogueImportRow[],
+  existingProducts: ExistingCatalogueProduct[],
+) {
+  const existingKeys = new Set(existingProducts.flatMap(existingProductKeys));
+  const missingRows = rows.filter((row) => !rowKeys(row).some((key) => existingKeys.has(key)));
+  return {
+    rows: missingRows,
+    skippedCount: rows.length - missingRows.length,
+  };
 }
 
 function imagePathFromRecord(record: UnknownRecord): string | null {
