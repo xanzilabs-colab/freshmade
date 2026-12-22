@@ -216,6 +216,7 @@ export function OrdersList({ paymentComplete = false, paidGroupId }: { paymentCo
         name: item.name_snapshot,
         priceCents: item.unit_price_cents,
         qty: item.quantity,
+        image: item.image_url ?? null,
         ...(order.vendors?.department === "shop" ? { department: "shop" } : {}),
         optionIds: optionSnapshot.flatMap((group) => group.options.flatMap((option) => option.option_id ? [option.option_id] : [])),
         optionSnapshot,
@@ -273,7 +274,7 @@ export function OrdersList({ paymentComplete = false, paidGroupId }: { paymentCo
                     imageUrl={featuredItem?.image_url ?? (order.vendors?.department === "shop" ? null : order.vendor_logo_url)}
                     className={featuredItem?.image_url ? "cm-oa-product-thumb" : undefined}
                   />
-                  <div><b>{orderSourceLabel(order)}</b><small>Order #{formatOrderNumber(order)} · {orderDate(order.created_at)}{order.group_service_number ? ` · Group ${order.group_service_number}` : ""}</small></div>
+                  <div><b>{orderSourceLabel(order)}</b><small>Order #{formatOrderNumber(order)} · {orderDate(order.created_at)}</small></div>
                   <span className="cm-chv">{chev}</span>
                 </div>
                 <div className="cm-ostat">{activeHeading(order)}</div>

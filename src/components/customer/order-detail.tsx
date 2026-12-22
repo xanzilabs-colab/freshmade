@@ -48,7 +48,7 @@ type Order = {
 };
 type Details = {
   order: Order;
-  group: { service_fee_cents: number; payment_method: string; payment_status: string; service_number: string | null } | null;
+  group: { service_fee_cents: number; payment_method: string; payment_status: string } | null;
   pin: string | null;
   collectionLocation: { landmark_note: string | null } | null;
   statusEvents: { to_status: string; created_at: string }[];
@@ -173,6 +173,7 @@ export function OrderDetail({ id }: { id: string }) {
         name: item.name_snapshot,
         priceCents: item.unit_price_cents,
         qty: item.quantity,
+        image: item.image_url ?? null,
         ...(order.vendors.department === "shop" ? { department: "shop" } : {}),
         optionIds: optionSnapshot.flatMap((group) => group.options.flatMap((option) => option.option_id ? [option.option_id] : [])),
         optionSnapshot,
@@ -260,7 +261,6 @@ export function OrderDetail({ id }: { id: string }) {
           ? <>{order.status === "collected" ? "Collected" : "Delivered"}<small>at {completedTime ? formatOrderTime(completedTime) : formatOrderTime(order.created_at)}</small></>
           : statusTitle}</h1>
         <p>Order #{formatOrderNumber(order)} · Placed {formatOrderDate(order.created_at)}</p>
-        {data.group?.service_number && <p>Group order #{data.group.service_number}</p>}
         {order.status === "scheduled" && order.scheduled_delivery_at && <span className="cm-od-eta">Estimated delivery from {formatOrderTime(order.scheduled_delivery_at)}</span>}
         {order.status === "preparing" && order.ready_eta && <span className="cm-od-eta">Ready around {formatOrderTime(order.ready_eta)}</span>}
       </section>

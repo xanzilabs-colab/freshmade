@@ -565,7 +565,11 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
   const image = art(outside ? "outside-1" : images[Math.floor(variant * images.length)]);
   const items = order.order_items.reduce((n, i) => n + i.quantity, 0);
   const thumb = order.order_items.find((i) => i.image_url)?.image_url ?? order.vendor_logo_url;
-  const progressSteps = collection ? COLLECTION_STEPS : DELIVERY_STEPS;
+  const progressSteps = collection
+    ? COLLECTION_STEPS
+    : DELIVERY_STEPS.map((step) => outside && step.key === "out_for_delivery"
+      ? { ...step, name: "I'm outside", short: "I'm outside" }
+      : step);
   const current = Math.max(0, progressSteps.findIndex((s) => STAGE[s.key] === stage));
   // Slot 2 shows the live step (ready, picked up or on the way), otherwise "On the way".
   const slotTwo = !collection && (stage === 2 || stage === 3) ? stage : collection ? 2 : 4;
@@ -576,7 +580,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
   const eta = info.etaMinutes;
   const card: { label: string; value: string; chip?: string } =
     done ? { label: collection ? "Collected at" : "Delivered at", value: time(order.completed_at) || "Done" }
-    : outside && pin ? { label: "Your drop-off PIN", value: pin }
+    : outside ? { label: "Driver status", value: "I'm outside" }
     : order.status === "scheduled" ? { label: "Scheduled for", value: time(order.scheduled_delivery_at) || "Later" }
     : order.status === "pending_payment" ? { label: "Payment", value: "Not paid yet" }
     : eta != null ? { label: collection ? "Ready around" : "Estimated arrival", value: time(new Date(Date.now() + eta * 60_000).toISOString()), chip: `${eta} min` }
@@ -589,6 +593,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
     for (const item of order!.order_items) {
       const options = item.options_snapshot ?? [];
       cart.add({ productId: item.product_id, vendorId: order!.vendor_id, vendorSlug: slug, vendorName: name, name: item.name_snapshot, priceCents: item.unit_price_cents, qty: item.quantity,
+        image: item.image_url ?? null,
         ...(order!.vendors?.department === "shop" ? { department: "shop" } : {}),
         optionIds: options.flatMap((g) => g.options.flatMap((o) => o.option_id ? [o.option_id] : [])), optionSnapshot: options });
     }
@@ -627,7 +632,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
   };
 
   const rows: [string, ReactNode][] = [
-    ["Group order", order.group_service_number], ["Delivery address", info.address], ["Driver note", info.driverNote],
+    ["Delivery address", info.address], ["Driver note", info.driverNote],
     ["Fulfilment", collection ? "Collection" : "Delivery"], ["Payment", [info.paymentMethod, info.paymentStatus].filter(Boolean).join(" · ")],
     ["Placed", new Intl.DateTimeFormat("en-ZA", { dateStyle: "medium", timeStyle: "short" }).format(new Date(order.created_at))],
   ];

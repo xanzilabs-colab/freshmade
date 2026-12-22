@@ -4,7 +4,6 @@ export type CustomerOrder = {
   id: string;
   number: number;
   service_number?: string | null;
-  group_service_number?: string | null;
   status: string;
   fulfilment: string;
   total_cents: number;

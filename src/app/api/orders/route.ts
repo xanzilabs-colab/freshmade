@@ -64,7 +64,6 @@ export async function GET() {
     return Response.json({
       orders: (data ?? []).map((order) => ({
         ...order,
-        group_service_number: oneRelation(order.checkout_groups)?.service_number ?? null,
         completed_at: completedAt.get(order.id) ?? null,
         order_items: order.order_items.map((item) => ({
           ...item,
