@@ -121,6 +121,7 @@ export function CheckoutForm() {
   const [error, setError] = useState("");
   const [quoteError, setQuoteError] = useState("");
   const [quote, setQuote] = useState<{ subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number; minimumOrderViolations: MinimumOrderViolation[]; scheduledReleaseAt: string | null; scheduledDeliveryAt: string | null } | null>(null);
+  const [promoCode, setPromoCode] = useState("");
   const [location, setLocation] = useState<{ lat: number; lng: number; label?: string; accuracy?: number } | null>(null);
   const [pinConfirmed, setPinConfirmed] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
@@ -147,6 +148,14 @@ export function CheckoutForm() {
   const subtotalCents = cart.lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0);
   const itemCount = cart.lines.reduce((sum, line) => sum + line.qty, 0);
   const orderSourceLabel = cart.lines[0]?.vendorName ?? "the shop";
+
+  useEffect(() => {
+    try {
+      setPromoCode(localStorage.getItem("freshamade-discount-code")?.trim().toUpperCase() ?? "");
+    } catch {
+      setPromoCode("");
+    }
+  }, []);
 
   const updateMapPin = useCallback((point: { lat: number; lng: number }) => {
     setLocation((current) => current ? { ...current, ...point, label: "Pin set on map" } : null);
@@ -348,6 +357,7 @@ export function CheckoutForm() {
             lines: cart.lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })),
             fulfilment,
             scheduledShop: isScheduledShop,
+            ...(promoCode ? { promoCode } : {}),
             ...(location ? { lat: location.lat, lng: location.lng } : {}),
             ...(fulfilment === "collection" && contactPhone.trim() ? { phone: contactPhone } : {}),
           }),
@@ -401,7 +411,7 @@ export function CheckoutForm() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [cart, contactPhone, fulfilment, fulfilmentOptions, fulfilmentOptionsError, location, scheduledShop, subtotalCents, unifiedShopOrder]);
+  }, [cart, contactPhone, fulfilment, fulfilmentOptions, fulfilmentOptionsError, location, promoCode, scheduledShop, subtotalCents, unifiedShopOrder]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -441,12 +451,13 @@ export function CheckoutForm() {
           paymentMethod: paymentOption === "pay_online" ? "eft" : paymentOption.includes("cash") ? "cash" : "card",
           paymentOption,
           ...(paymentOption === "saved_card" ? { savedPaymentMethodId } : {}),
+          ...(promoCode ? { promoCode } : {}),
           saveCard: paymentOption === "card" && saveCard,
           cardNickname: paymentOption === "card" ? cardNickname : undefined,
           contactName,
           contactPhone,
           ...(paymentOption !== "cash_delivery" && paymentOption !== "cash_collection" && email ? { email } : {}),
-          deliveryDescription: fulfilment === "delivery" ? landmark.trim() : undefined,
+          deliveryDescription: fulfilment === "delivery" ? landmark.trim() || undefined : undefined,
           deliveryAccuracyM: fulfilment === "delivery" && location?.accuracy !== undefined ? Math.ceil(location.accuracy) : undefined,
           pinConfirmed: fulfilment === "delivery" ? pinConfirmed : undefined,
           note: orderNote,
@@ -493,7 +504,7 @@ export function CheckoutForm() {
     || (hasClosedShopProducts && !scheduledShop)
     || (paymentOption === "saved_card" && !savedPaymentMethodId)
     || (paymentOption === "wallet" && (walletLoading || !checkoutWallet || !quote || checkoutWallet.balanceCents < quote.totalCents))
-    || (fulfilment === "delivery" && (!location || !pinConfirmed || !landmark.trim()));
+    || (fulfilment === "delivery" && (!location || !pinConfirmed));
   const total = quote ? zar(quote.totalCents) : null;
   const online = paymentOption !== "wallet" && !paymentOption.includes("cash") && !paymentOption.includes("card_delivery") && !paymentOption.includes("card_collection");
   const walletLabel = paymentOption === "apple_pay" ? "Apple Pay" : paymentOption === "google_pay" ? "Google Pay" : null;
@@ -583,7 +594,7 @@ export function CheckoutForm() {
             </div>
             <p className="cm-checkout-hint">A map pin sets your delivery point. Address lookup is optional.</p>
             {location?.accuracy !== undefined && location.accuracy > 50 && !pinConfirmed && <p className="cm-cart-warning" role="status">GPS accuracy is about {Math.round(location.accuracy)} m. Please check and confirm the pin on the map.</p>}
-            <label className="cm-form-field">House or stand number, street or village, and landmark<input required minLength={5} maxLength={300} className="cm-input" value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="e.g. Stand 761, Sebata Street, Zone F, blue gate by the clinic" /></label>
+            <label className="cm-form-field">Delivery address or landmark <span>(optional when your pin is set)</span><input maxLength={300} className="cm-input" value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="Add directions for the driver (optional)" /></label>
             <label className="cm-form-field">Note for the driver (optional)<textarea className="cm-input" value={note} onChange={(event) => setNote(event.target.value)} maxLength={280} rows={2} placeholder="Gate colour, call on arrival…" /></label>
           </section>}
 
@@ -699,8 +710,8 @@ export function CheckoutForm() {
             {quote.minimumOrderViolations.map((violation) => <p key={violation.vendorId}>Add {zar(violation.shortfallCents)} more to {violation.businessName} to reach its {zar(violation.minimumOrderCents)} minimum order.</p>)}
           </div>}
           {!quoteError && !quote && <p className="cm-summary-note">Checking prices, stock{fulfilment === "delivery" ? " and delivery fees" : ""}…</p>}
-          <label className="cm-consent"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and consent to using my details to fulfil this order.</span></label>
-          {error && <p role="alert" className="cm-form-error">{error}</p>}
+          <label className="cm-consent"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and consent to using my details, including WhatsApp order updates to the number above, to fulfil this order.</span></label>
+          {error && <p role="alert" className="cm-form-error cm-checkout-desktop-error">{error}</p>}
           <button aria-busy={busy} disabled={blocked} className="cm-button cm-checkout-button cm-checkout-desktop-submit">
             {busy ? "Processing…" : walletLabel
               ? <span className="cm-co-btn-label">{paymentOption === "apple_pay" ? Icon.applePay : Icon.googlePay}{scheduledShop ? "Schedule & pay with" : "Pay with"} {walletLabel}</span>
@@ -709,7 +720,9 @@ export function CheckoutForm() {
           </button>
         </aside>
       </div>
-      <div className="cm-checkout-mobile-bar"><button type="submit" className="cm-button" aria-busy={busy} disabled={blocked}><span className="cm-co-btn-label">{busy ? "Processing…" : walletLabel
+      <div className="cm-checkout-mobile-bar">
+        {error && <p role="alert" className="cm-form-error cm-checkout-mobile-error">{error}</p>}
+        <button type="submit" className="cm-button" aria-busy={busy} disabled={blocked}><span className="cm-co-btn-label">{busy ? "Processing…" : walletLabel
         ? <>{paymentOption === "apple_pay" ? Icon.applePay : Icon.googlePay}{scheduledShop ? "Schedule & pay with" : "Pay with"} {walletLabel}</>
         : online ? <>{Icon.lock}{scheduledShop ? "Schedule & pay" : "Pay now"}</> : "Place order"}</span><strong>{total ?? "Price at checkout"}</strong></button></div>
     </form>

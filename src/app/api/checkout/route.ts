@@ -61,9 +61,6 @@ const Body = z.object({
   if (body.lat === undefined || body.lng === undefined) {
     context.addIssue({ code: "custom", path: ["lat"], message: "Set your delivery pin on the map." });
   }
-  if (!body.deliveryDescription || body.deliveryDescription.trim().length < 5) {
-    context.addIssue({ code: "custom", path: ["deliveryDescription"], message: "Enter your house or stand number, street or village, and a landmark." });
-  }
   if (body.pinConfirmed !== true) {
     context.addIssue({ code: "custom", path: ["pinConfirmed"], message: "Confirm your delivery pin on the map." });
   }
@@ -317,6 +314,12 @@ export async function POST(request: Request) {
     const customerEmail = body.email ?? user.email;
     if (onlinePayment && !customerEmail) throw new HttpError(400, "Enter an email address for your online payment.");
     if (onlinePayment) assertPaymentProviderReady({ demoOrder: isDemoOrder });
+
+    const { error: contactError } = await admin.from("wa_contacts").upsert(
+      { phone_e164: phone, opted_in: true },
+      { onConflict: "phone_e164" },
+    );
+    if (contactError) throw contactError;
 
     const checkoutArgs = {
       p_customer: user.id,
