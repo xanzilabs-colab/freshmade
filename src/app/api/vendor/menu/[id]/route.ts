@@ -4,10 +4,12 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { optionGroupsForRpc, VendorOptionGroupsSchema } from "@/lib/vendor-menu-options";
 import { catalogImageUrl } from "@/lib/catalog-images";
-import { canManageManualMenu } from "@/lib/vendor-menu-policy";
+import { canManageLivestockMenu, canManageManualMenu } from "@/lib/vendor-menu-policy";
 import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
 import { localMarketOrderName } from "@/lib/local-markets";
 import { localMarketProductCategories } from "@/lib/local-markets-server";
+import { livestockColorError, livestockListingName, LivestockMenuSchema } from "@/lib/livestock-listings";
+import { isMissingLivestockProductColumns, livestockListingSchemaInstalled, livestockProductCategories } from "@/lib/livestock-server";
 import { LocalMarketMenuSchema } from "@/lib/vendor-menu-schema";
 
 const Id = z.string().uuid();
@@ -34,13 +36,25 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   try {
     const { vendor } = await requireVendor();
     const id = Id.parse((await context.params).id);
-    const { data, error } = await supabaseAdmin().from("products")
-      .select("id,name,description,menu_category,subcategory_id,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,available_for_delivery,available_for_collection,catalogue_product_id,local_market_category_id,market_bundle_type,market_bundle_value,market_bundle_unit,product_images(id,path,sort_order),product_option_groups(id,name,selection_type,is_required,max_selections,sort_order,product_options(id,name,price_delta_cents,sort_order))")
+    const admin = supabaseAdmin();
+    let { data, error } = await admin.from("products")
+      .select("id,name,description,menu_category,subcategory_id,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,available_for_delivery,available_for_collection,catalogue_product_id,local_market_category_id,market_bundle_type,market_bundle_value,market_bundle_unit,livestock_category_id,livestock_color,product_images(id,path,sort_order),product_option_groups(id,name,selection_type,is_required,max_selections,sort_order,product_options(id,name,price_delta_cents,sort_order))")
       .eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).single();
+    if (isMissingLivestockProductColumns(error)) {
+      const fallback = await admin.from("products")
+        .select("*,product_images(id,path,sort_order),product_option_groups(id,name,selection_type,is_required,max_selections,sort_order,product_options(id,name,price_delta_cents,sort_order))")
+        .eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).single();
+      data = fallback.data;
+      error = fallback.error;
+    }
     if (error || !data) throw new HttpError(404, "Menu item not found.");
     const localMarketCategory = data.local_market_category_id
       ? (await localMarketProductCategories(supabaseAdmin()))
         .find((category) => category.id === data.local_market_category_id) ?? null
+      : null;
+    const livestockCategory = data.livestock_category_id
+      ? (await livestockProductCategories(supabaseAdmin()))
+        .find((category) => category.id === data.livestock_category_id) ?? null
       : null;
     const images = (data.product_images ?? []).map((image) => ({
       ...image,
@@ -61,6 +75,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         ...data,
         local_market_category_name: localMarketCategory?.name ?? null,
         local_market_parent_category_name: localMarketCategory?.parentCategoryName ?? null,
+        livestock_category_name: livestockCategory?.name ?? null,
+        livestock_category_slug: livestockCategory?.slug ?? null,
         product_images: images,
         optionGroups,
       },
@@ -115,6 +131,62 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       if (error?.message.includes("product_not_found")) throw new HttpError(404, "Menu item not found.");
       if (error) throw error;
       return Response.json({ saved: true });
+    }
+
+    if (canManageLivestockMenu(categorySlugs)) {
+      if (!await livestockListingSchemaInstalled(admin)) {
+        throw new HttpError(503, "Live stock listings are not ready yet. Apply the livestock vendor listings migration first.");
+      }
+      const { data: existingProduct, error: productError } = await admin.from("products")
+        .select("id,catalogue_product_id,livestock_category_id,stock_count,low_stock_threshold")
+        .eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).maybeSingle();
+      if (productError) throw productError;
+      if (!existingProduct) throw new HttpError(404, "Menu item not found.");
+      const isLivestockPayload = typeof body === "object" && body !== null && "livestockCategoryId" in body;
+      if (existingProduct.livestock_category_id || isLivestockPayload) {
+        if (existingProduct.catalogue_product_id) {
+          throw new HttpError(409, "Catalogue products cannot be converted into live stock listings.");
+        }
+        const input = LivestockMenuSchema.parse(body);
+        const category = (await livestockProductCategories(admin))
+          .find((item) => item.id === input.livestockCategoryId);
+        if (!category) throw new HttpError(400, "Choose an active live stock category.");
+        const colorError = livestockColorError(category.slug, input.livestockColor);
+        if (colorError) throw new HttpError(400, colorError);
+        const productName = livestockListingName(category.name, input.livestockColor, {
+          type: input.bundleType,
+          value: input.bundleValue,
+          unit: input.bundleUnit,
+        });
+        const { error } = await admin.rpc("save_vendor_menu_item", {
+          p_product_id: id,
+          p_vendor_id: vendor.id,
+          p_product: {
+            name: productName,
+            description: "",
+            menu_category: "Live Stock",
+            subcategory_id: null,
+            price_cents: input.priceCents,
+            is_available: input.isAvailable,
+            ready_now: true,
+            prep_minutes: null,
+            available_for_delivery: input.availableForDelivery,
+            available_for_collection: input.availableForCollection,
+            track_stock: true,
+            stock_count: existingProduct.stock_count ?? 0,
+            low_stock_threshold: existingProduct.low_stock_threshold ?? 5,
+            livestock_category_id: input.livestockCategoryId,
+            livestock_color: input.livestockColor,
+            market_bundle_type: input.bundleType,
+            market_bundle_value: input.bundleValue,
+            market_bundle_unit: input.bundleUnit,
+          },
+          p_groups: optionGroupsForRpc([]),
+        });
+        if (error?.message.includes("product_not_found")) throw new HttpError(404, "Menu item not found.");
+        if (error) throw error;
+        return Response.json({ saved: true });
+      }
     }
 
     const input = Update.parse(body);

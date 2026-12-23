@@ -7,9 +7,10 @@ import { advanceVendorOrderQueue } from "@/lib/notify";
 import { randomUUID } from "node:crypto";
 import { vendorLegalDocumentHashes } from "@/lib/vendor-legal-acceptance";
 import { validateVendorPrivateDocument } from "@/lib/vendor-private-documents";
-import { canManageManualMenu, requiresDailyStockTracking } from "@/lib/vendor-menu-policy";
+import { canManageLivestockMenu, canManageManualMenu, requiresDailyStockTracking } from "@/lib/vendor-menu-policy";
 import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
 import { isDailyStockConfirmationCurrent } from "@/lib/daily-stock";
+import { livestockListingSchemaInstalled } from "@/lib/livestock-server";
 
 const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("checkin"), open: z.boolean() }),
@@ -28,9 +29,16 @@ export async function GET() {
     const admin = supabaseAdmin();
     const categorySlugs = await vendorCategorySlugs(admin, vendor.id, vendor.category_id);
     const manualMenuAllowed = canManageManualMenu(categorySlugs);
+    const livestockMenuAllowed = canManageLivestockMenu(categorySlugs);
     const requiresDailyStock = requiresDailyStockTracking(categorySlugs, vendor.department);
+    const livestockListingsReady = livestockMenuAllowed ? await livestockListingSchemaInstalled(admin) : false;
+    let itemsQuery = admin.from("products").select("id,product_images!inner(id)", { count: "exact", head: true })
+      .eq("vendor_id", vendor.id).is("deleted_at", null);
+    if (livestockMenuAllowed && !manualMenuAllowed && livestockListingsReady) {
+      itemsQuery = itemsQuery.not("livestock_category_id", "is", null).eq("is_available", true);
+    }
     const [{ count: items, error: itemsError }, { count: catalogueItems, error: catalogueItemsError }, { count: hours, error: hoursError }, { data: pin, error: pinError }, { data: wallet, error: walletError }, { data: orders, error: ordersError }, { data: activeOrders, error: activeOrdersError }] = await Promise.all([
-      admin.from("products").select("id,product_images!inner(id)", { count: "exact", head: true }).eq("vendor_id", vendor.id).is("deleted_at", null),
+      itemsQuery,
       admin.from("products").select("id", { count: "exact", head: true }).eq("vendor_id", vendor.id).is("deleted_at", null).eq("is_available", true).not("catalogue_product_id", "is", null),
       admin.from("vendor_hours").select("id", { count: "exact", head: true }).eq("vendor_id", vendor.id),
       admin.from("vendor_private").select("location_confirmed_at,bank_name,account_type,account_holder,account_number_enc,branch_code,id_doc_path,selfie_path,bank_proof_path").eq("vendor_id", vendor.id).maybeSingle(),
@@ -64,8 +72,11 @@ export async function GET() {
           : false,
       },
       completeness: {
-        items: manualMenuAllowed ? (items ?? 0) > 0 : (catalogueItems ?? 0) > 0,
+        items: manualMenuAllowed ? (items ?? 0) > 0
+          : livestockMenuAllowed ? livestockListingsReady && (items ?? 0) > 0
+            : (catalogueItems ?? 0) > 0,
         canManageManualMenu: manualMenuAllowed,
+        canManageLivestockMenu: livestockMenuAllowed,
         hours: (hours ?? 0) > 0,
         location: Boolean(pin?.location_confirmed_at),
         bank,

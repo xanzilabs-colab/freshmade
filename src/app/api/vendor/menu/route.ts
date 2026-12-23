@@ -5,10 +5,12 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { optionGroupsForRpc } from "@/lib/vendor-menu-options";
 import { groupByMenuCategory } from "@/lib/menu-categories";
-import { canManageManualMenu } from "@/lib/vendor-menu-policy";
+import { canManageLivestockMenu, canManageManualMenu } from "@/lib/vendor-menu-policy";
 import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
 import { localMarketProductCategories } from "@/lib/local-markets-server";
 import { localMarketOrderName } from "@/lib/local-markets";
+import { livestockColorError, livestockListingName, LivestockMenuSchema } from "@/lib/livestock-listings";
+import { isMissingLivestockProductColumns, livestockListingSchemaInstalled, livestockProductCategories } from "@/lib/livestock-server";
 import { LocalMarketMenuSchema, VendorMenuCreateSchema } from "@/lib/vendor-menu-schema";
 import { fetchAllPages, isPostgrestCode } from "@/lib/supabase/paginate";
 
@@ -36,7 +38,7 @@ export async function GET() {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
     const [menuResult, departmentResult, categoryResult, subcategoryResult, categorySlugs] = await Promise.all([
-      admin.from("products").select("id,name,description,menu_category,subcategory_id,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,catalogue_product_id,available_for_delivery,available_for_collection,local_market_listing_id,product_images(path,sort_order)").eq("vendor_id", vendor.id).is("deleted_at", null).is("local_market_listing_id", null).is("local_market_category_id", null).order("sort_order"),
+      admin.from("products").select("id,name,description,menu_category,subcategory_id,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,catalogue_product_id,available_for_delivery,available_for_collection,local_market_listing_id,livestock_category_id,livestock_color,product_images(path,sort_order)").eq("vendor_id", vendor.id).is("deleted_at", null).is("local_market_listing_id", null).is("local_market_category_id", null).order("sort_order"),
       fetchAllPages((from, to) => admin.from("shop_catalogue_departments")
         .select("id,name,sort_order").order("sort_order").order("name").order("id").range(from, to)),
       fetchAllPages((from, to) => admin.from("shop_catalogue_categories")
@@ -46,14 +48,32 @@ export async function GET() {
       vendorCategorySlugs(admin, vendor.id, vendor.category_id),
     ]);
     let { data, error } = menuResult;
-    if (isMissingProductSubcategoryColumn(error)) {
-      console.warn("products.subcategory_id is not installed; loading vendor menu without subcategory assignments.");
+    if (isMissingLivestockProductColumns(error)) {
+      console.warn("Livestock listing columns are not installed; loading the existing menu fields.");
       const legacyMenuResult = await admin.from("products")
-        .select("id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,catalogue_product_id,available_for_delivery,available_for_collection,local_market_listing_id,product_images(path,sort_order)")
+        .select("*,product_images(path,sort_order)")
         .eq("vendor_id", vendor.id).is("deleted_at", null).is("local_market_listing_id", null)
         .is("local_market_category_id", null).order("sort_order");
       if (legacyMenuResult.error) throw legacyMenuResult.error;
-      data = (legacyMenuResult.data ?? []).map((product) => ({ ...product, subcategory_id: null }));
+      data = (legacyMenuResult.data ?? []).map((product) => ({
+        ...product,
+        livestock_category_id: product.livestock_category_id ?? null,
+        livestock_color: product.livestock_color ?? null,
+      }));
+      error = null;
+    } else if (isMissingProductSubcategoryColumn(error)) {
+      console.warn("products.subcategory_id is not installed; loading vendor menu without subcategory assignments.");
+      const legacyMenuResult = await admin.from("products")
+        .select("*,product_images(path,sort_order)")
+        .eq("vendor_id", vendor.id).is("deleted_at", null).is("local_market_listing_id", null)
+        .is("local_market_category_id", null).order("sort_order");
+      if (legacyMenuResult.error) throw legacyMenuResult.error;
+      data = (legacyMenuResult.data ?? []).map((product) => ({
+        ...product,
+        subcategory_id: null,
+        livestock_category_id: product.livestock_category_id ?? null,
+        livestock_color: product.livestock_color ?? null,
+      }));
       error = null;
     }
     if (error) throw error;
@@ -62,6 +82,9 @@ export async function GET() {
     if (subcategoryResult.error && !isPostgrestCode(subcategoryResult.error, "PGRST205")) throw subcategoryResult.error;
     const localMarketMode = categorySlugs.includes("local-markets") || vendor.department === "gardens_local_market";
     const localMarketCategories = localMarketMode ? await localMarketProductCategories(admin) : [];
+    const livestockMode = !localMarketMode && canManageLivestockMenu(categorySlugs);
+    const livestockCategories = livestockMode ? await livestockProductCategories(admin) : [];
+    const livestockListingsReady = livestockMode ? await livestockListingSchemaInstalled(admin) : true;
     const products = (data ?? []).map((product) => ({
       ...product,
       product_images: (product.product_images ?? []).map((image) => ({
@@ -79,6 +102,9 @@ export async function GET() {
       canManageManualMenu: canManageManualMenu(categorySlugs),
       localMarketMode,
       localMarketCategories,
+      livestockMode,
+      livestockCategories,
+      livestockListingsReady,
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return toResponse(error); }
 }
@@ -123,6 +149,49 @@ export async function POST(request: Request) {
       });
       if (error) throw error;
       if (!productId) throw new HttpError(500, "The Local Markets item could not be saved.");
+      return Response.json({ productId }, { status: 201 });
+    }
+    if (canManageLivestockMenu(categorySlugs)) {
+      if (!await livestockListingSchemaInstalled(admin)) {
+        throw new HttpError(503, "Live stock listings are not ready yet. Apply the livestock vendor listings migration first.");
+      }
+      const input = LivestockMenuSchema.parse(await request.json());
+      const category = (await livestockProductCategories(admin))
+        .find((item) => item.id === input.livestockCategoryId);
+      if (!category) throw new HttpError(400, "Choose an active live stock category.");
+      const colorError = livestockColorError(category.slug, input.livestockColor);
+      if (colorError) throw new HttpError(400, colorError);
+      const productName = livestockListingName(category.name, input.livestockColor, {
+        type: input.bundleType,
+        value: input.bundleValue,
+        unit: input.bundleUnit,
+      });
+      const { data: productId, error } = await admin.rpc("save_vendor_menu_item", {
+        p_product_id: null,
+        p_vendor_id: vendor.id,
+        p_product: {
+          name: productName,
+          description: "",
+          menu_category: "Live Stock",
+          price_cents: input.priceCents,
+          is_available: input.isAvailable,
+          ready_now: true,
+          prep_minutes: null,
+          available_for_delivery: input.availableForDelivery,
+          available_for_collection: input.availableForCollection,
+          track_stock: true,
+          stock_count: 0,
+          low_stock_threshold: 5,
+          livestock_category_id: input.livestockCategoryId,
+          livestock_color: input.livestockColor,
+          market_bundle_type: input.bundleType,
+          market_bundle_value: input.bundleValue,
+          market_bundle_unit: input.bundleUnit,
+        },
+        p_groups: optionGroupsForRpc([]),
+      });
+      if (error) throw error;
+      if (!productId) throw new HttpError(500, "The live stock listing could not be saved.");
       return Response.json({ productId }, { status: 201 });
     }
     if (!canManageManualMenu(categorySlugs)) {

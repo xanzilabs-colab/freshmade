@@ -46,9 +46,9 @@ export const MARKETPLACE_SERVICES = [
   },
   {
     id: "chicks",
-    label: "Live chickens",
-    title: "Live chickens",
-    detail: "Free-range and broilers, delivered alive",
+    label: "Live Stock",
+    title: "Live Stock",
+    detail: "Live chickens, goats, and sheep from local sellers",
     categorySlug: "livestock",
     image: "Live chickens",
     categorySlugs: ["livestock"],

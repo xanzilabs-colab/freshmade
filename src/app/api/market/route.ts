@@ -12,6 +12,7 @@ import { aggregateNearbyCatalogueStock } from "@/lib/nearby-stock";
 import { getReviewStats } from "@/lib/reviews";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 import { isMissingShopCatalogueSubcategoriesTable } from "@/lib/shop-catalogue-schema";
+import { livestockListingSchemaInstalled } from "@/lib/livestock-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 20;
@@ -89,14 +90,23 @@ export async function GET(request: Request) {
   }
   const catalogueDepartments = catalogueDepartmentResult.data;
   const catalogueCategories = catalogueCategoryResult.data;
-  let query = admin.from("vendors")
-    .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,is_checked_in,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,zone_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,catalogue_product_id,local_market_category_id,market_bundle_type,market_bundle_value,market_bundle_unit,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
-    .in("status", ["active", "proxy_approved"])
-    .eq("is_store_active", true)
-    .is("products.deleted_at", null)
-    .order("sort_order", { referencedTable: "products", ascending: true })
-    .order("business_name");
-  if (!demoEnabled) query = query.eq("is_demo", false);
+  const livestockFieldsAvailable = await livestockListingSchemaInstalled(admin);
+  const vendorQuery = livestockFieldsAvailable
+    ? admin.from("vendors")
+      .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,is_checked_in,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,zone_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,catalogue_product_id,local_market_category_id,market_bundle_type,market_bundle_value,market_bundle_unit,livestock_category_id,livestock_color,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
+      .in("status", ["active", "proxy_approved"])
+      .eq("is_store_active", true)
+      .is("products.deleted_at", null)
+      .order("sort_order", { referencedTable: "products", ascending: true })
+      .order("business_name")
+    : admin.from("vendors")
+      .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,is_checked_in,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,zone_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,catalogue_product_id,local_market_category_id,market_bundle_type,market_bundle_value,market_bundle_unit,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
+      .in("status", ["active", "proxy_approved"])
+      .eq("is_store_active", true)
+      .is("products.deleted_at", null)
+      .order("sort_order", { referencedTable: "products", ascending: true })
+      .order("business_name");
+  const query = !demoEnabled ? vendorQuery.eq("is_demo", false) : vendorQuery;
   const { data, error } = await query;
   if (error) return Response.json({ error: "Could not load vendors." }, { status: 500 });
   const catalogueProductIds = (data ?? []).flatMap((vendor) => (
@@ -309,6 +319,8 @@ export async function GET(request: Request) {
         market_bundle_type: string | null;
         market_bundle_value: number | string | null;
         market_bundle_unit: string | null;
+        livestock_category_id?: string | null;
+        livestock_color?: "white" | "brown" | null;
         ready_now: boolean;
         prep_minutes: number | null;
         deleted_at: string | null;
@@ -319,6 +331,9 @@ export async function GET(request: Request) {
           : null;
         const localMarketParentCategory = localMarketCategory?.parent_id
           ? categoriesById.get(localMarketCategory.parent_id)
+          : null;
+        const livestockCategory = product.livestock_category_id
+          ? categoriesById.get(product.livestock_category_id)
           : null;
         return {
           id: product.id,
@@ -336,6 +351,10 @@ export async function GET(request: Request) {
           market_bundle_type: product.market_bundle_type,
           market_bundle_value: product.market_bundle_value,
           market_bundle_unit: product.market_bundle_unit,
+          livestock_category_id: product.livestock_category_id ?? null,
+          livestock_category_name: livestockCategory?.name ?? null,
+          livestock_category_slug: livestockCategory?.slug ?? null,
+          livestock_color: product.livestock_color ?? null,
           price_cents: product.price_cents,
           track_stock: product.track_stock,
           stock_count: product.track_stock ? product.stock_count : null,

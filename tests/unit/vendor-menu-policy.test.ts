@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canManageAdCampaigns,
+  canManageLivestockMenu,
   canManageManualMenu,
   rankCatalogueDepartments,
   requiresDailyStockTracking,
@@ -47,6 +48,9 @@ describe("vendor menu policy", () => {
     expect(catalogueCategories.every((slug) => canManageManualMenu([slug]))).toBe(false);
     expect(manualCategories.every((slug) => canManageAdCampaigns([slug]))).toBe(true);
     expect(catalogueCategories.every((slug) => canManageAdCampaigns([slug]))).toBe(false);
+    expect(canManageLivestockMenu(["livestock"])).toBe(true);
+    expect(canManageManualMenu(["livestock"])).toBe(false);
+    expect(canManageAdCampaigns(["livestock"])).toBe(false);
   });
 
   it("requires daily stock for Local Markets while keeping manual menu access", () => {
@@ -55,6 +59,7 @@ describe("vendor menu policy", () => {
     expect(requiresDailyStockTracking([], "gardens_local_market")).toBe(true);
     expect(requiresDailyStockTracking(["restaurants-fast-food"])).toBe(false);
     expect(requiresDailyStockTracking(["groceries-retail"])).toBe(true);
+    expect(requiresDailyStockTracking(["livestock"])).toBe(true);
   });
 
   it("sends catalogue vendors straight to catalogue setup from the checklist", () => {
@@ -68,6 +73,10 @@ describe("vendor menu policy", () => {
     });
     expect(vendorMenuSetupStep(false, true)).toEqual({
       label: "Add a menu item with a photo",
+      href: "/vendor/menu/new",
+    });
+    expect(vendorMenuSetupStep(false, false, true)).toEqual({
+      label: "Add a live stock listing",
       href: "/vendor/menu/new",
     });
   });

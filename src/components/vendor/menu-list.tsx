@@ -9,7 +9,7 @@ import { groupByMenuCategory } from "@/lib/menu-categories";
 import { parseVendorMenuJson, type VendorMenuImportItem } from "@/lib/vendor-menu-import";
 import { cachedFetch, clearClientReadCache, peekCachedJson } from "@/lib/client-read-cache";
 
-type Product = { id: string; name: string; description: string | null; menu_category: string; subcategory_id: string | null; price_cents: number; is_available: boolean; track_stock: boolean; stock_count: number | null; ready_now: boolean; prep_minutes: number | null; catalogue_product_id: string | null; available_for_delivery: boolean; available_for_collection: boolean; product_images: { url: string }[] };
+type Product = { id: string; name: string; description: string | null; menu_category: string; subcategory_id: string | null; price_cents: number; is_available: boolean; track_stock: boolean; stock_count: number | null; ready_now: boolean; prep_minutes: number | null; catalogue_product_id: string | null; livestock_category_id?: string | null; available_for_delivery: boolean; available_for_collection: boolean; product_images: { url: string }[] };
 type Department = { id: string; name: string };
 type Category = { id: string; department_id: string; name: string };
 type Subcategory = { id: string; category_id: string; name: string };
@@ -19,6 +19,7 @@ export function MenuList() {
     products?: Product[];
     canManageManualMenu?: boolean;
     localMarketMode?: boolean;
+    livestockMode?: boolean;
     departments?: Department[];
     categories?: Category[];
     subcategories?: Subcategory[];
@@ -29,6 +30,7 @@ export function MenuList() {
   const [subcategories, setSubcategories] = useState<Subcategory[]>(cachedMenu?.subcategories ?? []);
   const [canManageManualMenu, setCanManageManualMenu] = useState(cachedMenu?.canManageManualMenu);
   const [localMarketMode, setLocalMarketMode] = useState(cachedMenu?.localMarketMode ?? false);
+  const [livestockMode, setLivestockMode] = useState(cachedMenu?.livestockMode ?? false);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [updatingAll, setUpdatingAll] = useState(false);
@@ -44,6 +46,7 @@ export function MenuList() {
       products?: Product[];
       canManageManualMenu?: boolean;
       localMarketMode?: boolean;
+      livestockMode?: boolean;
       departments?: Department[];
       categories?: Category[];
       subcategories?: Subcategory[];
@@ -56,6 +59,7 @@ export function MenuList() {
     setSubcategories(body.subcategories ?? []);
     setCanManageManualMenu(body.canManageManualMenu);
     setLocalMarketMode(body.localMarketMode === true);
+    setLivestockMode(body.livestockMode === true);
   }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load menu.")).finally(() => setLoading(false));
   useEffect(() => { void reload(); }, []);
   async function importMenuJson(file?: File) {
@@ -182,9 +186,9 @@ export function MenuList() {
   return <section className="vendor-menu-list">
     <div className="vendor-menu-toolbar mb-4 flex flex-wrap items-center justify-between gap-3">
       <input className="field min-w-48 flex-1" aria-label="Search menu" placeholder="Search menu" value={query} onChange={(event) => setQuery(event.target.value)} />
-      <Link className="btn btn-primary" href={localMarketMode ? "/vendor/fresh-market" : "/vendor/menu/new"}>{canManageManualMenu === false
-        ? "Add from catalogue"
-        : localMarketMode ? "Add produce listing" : "+ Add item"}</Link>
+      <Link className="btn btn-primary" href={localMarketMode ? "/vendor/fresh-market" : canManageManualMenu || livestockMode ? "/vendor/menu/new" : "/vendor/menu/catalogue"}>{localMarketMode
+        ? "Add produce listing"
+        : livestockMode ? "Add live stock listing" : canManageManualMenu === false ? "Add from catalogue" : "+ Add item"}</Link>
       {canManageManualMenu === true && !localMarketMode && <label className="btn btn-primary cursor-pointer">
         {importing ? "Importing…" : "Upload JSON"}
         <input

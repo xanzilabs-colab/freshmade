@@ -75,6 +75,10 @@ type Product = {
   market_bundle_type: "single" | "weight" | "count" | null;
   market_bundle_value: number | string | null;
   market_bundle_unit: string | null;
+  livestock_category_id?: string | null;
+  livestock_category_name?: string | null;
+  livestock_category_slug?: string | null;
+  livestock_color?: "white" | "brown" | null;
 };
 
 type Vendor = {
@@ -167,7 +171,7 @@ const SHOP_SERVICE_TABS: { label: string; filter: string; image: string; categor
   { label: "Hubbly", filter: "Hubbly", category: "hubbly", image: "Hubbly" },
   { label: "Fresh from local markets", filter: "Fresh from local markets", category: "garden", image: "Garden" },
   { label: "Wholesale and bulk", filter: "Wholesale and bulk", category: "spaza", image: "Grocery" },
-  { label: "Live chickens", filter: "Live chickens", category: "livestock", image: "Live chickens" },
+  { label: "Live Stock", filter: "Live Stock", category: "livestock", image: "Live chickens" },
   { label: "Motor Care", filter: "Motor Care", image: "Motor Care" },
 ] as const;
 
@@ -367,6 +371,51 @@ function LocalMarketBrowseSection({
           : <p className="cm-local-market-empty-copy">No fresh market listings are available right now.</p>}
       </div>
     </section>}
+  </section>;
+}
+
+function LiveStockProductCard({ product, vendor }: { product: Product; vendor: Vendor }) {
+  const cart = useCart();
+  const bundleLabel = product.market_bundle_type
+    ? localMarketBundleLabel({
+      market_bundle_type: product.market_bundle_type,
+      market_bundle_value: product.market_bundle_value,
+      market_bundle_unit: product.market_bundle_unit,
+    })
+    : "";
+  const categoryLabel = product.livestock_category_name
+    ? `${product.livestock_category_name}${product.livestock_color ? ` · ${product.livestock_color[0].toLocaleUpperCase()}${product.livestock_color.slice(1)}` : ""}`
+    : product.name;
+  const canOrder = vendor.is_open && product.is_available && productInStock(product);
+  return <button
+    type="button"
+    className="cm-live-stock-card"
+    onClick={() => cart.openOptions(product.id)}
+    disabled={!canOrder}
+    aria-label={`${categoryLabel}, ${bundleLabel || "available"}, ${zar(product.price_cents)}${canOrder ? "" : ", currently unavailable"}`}
+  >
+    <span className="cm-live-stock-photo">
+      {product.image
+        ? <Image src={product.image} alt="" fill sizes="(max-width: 639px) 46vw, 220px" unoptimized loading="lazy" decoding="async" />
+        : <CategoryIcon name="Live chickens" className="h-10 w-10" />}
+      {!canOrder && <span className="cm-local-market-unavailable">{vendor.is_open ? "Unavailable" : "Seller closed"}</span>}
+    </span>
+    <strong>{categoryLabel}</strong>
+    <span className="cm-live-stock-detail">{[bundleLabel, vendor.business_name].filter(Boolean).join(" · ")}</span>
+    <b>{zar(product.price_cents)}</b>
+  </button>;
+}
+
+function FreshLiveStockSection({ items }: { items: SponsoredProductItem[] }) {
+  if (!items.length) return null;
+  return <section className="cm-section cm-live-stock-section" aria-labelledby="cm-live-stock-title">
+    <div className="cm-section-heading">
+      <h2 id="cm-live-stock-title">Fresh Live Stock</h2>
+      <span>{items.length} listings</span>
+    </div>
+    <div className="cm-dish-rail cm-live-stock-rail">
+      {items.map(({ product, vendor }) => <LiveStockProductCard key={product.id} product={product} vendor={vendor} />)}
+    </div>
   </section>;
 }
 
@@ -1502,6 +1551,12 @@ export function MarketHome({
     ].filter(Boolean).join(" "));
     return !query.trim() || searchText.includes(normalizeText(query));
   }), [activeBrowseDepartment, browseService?.id, localMarketItems, query]);
+  const liveStockItems = useMemo(() => visible.flatMap((vendor) => vendor.products
+    .filter((product) => product.is_available && productInStock(product)
+      && (Boolean(product.livestock_category_id) || productService(product, vendor) === "chicks"))
+    .map((product) => ({ product, vendor })))
+    .sort((a, b) => b.product.order_count - a.product.order_count || a.product.name.localeCompare(b.product.name))
+    .slice(0, 20), [productService, visible]);
   const featuredStores = useMemo(() => visible
     .slice()
     .sort((a, b) => Number(b.is_open) - Number(a.is_open)
@@ -1777,7 +1832,7 @@ export function MarketHome({
       <div className="cm-section-heading"><h2>More services</h2></div>
       <div className="cm-vendor-rail">
         <Link className="cm-service-tile cm-service-tile--chicks cm-service-tile--more-service" href="/browse?category=livestock&service=food">
-          <span className="cm-service-copy"><strong>Live chickens</strong><small>Shop local livestock sellers</small></span>
+          <span className="cm-service-copy"><strong>Live Stock</strong><small>Shop live chickens, goats, and sheep</small></span>
           <MarketCategoryIllustration name="Live chickens" className="cm-service-art cm-service-art--chicks" />
         </Link>
         <Link className="cm-service-tile cm-service-tile--parcel cm-service-tile--more-service" href="/parcels">
@@ -2086,7 +2141,8 @@ export function MarketHome({
             <div className="cm-section-heading"><h2>Featured stores</h2><span>Near you</span></div>
             <div className="cm-vendor-rail cm-vendor-rail--eats-featured">{featuredStores.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} featuredEats />)}</div>
           </section>}
-          {serviceSections.map(({ service, vendors: sectionVendors, items }) => <section key={service.id} className="cm-section">
+          <FreshLiveStockSection items={liveStockItems} />
+          {serviceSections.filter(({ service }) => service.id !== "chicks").map(({ service, vendors: sectionVendors, items }) => <section key={service.id} className="cm-section">
             <div className="cm-section-heading">
               <h2>{service.label} near you</h2>
               <span>{sectionVendors.length} {sectionVendors.length === 1 ? "shop" : "shops"}</span>

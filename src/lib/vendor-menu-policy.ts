@@ -56,19 +56,34 @@ export function canManageManualMenu(categorySlugs: Iterable<string>): boolean {
   return MANUAL_MENU_CATEGORY_SLUGS.some((slug) => slugs.has(slug));
 }
 
+export function canManageLivestockMenu(categorySlugs: Iterable<string>): boolean {
+  return new Set(categorySlugs).has("livestock");
+}
+
 export function requiresDailyStockTracking(categorySlugs: Iterable<string>, department?: string | null): boolean {
   const slugs = new Set(categorySlugs);
-  return department === "gardens_local_market" || slugs.has("local-markets") || !canManageManualMenu(slugs);
+  return department === "gardens_local_market" || slugs.has("local-markets")
+    || canManageLivestockMenu(slugs) || !canManageManualMenu(slugs);
 }
 
 export function canManageAdCampaigns(categorySlugs: Iterable<string>): boolean {
   return canManageManualMenu(categorySlugs);
 }
 
-export function vendorMenuSetupStep(hasProducts: boolean, manualMenuAllowed: boolean): { label: string; href: string } {
+export function vendorMenuSetupStep(
+  hasProducts: boolean,
+  manualMenuAllowed: boolean,
+  livestockMenuAllowed = false,
+): { label: string; href: string } {
   if (manualMenuAllowed) {
     return {
       label: hasProducts ? "Menu items with a photo" : "Add a menu item with a photo",
+      href: hasProducts ? "/vendor/menu" : "/vendor/menu/new",
+    };
+  }
+  if (livestockMenuAllowed) {
+    return {
+      label: hasProducts ? "Live stock listings" : "Add a live stock listing",
       href: hasProducts ? "/vendor/menu" : "/vendor/menu/new",
     };
   }

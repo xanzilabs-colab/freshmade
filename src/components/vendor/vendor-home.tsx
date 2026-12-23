@@ -25,6 +25,7 @@ type Vendor = {
 type Checklist = {
   items: boolean;
   canManageManualMenu: boolean;
+  canManageLivestockMenu: boolean;
   hours: boolean;
   location: boolean;
   bank: boolean;
@@ -302,7 +303,11 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     && (!legalEvidenceRequired || checklist.legalAcceptanceSelfieCapturedAt),
   );
   const retakingSelfie = Boolean(checklist?.legalSignatureTimestamp && checklist.legalAcceptanceSelfieCapturedAt);
-  const menuSetupStep = vendorMenuSetupStep(checklist?.items ?? false, checklist?.canManageManualMenu ?? true);
+  const menuSetupStep = vendorMenuSetupStep(
+    checklist?.items ?? false,
+    checklist?.canManageManualMenu ?? true,
+    checklist?.canManageLivestockMenu ?? false,
+  );
   const steps: [string, boolean, string][] = checklist ? [
     [menuSetupStep.label, checklist.items, menuSetupStep.href],
     ["Opening hours", checklist.hours, "/vendor/settings/hours"],
@@ -461,7 +466,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     </div>}
 
     {!readOnly && <div className="vendor-qa">
-      <Link href={checklist?.canManageManualMenu === false ? "/vendor/menu/catalogue" : "/vendor/menu/new"}><span className="qi">+</span>{checklist?.canManageManualMenu === false ? "Add catalogue product" : "Add item"}</Link>
+      <Link href={checklist?.canManageManualMenu || checklist?.canManageLivestockMenu ? "/vendor/menu/new" : "/vendor/menu/catalogue"}><span className="qi">+</span>{checklist?.canManageLivestockMenu ? "Add live stock listing" : checklist?.canManageManualMenu ? "Add item" : "Add catalogue product"}</Link>
       {vendor.department === "gardens_local_market" && <Link href="/vendor/fresh-market"><span className="qi">🥬</span>Fresh market listings</Link>}
       {checklist && <Link href="/vendor/promotions"><span className="qi">%</span>{checklist.canManageManualMenu ? "New promo" : "Shop visibility"}</Link>}
       <Link href="/vendor/share"><span className="qi">↗</span>Share shop</Link>
