@@ -92,6 +92,7 @@ type Vendor = {
   is_demo: boolean;
   is_open: boolean;
   is_checked_in: boolean;
+  within_opening_hours?: boolean;
   next_open_at: string | null;
   high_volume: boolean;
   capacity_reached: boolean;
@@ -296,18 +297,23 @@ function LocalMarketProductCard({ product, vendor }: { product: Product; vendor:
     })
     : "";
   const canOrder = vendor.is_open && product.is_available && productInStock(product);
+  const unavailableLabel = !vendor.is_open
+    ? vendor.within_opening_hours ? "Not taking orders" : "Seller closed"
+    : "Unavailable";
   return <button
     type="button"
     className="cm-local-market-card"
     onClick={() => cart.openOptions(product.id)}
     disabled={!canOrder}
-    aria-label={`${product.local_market_category_name ?? "Produce"}, ${bundleLabel}, ${zar(product.price_cents)}${canOrder ? "" : ", currently unavailable"}`}
+    aria-label={`${canOrder ? "Add" : unavailableLabel}: ${product.local_market_category_name ?? "Produce"}, ${bundleLabel}, ${zar(product.price_cents)}`}
   >
     <span className="cm-local-market-photo">
       {product.image
         ? <Image src={product.image} alt="" fill sizes="(max-width: 639px) 42vw, 184px" unoptimized loading="lazy" decoding="async" />
         : <CategoryIcon name="Garden" className="h-10 w-10" />}
-      {!canOrder && <span className="cm-local-market-unavailable">{vendor.is_open ? "Unavailable" : "Seller closed"}</span>}
+      {canOrder
+        ? <span className="cm-local-market-add" aria-hidden="true">+</span>
+        : <span className="cm-local-market-unavailable">{unavailableLabel}</span>}
     </span>
     <strong>{product.local_market_category_name ?? "Produce"}</strong>
     <span className="cm-local-market-bundle">{bundleLabel}</span>
@@ -406,11 +412,11 @@ function LiveStockProductCard({ product, vendor }: { product: Product; vendor: V
   </button>;
 }
 
-function FreshLiveStockSection({ items }: { items: SponsoredProductItem[] }) {
+function FreshPoultrySection({ items }: { items: SponsoredProductItem[] }) {
   if (!items.length) return null;
   return <section className="cm-section cm-live-stock-section" aria-labelledby="cm-live-stock-title">
     <div className="cm-section-heading">
-      <h2 id="cm-live-stock-title">Fresh Live Stock</h2>
+      <h2 id="cm-live-stock-title">Fresh Poultry</h2>
       <span>{items.length} listings</span>
     </div>
     <div className="cm-dish-rail cm-live-stock-rail">
@@ -1551,12 +1557,13 @@ export function MarketHome({
     ].filter(Boolean).join(" "));
     return !query.trim() || searchText.includes(normalizeText(query));
   }), [activeBrowseDepartment, browseService?.id, localMarketItems, query]);
-  const liveStockItems = useMemo(() => visible.flatMap((vendor) => vendor.products
+  const freshPoultryItems = useMemo(() => vendors.flatMap((vendor) => vendor.products
     .filter((product) => product.is_available && productInStock(product)
-      && (Boolean(product.livestock_category_id) || productService(product, vendor) === "chicks"))
+      && (product.livestock_category_slug === "live-chicken"
+        || (!product.livestock_category_id && productService(product, vendor) === "chicks")))
     .map((product) => ({ product, vendor })))
     .sort((a, b) => b.product.order_count - a.product.order_count || a.product.name.localeCompare(b.product.name))
-    .slice(0, 20), [productService, visible]);
+    .slice(0, 20), [productService, vendors]);
   const featuredStores = useMemo(() => visible
     .slice()
     .sort((a, b) => Number(b.is_open) - Number(a.is_open)
@@ -2108,7 +2115,10 @@ export function MarketHome({
         : browseMode && browseService?.id === "local-markets" ? <div id="market-results">
           {loading ? <Loader size={88} label="Loading fresh market listings…" className="fm-loader--block" /> : loadError ? <section className="cm-empty-state" role="alert">
             <h2>Fresh from local markets couldn’t load</h2><p>{loadError}</p><button type="button" className="cm-button cm-button--small" onClick={() => { setLoading(true); setReloadCount((count) => count + 1); }}>Try again</button>
-          </section> : <LocalMarketBrowseSection items={localMarketBrowseItems} loading={false} />}
+          </section> : <>
+            <FreshPoultrySection items={freshPoultryItems} />
+            <LocalMarketBrowseSection items={localMarketBrowseItems} loading={false} />
+          </>}
         </div>
         : <div id="market-results">
         {loading ? <Loader size={88} label="Loading local shops…" className="fm-loader--block" /> : loadError ? <section className="cm-empty-state" role="alert">
@@ -2141,7 +2151,7 @@ export function MarketHome({
             <div className="cm-section-heading"><h2>Featured stores</h2><span>Near you</span></div>
             <div className="cm-vendor-rail cm-vendor-rail--eats-featured">{featuredStores.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} featuredEats />)}</div>
           </section>}
-          <FreshLiveStockSection items={liveStockItems} />
+          <FreshPoultrySection items={freshPoultryItems} />
           {serviceSections.filter(({ service }) => service.id !== "chicks").map(({ service, vendors: sectionVendors, items }) => <section key={service.id} className="cm-section">
             <div className="cm-section-heading">
               <h2>{service.label} near you</h2>

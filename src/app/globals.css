@@ -5429,6 +5429,7 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-local-market-card:disabled{cursor:not-allowed;opacity:.76}
 .cm-local-market-photo{position:relative;display:grid;width:100%;height:128px;flex:none;place-items:center;overflow:hidden;border-radius:11px;background:var(--fm-soft);color:var(--fm-green-dark)}
 .cm-local-market-photo>img{object-fit:cover}
+.cm-local-market-add{position:absolute;top:8px;right:8px;display:grid;width:32px;height:32px;place-items:center;border:2px solid #fff;border-radius:50%;background:var(--fm-teal);box-shadow:0 2px 8px #0003;color:#fff;font-size:24px;font-weight:700;line-height:1}
 .cm-local-market-card>strong{font-size:15px;line-height:1.2}
 .cm-local-market-bundle{min-height:17px;color:var(--fm-mute);font-size:12px}
 .cm-local-market-card>b{margin-top:auto;color:var(--fm-green-dark);font-size:15px}

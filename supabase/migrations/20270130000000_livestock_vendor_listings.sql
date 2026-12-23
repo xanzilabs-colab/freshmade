@@ -4,16 +4,17 @@ with livestock_subcategories(slug, name, sort_order) as (
     ('goat', 'Goats', 2),
     ('sheep', 'Sheep', 3)
 )
-insert into public.categories (slug, name, emoji, sort_order, is_active, parent_id)
-select child.slug, child.name, null, child.sort_order, true, parent.id
+insert into public.categories (slug, name, emoji, sort_order, is_active, parent_id, department)
+select child.slug, child.name, null, child.sort_order, true, parent.id, parent.department
 from livestock_subcategories child
 join public.categories parent on parent.slug = 'livestock'
 on conflict (slug) do update
 set name = excluded.name,
     emoji = null,
     sort_order = excluded.sort_order,
-    is_active = true,
-    parent_id = excluded.parent_id;
+    is_active = true,bi
+    parent_id = excluded.parent_id,
+    department = excluded.department;
 
 update public.categories
 set is_active = false

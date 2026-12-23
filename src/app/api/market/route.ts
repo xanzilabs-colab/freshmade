@@ -13,6 +13,7 @@ import { getReviewStats } from "@/lib/reviews";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 import { isMissingShopCatalogueSubcategoriesTable } from "@/lib/shop-catalogue-schema";
 import { livestockListingSchemaInstalled } from "@/lib/livestock-server";
+import { isWithinOpeningHours } from "@/lib/vendor-opening-hours";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 20;
@@ -161,6 +162,23 @@ export async function GET(request: Request) {
   ]);
   if (statuses.some((status) => status.error)) return Response.json({ error: "Could not load vendor availability." }, { status: 500 });
   if (activeOrdersError) return Response.json({ error: "Could not load vendor order volume." }, { status: 500 });
+  const { data: vendorHours, error: vendorHoursError } = visibleRows.length
+    ? await admin.from("vendor_hours")
+      .select("vendor_id,dow,open_time,close_time")
+      .in("vendor_id", visibleRows.map((vendor) => vendor.id))
+    : { data: [], error: null };
+  if (vendorHoursError) return Response.json({ error: "Could not load vendor opening hours." }, { status: 500 });
+  const openingHoursByVendor = new Map<string, { dow: number; open_time: string; close_time: string }[]>();
+  for (const schedule of vendorHours ?? []) {
+    openingHoursByVendor.set(schedule.vendor_id, [
+      ...(openingHoursByVendor.get(schedule.vendor_id) ?? []),
+      schedule,
+    ]);
+  }
+  const withinHoursByVendor = new Map(visibleRows.map((vendor) => [
+    vendor.id,
+    isWithinOpeningHours(new Date(now), openingHoursByVendor.get(vendor.id) ?? []),
+  ]));
   const zoneIds = [...new Set(visibleRows.flatMap((vendor) => vendor.zone_id ? [vendor.zone_id] : []))];
   const { data: lastOpenSnapshots, error: snapshotError } = zoneIds.length
     ? await admin.from("section_snapshots").select("zone_id,card_ids,captured_at")
@@ -193,6 +211,7 @@ export async function GET(request: Request) {
     return {
       ...vendor,
       is_open: isOpenByVendor.get(vendor.id) === true,
+      within_opening_hours: withinHoursByVendor.get(vendor.id) === true,
       next_open_at: nextOpenResults[index].data,
     };
   });
