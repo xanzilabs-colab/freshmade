@@ -2105,6 +2105,9 @@ export function MarketHome({
           localMarketProductCards={localMarketBrowseItems.map(({ product, vendor }) => (
             <LocalMarketProductCard key={product.id} product={product} vendor={vendor} />
           ))}
+          poultryProductCards={freshPoultryItems.map(({ product, vendor }) => (
+            <LiveStockProductCard key={product.id} product={product} vendor={vendor} />
+          ))}
           onSelectedCategory={(category) => {
             setCatalogueCategory(category);
             setActiveBrowseCategory(undefined);

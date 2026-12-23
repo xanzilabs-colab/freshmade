@@ -84,11 +84,13 @@ export function ShopCataloguePage({
   searchQuery,
   onSelectedCategory,
   localMarketProductCards = [],
+  poultryProductCards = [],
 }: {
   selectedCategory: string;
   searchQuery: string;
   onSelectedCategory: (category: string) => void;
   localMarketProductCards?: ReactNode[];
+  poultryProductCards?: ReactNode[];
 }) {
   const cart = useCart();
   const [products, setProducts] = useState<ShopProduct[]>([]);
@@ -467,6 +469,19 @@ export function ShopCataloguePage({
     </section>;
   };
 
+  const renderPoultryBand = () => {
+    if (!poultryProductCards.length) return null;
+    return <section className="cm-fresh-poultry-band" aria-label="Fresh Poultry">
+      <header className="cm-shop-redesign-section-heading">
+        <div><h2>Fresh Poultry</h2><p>Live chickens from nearby sellers.</p></div>
+        <span>{poultryProductCards.length} listings</span>
+      </header>
+      <div className="cm-dish-rail cm-live-stock-rail" aria-label="Fresh poultry listings">
+        {poultryProductCards.slice(0, 20)}
+      </div>
+    </section>;
+  };
+
   const renderFreshMarketBand = (asGrid = false) => {
     if (!showMarketBand) return null;
     const section: Section = { id: "fresh-market", title: "Fresh from local markets", subtitle: "Fresh produce from local markets near you. Choose the pack and price that suits you.", products: [], variant: "standard" };
@@ -584,6 +599,7 @@ export function ShopCataloguePage({
   </div>;
 
   return <div className="cm-shop-catalogue-content">
+    {renderPoultryBand()}
     {showMarketBand && renderFreshMarketBand()}
     {sections.map((section) => <div key={section.id}>{renderCarousel(section)}</div>)}
     {!sections.length && visibleProducts.length > 0 && <section className="cm-shop-category-grid" aria-label="All Shop products">

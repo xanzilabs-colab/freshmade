@@ -5450,6 +5450,7 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-local-market-empty-copy{grid-column:1/-1;color:var(--fm-mute);text-align:center}
 .cm-local-market-search-result{width:100%;border:0;background:#fff;color:inherit;text-align:left;font:inherit}
 .cm-local-market-search-result:disabled{cursor:not-allowed;opacity:.65}
+.cm-fresh-poultry-band{margin-bottom:22px}
 .cm-live-stock-rail{align-items:stretch}
 .cm-live-stock-card{display:flex;flex:0 0 calc((100% - 12px)/2);min-width:0;flex-direction:column;align-items:flex-start;gap:5px;overflow:hidden;padding:8px;border:1px solid var(--fm-line);border-radius:16px;background:#fff;color:var(--fm-ink);text-align:left;scroll-snap-align:start}
 .cm-live-stock-card:disabled{cursor:not-allowed;opacity:.76}
