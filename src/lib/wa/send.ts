@@ -25,7 +25,7 @@ export async function sendWa(
   message: WaOut,
   template?: { name: string; vars: string[] },
   idempotencyKey?: string,
-  options: { fallbackOnAnySendError?: boolean } = {},
+  options: { fallbackOnAnySendError?: boolean; templateFirst?: boolean } = {},
 ) {
   const { data: contact, error } = await supabaseAdmin().from("wa_contacts")
     .select("last_inbound_at,conversation_id").eq("phone_e164", phone).maybeSingle();
@@ -33,6 +33,31 @@ export async function sendWa(
   const inboundAt = contact?.last_inbound_at ? Date.parse(contact.last_inbound_at) : Number.NaN;
   const inboundAge = Date.now() - inboundAt;
   const windowOpen = Number.isFinite(inboundAt) && inboundAge >= 0 && inboundAge < WINDOW_MS;
+  if (template && options.templateFirst) {
+    try {
+      return await zernioProvider.sendTemplate(
+        phone,
+        { name: template.name, lang: "en", vars: template.vars },
+        idempotencyKey,
+      );
+    } catch (templateError) {
+      if (!windowOpen || !contact?.conversation_id) {
+        throw new HttpError(409, "The WhatsApp code template could not be sent. Message Fetcha on WhatsApp, then request a new code.", "whatsapp_window_closed");
+      }
+      try {
+        return await zernioProvider.send(
+          phone,
+          message,
+          idempotencyKey ? `${idempotencyKey}:window-fallback` : undefined,
+        );
+      } catch (sendError) {
+        if (needsTemplateFallback(sendError)) {
+          throw new HttpError(409, "The WhatsApp 24-hour messaging window is closed. Open WhatsApp and message Fetcha before requesting a code.", "whatsapp_window_closed");
+        }
+        throw new Error(`WhatsApp template delivery failed: ${errorMessage(templateError)}. 24-hour message fallback failed: ${errorMessage(sendError)}`);
+      }
+    }
+  }
   if (windowOpen) {
     try {
       return await zernioProvider.send(phone, message, idempotencyKey);

@@ -26,6 +26,7 @@ beforeEach(() => {
   mocks.supabaseAdmin.mockReturnValue({ from: mocks.from });
   mocks.maybeSingle.mockResolvedValue({ data: { last_inbound_at: new Date(Date.now() - 23 * 60 * 60 * 1000).toISOString(), conversation_id: "conversation-1" }, error: null });
   mocks.send.mockResolvedValue({ id: "message-1" });
+  mocks.sendTemplate.mockResolvedValue({ id: "template-message-1" });
 });
 
 afterEach(() => {
@@ -52,5 +53,73 @@ describe("WhatsApp conversation window", () => {
 
     expect(mocks.send).not.toHaveBeenCalled();
     expect(mocks.sendTemplate).not.toHaveBeenCalled();
+  });
+
+  it("starts an OTP conversation with its approved template when the 24-hour window is closed", async () => {
+    mocks.maybeSingle.mockResolvedValue({
+      data: { last_inbound_at: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(), conversation_id: "conversation-1" },
+      error: null,
+    });
+
+    await expect(sendWa(
+      "+27815918802",
+      { type: "text", body: "Your Fetcha sign-in code is 123456." },
+      { name: "login_code", vars: ["123456"] },
+      "otp-1",
+      { templateFirst: true },
+    )).resolves.toEqual({ id: "template-message-1" });
+
+    expect(mocks.sendTemplate).toHaveBeenCalledWith(
+      "+27815918802",
+      { name: "login_code", lang: "en", vars: ["123456"] },
+      "otp-1",
+    );
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it("falls back to an in-window text message immediately when the OTP template fails", async () => {
+    const message = { type: "text" as const, body: "Your Fetcha sign-in code is 123456." };
+    mocks.sendTemplate.mockRejectedValue(new Error("Zernio could not send the template."));
+
+    await expect(sendWa(
+      "+27815918802",
+      message,
+      { name: "login_code", vars: ["123456"] },
+      "otp-2",
+      { templateFirst: true },
+    )).resolves.toEqual({ id: "message-1" });
+
+    expect(mocks.send).toHaveBeenCalledWith("+27815918802", message, "otp-2:window-fallback");
+  });
+
+  it("returns the existing WhatsApp window fallback if the template fails and no window is open", async () => {
+    mocks.maybeSingle.mockResolvedValue({
+      data: { last_inbound_at: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(), conversation_id: "conversation-1" },
+      error: null,
+    });
+    mocks.sendTemplate.mockRejectedValue(new Error("Zernio could not send the template."));
+
+    await expect(sendWa(
+      "+27815918802",
+      { type: "text", body: "Your Fetcha sign-in code is 123456." },
+      { name: "login_code", vars: ["123456"] },
+      undefined,
+      { templateFirst: true },
+    )).rejects.toMatchObject({ status: 409, code: "whatsapp_window_closed" });
+
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it("uses the existing WhatsApp window fallback if the window closes before the text fallback", async () => {
+    mocks.sendTemplate.mockRejectedValue(new Error("Zernio could not send the template."));
+    mocks.send.mockRejectedValue(new Error("Zernio returned 400: 131047 Outside the 24-hour messaging window."));
+
+    await expect(sendWa(
+      "+27815918802",
+      { type: "text", body: "Your Fetcha sign-in code is 123456." },
+      { name: "login_code", vars: ["123456"] },
+      undefined,
+      { templateFirst: true },
+    )).rejects.toMatchObject({ status: 409, code: "whatsapp_window_closed" });
   });
 });

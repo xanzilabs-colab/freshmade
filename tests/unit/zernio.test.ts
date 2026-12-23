@@ -92,20 +92,20 @@ describe("Zernio WhatsApp integration", () => {
     });
   });
 
-  it("does not use a template for an OTP when the WhatsApp window is closed", async () => {
+  it("starts an OTP conversation with the approved template when the 24-hour window is closed", async () => {
     mocks.maybeSingle.mockResolvedValue({
-      data: { last_inbound_at: new Date().toISOString(), conversation_id: "conversation-1" },
+      data: { last_inbound_at: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(), conversation_id: "conversation-1" },
       error: null,
     });
     const requests: { url: string; options?: RequestInit }[] = [];
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       requests.push({ url, options: init });
-      if (url.endsWith("/conversations/conversation-1/messages")) {
-        return new Response(JSON.stringify({ error: { code: 131047, message: "Outside the 24-hour messaging window." } }), { status: 400 });
-      }
       if (url.includes("/accounts?")) {
         return new Response(JSON.stringify({ accounts: [{ _id: "account-1", platform: "whatsapp" }] }), { status: 200 });
+      }
+      if (url.endsWith("/inbox/conversations")) {
+        return new Response(JSON.stringify({ data: { messageId: "wamid-otp", conversationId: "conversation-2" } }), { status: 200 });
       }
       throw new Error(`Unexpected Zernio request: ${url}`);
     });
@@ -113,14 +113,25 @@ describe("Zernio WhatsApp integration", () => {
 
     await expect(sendWa(
       "+27820000000",
-      { type: "text", body: "New order #42. Reply ORDERS to manage it." },
-      undefined,
-      "vendor-order-42",
-    )).rejects.toMatchObject({ code: "whatsapp_window_closed" });
+      { type: "text", body: "Your Fetcha sign-in code is 123456." },
+      { name: "login_code", vars: ["123456"] },
+      "otp-1",
+      { templateFirst: true },
+    )).resolves.toEqual({ id: "wamid-otp" });
 
-    expect(requests.map(({ url }) => new URL(url).pathname)).toEqual([
-      "/api/v1/inbox/conversations/conversation-1/messages",
-    ]);
+    const templateRequest = requests.find(({ url }) => url.endsWith("/inbox/conversations"));
+    expect(JSON.parse(String(templateRequest?.options?.body))).toEqual({
+      accountId: "account-1",
+      participantId: "27820000000",
+      templateName: "login_code",
+      templateLanguage: "en",
+      templateParams: ["123456"],
+    });
+    expect(mocks.upsert).toHaveBeenCalledWith(
+      { phone_e164: "+27820000000", conversation_id: "conversation-2" },
+      { onConflict: "phone_e164" },
+    );
+    expect(requests.some(({ url }) => url.endsWith("/conversations/conversation-1/messages"))).toBe(false);
   });
 
   it("uses the vendor order template after any failed in-window interactive send", async () => {
