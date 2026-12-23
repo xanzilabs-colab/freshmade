@@ -2040,6 +2040,9 @@ export function MarketHome({
         ? <ShopCataloguePage
           selectedCategory={catalogueCategory}
           searchQuery={query}
+          localMarketProductCards={localMarketBrowseItems.map(({ product, vendor }) => (
+            <LocalMarketProductCard key={product.id} product={product} vendor={vendor} />
+          ))}
           onSelectedCategory={(category) => {
             setCatalogueCategory(category);
             setActiveBrowseCategory(undefined);

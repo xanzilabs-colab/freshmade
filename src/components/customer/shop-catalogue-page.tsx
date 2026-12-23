@@ -1,7 +1,9 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useCart } from "./cart-store";
 import { zar } from "@/lib/money";
 import { matchesShopCatalogueCategory } from "@/lib/shop-catalogue-category";
@@ -81,10 +83,12 @@ export function ShopCataloguePage({
   selectedCategory,
   searchQuery,
   onSelectedCategory,
+  localMarketProductCards = [],
 }: {
   selectedCategory: string;
   searchQuery: string;
   onSelectedCategory: (category: string) => void;
+  localMarketProductCards?: ReactNode[];
 }) {
   const cart = useCart();
   const [products, setProducts] = useState<ShopProduct[]>([]);
@@ -201,7 +205,7 @@ export function ShopCataloguePage({
   const marketResults = useMemo(() => freshListings.filter((listing) =>
     listing.stockQty > 0 && (!search || listingSearchText(listing).includes(search)),
   ), [freshListings, search]);
-  const showMarketBand = marketResults.length > 0;
+  const showMarketBand = marketResults.length > 0 || localMarketProductCards.length > 0;
 
   const filteredGrid = useMemo(() => {
     const source = sectionGrid?.id === "fresh-market" ? marketResults : sectionGrid?.products ?? visibleProducts;
@@ -471,7 +475,15 @@ export function ShopCataloguePage({
         <div><h2>Fresh from local markets</h2><p>Fresh produce from local markets near you. Choose the pack and price that suits you.</p></div>
         {marketResults.length > freshMarketPageSize && <button type="button" onClick={() => openGrid({ ...section, products: [] })}>See all</button>}
       </header>
-      {asGrid
+      {localMarketProductCards.length > 0 && <div className="cm-dish-rail cm-local-market-rail" aria-label="Local market menu listings">
+        {localMarketProductCards.slice(0, freshMarketPageSize)}
+        {localMarketProductCards.length > freshMarketPageSize && <Link className="cm-local-market-view-all" href="/browse?category=local-markets&service=local-markets">
+          <span>Explore all</span>
+          <small>{localMarketProductCards.length} produce listings</small>
+          <span aria-hidden="true">→</span>
+        </Link>}
+      </div>}
+      {marketResults.length > 0 && (asGrid
         ? <div className="cm-fresh-market-grid">{marketResults.map((listing) => renderFreshMarketCard({ listing }))}</div>
         : <div className="cm-fresh-market-carousel-wrap">
           <button className="cm-shop-carousel-arrow cm-shop-carousel-arrow--left" type="button" aria-label="Scroll fresh produce left" onClick={(event) => scrollCarousel(event.currentTarget.parentElement?.querySelector<HTMLDivElement>(".cm-fresh-market-carousel") ?? null, -1)}>‹</button>
@@ -482,7 +494,7 @@ export function ShopCataloguePage({
             {marketResults.slice(0, freshMarketPageSize).map((listing) => renderFreshMarketCard({ listing }))}
           </div>
           <button className="cm-shop-carousel-arrow cm-shop-carousel-arrow--right" type="button" aria-label="Scroll fresh produce right" onClick={(event) => scrollCarousel(event.currentTarget.parentElement?.querySelector<HTMLDivElement>(".cm-fresh-market-carousel") ?? null, 1)}>›</button>
-        </div>}
+        </div>)}
     </section>;
   };
 
