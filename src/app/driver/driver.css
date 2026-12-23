@@ -1,8 +1,8 @@
 .driver-shell {
-  --ink: #17210f;
-  --mute: #5c6554;
-  --faint: #8c9484;
-  --line: #e9e6da;
+  --ink: #0d2423;
+  --mute: #536968;
+  --faint: #8a9d9c;
+  --line: #e2eaea;
   --soft: #fff;
   --soft2: #fff;
   --bg: #fff;
@@ -420,7 +420,7 @@
   border: 1px solid var(--line);
   border-radius: 20px;
   background: linear-gradient(160deg, #fff 0%, #fbfbf8 100%);
-  box-shadow: 0 8px 24px rgba(23, 33, 15, .06);
+  box-shadow: 0 8px 24px rgba(5, 60, 58, .06);
 }
 
 .driver-google-header {
@@ -438,7 +438,7 @@
   border: 1px solid var(--line);
   border-radius: 15px;
   background: #fff;
-  box-shadow: 0 2px 6px rgba(23, 33, 15, .05);
+  box-shadow: 0 2px 6px rgba(5, 60, 58, .05);
 }
 
 .driver-google-logo svg {
@@ -596,7 +596,7 @@
   border: 1px solid var(--line);
   border-radius: 18px;
   background: #fff;
-  box-shadow: 0 5px 16px rgba(23, 33, 15, .06);
+  box-shadow: 0 5px 16px rgba(5, 60, 58, .06);
 }
 
 .driver-account-wallet > div {
@@ -800,7 +800,7 @@
   border: 1px solid var(--line);
   border-radius: 22px;
   background: #fff;
-  box-shadow: 0 12px 36px rgba(30, 40, 15, .08);
+  box-shadow: 0 12px 36px rgba(5, 60, 58, .08);
 }
 
 .driver-login-home {
@@ -866,7 +866,7 @@
   border-radius: 14px;
   background: #fff7f5;
   color: #84271f;
-  box-shadow: 0 8px 20px rgba(23, 33, 15, .09);
+  box-shadow: 0 8px 20px rgba(5, 60, 58, .09);
   font-size: 14px;
   line-height: 1.45;
 }
@@ -1008,7 +1008,7 @@
   border-left: 4px solid var(--red);
   background: #fff7f5;
   color: #84271f;
-  box-shadow: 0 8px 20px rgba(23, 33, 15, .09);
+  box-shadow: 0 8px 20px rgba(5, 60, 58, .09);
 }
 
 .driver-notice button {
@@ -1621,7 +1621,7 @@
   border: 1px solid var(--line);
   border-radius: 999px;
   background: rgba(255, 255, 255, .95);
-  box-shadow: 0 10px 28px rgba(30, 40, 15, .16);
+  box-shadow: 0 10px 28px rgba(5, 60, 58, .16);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
 }
@@ -1691,11 +1691,11 @@
   border-radius: 14px;
   background: var(--ink);
   color: #fff;
-  border: 1px solid #394338;
+  border: 1px solid #536968;
   border-left: 4px solid var(--green);
   font-size: 13px;
   text-align: center;
-  box-shadow: 0 8px 24px rgba(23, 33, 15, .2);
+  box-shadow: 0 8px 24px rgba(5, 60, 58, .2);
 }
 
 .driver-overlay {
@@ -1742,7 +1742,7 @@
   border: 1px solid var(--line);
   border-radius: 22px;
   background: #fff;
-  box-shadow: 0 12px 36px rgba(30, 40, 15, .08);
+  box-shadow: 0 12px 36px rgba(5, 60, 58, .08);
 }
 
 .driver-login-card h1 {

@@ -110,7 +110,7 @@
 //   if (/orange|payday|combo/.test(k)) return { g1: "#E27A12", g2: "#B8520A", dark: true };
 //   if (/feast|red|hero/.test(k)) return { g1: "#B3243A", g2: "#6E1224", dark: false };
 //   if (/flash|strip|dark|teal/.test(k)) return { g1: "#2D6762", g2: "#0B2A2A", dark: false };
-//   return { g1: "#0F4A3A", g2: "#0B2A2A", dark: false };
+//   return { g1: "#2D6762", g2: "#0d2423", dark: false };
 // }
 
 // function toSlide(banner: BannerContent): Slide {

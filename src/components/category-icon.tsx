@@ -63,10 +63,10 @@ export function MarketCategoryIllustration({ name, className }: CategoryIconProp
   return <svg className={className} viewBox="0 0 64 64" fill="none" stroke="#4a2f1d" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {kind === "kotas" && <>
       <g fill="#ffd24a"><rect x="19" y="8" width="5" height="22" rx="2" transform="rotate(-8 21 19)" /><rect x="29" y="6" width="5" height="24" rx="2" /><rect x="39" y="9" width="5" height="21" rx="2" transform="rotate(9 41 19)" /></g>
-      <path d="M9 32Q9 26 15 26H49Q55 26 55 32V46Q55 55 46 55H18Q9 55 9 46Z" fill="#e8b068" /><path d="M15 40H49" stroke="#c98a45" /><path d="M8 30q4-8 8-2t8-2 8 2 8-2 8 2 8-2v8H8Z" fill="#7cc243" /><path d="M12 38H52V42L46 42L43 47L40 42H12Z" fill="#ffc93c" />
+      <path d="M9 32Q9 26 15 26H49Q55 26 55 32V46Q55 55 46 55H18Q9 55 9 46Z" fill="#e8b068" /><path d="M15 40H49" stroke="#c98a45" /><path d="M8 30q4-8 8-2t8-2 8 2 8-2 8 2 8-2v8H8Z" fill="#439891" /><path d="M12 38H52V42L46 42L43 47L40 42H12Z" fill="#ffc93c" />
     </>}
     {kind === "hot" && <>
-      <path d="M24 24q-5-5 0-9t0-9M33 22q-5-5 0-9t0-9M42 24q-5-5 0-9t0-9" stroke="#9aa5ad" strokeWidth="2.4" /><ellipse cx="32" cy="43" rx="27" ry="13" fill="#fff" /><ellipse cx="32" cy="42" rx="19" ry="8.5" fill="#eef2f4" /><ellipse cx="25" cy="39" rx="9" ry="6" fill="#fff3cf" /><ellipse cx="39" cy="40" rx="8.5" ry="5.5" fill="#b9532b" /><path d="M35 38q3-2 6 0" stroke="#e58b5c" strokeWidth="1.8" /><circle cx="30" cy="46" r="3.2" fill="#5fb84a" /><circle cx="36" cy="47" r="2.6" fill="#7cc243" />
+      <path d="M24 24q-5-5 0-9t0-9M33 22q-5-5 0-9t0-9M42 24q-5-5 0-9t0-9" stroke="#9aa5ad" strokeWidth="2.4" /><ellipse cx="32" cy="43" rx="27" ry="13" fill="#fff" /><ellipse cx="32" cy="42" rx="19" ry="8.5" fill="#eef2f4" /><ellipse cx="25" cy="39" rx="9" ry="6" fill="#fff3cf" /><ellipse cx="39" cy="40" rx="8.5" ry="5.5" fill="#b9532b" /><path d="M35 38q3-2 6 0" stroke="#e58b5c" strokeWidth="1.8" /><circle cx="30" cy="46" r="3.2" fill="#439891" /><circle cx="36" cy="47" r="2.6" fill="#2D6762" />
     </>}
     {kind === "motor" && <>
       <path d="M11 35h5l4-9h16l6 9h6a6 6 0 0 1 6 6v5H7v-5a6 6 0 0 1 4-6Z" fill="#dbe8e6" />
@@ -78,13 +78,13 @@ export function MarketCategoryIllustration({ name, className }: CategoryIconProp
       <path d="M5 45Q5 19 32 16Q59 19 59 45Q51 53 45 45Q39 55 32 47Q25 55 19 45Q13 53 5 45Z" fill="#f2a93b" /><path d="M20 24L22 44M32 18V46M44 24L42 44" stroke="#b96f1c" /><path d="M14 30q3-6 9-8" stroke="#ffd98a" strokeWidth="2.4" />
     </>}
     {kind === "garden" && <>
-      <path d="M44 16L56 22L38 54Q36 56 35 52Z" fill="#ff8a2a" /><path d="m47 27 4 2m-8 6 4 2m-7 6 4 2" stroke="#c75d10" strokeWidth="1.8" /><path d="M44 16q-3-8 2-10M44 16q2-8 9-8M44 16q8-1 10 4" fill="#5fb84a" /><circle cx="24" cy="41" r="16" fill="#ef4b3f" /><path d="m24 26-7 3 5 0 2-5 2 5 5 0-7-3Z" fill="#5fb84a" /><path d="M15 38q2-6 7-7" stroke="#ff9a90" strokeWidth="2.4" />
+      <path d="M44 16L56 22L38 54Q36 56 35 52Z" fill="#ff8a2a" /><path d="m47 27 4 2m-8 6 4 2m-7 6 4 2" stroke="#c75d10" strokeWidth="1.8" /><path d="M44 16q-3-8 2-10M44 16q2-8 9-8M44 16q8-1 10 4" fill="#439891" /><circle cx="24" cy="41" r="16" fill="#ef4b3f" /><path d="m24 26-7 3 5 0 2-5 2 5 5 0-7-3Z" fill="#2D6762" /><path d="M15 38q2-6 7-7" stroke="#ff9a90" strokeWidth="2.4" />
     </>}
     {kind === "drinks" && <>
       <path d="M35 18L39 6H47" stroke="#3aa0ff" strokeWidth="3" /><path d="M19 23H45L42 54Q42 57 39 57H25Q22 57 22 54Z" fill="#fff" /><path d="M20.5 33H43.5L42 54Q42 57 39 57H25Q22 57 22 54Z" fill="#ff9a3c" /><rect x="28" y="38" width="6" height="6" rx="1.5" fill="#fff" transform="rotate(12 31 41)" /><rect x="17" y="17" width="30" height="7" rx="3.5" fill="#e63946" />
     </>}
     {kind === "burgers" && <>
-      <path d="M11 28q2-17 21-17t21 17z" fill="#eeab52" /><path d="M10 33q6 6 11 0t11 0t11 0t11 0" fill="#7cb342" /><rect x="11" y="38" width="42" height="8" rx="4" fill="#8a4b2a" /><path d="M12 50h40q-1 6-9 6H21q-8 0-9-6z" fill="#eeab52" />
+      <path d="M11 28q2-17 21-17t21 17z" fill="#eeab52" /><path d="M10 33q6 6 11 0t11 0t11 0t11 0" fill="#439891" /><rect x="11" y="38" width="42" height="8" rx="4" fill="#8a4b2a" /><path d="M12 50h40q-1 6-9 6H21q-8 0-9-6z" fill="#eeab52" />
     </>}
     {kind === "chicken" && <>
       <path d="M25 39Q15 29 24 17q10-12 23-3q10 11 0 23q-9 10-19 6l-8 8z" fill="#d9822b" /><circle cx="17" cy="50" r="5" fill="#fff7e8" /><circle cx="23" cy="55" r="4" fill="#fff7e8" />
@@ -105,7 +105,7 @@ export function MarketCategoryIllustration({ name, className }: CategoryIconProp
       <path d="M8 33q16-22 38-5l11-9v28l-11-9q-22 17-38-5z" fill="#67a9d6" /><circle cx="19" cy="30" r="2.5" fill="#4a2f1d" /><path d="M30 24q6 9 0 19" />
     </>}
     {kind === "sandwiches" && <>
-      <path d="M8 47 32 12l24 35z" fill="#f0c67e" /><path d="M8 47q6 6 12 1t12 0t12 0t12-1" fill="#7cb342" /><path d="M11 52h42v5H11z" fill="#e8a65a" /><circle cx="31" cy="33" r="5" fill="#d6452f" />
+      <path d="M8 47 32 12l24 35z" fill="#f0c67e" /><path d="M8 47q6 6 12 1t12 0t12 0t12-1" fill="#439891" /><path d="M11 52h42v5H11z" fill="#e8a65a" /><circle cx="31" cy="33" r="5" fill="#d6452f" />
     </>}
     {kind === "sweets" && <>
       <path d="M18 36h28l-4 21H22z" fill="#8ec5c0" /><path d="M13 36q0-9 9-10q1-11 11-11t10 11q9 1 8 10z" fill="#f48fb1" /><circle cx="33" cy="12" r="5" fill="#d6452f" />

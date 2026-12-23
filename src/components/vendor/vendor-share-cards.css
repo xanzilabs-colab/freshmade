@@ -267,9 +267,9 @@
 .vendor-shell .vendor-share-cards-page .btn-select-all[aria-pressed="true"],.vendor-shell .vendor-share-cards-page .btn-primary{border-color:var(--teal);background:var(--teal);color:#fff!important}
 .vendor-shell .vendor-share-cards-page .btn-select-all[aria-pressed="true"]:hover,.vendor-shell .vendor-share-cards-page .btn-primary:hover:not(:disabled){border-color:#2D6762;background:#2D6762}
 .vendor-shell .vendor-share-cards-page .btn-primary:disabled{border-color:#c5d5d2;background:#e6efed;color:#36534f!important}
-.vendor-shell .vendor-share-cards-page .btn-clear:disabled{border-color:#d5e0de;background:#f3f6f5;color:#667571!important}
-.vendor-shell .vendor-share-cards-page .btn-whatsapp{border-color:#159447;background:#159447;color:#fff!important}
-.vendor-shell .vendor-share-cards-page .btn-whatsapp:hover{border-color:#0f7838;background:#0f7838}
+.vendor-shell .vendor-share-cards-page .btn-clear:disabled{border-color:#d5e0de;background:#f3f6f5;color:#536968!important}
+.vendor-shell .vendor-share-cards-page .btn-whatsapp{border-color:var(--teal);background:var(--teal);color:#fff!important}
+.vendor-shell .vendor-share-cards-page .btn-whatsapp:hover{border-color:#2D6762;background:#2D6762}
 .vendor-share-cards-page .selection-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 18px}
 .vendor-share-cards-page .selection-actions{display:flex;gap:8px;flex-wrap:wrap}
 .vendor-share-cards-page .selection-count{margin-left:auto;color:#40534f;font-size:13px;font-weight:700}

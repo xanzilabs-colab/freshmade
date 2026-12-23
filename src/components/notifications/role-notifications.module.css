@@ -9,7 +9,7 @@
   border: 1px solid var(--fm-line, #e9e6da);
   border-radius: 50%;
   background: #fff;
-  color: var(--fm-ink, #17210f);
+  color: var(--fm-ink, #0d2423);
 }
 
 .bell svg {
@@ -143,13 +143,13 @@
 
 .copy p {
   margin: 0 0 8px;
-  color: var(--fm-mute, #5c6554);
+  color: var(--fm-mute, #536968);
   font-size: 14px;
   line-height: 1.45;
 }
 
 .copy time {
-  color: #72796e;
+  color: #536968;
   font-size: 11px;
 }
 
@@ -166,7 +166,7 @@
   border: 1px solid var(--fm-line, #e9e6da);
   border-radius: 16px;
   background: #fff;
-  color: var(--fm-mute, #5c6554);
+  color: var(--fm-mute, #536968);
   line-height: 1.5;
 }
 

@@ -38,7 +38,7 @@ async function pdfResponse(name: string, title: string, lines: string[]) {
   const bold = await document.embedFont(StandardFonts.HelveticaBold);
   let page = document.addPage([595.28, 841.89]);
   let y = 790;
-  page.drawText(title, { x: 48, y, size: 20, font: bold, color: rgb(0.08, 0.32, 0.19) });
+  page.drawText(title, { x: 48, y, size: 20, font: bold, color: rgb(0.176, 0.404, 0.384) });
   y -= 36;
   for (const line of lines) {
     if (y < 58) {

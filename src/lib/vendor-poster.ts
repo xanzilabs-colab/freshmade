@@ -25,7 +25,7 @@ export async function renderVendorPoster(slug: string, format: "portrait" | "lan
     width: qrBox,
     margin: 1,
     errorCorrectionLevel: "M",
-    color: { dark: "#14532D", light: "#FFFFFF" },
+    color: { dark: "#2D6762", light: "#FFFFFF" },
   });
   const category = Array.isArray(vendor.categories) ? vendor.categories[0] : vendor.categories;
   const escape = (value: string) => value.replace(/[&<>"']/g, (char) => ({

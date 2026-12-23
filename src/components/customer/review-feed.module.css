@@ -71,7 +71,7 @@
 
 .eyebrow {
   margin: 0 0 8px;
-  color: var(--fm-green-dark);
+  color: var(--fm-teal-dark);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: .12em;
@@ -99,10 +99,10 @@
   align-items: center;
   gap: 13px;
   padding: 18px 16px;
-  border: 1px solid rgba(20, 32, 15, .06);
+  border: 1px solid rgba(5, 60, 58, .06);
   border-radius: 20px;
   background: rgba(255, 255, 255, .88);
-  box-shadow: 0 8px 24px rgba(48, 42, 17, .07);
+  box-shadow: 0 8px 24px rgba(5, 60, 58, .07);
 }
 
 .score {
@@ -181,7 +181,7 @@
   border: 1px solid var(--fm-line);
   border-radius: 18px;
   background: #fff;
-  box-shadow: 0 4px 16px rgba(20, 32, 15, .035);
+  box-shadow: 0 4px 16px rgba(5, 60, 58, .035);
 }
 
 .reviewHeader,
