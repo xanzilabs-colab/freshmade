@@ -6567,3 +6567,5 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-home-page .cm-dish-image,
 .cm-home-page .cm-product-row,
 .cm-home-page .cm-product-image{border-radius:6px}
+
+:where(button,[role="button"],input[type="button"],input[type="submit"],input[type="reset"],.btn,.button,.cm-button,.fm-btn,.lv-button,.support-primary){box-shadow:none!important}
