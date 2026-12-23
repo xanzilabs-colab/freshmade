@@ -10,12 +10,14 @@ export type CustomerOrder = {
   created_at: string;
   completed_at: string | null;
   ready_eta: string | null;
+  prep_minutes?: number | null;
+  is_immediate?: boolean;
   scheduled_delivery_at?: string | null;
   vendor_id: string;
   is_demo: boolean;
   has_review: boolean;
   vendor_logo_url?: string | null;
-  vendors?: { business_name: string; slug: string; department?: string | null; logo_path?: string | null } | null;
+  vendors?: { business_name: string; slug: string; department?: string | null; default_prep_minutes?: number | null; logo_path?: string | null } | null;
   order_items: { product_id: string; name_snapshot: string; quantity: number; unit_price_cents: number; options_snapshot: OptionSnapshot[]; image_url?: string | null; fulfillment_status?: "pending" | "found" | "not_found"; found_qty?: number | null; checked_at?: string | null }[];
   review_rating: number | null;
 };

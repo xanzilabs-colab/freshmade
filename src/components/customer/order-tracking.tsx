@@ -16,6 +16,7 @@ import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
 import { usePolling } from "@/lib/polling/usePolling";
 import { formatOrderNumber } from "@/lib/order-number";
 import { customerOrderStatusLabel } from "@/lib/customer-order-status";
+import { elapsedOrderMinutes, estimateOrderCompletion, formatOrderDuration } from "@/lib/order-estimates";
 import { loadMapLibre } from "@/lib/maps/maplibre-worker";
 import { route as fetchRoadRoute } from "@/lib/maps/tomtom";
 import { ReviewOrderForm } from "./review-order-form";
@@ -26,7 +27,7 @@ type SupportStatus = { eligible: boolean; existingTicket: { id: string; number: 
 /** GET /api/orders/[id] should return this as `tracking`. Every field is optional. */
 export type TrackingDetails = {
   shop?: Point | null; home?: Point | null; driver?: Point | null; driverPhone?: string | null;
-  etaMinutes?: number | null; address?: string | null; driverNote?: string | null;
+  routeEtaMinutes?: number | null; address?: string | null; driverNote?: string | null;
   paymentMethod?: string | null; paymentStatus?: string | null;
   subtotalCents?: number | null; deliveryFeeCents?: number | null; serviceFeeCents?: number | null; discountCents?: number | null;
   timeline?: Record<string, string | null>;
@@ -238,12 +239,13 @@ function morphTracker(box: HTMLElement, v: number) {
   box.style.height = `${mix(68, 22 + (nodes.length - 1) * 54 + 30, smooth(clamp(v)))}px`;
 }
 
-function TrackingMap({ orderId, shop, home, driver, driverTrackingActive }: {
+function TrackingMap({ orderId, shop, home, driver, driverTrackingActive, onRouteDurationChange }: {
   orderId: string;
   shop?: Point | null;
   home?: Point | null;
   driver?: Point | null;
   driverTrackingActive: boolean;
+  onRouteDurationChange: (minutes: number | null) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<GLMap | null>(null);
@@ -430,24 +432,28 @@ function TrackingMap({ orderId, shop, home, driver, driverTrackingActive }: {
     if (!ready || !origin || !destination || !routeOriginBucket) {
       setRouteCoordinates([]);
       setRouteError("");
+      onRouteDurationChange(null);
       return;
     }
     const controller = new AbortController();
     setRouteError("");
+    onRouteDurationChange(null);
     const cachedRoute = driverTrackingActive ? readCachedRoute(orderId, destination) : null;
     setRouteCoordinates(cachedRoute ?? []);
     void fetchRoadRoute(origin, destination, setRouteError, controller.signal).then((result) => {
       if (controller.signal.aborted) return;
       if (result) {
         setRouteCoordinates(result.coordinates);
+        onRouteDurationChange(result.durationMinutes);
         if (driverTrackingActive) cacheRoute(orderId, destination, result.coordinates);
       } else {
         if (!cachedRoute) setRouteCoordinates([]);
+        onRouteDurationChange(null);
         setRouteError((current) => current || "Road directions are temporarily unavailable.");
       }
     });
     return () => controller.abort();
-  }, [ready, routeOriginBucket, home?.lat, home?.lng, orderId, driverTrackingActive]);
+  }, [ready, routeOriginBucket, home?.lat, home?.lng, orderId, driverTrackingActive, onRouteDurationChange]);
 
   return <div ref={box} className="otk-map" aria-label="Delivery map">
     {mapError && <p className="otk-map-error" role="status">{mapError}</p>}
@@ -462,6 +468,9 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
   const [order, setOrder] = useState<CustomerOrder | null>(null);
   const [pin, setPin] = useState<string | null>(null);
   const [info, setInfo] = useState<TrackingDetails>({});
+  const onRouteDurationChange = useCallback((minutes: number | null) => {
+    setInfo((current) => current.routeEtaMinutes === minutes ? current : { ...current, routeEtaMinutes: minutes });
+  }, []);
   const [error, setError] = useState("");
   const [supportStatus, setSupportStatus] = useState<SupportStatus | null>(null);
   const [supportError, setSupportError] = useState("");
@@ -611,13 +620,37 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
     : isShop
       ? ["We’ve received your Shop order", "Your items are being checked", collection ? "Your order is ready to collect" : "Your order is ready for pickup", "Your driver has your order", "Your Shop order is on the way", "Your Shop order was delivered"][stage]
       : [`Waiting for ${name} to accept`, `${name} is making it fresh`, collection ? "Come and collect it" : "Waiting for your driver", "Your driver has your order", "Sit tight, it’s coming", "Enjoy your order"][stage];
-  const eta = info.etaMinutes;
+  const estimate = estimateOrderCompletion({
+    now: Date.now(),
+    createdAt: order.created_at,
+    readyEta: order.ready_eta,
+    scheduledDeliveryAt: order.scheduled_delivery_at,
+    status: order.status,
+    fulfilment: order.fulfilment,
+    prepMinutes: order.prep_minutes,
+    defaultPrepMinutes: order.vendors?.default_prep_minutes,
+    isImmediate: order.is_immediate,
+    routeMinutes: info.routeEtaMinutes,
+  });
+  const actualDuration = elapsedOrderMinutes(order.created_at, order.completed_at);
   const card: { label: string; value: string; chip?: string } =
-    done ? { label: collection ? "Collected at" : "Delivered at", value: time(order.completed_at) || "Done" }
+    done ? {
+      label: collection ? "Collected at" : "Delivered at",
+      value: time(order.completed_at) || "Done",
+      ...(actualDuration === null ? {} : { chip: `${formatOrderDuration(actualDuration)} total` }),
+    }
     : outside ? { label: "Driver status", value: "I'm outside" }
-    : order.status === "scheduled" ? { label: "Scheduled for", value: time(order.scheduled_delivery_at) || "Later" }
+    : order.status === "scheduled" ? {
+      label: "Scheduled for",
+      value: time(order.scheduled_delivery_at) || "Later",
+      ...(estimate ? { chip: `${formatOrderDuration(estimate.totalMinutes)} total` } : {}),
+    }
     : order.status === "pending_payment" ? { label: "Payment", value: "Not paid yet" }
-    : eta != null ? { label: collection ? "Ready around" : "Estimated arrival", value: time(new Date(Date.now() + eta * 60_000).toISOString()), chip: `${eta} min` }
+    : estimate ? {
+      label: collection ? "EST. ready" : "EST. arrival",
+      value: time(estimate.estimatedAt),
+      chip: `~${formatOrderDuration(estimate.totalMinutes)} total`,
+    }
     : { label: "Status", value: head[stage] };
 
   function reorder() {
@@ -679,7 +712,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
   ];
 
   return <div className="otk">
-    <TrackingMap orderId={orderId} shop={shop} home={home} driver={driver} driverTrackingActive={stage === 4} />
+    <TrackingMap orderId={orderId} shop={shop} home={home} driver={driver} driverTrackingActive={stage === 4} onRouteDurationChange={onRouteDurationChange} />
     <header className="otk-head" style={{ ["--tone" as string]: stopped ? "#f2f6f6" : TONE[stage] }}>
       <div className="otk-nav">
         <button className="otk-round" type="button" aria-label="Back to orders" onClick={backToOrders}>‹</button>
