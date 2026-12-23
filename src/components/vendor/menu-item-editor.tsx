@@ -9,6 +9,7 @@ import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
 import { CUSTOM_MENU_CATEGORY, MENU_CATEGORY_OPTIONS, menuCategoryOptions } from "@/lib/menu-categories";
 import { cachedFetch, clearClientReadCache } from "@/lib/client-read-cache";
+import { normalizeProductPreparation } from "@/lib/product-preparation";
 import type { VendorOptionGroupInput } from "@/lib/vendor-menu-options";
 import { VendorMenuCatalogue } from "@/components/vendor/vendor-menu-catalogue";
 import type { LocalMarketBundleType } from "@/lib/local-markets";
@@ -229,8 +230,9 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       }
       setPrice((row.price_cents / 100).toFixed(2));
       setAvailable(row.is_available);
-      setReadyNow(row.ready_now);
-      setPrepMinutes(row.prep_minutes);
+      const preparation = normalizeProductPreparation(row.ready_now, row.prep_minutes);
+      setReadyNow(preparation.readyNow);
+      setPrepMinutes(preparation.prepMinutes);
       setAvailableForDelivery(row.available_for_delivery);
       setAvailableForCollection(row.available_for_collection);
       setTrackStock(row.track_stock);
@@ -698,13 +700,21 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
             ? <div className="vendor-item-setting"><span className="vendor-item-setting-copy"><strong>Ready now</strong><small>Catalogue products are available immediately.</small></span><span className="vendor-item-setting-control"><span className="vendor-item-setting-status is-on">Ready now</span></span></div>
             : <label className="vendor-item-setting">
               <span className="vendor-item-setting-copy"><strong>Ready now</strong><small>{readyNow ? "Skip the usual preparation wait for this item." : "Use the shop's normal preparation time."}</small></span>
-              <span className="vendor-item-setting-control"><span className={`vendor-item-setting-status ${readyNow ? "is-on" : ""}`}>{readyNow ? "Ready now" : "Prep time"}</span><input type="checkbox" aria-label="Ready now" checked={readyNow} onChange={(event) => setReadyNow(event.target.checked)} /></span>
+              <span className="vendor-item-setting-control"><span className={`vendor-item-setting-status ${readyNow ? "is-on" : ""}`}>{readyNow ? "Ready now" : "Prep time"}</span><input type="checkbox" aria-label="Ready now" checked={readyNow} onChange={(event) => {
+                const preparation = normalizeProductPreparation(event.target.checked, event.target.checked ? null : prepMinutes);
+                setReadyNow(preparation.readyNow);
+                setPrepMinutes(preparation.prepMinutes);
+              }} /></span>
             </label>)}
         </div>
         {!localMarketMode && !livestockListingMode && (cataloguePreparationFixed
           ? <p className="text-sm text-[var(--text-2)]">No preparation time applies to catalogue items.</p>
           : <label className="block text-sm font-semibold">Item preparation time
-            <select className="field mt-1" value={prepMinutes ?? ""} onChange={(event) => setPrepMinutes(event.target.value ? Number(event.target.value) : null)}>
+            <select className="field mt-1" value={prepMinutes ?? ""} onChange={(event) => {
+              const preparation = normalizeProductPreparation(readyNow, event.target.value ? Number(event.target.value) : null);
+              setReadyNow(preparation.readyNow);
+              setPrepMinutes(preparation.prepMinutes);
+            }}>
               <option value="">Use shop default ({defaultPrepMinutes === 0 ? "Ready now" : `${defaultPrepMinutes} min`})</option>
               {[5, 10, 15, 20, 25, 30, 45, 60, 90, 120, 180, 240].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
             </select>
