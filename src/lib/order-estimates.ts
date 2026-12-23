@@ -7,7 +7,6 @@ export function fallbackDrivingMinutes(distanceMeters: number) {
 
 export type OrderCompletionEstimateInput = {
   now: number;
-  createdAt: string;
   readyEta?: string | null;
   scheduledDeliveryAt?: string | null;
   status: string;
@@ -20,18 +19,15 @@ export type OrderCompletionEstimateInput = {
 
 export type OrderCompletionEstimate = {
   estimatedAt: string;
-  totalMinutes: number;
+  remainingMinutes: number;
 };
 
 export function estimateOrderCompletion(input: OrderCompletionEstimateInput): OrderCompletionEstimate | null {
-  const createdAt = Date.parse(input.createdAt);
-  if (!Number.isFinite(createdAt)) return null;
-
   const scheduledAt = input.scheduledDeliveryAt ? Date.parse(input.scheduledDeliveryAt) : Number.NaN;
   if (Number.isFinite(scheduledAt) && scheduledAt > input.now) {
     return {
       estimatedAt: new Date(scheduledAt).toISOString(),
-      totalMinutes: Math.max(0, Math.ceil((scheduledAt - createdAt) / MINUTE_MS)),
+      remainingMinutes: Math.max(0, Math.ceil((scheduledAt - input.now) / MINUTE_MS)),
     };
   }
 
@@ -53,7 +49,7 @@ export function estimateOrderCompletion(input: OrderCompletionEstimateInput): Or
   const estimatedAt = readyAt + routeMinutes * MINUTE_MS;
   return {
     estimatedAt: new Date(estimatedAt).toISOString(),
-    totalMinutes: Math.max(0, Math.ceil((estimatedAt - createdAt) / MINUTE_MS)),
+    remainingMinutes: Math.max(0, Math.ceil((estimatedAt - input.now) / MINUTE_MS)),
   };
 }
 

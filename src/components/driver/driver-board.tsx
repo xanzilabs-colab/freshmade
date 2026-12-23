@@ -137,7 +137,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
   useRealtimeRow({ table: "shop_runs", filter: driverFilter, onChange: refreshOnRealtime, enabled: Boolean(driverId) });
   usePolling(reload, 10_000);
 
-  const hasDeliveryInProgress = active.some((order) => order.status === "out_for_delivery");
+  const hasDeliveryInProgress = active.some((order) => order.status === "picked_up" || order.status === "out_for_delivery");
   const shouldShareLocation = Boolean(profile?.is_on_duty || hasDeliveryInProgress);
   const locationIntervalMs = useRef(20_000);
   locationIntervalMs.current = hasDeliveryInProgress ? 5_000 : 20_000;

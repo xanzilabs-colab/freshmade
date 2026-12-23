@@ -628,7 +628,6 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
     : null;
   const estimate = estimateOrderCompletion({
     now: Date.now(),
-    createdAt: order.created_at,
     readyEta: order.ready_eta,
     scheduledDeliveryAt: order.scheduled_delivery_at,
     status: order.status,
@@ -649,13 +648,13 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
     : order.status === "scheduled" ? {
       label: "Scheduled for",
       value: time(order.scheduled_delivery_at) || "Later",
-      ...(estimate ? { chip: `${formatOrderDuration(estimate.totalMinutes)} total` } : {}),
+      ...(estimate ? { chip: `~${formatOrderDuration(estimate.remainingMinutes)} remaining` } : {}),
     }
     : order.status === "pending_payment" ? { label: "Payment", value: "Not paid yet" }
     : estimate ? {
       label: collection ? "EST. ready" : "EST. arrival",
       value: time(estimate.estimatedAt),
-      chip: `~${formatOrderDuration(estimate.totalMinutes)} total`,
+      chip: `~${formatOrderDuration(estimate.remainingMinutes)} remaining`,
     }
     : { label: "Status", value: head[stage] };
 
