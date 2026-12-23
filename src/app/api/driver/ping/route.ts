@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     const { data: activeOrders, error: activeOrdersError } = await admin.from("orders")
       .select("id,customer_id")
       .eq("driver_id", user.id)
-      .eq("status", "out_for_delivery")
+      .in("status", ["picked_up", "out_for_delivery"])
       .eq("is_demo", false);
     if (activeOrdersError) throw activeOrdersError;
     if (!profile.is_on_duty && !activeOrders?.length) {

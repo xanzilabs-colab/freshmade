@@ -1,5 +1,10 @@
 const MINUTE_MS = 60_000;
 
+export function fallbackDrivingMinutes(distanceMeters: number) {
+  if (!Number.isFinite(distanceMeters) || distanceMeters < 0) return null;
+  return Math.ceil(distanceMeters * 1.3 / 500);
+}
+
 export type OrderCompletionEstimateInput = {
   now: number;
   createdAt: string;

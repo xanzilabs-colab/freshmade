@@ -16,7 +16,7 @@ import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
 import { usePolling } from "@/lib/polling/usePolling";
 import { formatOrderNumber } from "@/lib/order-number";
 import { customerOrderStatusLabel } from "@/lib/customer-order-status";
-import { elapsedOrderMinutes, estimateOrderCompletion, formatOrderDuration } from "@/lib/order-estimates";
+import { elapsedOrderMinutes, estimateOrderCompletion, fallbackDrivingMinutes, formatOrderDuration } from "@/lib/order-estimates";
 import { loadMapLibre } from "@/lib/maps/maplibre-worker";
 import { route as fetchRoadRoute } from "@/lib/maps/tomtom";
 import { ReviewOrderForm } from "./review-order-form";
@@ -45,6 +45,7 @@ const time = (iso?: string | null) => iso ? new Intl.DateTimeFormat("en-ZA", { h
 const metres = (a: Point, b: Point) => Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos(a.lat * Math.PI / 180)) * 111_320;
 const driverCacheKey = (orderId: string) => `freshmade-tracking-driver:${orderId}`;
 const routeCacheKey = (orderId: string) => `freshmade-tracking-route:${orderId}`;
+const tracksDriverLocation = (status: string) => status === "picked_up" || status === "out_for_delivery";
 
 function isPoint(value: unknown): value is Point {
   if (!value || typeof value !== "object" || !("lat" in value) || !("lng" in value)) return false;
@@ -551,17 +552,18 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
       const found = ((await list.json()) as { orders?: CustomerOrder[] }).orders?.find((o) => o.id === orderId);
       if (!found) throw new Error("Order not found.");
       setOrder(found);
-      const cachedDriver = found.status === "out_for_delivery" ? readCachedDriver(orderId) : null;
-      if (found.status === "out_for_delivery" && cachedDriver) {
+      const driverTrackingActive = tracksDriverLocation(found.status);
+      const cachedDriver = driverTrackingActive ? readCachedDriver(orderId) : null;
+      if (driverTrackingActive && cachedDriver) {
         setInfo((current) => current.driver ? current : { ...current, driver: cachedDriver });
-      } else if (found.status !== "out_for_delivery") {
+      } else if (!driverTrackingActive) {
         clearTrackingCache(orderId);
       }
       if (one.ok) {
         const body = (await one.json()) as { pin?: string | null; tracking?: TrackingDetails };
         setPin(body.pin ?? null);
         const tracking = body.tracking ?? {};
-        if (found.status === "out_for_delivery") {
+        if (driverTrackingActive) {
           setInfo((current) => ({
             ...tracking,
             driver: tracking.driver ?? current.driver ?? cachedDriver,
@@ -620,6 +622,10 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
     : isShop
       ? ["We’ve received your Shop order", "Your items are being checked", collection ? "Your order is ready to collect" : "Your order is ready for pickup", "Your driver has your order", "Your Shop order is on the way", "Your Shop order was delivered"][stage]
       : [`Waiting for ${name} to accept`, `${name} is making it fresh`, collection ? "Come and collect it" : "Waiting for your driver", "Your driver has your order", "Sit tight, it’s coming", "Enjoy your order"][stage];
+  const estimateOrigin = info.driver ?? shop;
+  const fallbackRouteMinutes = estimateOrigin && home
+    ? fallbackDrivingMinutes(metres(estimateOrigin, home))
+    : null;
   const estimate = estimateOrderCompletion({
     now: Date.now(),
     createdAt: order.created_at,
@@ -630,7 +636,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
     prepMinutes: order.prep_minutes,
     defaultPrepMinutes: order.vendors?.default_prep_minutes,
     isImmediate: order.is_immediate,
-    routeMinutes: info.routeEtaMinutes,
+    routeMinutes: info.routeEtaMinutes ?? fallbackRouteMinutes,
   });
   const actualDuration = elapsedOrderMinutes(order.created_at, order.completed_at);
   const card: { label: string; value: string; chip?: string } =

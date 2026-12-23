@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   elapsedOrderMinutes,
   estimateOrderCompletion,
+  fallbackDrivingMinutes,
   formatOrderDuration,
 } from "@/lib/order-estimates";
 
@@ -57,6 +58,21 @@ describe("order completion estimates", () => {
       status: "ready",
       fulfilment: "delivery",
     })).toBeNull();
+  });
+
+  it("provides a distance-based fallback when a road route estimate is unavailable", () => {
+    const routeMinutes = fallbackDrivingMinutes(5_000);
+    expect(routeMinutes).toBe(13);
+    expect(estimateOrderCompletion({
+      now,
+      createdAt: "2026-12-23T09:50:00.000Z",
+      status: "ready",
+      fulfilment: "delivery",
+      routeMinutes,
+    })).toMatchObject({
+      estimatedAt: "2026-12-23T10:13:00.000Z",
+      totalMinutes: 23,
+    });
   });
 
   it("reports the actual elapsed time after completion", () => {

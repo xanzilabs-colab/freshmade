@@ -81,7 +81,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       .order("created_at", { ascending: true });
     if (eventsError) throw eventsError;
     let driverLocation: { lat: number; lng: number } | null = null;
-    if (order.status === "out_for_delivery" && order.driver_id) {
+    if (["picked_up", "out_for_delivery"].includes(order.status) && order.driver_id) {
       const [{ data: trackingLocation, error: trackingError }, { data: driver, error: driverError }] = await Promise.all([
         admin.from("order_tracking_locations")
           .select("lat,lng,updated_at")
