@@ -5503,11 +5503,13 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shoplist-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow:visible;padding-inline:8px}
 .cm-shoplist-cards::-webkit-scrollbar,.cm-shop-redesign-carousel::-webkit-scrollbar,.cm-fresh-market-carousel::-webkit-scrollbar{display:none}
 .cm-shoplist-card{display:grid;grid-template-columns:24px minmax(0,1fr) 12px;min-height:48px;align-items:center;justify-content:initial;gap:4px;padding:7px 5px;border-radius:12px;box-shadow:none}
-.cm-shoplist-card--shopping{border-color:#cce8eb;background:#e8f7f8;color:#075f66}
-.cm-shoplist-card--stokvel{border-color:#efe0b2;background:#fff5da;color:#735717}
-.cm-shoplist-card--errands{border-color:#cde7d1;background:#eaf6eb;color:#2f6840}
-.cm-shoplist-card>.cm-shoplist-card-icon{display:grid;width:24px;height:24px;place-items:center;border-radius:8px;background:rgba(255,255,255,.72);color:inherit;font-size:18px;font-weight:800;line-height:1}
-.cm-shoplist-card .cm-shoplist-card-icon--runner{width:24px;height:24px;background:rgba(255,255,255,.72)}
+.cm-shoplist-card--shopping{border:0;background:#e8f7f8;color:#075f66}
+.cm-shoplist-card--stokvel{border:0;background:#fff5da;color:#735717}
+.cm-shoplist-card--errands{border:0;background:#eaf6eb;color:#2f6840}
+.cm-shoplist-card>.cm-shoplist-card-icon{display:grid;width:24px;height:24px;place-items:center;border-radius:8px;background:#d5eef1;color:inherit;font-size:18px;font-weight:800;line-height:1}
+.cm-shoplist-card--stokvel>.cm-shoplist-card-icon{background:#f5e8bd}
+.cm-shoplist-card--errands>.cm-shoplist-card-icon{background:#d9eddc}
+.cm-shoplist-card .cm-shoplist-card-icon--runner{width:24px;height:24px;background:#d9eddc}
 .cm-shoplist-card-icon--runner img{width:24px;height:22px;object-fit:contain}
 .cm-shoplist-card strong{min-width:0;font-size:10px;line-height:1.1;overflow-wrap:anywhere}
 .cm-shoplist-card>.cm-shoplist-card-arrow{display:flex;width:auto;height:auto;align-items:center;justify-content:flex-end;background:transparent;color:inherit;font-size:20px;font-weight:500;line-height:1}
