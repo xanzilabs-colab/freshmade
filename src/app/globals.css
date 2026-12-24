@@ -3674,7 +3674,8 @@ body.is-landing .dfoot .brand{color:#fff}
 .cm-home-category-pill>span{position:relative;z-index:3;display:block;text-shadow:0 1px 3px rgba(0,0,0,.45)}
 .cm-home-category-pill>span::before{position:absolute;inset:-16px -22px -16px -20px;z-index:-1;background:linear-gradient(90deg,transparent 0,rgba(0,0,0,.34) 26%,rgba(0,0,0,.46));content:"";pointer-events:none}
 .cm-home-category-search:active,.cm-home-category-pill:active{transform:scale(.96)}
-.cm-home-page .cm-home-category-sticky .cm-home-category-pill--food{background:#f2f3f4;box-shadow:none;color:var(--fm-ink)}
+.cm-home-page .cm-home-category-sticky .cm-home-category-pill--food{gap:6px;background:#f2f3f4;box-shadow:none;color:var(--fm-ink)}
+.cm-home-page .cm-home-category-sticky .cm-home-category-pill--food .cm-home-category-pill-image{margin-right:0}
 .cm-home-page .cm-home-category-sticky .cm-home-category-pill--food::after{display:none}
 .cm-home-page .cm-home-category-sticky .cm-home-category-pill--food>span{text-shadow:none}
 .cm-home-page .cm-home-category-sticky .cm-home-category-pill--food>span::before{display:none}
