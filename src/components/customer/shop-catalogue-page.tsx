@@ -353,7 +353,14 @@ export function ShopCataloguePage({
     const stock = product.combinedStock;
     const maxQuantity = Math.min(50, product.selectedVendorStock);
     const canSchedule = !product.businessOpenNow && Boolean(product.scheduledReleaseAt && product.estimatedDeliveryAt);
-    return <article className={`cm-shop-redesign-card cm-shop-redesign-card--${variant}`} key={product.id}>
+    return <article
+      className={`cm-shop-redesign-card cm-shop-redesign-card--${variant}`}
+      key={product.id}
+      data-market-listing-view=""
+      data-market-listing-tap=""
+      data-market-listing-type="product"
+      data-market-listing-id={product.menuProductId}
+    >
       <div className="cm-shop-redesign-media">
         {product.image
           ? <Image src={product.image} alt={product.name} fill sizes="(max-width: 639px) 42vw, 220px" unoptimized loading="lazy" decoding="async" />

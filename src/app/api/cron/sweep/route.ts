@@ -28,6 +28,10 @@ export async function POST(request: Request) {
   if (snapshotError) throw snapshotError;
   summary.sectionSnapshotsRefreshed = Number(refreshedSnapshots ?? 0);
 
+  const { data: refreshedMarketRankings, error: marketRankingError } = await admin.rpc("refresh_market_listing_rankings");
+  if (marketRankingError) throw marketRankingError;
+  summary.marketListingRankingsCreated = Number(refreshedMarketRankings ?? 0);
+
   const { data: expiredVisibilityBookings, error: visibilityError } = await admin.rpc("expire_shop_visibility_bookings");
   if (visibilityError) throw visibilityError;
   summary.shopVisibilityBookingsExpired = Number(expiredVisibilityBookings ?? 0);

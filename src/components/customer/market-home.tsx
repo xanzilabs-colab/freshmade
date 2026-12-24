@@ -26,6 +26,7 @@ import { localMarketBundleLabel } from "@/lib/local-markets";
 import { formatDistanceMeters } from "@/lib/geo";
 import { shopCoverPlaceholder, SHOP_LOGO_PLACEHOLDER } from "@/lib/shop-image-placeholders";
 import { ShopFallbackImage } from "./shop-fallback-image";
+import { useMarketListingAnalytics } from "@/lib/market-listing-analytics";
 import {
   homepageCampaignPlacements,
   missingHomepagePlacementAnchors,
@@ -68,6 +69,8 @@ type Product = {
   image: string | null;
   promotionLabel: string | null;
   order_count: number;
+  ranking_score: number | null;
+  ranking_rank: number | null;
   local_market_category_id: string | null;
   local_market_category_name: string | null;
   local_market_parent_category_id: string | null;
@@ -80,6 +83,18 @@ type Product = {
   livestock_category_slug?: string | null;
   livestock_color?: "white" | "brown" | null;
 };
+
+function compareProductRank(a: Product, b: Product) {
+  if (a.ranking_rank !== null && b.ranking_rank !== null) return a.ranking_rank - b.ranking_rank;
+  if (a.ranking_rank !== null) return -1;
+  if (b.ranking_rank !== null) return 1;
+  if (a.ranking_score === null && b.ranking_score === null) {
+    return b.order_count - a.order_count || a.name.localeCompare(b.name);
+  }
+  if (a.ranking_score === null) return 1;
+  if (b.ranking_score === null) return -1;
+  return b.ranking_score - a.ranking_score || a.name.localeCompare(b.name);
+}
 
 type Vendor = {
   id: string;
@@ -101,6 +116,8 @@ type Vendor = {
   minimum_order_cents: number;
   distance_m?: number | null;
   default_prep_minutes?: number | null;
+  ranking_score: number | null;
+  ranking_rank: number | null;
   average_rating?: number;
   review_count?: number;
   promotionLabel: string | null;
@@ -108,6 +125,16 @@ type Vendor = {
   categories: { id: string; name: string; parent_id: string | null }[];
   products: Product[];
 };
+
+function compareVendorRank(a: Vendor, b: Vendor) {
+  if (a.ranking_rank !== null && b.ranking_rank !== null) return a.ranking_rank - b.ranking_rank;
+  if (a.ranking_rank !== null) return -1;
+  if (b.ranking_rank !== null) return 1;
+  if (a.ranking_score === null && b.ranking_score === null) return 0;
+  if (a.ranking_score === null) return 1;
+  if (b.ranking_score === null) return -1;
+  return b.ranking_score - a.ranking_score;
+}
 
 type Category = {
   id: string;
@@ -264,13 +291,20 @@ function ProductCard({
     {stockCount !== null && <StockCount count={stockCount} nearby={product.nearby_stock_count !== null} />}
     {vendor.high_volume && <HighVolumeNotice />}
   </>;
-  if (adHref) return <Link className="cm-dish-card" href={adHref} onClick={onAdClick}>
+  const listingTracking = {
+    "data-market-listing-view": "",
+    "data-market-listing-type": "product",
+    "data-market-listing-id": product.id,
+    "data-market-listing-tap": "",
+  };
+  if (adHref) return <Link {...listingTracking} className="cm-dish-card" href={adHref} onClick={onAdClick}>
     {content}
   </Link>;
-  if (!vendor.is_open) return <Link className="cm-dish-card" href={`/v/${vendor.slug}`} aria-label={`${product.name} from closed shop ${vendor.business_name}. Browse shop`}>
+  if (!vendor.is_open) return <Link {...listingTracking} className="cm-dish-card" href={`/v/${vendor.slug}`} aria-label={`${product.name} from closed shop ${vendor.business_name}. Browse shop`}>
     {content}
   </Link>;
   return <button
+    {...listingTracking}
     type="button"
     className="cm-dish-card"
     onPointerEnter={prefetchDetails}
@@ -296,6 +330,10 @@ function LocalMarketProductCard({ product, vendor }: { product: Product; vendor:
     ? vendor.within_opening_hours ? "Not taking orders" : "Seller closed"
     : "Unavailable";
   return <button
+    data-market-listing-view=""
+    data-market-listing-type="product"
+    data-market-listing-id={product.id}
+    data-market-listing-tap=""
     type="button"
     className="cm-local-market-card"
     onClick={() => cart.openOptions(product.id)}
@@ -389,6 +427,10 @@ function LiveStockProductCard({ product, vendor }: { product: Product; vendor: V
     : product.name;
   const canOrder = vendor.is_open && product.is_available && productInStock(product);
   return <button
+    data-market-listing-view=""
+    data-market-listing-type="product"
+    data-market-listing-id={product.id}
+    data-market-listing-tap=""
     type="button"
     className="cm-live-stock-card"
     onClick={() => cart.openOptions(product.id)}
@@ -574,7 +616,7 @@ function PopularNearCarousel({
 
   return <section className="cm-section cm-market-popular" aria-labelledby="cm-market-popular-title">
     <div className="cm-market-popular-heading">
-      <h2 id="cm-market-popular-title">Popular near you</h2>
+      <h2 id="cm-market-popular-title">Quick picks</h2>
       <button type="button" onClick={onSeeAll}>
         See all
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
@@ -598,9 +640,14 @@ function PopularNearCarousel({
           aria-label={`${(index % items.length) + 1} of ${items.length}: ${product.name}`}
           aria-hidden={index !== activeIndex}
         >
-          <article className="cm-market-popular-card">
+          <article
+            className="cm-market-popular-card"
+            data-market-listing-view=""
+            data-market-listing-type="product"
+            data-market-listing-id={product.id}
+          >
             <div className="cm-market-popular-media">
-              <button type="button" className={`cm-market-popular-photo ${product.image ? "" : "is-empty"}`} onClick={() => openProduct(index)} disabled={blocked} tabIndex={focusable} aria-label={vendor.is_open ? `Choose ${product.name}` : `Browse ${vendor.business_name}`}>
+              <button type="button" data-market-listing-tap="" data-market-listing-type="product" data-market-listing-id={product.id} className={`cm-market-popular-photo ${product.image ? "" : "is-empty"}`} onClick={() => openProduct(index)} disabled={blocked} tabIndex={focusable} aria-label={vendor.is_open ? `Choose ${product.name}` : `Browse ${vendor.business_name}`}>
                 <CategoryIcon name={vendor.category?.name} className="h-14 w-14" />
                 {product.image
                   ? <Image src={product.image} alt="" width={600} height={600} sizes="(max-width: 480px) 42vw, 200px" unoptimized loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = "none"; }} />
@@ -617,11 +664,11 @@ function PopularNearCarousel({
               <svg className="cm-pop-wave" viewBox="0 0 390 56" preserveAspectRatio="none" aria-hidden="true">
                 <path d="M0 56V9C70 3 130 9 185 22C240 36 275 50 320 48C355 46 378 34 390 20V56Z" />
               </svg>
-              <button type="button" className="cm-pop-add" aria-label={`Add ${product.name}`} onClick={() => openProduct(index)} disabled={blocked} tabIndex={focusable}>
+              <button type="button" data-market-listing-tap="" data-market-listing-type="product" data-market-listing-id={product.id} className="cm-pop-add" aria-label={`Add ${product.name}`} onClick={() => openProduct(index)} disabled={blocked} tabIndex={focusable}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg>
               </button>
             </div>
-            <button type="button" className="cm-market-popular-info" onClick={() => openProduct(index)} disabled={blocked} tabIndex={focusable}>
+            <button type="button" data-market-listing-tap="" data-market-listing-type="product" data-market-listing-id={product.id} className="cm-market-popular-info" onClick={() => openProduct(index)} disabled={blocked} tabIndex={focusable}>
               <strong className="cm-market-popular-name">{product.name}</strong>
               <span className="cm-pop-cat">{popularCategoryLine(product, vendor)}</span>
               <span className="cm-pop-meta">
@@ -727,8 +774,8 @@ function VendorCard({
     const distance = formatDistanceMeters(vendor.distance_m) ?? "Distance unavailable";
     const compactDistance = distance.replace(/ (m|km)$/, "$1");
     const reviewsLabel = reviewCount > 0 ? `${reviewCount.toLocaleString()} reviews` : "No reviews yet";
-    return <article className={`cm-vendor-card cm-vendor-card--all-stores${sponsored ? " cm-vendor-card--sponsored" : ""}`}>
-      <Link className="cm-all-store-card-link" href={destination} aria-label={`Open ${vendor.business_name}`} onPointerEnter={prefetchDestination} onFocus={prefetchDestination} onClick={onAdClick}>
+    return <article className={`cm-vendor-card cm-vendor-card--all-stores${sponsored ? " cm-vendor-card--sponsored" : ""}`} data-market-listing-view="" data-market-listing-type="vendor" data-market-listing-id={vendor.id}>
+      <Link data-market-listing-tap="" data-market-listing-type="vendor" data-market-listing-id={vendor.id} className="cm-all-store-card-link" href={destination} aria-label={`Open ${vendor.business_name}`} onPointerEnter={prefetchDestination} onFocus={prefetchDestination} onClick={onAdClick}>
         <div className="cm-all-store-cover">
           <ShopFallbackImage src={vendor.cover} fallbackSrc={shopCoverPlaceholder(vendor.id)} alt="" fill sizes="(max-width: 639px) 32vw, 220px" unoptimized />
         </div>
@@ -765,8 +812,8 @@ function VendorCard({
       </button>
     </article>;
   }
-  return <article className={`cm-vendor-card cm-vendor-card--featured${featuredEats ? " cm-vendor-card--eats-featured" : ""}${offersOnly ? " cm-vendor-card--offers" : ""}`}>
-    <Link href={destination} aria-label={`Open ${vendor.business_name}`} onPointerEnter={prefetchDestination} onFocus={prefetchDestination} onClick={onAdClick}>
+  return <article className={`cm-vendor-card cm-vendor-card--featured${featuredEats ? " cm-vendor-card--eats-featured" : ""}${offersOnly ? " cm-vendor-card--offers" : ""}`} data-market-listing-view="" data-market-listing-type="vendor" data-market-listing-id={vendor.id}>
+    <Link data-market-listing-tap="" data-market-listing-type="vendor" data-market-listing-id={vendor.id} href={destination} aria-label={`Open ${vendor.business_name}`} onPointerEnter={prefetchDestination} onFocus={prefetchDestination} onClick={onAdClick}>
       <div className="cm-vendor-photo cm-featured-cover">
         <ShopFallbackImage src={vendor.cover} fallbackSrc={shopCoverPlaceholder(vendor.id)} alt="" fill sizes="(max-width: 639px) 300px, 320px" unoptimized />
         {featuredEats
@@ -891,6 +938,12 @@ function SearchSheet({
                 market_bundle_unit: product.market_bundle_unit,
               }) : ""
               : product.description || vendor.business_name;
+            const listingTracking = {
+              "data-market-listing-view": "",
+              "data-market-listing-type": "product",
+              "data-market-listing-id": product.id,
+              "data-market-listing-tap": "",
+            };
             const content = <>
               <span className="cm-search-product-image">
                 {product.image ? <Image src={product.image} alt="" fill sizes="76px" unoptimized /> : <CategoryIcon name={vendor.category?.name} className="h-8 w-8" />}
@@ -909,13 +962,14 @@ function SearchSheet({
             </>;
             return localMarketMode
               ? <button
+                {...listingTracking}
                 type="button"
                 className="cm-search-product cm-local-market-search-result"
                 key={product.id}
                 disabled={!vendor.is_open || !product.is_available || !productInStock(product)}
                 onClick={() => cart.openOptions(product.id)}
               >{content}</button>
-              : <Link className="cm-search-product" href={`/v/${vendor.slug}/i/${product.id}`} key={product.id}>{content}</Link>;
+              : <Link {...listingTracking} className="cm-search-product" href={`/v/${vendor.slug}/i/${product.id}`} key={product.id}>{content}</Link>;
           })}
         </div> : <div className="cm-search-empty"><CategoryIcon name="All" className="h-7 w-7" /><p>{localMarketMode ? "No fresh market listings match this search." : query ? catalogueMode ? "No matching shop products. Try another search or category." : "No matching menu items. Try another search or category." : "No completed menu sales to rank yet."}</p></div>}
       </section>
@@ -985,6 +1039,7 @@ export function MarketHome({
   initialCategory?: string;
   initialService?: string;
 } = {}) {
+  useMarketListingAnalytics();
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [shopVisibility, setShopVisibility] = useState<ShopVisibilitySlot[]>([]);
   const [sponsoredListings, setSponsoredListings] = useState<SponsoredListingCampaign[]>([]);
@@ -1513,9 +1568,11 @@ export function MarketHome({
     }
     if (categoryStoreFilters.has("topRated") && (vendor.average_rating ?? 0) < 4.5) return false;
     return true;
-  }).sort((a, b) => categoryStoreFilters.has("topRated")
-    ? (b.average_rating ?? 0) - (a.average_rating ?? 0)
-    : 0), [categoryStoreFilters, visible]);
+  }).sort((a, b) => {
+    return compareVendorRank(a, b) || (categoryStoreFilters.has("topRated")
+      ? (b.average_rating ?? 0) - (a.average_rating ?? 0)
+      : 0);
+  }), [categoryStoreFilters, visible]);
   const categoryOffersActive = filter === "offers" || categoryStoreFilters.has("offers");
   const currentOfferVendors = useMemo(() => visible.flatMap((vendor) => {
     const promotedProducts = vendor.products.filter((product) => Boolean(product.promotionLabel));
@@ -1562,7 +1619,7 @@ export function MarketHome({
   }).sort((a, b) => b.product.order_count - a.product.order_count).slice(0, limit), [visible]);
   const popularItems = useMemo(() => visible.flatMap((vendor) => vendor.products.map((product) => ({ product, vendor })))
     .filter(({ product, vendor }) => browseMode || productService(product, vendor) === "food")
-    .sort((a, b) => b.product.order_count - a.product.order_count || a.product.name.localeCompare(b.product.name))
+    .sort((a, b) => compareProductRank(a.product, b.product))
     .slice(0, 10), [browseMode, productService, visible]);
   const localMarketItems = useMemo(() => vendors.flatMap((vendor) => vendor.products
     .filter((product) => product.local_market_category_id && product.is_available && productInStock(product))
@@ -1587,7 +1644,8 @@ export function MarketHome({
     .slice(0, 20), [productService, vendors]);
   const featuredStores = useMemo(() => visible
     .slice()
-    .sort((a, b) => Number(b.is_open) - Number(a.is_open)
+    .sort((a, b) => compareVendorRank(a, b)
+      || Number(b.is_open) - Number(a.is_open)
       || Number(Boolean(b.promotionLabel)) - Number(Boolean(a.promotionLabel))
       || b.products.reduce((sum, product) => sum + product.order_count, 0) - a.products.reduce((sum, product) => sum + product.order_count, 0))
     .slice(0, 7), [visible]);
@@ -1770,12 +1828,15 @@ export function MarketHome({
     );
   }
   function vendorCardsForSection(sectionId: HomepageSectionId, organic: Vendor[], maxCards: number): SponsoredVendorItem[] {
+    const rankedOrganic = organic.slice().sort(compareVendorRank);
     const sponsored = sponsoredVendorsAt(sectionId);
-    if (!sponsored.length) return organic.slice(0, maxCards).map((vendor) => ({ vendor, sponsored: false }));
+    if (!sponsored.length) return rankedOrganic.slice(0, maxCards).map((vendor) => ({ vendor, sponsored: false }));
     const paidCount = Math.min(sponsored.length, maxCards);
     const organicCount = Math.max(0, maxCards - paidCount);
     const sponsoredIds = new Set(sponsored.map(({ vendor }) => vendor.id));
     const organicCards: SponsoredVendorItem[] = organic
+      .slice()
+      .sort(compareVendorRank)
       .filter((vendor) => !sponsoredIds.has(vendor.id))
       .slice(0, organicCount)
       .map((vendor) => ({ vendor, sponsored: false }));

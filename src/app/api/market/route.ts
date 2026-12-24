@@ -46,6 +46,11 @@ async function fetchCatalogueClassifications(admin: ReturnType<typeof supabaseAd
 export async function GET(request: Request) {
   if (!hasSupabaseEnv()) return Response.json({ vendors: [] }, { headers: { "Cache-Control": "no-store" } });
   const admin = supabaseAdmin({ signal: AbortSignal.timeout(15_000) });
+  const { error: rankingRefreshError } = await admin.rpc("refresh_market_listing_rankings");
+  if (rankingRefreshError) {
+    console.error("Could not refresh daily marketplace rankings.", rankingRefreshError);
+    return Response.json({ error: "Could not load daily marketplace rankings." }, { status: 500 });
+  }
   const url = new URL(request.url);
   const latValue = url.searchParams.get("lat");
   const lngValue = url.searchParams.get("lng");
@@ -250,6 +255,30 @@ export async function GET(request: Request) {
   const productIds = visibleRows.flatMap((vendor) => (
     (vendor.products as { id: string; deleted_at: string | null }[] | null) ?? []
   ).filter((product) => !product.deleted_at).map((product) => product.id));
+  const { data: rankingRows, error: rankingError } = await admin.rpc("market_current_listing_rankings", {
+    p_product_ids: productIds,
+    p_vendor_ids: visibleRows.map((vendor) => vendor.id),
+  });
+  if (rankingError) {
+    console.error("Could not load daily marketplace ranking scores.", rankingError);
+    return Response.json({ error: "Could not load daily marketplace rankings." }, { status: 500 });
+  }
+  const productRankingScores = new Map<string, number>();
+  const vendorRankingScores = new Map<string, number>();
+  const productRankingRanks = new Map<string, number>();
+  const vendorRankingRanks = new Map<string, number>();
+  for (const row of rankingRows ?? []) {
+    const score = Number(row.ranking_score);
+    const rank = Number(row.rank);
+    if (row.entity_type === "product") {
+      if (Number.isFinite(score)) productRankingScores.set(row.entity_id, score);
+      if (Number.isInteger(rank) && rank > 0) productRankingRanks.set(row.entity_id, rank);
+    }
+    if (row.entity_type === "vendor") {
+      if (Number.isFinite(score)) vendorRankingScores.set(row.entity_id, score);
+      if (Number.isInteger(rank) && rank > 0) vendorRankingRanks.set(row.entity_id, rank);
+    }
+  }
   const popularity = new Map<string, number>();
   let popularItemsAvailable = true;
   if (productIds.length) {
@@ -324,6 +353,8 @@ export async function GET(request: Request) {
       promotionLabel: discountByVendor.get(vendor.id) ?? promotion?.name ?? null,
       high_volume: orderLoadByVendor.get(vendor.id)?.highVolume ?? false,
       capacity_reached: orderLoadByVendor.get(vendor.id)?.capacityReached ?? false,
+      ranking_score: vendorRankingScores.get(vendor.id) ?? null,
+      ranking_rank: vendorRankingRanks.get(vendor.id) ?? null,
       products: ((vendor.products as {
         id: string;
         name: string;
@@ -384,6 +415,8 @@ export async function GET(request: Request) {
           ready_now: product.ready_now,
           is_available: product.is_available,
           order_count: popularity.get(product.id) ?? 0,
+          ranking_score: productRankingScores.get(product.id) ?? null,
+          ranking_rank: productRankingRanks.get(product.id) ?? null,
           image: catalogImageUrl(product.product_images?.sort((a, b) => a.sort_order - b.sort_order)[0]?.path ?? null, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl),
           promotionLabel: discountByProduct.get(product.id) ?? promotionByProduct.get(product.id) ?? null,
         };
