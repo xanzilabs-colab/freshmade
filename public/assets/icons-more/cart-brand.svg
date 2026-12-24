@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 -32 576 576">
+<defs><clipPath id="cK"><path d="M253.3 35.1c6.1-11.8 1.5-26.3-10.2-32.4s-26.3-1.5-32.4 10.2L117.6 192H32c-17.7 0-32 14.3-32 32s14.3 32 32 32l51.9 207.5C91 492 116.6 512 146 512h284c29.4 0 55-20 62.1-48.5L544 256c17.7 0 32-14.3 32-32s-14.3-32-32-32h-85.6L365.3 12.9c-6.1-11.7-20.6-16.3-32.4-10.2s-16.3 20.6-10.2 32.4L404.3 192H171.7zM192 304v96c0 8.8-7.2 16-16 16s-16-7.2-16-16v-96c0-8.8 7.2-16 16-16s16 7.2 16 16m96-16c8.8 0 16 7.2 16 16v96c0 8.8-7.2 16-16 16s-16-7.2-16-16v-96c0-8.8 7.2-16 16-16m128 16v96c0 8.8-7.2 16-16 16s-16-7.2-16-16v-96c0-8.8 7.2-16 16-16s16 7.2 16 16"/></clipPath>
+<linearGradient id="h" x1="0" y1="0" x2="0" y2="192" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F7F1E6"/><stop offset="1" stop-color="#F7F1E6"/></linearGradient>
+<linearGradient id="r" x1="0" y1="192" x2="0" y2="256" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#A7E6E1"/><stop offset="1" stop-color="#A7E6E1"/></linearGradient>
+<linearGradient id="b" x1="0" y1="256" x2="0" y2="512" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#006060"/><stop offset="1" stop-color="#004F50"/></linearGradient>
+<linearGradient id="s" x1="0" y1="0" x2="576" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#000" stop-opacity="0.14"/><stop offset="0.3" stop-color="#000" stop-opacity="0"/><stop offset="0.75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.2"/></linearGradient>
+<linearGradient id="u" x1="0" y1="256" x2="0" y2="300" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#004F50" stop-opacity="0.32"/><stop offset="1" stop-color="#004F50" stop-opacity="0"/></linearGradient></defs>
+<g clip-path="url(#cK)">
+<rect width="576" height="192" fill="url(#h)"/><rect y="192" width="576" height="64" fill="url(#r)"/><rect y="256" width="576" height="256" fill="url(#b)"/>
+<rect width="576" height="512" fill="url(#s)"/><rect y="256" width="576" height="44" fill="url(#u)"/>
+<rect y="250" width="576" height="6" fill="#004F50" opacity=".2"/>
+<g fill="#004F50" opacity=".13"><rect y="326" width="576" height="5"/><rect y="388" width="576" height="5"/><rect y="450" width="576" height="5"/></g>
+</g></svg>

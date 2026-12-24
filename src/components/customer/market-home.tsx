@@ -1844,7 +1844,7 @@ export function MarketHome({
         </Link>
         <Link className="cm-service-tile cm-service-tile--parcel cm-service-tile--more-service" href="/parcels">
           <span className="cm-service-copy"><strong>Parcels</strong><small>Send or receive a local delivery</small></span>
-          <Image src="/assets/loader/fetcha-runner-static.svg" alt="" width={200} height={181} className="cm-service-art cm-service-art--parcel" />
+          <Image src="/assets/loader/fetcha-runner-static-brand.svg" alt="" width={200} height={181} className="cm-service-art cm-service-art--parcel" />
         </Link>
       </div>
     </section>;
@@ -2043,7 +2043,7 @@ export function MarketHome({
             <span aria-hidden="true">◉</span><strong>Stokvel</strong><small>One organiser shops the list</small>
           </Link>
           <Link href="/shop-lists/new?kind=errands" className="cm-shoplist-card">
-            <span className="cm-shoplist-card-icon--runner" aria-hidden="true"><Image src="/assets/loader/fetcha-runner-static.svg" alt="" width={40} height={36} /></span><strong>Errands</strong><small>Items outside the catalogue</small>
+            <span className="cm-shoplist-card-icon--runner" aria-hidden="true"><Image src="/assets/loader/fetcha-runner-static-brand.svg" alt="" width={40} height={36} /></span><strong>Errands</strong><small>Items outside the catalogue</small>
           </Link>
         </section>
       </> : <>

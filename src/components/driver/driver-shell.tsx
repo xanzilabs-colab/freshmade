@@ -103,7 +103,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
       {!isLogin && <header className="driver-top">
         <div className="driver-wrap driver-top-inner">
           <Link className="driver-logo" href="/driver" aria-label="Fetcha Driver home">
-            <Image src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} priority />
+            <Image src="/fetcha-assets/logo-primary.png" alt="Fetcha" width={2314} height={584} priority />
             <em>Driver</em>
           </Link>
           <span className="driver-spacer" />

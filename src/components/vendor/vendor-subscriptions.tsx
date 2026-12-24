@@ -113,14 +113,14 @@ export function VendorSubscriptions() {
           <h2 className="mt-1 text-2xl font-black">{planLabel(subscription.subscription_plan)}</h2>
           <p className="mt-2 text-sm">{subscription.is_store_active ? "Store Live" : "Store Paused - Payment Required"}</p>
         </div>
-        <span className={`rounded-full px-3 py-1 text-xs font-bold ${status === "Active" ? "bg-[#e4f4f2] text-[#2d6762]" : "bg-[#fff7e6] text-[#91620a]"}`}>{status}</span>
+        <span className={`rounded-full px-3 py-1 text-xs font-bold ${status === "Active" ? "bg-[#E8F6F3] text-[#004F50]" : "bg-[#F7F1E6] text-[#0F2D2D]"}`}>{status}</span>
       </div>
       <p className="mt-4 text-sm text-[var(--text-2)]">Expires {dateLabel(subscription.subscription_ends_at)}</p>
     </article>}
 
     <div className="grid gap-4 md:grid-cols-2">
-      {plans.map((plan) => <article key={plan.key} className={`card p-5 ${plan.key === "weekly" ? "border-[#439891]" : ""}`}>
-        {plan.key === "weekly" && <span className="mb-3 inline-block rounded-full bg-[#e4f4f2] px-3 py-1 text-xs font-bold text-[#2d6762]">Recommended / Best Value</span>}
+      {plans.map((plan) => <article key={plan.key} className={`card p-5 ${plan.key === "weekly" ? "border-[#006060]" : ""}`}>
+        {plan.key === "weekly" && <span className="mb-3 inline-block rounded-full bg-[#E8F6F3] px-3 py-1 text-xs font-bold text-[#004F50]">Recommended / Best Value</span>}
         <h2 className="text-xl font-black">{plan.title}</h2>
         <p className="mt-2 text-3xl font-black">{plan.price}<small className="text-sm font-semibold text-[var(--text-2)]"> / {plan.cadence}</small></p>
         <p className="mt-3 text-sm leading-6 text-[var(--text-2)]">{plan.description}</p>

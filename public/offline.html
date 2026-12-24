@@ -7,7 +7,7 @@
   <meta name="description" content="Check your internet connection to continue using Fetcha.">
   <title>No internet connection · Fetcha</title>
   <style>
-    :root{color-scheme:light;--ink:#191919;--g1:#f5f5f5;--g2:#ebebeb;--g3:#dedede;--g5:#707070;--yel:#FFC149;--yel-d:#f0ae2a;--grn:#439891;--brand:#439891;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fff;color:var(--ink);-webkit-font-smoothing:antialiased}
+    :root{color-scheme:light;--ink:#0F2D2D;--g1:#fff;--g2:#e2eaea;--g3:#e2eaea;--g5:#536968;--yel:#FFC149;--yel-d:#f0ae2a;--grn:#006060;--brand:#006060;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fff;color:var(--ink);-webkit-font-smoothing:antialiased}
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
     html,body{height:100%;margin:0}
     body{background:#fff;letter-spacing:-.005em}
@@ -22,12 +22,12 @@
     h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.025em;line-height:1.12}
     p{max-width:36ch;margin:12px 0 0;color:var(--g5);font-size:16px;line-height:1.5}
     .actions{position:sticky;bottom:0;padding:12px 20px max(16px,env(safe-area-inset-bottom));border-top:1px solid var(--g2);background:#fff}
-    button{display:flex;width:100%;height:52px;align-items:center;justify-content:center;gap:10px;border:0;border-radius:12px;background:var(--yel);color:var(--ink);font:inherit;font-size:16px;font-weight:600;cursor:pointer;transition:background .15s,transform .1s}
-    button:hover{background:var(--yel-d)}
-    button:active{transform:scale(.99)}
+    button{display:flex;width:100%;height:52px;align-items:center;justify-content:center;gap:10px;border:0;border-radius:12px;background:var(--grn);color:#fff;font:inherit;font-size:16px;font-weight:600;cursor:pointer;transition:background .15s,transform .1s}
+    button:hover{background:#007572}
+    button:active{background:#004C4C;transform:scale(.99)}
     button:disabled{opacity:.65;cursor:default}
     button:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
-    .spin{display:none;width:18px;height:18px;border:2.5px solid rgba(25,25,25,.25);border-top-color:var(--ink);border-radius:50%;animation:spin .7s linear infinite}
+    .spin{display:none;width:18px;height:18px;border:2.5px solid rgba(15,45,45,.25);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
     .busy .spin{display:block}
     @keyframes spin{to{transform:rotate(360deg)}}
     .hint{display:none;max-width:none;margin:10px 0 0;color:var(--g5);font-size:13px;text-align:center}
@@ -41,7 +41,7 @@
 <body data-s="offline">
   <div class="app">
     <header>
-      <img class="logo" src="/fetcha-assets/logo-teal.png" alt="Fetcha">
+      <img class="logo" src="/fetcha-assets/logo-primary.png" alt="Fetcha">
     </header>
     <main role="status" aria-live="polite">
       <img class="hero" src="/fetcha-assets/runner-teal.png" alt="">

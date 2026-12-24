@@ -345,8 +345,8 @@ export async function createTomTomMap(
         },
       };
       mapLibre.addSource(sourceId, { type: "geojson", data: polygon });
-      mapLibre.addLayer({ id: fillId, type: "fill", source: sourceId, paint: { "fill-color": "#92DCCF", "fill-opacity": 0.22 } });
-      mapLibre.addLayer({ id: borderId, type: "line", source: sourceId, paint: { "line-color": "#2D6762", "line-width": 3 } });
+      mapLibre.addLayer({ id: fillId, type: "fill", source: sourceId, paint: { "fill-color": "#A7E6E1", "fill-opacity": 0.22 } });
+      mapLibre.addLayer({ id: borderId, type: "line", source: sourceId, paint: { "line-color": "#004F50", "line-width": 3 } });
       areaIds = [fillId, borderId, sourceId];
     };
     const restoreRoute = () => {
@@ -364,7 +364,7 @@ export async function createTomTomMap(
         type: "line",
         source: sourceId,
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": "#e45b36", "line-width": 5, "line-opacity": 0.9 },
+        paint: { "line-color": "#006060", "line-width": 5, "line-opacity": 0.9 },
       });
       routeIds = [layerId, sourceId];
     };

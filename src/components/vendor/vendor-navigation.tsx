@@ -116,7 +116,7 @@ export function VendorNavigation() {
 
   const brand = (
     <>
-      <Image className="vendor-brand-logo" src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} priority />
+      <Image className="vendor-brand-logo" src="/fetcha-assets/logo-primary.png" alt="Fetcha" width={2314} height={584} priority />
       <em>Vendor</em>
     </>
   );

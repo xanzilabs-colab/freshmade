@@ -16,7 +16,7 @@ export function MobileLandingHeader() {
     <>
       <header className="mhead" id="mHead">
         <a className="brand" href="#/" aria-label="Fetcha home">
-          <Image src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} priority />
+          <Image src="/fetcha-assets/logo-primary.png" alt="Fetcha" width={2314} height={584} priority />
         </a>
         <button className="burger" id="mBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mMenu">
           <i /><i /><i />
@@ -28,7 +28,7 @@ export function MobileLandingHeader() {
         <aside className="mpanel" role="dialog" aria-modal="true" aria-label="Mobile navigation">
           <div className="mmenu-top">
             <a className="brand" href="#/" aria-label="Fetcha home">
-              <Image src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} />
+              <Image src="/fetcha-assets/logo-primary.png" alt="Fetcha" width={2314} height={584} />
             </a>
             <button className="mclose" id="mClose" type="button" aria-label="Close menu"><i /><i /></button>
           </div>

@@ -33,8 +33,8 @@ export function Loader({
   >
     <span className="fm-loader-content">
       <picture>
-        <source srcSet="/assets/loader/fetcha-runner-static.svg" media="(prefers-reduced-motion: reduce)" />
-        <img src="/assets/loader/fetcha-runner-loader.svg" alt="Loading" style={{ width: size, height: "auto" }} />
+        <source srcSet="/assets/loader/fetcha-runner-static-brand.svg" media="(prefers-reduced-motion: reduce)" />
+        <img src="/assets/loader/fetcha-runner-loader-brand.svg" alt="Loading" style={{ width: size, height: "auto" }} />
       </picture>
       {label && <span className="fm-loader-label">{label}</span>}
     </span>

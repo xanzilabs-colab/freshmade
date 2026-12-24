@@ -103,23 +103,23 @@ function ParcelArt() {
     <path d="M24 50 56 28h96l-32 22z" fill="#FFD87A" />
     <path d="M120 50 152 28v70l-32 22z" fill="#E5A82E" />
     <path d="M24 50h96v70H24z" fill="#FFC149" />
-    <path d="M64 50h16v70H64z" fill="#FFF4DC" />
+    <path d="M64 50h16v70H64z" fill="#F7F1E6" />
     <path d="M64 50h16l32-22H96z" fill="#E5C382" />
-    <circle cx="42" cy="88" r="4" fill="#2D6762" />
-    <circle cx="102" cy="88" r="4" fill="#2D6762" />
-    <path d="M52 102q22 14 44 0" fill="none" stroke="#2D6762" strokeWidth="4" strokeLinecap="round" />
+    <circle cx="42" cy="88" r="4" fill="#004F50" />
+    <circle cx="102" cy="88" r="4" fill="#004F50" />
+    <path d="M52 102q22 14 44 0" fill="none" stroke="#004F50" strokeWidth="4" strokeLinecap="round" />
   </svg>;
 }
 
 function BagArt() {
   return <svg viewBox="0 0 120 150" aria-hidden="true">
     <g transform="rotate(6 60 95)">
-      <path d="M46 36c-6-8 6-12 0-20M66 38c-6-8 6-12 0-20M86 36c-6-8 6-12 0-20" fill="none" stroke="#FFF4DC" strokeWidth="4" strokeLinecap="round" opacity=".75" />
+      <path d="M46 36c-6-8 6-12 0-20M66 38c-6-8 6-12 0-20M86 36c-6-8 6-12 0-20" fill="none" stroke="#F7F1E6" strokeWidth="4" strokeLinecap="round" opacity=".75" />
       <path d="M14 46h92l-6 98H20z" fill="#FFC149" />
-      <path d="M14 46h92l-1.2 18H15.2z" fill="#FFF4DC" />
+      <path d="M14 46h92l-1.2 18H15.2z" fill="#F7F1E6" />
       <path d="M88 64l-3 80" stroke="#E5C382" strokeWidth="5" />
-      <circle cx="44" cy="97" r="4" fill="#2D6762" /><circle cx="68" cy="97" r="4" fill="#2D6762" />
-      <path d="M46 110q11 11 22 0" fill="none" stroke="#2D6762" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="44" cy="97" r="4" fill="#004F50" /><circle cx="68" cy="97" r="4" fill="#004F50" />
+      <path d="M46 110q11 11 22 0" fill="none" stroke="#004F50" strokeWidth="4" strokeLinecap="round" />
     </g>
   </svg>;
 }

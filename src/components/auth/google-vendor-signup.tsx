@@ -73,7 +73,7 @@ export function GoogleVendorSignup() {
 
   return <main className="vendor-centered-page grid min-h-screen place-items-center px-4 py-8">
     <section className="card w-full max-w-lg p-6 sm:p-8">
-      <Link href="/order" aria-label="Fetcha home"><Image className="fetcha-auth-logo" src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} /></Link>
+      <Link href="/order" aria-label="Fetcha home"><Image className="fetcha-auth-logo" src="/fetcha-assets/logo-primary.png" alt="Fetcha" width={2314} height={584} /></Link>
       <Link href="/vendor/login" className="text-sm font-bold text-[var(--primary-700)]">{"<"} Vendor sign in</Link>
       <p className="mt-8 text-sm font-bold uppercase tracking-widest text-[var(--primary-700)]">Vendor account</p>
       <h1 className="mt-2 text-3xl font-black">Finish setting up your shop</h1>

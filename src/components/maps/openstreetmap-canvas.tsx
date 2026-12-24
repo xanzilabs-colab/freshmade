@@ -133,7 +133,7 @@ export function OpenStreetMapCanvas({ center, zoom, className, onMoveEnd }: Prop
     onPointerUp={handlePointerUp}
     onPointerCancel={handlePointerUp}
     onWheel={handleWheel}
-    style={{ position: "relative", overflow: "hidden", background: "#f2f6f6", touchAction: "none", cursor: "grab" }}
+    style={{ position: "relative", overflow: "hidden", background: "#E8F6F3", touchAction: "none", cursor: "grab" }}
   >
     {tiles.map((tile) => <Image
       key={`${mapZoom}-${tile.x}-${tile.y}`}
@@ -146,8 +146,8 @@ export function OpenStreetMapCanvas({ center, zoom, className, onMoveEnd }: Prop
       style={{ position: "absolute", left: tile.left, top: tile.top, width: 256, height: 256, maxWidth: "none", userSelect: "none" }}
     />)}
     <div style={{ position: "absolute", right: 12, bottom: 32, zIndex: 3, display: "grid", gap: 6 }} aria-label="Map zoom controls">
-      <button type="button" aria-label="Zoom in" onPointerDown={(event) => event.stopPropagation()} onClick={() => setMapZoom((current) => Math.min(19, current + 1))} style={{ width: 40, height: 40, borderRadius: 12, border: "1px solid #e2eaea", background: "#fff", color: "#0d2423", fontSize: 24, fontWeight: 800, boxShadow: "0 4px 14px rgba(5,60,58,.12)" }}>+</button>
-      <button type="button" aria-label="Zoom out" onPointerDown={(event) => event.stopPropagation()} onClick={() => setMapZoom((current) => Math.max(3, current - 1))} style={{ width: 40, height: 40, borderRadius: 12, border: "1px solid #e2eaea", background: "#fff", color: "#0d2423", fontSize: 24, fontWeight: 800, boxShadow: "0 4px 14px rgba(5,60,58,.12)" }}>−</button>
+      <button type="button" aria-label="Zoom in" onPointerDown={(event) => event.stopPropagation()} onClick={() => setMapZoom((current) => Math.min(19, current + 1))} style={{ width: 40, height: 40, borderRadius: 12, border: "1px solid #e2eaea", background: "#fff", color: "#0F2D2D", fontSize: 24, fontWeight: 800, boxShadow: "0 4px 14px rgba(0,79,80,.12)" }}>+</button>
+      <button type="button" aria-label="Zoom out" onPointerDown={(event) => event.stopPropagation()} onClick={() => setMapZoom((current) => Math.max(3, current - 1))} style={{ width: 40, height: 40, borderRadius: 12, border: "1px solid #e2eaea", background: "#fff", color: "#0F2D2D", fontSize: 24, fontWeight: 800, boxShadow: "0 4px 14px rgba(0,79,80,.12)" }}>−</button>
     </div>
     <span style={{ position: "absolute", right: 4, bottom: 3, padding: "2px 4px", borderRadius: 3, background: "#ffffffd9", color: "#536968", fontSize: 10, pointerEvents: "none" }}>
       © OpenStreetMap contributors

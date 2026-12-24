@@ -1,19 +1,19 @@
 .admin-shell {
-  --bg: #f3f5f9;
-  --text-2: #68758a;
-  --muted: #78849a;
-  --line: #e4e8f0;
-  --border: #e4e8f0;
+  --bg: #fff;
+  --text-2: var(--fm-mute);
+  --muted: var(--fm-faint);
+  --line: var(--fm-line);
+  --border: var(--fm-line);
   --primary-600: var(--fm-teal);
   --primary-700: var(--fm-teal-dark);
   --primary-800: var(--fm-teal-dark);
   --primary-50: var(--fm-teal-bg);
   --danger: #b5363a;
   --danger-bg: #fff0ef;
-  --warn: #91620a;
+  --warn: #0F2D2D;
   min-height: 100vh;
-  background: #f3f5f9;
-  color: #172033;
+  background: #fff;
+  color: var(--fm-ink);
   font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -69,9 +69,9 @@
   display: block;
   height: auto;
   min-height: 72px;
-  border-bottom: 1px solid #e6e9f0;
+  border-bottom: 1px solid #E2EAEA;
   background: rgba(255, 255, 255, .94);
-  color: #172033;
+  color: var(--fm-ink);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
@@ -111,7 +111,7 @@
 .admin-wordmark small {
   display: block;
   margin-top: -3px;
-  color: #78849a;
+  color: #8A9D9C;
   font-size: 9px;
   font-weight: 800;
   letter-spacing: .14em;
@@ -127,7 +127,7 @@
 .admin-nav a {
   padding: 9px 13px;
   border-radius: 10px;
-  color: #59667b;
+  color: #536968;
   font-size: 13px;
   font-weight: 700;
   transition: background .16s ease, color .16s ease;
@@ -172,10 +172,10 @@
 }
 
 .admin-shell .card {
-  border: 1px solid #e5e9f1;
+  border: 1px solid #E2EAEA;
   border-radius: 17px;
   background: #fff;
-  box-shadow: 0 7px 24px rgba(29, 45, 80, .055);
+  box-shadow: 0 7px 24px rgba(0,79,80, .055);
 }
 
 .admin-shell .field {
@@ -183,16 +183,16 @@
   width: 100%;
   min-height: 47px;
   padding: 10px 13px;
-  border: 1px solid #dce2ec;
+  border: 1px solid #E2EAEA;
   border-radius: 10px;
   background: #fff;
-  color: #172033;
+  color: #0F2D2D;
   font-size: 14px;
   transition: border-color .16s ease, box-shadow .16s ease;
 }
 
 .admin-shell .field::placeholder {
-  color: #909bad;
+  color: #8A9D9C;
 }
 
 .admin-shell .field:focus {
@@ -228,30 +228,35 @@
 }
 
 .admin-shell .btn-primary:hover:not(:disabled) {
-  background: var(--fm-teal-dark);
+  background: var(--fm-teal-hover);
   box-shadow: 0 6px 14px color-mix(in srgb, var(--fm-teal) 20%, transparent);
   transform: translateY(-1px);
 }
 
+.admin-shell .btn:not(.btn-danger):not(.btn-secondary):not(.btn-light):active:not(:disabled) {
+  background: var(--fm-teal-press);
+  transform: scale(.985);
+}
+
 .admin-shell .btn-secondary {
-  border-color: #dce2ec;
-  background: #fff;
-  color: #34415a;
+  border-color: #E2EAEA;
+  background: var(--fm-cream);
+  color: #0F2D2D;
 }
 
 .admin-shell .btn-secondary:hover:not(:disabled) {
-  background: #f5f7fb;
+  background: var(--fm-teal-bg);
 }
 
 .admin-shell .btn-light {
-  border-color: #dce2ec;
-  background: #f5f7fb;
-  color: #34415a;
+  border-color: #E2EAEA;
+  background: var(--fm-cream);
+  color: #0F2D2D;
 }
 
 .admin-shell .btn-light:hover:not(:disabled) {
-  border-color: #cbd4e4;
-  background: #edf1f8;
+  border-color: var(--fm-teal);
+  background: #E8F6F3;
 }
 
 .admin-shell .btn:disabled {
@@ -281,7 +286,7 @@
   padding: 42px 24px 58px;
   background:
     radial-gradient(ellipse at 12% 5%, color-mix(in srgb, var(--fm-teal) 9%, transparent), transparent 38%),
-    radial-gradient(ellipse at 92% 93%, rgba(241, 174, 70, .12), transparent 32%);
+    radial-gradient(ellipse at 92% 93%, rgba(255,193,73, .12), transparent 32%);
 }
 
 .admin-login-layout {
@@ -289,10 +294,10 @@
   width: min(1020px, 100%);
   grid-template-columns: 1.04fr .96fr;
   overflow: hidden;
-  border: 1px solid #e4e8f0;
+  border: 1px solid #E2EAEA;
   border-radius: 25px;
   background: #fff;
-  box-shadow: 0 24px 70px rgba(27, 41, 72, .14);
+  box-shadow: 0 24px 70px rgba(0,79,80, .14);
 }
 
 .admin-login-intro {
@@ -303,7 +308,7 @@
   justify-content: space-between;
   overflow: hidden;
   padding: 42px;
-  background: linear-gradient(145deg, #172641 0%, #233d73 100%);
+  background: linear-gradient(145deg, #004F50 0%, #006060 100%);
   color: #fff;
 }
 
@@ -360,7 +365,7 @@
 
 .admin-login-copy small,
 .admin-login-kicker {
-  color: #b9cbff;
+  color: #A7E6E1;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: .16em;
@@ -378,7 +383,7 @@
 
 .admin-login-copy p {
   max-width: 360px;
-  color: #d3dcf0;
+  color: #E8F6F3;
   font-size: 14px;
   line-height: 1.8;
 }
@@ -395,7 +400,7 @@
   border: 1px solid rgba(255, 255, 255, .18);
   border-radius: 9px;
   background: rgba(255, 255, 255, .07);
-  color: #e6ecfa;
+  color: #E8F6F3;
   font-size: 11px;
   font-weight: 700;
 }
@@ -419,7 +424,7 @@
 
 .admin-login-card h1 {
   margin: 8px 0 8px;
-  color: #172033;
+  color: #0F2D2D;
   font-size: 32px;
   font-weight: 800;
   letter-spacing: -.045em;
@@ -427,21 +432,21 @@
 
 .admin-login-card .admin-login-description {
   margin: 0;
-  color: #68758a;
+  color: #536968;
   font-size: 14px;
   line-height: 1.7;
 }
 
 .admin-login-card label {
   display: block;
-  color: #34415a;
+  color: #0F2D2D;
   font-size: 13px;
   font-weight: 700;
 }
 
 .admin-login-card .admin-login-help {
   margin: 18px 0 0;
-  color: #78849a;
+  color: #8A9D9C;
   font-size: 12px;
   line-height: 1.7;
 }
@@ -463,7 +468,7 @@
 
 .admin-shell .admin-account-panel > p {
   margin: 6px 0 0;
-  color: #68758a;
+  color: #536968;
   font-size: 13px;
   line-height: 1.6;
 }
@@ -488,8 +493,8 @@
   margin-top: 15px;
   padding: 8px 11px;
   border-radius: 999px;
-  background: #eaf6ed;
-  color: #28643a;
+  background: #E8F6F3;
+  color: #004F50;
   font-size: 12px;
   font-weight: 800;
 }
@@ -498,7 +503,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #37a25a;
+  background: #006060;
   content: "";
 }
 
@@ -615,8 +620,8 @@
 
 .admin-promo-alert.is-success {
   border-color: #bee6cd;
-  background: #effaf2;
-  color: #226b3d;
+  background: #E8F6F3;
+  color: #004F50;
 }
 
 .admin-promo-templates {
@@ -635,36 +640,36 @@
   border: 1px solid var(--fm-line);
   border-radius: 19px;
   background: linear-gradient(120deg, var(--fm-soft2) 30%, var(--fm-teal-bg));
-  color: #172033;
+  color: #0F2D2D;
   text-align: left;
   transition: transform .18s ease, box-shadow .18s ease;
 }
 
 .admin-promo-template:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 28px rgba(29, 45, 80, .11);
+  box-shadow: 0 12px 28px rgba(0,79,80, .11);
 }
 
 .admin-promo-template--orange {
-  border-color: #f1dbc1;
-  background: linear-gradient(120deg, #fff1df 30%, #ffd29c);
+  border-color: #E2EAEA;
+  background: linear-gradient(120deg, #F7F1E6 30%, #F7F1E6);
 }
 
 .admin-promo-template--weekend-feast-hero {
-  border-color: #e63946;
-  background: linear-gradient(120deg, #a9212b, #e63946);
-  color: #fff;
+  border-color: var(--fm-line);
+  background: var(--fm-cream);
+  color: var(--fm-ink);
 }
 
 .admin-promo-template--payday-combo-split {
-  border-color: #f77f00;
-  background: linear-gradient(120deg, #b85c00, #f77f00);
-  color: #fff;
+  border-color: #FFC149;
+  background: var(--fm-cream);
+  color: var(--fm-ink);
 }
 
 .admin-promo-template--flash-deal-strip {
-  border-color: #1d3557;
-  background: linear-gradient(120deg, #14253f, #1d3557);
+  border-color: #004F50;
+  background: linear-gradient(120deg, #006060, #004F50);
   color: #fff;
 }
 
@@ -676,16 +681,18 @@
 }
 
 .admin-promo-template--orange .admin-promo-template-label {
-  color: #a65108;
+  color: #004F50;
 }
 
 .admin-promo-template--weekend-feast-hero .admin-promo-template-label,
-.admin-promo-template--payday-combo-split .admin-promo-template-label,
 .admin-promo-template--flash-deal-strip .admin-promo-template-label,
 .admin-promo-template--weekend-feast-hero>span:not(.admin-promo-template-label),
-.admin-promo-template--payday-combo-split>span:not(.admin-promo-template-label),
 .admin-promo-template--flash-deal-strip>span:not(.admin-promo-template-label) {
   color: rgba(255,255,255,.88);
+}
+
+.admin-promo-template--payday-combo-split .admin-promo-template-label {
+  color: var(--fm-teal-dark);
 }
 
 .admin-promo-template strong {
@@ -708,7 +715,7 @@
   margin-top: 7px;
   padding: 8px 13px;
   border-radius: 999px;
-  background: #ed8b26;
+  background: #006060;
   color: #fff!important;
   font-size: 12px!important;
   font-weight: 750;
@@ -762,12 +769,13 @@
 }
 
 .admin-promo-ad-preview--weekend-feast-hero {
-  background: #e63946;
+  background: var(--fm-teal-dark);
 }
 
 .admin-promo-ad-preview--payday-combo-split {
   align-items: center;
-  background: #f77f00;
+  background: var(--fm-cream);
+  color: var(--fm-ink);
 }
 
 .admin-promo-ad-preview--flash-deal-strip {
@@ -775,7 +783,7 @@
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
-  background: #1d3557;
+  background: #004F50;
 }
 
 .admin-promo-ad-image-picker {
@@ -806,7 +814,7 @@
   bottom: 10px;
   padding: 6px 9px;
   border-radius: 999px;
-  background: rgba(13,36,35,.78);
+  background: rgba(15,45,45,.78);
   color: #fff;
   font-size: 10px;
   font-weight: 750;
@@ -875,6 +883,12 @@
   color: rgba(255,255,255,.92)!important;
 }
 
+.admin-promo-ad-preview.admin-promo-ad-preview--payday-combo-split .admin-promo-inline-eyebrow,
+.admin-promo-ad-preview.admin-promo-ad-preview--payday-combo-split .admin-promo-inline-title,
+.admin-promo-ad-preview.admin-promo-ad-preview--payday-combo-split .admin-promo-inline-description {
+  color: var(--fm-ink)!important;
+}
+
 .admin-promo-ad-preview .admin-promo-inline-title {
   min-height: 0;
   color: #fff;
@@ -894,14 +908,14 @@
   padding: 7px 12px;
   border-radius: 999px;
   background: #fff;
-  color: #141414;
+  color: #0F2D2D;
   font-size: 11px;
   font-weight: 800;
 }
 
 .admin-promo-ad-cta .admin-promo-inline-cta {
   width: 140px;
-  color: #141414;
+  color: #0F2D2D;
   font-size: 11px;
 }
 
@@ -941,21 +955,21 @@
 }
 
 .admin-promo-preview--orange {
-  background: linear-gradient(120deg, #fff1df 30%, #ffd29c);
+  background: linear-gradient(120deg, #F7F1E6 30%, #F7F1E6);
 }
 
 .admin-promo-preview--weekend-feast-hero {
-  background: linear-gradient(120deg, #a9212b, #e63946);
-  color: #fff;
+  background: var(--fm-cream);
+  color: var(--fm-ink);
 }
 
 .admin-promo-preview--payday-combo-split {
-  background: linear-gradient(120deg, #b85c00, #f77f00);
-  color: #fff;
+  background: var(--fm-cream);
+  color: var(--fm-ink);
 }
 
 .admin-promo-preview--flash-deal-strip {
-  background: linear-gradient(120deg, #14253f, #1d3557);
+  background: linear-gradient(120deg, #006060, #004F50);
   color: #fff;
 }
 
@@ -982,7 +996,7 @@
 
 .admin-promo-inline:hover,
 .admin-promo-inline:focus {
-  border-color: rgba(45, 103, 98, .25);
+  border-color: rgba(0,79,80, .25);
   outline: 0;
   background: rgba(255,255,255,.45);
 }
@@ -995,13 +1009,16 @@
 }
 
 .admin-promo-preview--orange .admin-promo-inline-eyebrow {
-  color: #a65108!important;
+  color: #004F50!important;
 }
 
 .admin-promo-preview--weekend-feast-hero .admin-promo-inline-eyebrow,
-.admin-promo-preview--payday-combo-split .admin-promo-inline-eyebrow,
 .admin-promo-preview--flash-deal-strip .admin-promo-inline-eyebrow {
   color: #fff!important;
+}
+
+.admin-promo-preview--payday-combo-split .admin-promo-inline-eyebrow {
+  color: var(--fm-teal-dark)!important;
 }
 
 .admin-promo-inline-title {
@@ -1022,13 +1039,16 @@
 }
 
 .admin-promo-preview--orange .admin-promo-inline-description {
-  color: #7a4a1a;
+  color: #004F50;
 }
 
 .admin-promo-preview--weekend-feast-hero .admin-promo-inline-description,
-.admin-promo-preview--payday-combo-split .admin-promo-inline-description,
 .admin-promo-preview--flash-deal-strip .admin-promo-inline-description {
   color: rgba(255,255,255,.88);
+}
+
+.admin-promo-preview--payday-combo-split .admin-promo-inline-description {
+  color: var(--fm-mute);
 }
 
 .admin-promo-preview-cta {
@@ -1038,7 +1058,7 @@
   margin-top: 4px;
   padding: 6px 12px;
   border-radius: 999px;
-  background: #ed8b26;
+  background: #006060;
   color: #fff;
   font-size: 12px;
   font-weight: 750;
@@ -1070,7 +1090,7 @@
   border: 4px solid rgba(255,255,255,.72);
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 12px 26px rgba(45,103,98,.2);
+  box-shadow: 0 12px 26px rgba(0,79,80,.2);
 }
 
 .admin-promo-image-picker img {
@@ -1083,7 +1103,7 @@
   position: absolute;
   inset: auto 0 0;
   padding: 8px 2px;
-  background: rgba(13,36,35,.72);
+  background: rgba(15,45,45,.72);
   color: #fff;
   font-size: 11px;
   font-weight: 700;
@@ -1109,7 +1129,7 @@
 .admin-promo-editor-fields>label {
   display: grid;
   gap: 6px;
-  color: #34415a;
+  color: #0F2D2D;
   font-size: 13px;
   font-weight: 750;
 }
@@ -1124,7 +1144,7 @@
 
 .admin-promo-duration legend {
   margin-bottom: 6px;
-  color: #34415a;
+  color: #0F2D2D;
   font-size: 13px;
   font-weight: 750;
 }
@@ -1135,7 +1155,7 @@
 
 .admin-promo-inline-help {
   margin: 0;
-  color: #68758a;
+  color: #536968;
   font-size: 12px;
   line-height: 1.5;
 }
@@ -1178,11 +1198,11 @@
   place-items: center;
   overflow: hidden;
   border-radius: 15px;
-  background: #e6eedc;
+  background: #E8F6F3;
 }
 
 .admin-promo-campaign-image--orange {
-  background: #fff0df;
+  background: #F7F1E6;
 }
 
 .admin-promo-campaign-image img {
@@ -1200,7 +1220,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  color: #78849a;
+  color: #8A9D9C;
   font-size: 11px;
   font-weight: 750;
   text-transform: capitalize;
@@ -1209,20 +1229,20 @@
 .admin-promo-status {
   padding: 4px 8px;
   border-radius: 999px;
-  background: #effaf2;
-  color: #226b3d;
+  background: #E8F6F3;
+  color: #004F50;
   text-transform: capitalize;
 }
 
 .admin-promo-status--paused,
 .admin-promo-status--expired {
-  background: #f1f3f7;
-  color: #68758a;
+  background: #F7F1E6;
+  color: #536968;
 }
 
 .admin-promo-status--scheduled {
-  background: #fff4df;
-  color: #91620a;
+  background: #F7F1E6;
+  color: #0F2D2D;
 }
 
 .admin-promo-campaign-copy h3 {
@@ -1239,7 +1259,7 @@
   display: block;
   margin: 0;
   overflow: hidden;
-  color: #68758a;
+  color: #536968;
   font-size: 12px;
   line-height: 1.45;
   text-overflow: ellipsis;
@@ -1247,7 +1267,7 @@
 
 .admin-promo-campaign-copy small {
   margin-top: 4px;
-  color: #78849a;
+  color: #8A9D9C;
 }
 
 .admin-promo-campaign-actions {
@@ -1275,7 +1295,7 @@
 
 .admin-promo-empty {
   padding: 22px;
-  color: #68758a;
+  color: #536968;
   font-size: 14px;
 }
 

@@ -18,14 +18,14 @@ const items = [
 const LIVE_STATUSES = ["pending_payment", "confirmed", "scheduled", "awaiting_vendor", "preparing", "ready", "picked_up", "out_for_delivery"];
 
 const navIconAssets = {
-  eats: ["/assets/icons-more/eats-unselected.svg", "/assets/icons-more/eats-selected.svg"],
+  eats: ["/assets/icons-more/eats-unselected.svg", "/assets/icons-more/eats-selected-brand.svg"],
   shops: ["/assets/icons-more/Shops.svg", "/assets/icons-more/Shops-selected.svg"],
-  orders: ["/assets/icons-more/orders.svg", "/assets/icons-more/orders-selected.svg"],
-  profile: ["/assets/icons-more/profile.svg", "/assets/icons-more/profile-selected.svg"],
+  orders: ["/assets/icons-more/orders.svg", "/assets/icons-more/orders-selected-brand.svg"],
+  profile: ["/assets/icons-more/profile.svg", "/assets/icons-more/profile-selected-brand.svg"],
 } as const;
 
 function NavIcon({ name, active }: { name: (typeof items)[number]["icon"]; active: boolean }) {
-  if (name === "parcel") return <Image src="/assets/loader/fetcha-runner-static.svg" alt="" width={24} height={24} className="cm-runner-static-icon" />;
+  if (name === "parcel") return <Image src="/assets/loader/fetcha-runner-static-brand.svg" alt="" width={24} height={24} className="cm-runner-static-icon" />;
   const [unselected, selected] = navIconAssets[name];
   return <Image key={active ? selected : unselected} src={active ? selected : unselected} alt="" width={24} height={24} className={name === "shops" ? "cm-shops-icon" : undefined} />;
 }

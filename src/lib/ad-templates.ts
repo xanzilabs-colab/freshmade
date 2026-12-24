@@ -24,7 +24,7 @@ export const AD_TEMPLATES = [
     headline: "Weekend Family Kota Feast",
     subtext: "Loaded double kotas + 2L cold drink combo",
     ctaLabel: "Order Now",
-    accentColor: "#E63946",
+    accentColor: "#006060",
     imageUrl: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=1200&q=85",
   },
   {
@@ -35,7 +35,7 @@ export const AD_TEMPLATES = [
     headline: "Lunch Special Deal",
     subtext: "Freshly grilled chicken & chips ready for fast delivery",
     ctaLabel: "Claim Deal",
-    accentColor: "#F77F00",
+    accentColor: "#FFC149",
     imageUrl: "https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?auto=format&fit=crop&w=600&q=85",
   },
   {
@@ -46,13 +46,13 @@ export const AD_TEMPLATES = [
     headline: "🔥 Buy 2 Kotas, Get Free Chips Today!",
     subtext: "",
     ctaLabel: "View Deal",
-    accentColor: "#1D3557",
+    accentColor: "#004F50",
     imageUrl: "https://images.unsplash.com/photo-1572802419224-296b0aeee0d9?auto=format&fit=crop&w=240&q=85",
   },
 ] satisfies AdTemplate[];
 
 export const AD_CAMPAIGN_ACCENT_COLORS = [
-  ...new Set([...AD_TEMPLATES.map((template) => template.accentColor), "#439891", "#FFC149"]),
+  ...new Set([...AD_TEMPLATES.map((template) => template.accentColor), "#006060", "#FFC149"]),
 ];
 export const DEFAULT_AD_CAMPAIGN_ACCENT_COLOR = AD_CAMPAIGN_ACCENT_COLORS[0];
 

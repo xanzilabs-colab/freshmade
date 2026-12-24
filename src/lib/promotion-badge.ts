@@ -119,8 +119,8 @@ export function mixHex(a: string, b: string, amountOfB: number) {
   return `#${mix(ar, br)}${mix(ag, bg)}${mix(ab, bb)}`;
 }
 export function gradientFromAccent(accent: string) {
-  const base = HEX.test(accent) ? accent : "#439891";
-  const ink = "#0B2A2A";
+  const base = HEX.test(accent) ? accent : "#006060";
+  const ink = "#0F2D2D";
   const [r, g, b] = toRgb(base);
   return {
     g1: mixHex(base, ink, 0.32),

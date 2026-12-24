@@ -35,7 +35,7 @@ export type TrackingDetails = {
 
 const STAGE: Record<string, number> = { pending_payment: 0, confirmed: 0, scheduled: 0, awaiting_vendor: 0, preparing: 1, ready: 2, picked_up: 3, out_for_delivery: 4, delivered: 5, collected: 5 };
 const HEAD = ["Order sent", "Preparing your food", "Ready for pickup", "Order collected", "On the way", "Delivered"];
-const TONE = ["#FFF4DC", "#FFE7AE", "#FFC149", "#C4ECE4", "#92DCCF", "#92DCCF"];
+const TONE = ["#F7F1E6", "#E8F6F3", "#F7F1E6", "#A7E6E1", "#E8F6F3", "#A7E6E1"];
 const art = (name: string) => `/fetcha-assets/tracking/${name}.webp`;
 const ART = [["sent-1", "sent-2"], ["preparing-1"], ["ready-1", "ready-2"], ["collected-1"], ["on-the-way-1"], ["delivered-1"]];
 // Development only, so the map can be seen before the API sends coordinates.
@@ -399,7 +399,7 @@ function TrackingMap({ orderId, shop, home, driver, driverTrackingActive, onRout
         type: "line",
         source: "route",
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": "#2D6762", "line-width": 5 },
+        paint: { "line-color": "#004F50", "line-width": 5 },
       });
     }
     const source = m.getSource("route") as GeoJSONSource;
@@ -718,7 +718,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
 
   return <div className="otk">
     <TrackingMap orderId={orderId} shop={shop} home={home} driver={driver} driverTrackingActive={stage === 4} onRouteDurationChange={onRouteDurationChange} />
-    <header className="otk-head" style={{ ["--tone" as string]: stopped ? "#f2f6f6" : TONE[stage] }}>
+    <header className="otk-head" style={{ ["--tone" as string]: stopped ? "#E8F6F3" : TONE[stage] }}>
       <div className="otk-nav">
         <button className="otk-round" type="button" aria-label="Back to orders" onClick={backToOrders}>‹</button>
         {supportStatus?.eligible && <Link className="otk-help" href={helpHref}>Help</Link>}

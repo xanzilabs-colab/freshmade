@@ -129,7 +129,7 @@ export default function VendorLocationMapPicker({
     }
   }
 
-  return <div className="fixed inset-0 z-[100] bg-[#0d2423]" role="dialog" aria-modal="true" aria-label="Choose your shop location">
+  return <div className="fixed inset-0 z-[100] bg-[#0F2D2D]" role="dialog" aria-modal="true" aria-label="Choose your shop location">
     {hasMap
       ? <TomTomMapCanvas
         className="absolute inset-0 h-full w-full"
@@ -152,39 +152,39 @@ export default function VendorLocationMapPicker({
       : <div className="absolute inset-0 grid place-items-center p-8 text-center font-bold text-white" role="alert">{mapError || "TomTom map is unavailable. Close the map and enter coordinates manually."}</div>}
 
     <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] flex justify-center px-3 pt-[max(12px,env(safe-area-inset-top))]">
-      <div className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/60 bg-white/95 p-1.5 shadow-[0_12px_40px_#0d242340] backdrop-blur-xl">
+      <div className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/60 bg-white/95 p-1.5 shadow-[0_12px_40px_#0F2D2D40] backdrop-blur-xl">
         {hasMap && <>
-        <div className="flex shrink-0 rounded-full bg-[#f2f6f6] p-1">
-          <button type="button" className={`rounded-full px-3 py-2 text-xs font-extrabold ${tileStyle === "roadmap" ? "bg-[#2D6762] text-white" : "text-[#536968]"}`} aria-pressed={tileStyle === "roadmap"} onClick={() => { setTileStyle("roadmap"); setPinConfirmed(false); }}>Map</button>
-          <button type="button" className={`rounded-full px-3 py-2 text-xs font-extrabold ${tileStyle === "satellite" ? "bg-[#2D6762] text-white" : "text-[#536968]"}`} aria-pressed={tileStyle === "satellite"} onClick={() => setTileStyle("satellite")}>Satellite</button>
+        <div className="flex shrink-0 rounded-full bg-[#E8F6F3] p-1">
+          <button type="button" className={`rounded-full px-3 py-2 text-xs font-extrabold ${tileStyle === "roadmap" ? "bg-[#004F50] text-white" : "text-[#536968]"}`} aria-pressed={tileStyle === "roadmap"} onClick={() => { setTileStyle("roadmap"); setPinConfirmed(false); }}>Map</button>
+          <button type="button" className={`rounded-full px-3 py-2 text-xs font-extrabold ${tileStyle === "satellite" ? "bg-[#004F50] text-white" : "text-[#536968]"}`} aria-pressed={tileStyle === "satellite"} onClick={() => setTileStyle("satellite")}>Satellite</button>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <button type="button" className="grid h-9 w-9 place-items-center rounded-full text-lg font-bold text-[#0d2423] hover:bg-[#f2f6f6] disabled:opacity-40" aria-label="Zoom in" disabled={!map || locked} onClick={() => map?.setZoom((map.getZoom() ?? 15) + 1)}>+</button>
-          <button type="button" className="grid h-9 w-9 place-items-center rounded-full text-lg font-bold text-[#0d2423] hover:bg-[#f2f6f6] disabled:opacity-40" aria-label="Zoom out" disabled={!map || locked} onClick={() => map?.setZoom((map.getZoom() ?? 15) - 1)}>−</button>
+          <button type="button" className="grid h-9 w-9 place-items-center rounded-full text-lg font-bold text-[#0F2D2D] hover:bg-[#E8F6F3] disabled:opacity-40" aria-label="Zoom in" disabled={!map || locked} onClick={() => map?.setZoom((map.getZoom() ?? 15) + 1)}>+</button>
+          <button type="button" className="grid h-9 w-9 place-items-center rounded-full text-lg font-bold text-[#0F2D2D] hover:bg-[#E8F6F3] disabled:opacity-40" aria-label="Zoom out" disabled={!map || locked} onClick={() => map?.setZoom((map.getZoom() ?? 15) - 1)}>−</button>
         </div>
         <span className="h-7 w-px shrink-0 bg-black/10" />
-        <button type="button" className={`shrink-0 rounded-full px-3 py-2 text-xs font-extrabold ${locked ? "bg-[#92DCCF] text-[#2D6762]" : "bg-[#2D6762] text-white"}`} aria-pressed={locked} onClick={() => { setLocked((value) => !value); setTool(null); setMessage(""); }}>
+        <button type="button" className={`shrink-0 rounded-full px-3 py-2 text-xs font-extrabold ${locked ? "bg-[#A7E6E1] text-[#004F50]" : "bg-[#004F50] text-white"}`} aria-pressed={locked} onClick={() => { setLocked((value) => !value); setTool(null); setMessage(""); }}>
           {locked ? "🔒 Locked" : "🔓 Lock map"}
         </button>
-        <button type="button" className={`shrink-0 rounded-full px-3 py-2 text-xs font-extrabold disabled:opacity-40 ${tool === "pin" ? "bg-[#e45b36] text-white" : "text-[#0d2423] hover:bg-[#f2f6f6]"}`} disabled={!locked || !hasMap} aria-pressed={tool === "pin"} onClick={() => { setTool("pin"); setSelectionMode("pin"); setPin(null); setPinConfirmed(false); setMessage(tileStyle === "satellite" ? "Tap your exact shop entrance." : "Switch to satellite view to confirm a pickup pin."); }}>
+        <button type="button" className={`shrink-0 rounded-full px-3 py-2 text-xs font-extrabold disabled:opacity-40 ${tool === "pin" ? "bg-[#006060] text-white" : "text-[#0F2D2D] hover:bg-[#E8F6F3]"}`} disabled={!locked || !hasMap} aria-pressed={tool === "pin"} onClick={() => { setTool("pin"); setSelectionMode("pin"); setPin(null); setPinConfirmed(false); setMessage(tileStyle === "satellite" ? "Tap your exact shop entrance." : "Switch to satellite view to confirm a pickup pin."); }}>
           Add pin
         </button>
-        <button type="button" className={`shrink-0 rounded-full px-3 py-2 text-xs font-extrabold disabled:opacity-40 ${tool === "area" ? "bg-[#e45b36] text-white" : "text-[#0d2423] hover:bg-[#f2f6f6]"}`} disabled={!locked || !hasMap} aria-pressed={tool === "area"} onClick={() => { setTool("area"); setAreaStart(null); setSelectionMode("area"); setAreaBounds(null); setMessage(pinConfirmed ? "Tap two opposite corners of the operating area." : "Place and confirm a pickup pin on satellite view first."); }}>
+        <button type="button" className={`shrink-0 rounded-full px-3 py-2 text-xs font-extrabold disabled:opacity-40 ${tool === "area" ? "bg-[#006060] text-white" : "text-[#0F2D2D] hover:bg-[#E8F6F3]"}`} disabled={!locked || !hasMap} aria-pressed={tool === "area"} onClick={() => { setTool("area"); setAreaStart(null); setSelectionMode("area"); setAreaBounds(null); setMessage(pinConfirmed ? "Tap two opposite corners of the operating area." : "Place and confirm a pickup pin on satellite view first."); }}>
           Draw area
         </button>
         </>}
-        <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-xl text-[#536968] hover:bg-[#f2f6f6]" aria-label="Close location map" onClick={onClose}>×</button>
+        <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-xl text-[#536968] hover:bg-[#E8F6F3]" aria-label="Close location map" onClick={onClose}>×</button>
       </div>
     </div>
 
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1000] flex justify-center px-3 pb-[max(14px,env(safe-area-inset-bottom))]">
-      <div className="pointer-events-auto w-full max-w-xl rounded-3xl border border-white/60 bg-white/95 p-4 shadow-[0_12px_40px_#0d242340] backdrop-blur-xl sm:p-5">
-        <p className="text-sm font-extrabold text-[#0d2423]">{instructions}</p>
+      <div className="pointer-events-auto w-full max-w-xl rounded-3xl border border-white/60 bg-white/95 p-4 shadow-[0_12px_40px_#0F2D2D40] backdrop-blur-xl sm:p-5">
+        <p className="text-sm font-extrabold text-[#0F2D2D]">{instructions}</p>
         {message && <p className="mt-1 text-xs text-[#536968]" role="status">{message}</p>}
         {hasMap && !pinConfirmed && <p className="mt-1 text-xs font-semibold text-[#a63e26]">Satellite pickup-pin confirmation is required before saving.</p>}
         <div className="mt-3 flex gap-2">
-          <button type="button" className="flex-1 rounded-full border border-[#e2eaea] px-4 py-3 text-sm font-bold text-[#0d2423]" onClick={onClose}>Cancel</button>
-          <button type="button" className="flex-1 rounded-full bg-[#2D6762] px-4 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-40" disabled={!hasMap || !locked || !pinConfirmed || tileStyle !== "satellite" || (selectionMode === "area" && !areaBounds)} onClick={confirmSelection}>
+          <button type="button" className="flex-1 rounded-full border border-[#e2eaea] px-4 py-3 text-sm font-bold text-[#0F2D2D]" onClick={onClose}>Cancel</button>
+          <button type="button" className="flex-1 rounded-full bg-[#004F50] px-4 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-40" disabled={!hasMap || !locked || !pinConfirmed || tileStyle !== "satellite" || (selectionMode === "area" && !areaBounds)} onClick={confirmSelection}>
             Confirm location
           </button>
         </div>

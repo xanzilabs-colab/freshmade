@@ -11,7 +11,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <header className="admin-header">
       <div className="admin-header-inner">
         <Link className="admin-wordmark" href="/admin">
-          <Image src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} priority />
+          <Image src="/fetcha-assets/logo-primary.png" alt="Fetcha" width={2314} height={584} priority />
           <small>OPERATIONS CONSOLE</small>
         </Link>
         <nav className="admin-nav" aria-label="Admin navigation">

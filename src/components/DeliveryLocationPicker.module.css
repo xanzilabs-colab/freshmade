@@ -3,8 +3,8 @@
   inset: 0;
   z-index: 12000;
   overflow: hidden;
-  background: #f2f6f6;
-  color: #0d2423;
+  background: #E8F6F3;
+  color: #0F2D2D;
   font-family: inherit;
 }
 
@@ -38,8 +38,8 @@
   transform: translate(-50%, -50%);
   border: 2px solid #fff;
   border-radius: 50% 50% 50% 0;
-  background: #e45b36;
-  box-shadow: 0 2px 12px #0d242366;
+  background: #006060;
+  box-shadow: 0 2px 12px #0F2D2D66;
   pointer-events: none;
 }
 
@@ -70,7 +70,7 @@
   border-radius: 24px;
   padding: 14px 16px;
   background: #ffffffed;
-  box-shadow: 0 10px 35px #0d242330;
+  box-shadow: 0 10px 35px #0F2D2D30;
   backdrop-filter: blur(14px);
 }
 
@@ -95,8 +95,8 @@
   place-items: center;
   border: 0;
   border-radius: 50%;
-  background: #f2f6f6;
-  color: #0d2423;
+  background: #E8F6F3;
+  color: #0F2D2D;
   font-size: 26px;
   cursor: pointer;
 }
@@ -118,8 +118,8 @@
   border: 1px solid #ffffffb8;
   border-radius: 14px;
   background: #fff;
-  color: #0d2423;
-  box-shadow: 0 5px 16px #0d242330;
+  color: #0F2D2D;
+  box-shadow: 0 5px 16px #0F2D2D30;
   cursor: pointer;
 }
 
@@ -157,7 +157,7 @@
   border: 1px solid #ffffffb8;
   border-radius: 14px;
   background: #ffffffed;
-  box-shadow: 0 5px 16px #0d242326;
+  box-shadow: 0 5px 16px #0F2D2D26;
   backdrop-filter: blur(14px);
 }
 
@@ -203,7 +203,7 @@
   border-radius: 14px;
   background: var(--fm-teal);
   color: #fff;
-  box-shadow: 0 5px 18px #0d242338;
+  box-shadow: 0 5px 18px #0F2D2D38;
   font: inherit;
   font-size: 15px;
   font-weight: 800;

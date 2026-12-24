@@ -235,7 +235,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
           </div>
         </aside>}
         {role === "vendor" && <aside className="vendor-auth-story">
-          <Link href="/" className="vendor-auth-brand"><Image className="fetcha-auth-logo" src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} priority /></Link>
+          <Link href="/" className="vendor-auth-brand"><Image className="fetcha-auth-logo" src="/fetcha-assets/logo-primary.png" alt="Fetcha" width={2314} height={584} priority /></Link>
           <p className="vendor-tag">{vendorMode === "sign_up" ? "For the makers" : "Your shop, all in one place"}</p>
           <h2>{vendorMode === "sign_up" ? <>Good food deserves<br />a place to <em>grow.</em></> : <>Your neighbourhood<br />shop starts <em>here.</em></>}</h2>
           <p className="vendor-auth-story-copy">{vendorMode === "sign_up"
@@ -246,8 +246,8 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
         </aside>}
         <section className={`${isAdmin ? "admin-login-card" : isDriver ? "driver-login-card" : `card vendor-auth-card w-full ${role === "vendor" ? "vendor-auth-form-card" : ""} p-6 sm:p-8`}`}>
         {isAdmin
-          ? <Link href="/" className="admin-login-home">{"<"} <Image className="fetcha-auth-logo" src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} /></Link>
-          : <Link href="/" className={isDriver ? "driver-login-home" : "font-bold text-[var(--primary-700)]"}>{"<"} <Image className="fetcha-auth-logo" src="/fetcha-assets/logo-teal.png" alt="Fetcha" width={2314} height={584} /></Link>}
+          ? <Link href="/" className="admin-login-home">{"<"} <Image className="fetcha-auth-logo" src="/fetcha-assets/logo-primary.png" alt="Fetcha" width={2314} height={584} /></Link>
+          : <Link href="/" className={isDriver ? "driver-login-home" : "font-bold text-[var(--primary-700)]"}>{"<"} <Image className="fetcha-auth-logo" src="/fetcha-assets/logo-primary.png" alt="Fetcha" width={2314} height={584} /></Link>}
         <p className={isAdmin ? "admin-login-kicker" : isDriver ? "driver-login-kicker" : "mt-8 text-sm font-bold uppercase tracking-widest text-[var(--primary-700)]"}>{isAdmin ? "Secure staff access" : `${role} portal`}</p>
         <h1 className={isDriver ? "driver-login-title" : "mt-2 text-3xl font-black"}>{role === "vendor" ? vendorMode === "sign_up" ? "Create your account" : title : title}</h1>
         <p className={isAdmin ? "admin-login-description" : isDriver ? "driver-login-description" : "mt-2 text-sm text-[var(--text-2)]"}>{role === "vendor" ? vendorMode === "sign_up" ? "Create your account with email and add your shop details. WhatsApp is optional and can be linked later." : "Sign in with WhatsApp, email and password, or an email code." : isAdmin ? "Sign in with your Fetcha administrator account." : "Use the staff account created for you."}</p>

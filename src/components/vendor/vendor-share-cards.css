@@ -2,13 +2,13 @@
 /* Layout: studio-style gallery of live HTML cards; one detail stage with a 3:4 / 9:16 switch.
    Palette: Fetcha teal, bag yellow, ink, tinted neutrals. Type: Baloo 2 for display, Varela Round for light text, both close to the Fetcha wordmark. */
 .vendor-share-cards-page{
-  --teal:#439891; --teal-deep:#2D6762; --yellow:#fdc04a; --ink:#101414;
-  --bg:#ffffff; --panel:#ffffff; --fg:#101414; --muted:#5c6b69; --line:#d5e0de; --seg:#dfe9e7;
+  --teal:#006060; --teal-deep:#004F50; --yellow:#FFC149; --ink:#0F2D2D;
+  --bg:#ffffff; --panel:#ffffff; --fg:#0F2D2D; --muted:#536968; --line:#e2eaea; --seg:#E8F6F3;
   --font:'Varela Round',system-ui,-apple-system,'Segoe UI',sans-serif;
   --display:'Baloo 2','Varela Round',system-ui,sans-serif;
 }
-.vendor-shell:has(.vendor-share-cards-page){background:#fff;color:#101414}
-.vendor-shell main.vendor-share-cards-page{width:100%;max-width:none;min-height:100vh;padding:20px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px));background:#fff;color:#101414}
+.vendor-shell:has(.vendor-share-cards-page){background:#fff;color:#0F2D2D}
+.vendor-shell main.vendor-share-cards-page{width:100%;max-width:none;min-height:100vh;padding:20px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px));background:#fff;color:#0F2D2D}
 @media (prefers-color-scheme: dark){.vendor-share-cards-page:not([data-theme="light"]){
   --bg:#0d1413; --panel:#16201f; --fg:#eaf2f1; --muted:#90a3a0; --line:#27363a; --seg:#1f2c2b; color-scheme:dark}}
 .vendor-share-cards-page[data-theme="dark"]{--bg:#0d1413; --panel:#16201f; --fg:#eaf2f1; --muted:#90a3a0; --line:#27363a; --seg:#1f2c2b; color-scheme:dark}
@@ -27,7 +27,7 @@
 .vendor-share-cards-page .seg button{border:0;background:transparent;padding:8px 16px;border-radius:99px;font-weight:700;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 .vendor-share-cards-page .seg button[aria-pressed="true"]{background:var(--teal);color:#fff}
 .vendor-share-cards-page .btn{min-height:44px;border:1px solid #9aafac;background:var(--panel);color:var(--fg);padding:9px 16px;border-radius:10px;font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:background .15s,border-color .15s,transform .15s}
-.vendor-share-cards-page .btn:hover{border-color:var(--teal);background:#f2f8f7}
+.vendor-share-cards-page .btn:hover{border-color:var(--teal);background:#E8F6F3}
 .vendor-share-cards-page .btn[disabled]{opacity:1;cursor:not-allowed}
 
 /* gallery */
@@ -51,7 +51,7 @@
 
 /* ============ CARDS ============ */
 .vendor-share-cards-page .card{position:relative;container-type:size;overflow:hidden;width:100%;aspect-ratio:3/4;border-radius:6%/4.5%;
-  font-family:var(--display);color:#111;background:#fff;isolation:isolate;--t:#439891}
+  font-family:var(--display);color:#0F2D2D;background:#fff;isolation:isolate;--t:#006060}
 .vendor-share-cards-page .card .tag,.vendor-share-cards-page .card .sub,.vendor-share-cards-page .card .share-sub,.vendor-share-cards-page .card .scan span,.vendor-share-cards-page .card .qrcard span,.vendor-share-cards-page .card .band-in span,.vendor-share-cards-page .card .foot span,.vendor-share-cards-page .card .rating em,.vendor-share-cards-page .card .scanrow p{font-family:'Varela Round',var(--font);font-weight:400}
 .vendor-share-cards-page .card .scanrow p b{font-family:var(--display);font-weight:700}
 .vendor-share-cards-page .card svg.shape{display:block;overflow:visible}
@@ -73,7 +73,7 @@
 .vendor-share-cards-page .c1 .bg{left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%}
 .vendor-share-cards-page .c1 .shade{inset:0;background:
   linear-gradient(180deg,rgba(0,0,0,.62) 0%,rgba(0,0,0,.30) 20%,rgba(0,0,0,.38) 42%,rgba(0,0,0,.80) 62%,#111 78%),
-  linear-gradient(160deg,rgba(67,152,145,.28),transparent 55%)}
+  linear-gradient(160deg,rgba(0,96,96,.28),transparent 55%)}
 .vendor-share-cards-page .c1 .dark{inset:0;background:#111;clip-path:polygon(0 73%,100% 55%,100% 100%,0 100%)}
 .vendor-share-cards-page .c1 .name{color:#fff;text-shadow:0 .6cqw 2.4cqw rgba(0,0,0,.45)}
 .vendor-share-cards-page .c1 .rating{color:#fff;text-shadow:0 .4cqw 1.6cqw rgba(0,0,0,.45)}
@@ -187,8 +187,8 @@
 .vendor-share-cards-page .c5.r916 .vr{left:33cqw;top:137cqw;height:22cqw}.vendor-share-cards-page .c5.r916 .band{height:16cqw}.vendor-share-cards-page .c5.r916 .band-in{bottom:4.4cqw}
 
 /* --- c6 : Burger House, teal header share --- */
-.vendor-share-cards-page .c6 .head{left:0;top:0;width:100%;height:40cqw;background:#439891}
-.vendor-share-cards-page .c6 .head2{left:0;top:0;width:100%;height:40cqw;background:#2D6762;clip-path:polygon(0 100%,0 40%,46% 100%)}
+.vendor-share-cards-page .c6 .head{left:0;top:0;width:100%;height:40cqw;background:#006060}
+.vendor-share-cards-page .c6 .head2{left:0;top:0;width:100%;height:40cqw;background:#004F50;clip-path:polygon(0 100%,0 40%,46% 100%)}
 .vendor-share-cards-page .c6 .mascot{left:7cqw;top:8cqw;width:25cqw;z-index:2;filter:drop-shadow(0 .8cqw 2cqw rgba(0,0,0,.45))}
 .vendor-share-cards-page .c6 .malana{left:0;top:0;width:100%;height:42cqw;object-fit:cover;object-position:50% 55%;z-index:1}
 .vendor-share-cards-page .c6 .panel{left:0;right:0;top:35cqw;bottom:0;background:#fff;border-radius:7cqw 7cqw 0 0;z-index:3}
@@ -200,7 +200,7 @@
 .vendor-share-cards-page .c6 .check{left:8cqw;top:70cqw;font-size:7.4cqw;font-weight:800;line-height:1.08;letter-spacing:-.02em;z-index:4}
 .vendor-share-cards-page .c6 .sub{left:8cqw;top:88cqw;width:42cqw;font-size:3.7cqw;color:#666;line-height:1.3;z-index:4}
 .vendor-share-cards-page .c6 .qr{right:7cqw;top:69cqw;width:27cqw;z-index:4}
-.vendor-share-cards-page .c6 .btn2{left:7cqw;right:7cqw;bottom:6cqw;height:11cqw;border-radius:99cqw;background:#439891;display:flex;align-items:center;justify-content:center;gap:2.6cqw;font-size:5cqw;font-weight:800;z-index:4;color:#111}
+.vendor-share-cards-page .c6 .btn2{left:7cqw;right:7cqw;bottom:6cqw;height:11cqw;border-radius:99cqw;background:#006060;display:flex;align-items:center;justify-content:center;gap:2.6cqw;font-size:5cqw;font-weight:800;z-index:4;color:#111}
 .vendor-share-cards-page .c6 .btn2 svg{width:5.4cqw;height:5.4cqw;fill:none;stroke:#111;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .vendor-share-cards-page .c6.r916 .head,.vendor-share-cards-page .c6.r916 .head2{height:54cqw}.vendor-share-cards-page .c6.r916 .mascot{top:12cqw;width:28cqw}
 .vendor-share-cards-page .c6.r916 .malana{height:56cqw}.vendor-share-cards-page .c6.r916 .panel{top:47cqw}
@@ -238,7 +238,7 @@
 /* --- shop logo badge (placeholder = Fetcha app icon). When the real shop logo is dropped in,
    set --pad:0 on .shop so the logo fills the whole circle. --- */
 .vendor-share-cards-page .shop{--pad:22%;display:grid;place-items:center;aspect-ratio:1;border-radius:50%;overflow:hidden;border:.9cqw solid #fff;box-shadow:0 1.2cqw 3.5cqw -.5cqw rgba(0,0,0,.4);z-index:6}
-.vendor-share-cards-page .shop.t{background:#439891}.vendor-share-cards-page .shop.w{background:#fff}
+.vendor-share-cards-page .shop.t{background:#006060}.vendor-share-cards-page .shop.w{background:#fff}
 .vendor-share-cards-page .shop img{width:100%;height:100%;object-fit:contain;padding:var(--pad)}
 .vendor-share-cards-page .c1 .shop{right:8cqw;top:62cqw;width:18cqw}.vendor-share-cards-page .c1.r916 .shop{top:88cqw;width:19cqw}
 .vendor-share-cards-page .c2 .shop{right:8cqw;top:80cqw;width:17cqw}.vendor-share-cards-page .c2.r916 .shop{top:95cqw;width:18cqw}
@@ -265,11 +265,11 @@
 .vendor-shell .vendor-share-cards-page .btn{min-height:44px;border:1px solid #8da7a3;border-radius:10px;background:#fff;color:#1b2927!important;box-shadow:none}
 .vendor-shell .vendor-share-cards-page .btn:hover:not(:disabled){border-color:var(--teal);background:#eff8f6}
 .vendor-shell .vendor-share-cards-page .btn-select-all[aria-pressed="true"],.vendor-shell .vendor-share-cards-page .btn-primary{border-color:var(--teal);background:var(--teal);color:#fff!important}
-.vendor-shell .vendor-share-cards-page .btn-select-all[aria-pressed="true"]:hover,.vendor-shell .vendor-share-cards-page .btn-primary:hover:not(:disabled){border-color:#2D6762;background:#2D6762}
+.vendor-shell .vendor-share-cards-page .btn-select-all[aria-pressed="true"]:hover,.vendor-shell .vendor-share-cards-page .btn-primary:hover:not(:disabled){border-color:#004F50;background:#004F50}
 .vendor-shell .vendor-share-cards-page .btn-primary:disabled{border-color:#c5d5d2;background:#e6efed;color:#36534f!important}
 .vendor-shell .vendor-share-cards-page .btn-clear:disabled{border-color:#d5e0de;background:#f3f6f5;color:#536968!important}
 .vendor-shell .vendor-share-cards-page .btn-whatsapp{border-color:var(--teal);background:var(--teal);color:#fff!important}
-.vendor-shell .vendor-share-cards-page .btn-whatsapp:hover{border-color:#2D6762;background:#2D6762}
+.vendor-shell .vendor-share-cards-page .btn-whatsapp:hover{border-color:#004F50;background:#004F50}
 .vendor-share-cards-page .selection-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 18px}
 .vendor-share-cards-page .selection-actions{display:flex;gap:8px;flex-wrap:wrap}
 .vendor-share-cards-page .selection-count{margin-left:auto;color:#40534f;font-size:13px;font-weight:700}
@@ -286,7 +286,7 @@
 .vendor-share-cards-page .storefront-link-field{display:flex;align-items:stretch;gap:8px;margin-top:5px}
 .vendor-share-cards-page .storefront-link-field input{min-width:0;flex:1;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#1b2927}
 .vendor-share-cards-page .storefront-link-copy{display:grid;width:44px;height:44px;flex:none;place-items:center;border:1px solid var(--teal);border-radius:10px;background:var(--teal);color:#fff;cursor:pointer}
-.vendor-share-cards-page .storefront-link-copy:hover{background:#2D6762}
+.vendor-share-cards-page .storefront-link-copy:hover{background:#004F50}
 .vendor-share-cards-page .storefront-link-copy:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .vendor-share-cards-page .storefront-link-copy svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .vendor-share-cards-page .export-host{position:fixed;top:0;left:-100000px;width:1080px;max-width:none;overflow:visible;pointer-events:none;z-index:-1}

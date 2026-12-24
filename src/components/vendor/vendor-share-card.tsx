@@ -9,13 +9,13 @@ const ASSETS = "/assets/share-cards-assets";
 export type ShareCardFormat = "r34" | "r916";
 
 export const SHARE_CARDS = [
-  { id: "spot-split", className: "c1", style: "Split diagonal", photo: "Grilled chicken", badge: "w", fallback: "logo-teal.webp", countLabel: "ratings", yellowStar: false, maxNameLines: 2 },
+  { id: "spot-split", className: "c1", style: "Split diagonal", photo: "Grilled chicken", badge: "w", fallback: "logo-primary.webp", countLabel: "ratings", yellowStar: false, maxNameLines: 2 },
   { id: "spot-burger", className: "c2", style: "Burger and sparks", photo: "Burger", badge: "t", fallback: "logo-white.webp", countLabel: "ratings", yellowStar: false, maxNameLines: 2 },
   { id: "spot-kota", className: "c3", style: "Burger on teal leaf", photo: "Burger", badge: "t", fallback: "logo-white.webp", countLabel: "ratings", yellowStar: false, maxNameLines: 2 },
-  { id: "fork-dark", className: "c4", style: "Dark photo poster", photo: "Grilled chicken", badge: "w", fallback: "logo-teal.webp", countLabel: "", yellowStar: false, maxNameLines: 2 },
+  { id: "fork-dark", className: "c4", style: "Dark photo poster", photo: "Grilled chicken", badge: "w", fallback: "logo-primary.webp", countLabel: "", yellowStar: false, maxNameLines: 2 },
   { id: "fork-light", className: "c5", style: "Light editorial", photo: "Kota", badge: "t", fallback: "logo-white.webp", countLabel: "reviews", yellowStar: true, maxNameLines: 1 },
   { id: "house-teal", className: "c6", style: "Teal header share", photo: "Street braai malana", badge: "t", fallback: "logo-white.webp", countLabel: "ratings", yellowStar: true, maxNameLines: 2 },
-  { id: "house-dark", className: "c7", style: "Dark share card", photo: "Burger and fries", badge: "w", fallback: "logo-teal.webp", countLabel: "ratings", yellowStar: true, maxNameLines: 1 },
+  { id: "house-dark", className: "c7", style: "Dark share card", photo: "Burger and fries", badge: "w", fallback: "logo-primary.webp", countLabel: "ratings", yellowStar: true, maxNameLines: 1 },
 ] as const;
 
 export type ShareCardDefinition = (typeof SHARE_CARDS)[number];
@@ -142,7 +142,7 @@ function ShareUpIcon() {
 }
 
 function Spark() {
-  return <svg className="spark" viewBox="0 0 90 150" fill="none" stroke="#439891" strokeWidth="15" strokeLinecap="round" aria-hidden="true">
+  return <svg className="spark" viewBox="0 0 90 150" fill="none" stroke="#006060" strokeWidth="15" strokeLinecap="round" aria-hidden="true">
     <path d="M38 10 L82 42" />
     <path d="M8 78 L70 83" />
     <path d="M20 140 L72 114" />
@@ -165,7 +165,7 @@ export function ShareCard({ card, format, vendorName, logoSrc, rating, qrDataUrl
         <img className="bg" src={`${ASSETS}/grilled-chicken.webp`} alt="Grilled chicken" />
         <div className="shade" />
         <div className="dark" />
-        <img className="logo" src={`${ASSETS}/logo-teal.png`} alt="Fetcha" />
+        <img className="logo" src={`${ASSETS}/logo-primary.png`} alt="Fetcha" />
         <ShareChip />
         {badge}{name}{ratingRow}
         <p className="tag">Flame-grilled. Good Vibes. Great Food.</p>
@@ -177,8 +177,8 @@ export function ShareCard({ card, format, vendorName, logoSrc, rating, qrDataUrl
     case "spot-burger":
       contents = <>
         <svg className="dark shape" viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="#111" d="M0 38 C 8 30, 22 22, 42 14 C 66 7, 86 2, 100 0 L100 100 L0 100 Z" /></svg>
-        <svg className="teal shape" viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="#439891" d="M0 100 C 3 66, 22 28, 52 12 C 74 3, 90 1, 100 0 L100 100 Z" /></svg>
-        <img className="logo" src={`${ASSETS}/logo-teal.png`} alt="Fetcha" />
+        <svg className="teal shape" viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="#006060" d="M0 100 C 3 66, 22 28, 52 12 C 74 3, 90 1, 100 0 L100 100 Z" /></svg>
+        <img className="logo" src={`${ASSETS}/logo-primary.png`} alt="Fetcha" />
         <ShareChip />
         <img className="burger" src={`${ASSETS}/burger.webp`} alt="Cheeseburger" />
         {badge}{name}{ratingRow}
@@ -196,9 +196,9 @@ export function ShareCard({ card, format, vendorName, logoSrc, rating, qrDataUrl
     case "spot-kota":
       contents = <>
         <svg className="dark shape" viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="#111" d="M0 38 C 8 30, 22 22, 42 14 C 66 7, 86 2, 100 0 L100 100 L0 100 Z" /></svg>
-        <svg className="blob shape" viewBox="0 0 45 75" preserveAspectRatio="none"><path fill="#439891" d="M33.7 0 L45 0 L45 72 C 30 72, 14 68, 8 62 C 2.5 57, 1 50, 4 44 C 9 35, 14 29, 20 20 C 25 13, 30 6, 33.7 0 Z" /></svg>
+        <svg className="blob shape" viewBox="0 0 45 75" preserveAspectRatio="none"><path fill="#006060" d="M33.7 0 L45 0 L45 72 C 30 72, 14 68, 8 62 C 2.5 57, 1 50, 4 44 C 9 35, 14 29, 20 20 C 25 13, 30 6, 33.7 0 Z" /></svg>
         <img className="burger" src={`${ASSETS}/burger.webp`} alt="Cheeseburger" />
-        <img className="logo" src={`${ASSETS}/logo-teal.png`} alt="Fetcha" />
+        <img className="logo" src={`${ASSETS}/logo-primary.png`} alt="Fetcha" />
         <ShareChip />
         {badge}{name}{ratingRow}
         <p className="tag">Burgers. Good Vibes. Great Food.</p>
@@ -211,7 +211,7 @@ export function ShareCard({ card, format, vendorName, logoSrc, rating, qrDataUrl
       contents = <>
         <img className="bg" src={`${ASSETS}/kota-cola.webp`} alt="Grilled chicken" />
         <div className="shade" />
-        <img className="logo" src={`${ASSETS}/logo-teal.png`} alt="Fetcha" />
+        <img className="logo" src={`${ASSETS}/logo-primary.png`} alt="Fetcha" />
         {ratingRow}
         {badge}{name}
         <p className="cuisine">Grilled chicken &middot; Sides &middot; Good vibes</p>
@@ -267,7 +267,7 @@ export function ShareCard({ card, format, vendorName, logoSrc, rating, qrDataUrl
         <p className="share">Share our restaurant</p>
         <p className="share-sub">Scan the QR code or share this card<br />to support our store on Fetcha.</p>
         <div className="corner" />
-        <div className="order">Order now on <img src={`${ASSETS}/logo-teal.png`} alt="Fetcha" /></div>
+        <div className="order">Order now on <img src={`${ASSETS}/logo-primary.png`} alt="Fetcha" /></div>
       </>;
       break;
   }
