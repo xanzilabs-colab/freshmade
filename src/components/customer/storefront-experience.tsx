@@ -232,7 +232,9 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
     router.push(`/v/${vendor.slug}/i/${productId}`);
   }
 
-  const prepLabel = vendor.prepMinutes ? `${vendor.prepMinutes} min prep` : "Ready now";
+  const prepLabel = vendor.prepMinutes
+    ? `${Math.max(0, vendor.prepMinutes - 5)} - ${vendor.prepMinutes + 5} min prep`
+    : "Ready now";
   const fulfilmentLabel = [
     vendor.acceptsDelivery ? "Delivery" : null,
     vendor.acceptsCollection ? "Collection" : null,
