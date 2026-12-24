@@ -1918,9 +1918,6 @@ export function MarketHome({
       {browseMode ? <>
         <div className="cm-browse-heading">
           <h1>{catalogueMode ? "Shop" : isBrowseScoped ? browseTitle : "Shop local stores"}</h1>
-          <p>{browseService?.id === "local-markets"
-            ? "Fresh fruit and vegetable bundles from nearby street-market sellers."
-            : catalogueMode ? "Browse products from local shops and fresh produce sellers." : isBrowseScoped ? `${browseTitle} shops and menus near ${area}` : "Explore shops and menus from every local group."}</p>
           <div className="cm-shoplist-search-row">
             <button className="cm-multi-search" type="button" onClick={openSearch}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>

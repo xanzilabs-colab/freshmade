@@ -5493,6 +5493,9 @@ body.is-landing .m-sign{border-radius:0!important}
   .cm-local-market-all-listings{grid-template-columns:repeat(5,minmax(0,1fr));max-width:1280px;width:100%;margin:0 auto}
   .cm-local-market-photo{height:150px}
 }
+@media(max-width:1023px){
+  .cm-browse-page .cm-local-market-rail .cm-local-market-card,.cm-browse-page .cm-local-market-rail .cm-local-market-view-all{flex-basis:calc((100vw - 56px)/2.1)}
+}
 @media(prefers-reduced-motion:reduce){
   .cm-local-market-overlay{animation:none}
 }
