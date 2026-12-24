@@ -58,7 +58,10 @@ export default function DeliveryLocationPicker({
   const updateCenter = useCallback((next: Point) => {
     const moved = Math.abs(lastCenter.current.lat - next.lat) > 0.00001
       || Math.abs(lastCenter.current.lng - next.lng) > 0.00001;
-    if (moved) setPinPositioned(true);
+    if (moved) {
+      setPinPositioned(true);
+      setError("");
+    }
     if (moved && gpsPoint.current) {
       const movedFromGps = Math.abs(gpsPoint.current.lat - next.lat) > 0.00003
         || Math.abs(gpsPoint.current.lng - next.lng) > 0.00003;
@@ -120,19 +123,22 @@ export default function DeliveryLocationPicker({
     }
   }
 
+  const poorGpsNeedsPinAdjustment = accuracy !== null
+    && accuracy > 30
+    && gpsPoint.current !== null
+    && (!pinAdjustedAfterPoorFix || (hasTomTomMap && tileStyle !== "satellite"));
+
   function confirm() {
     if (!pinPositioned || !point) {
       setError("Use your location, move the map, or enter coordinates before confirming the pin.");
       return;
     }
-    if (poorGpsNeedsPinAdjustment && (!pinAdjustedAfterPoorFix || (hasTomTomMap && tileStyle !== "satellite"))) {
+    if (poorGpsNeedsPinAdjustment) {
       setError("GPS accuracy is over 30 m. Check and adjust the pin before confirming.");
       return;
     }
     onConfirm({ formattedAddress: area, landmarkNote: landmarkNote.trim(), lat: point.lat, lng: point.lng, accuracy });
   }
-
-  const poorGpsNeedsPinAdjustment = accuracy !== null && accuracy > 30 && gpsPoint.current !== null;
 
   return <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="delivery-location-title">
     {hasTomTomMap
@@ -173,7 +179,7 @@ export default function DeliveryLocationPicker({
           className={styles.mapTool}
           aria-label="Map view"
           aria-pressed={tileStyle === "roadmap"}
-          onClick={() => setTileStyle("roadmap")}
+          onClick={() => { setTileStyle("roadmap"); setError(""); }}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z" /><path d="M9 3v15m6-12v15" /></svg>
         </button>
@@ -182,7 +188,7 @@ export default function DeliveryLocationPicker({
           className={styles.mapTool}
           aria-label="Satellite view"
           aria-pressed={tileStyle === "satellite"}
-          onClick={() => setTileStyle("satellite")}
+          onClick={() => { setTileStyle("satellite"); setError(""); }}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="16" cy="8" r="1.5" /><path d="m4 17 5-5 4 4 3-3 4 4" /></svg>
         </button>
@@ -206,12 +212,12 @@ export default function DeliveryLocationPicker({
         : accuracy === null
           ? point ? `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` : "No coordinates set"
           : point ? `GPS accuracy ±${Math.round(accuracy)} m · ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` : "No coordinates set"}</small>
+      {(error || locationError || poorGpsNeedsPinAdjustment) && <span className={styles.error} role="alert">
+        {error || locationError || "GPS accuracy is over 30 m. Check and adjust the pin before confirming."}
+      </span>}
     </p>
 
     <div className={styles.actions}>
-      {(error || locationError || poorGpsNeedsPinAdjustment) && <p className={styles.error} role="status">
-        {error || locationError || "GPS accuracy is over 30 m. Check and adjust the pin before confirming."}
-      </p>}
       {!hasTomTomMap && <div className="grid grid-cols-2 gap-2 text-left">
         <label className="text-xs font-semibold">Latitude
           <input className="field mt-1" type="number" step="any" min="-90" max="90" value={manualLat} onChange={(event) => {

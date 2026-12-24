@@ -173,13 +173,15 @@
 }
 
 .error {
-  width: min(620px, 100%);
-  margin: 0;
+  display: block;
+  margin-top: 4px;
   padding: 8px 10px;
+  border: 1px solid #f0c7b7;
   border-radius: 12px;
-  background: #fff;
+  background: #F7F1E6;
   color: #a63e26;
   font-size: 12px;
+  font-weight: 700;
   line-height: 1.4;
 }
 
