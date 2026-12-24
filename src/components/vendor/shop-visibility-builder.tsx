@@ -8,15 +8,18 @@ type VisibilityType = "featured_store_card" | "sponsored_product" | "sponsored_c
 type Duration = "1" | "2" | "3" | "5" | "7" | "custom";
 type Pricing = { type: VisibilityType; duration_days: number | null; price_cents: number; is_active: boolean };
 type Discount = { type: VisibilityType; discount_from_days: number; discount_percent: number; is_active: boolean };
+type PreviewProduct = { id: string; name: string; priceCents: number; image: string | null };
 type Preview = {
   businessName: string;
   cover: string | null;
   logo: string | null;
-  topItems: { id: string; name: string; priceCents: number; image: string | null }[];
+  topItems: PreviewProduct[];
+  products: PreviewProduct[];
 };
 type Booking = {
   id: string;
   type: VisibilityType;
+  product_id: string | null;
   duration_days: number;
   price_cents: number;
   payment_method: string;
@@ -28,7 +31,7 @@ type Booking = {
 
 const TYPES: { value: VisibilityType; label: string; detail: string }[] = [
   { value: "featured_store_card", label: "Featured store card", detail: "Featured stores, Food near you and All stores" },
-  { value: "sponsored_product", label: "Sponsored product", detail: "Popular, Kotas, Wings, Fresh bakes and Gardens" },
+  { value: "sponsored_product", label: "Sponsored product", detail: "Choose an item for Popular and any matching category sections" },
   { value: "sponsored_collection", label: "Sponsored collection", detail: "A platform-curated collection on Home" },
 ];
 
@@ -59,6 +62,7 @@ export function ShopVisibilityBuilder() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [available, setAvailable] = useState(0);
   const [type, setType] = useState<VisibilityType>("featured_store_card");
+  const [selectedProductId, setSelectedProductId] = useState("");
   const [duration, setDuration] = useState<Duration>("1");
   const [customDays, setCustomDays] = useState(8);
   const [paymentMethod, setPaymentMethod] = useState<"earnings" | "paystack">("earnings");
@@ -81,6 +85,10 @@ export function ShopVisibilityBuilder() {
     setDiscounts(visibilityBody.discounts ?? []);
     setBookings(visibilityBody.bookings ?? []);
     setPreview(visibilityBody.preview ?? null);
+    setSelectedProductId((current) => {
+      const products = visibilityBody.preview?.products ?? [];
+      return products.some((product) => product.id === current) ? current : products[0]?.id ?? "";
+    });
     setAvailable(Number(visibilityBody.availableForRequest ?? 0));
   }
 
@@ -100,9 +108,14 @@ export function ShopVisibilityBuilder() {
   const priceCents = useMemo(() => shopVisibilityPriceCents(pricing, discounts, type, days), [days, discounts, pricing, type]);
   const perDayPrice = pricing.find((row) => row.type === type && row.duration_days === 1 && row.is_active)?.price_cents;
   const selectedType = TYPES.find((item) => item.value === type)!;
+  const selectedProduct = preview?.products.find((product) => product.id === selectedProductId) ?? null;
 
   async function submit() {
     if (!priceCents || priceCents <= 0) return;
+    if (type === "sponsored_product" && !selectedProductId) {
+      setError("Choose a product to sponsor.");
+      return;
+    }
     setBusy(true);
     setError("");
     setMessage("");
@@ -110,7 +123,7 @@ export function ShopVisibilityBuilder() {
       const response = await fetch("/api/vendor/shop-visibility", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type, durationDays: days, paymentMethod }),
+        body: JSON.stringify({ type, durationDays: days, paymentMethod, ...(type === "sponsored_product" ? { productId: selectedProductId } : {}) }),
       });
       const body = await response.json() as { error?: string; redirectUrl?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not book shop visibility.");
@@ -171,14 +184,15 @@ export function ShopVisibilityBuilder() {
           </div>}
           {preview.topItems.length < 3 && <p className="p-3 text-xs text-[var(--text-2)]">Only {preview.topItems.length} listed {preview.topItems.length === 1 ? "item is" : "items are"} available for the preview.</p>}
         </article>}
-        {preview && type === "sponsored_product" && preview.topItems[0] && <article className="cm-dish-card mt-3">
+        {preview && type === "sponsored_product" && selectedProduct && <article className="cm-dish-card mt-3">
           <div className="cm-dish-image">
-            {preview.topItems[0].image && <Image src={preview.topItems[0].image} alt="" fill sizes="220px" unoptimized />}
+            {selectedProduct.image && <Image src={selectedProduct.image} alt="" fill sizes="220px" unoptimized />}
             <span className="cm-ad-sponsored-label">Sponsored</span>
           </div>
-          <strong>{preview.topItems[0].name}</strong>
-          <span>{formatPrice(preview.topItems[0].priceCents)} · {preview.businessName}</span>
+          <strong>{selectedProduct.name}</strong>
+          <span>{formatPrice(selectedProduct.priceCents)} · {preview.businessName}</span>
         </article>}
+        {type === "sponsored_product" && !selectedProduct && <p className="mt-2 text-sm text-[var(--text-2)]">Add an available, in-stock product to your shop before booking sponsored visibility.</p>}
         {type === "sponsored_collection" && <div className="mt-3 rounded-2xl bg-[var(--bg)] p-5">
           <span className="cm-ad-sponsored-label">Sponsored collection</span>
           <h4 className="mt-3 font-black">Weekend local picks</h4>
@@ -187,6 +201,12 @@ export function ShopVisibilityBuilder() {
       </div>
 
       <div className="grid content-start gap-4">
+        {type === "sponsored_product" && <label className="grid gap-2 text-sm font-bold">Product to sponsor
+          <select className="rounded-xl border border-[var(--line)] bg-white p-3" value={selectedProductId} onChange={(event) => setSelectedProductId(event.target.value)} disabled={!preview?.products.length}>
+            {!preview?.products.length && <option value="">No available products</option>}
+            {preview?.products.map((product) => <option key={product.id} value={product.id}>{product.name} · {formatPrice(product.priceCents)}</option>)}
+          </select>
+        </label>}
         <label className="grid gap-2 text-sm font-bold">Duration
           <select className="rounded-xl border border-[var(--line)] bg-white p-3" value={duration} onChange={(event) => setDuration(event.target.value as Duration)}>
             {DURATIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -207,7 +227,7 @@ export function ShopVisibilityBuilder() {
           <button type="button" className="btn btn-secondary" aria-pressed={paymentMethod === "earnings"} onClick={() => setPaymentMethod("earnings")}>Pay with earnings</button>
           <button type="button" className="btn btn-secondary" aria-pressed={paymentMethod === "paystack"} onClick={() => setPaymentMethod("paystack")}>Pay online</button>
         </div>
-        <button type="button" className="btn btn-primary" disabled={busy || !priceCents || (paymentMethod === "earnings" && Math.round(available * 100) < (priceCents ?? 0))}
+        <button type="button" className="btn btn-primary" disabled={busy || !priceCents || (type === "sponsored_product" && !selectedProductId) || (paymentMethod === "earnings" && Math.round(available * 100) < (priceCents ?? 0))}
           onClick={() => void submit()}>{busy ? "Submitting…" : `Book ${formatPrice(priceCents ?? 0)}`}</button>
         {perDayPrice && <small className="text-[var(--text-2)]">Standard daily rate: {formatPrice(perDayPrice)}. Bundles and eligible discounts are applied automatically.</small>}
       </div>
@@ -217,7 +237,11 @@ export function ShopVisibilityBuilder() {
       <h3 className="mb-3 text-lg font-black">Your visibility bookings</h3>
       <p className="mb-3 text-sm text-[var(--text-2)]">Paid bookings appear to customers after admin approval. The booking period starts when approved.</p>
       {bookings.length ? <div className="grid gap-3">{bookings.map((booking) => <article key={booking.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
-        <div><strong>{TYPES.find((item) => item.value === booking.type)?.label ?? booking.type}</strong><p className="text-sm text-[var(--text-2)]">{booking.duration_days} days · {formatPrice(booking.price_cents)} · {bookingStatus(booking.status)}</p></div>
+        <div>
+          <strong>{TYPES.find((item) => item.value === booking.type)?.label ?? booking.type}</strong>
+          <p className="text-sm text-[var(--text-2)]">{booking.duration_days} days · {formatPrice(booking.price_cents)} · {bookingStatus(booking.status)}</p>
+          {booking.type === "sponsored_product" && <p className="text-xs text-[var(--text-2)]">Product: {preview?.products.find((product) => product.id === booking.product_id)?.name ?? "Previously selected item"}</p>}
+        </div>
         {booking.starts_at && <small>Ends {booking.ends_at ? new Date(booking.ends_at).toLocaleString() : "when approved"}</small>}
       </article>)}</div> : <p className="card p-4 text-[var(--text-2)]">No shop visibility bookings yet.</p>}
     </div>

@@ -30,6 +30,8 @@ type VisibilityBooking = {
   vendor_id: string;
   vendors?: { business_name?: string } | { business_name?: string }[];
   type: string;
+  product_id: string | null;
+  products?: { name?: string } | { name?: string }[];
   duration_days: number;
   price_cents: number;
   payment_method: string;
@@ -48,6 +50,11 @@ function vendorName(campaign: Campaign) {
 function visibilityVendorName(booking: VisibilityBooking) {
   const vendor = Array.isArray(booking.vendors) ? booking.vendors[0] : booking.vendors;
   return vendor?.business_name ?? "Vendor";
+}
+
+function visibilityProductName(booking: VisibilityBooking) {
+  const product = Array.isArray(booking.products) ? booking.products[0] : booking.products;
+  return product?.name ?? null;
 }
 
 export function AdminAdCampaigns() {
@@ -209,6 +216,7 @@ export function AdminAdCampaigns() {
           <div>
             <h3 className="text-xl font-black">{visibilityVendorName(booking)}</h3>
             <p className="text-sm text-[var(--text-2)]">{booking.type.replaceAll("_", " ")} · {booking.duration_days} days · R{(booking.price_cents / 100).toFixed(2)}</p>
+            {booking.type === "sponsored_product" && visibilityProductName(booking) && <p className="text-sm text-[var(--text-2)]">Selected product: {visibilityProductName(booking)}</p>}
             <p className="text-xs text-[var(--text-2)]">{booking.payment_method.replaceAll("_", " ")} · {booking.payment_status} · submitted {new Date(booking.created_at).toLocaleString()}</p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -226,6 +234,7 @@ export function AdminAdCampaigns() {
       <h2 className="mb-3 text-lg font-black">Recent shop visibility bookings</h2>
       {visibilityHistory.length ? <div className="grid gap-2">{visibilityHistory.map((booking) => <p key={booking.id} className="card p-4 text-sm">
         <strong>{visibilityVendorName(booking)}</strong> · {booking.type.replaceAll("_", " ")} · {booking.duration_days} days · R{(booking.price_cents / 100).toFixed(2)} · {booking.status.replaceAll("_", " ")} · {booking.payment_status}
+        {booking.type === "sponsored_product" && visibilityProductName(booking) && ` · ${visibilityProductName(booking)}`}
         {booking.ends_at && ` · ends ${new Date(booking.ends_at).toLocaleString()}`}
       </p>)}</div> : <p className="card p-4 text-sm text-[var(--text-2)]">No other shop visibility bookings yet.</p>}
     </div>

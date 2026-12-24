@@ -153,7 +153,7 @@ export async function GET(request: Request) {
     { data: visibilityPlacements, error: visibilityPlacementError },
   ] = await Promise.all([
     admin.from("shop_visibility_bookings")
-      .select("id,vendor_id,type,created_at")
+      .select("id,vendor_id,type,product_id,created_at")
       .eq("status", "active")
       .lte("starts_at", visibilityTimestamp)
       .gt("ends_at", visibilityTimestamp)
@@ -503,12 +503,15 @@ export async function GET(request: Request) {
         if (placement.anchor_section_id === "gardens_local_market") return /garden|produce|vegetable|fruit|plant/.test(searchable);
         return false;
       }).sort((a, b) => b.order_count - a.order_count);
-      if (eligibleProducts[0]) visibilitySlots.push({
+      const sponsoredProduct = booking.product_id
+        ? eligibleProducts.find((product) => product.id === booking.product_id)
+        : eligibleProducts[0];
+      if (sponsoredProduct) visibilitySlots.push({
         id: `${booking.id}:${placement.anchor_section_id}`,
         type: booking.type,
         anchor_section_id: placement.anchor_section_id,
         vendor_id: booking.vendor_id,
-        product_id: eligibleProducts[0].id,
+        product_id: sponsoredProduct.id,
         limit: placement.max_advertisers,
       });
     }

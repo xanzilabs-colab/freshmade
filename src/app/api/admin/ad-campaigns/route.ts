@@ -25,10 +25,10 @@ export async function GET() {
     ] = await Promise.all([
       admin.from("ad_campaigns").select("*,vendors(business_name)").order("created_at", { ascending: false }).limit(500),
       admin.from("shop_visibility_bookings")
-        .select("id,vendor_id,type,duration_days,price_cents,payment_method,payment_status,status,created_at,starts_at,ends_at,vendors(business_name)")
+        .select("id,vendor_id,type,product_id,products(name),duration_days,price_cents,payment_method,payment_status,status,created_at,starts_at,ends_at,vendors(business_name)")
         .order("created_at", { ascending: false }).limit(100),
       admin.from("shop_visibility_bookings")
-        .select("id,vendor_id,type,duration_days,price_cents,payment_method,payment_status,status,created_at,starts_at,ends_at,vendors(business_name)")
+        .select("id,vendor_id,type,product_id,products(name),duration_days,price_cents,payment_method,payment_status,status,created_at,starts_at,ends_at,vendors(business_name)")
         .eq("status", "pending_review").eq("payment_status", "paid")
         .order("created_at", { ascending: false }).limit(500),
     ]);
