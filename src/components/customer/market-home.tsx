@@ -118,6 +118,8 @@ type Vendor = {
   default_prep_minutes?: number | null;
   ranking_score: number | null;
   ranking_rank: number | null;
+  popular_shop_score?: number | null;
+  popular_shop_rating?: number | null;
   average_rating?: number;
   review_count?: number;
   promotionLabel: string | null;
@@ -134,6 +136,16 @@ function compareVendorRank(a: Vendor, b: Vendor) {
   if (a.ranking_score === null) return 1;
   if (b.ranking_score === null) return -1;
   return b.ranking_score - a.ranking_score;
+}
+
+function comparePopularShopRank(a: Vendor, b: Vendor) {
+  if (a.popular_shop_score === null || a.popular_shop_score === undefined) {
+    return b.popular_shop_score === null || b.popular_shop_score === undefined
+      ? compareVendorRank(a, b)
+      : 1;
+  }
+  if (b.popular_shop_score === null || b.popular_shop_score === undefined) return -1;
+  return b.popular_shop_score - a.popular_shop_score || compareVendorRank(a, b);
 }
 
 type Category = {
@@ -728,6 +740,34 @@ function featuredStoreAveragePrepMinutes(vendor: Vendor) {
 function allStorePrepTime(vendor: Vendor) {
   const average = featuredStoreAveragePrepMinutes(vendor);
   return average === null ? "Prep N/A" : `${Math.max(5, average - 5)}-${average + 5}m`;
+}
+
+function PopularNearShopCard({ vendor, sponsored = false }: { vendor: Vendor; sponsored?: boolean }) {
+  const prepMinutes = vendor.default_prep_minutes;
+  const prepTime = typeof prepMinutes === "number"
+    ? `${Math.max(0, prepMinutes - 5)} - ${prepMinutes + 5} minutes`
+    : "Prep time unavailable";
+  const rating = vendor.popular_shop_rating ?? vendor.average_rating ?? 0;
+  return <Link
+    className="cm-popular-near-shop-card"
+    href={`/v/${vendor.slug}`}
+    aria-label={`Open ${vendor.business_name}, rated ${rating === 0 ? "0" : rating.toFixed(1)}, preparation ${prepTime}`}
+    data-market-listing-view=""
+    data-market-listing-tap=""
+    data-market-listing-type="vendor"
+    data-market-listing-id={vendor.id}
+  >
+    <span className="cm-popular-near-shop-avatar">
+      <ShopFallbackImage src={vendor.logo} fallbackSrc={SHOP_LOGO_PLACEHOLDER} alt="" width={48} height={48} unoptimized />
+    </span>
+    {sponsored && <span className="cm-popular-near-shop-sponsored">Sponsored</span>}
+    <strong className="cm-popular-near-shop-name" title={vendor.business_name}>{vendor.business_name}</strong>
+    <span className="cm-popular-near-shop-rating">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9z" /></svg>
+      <b>{rating === 0 ? "0" : rating.toFixed(1)}</b>
+    </span>
+    <span className="cm-popular-near-shop-prep">{prepTime}</span>
+  </Link>;
 }
 
 function VendorCard({
@@ -1649,6 +1689,26 @@ export function MarketHome({
       || Number(Boolean(b.promotionLabel)) - Number(Boolean(a.promotionLabel))
       || b.products.reduce((sum, product) => sum + product.order_count, 0) - a.products.reduce((sum, product) => sum + product.order_count, 0))
     .slice(0, 7), [visible]);
+  const popularShopCards = useMemo<SponsoredVendorItem[]>(() => {
+    const paidVendorIds = new Set<string>();
+    const paidCards = shopVisibility.flatMap((slot) => {
+      if (slot.type !== "featured_store_card" || slot.anchor_section_id !== "popular_shops_near_you"
+        || paidVendorIds.has(slot.vendor_id)) return [];
+      const vendor = vendors.find((item) => item.id === slot.vendor_id);
+      if (!vendor) return [];
+      paidVendorIds.add(vendor.id);
+      return [{ vendor, sponsored: true }];
+    }).slice(0, 2);
+    const paidIds = new Set(paidCards.map(({ vendor }) => vendor.id));
+    const organicCount = Math.max(0, 10 - paidCards.length);
+    const organicCards = visible
+      .slice()
+      .sort(comparePopularShopRank)
+      .filter((vendor) => !paidIds.has(vendor.id))
+      .slice(0, organicCount)
+      .map((vendor) => ({ vendor, sponsored: false }));
+    return [...paidCards, ...organicCards];
+  }, [shopVisibility, vendors, visible]);
   const kotaItems = useMemo(() => visible.flatMap((vendor) => {
     if (!categoryMatches(vendor, ["Kotas"])) return [];
     const product = vendor.products
@@ -1860,7 +1920,19 @@ export function MarketHome({
     if (sectionId === "quick_picks") return null;
     if (sectionId === "popular_near_you") {
       const items = productCardsForSection("popular_near_you", popularItems, 10);
-      return items.length > 0 ? <PopularNearCarousel items={items} onSeeAll={openSearch} /> : null;
+      return popularShopCards.length > 0 || items.length > 0 ? <>
+        {popularShopCards.length > 0 && <section className="cm-section cm-popular-near-shops" aria-label="Popular near you shops">
+          <div className="cm-section-heading"><h2>Popular near you</h2><span>{popularShopCards.length} shops</span></div>
+          <div className="cm-popular-near-shops-rail">
+            {popularShopCards.map(({ vendor, sponsored }, index) => <PopularNearShopCard
+              key={`${vendor.id}:${index}`}
+              vendor={vendor}
+              sponsored={sponsored}
+            />)}
+          </div>
+        </section>}
+        {items.length > 0 && <PopularNearCarousel items={items} onSeeAll={openSearch} />}
+      </> : null;
     }
     if (sectionId === "featured_stores") {
       const cards = vendorCardsForSection("featured_stores", featuredStores, 6);

@@ -24,6 +24,12 @@ function missingParentColumn(error: { code?: string; message?: string; details?:
 }
 
 type CatalogueProductRow = { id: string; department_id: string | null; category_id: string | null };
+type PopularShopMetricRow = {
+  vendor_id: string;
+  local_order_volume: number | string;
+  shop_rating: number | string;
+  on_time_prep_percentage: number | string;
+};
 
 async function fetchCatalogueClassifications(admin: ReturnType<typeof supabaseAdmin>, productIds: string[]) {
   const pageSize = 500;
@@ -50,6 +56,11 @@ export async function GET(request: Request) {
   if (rankingRefreshError) {
     console.error("Could not refresh daily marketplace rankings.", rankingRefreshError);
     return Response.json({ error: "Could not load daily marketplace rankings." }, { status: 500 });
+  }
+  const { error: shopRankingRefreshError } = await admin.rpc("refresh_market_shop_popular_rankings");
+  if (shopRankingRefreshError) {
+    console.error("Could not refresh daily Popular near you shop metrics.", shopRankingRefreshError);
+    return Response.json({ error: "Could not load Popular near you shop rankings." }, { status: 500 });
   }
   const url = new URL(request.url);
   const latValue = url.searchParams.get("lat");
@@ -263,6 +274,25 @@ export async function GET(request: Request) {
     console.error("Could not load daily marketplace ranking scores.", rankingError);
     return Response.json({ error: "Could not load daily marketplace rankings." }, { status: 500 });
   }
+  const { data: popularShopMetricRows, error: popularShopMetricsError } = await admin.rpc("market_current_shop_popular_metrics", {
+    p_vendor_ids: visibleRows.map((vendor) => vendor.id),
+  });
+  if (popularShopMetricsError) {
+    console.error("Could not load Popular near you shop metrics.", popularShopMetricsError);
+    return Response.json({ error: "Could not load Popular near you shop rankings." }, { status: 500 });
+  }
+  const popularShopMetricsByVendor = new Map<string, {
+    localOrderVolume: number;
+    shopRating: number;
+    onTimePrepPercentage: number;
+  }>();
+  for (const row of (popularShopMetricRows ?? []) as PopularShopMetricRow[]) {
+    popularShopMetricsByVendor.set(row.vendor_id, {
+      localOrderVolume: Number(row.local_order_volume),
+      shopRating: Number(row.shop_rating),
+      onTimePrepPercentage: Number(row.on_time_prep_percentage),
+    });
+  }
   const productRankingScores = new Map<string, number>();
   const vendorRankingScores = new Map<string, number>();
   const productRankingRanks = new Map<string, number>();
@@ -355,6 +385,16 @@ export async function GET(request: Request) {
       capacity_reached: orderLoadByVendor.get(vendor.id)?.capacityReached ?? false,
       ranking_score: vendorRankingScores.get(vendor.id) ?? null,
       ranking_rank: vendorRankingRanks.get(vendor.id) ?? null,
+      popular_shop_score: (() => {
+        const metrics = popularShopMetricsByVendor.get(vendor.id);
+        if (!metrics) return null;
+        const distanceKm = (distanceByVendor.get(vendor.id) ?? 0) / 1_000;
+        return metrics.localOrderVolume * 0.4
+          + metrics.shopRating * 0.3
+          + metrics.onTimePrepPercentage * 0.2
+          - distanceKm * 0.1;
+      })(),
+      popular_shop_rating: popularShopMetricsByVendor.get(vendor.id)?.shopRating ?? null,
       products: ((vendor.products as {
         id: string;
         name: string;
