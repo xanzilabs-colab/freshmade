@@ -38,7 +38,7 @@ async function createCode(phone: string, purpose: CodePurpose) {
     await sendWa(
       phone,
       { type: "text", body: `Your Fetcha sign-in code is ${code}. It expires in 10 minutes. Never share it.` },
-      { name: "login_code", vars: [code] },
+      { name: "login_code", vars: [code, code] },
       undefined,
       { templateFirst: true },
     );

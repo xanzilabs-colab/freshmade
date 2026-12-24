@@ -85,7 +85,7 @@ describe("vendor WhatsApp code requests", () => {
     expect(mocks.sendWa).toHaveBeenCalledWith(
       "+27815918802",
       expect.objectContaining({ type: "text", body: expect.stringContaining("sign-in code") }),
-      { name: "login_code", vars: [expect.stringMatching(/^\d{6}$/)] },
+      { name: "login_code", vars: [expect.stringMatching(/^\d{6}$/), expect.stringMatching(/^\d{6}$/)] },
       undefined,
       { templateFirst: true },
     );
@@ -116,10 +116,12 @@ describe("vendor WhatsApp code requests", () => {
     expect(mocks.sendWa).toHaveBeenCalledWith(
       "+27815918802",
       expect.objectContaining({ type: "text", body: expect.stringContaining("sign-in code") }),
-      { name: "login_code", vars: [expect.stringMatching(/^\d{6}$/)] },
+      { name: "login_code", vars: [expect.stringMatching(/^\d{6}$/), expect.stringMatching(/^\d{6}$/)] },
       undefined,
       { templateFirst: true },
     );
+    const template = mocks.sendWa.mock.calls[0]?.[2];
+    expect(template.vars[0]).toBe(template.vars[1]);
   });
 
   it("removes a code when WhatsApp delivery fails so retries are not blocked", async () => {
@@ -146,7 +148,7 @@ describe("vendor WhatsApp code requests", () => {
     expect(mocks.sendWa).toHaveBeenCalledWith(
       "+27815918802",
       expect.objectContaining({ type: "text", body: expect.stringContaining("sign-in code") }),
-      { name: "login_code", vars: [expect.stringMatching(/^\d{6}$/)] },
+      { name: "login_code", vars: [expect.stringMatching(/^\d{6}$/), expect.stringMatching(/^\d{6}$/)] },
       undefined,
       { templateFirst: true },
     );
@@ -163,7 +165,7 @@ describe("vendor WhatsApp code requests", () => {
     expect(mocks.sendWa).toHaveBeenCalledWith(
       "+27815918802",
       expect.objectContaining({ type: "text" }),
-      { name: "login_code", vars: [expect.stringMatching(/^\d{6}$/)] },
+      { name: "login_code", vars: [expect.stringMatching(/^\d{6}$/), expect.stringMatching(/^\d{6}$/)] },
       undefined,
       { templateFirst: true },
     );
@@ -193,7 +195,7 @@ describe("driver application WhatsApp codes", () => {
     expect(mocks.sendWa).toHaveBeenCalledWith(
       "+27815918802",
       expect.objectContaining({ type: "text", body: expect.stringContaining("sign-in code") }),
-      { name: "login_code", vars: [expect.stringMatching(/^\d{6}$/)] },
+      { name: "login_code", vars: [expect.stringMatching(/^\d{6}$/), expect.stringMatching(/^\d{6}$/)] },
       undefined,
       { templateFirst: true },
     );
