@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { e164ToWaDigits, waDigitsToE164 } from "../phone";
-import { getZernioWhatsAppAccountId, zernioApiBaseUrl, zernioRequest } from "./zernio-client";
+import { getZernioWhatsAppAccountId, zernioApiBaseUrl, zernioRequest, type ZernioResponseLogOptions } from "./zernio-client";
 import type { WaOut, WaProvider } from "./types";
 
 type ZernioMessageResult = { data?: { conversationId?: string; messageId?: string } };
@@ -22,8 +22,14 @@ function parseMessageResult(value: unknown): ZernioMessageResult {
   };
 }
 
-async function post(path: string, payload: unknown, idempotencyKey?: string): Promise<ZernioMessageResult> {
+async function post(
+  path: string,
+  payload: unknown,
+  idempotencyKey?: string,
+  logOptions: ZernioResponseLogOptions = {},
+): Promise<ZernioMessageResult> {
   const result = await zernioRequest(path, {
+    ...logOptions,
     method: "POST",
     body: payload,
     idempotencyKey: idempotencyKey ?? randomUUID(),
@@ -44,25 +50,32 @@ function outBody(message: WaOut) {
 
 export const zernioProvider: WaProvider = {
   async send(to, message, idempotencyKey) {
+    const loginCode = message.type === "text"
+      ? /\b(?:(?:sign-in|login|verification)\s+)?code(?:\s+is|:)\s*(\d{6})\b/i.exec(message.body)?.[1]
+      : undefined;
+    const logOptions = loginCode ? { logResponseBody: true, redactValues: [loginCode] } : {};
     // Zernio conversation IDs must be persisted when templates open the conversation.
     const { supabaseAdmin } = await import("../supabase/admin");
     const { data: contact, error } = await supabaseAdmin().from("wa_contacts").select("conversation_id").eq("phone_e164", to).maybeSingle();
     if (error) throw error;
     if (!contact?.conversation_id) throw new Error(`No Zernio conversation is open for ${to}.`);
-    const accountId = await getZernioWhatsAppAccountId();
-    const result = await post(`/inbox/conversations/${contact.conversation_id}/messages`, { accountId, ...outBody(message) }, idempotencyKey);
+    const accountId = await getZernioWhatsAppAccountId(logOptions);
+    const result = await post(`/inbox/conversations/${contact.conversation_id}/messages`, { accountId, ...outBody(message) }, idempotencyKey, logOptions);
     if (!result.data?.messageId) throw new Error("Zernio sent the message but did not return a message ID.");
     return { id: result.data.messageId };
   },
   async sendTemplate(to, template, idempotencyKey) {
-    const accountId = await getZernioWhatsAppAccountId();
+    const logOptions = template.name === "login_code"
+      ? { logResponseBody: true, redactValues: template.vars }
+      : {};
+    const accountId = await getZernioWhatsAppAccountId(logOptions);
     const result = await post("/inbox/conversations", {
       accountId,
       participantId: e164ToWaDigits(to),
       templateName: template.name,
       templateLanguage: template.lang,
       templateParams: template.vars,
-    }, idempotencyKey);
+    }, idempotencyKey, logOptions);
     if (!result.data?.conversationId) throw new Error("Zernio did not return a conversation ID for the template message.");
     const { supabaseAdmin } = await import("../supabase/admin");
     const { error } = await supabaseAdmin().from("wa_contacts").upsert(

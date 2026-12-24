@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getZernioWhatsAppAccountId } from "@/lib/wa/zernio-client";
+import { getZernioWhatsAppAccountId, zernioRequest } from "@/lib/wa/zernio-client";
 import { zernioProvider } from "@/lib/wa/zernio";
 import { sendWa } from "@/lib/wa/send";
 import type { WaIn } from "@/lib/wa/types";
@@ -37,6 +37,34 @@ afterEach(() => {
 });
 
 describe("Zernio WhatsApp integration", () => {
+  it("logs the complete HTTP status and redacted body for a failed account lookup", async () => {
+    const fullBody = JSON.stringify({
+      error: "Invalid credentials.",
+      details: "x".repeat(450),
+      otp: "123456",
+      apiKey: "test-zernio-key",
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(fullBody, { status: 401 })));
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(zernioRequest("/accounts?platform=whatsapp&status=connected", {
+      logResponseBody: true,
+      redactValues: ["123456"],
+    })).rejects.toThrow("Zernio returned 401");
+
+    const responseBody = fullBody.replaceAll("123456", "[REDACTED]").replaceAll("test-zernio-key", "[REDACTED]");
+    expect(responseBody.length).toBeGreaterThan(400);
+    expect(error).toHaveBeenCalledWith("Zernio HTTP response", {
+      method: "GET",
+      path: "/accounts?platform=whatsapp&status=connected",
+      status: 401,
+      responseBody,
+    });
+    const logged = JSON.stringify(error.mock.calls);
+    expect(logged).not.toContain("123456");
+    expect(logged).not.toContain("test-zernio-key");
+  });
+
   it("requires one connected WhatsApp account and sends documented reply-button payloads", async () => {
     const accountResponses = [
       { accounts: [] },
@@ -132,6 +160,66 @@ describe("Zernio WhatsApp integration", () => {
       { onConflict: "phone_e164" },
     );
     expect(requests.some(({ url }) => url.endsWith("/conversations/conversation-1/messages"))).toBe(false);
+  });
+
+  it("logs full login-code responses for template and fallback attempts without logging secrets", async () => {
+    mocks.maybeSingle.mockResolvedValue({
+      data: { last_inbound_at: new Date().toISOString(), conversation_id: "conversation-logging" },
+      error: null,
+    });
+    const failedBody = JSON.stringify({
+      error: "Template rejected.",
+      details: "x".repeat(450),
+      otp: "123456",
+      apiKey: "test-zernio-key",
+    });
+    const fallbackBody = JSON.stringify({
+      data: { messageId: "wamid-fallback" },
+      otp: "123456",
+      apiKey: "test-zernio-key",
+    });
+    const requests: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      requests.push(url);
+      if (url.includes("/accounts?")) {
+        return new Response(JSON.stringify({ accounts: [{ _id: "account-1", platform: "whatsapp" }] }), { status: 200 });
+      }
+      if (url.endsWith("/inbox/conversations")) return new Response(failedBody, { status: 422 });
+      if (url.endsWith("/conversations/conversation-logging/messages")) return new Response(fallbackBody, { status: 200 });
+      throw new Error(`Unexpected Zernio request: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(sendWa(
+      "+27820000000",
+      { type: "text", body: "Your Fetcha sign-in code is 123456." },
+      { name: "login_code", vars: ["123456"] },
+      "otp-logging",
+      { templateFirst: true },
+    )).resolves.toEqual({ id: "wamid-fallback" });
+
+    const safeFailedBody = failedBody.replaceAll("123456", "[REDACTED]").replaceAll("test-zernio-key", "[REDACTED]");
+    const safeFallbackBody = fallbackBody.replaceAll("123456", "[REDACTED]").replaceAll("test-zernio-key", "[REDACTED]");
+    expect(safeFailedBody.length).toBeGreaterThan(400);
+    expect(error).toHaveBeenCalledWith("Zernio HTTP response", {
+      method: "POST",
+      path: "/inbox/conversations",
+      status: 422,
+      responseBody: safeFailedBody,
+    });
+    expect(info).toHaveBeenCalledWith("Zernio HTTP response", {
+      method: "POST",
+      path: "/inbox/conversations/[redacted]/messages",
+      status: 200,
+      responseBody: safeFallbackBody,
+    });
+    const responseLogs = [...info.mock.calls, ...error.mock.calls].filter(([event]) => event === "Zernio HTTP response");
+    expect(responseLogs).toHaveLength(requests.length);
+    expect(JSON.stringify(responseLogs)).not.toContain("123456");
+    expect(JSON.stringify(responseLogs)).not.toContain("test-zernio-key");
   });
 
   it("uses the vendor order template after any failed in-window interactive send", async () => {
