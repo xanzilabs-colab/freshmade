@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
+import { displayProductName } from "@/lib/product-display";
 import { groupByMenuCategory } from "@/lib/menu-categories";
 import { parseVendorMenuJson, type VendorMenuImportItem } from "@/lib/vendor-menu-import";
 import { cachedFetch, clearClientReadCache, peekCachedJson } from "@/lib/client-read-cache";
@@ -280,17 +281,18 @@ export function MenuList() {
             product.available_for_delivery ? "Delivery" : null,
             product.available_for_collection ? "Collection" : null,
           ].filter(Boolean).join(" · ");
+          const productName = displayProductName(product.name);
           return <article key={product.id} className="vendor-menu-item card">
           <Link className="vendor-menu-product" href={`/vendor/menu/${product.id}`}>
             {product.product_images[0]?.url
               ? <Image className="h-16 w-16 rounded-xl object-cover" src={product.product_images[0].url} alt="" width={64} height={64} unoptimized loading="lazy" decoding="async" />
               : <span className="grid h-16 w-16 place-items-center rounded-xl bg-[var(--primary-50)] text-2xl">🍽️</span>}
-            <span className="min-w-0"><span className="block truncate font-bold">{product.name}</span><span className="block text-sm text-[var(--text-2)]">{zar(product.price_cents)}{product.track_stock ? ` · ${product.stock_count ?? 0} in stock` : " · no stock limit"}</span><span className="block text-xs text-[var(--text-2)]">{product.ready_now ? "Ready now" : product.prep_minutes === null ? "Shop prep time" : `${product.prep_minutes} min prep`} · {itemFulfilment}</span>{!product.subcategory_id && <span className="mt-1 block text-xs font-bold text-[var(--danger)]">Unassigned — choose a subcategory</span>}</span>
+            <span className="min-w-0"><span className="block truncate font-bold">{productName}</span><span className="block text-sm text-[var(--text-2)]">{zar(product.price_cents)}{product.track_stock ? ` · ${product.stock_count ?? 0} in stock` : " · no stock limit"}</span><span className="block text-xs text-[var(--text-2)]">{product.ready_now ? "Ready now" : product.prep_minutes === null ? "Shop prep time" : `${product.prep_minutes} min prep`} · {itemFulfilment}</span>{!product.subcategory_id && <span className="mt-1 block text-xs font-bold text-[var(--danger)]">Unassigned — choose a subcategory</span>}</span>
           </Link>
           <div className="vendor-menu-controls">
             <label className="vendor-menu-control">
               <span className="vendor-menu-control-copy"><strong>Ordering</strong><small>{updatingProducts.has(product.id) ? "Updating…" : product.is_available ? "Customers can order this item" : "Hidden from the menu"}</small></span>
-              <input type="checkbox" aria-busy={updatingProducts.has(product.id)} aria-label={`Allow customers to order ${product.name}`} disabled={updatingAll || updatingProducts.has(product.id)} checked={product.is_available} onChange={(event) => void toggle(product, { is_available: event.target.checked })} />
+              <input type="checkbox" aria-busy={updatingProducts.has(product.id)} aria-label={`Allow customers to order ${productName}`} disabled={updatingAll || updatingProducts.has(product.id)} checked={product.is_available} onChange={(event) => void toggle(product, { is_available: event.target.checked })} />
             </label>
             {localMarketMode
               ? <div className="vendor-menu-control"><span className="vendor-menu-control-copy"><strong>Produce listing</strong><small>Category and bundle are shown to customers</small></span></div>
@@ -298,7 +300,7 @@ export function MenuList() {
               ? <div className="vendor-menu-control"><span className="vendor-menu-control-copy"><strong>Ready now</strong><small>Catalogue items are ready immediately</small></span></div>
               : <label className="vendor-menu-control">
                 <span className="vendor-menu-control-copy"><strong>Ready now</strong><small>{updatingProducts.has(product.id) ? "Updating…" : product.ready_now ? "Available immediately" : "Preparation time applies"}</small></span>
-                <input type="checkbox" aria-busy={updatingProducts.has(product.id)} aria-label={`Mark ${product.name} ready now`} disabled={updatingAll || updatingProducts.has(product.id)} checked={product.ready_now} onChange={(event) => void toggle(product, { ready_now: event.target.checked })} />
+                <input type="checkbox" aria-busy={updatingProducts.has(product.id)} aria-label={`Mark ${productName} ready now`} disabled={updatingAll || updatingProducts.has(product.id)} checked={product.ready_now} onChange={(event) => void toggle(product, { ready_now: event.target.checked })} />
               </label>}
           </div>
         </article>;

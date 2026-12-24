@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { zar } from "@/lib/money";
+import { displayProductName } from "@/lib/product-display";
 import { cachedFetch } from "@/lib/client-read-cache";
 
 type Analytics = {
@@ -181,8 +182,8 @@ export function VendorAnalytics() {
       </section>
       <section className="vendor-chart-card card"><h2>Earnings by day</h2><p className="vendor-chart-description">Completed order earnings over time</p><Chart points={dailyPoints} label="Earnings by day" xAxisLabel="Day" yAxisLabel="Earnings (ZAR)" valueFormatter={zar} kind="line" />{!data.days.length && <p className="vendor-chart-note">No completed sales in this period.</p>}</section>
       <section className="vendor-chart-card card"><h2>Busiest hours</h2><p className="vendor-chart-description">Completed orders by hour of day</p><Chart points={hourlyPoints} label="Orders by hour" xAxisLabel="Hour of day" yAxisLabel="Completed orders" valueFormatter={(value) => String(value)} kind="bar" /><p className="vendor-chart-note">{maxHour?.orders ? `Your busiest time is around ${String(maxHour.hour).padStart(2, "0")}:00.` : "No completed orders in this period."}</p></section>
-      <section className="card mt-4 p-4"><h2 className="font-bold">Top items</h2>{data.topItems.length ? <ol className="mt-3 space-y-3">{data.topItems.slice(0, 10).map((item, index) => <li key={item.product_id} className="flex items-center justify-between gap-3 text-sm"><span>{index + 1}. {item.name} · {item.units} sold</span><strong>{zar(item.revenue_cents)}</strong></li>)}</ol> : <p className="mt-3 text-sm text-[var(--muted)]">No items sold in this period.</p>}</section>
-      <section className="card mt-4 p-4"><h2 className="font-bold">Slow items</h2>{data.slowItems.length ? <p className="mt-3 text-sm text-[var(--text-2)]">{data.slowItems.map((item) => item.name).join(" · ")}</p> : <p className="mt-3 text-sm text-[var(--muted)]">Every menu item had a sale in this period.</p>}</section>
+      <section className="card mt-4 p-4"><h2 className="font-bold">Top items</h2>{data.topItems.length ? <ol className="mt-3 space-y-3">{data.topItems.slice(0, 10).map((item, index) => <li key={item.product_id} className="flex items-center justify-between gap-3 text-sm"><span>{index + 1}. {displayProductName(item.name)} · {item.units} sold</span><strong>{zar(item.revenue_cents)}</strong></li>)}</ol> : <p className="mt-3 text-sm text-[var(--muted)]">No items sold in this period.</p>}</section>
+      <section className="card mt-4 p-4"><h2 className="font-bold">Slow items</h2>{data.slowItems.length ? <p className="mt-3 text-sm text-[var(--text-2)]">{data.slowItems.map((item) => displayProductName(item.name)).join(" · ")}</p> : <p className="mt-3 text-sm text-[var(--muted)]">Every menu item had a sale in this period.</p>}</section>
       <section className="card mt-4 p-4"><h2 className="font-bold">Promotion performance</h2>{data.promotions.length ? <ul className="mt-3 space-y-3">{data.promotions.map((promo) => <li className="flex items-center justify-between gap-3 text-sm" key={promo.promotion_id}><span>{promo.name} · {promo.uses} uses</span><strong>{zar(promo.discount_given_cents)} off</strong></li>)}</ul> : <p className="mt-3 text-sm text-[var(--muted)]">No promotion activity in this period.</p>}</section>
     </>}
   </main>;

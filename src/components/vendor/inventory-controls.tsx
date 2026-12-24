@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { DAILY_STOCK_RESET_TIME, isDailyStockConfirmationCurrent } from "@/lib/daily-stock";
+import { displayProductName } from "@/lib/product-display";
 
 type InventoryProduct = {
   id: string;
@@ -178,10 +179,10 @@ export function VendorInventoryControls() {
       </div>
       {(data.products ?? []).map((product) => <div key={product.id} className="flex items-center justify-between gap-3 text-sm font-semibold">
         <label className="flex min-w-0 flex-1 items-center justify-between gap-3">
-          <span className="min-w-0">{product.name}</span>
+          <span className="min-w-0">{displayProductName(product.name)}</span>
           <span className="flex shrink-0 items-center gap-2">
             <input
-              aria-label={`${product.name} ${data.isLivestock ? "live stock" : "stock"} count`}
+              aria-label={`${displayProductName(product.name)} ${data.isLivestock ? "live stock" : "stock"} count`}
               className="field w-24"
               type="number"
               min="0"

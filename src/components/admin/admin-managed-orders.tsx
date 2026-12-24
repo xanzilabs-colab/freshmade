@@ -7,6 +7,7 @@ import { optionSummary } from "@/lib/product-options";
 import { isSameSouthAfricanDay } from "@/lib/south-africa-date";
 import { usePolling } from "@/lib/polling/usePolling";
 import { zar } from "@/lib/money";
+import { displayProductName } from "@/lib/product-display";
 import { formatOrderNumber } from "@/lib/order-number";
 
 const tabs = [
@@ -226,7 +227,7 @@ export function AdminManagedOrders() {
                   {order.order_items.map((item, index) => {
                     const options = optionSummary(item.options_snapshot ?? []);
                     return <li key={`${order.id}-${index}`} className="flex justify-between gap-3">
-                      <span>{item.quantity}× {item.name_snapshot}{options && <small className="block text-xs text-[var(--text-2)]">{options}</small>}</span>
+                      <span>{item.quantity}× {displayProductName(item.name_snapshot)}{options && <small className="block text-xs text-[var(--text-2)]">{options}</small>}</span>
                       <span className="shrink-0">{zar(item.line_total_cents)}</span>
                     </li>;
                   })}

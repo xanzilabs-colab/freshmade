@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { oneRelation } from "@/lib/supabase/relations";
 import { DriverHistoryTabs, type DriverHistoryRecord } from "@/components/driver/driver-history-tabs";
 import { formatOrderNumber } from "@/lib/order-number";
+import { displayProductName } from "@/lib/product-display";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,7 @@ export default async function DriverHistoryPage() {
     title: oneRelation(order.vendors)?.business_name ?? "Local vendor",
     subtitle: `Order #${formatOrderNumber(order)}`,
     date: order.created_at,
-    items: order.order_items.map((item) => `${item.quantity} × ${item.name_snapshot}`),
+    items: order.order_items.map((item) => `${item.quantity} × ${displayProductName(item.name_snapshot)}`),
     status: order.status === "collected" ? "Collection completed" : "Delivered",
     amountCents: profile.is_demo ? earnings.get(order.id) ?? 0 : null,
   }));

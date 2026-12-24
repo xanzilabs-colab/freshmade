@@ -5,6 +5,7 @@ import { useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { zar } from "@/lib/money";
+import { displayProductName } from "@/lib/product-display";
 import { formatOrderNumber } from "@/lib/order-number";
 import { optionSummary, type OptionSnapshot } from "@/lib/product-options";
 import { isSameSouthAfricanDay } from "@/lib/south-africa-date";
@@ -184,7 +185,7 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [], vendor
                     {item.image_url ? <Image src={item.image_url} alt="" width={64} height={64} unoptimized /> : <span>□</span>}
                   </span>
                   <div className="oc-shop-item-copy">
-                    <b>{item.name_snapshot}</b>
+                    <b>{displayProductName(item.name_snapshot)}</b>
                     <small>Quantity: {item.quantity}</small>
                     {status !== "pending" && <span className="oc-shop-item-status">{status === "found" ? "✓ Found" : "! Not found"}</span>}
                   </div>
@@ -196,7 +197,7 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [], vendor
               })}
             </div>
           </details>
-          : <div className="oc-items">{order.order_items.map((item, i) => { const options = optionSummary(item.options_snapshot ?? []); return <div key={`${item.name_snapshot}-${i}`}><span className="q">{item.quantity}</span><span>{item.name_snapshot}{options && <small className="oc-item-options">{options}</small>}</span></div>; })}</div>}
+          : <div className="oc-items">{order.order_items.map((item, i) => { const options = optionSummary(item.options_snapshot ?? []); return <div key={`${item.name_snapshot}-${i}`}><span className="q">{item.quantity}</span><span>{displayProductName(item.name_snapshot)}{options && <small className="oc-item-options">{options}</small>}</span></div>; })}</div>}
         <div className="oc-foot"><span>Total</span><b>{zar(order.total_cents)}</b></div>
         {!readOnly && <Link className="vendor-order-help" href={`/vendor/help/new?orderId=${order.id}`}>Report a problem</Link>}
         {!readOnly && (order.status === "confirmed" || order.status === "awaiting_vendor" || order.status === "preparing" || order.status === "ready") && <div className="oc-b">

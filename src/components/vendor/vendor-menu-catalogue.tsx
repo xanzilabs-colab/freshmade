@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { zar } from "@/lib/money";
+import { displayProductName } from "@/lib/product-display";
 import { Loader } from "@/components/ui/loader";
 import { clearClientReadCache } from "@/lib/client-read-cache";
 
@@ -144,7 +145,7 @@ export function VendorMenuCatalogue() {
       const body = await response.json() as { productId?: string; error?: string };
       if (!response.ok || !body.productId) throw new Error(body.error ?? "Could not add this catalogue item.");
       setAddedIds((current) => new Set(current).add(product.id));
-      setMessage(`${product.name} added with ${count} in stock.`);
+      setMessage(`${displayProductName(product.name)} added with ${count} in stock.`);
       setPendingProduct(null);
       setStockCount("");
       clearClientReadCache();
@@ -268,7 +269,7 @@ export function VendorMenuCatalogue() {
                   : <div className="vendor-catalogue-product-image vendor-catalogue-product-image--empty" aria-label="No product image">No product image</div>}
                 <div className="vendor-catalogue-product-body">
                   <p className="vendor-catalogue-product-category">{[department?.name ?? selectedDepartment?.name, category?.name, subcategory?.name].filter(Boolean).join(" / ") || "Catalogue product"}</p>
-                  <h3>{product.name}</h3>
+                  <h3>{displayProductName(product.name)}</h3>
                   {(product.brand || product.size_label) && <p className="vendor-catalogue-product-meta">{[product.brand, product.size_label].filter(Boolean).join(" · ")}</p>}
                   {product.description && <p className="vendor-catalogue-product-description">{product.description}</p>}
                   <div className="vendor-catalogue-product-footer">

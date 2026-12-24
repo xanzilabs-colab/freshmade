@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Loader } from "@/components/ui/loader";
+import { displayProductName } from "@/lib/product-display";
 import { filterExistingCatalogueRows, normalizeCatalogueImport, parseCatalogueJson, type CatalogueImportRow } from "@/lib/shop-catalogue-import";
 import { filterShopCatalogueProducts } from "@/lib/shop-catalogue-filter";
 import { applyCatalogueFieldSuggestions } from "@/lib/shop-catalogue-enrichment";
@@ -683,7 +684,7 @@ export function AdminShopCatalogue() {
                     sortOrder: String(item.sort_order),
                     isActive: item.is_active,
                   })}
-                >Edit {item.name}</button>)}
+                >Edit {displayProductName(item.name)}</button>)}
               </div>
             </article>)}</div>
             : <p className="admin-shopcatalogue-empty">No categories in this department yet.</p>}
@@ -826,7 +827,7 @@ export function AdminShopCatalogue() {
             ? <img src={item.image_path} alt="" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = "none"; }} />
             : <span aria-hidden="true">No image</span>}
         </div>
-        <div className="admin-shopcatalogue-product-copy"><strong>{item.name}</strong><small>{item.brand ?? "No brand"} · {item.size_label ?? "No size"} · R{(item.price_cents / 100).toFixed(2)} · {item.is_active ? "Active" : "Inactive"}</small>
+        <div className="admin-shopcatalogue-product-copy"><strong>{displayProductName(item.name)}</strong><small>{item.brand ?? "No brand"} · {item.size_label ?? "No size"} · R{(item.price_cents / 100).toFixed(2)} · {item.is_active ? "Active" : "Inactive"}</small>
           <small>{data?.departments.find((entry) => entry.id === item.department_id)?.name ?? "No department"} · {data?.categories.find((entry) => entry.id === item.category_id)?.name ?? "No category"} · {data?.subcategories.find((entry) => entry.id === item.subcategory_id)?.name ?? "No subcategory"}</small>
         </div>
         <div className="admin-shopcatalogue-product-actions">

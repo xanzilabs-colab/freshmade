@@ -16,6 +16,7 @@ import { uploadParcelImage } from "@/lib/parcel-images";
 import { parcelStatusLabel } from "@/lib/parcel-notifications";
 import { DriverShopRuns, type DriverShopRun } from "./driver-shop-runs";
 import { formatOrderNumber } from "@/lib/order-number";
+import { displayProductName } from "@/lib/product-display";
 
 type Stop = { lat: number | null; lng: number | null; address?: string | null; landmark_note?: string | null; delivery_landmark?: string | null; delivery_note?: string | null; contact_name?: string | null; contact_phone_e164?: string | null };
 type Order = {
@@ -293,7 +294,7 @@ export function DriverBoard({ view = "board" }: { view?: "board" | "active" }) {
                 <span className="driver-pin driver-pin-pickup">P</span><div><b>Pickup location</b><small>{order.pickup.landmark_note ?? "Vendor pickup point"}</small></div>
               </div></div>}
               {order.isParcel && <p className="driver-sub">Pickup, destination and contact details appear after you claim this parcel.</p>}
-              <div className="driver-items">{order.order_items.map((item, index) => { const options = optionSummary(item.options_snapshot ?? []); return <div key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}{options && <small>{options}</small>}</div>; })}</div>
+              <div className="driver-items">{order.order_items.map((item, index) => { const options = optionSummary(item.options_snapshot ?? []); return <div key={`${item.name_snapshot}-${index}`}>{item.quantity} × {displayProductName(item.name_snapshot)}{options && <small>{options}</small>}</div>; })}</div>
               {order.isParcel && order.imageUrls?.length ? <div className="driver-parcel-photos" aria-label="Parcel photos">
                 {order.imageUrls.map((url, index) => <Image key={url} src={url} alt={`Parcel photo ${index + 1}`} width={180} height={135} unoptimized />)}
               </div> : null}
@@ -532,7 +533,7 @@ function DriverOrder({ order, reload, requestLocationUpdate }: { order: Order; r
       <strong>Order items</strong>
       {order.order_items.map((item, index) => {
         const options = optionSummary(item.options_snapshot ?? []);
-        return <div key={`${item.name_snapshot}-${index}`}>{item.quantity} × {item.name_snapshot}{options && <small>{options}</small>}</div>;
+        return <div key={`${item.name_snapshot}-${index}`}>{item.quantity} × {displayProductName(item.name_snapshot)}{options && <small>{options}</small>}</div>;
       })}
     </div>
     {order.isParcel && order.imageUrls?.length ? <div className="driver-parcel-photos" aria-label="Sender parcel photos">

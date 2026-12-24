@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { zar } from "@/lib/money";
+import { displayProductName } from "@/lib/product-display";
 
 type Product = { id: string; name: string; menu_category: string | null; price_cents: number };
 type Vendor = { id: string; business_name: string; status: string; products: Product[] };
@@ -169,7 +170,7 @@ export function AdminDiscountCodes() {
           <legend className="px-1 text-sm font-black">{vendor.business_name} eligibility</legend>
           <div className="grid gap-2 sm:grid-cols-3">{(["all", "categories", "items"] as const).map((scope) => <button key={scope} type="button" className={`btn ${target.scope === scope ? "btn-primary" : "btn-secondary"}`} onClick={() => setTarget(vendor.id, { scope })}>{scope === "all" ? "Entire menu" : scope === "categories" ? "Categories" : "Selected items"}</button>)}</div>
           {target.scope === "categories" && <div className="grid gap-2 sm:grid-cols-2">{categories.map((category) => <label key={category} className="flex items-center justify-between rounded-xl bg-[var(--bg)] p-3 text-sm">{category}<input type="checkbox" checked={target.categories.includes(category)} onChange={(event) => setTarget(vendor.id, { categories: event.target.checked ? [...target.categories, category] : target.categories.filter((value) => value !== category) })} /></label>)}</div>}
-          {target.scope === "items" && <div className="max-h-52 space-y-2 overflow-auto">{vendor.products.map((product) => <label key={product.id} className="flex items-center justify-between gap-3 rounded-xl bg-[var(--bg)] p-3 text-sm"><span>{product.name} · {product.menu_category ?? "Other"} · {zar(product.price_cents)}</span><input type="checkbox" checked={target.productIds.includes(product.id)} onChange={(event) => setTarget(vendor.id, { productIds: event.target.checked ? [...target.productIds, product.id] : target.productIds.filter((id) => id !== product.id) })} /></label>)}</div>}
+          {target.scope === "items" && <div className="max-h-52 space-y-2 overflow-auto">{vendor.products.map((product) => <label key={product.id} className="flex items-center justify-between gap-3 rounded-xl bg-[var(--bg)] p-3 text-sm"><span>{displayProductName(product.name)} · {product.menu_category ?? "Other"} · {zar(product.price_cents)}</span><input type="checkbox" checked={target.productIds.includes(product.id)} onChange={(event) => setTarget(vendor.id, { productIds: event.target.checked ? [...target.productIds, product.id] : target.productIds.filter((id) => id !== product.id) })} /></label>)}</div>}
         </fieldset>;
       })}
       <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm font-bold">Starts<input className="field mt-1" type="datetime-local" required value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label><label className="text-sm font-bold">Ends (optional)<input className="field mt-1" type="datetime-local" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} /></label></div>

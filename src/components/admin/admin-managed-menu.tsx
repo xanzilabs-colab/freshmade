@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { zar } from "@/lib/money";
+import { displayProductName } from "@/lib/product-display";
 import { normalizePlatformMenuJson, type PlatformMenuImportRow } from "@/lib/platform-menu-import";
 import { menuCategoryOptions } from "@/lib/menu-categories";
 import { suggestCatalogueFields } from "@/lib/shop-catalogue-gemini";
@@ -122,7 +123,7 @@ export function AdminManagedMenu({ vendorId }: { vendorId: string }) {
   }
 
   async function removeItem(product: Product) {
-    if (!window.confirm(`Remove "${product.name}" from this menu?`)) return;
+    if (!window.confirm(`Remove "${displayProductName(product.name)}" from this menu?`)) return;
     setSaving(true);
     setError("");
     setMessage("");
@@ -324,7 +325,7 @@ export function AdminManagedMenu({ vendorId }: { vendorId: string }) {
           {product.imageUrl && <Image src={product.imageUrl} alt="" width={64} height={64} unoptimized className="h-16 w-16 rounded-lg object-cover" />}
           <div className="min-w-[180px] flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-bold">{product.name}</h3>
+              <h3 className="font-bold">{displayProductName(product.name)}</h3>
               <span className="rounded-full bg-[var(--bg)] px-2 py-1 text-xs capitalize">{product.menu_category ?? "Other"}</span>
               {!product.is_available && <span className="text-xs font-bold text-[var(--warn)]">Unavailable</span>}
             </div>

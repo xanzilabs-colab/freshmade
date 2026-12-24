@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { usePolling } from "@/lib/polling/usePolling";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { zar } from "@/lib/money";
+import { displayProductName } from "@/lib/product-display";
 import { Loader } from "@/components/ui/loader";
 import { CustomerHeader } from "../customer/customer-header";
 import { AccountBack, Icon, NavRow, Sheet } from "../customer/account-ui";
@@ -371,7 +372,7 @@ export function CustomerSupportForm({ orderId }: { orderId?: string }) {
         {order
           ? <div className="ar-row">
             <span className="ar-ic"><Icon name="receipt" size={18} /></span>
-            <span className="ar-tx"><b>Order #{order.number} · {order.vendorName} · {zar(order.totalCents)}</b><small>{order.items.slice(0, 3).map((item) => `${item.quantity}× ${item.name}`).join(" · ")} · {order.status.replaceAll("_", " ")}</small></span>
+            <span className="ar-tx"><b>Order #{order.number} · {order.vendorName} · {zar(order.totalCents)}</b><small>{order.items.slice(0, 3).map((item) => `${item.quantity}× ${displayProductName(item.name)}`).join(" · ")} · {order.status.replaceAll("_", " ")}</small></span>
           </div>
           : <div className="ar-empty" style={{ padding: 18 }}><Loader size={32} label="Loading order details…" className="fm-loader--block" /></div>}
       </div>}
@@ -552,7 +553,7 @@ export function CustomerSupportThread({ ticketId }: { ticketId: string }) {
             <span className="ar-ic"><Icon name="receipt" size={18} /></span>
             <span className="ar-tx">
               <b>Order #{orderSnapshot.number} · {orderSnapshot.vendor.name}</b>
-              <small>{orderSnapshot.items.map((item) => `${item.qty}× ${item.name}`).join(" · ")} · {orderSnapshot.status.replaceAll("_", " ")} · {zar(orderSnapshot.total_cents)}</small>
+              <small>{orderSnapshot.items.map((item) => `${item.qty}× ${displayProductName(item.name)}`).join(" · ")} · {orderSnapshot.status.replaceAll("_", " ")} · {zar(orderSnapshot.total_cents)}</small>
             </span>
           </div>
         </div>}

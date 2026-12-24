@@ -255,7 +255,7 @@ export function OrderDetail({ id }: { id: string }) {
         </div>
         <span className="cm-od-food">
           {featuredItem?.image_url
-            ? <Image src={featuredItem.image_url} alt={featuredItem.name_snapshot} width={500} height={300} unoptimized />
+            ? <Image src={featuredItem.image_url} alt={displayProductName(featuredItem.name_snapshot)} width={500} height={300} unoptimized />
             : <OrderThumb name={featuredItem?.name_snapshot} />}
         </span>
         <h1>{done

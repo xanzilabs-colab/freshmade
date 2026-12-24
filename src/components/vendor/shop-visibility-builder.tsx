@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { shopVisibilityPriceCents } from "@/lib/shop-visibility-pricing";
+import { displayProductName } from "@/lib/product-display";
 
 type VisibilityType = "featured_store_card" | "sponsored_product" | "sponsored_collection";
 type Duration = "1" | "2" | "3" | "5" | "7" | "custom";
@@ -179,7 +180,7 @@ export function ShopVisibilityBuilder() {
           {preview.topItems.length > 0 && <div className="cm-featured-items">
             {preview.topItems.map((item) => <span key={item.id} className="cm-featured-item">
               <span className="cm-featured-item-image">{item.image && <Image src={item.image} alt="" fill sizes="92px" unoptimized />}</span>
-              <b>{item.name}</b><strong>{formatPrice(item.priceCents)}</strong>
+              <b>{displayProductName(item.name)}</b><strong>{formatPrice(item.priceCents)}</strong>
             </span>)}
           </div>}
           {preview.topItems.length < 3 && <p className="p-3 text-xs text-[var(--text-2)]">Only {preview.topItems.length} listed {preview.topItems.length === 1 ? "item is" : "items are"} available for the preview.</p>}
@@ -189,7 +190,7 @@ export function ShopVisibilityBuilder() {
             {selectedProduct.image && <Image src={selectedProduct.image} alt="" fill sizes="220px" unoptimized />}
             <span className="cm-ad-sponsored-label">Sponsored</span>
           </div>
-          <strong>{selectedProduct.name}</strong>
+          <strong>{displayProductName(selectedProduct.name)}</strong>
           <span>{formatPrice(selectedProduct.priceCents)} · {preview.businessName}</span>
         </article>}
         {type === "sponsored_product" && !selectedProduct && <p className="mt-2 text-sm text-[var(--text-2)]">Add an available, in-stock product to your shop before booking sponsored visibility.</p>}
@@ -204,7 +205,7 @@ export function ShopVisibilityBuilder() {
         {type === "sponsored_product" && <label className="grid gap-2 text-sm font-bold">Product to sponsor
           <select className="rounded-xl border border-[var(--line)] bg-white p-3" value={selectedProductId} onChange={(event) => setSelectedProductId(event.target.value)} disabled={!preview?.products.length}>
             {!preview?.products.length && <option value="">No available products</option>}
-            {preview?.products.map((product) => <option key={product.id} value={product.id}>{product.name} · {formatPrice(product.priceCents)}</option>)}
+            {preview?.products.map((product) => <option key={product.id} value={product.id}>{displayProductName(product.name)} · {formatPrice(product.priceCents)}</option>)}
           </select>
         </label>}
         <label className="grid gap-2 text-sm font-bold">Duration

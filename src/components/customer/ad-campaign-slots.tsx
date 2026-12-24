@@ -7,6 +7,7 @@ import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation
 import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
 import { adCampaignForegroundColor, MAX_AD_CAMPAIGNS_PER_PLACEMENT, normalizeAdCampaignAccentColor, type AdPlacement } from "@/lib/ad-templates";
 import { promotionCarouselTargetPosition, promotionSlideIndex } from "@/lib/promotion-carousel";
+import { displayProductName } from "@/lib/product-display";
 import { MidBannerCarousel } from "./MidBannerCarousel";
 
 type Campaign = {
@@ -72,7 +73,7 @@ function renderCampaign(campaign: Campaign, tabIndex: number) {
     </Link>
     {vendor?.top_items && vendor.top_items.length > 0 && <div className="cm-featured-partner-products">
       {vendor.top_items.slice(0, 4).map((item) => <Link key={item.id} href={adCampaignHref({ ...campaign, target_type: "menu_item", target_item_id: item.id, vendors: vendor })} onClick={onClick}>
-        <span>{item.image && <Image src={item.image} alt="" fill sizes="92px" unoptimized />}</span><b>{item.name}</b><small>R{(item.price_cents / 100).toFixed(2)}</small>
+        <span>{item.image && <Image src={item.image} alt="" fill sizes="92px" unoptimized />}</span><b>{displayProductName(item.name)}</b><small>R{(item.price_cents / 100).toFixed(2)}</small>
       </Link>)}
     </div>}
   </article>;
