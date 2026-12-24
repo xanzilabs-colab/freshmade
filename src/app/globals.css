@@ -6532,9 +6532,6 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-market-popular .cm-market-popular-media{position:relative;flex:none;height:calc(var(--u)*345)}
 .cm-market-popular .cm-market-popular-photo{position:relative;isolation:isolate;display:grid;width:100%;height:100%;aspect-ratio:auto;place-items:center;padding:0;border:0;border-radius:0;overflow:hidden;background:#fff;color:#9a9d8d}
 .cm-market-popular .cm-market-popular-photo img{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;transform:none;pointer-events:none}
-.cm-market-popular .cm-pop-wave{position:absolute;z-index:2;right:0;bottom:-1px;left:0;display:block;width:100%;height:calc(var(--u)*56);pointer-events:none}
-.cm-market-popular .cm-pop-wave path{fill:var(--pop-panel)}
-
 .cm-market-popular .cm-pop-pill{position:absolute;z-index:3;top:calc(var(--u)*24);left:calc(var(--u)*24);display:inline-flex;align-items:center;gap:calc(var(--u)*10);height:max(20px,calc(var(--u)*54));padding:0 calc(var(--u)*22) 0 calc(var(--u)*16);border-radius:999px;background:rgba(252,246,238,.96);color:var(--pop-ink);font-size:max(10px,calc(var(--u)*27));font-weight:500;line-height:1;white-space:nowrap}
 .cm-market-popular .cm-pop-pill svg{width:max(12px,calc(var(--u)*30));height:max(12px,calc(var(--u)*30));flex:none}
 .cm-market-popular .cm-pop-pill.is-now svg{fill:var(--fm-teal-dark);stroke:none}
@@ -6574,11 +6571,8 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-market-popular .cm-market-popular-card{height:calc(var(--u)*430)}
 .cm-market-popular .cm-market-popular-media{height:calc(var(--u)*262)}
 
-/* wave overlaps the card edges by 1px so no hairline gap can show */
-.cm-market-popular .cm-pop-wave{left:-1px;right:-1px;width:calc(100% + 2px)}
-
-/* + button: sits in the wave dip, brand teal with a white plus */
-.cm-market-popular .cm-pop-add{top:calc(var(--u)*213);background:var(--fm-teal);color:#fff;box-shadow:0 calc(var(--u)*4) calc(var(--u)*12) rgba(0,79,80,.35)}
+/* + button straddles the straight edge of the image area */
+.cm-market-popular .cm-pop-add{top:calc(var(--u)*229);background:var(--fm-teal);color:#fff;box-shadow:0 calc(var(--u)*4) calc(var(--u)*12) rgba(0,79,80,.35)}
 .cm-market-popular .cm-pop-add svg{stroke:#fff}
 
 /* Popular near you: same cream as the promo banner */
