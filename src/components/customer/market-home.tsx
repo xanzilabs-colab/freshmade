@@ -479,6 +479,14 @@ function formatReviewCount(count: number) {
   return `${(count / 1000).toFixed(count >= 10000 ? 0 : 1).replace(/\.0$/, "")}k`;
 }
 
+function displayMarketProductName(name: string) {
+  const trimmedName = name.trim();
+  const cleanedName = trimmedName
+    .replace(/^(?:item\s+)*(?:-[a-z0-9]+(?:-[a-z0-9]+)+\s+)+/i, "")
+    .trim();
+  return cleanedName || trimmedName;
+}
+
 function PopularNearCarousel({
   items,
   onSeeAll,
@@ -629,6 +637,7 @@ function PopularNearCarousel({
     <div className="cm-market-popular-rail" ref={railRef} aria-label="Popular dishes" aria-roledescription="carousel">
       {Array.from({ length: items.length * 5 }, (_, index) => {
         const { product, vendor, sponsored } = items[index % items.length];
+        const displayName = displayMarketProductName(product.name);
         const unavailable = !vendor.is_open || !product.is_available;
         const rating = vendor.average_rating ?? 0;
         const reviews = vendor.review_count ?? 0;
@@ -641,7 +650,7 @@ function PopularNearCarousel({
           key={`${index}-${product.id}`}
           role="group"
           aria-roledescription="slide"
-          aria-label={`${(index % items.length) + 1} of ${items.length}: ${product.name}`}
+          aria-label={`${(index % items.length) + 1} of ${items.length}: ${displayName}`}
           aria-hidden={index !== activeIndex}
         >
           <article
@@ -651,7 +660,7 @@ function PopularNearCarousel({
             data-market-listing-id={product.id}
           >
             <div className="cm-market-popular-media">
-              <button type="button" data-market-listing-tap="" data-market-listing-type="product" data-market-listing-id={product.id} className={`cm-market-popular-photo ${product.image ? "" : "is-empty"}`} onClick={() => openProduct(index)} disabled={blocked} tabIndex={focusable} aria-label={vendor.is_open ? `Choose ${product.name}` : `Browse ${vendor.business_name}`}>
+              <button type="button" data-market-listing-tap="" data-market-listing-type="product" data-market-listing-id={product.id} className={`cm-market-popular-photo ${product.image ? "" : "is-empty"}`} onClick={() => openProduct(index)} disabled={blocked} tabIndex={focusable} aria-label={vendor.is_open ? `Choose ${displayName}` : `Browse ${vendor.business_name}`}>
                 <CategoryIcon name={vendor.category?.name} className="h-14 w-14" />
                 {product.image
                   ? <Image src={product.image} alt="" width={600} height={600} sizes="(max-width: 480px) 42vw, 200px" unoptimized loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = "none"; }} />
@@ -665,12 +674,12 @@ function PopularNearCarousel({
                 {sponsored && <span className="cm-pop-sponsored"><PromotionTag label="Sponsored" /></span>}
                 {unavailable && <span className="cm-market-popular-unavailable">{vendor.is_open ? "Currently unavailable" : closedStatusLabel(vendor)}</span>}
               </button>
-              <button type="button" data-market-listing-tap="" data-market-listing-type="product" data-market-listing-id={product.id} className="cm-pop-add" aria-label={`Add ${product.name}`} onClick={() => openProduct(index)} disabled={blocked} tabIndex={focusable}>
+              <button type="button" data-market-listing-tap="" data-market-listing-type="product" data-market-listing-id={product.id} className="cm-pop-add" aria-label={`Add ${displayName}`} onClick={() => openProduct(index)} disabled={blocked} tabIndex={focusable}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg>
               </button>
             </div>
             <button type="button" data-market-listing-tap="" data-market-listing-type="product" data-market-listing-id={product.id} className="cm-market-popular-info" onClick={() => openProduct(index)} disabled={blocked} tabIndex={focusable}>
-              <strong className="cm-market-popular-name">{product.name}</strong>
+              <strong className="cm-market-popular-name">{displayName}</strong>
               <span className="cm-pop-meta">
                 <span className="cm-pop-rating">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" /></svg>
@@ -688,7 +697,7 @@ function PopularNearCarousel({
       {items.map(({ product }, index) => <button
         key={product.id}
         type="button"
-        aria-label={`Show ${product.name}`}
+        aria-label={`Show ${displayMarketProductName(product.name)}`}
         aria-current={index === activeIndex % items.length}
         onClick={() => goToRef.current(midpoint + index)}
       />)}
