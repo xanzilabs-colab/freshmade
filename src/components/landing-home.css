@@ -313,3 +313,8 @@ body.is-landing .fl.fl .res strong{font-weight:800!important}
 body.is-landing .fl.fl :is(b,strong){font-weight:800!important}
 body.is-landing .fl.fl .doc p,body.is-landing .fl.fl .doc li{font-weight:500!important}
 body.is-landing .fl.fl .doc .up{font-weight:600!important}
+.fl .logo{display:inline-flex;align-items:center;gap:9px;vertical-align:middle}
+.fl .runner-mark{position:relative;display:inline-block;flex:none;width:36px;height:36px;overflow:hidden;border-radius:10px;background:var(--t)}
+.fl .runner-mark:after{content:"";position:absolute;inset:4px;background:var(--cream);-webkit-mask:url("/fetcha-assets/runner-white.png") center/contain no-repeat;mask:url("/fetcha-assets/runner-white.png") center/contain no-repeat}
+.fl footer .runner-mark{width:40px;height:40px}
+@media(max-width:940px){.fl header{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}}

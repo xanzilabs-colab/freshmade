@@ -33,7 +33,7 @@ function Header({ open, setOpen, onLegalLink }: { open: boolean; setOpen: (value
   };
   return <header>
     <div className="w">
-      <a className="logo" href="#/" aria-label="Fetcha home" onClick={close}><i className="wm" aria-hidden="true" /></a>
+      <a className="logo" href="#/" aria-label="Fetcha home" onClick={close}><i className="runner-mark" aria-hidden="true" /><i className="wm" aria-hidden="true" /></a>
       <button className="bg" id="bg" type="button" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="nav" onClick={() => setOpen(!open)}><i /><i /></button>
       <button className="nav-scrim" type="button" aria-label="Close menu" aria-hidden={!open} tabIndex={open ? 0 : -1} onClick={close} />
       <nav id="nav">
@@ -63,7 +63,7 @@ function Footer({ onLegalLink }: { onLegalLink: () => void }) {
     <div className="w">
       <div className="ft">
         <div>
-          <a className="logo" href="#/" aria-label="Fetcha home"><i className="wm" aria-hidden="true" /></a>
+          <a className="logo" href="#/" aria-label="Fetcha home"><i className="runner-mark" aria-hidden="true" /><i className="wm" aria-hidden="true" /></a>
           <p className="tag">Whatever it is, we&apos;ll fetcha.</p>
         </div>
         <div>
