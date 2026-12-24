@@ -479,14 +479,6 @@ function formatReviewCount(count: number) {
   return `${(count / 1000).toFixed(count >= 10000 ? 0 : 1).replace(/\.0$/, "")}k`;
 }
 
-function popularCategoryLine(product: Product, vendor: Vendor) {
-  const parts = [product.menu_category, vendor.category?.name]
-    .map((part) => part?.trim())
-    .filter((part): part is string => Boolean(part) && part!.toLowerCase() !== "other");
-  const unique = parts.filter((part, i) => parts.findIndex((p) => p.toLowerCase() === part.toLowerCase()) === i);
-  return unique.length ? unique.join(" • ") : vendor.business_name;
-}
-
 function PopularNearCarousel({
   items,
   onSeeAll,
@@ -679,7 +671,6 @@ function PopularNearCarousel({
             </div>
             <button type="button" data-market-listing-tap="" data-market-listing-type="product" data-market-listing-id={product.id} className="cm-market-popular-info" onClick={() => openProduct(index)} disabled={blocked} tabIndex={focusable}>
               <strong className="cm-market-popular-name">{product.name}</strong>
-              <span className="cm-pop-cat">{popularCategoryLine(product, vendor)}</span>
               <span className="cm-pop-meta">
                 <span className="cm-pop-rating">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" /></svg>

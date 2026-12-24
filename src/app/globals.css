@@ -6547,9 +6547,8 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-market-popular .cm-pop-add:disabled{opacity:.45}
 
 /* info panel */
-.cm-market-popular .cm-market-popular-info{position:relative;z-index:1;display:flex;flex:1;flex-direction:column;gap:0;width:100%;padding:calc(var(--u)*18) calc(var(--u)*25) 0;border:0;background:var(--pop-panel);color:var(--pop-ink);text-align:left;overflow:hidden}
+.cm-market-popular .cm-market-popular-info{position:relative;z-index:1;display:flex;flex:1;flex-direction:column;gap:0;width:100%;padding:calc(var(--u)*18) calc(var(--u)*25) calc(var(--u)*20);border:0;background:var(--pop-panel);color:var(--pop-ink);text-align:left;overflow:hidden}
 .cm-market-popular .cm-market-popular-name{display:block;overflow:hidden;font-size:max(12px,calc(var(--u)*33));font-weight:800;letter-spacing:-.01em;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
-.cm-market-popular .cm-pop-cat{display:block;overflow:hidden;margin-top:calc(var(--u)*8);color:var(--pop-muted);font-size:max(10px,calc(var(--u)*24));font-weight:500;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
 .cm-market-popular .cm-pop-meta{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*8);margin-top:calc(var(--u)*22)}
 .cm-market-popular .cm-pop-rating{display:inline-flex;align-items:center;gap:calc(var(--u)*8);font-size:max(10.5px,calc(var(--u)*25));white-space:nowrap}
 .cm-market-popular .cm-pop-rating svg{width:max(11px,calc(var(--u)*28));height:max(11px,calc(var(--u)*28));flex:none;fill:var(--pop-ink)}
