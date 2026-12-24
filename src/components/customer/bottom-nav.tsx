@@ -66,9 +66,40 @@ export function CustomerBottomNav() {
   const navRef = useRef<HTMLElement | null>(null);
   const itemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
+  const [navHidden, setNavHidden] = useState(false);
+  const autoHideOnScroll = path === "/order" || path === "/browse";
   const activeIndex = items.findIndex((item) => item.href === "/order"
     ? path === "/order" || path.startsWith("/v/")
     : path === item.href || path.startsWith(`${item.href}/`));
+
+  useEffect(() => {
+    if (!autoHideOnScroll) {
+      setNavHidden(false);
+      return;
+    }
+
+    let lastScrollY = Math.max(0, window.scrollY);
+    let frame = 0;
+    const updateVisibility = () => {
+      frame = 0;
+      const scrollY = Math.max(0, window.scrollY);
+      const delta = scrollY - lastScrollY;
+      if (Math.abs(delta) < 3) return;
+      lastScrollY = scrollY;
+
+      const navHasFocus = Boolean(navRef.current?.contains(document.activeElement));
+      setNavHidden(!navHasFocus && scrollY > 24 && delta > 0);
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(updateVisibility);
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [autoHideOnScroll]);
 
   useLayoutEffect(() => {
     if (activeIndex < 0) {
@@ -104,7 +135,7 @@ export function CustomerBottomNav() {
   }, []);
 
   if (path === "/cart" || path === "/checkout" || path.startsWith("/dev/")) return null;
-  return <nav ref={navRef} aria-label="Customer navigation" className="cm-tabbar" style={{ position: "fixed", left: 0, right: 0, bottom: 0, transform: "none" }}>
+  return <nav ref={navRef} aria-label="Customer navigation" aria-hidden={navHidden || undefined} inert={navHidden} className={`cm-tabbar${navHidden ? " cm-tabbar--scroll-hidden" : ""}`} style={{ position: "fixed", left: 0, right: 0, bottom: 0, transform: "none" }}>
     {activeIndex >= 0 && indicator && <span className="cm-tab-indicator" aria-hidden="true" style={{ left: indicator.left, width: indicator.width }} />}
     {items.map((item, index) => {
       const active = item.href === "/order"
