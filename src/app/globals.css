@@ -2343,18 +2343,22 @@ html,body{background:#fff}
 .cm-store-stats>div:active .cm-store-stat-blob{border-radius:50%}
 .cm-store-stats b{display:block;overflow:visible;overflow-wrap:anywhere;color:var(--fm-ink);font-size:15px;font-weight:700;line-height:1.25;text-overflow:clip;white-space:normal}
 .cm-store-stats span{color:var(--fm-mute);font-size:12px;line-height:1.25}
-.cm-store-promotions{display:grid;min-width:0;gap:10px}
-.cm-store-promotion-card{min-width:0;padding:12px 14px;border:1px solid #cfe7e4;border-radius:16px;background:linear-gradient(135deg,#f8fcfb 0%,#edf8f6 56%,#e6f4f2 100%);box-shadow:0 4px 14px rgba(0,79,80,.06)}
-.cm-store-promotion-current{display:inline-flex;align-items:center;gap:6px;margin-bottom:9px;padding:4px 8px;border-radius:999px;background:#e1f1ef;color:#17615f;font-size:10px;font-weight:800;line-height:1}
-.cm-store-promotion-current i{width:6px;height:6px;border-radius:50%;background:#16817a;box-shadow:0 0 0 2px rgba(22,129,122,.12)}
-.cm-store-promotion-row{display:flex;align-items:center;gap:10px;min-width:0}
-.cm-store-promotion-rosette{display:grid;flex:none;width:42px;height:42px;place-items:center;clip-path:polygon(50% 0%,61% 7%,74% 2%,81% 14%,94% 19%,91% 33%,100% 50%,91% 63%,94% 77%,81% 83%,74% 98%,61% 93%,50% 100%,39% 93%,26% 98%,19% 83%,6% 77%,9% 63%,0% 50%,9% 37%,6% 23%,19% 17%,26% 2%,39% 7%);background:repeating-conic-gradient(from 7.5deg,#c7e5e1 0deg 15deg,#eaf6f4 15deg 30deg);color:#075b5a;font-size:17px;font-weight:900}
-.cm-store-promotion-rosette svg{width:19px;height:19px;fill:currentColor}
+.cm-store-promotions{display:grid;min-width:0;gap:8px}
+.cm-store-promotion-card{position:relative;isolation:isolate;min-width:0;overflow:hidden;padding:8px 11px;border:0;border-radius:14px;background:#075b59;box-shadow:none}
+.cm-store-promotion-card::before,.cm-store-promotion-card::after{position:absolute;z-index:-1;content:"";pointer-events:none}
+.cm-store-promotion-card::before{inset:0 0 0 auto;width:42%;background:#0b716b;clip-path:polygon(30% 0,100% 0,100% 100%,0 100%)}
+.cm-store-promotion-card::after{top:-34px;right:28px;width:68px;height:68px;border-radius:18px;background:#0e7c74;transform:rotate(35deg)}
+.cm-store-promotion-card>*{position:relative;z-index:1}
+.cm-store-promotion-current{display:inline-flex;align-items:center;gap:5px;margin-bottom:3px;padding:3px 7px;border-radius:999px;background:#0b716b;color:#fff;font-size:9px;font-weight:800;line-height:1}
+.cm-store-promotion-current i{width:5px;height:5px;border-radius:50%;background:#fff}
+.cm-store-promotion-row{display:flex;align-items:center;gap:8px;min-width:0}
+.cm-store-promotion-rosette{display:grid;flex:none;width:36px;height:36px;place-items:center;clip-path:polygon(50% 0%,61% 9%,75% 7%,80% 20%,93% 25%,91% 39%,100% 50%,91% 61%,93% 75%,80% 80%,75% 93%,61% 91%,50% 100%,39% 91%,25% 93%,20% 80%,7% 75%,9% 61%,0% 50%,9% 39%,7% 25%,20% 20%,25% 7%,39% 9%);background:#16857c;color:#fff;font-size:15px;font-weight:900}
+.cm-store-promotion-rosette svg{width:17px;height:17px;fill:currentColor}
 .cm-store-promotion-copy{display:flex;align-items:baseline;gap:6px;flex:1;min-width:0;overflow:hidden;white-space:nowrap}
-.cm-store-promotion-copy strong{overflow:hidden;color:#123f40;font-size:13px;font-weight:850;text-overflow:ellipsis}
-.cm-store-promotion-separator{flex:none;color:#34837e;font-size:14px;font-weight:800}
-.cm-store-promotion-copy small{overflow:hidden;color:#39716f;font-size:11px;font-weight:600;text-overflow:ellipsis}
-.cm-store-promotion-claim{display:inline-flex;flex:none;align-items:center;justify-content:center;min-height:26px;margin-left:auto;padding:0 11px;border:1px solid #0b6d69;border-radius:999px;background:#0b6d69;color:#fff;font-size:10px;font-weight:800;letter-spacing:.02em}
+.cm-store-promotion-copy strong{overflow:hidden;color:#fff;font-size:12px;font-weight:850;text-overflow:ellipsis}
+.cm-store-promotion-separator{flex:none;color:#fff;font-size:13px;font-weight:800}
+.cm-store-promotion-copy small{overflow:hidden;color:#fff;font-size:10px;font-weight:600;text-overflow:ellipsis}
+.cm-store-promotion-claim{display:inline-flex;flex:none;align-items:center;justify-content:center;min-height:22px;margin-left:auto;padding:0 9px;border:0;border-radius:999px;background:#16857c;color:#fff;font-size:9px;font-weight:800;letter-spacing:.02em}
 .cm-menu{position:relative;z-index:1;margin:0;background:var(--fm-bg)}
 .cm-menu-tabs{top:calc(64px + var(--cm-store-safe-top));z-index:8;margin:0;scrollbar-width:none;background:var(--fm-bg);box-shadow:inset 0 -3px 0 #e3dfd1}
 .cm-menu-tabs::-webkit-scrollbar{display:none}
