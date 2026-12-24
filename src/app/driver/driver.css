@@ -1823,3 +1823,157 @@
     transition-duration: .01ms !important;
   }
 }
+
+.driver-shell .driver-page,
+.driver-shell .driver-section,
+.driver-shell .driver-card,
+.driver-shell .driver-offer,
+.driver-shell .driver-job,
+.driver-shell .driver-destination,
+.driver-shell .driver-shop-run,
+.driver-shell .driver-shop-run-request,
+.driver-shell .driver-shop-run-request-item,
+.driver-shell .driver-shop-run-receipt,
+.driver-shell .driver-shop-run-destination {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.driver-shell .driver-offer {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.driver-shell .driver-job-head {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.driver-shell .driver-job-head > div {
+  min-width: 0;
+  flex: 1 1 0;
+  overflow-wrap: anywhere;
+}
+
+.driver-shell .driver-destination > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.driver-shell .driver-actions {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.driver-shell .driver-actions > .driver-button {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 140px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.driver-shell .driver-notice {
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.driver-shell .driver-job-head b,
+.driver-shell .driver-job-head small,
+.driver-shell .driver-stop > div,
+.driver-shell .driver-stop small,
+.driver-shell .driver-items,
+.driver-shell .driver-chip,
+.driver-shell .driver-shop-run-request-copy,
+.driver-shell .driver-shop-run-receipt-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.driver-shell .driver-status-chip {
+  max-width: 45%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.driver-shell .driver-parcel-photos {
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
+}
+
+.driver-shell .driver-parcel-photos > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.driver-shell .driver-parcel-photos img {
+  display: block;
+  max-width: 100%;
+}
+
+.driver-shell .driver-shop-run-request-item {
+  grid-template-columns: minmax(0, 48px) minmax(0, 1fr) auto;
+}
+
+.driver-shell .driver-shop-run-item-status {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.driver-shell .driver-shop-run-summary,
+.driver-shell .driver-shop-run-summary > div {
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .driver-shell .driver-job-head {
+    flex-wrap: wrap;
+  }
+
+  .driver-shell .driver-status-chip {
+    max-width: 48%;
+  }
+
+  .driver-shell .driver-shop-run-request-item {
+    grid-template-columns: minmax(0, 48px) minmax(0, 1fr);
+  }
+
+  .driver-shell .driver-shop-run-request-item > .driver-shop-run-item-status {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .driver-shell .driver-shop-run-receipt {
+    grid-template-columns: minmax(0, 34px) minmax(0, 1fr);
+  }
+
+  .driver-shell .driver-shop-run-receipt-status {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .driver-shell .driver-shop-run-fullscreen {
+    width: 100%;
+    max-width: 100%;
+    padding-right: max(12px, env(safe-area-inset-right));
+    padding-left: max(12px, env(safe-area-inset-left));
+  }
+}
+
+@media (max-width: 359px) {
+  .driver-shell .driver-job-head > div {
+    flex-basis: 100%;
+  }
+
+  .driver-shell .driver-status-chip {
+    max-width: 100%;
+  }
+
+  .driver-shell .driver-shop-run-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
