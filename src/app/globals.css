@@ -6576,4 +6576,16 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-home-page .cm-product-row,
 .cm-home-page .cm-product-image{border-radius:6px}
 
+.cm-category-store-list .cm-vendor-card--all-stores:not(.cm-vendor-card--sponsored) .cm-all-store-card-link{grid-template-columns:minmax(0,1fr);height:auto}
+.cm-category-store-list .cm-vendor-card--all-stores:not(.cm-vendor-card--sponsored) .cm-all-store-cover{aspect-ratio:16/9;height:auto;min-height:0}
+.cm-category-store-list .cm-vendor-card--all-stores:not(.cm-vendor-card--sponsored) .cm-all-store-details{gap:6px;padding:12px 54px 14px 12px}
+.cm-active-order--delivery{min-height:42px;padding-top:6px;padding-bottom:6px;gap:8px}
+.cm-active-order--delivery .cm-active-order-icon{font-size:17px}
+.cm-active-order-delivery-label{min-width:0;flex:1;overflow:hidden;font-size:12px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
+.cm-active-order--delivery>span:last-child{flex:none}
+html body:has(.cm-home) .cm-active-order--delivery{min-height:42px;padding:6px 12px;gap:8px}
+@media(max-width:1023px){
+  body:has(.cm-home):has(.cm-active-order) .cm-home-page{padding-bottom:calc(180px + env(safe-area-inset-bottom))}
+}
+
 :where(button,[role="button"],input[type="button"],input[type="submit"],input[type="reset"],.btn,.button,.cm-button,.fm-btn,.lv-button,.support-primary){box-shadow:none!important}

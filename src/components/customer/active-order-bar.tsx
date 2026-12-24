@@ -98,13 +98,16 @@ export function ActiveOrderBar() {
   if (orders.length === 1 && path === `/orders/${top.id}`) return null;
   const href = orders.length === 1 ? `/orders/${top.id}` : "/orders";
   const orderSourceLabel = top.vendors?.department === "shop" ? `Order #${formatOrderNumber(top)}` : top.vendors?.business_name ?? `Order #${formatOrderNumber(top)}`;
-  return <Link href={href} className="cm-active-order">
+  const isOutForDelivery = top.status === "out_for_delivery";
+  return <Link href={href} className={`cm-active-order${isOutForDelivery ? " cm-active-order--delivery" : ""}`}>
     <span className="cm-active-order-icon" aria-hidden>🛵</span>
-    <span className="min-w-0 flex-1">
-      <span className="block truncate text-sm font-semibold">{orders.length === 1 ? orderSourceLabel : `${orders.length} active orders`}</span>
-      <span className="block truncate text-xs opacity-90">{statusLine(top)}</span>
-    </span>
-    {top.status === "ready" && <span className="cm-active-order-badge">Code ready</span>}
-    <span aria-hidden>›</span>
+    {isOutForDelivery
+      ? <span className="cm-active-order-delivery-label">{orders.length === 1 ? orderSourceLabel : `${orders.length} active orders`} · {statusLine(top)}</span>
+      : <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold">{orders.length === 1 ? orderSourceLabel : `${orders.length} active orders`}</span>
+        <span className="block truncate text-xs opacity-90">{statusLine(top)}</span>
+      </span>}
+    {!isOutForDelivery && top.status === "ready" && <span className="cm-active-order-badge">Code ready</span>}
+    <span aria-hidden="true">›</span>
   </Link>;
 }

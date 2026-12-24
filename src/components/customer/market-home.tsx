@@ -130,6 +130,7 @@ type Category = {
   }[];
 };
 type MarketFilter = "all" | "offers";
+type CategoryStoreFilter = "offers" | "under30" | "topRated";
 type ShopVisibilitySlot = {
   id: string;
   type: string;
@@ -228,14 +229,12 @@ function ProductCard({
   product,
   vendor,
   sponsored = false,
-  readyNow = false,
   adHref,
   onAdClick,
 }: {
   product: Product;
   vendor: Vendor;
   sponsored?: boolean;
-  readyNow?: boolean;
   adHref?: string;
   onAdClick?: () => void;
 }) {
@@ -252,32 +251,28 @@ function ProductCard({
     ? product.nearby_stock_count ?? product.stock_count
     : null;
   const content = <>
-    <div className={`cm-dish-image${readyNow ? " cm-ready-now-image" : ""}`}>
+    <div className="cm-dish-image">
       {product.image
         ? <Image src={product.image} alt="" fill sizes="(max-width: 639px) 42vw, (max-width: 1023px) 25vw, 220px" unoptimized />
         : <CategoryIcon name={vendor.category?.name} className="h-10 w-10" />}
-      <ShopFallbackImage className={`cm-dish-shop-logo${readyNow ? " cm-ready-now-logo" : ""}`} src={vendor.logo} fallbackSrc={SHOP_LOGO_PLACEHOLDER} alt="" width={readyNow ? 28 : 42} height={readyNow ? 28 : 42} unoptimized />
-      {readyNow
-        ? <span className="cm-ready-now-price">{zar(product.price_cents)}</span>
-        : sponsored ? <PromotionTag label="Sponsored" /> : product.promotionLabel && <PromotionTag label={product.promotionLabel} />}
+      <ShopFallbackImage className="cm-dish-shop-logo" src={vendor.logo} fallbackSrc={SHOP_LOGO_PLACEHOLDER} alt="" width={42} height={42} unoptimized />
+      {sponsored ? <PromotionTag label="Sponsored" /> : product.promotionLabel && <PromotionTag label={product.promotionLabel} />}
       {!vendor.is_open && <span className="cm-dish-closed-overlay">{closedStatusLabel(vendor)}</span>}
     </div>
-    {!readyNow && <>
-      <strong className="cm-dish-name">{product.name}</strong>
-      <span className="cm-dish-meta"><b>{zar(product.price_cents)}</b> · {vendor.business_name}</span>
-      {stockCount !== null && <StockCount count={stockCount} nearby={product.nearby_stock_count !== null} />}
-      {vendor.high_volume && <HighVolumeNotice />}
-    </>}
+    <strong className="cm-dish-name">{product.name}</strong>
+    <span className="cm-dish-meta"><b>{zar(product.price_cents)}</b> · {vendor.business_name}</span>
+    {stockCount !== null && <StockCount count={stockCount} nearby={product.nearby_stock_count !== null} />}
+    {vendor.high_volume && <HighVolumeNotice />}
   </>;
-  if (adHref) return <Link className={`cm-dish-card${readyNow ? " cm-ready-now-card" : ""}`} href={adHref} onClick={onAdClick}>
+  if (adHref) return <Link className="cm-dish-card" href={adHref} onClick={onAdClick}>
     {content}
   </Link>;
-  if (!vendor.is_open) return <Link className={`cm-dish-card${readyNow ? " cm-ready-now-card" : ""}`} href={`/v/${vendor.slug}`} aria-label={`${product.name} from closed shop ${vendor.business_name}. Browse shop`}>
+  if (!vendor.is_open) return <Link className="cm-dish-card" href={`/v/${vendor.slug}`} aria-label={`${product.name} from closed shop ${vendor.business_name}. Browse shop`}>
     {content}
   </Link>;
   return <button
     type="button"
-    className={`cm-dish-card${readyNow ? " cm-ready-now-card" : ""}`}
+    className="cm-dish-card"
     onPointerEnter={prefetchDetails}
     onFocus={prefetchDetails}
     onClick={() => cart.openOptions(product.id)}
@@ -732,7 +727,7 @@ function VendorCard({
     const distance = formatDistanceMeters(vendor.distance_m) ?? "Distance unavailable";
     const compactDistance = distance.replace(/ (m|km)$/, "$1");
     const reviewsLabel = reviewCount > 0 ? `${reviewCount.toLocaleString()} reviews` : "No reviews yet";
-    return <article className="cm-vendor-card cm-vendor-card--all-stores">
+    return <article className={`cm-vendor-card cm-vendor-card--all-stores${sponsored ? " cm-vendor-card--sponsored" : ""}`}>
       <Link className="cm-all-store-card-link" href={destination} aria-label={`Open ${vendor.business_name}`} onPointerEnter={prefetchDestination} onFocus={prefetchDestination} onClick={onAdClick}>
         <div className="cm-all-store-cover">
           <ShopFallbackImage src={vendor.cover} fallbackSrc={shopCoverPlaceholder(vendor.id)} alt="" fill sizes="(max-width: 639px) 32vw, 220px" unoptimized />
@@ -995,6 +990,7 @@ export function MarketHome({
   const [sponsoredListings, setSponsoredListings] = useState<SponsoredListingCampaign[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [categoryStoreFilters, setCategoryStoreFilters] = useState<Set<CategoryStoreFilter>>(() => new Set());
   const [query, setQuery] = useState("");
   const [area, setArea] = useState("Lebowakgomo");
   const [filter, setFilter] = useState<MarketFilter>("all");
@@ -1151,6 +1147,17 @@ export function MarketHome({
       behavior: "smooth",
     });
   }, [toggleCategory]);
+  const toggleCategoryStoreFilter = useCallback((name: CategoryStoreFilter) => {
+    setCategoryStoreFilters((current) => {
+      const next = new Set(current);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  }, []);
+  useEffect(() => {
+    if (selectedCategories.length === 0) setCategoryStoreFilters(new Set());
+  }, [selectedCategories.length]);
 
   const openSearch = useCallback(() => {
     if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
@@ -1496,6 +1503,20 @@ export function MarketHome({
     const text = `${vendor.business_name} ${vendor.description ?? ""} ${products.map((item) => `${item.name} ${item.description ?? ""} ${item.promotionLabel ?? ""}`).join(" ")} ${vendor.category?.name ?? ""} ${vendor.promotionLabel ?? ""}`.toLowerCase();
     return matchesCategory && matchesOffer && text.includes(query.trim().toLowerCase()) ? [visibleVendor] : [];
   }), [browseMode, filter, matchesSelectedCategories, query, scopedVendors, selectedCategories]);
+  const categoryStoreResults = useMemo(() => visible.filter((vendor) => {
+    if (categoryStoreFilters.has("offers")
+      && !vendor.promotionLabel
+      && !vendor.products.some((product) => Boolean(product.promotionLabel))) return false;
+    if (categoryStoreFilters.has("under30")) {
+      const prepMinutes = featuredStoreAveragePrepMinutes(vendor);
+      if (prepMinutes === null || prepMinutes > 30) return false;
+    }
+    if (categoryStoreFilters.has("topRated") && (vendor.average_rating ?? 0) < 4.5) return false;
+    return true;
+  }).sort((a, b) => categoryStoreFilters.has("topRated")
+    ? (b.average_rating ?? 0) - (a.average_rating ?? 0)
+    : 0), [categoryStoreFilters, visible]);
+  const categoryOffersActive = filter === "offers" || categoryStoreFilters.has("offers");
   const currentOfferVendors = useMemo(() => visible.flatMap((vendor) => {
     const promotedProducts = vendor.products.filter((product) => Boolean(product.promotionLabel));
     if (!vendor.promotionLabel && promotedProducts.length === 0) return [];
@@ -1621,8 +1642,18 @@ export function MarketHome({
     .map((slug) => categories.find((category) => category.slug === slug))
     .filter((category): category is Category => Boolean(category));
   const homeOrder = useMemo(() => resolveHomepageSectionOrder(homeSections), [homeSections]);
-  const homeOrderWithReadyNow: (HomepageSectionId | "ready_now")[] = [...homeOrder];
-  homeOrderWithReadyNow.splice(Math.max(0, homeOrderWithReadyNow.indexOf("popular_near_you") + 1), 0, "ready_now");
+  const homeSectionDisplayOrder = useMemo(() => {
+    const leadingSections: HomepageSectionId[] = ["hero", "quick_picks", "popular_near_you", "featured_stores"];
+    const leading = leadingSections.filter((sectionId) => homeOrder.includes(sectionId));
+    const middle = homeOrder.filter((sectionId) => !leadingSections.includes(sectionId) && sectionId !== "all_stores");
+    const ending = homeOrder.filter((sectionId) => sectionId === "all_stores");
+    return [...leading, ...middle, ...ending];
+  }, [homeOrder]);
+  const categoryStoreCards = vendorCardsForSection(
+    "all_stores",
+    categoryStoreResults,
+    categoryStoreResults.length + sponsoredVendorsAt("all_stores").length,
+  );
   const visibleHomePlacements = useMemo(() => homepageCampaignPlacements(homePlacements), [homePlacements]);
   const missingPlacementAnchors = useMemo(() => missingHomepagePlacementAnchors(visibleHomePlacements, homeOrder), [homeOrder, visibleHomePlacements]);
   useEffect(() => {
@@ -1754,20 +1785,16 @@ export function MarketHome({
       sponsoredCards,
     );
   }
-  const readyNowItems = useMemo(() => visible.flatMap((vendor) => {
-    if (!vendor.is_open) return [];
-    const product = vendor.products
-      .filter((item) => item.ready_now && item.is_available && productInStock(item))
-      .sort((a, b) => b.order_count - a.order_count)[0];
-    return product ? [{ product, vendor }] : [];
-  }).sort((a, b) => b.product.order_count - a.product.order_count).slice(0, 15), [visible]);
-  function homeSectionContent(sectionId: HomepageSectionId | "ready_now") {
-    if (sectionId === "ready_now") return readyNowItems.length > 0 ? <section className="cm-section" aria-label="Ready now">
-      <div className="cm-section-heading"><h2>Ready now</h2><span>One item from each shop</span></div>
-      <div className="cm-dish-rail cm-ready-now-rail">
-        {readyNowItems.map(({ product, vendor }) => <ProductCard key={product.id} product={product} vendor={vendor} readyNow />)}
-      </div>
-    </section> : null;
+  function sponsoredSectionContent(sectionId: HomepageSectionId) {
+    const products = sponsoredProductsAt(sectionId);
+    const stores = sponsoredVendorsAt(sectionId);
+    if (!products.length && !stores.length) return null;
+    return <section className="cm-section cm-sponsored-listings" aria-label="Sponsored listings">
+      {products.length > 0 && <div className="cm-dish-rail">{products.map(({ product, vendor, adHref, onAdClick }, index) => <ProductCard key={`${product.id}:${index}`} product={product} vendor={vendor} sponsored adHref={adHref} onAdClick={onAdClick} />)}</div>}
+      {stores.length > 0 && <div className="cm-vendor-rail">{stores.map(({ vendor, adHref, onAdClick }, index) => <VendorCard key={`${vendor.id}:${index}`} vendor={vendor} sponsored adHref={adHref} onAdClick={onAdClick} />)}</div>}
+    </section>;
+  }
+  function homeSectionContent(sectionId: HomepageSectionId) {
     if (sectionId === "hero") return <PromotionBanners />;
     if (sectionId === "quick_picks") return null;
     if (sectionId === "popular_near_you") {
@@ -1787,19 +1814,7 @@ export function MarketHome({
         <div className="cm-vendor-grid">{currentOfferVendors.slice(0, 10).map((vendor) => <VendorCard key={vendor.id} vendor={vendor} offersOnly />)}</div>
       </section> : null;
     }
-    if (sectionId === "food_near_you") {
-      const section = serviceSections.find((item) => item.service.id === "food");
-      const organicVendors = section?.vendors ?? [];
-      const organicItems = section?.items ?? [];
-      const cards = vendorCardsForSection("food_near_you", organicVendors, 10);
-      const products = productCardsForSection("food_near_you", organicItems, 10);
-      if (!cards.length && !products.length) return null;
-      return <section className="cm-section" aria-label="Food near you">
-        <div className="cm-section-heading"><h2>Food near you</h2><span>{organicVendors.length} local shops</span></div>
-        <div className="cm-dish-rail cm-dish-rail--three-up">{products.map(({ product, vendor, sponsored, adHref, onAdClick }, index) => <ProductCard key={`${product.id}:${index}`} product={product} vendor={vendor} sponsored={sponsored} adHref={adHref} onAdClick={onAdClick} />)}</div>
-        <div className="cm-vendor-rail">{cards.map(({ vendor, sponsored, adHref, onAdClick }, index) => <VendorCard key={`${vendor.id}:${index}`} vendor={vendor} sponsored={sponsored} adHref={adHref} onAdClick={onAdClick} />)}</div>
-      </section>;
-    }
+    if (sectionId === "food_near_you") return sponsoredSectionContent(sectionId);
     if (sectionId === "kotas_near_you") {
       const products = productCardsForSection("kotas_near_you", kotaItems, 20);
       return products.length > 0 ? <section className="cm-section" aria-label="Kotas near you">
@@ -2126,7 +2141,55 @@ export function MarketHome({
         : <div id="market-results">
         {loading ? <Loader size={88} label="Loading local shops…" className="fm-loader--block" /> : loadError ? <section className="cm-empty-state" role="alert">
           <h2>Shops couldn’t load</h2><p>{loadError}</p><button type="button" className="cm-button cm-button--small" onClick={() => { setLoading(true); setReloadCount((count) => count + 1); }}>Try again</button>
-        </section> : !browseMode && filter === "offers" ? currentOfferVendors.length > 0 ? <section className="cm-section" aria-label="Current offers">
+        </section> : !browseMode && selectedCategories.length > 0 ? <>
+          {homeSectionDisplayOrder.map((sectionId) => <Fragment key={sectionId}>
+            {placementsAt(sectionId, "inside")}
+            {sectionId === "hero" && homeSectionContent(sectionId)}
+            {sectionId !== "hero" && sectionId !== "all_stores" && sponsoredSectionContent(sectionId)}
+            {placementsAt(sectionId, "after")}
+          </Fragment>)}
+          <div className="cm-filter-rail cm-category-store-filters" role="group" aria-label="Filter matching stores">
+            <button type="button" className={categoryOffersActive ? "is-active" : ""} aria-pressed={categoryOffersActive} onClick={() => {
+              if (filter === "offers") {
+                setFilter("all");
+                setCategoryStoreFilters((current) => {
+                  const next = new Set(current);
+                  next.delete("offers");
+                  return next;
+                });
+              } else {
+                toggleCategoryStoreFilter("offers");
+              }
+            }}>Offers</button>
+            <button type="button" className={categoryStoreFilters.has("under30") ? "is-active" : ""} aria-pressed={categoryStoreFilters.has("under30")} onClick={() => toggleCategoryStoreFilter("under30")}>Under 30 min</button>
+            <button type="button" className={categoryStoreFilters.has("topRated") ? "is-active" : ""} aria-pressed={categoryStoreFilters.has("topRated")} onClick={() => toggleCategoryStoreFilter("topRated")}>Top rated</button>
+          </div>
+          <section className="cm-section cm-category-store-results" aria-label={`Stores matching ${selectedCategories.join(", ")}`}>
+            <div className="cm-section-heading">
+              <h2>{selectedCategories.join(" · ")}</h2>
+              <span>{categoryStoreCards.length} {categoryStoreCards.length === 1 ? "store" : "stores"}</span>
+            </div>
+            {favoriteError && <p className="cm-all-store-favorite-error" role="alert">{favoriteError}</p>}
+            {categoryStoreCards.length > 0 ? <div className="cm-vendor-grid cm-vendor-grid--all-stores cm-category-store-list">
+              {categoryStoreCards.map(({ vendor, sponsored, adHref, onAdClick }, index) => <VendorCard
+                key={`${vendor.id}:${index}`}
+                vendor={vendor}
+                sponsored={sponsored}
+                adHref={adHref}
+                onAdClick={onAdClick}
+                allStoresCard
+                favorite={favoriteVendorIds.has(vendor.id)}
+                favoriteLoading={!favoriteVendorIdsReady}
+                favoriteSaving={favoriteSavingVendorIds.has(vendor.id)}
+                onToggleFavorite={toggleVendorFavorite}
+              />)}
+            </div> : <section className="cm-empty-state">
+              <span className="cm-empty-icon"><CategoryIcon name="Hot Plates" className="h-8 w-8" /></span>
+              <h2>No matching stores</h2>
+              <p>Try changing the filters or choose another food category.</p>
+            </section>}
+          </section>
+        </> : !browseMode && filter === "offers" ? currentOfferVendors.length > 0 ? <section className="cm-section" aria-label="Current offers">
           <div className="cm-section-heading"><h2>Current offers</h2><span>{currentOfferVendors.length} shops · {currentOfferItemCount} items</span></div>
           <div className="cm-vendor-grid">{currentOfferVendors.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} offersOnly />)}</div>
         </section> : <section className="cm-empty-state">
@@ -2135,13 +2198,11 @@ export function MarketHome({
           <p>Promoted shops and discounted items will appear here when available.</p>
           <button type="button" className="cm-button cm-button--small" onClick={() => setFilter("all")}>Show all shops</button>
         </section> : !browseMode ? <>
-          {homeOrderWithReadyNow.map((sectionId) => sectionId === "ready_now"
-            ? <Fragment key={sectionId}>{homeSectionContent(sectionId)}</Fragment>
-            : <Fragment key={sectionId}>
-              {placementsAt(sectionId, "inside")}
-              {homeSectionContent(sectionId)}
-              {placementsAt(sectionId, "after")}
-            </Fragment>)}
+          {homeSectionDisplayOrder.map((sectionId) => <Fragment key={sectionId}>
+            {placementsAt(sectionId, "inside")}
+            {homeSectionContent(sectionId)}
+            {placementsAt(sectionId, "after")}
+          </Fragment>)}
           {!visible.length && <section className="cm-empty-state">
             <span className="cm-empty-icon"><CategoryIcon name="Hot Plates" className="h-8 w-8" /></span>
             <h2>{selectedCategories.length ? `No ${selectedCategories.join(" or ")} menu items found` : "No shops here yet. We’ll let you know when they open."}</h2>
