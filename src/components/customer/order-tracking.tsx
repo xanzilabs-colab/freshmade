@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { Map as GLMap, Marker, GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { zar } from "@/lib/money";
+import { displayProductName } from "@/lib/product-display";
 import { useCart } from "./cart-store";
 import { Loader } from "@/components/ui/loader";
 import { optionSummary } from "@/lib/product-options";
@@ -664,7 +665,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
     cart.clear();
     for (const item of order!.order_items) {
       const options = item.options_snapshot ?? [];
-      cart.add({ productId: item.product_id, vendorId: order!.vendor_id, vendorSlug: slug, vendorName: name, name: item.name_snapshot, priceCents: item.unit_price_cents, qty: item.quantity,
+      cart.add({ productId: item.product_id, vendorId: order!.vendor_id, vendorSlug: slug, vendorName: name, name: displayProductName(item.name_snapshot), priceCents: item.unit_price_cents, qty: item.quantity,
         image: item.image_url ?? null,
         ...(order!.vendors?.department === "shop" ? { department: "shop" } : {}),
         optionIds: options.flatMap((g) => g.options.flatMap((o) => o.option_id ? [o.option_id] : [])), optionSnapshot: options });
@@ -786,7 +787,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
                       {item.image_url ? <Image src={item.image_url} alt="" width={64} height={64} unoptimized /> : <span>□</span>}
                     </span>
                     <div className="otk-shop-item-copy">
-                      <b>{item.name_snapshot}</b>
+                      <b>{displayProductName(item.name_snapshot)}</b>
                       <small>{item.quantity} requested · {zar(item.unit_price_cents)} each</small>
                       {optionSummary(item.options_snapshot ?? []) && <small>{optionSummary(item.options_snapshot ?? [])}</small>}
                     </div>
@@ -809,7 +810,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
                     {item.image_url ? <Image src={item.image_url} alt="" width={64} height={64} unoptimized /> : <span>□</span>}
                   </span>
                   <div className="otk-shop-item-copy">
-                    <b>{item.name_snapshot}</b>
+                    <b>{displayProductName(item.name_snapshot)}</b>
                     <small>{item.quantity} × {zar(item.unit_price_cents)} each</small>
                     {optionSummary(item.options_snapshot ?? []) && <small>{optionSummary(item.options_snapshot ?? [])}</small>}
                   </div>
@@ -819,7 +820,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
               </details>
               : order.order_items.map((item, i) => <div className="otk-item" key={i}>
                 <span>{item.quantity}</span>
-                <div><b>{item.name_snapshot}</b><small>{optionSummary(item.options_snapshot ?? [])}</small><small>{zar(item.unit_price_cents)} each</small></div>
+                <div><b>{displayProductName(item.name_snapshot)}</b><small>{optionSummary(item.options_snapshot ?? [])}</small><small>{zar(item.unit_price_cents)} each</small></div>
                 <b>{zar(item.unit_price_cents * item.quantity)}</b>
               </div>)}
         </section>

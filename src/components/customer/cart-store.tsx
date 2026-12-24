@@ -4,6 +4,7 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { customerSessionErrorMessage } from "@/lib/customer-session-error";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { displayProductName } from "@/lib/product-display";
 import { cartLineKey, type OptionSnapshot } from "@/lib/product-options";
 import { CustomerItemOptionsSheet } from "./customer-item-options-sheet";
 
@@ -46,15 +47,16 @@ const CartContext = createContext<CartContextValue | null>(null);
 type PendingVendorChange = { vendorId: string; vendorName: string; lines: AddCartLine[] };
 
 function addLineToCart(current: CartLine[], line: AddCartLine) {
-  const lineKey = cartLineKey(line.productId, line.optionIds);
+  const displayLine = { ...line, name: displayProductName(line.name) };
+  const lineKey = cartLineKey(displayLine.productId, displayLine.optionIds);
   const existing = current.find((item) => item.lineKey === lineKey);
-  const maxQty = Math.min(50, line.freshMarketMaxQty ?? 50);
+  const maxQty = Math.min(50, displayLine.freshMarketMaxQty ?? 50);
   if (existing) {
     return current.map((item) => item.lineKey === lineKey
-      ? { ...item, ...line, lineKey, qty: Math.min(maxQty, item.qty + (line.qty ?? 1)) }
+      ? { ...item, ...displayLine, lineKey, qty: Math.min(maxQty, item.qty + (displayLine.qty ?? 1)) }
       : item);
   }
-  return [...current, { ...line, lineKey, qty: Math.min(maxQty, line.qty ?? 1) }];
+  return [...current, { ...displayLine, lineKey, qty: Math.min(maxQty, displayLine.qty ?? 1) }];
 }
 
 function storedCartLines(): CartLine[] {
@@ -86,7 +88,7 @@ function storedCartLines(): CartLine[] {
         vendorId: line.vendorId,
         vendorSlug: line.vendorSlug,
         vendorName: line.vendorName,
-        name: line.name,
+        name: displayProductName(line.name),
         priceCents: line.priceCents,
         qty: Math.min(line.qty, 50),
         ...(typeof line.image === "string" || line.image === null ? { image: line.image } : {}),

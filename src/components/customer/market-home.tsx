@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { zar } from "@/lib/money";
+import { displayProductName } from "@/lib/product-display";
 import { CustomerHeader } from "./customer-header";
 import { PromotionBanners } from "./promotion-banners";
 import { AdCampaignSlots } from "./ad-campaign-slots";
@@ -298,7 +299,7 @@ function ProductCard({
       {sponsored ? <PromotionTag label="Sponsored" /> : product.promotionLabel && <PromotionTag label={product.promotionLabel} />}
       {!vendor.is_open && <span className="cm-dish-closed-overlay">{closedStatusLabel(vendor)}</span>}
     </div>
-    <strong className="cm-dish-name">{product.name}</strong>
+    <strong className="cm-dish-name">{displayProductName(product.name)}</strong>
     <span className="cm-dish-meta"><b>{zar(product.price_cents)}</b> · {vendor.business_name}</span>
     {stockCount !== null && <StockCount count={stockCount} nearby={product.nearby_stock_count !== null} />}
     {vendor.high_volume && <HighVolumeNotice />}
@@ -312,7 +313,7 @@ function ProductCard({
   if (adHref) return <Link {...listingTracking} className="cm-dish-card" href={adHref} onClick={onAdClick}>
     {content}
   </Link>;
-  if (!vendor.is_open) return <Link {...listingTracking} className="cm-dish-card" href={`/v/${vendor.slug}`} aria-label={`${product.name} from closed shop ${vendor.business_name}. Browse shop`}>
+  if (!vendor.is_open) return <Link {...listingTracking} className="cm-dish-card" href={`/v/${vendor.slug}`} aria-label={`${displayProductName(product.name)} from closed shop ${vendor.business_name}. Browse shop`}>
     {content}
   </Link>;
   return <button
@@ -436,7 +437,7 @@ function LiveStockProductCard({ product, vendor }: { product: Product; vendor: V
     : "";
   const categoryLabel = product.livestock_category_name
     ? `${product.livestock_category_name}${product.livestock_color ? ` · ${product.livestock_color[0].toLocaleUpperCase()}${product.livestock_color.slice(1)}` : ""}`
-    : product.name;
+    : displayProductName(product.name);
   const canOrder = vendor.is_open && product.is_available && productInStock(product);
   return <button
     data-market-listing-view=""
@@ -477,14 +478,6 @@ function FreshPoultrySection({ items }: { items: SponsoredProductItem[] }) {
 function formatReviewCount(count: number) {
   if (count < 1000) return String(count);
   return `${(count / 1000).toFixed(count >= 10000 ? 0 : 1).replace(/\.0$/, "")}k`;
-}
-
-function displayMarketProductName(name: string) {
-  const trimmedName = name.trim();
-  const cleanedName = trimmedName
-    .replace(/^(?:item\s+)*(?:-[a-z0-9]+(?:-[a-z0-9]+)+\s+)+/i, "")
-    .trim();
-  return cleanedName || trimmedName;
 }
 
 function PopularNearCarousel({
@@ -637,7 +630,7 @@ function PopularNearCarousel({
     <div className="cm-market-popular-rail" ref={railRef} aria-label="Popular dishes" aria-roledescription="carousel">
       {Array.from({ length: items.length * 5 }, (_, index) => {
         const { product, vendor, sponsored } = items[index % items.length];
-        const displayName = displayMarketProductName(product.name);
+        const displayName = displayProductName(product.name);
         const unavailable = !vendor.is_open || !product.is_available;
         const rating = vendor.average_rating ?? 0;
         const reviews = vendor.review_count ?? 0;
@@ -697,7 +690,7 @@ function PopularNearCarousel({
       {items.map(({ product }, index) => <button
         key={product.id}
         type="button"
-        aria-label={`Show ${displayMarketProductName(product.name)}`}
+        aria-label={`Show ${displayProductName(product.name)}`}
         aria-current={index === activeIndex % items.length}
         onClick={() => goToRef.current(midpoint + index)}
       />)}
@@ -892,7 +885,7 @@ function VendorCard({
               ? <Image src={product.image} alt="" fill sizes="92px" unoptimized />
               : <CategoryIcon name={vendor.category?.name} className="h-8 w-8" />}
           </span>
-          <b>{product.name}</b>
+          <b>{displayProductName(product.name)}</b>
           <strong>{zar(product.price_cents)}</strong>
           {offersOnly && product.promotionLabel && <small className="cm-featured-item-offer">{product.promotionLabel}</small>}
           {product.track_stock && <StockCount
@@ -967,7 +960,9 @@ function SearchSheet({
         </div>
         {items.length ? <div className="cm-search-results">
           {items.map(({ product, vendor }) => {
-            const itemName = localMarketMode ? product.local_market_category_name ?? product.name : product.name;
+            const itemName = localMarketMode && product.local_market_category_name
+              ? product.local_market_category_name
+              : displayProductName(product.name);
             const itemDescription = localMarketMode
               ? product.market_bundle_type ? localMarketBundleLabel({
                 market_bundle_type: product.market_bundle_type,

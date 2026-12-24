@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { zar } from "@/lib/money";
+import { displayProductName } from "@/lib/product-display";
 import { Loader } from "@/components/ui/loader";
 import { resolveProductOptions, type ProductOptionGroup } from "@/lib/product-options";
 import { cachedFetch } from "@/lib/client-read-cache";
@@ -340,7 +341,7 @@ export function CustomerItemOptionsSheet({
     const url = new URL(`/v/${details.vendor.slug}/i/${details.product.id}`, window.location.origin).toString();
     try {
       if (navigator.share) {
-        await navigator.share({ title: details.product.name, url });
+        await navigator.share({ title: displayProductName(details.product.name), url });
         return;
       }
       if (!navigator.clipboard) throw new Error("Sharing is not available in this browser.");
@@ -360,7 +361,7 @@ export function CustomerItemOptionsSheet({
       vendorId: details.vendor.id,
       vendorSlug: details.vendor.slug,
       vendorName: details.vendor.businessName,
-      name: details.product.name,
+      name: displayProductName(details.product.name),
       priceCents: unitPriceCents,
       image: details.product.images[0] ?? details.product.image,
       qty: quantity,
@@ -428,14 +429,14 @@ export function CustomerItemOptionsSheet({
                       className="cm-item-sheet-gallery-track"
                       ref={galleryRef}
                       role="region"
-                      aria-label={`${details.product.name} photos`}
+                      aria-label={`${displayProductName(details.product.name)} photos`}
                       onScroll={(event) => {
                         const width = event.currentTarget.clientWidth;
                         if (width > 0) setGalleryIndex(Math.round(event.currentTarget.scrollLeft / width));
                       }}
                     >
                       {galleryImages.map((image, index) => <div className="cm-item-sheet-image" key={`${image}-${index}`} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${galleryImages.length}`}>
-                        <Image src={image} alt={`${details.product.name} photo ${index + 1}`} fill sizes="(max-width: 720px) 100vw, 560px" unoptimized priority={index === 0} decoding="async" />
+                        <Image src={image} alt={`${displayProductName(details.product.name)} photo ${index + 1}`} fill sizes="(max-width: 720px) 100vw, 560px" unoptimized priority={index === 0} decoding="async" />
                       </div>)}
                     </div>
                     {galleryImages.length > 1 && <>
@@ -479,8 +480,8 @@ export function CustomerItemOptionsSheet({
                 </span>
               </div>
               <div className={`cm-item-sheet-content ${galleryImages.length ? "has-image" : ""}`}>
-                <h1 id="cm-item-sheet-title" className="cm-item-page-title">{details.product.name}</h1>
-                {displaySize(details.product.name, details.product.sizeLabel) && <p className="cm-item-page-size">{details.product.sizeLabel}</p>}
+                <h1 id="cm-item-sheet-title" className="cm-item-page-title">{displayProductName(details.product.name)}</h1>
+                {displaySize(displayProductName(details.product.name), details.product.sizeLabel) && <p className="cm-item-page-size">{details.product.sizeLabel}</p>}
                 <p className="cm-item-page-price">{zar(details.product.priceCents)}</p>
                 {itemNotice && <p className="cm-item-page-notice" role="status">{itemNotice}</p>}
                 {similarProducts.length > 0 && <section className="cm-item-similar" aria-labelledby="cm-item-similar-title">
@@ -490,8 +491,8 @@ export function CustomerItemOptionsSheet({
                       <div className="cm-item-similar-image">
                         <Image src={similar.image} alt="" fill sizes="148px" unoptimized loading="lazy" />
                       </div>
-                      <strong>{similar.name}</strong>
-                      {displaySize(similar.name, similar.sizeLabel) && <span className="cm-item-similar-size">{similar.sizeLabel}</span>}
+                      <strong>{displayProductName(similar.name)}</strong>
+                      {displaySize(displayProductName(similar.name), similar.sizeLabel) && <span className="cm-item-similar-size">{similar.sizeLabel}</span>}
                       <span className="cm-item-similar-price">{zar(similar.priceCents)}</span>
                       <span className="cm-item-similar-add" aria-hidden="true">›</span>
                     </Link>)}
@@ -525,7 +526,7 @@ export function CustomerItemOptionsSheet({
                   {fulfilmentLabel}
                 </span>}
               </div>
-              {showReviews && <section className="cm-item-review-preview" id="cm-item-reviews" aria-label={`${details.product.name} reviews`}>
+              {showReviews && <section className="cm-item-review-preview" id="cm-item-reviews" aria-label={`${displayProductName(details.product.name)} reviews`}>
                 <div className="cm-item-review-preview-heading">
                   <h3>Customer reviews</h3>
                   <strong>★ {details.reviewSummary.reviewCount ? details.reviewSummary.averageRating.toFixed(1) : "—"}</strong>

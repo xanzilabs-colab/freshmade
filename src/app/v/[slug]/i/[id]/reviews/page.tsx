@@ -3,6 +3,7 @@ import { CustomerHeader } from "@/components/customer/customer-header";
 import { ReviewFeed } from "@/components/customer/review-feed";
 import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
 import { getReviewAuthorNames, getReviewStats } from "@/lib/reviews";
+import { displayProductName } from "@/lib/product-display";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ export default async function ProductReviewsPage({ params }: { params: Promise<{
     .select("id,name").eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).maybeSingle();
   if (productError) throw productError;
   if (!product) notFound();
+  const productName = displayProductName(product.name);
 
   const [{ data: rows, error }, stats] = await Promise.all([
     admin.from("product_reviews").select("customer_id,rating,body,created_at")
@@ -37,10 +39,10 @@ export default async function ProductReviewsPage({ params }: { params: Promise<{
   }));
   return <div className="customer-app"><CustomerHeader /><main className="cm-page">
     <ReviewFeed
-      title={`Reviews for ${product.name}`}
-      description={`Verified ratings and comments for ${product.name} from ${vendor.business_name} orders.`}
+      title={`Reviews for ${productName}`}
+      description={`Verified ratings and comments for ${productName} from ${vendor.business_name} orders.`}
       backHref={`/v/${vendor.slug}/i/${product.id}`}
-      backLabel={product.name}
+      backLabel={productName}
       averageRating={stats.averageRating}
       reviewCount={stats.reviewCount}
       reviews={reviews}

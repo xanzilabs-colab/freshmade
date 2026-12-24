@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { useCart } from "./cart-store";
 import { zar } from "@/lib/money";
 import { matchesShopCatalogueCategory } from "@/lib/shop-catalogue-category";
+import { displayProductName } from "@/lib/product-display";
 
 type ShopProduct = {
   id: string;
@@ -350,6 +351,7 @@ export function ShopCataloguePage({
   // Keep these as render helpers so cart updates do not remount scroll-snap rails.
   const renderProductCard = ({ product, variant }: { product: ShopProduct; variant: Density | "hero" }) => {
     const quantity = quantityFor(product.menuProductId);
+    const productName = displayProductName(product.name);
     const stock = product.combinedStock;
     const maxQuantity = Math.min(50, product.selectedVendorStock);
     const canSchedule = !product.businessOpenNow && Boolean(product.scheduledReleaseAt && product.estimatedDeliveryAt);
@@ -363,16 +365,16 @@ export function ShopCataloguePage({
     >
       <div className="cm-shop-redesign-media">
         {product.image
-          ? <Image src={product.image} alt={product.name} fill sizes="(max-width: 639px) 42vw, 220px" unoptimized loading="lazy" decoding="async" />
+          ? <Image src={product.image} alt={productName} fill sizes="(max-width: 639px) 42vw, 220px" unoptimized loading="lazy" decoding="async" />
           : <span aria-hidden="true">🛒</span>}
         {product.sponsored && <span className="cm-shop-sponsored">Sponsored</span>}
         {variant === "standard" && (quantity > 0
           ? <div className="cm-shop-redesign-stepper">
-            <button type="button" aria-label={`Remove one ${product.name}`} onClick={() => setQuantity(product.menuProductId, quantity - 1, maxQuantity, () => addProduct(product))}>−</button>
+            <button type="button" aria-label={`Remove one ${productName}`} onClick={() => setQuantity(product.menuProductId, quantity - 1, maxQuantity, () => addProduct(product))}>−</button>
             <span>{quantity}</span>
-            <button type="button" aria-label={`Add one ${product.name}`} disabled={quantity >= maxQuantity} onClick={() => setQuantity(product.menuProductId, quantity + 1, maxQuantity, () => addProduct(product))}>+</button>
+            <button type="button" aria-label={`Add one ${productName}`} disabled={quantity >= maxQuantity} onClick={() => setQuantity(product.menuProductId, quantity + 1, maxQuantity, () => addProduct(product))}>+</button>
           </div>
-          : <button className={`cm-shop-redesign-add${canSchedule ? " cm-shop-redesign-add--schedule" : ""}`} type="button" aria-label={`${canSchedule ? "Schedule" : "Add"} ${product.name}`} disabled={!product.availableNow && !canSchedule} onClick={() => addProduct(product)}>
+          : <button className={`cm-shop-redesign-add${canSchedule ? " cm-shop-redesign-add--schedule" : ""}`} type="button" aria-label={`${canSchedule ? "Schedule" : "Add"} ${productName}`} disabled={!product.availableNow && !canSchedule} onClick={() => addProduct(product)}>
             {canSchedule
               ? "Schedule"
               : <Image src="/assets/icons-more/plus.png" alt="" width={24} height={24} unoptimized />}
@@ -381,29 +383,29 @@ export function ShopCataloguePage({
           <span className="cm-shop-compact-price">{zar(product.priceCents)}</span>
           {stock <= 10 && <i className="cm-shop-low-stock-dot" aria-label="Low stock" />}
           {quantity > 0
-            ? <div className="cm-shop-compact-stepper" role="group" aria-label={`Quantity of ${product.name}`}>
-              <button type="button" aria-label={`Remove one ${product.name}`} onClick={() => setQuantity(product.menuProductId, quantity - 1, maxQuantity, () => addProduct(product))}>−</button>
+            ? <div className="cm-shop-compact-stepper" role="group" aria-label={`Quantity of ${productName}`}>
+              <button type="button" aria-label={`Remove one ${productName}`} onClick={() => setQuantity(product.menuProductId, quantity - 1, maxQuantity, () => addProduct(product))}>−</button>
               <span aria-live="polite">{quantity}</span>
-              <button type="button" aria-label={`Add one ${product.name}`} disabled={quantity >= maxQuantity} onClick={() => setQuantity(product.menuProductId, quantity + 1, maxQuantity, () => addProduct(product))}>+</button>
+              <button type="button" aria-label={`Add one ${productName}`} disabled={quantity >= maxQuantity} onClick={() => setQuantity(product.menuProductId, quantity + 1, maxQuantity, () => addProduct(product))}>+</button>
             </div>
-            : <button className={`cm-shop-compact-add${canSchedule ? " cm-shop-compact-add--schedule" : ""}`} type="button" aria-label={`${canSchedule ? "Schedule" : "Add"} ${product.name}`} disabled={(!product.availableNow && !canSchedule) || maxQuantity === 0} onClick={() => addProduct(product)}>{canSchedule ? "Schedule" : "+"}</button>}
+            : <button className={`cm-shop-compact-add${canSchedule ? " cm-shop-compact-add--schedule" : ""}`} type="button" aria-label={`${canSchedule ? "Schedule" : "Add"} ${productName}`} disabled={(!product.availableNow && !canSchedule) || maxQuantity === 0} onClick={() => addProduct(product)}>{canSchedule ? "Schedule" : "+"}</button>}
         </>}
       </div>
       {variant === "list" && <div className="cm-shop-redesign-list-action">
         {quantity > 0
-          ? <div className="cm-shop-redesign-stepper" role="group" aria-label={`Quantity of ${product.name}`}>
-            <button type="button" aria-label={`Remove one ${product.name}`} onClick={() => setQuantity(product.menuProductId, quantity - 1, maxQuantity, () => addProduct(product))}>−</button>
+          ? <div className="cm-shop-redesign-stepper" role="group" aria-label={`Quantity of ${productName}`}>
+            <button type="button" aria-label={`Remove one ${productName}`} onClick={() => setQuantity(product.menuProductId, quantity - 1, maxQuantity, () => addProduct(product))}>−</button>
             <span aria-live="polite">{quantity}</span>
-            <button type="button" aria-label={`Add one ${product.name}`} disabled={quantity >= maxQuantity} onClick={() => setQuantity(product.menuProductId, quantity + 1, maxQuantity, () => addProduct(product))}>+</button>
+            <button type="button" aria-label={`Add one ${productName}`} disabled={quantity >= maxQuantity} onClick={() => setQuantity(product.menuProductId, quantity + 1, maxQuantity, () => addProduct(product))}>+</button>
           </div>
-          : <button className={`cm-shop-redesign-add cm-shop-redesign-list-add${canSchedule ? " cm-shop-redesign-add--schedule" : ""}`} type="button" aria-label={`${canSchedule ? "Schedule" : "Add"} ${product.name}`} disabled={!product.availableNow && !canSchedule} onClick={() => addProduct(product)}>
+          : <button className={`cm-shop-redesign-add cm-shop-redesign-list-add${canSchedule ? " cm-shop-redesign-add--schedule" : ""}`} type="button" aria-label={`${canSchedule ? "Schedule" : "Add"} ${productName}`} disabled={!product.availableNow && !canSchedule} onClick={() => addProduct(product)}>
             {canSchedule
               ? "Schedule"
               : <Image src="/assets/icons-more/plus.png" alt="" width={24} height={24} unoptimized />}
           </button>}
       </div>}
       {variant !== "compact" && <div className="cm-shop-redesign-copy">
-        <strong title={product.name}>{product.name}</strong>
+        <strong title={productName}>{productName}</strong>
         <small>{product.sizeLabel ?? "Standard"}</small>
         <b>{zar(product.priceCents)}</b>
         {stock > 0 && <span className={stock <= 10 ? "cm-shop-redesign-stock is-low" : "cm-shop-redesign-stock"}>
@@ -413,7 +415,7 @@ export function ShopCataloguePage({
       {variant === "hero" && <button className="cm-shop-hero-action" type="button" onClick={() => openGrid({
         id: "popular", title: "Popular near you", products: popular, variant: "hero",
       })}>
-        <span>Popular near you</span><strong>{product.name}</strong><small>Explore this popular collection</small>
+        <span>Popular near you</span><strong>{productName}</strong><small>Explore this popular collection</small>
       </button>}
     </article>;
   };

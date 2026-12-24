@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type Mou
 import { useRouter } from "next/navigation";
 import { Loader } from "@/components/ui/loader";
 import { ORDER_REVIEW_MAX_TAGS, type OrderReviewTag } from "@/lib/order-review-tags";
+import { displayProductName } from "@/lib/product-display";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { formatOrderNumber } from "@/lib/order-number";
 
@@ -368,7 +369,7 @@ export function ReviewOrderForm({
                     <span className="cm-ritem-thumb">
                       {item.image_url && <Image src={item.image_url} alt="" width={56} height={56} unoptimized />}
                     </span>
-                    <span><b>{item.name_snapshot}</b><small>Qty {item.quantity}</small></span>
+                    <span><b>{displayProductName(item.name_snapshot)}</b><small>Qty {item.quantity}</small></span>
                     <strong>{RATING_WORDS[itemReview.rating]}</strong>
                   </div>
                   <StarRating

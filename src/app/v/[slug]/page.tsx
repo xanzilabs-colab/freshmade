@@ -105,14 +105,16 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
       reviewStats={reviewStats}
       promotions={[
         ...promotions.map((promotion) => ({
-        id: promotion.id,
-        name: promotion.name,
-        label: promotionValueLabel(promotion),
+          id: promotion.id,
+          name: promotion.name,
+          label: promotionValueLabel(promotion),
+          symbol: promotion.type,
         })),
         ...discountCodes.map((discount) => ({
           id: discount.id,
           name: discount.name,
           label: `Use ${discount.label} at checkout`,
+          symbol: discount.type,
         })),
       ]}
     />

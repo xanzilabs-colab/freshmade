@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { zar } from "@/lib/money";
+import { displayProductName } from "@/lib/product-display";
 import { useCart } from "./cart-store";
 import { PushSubscribe } from "./push-subscribe";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
@@ -170,7 +171,7 @@ export function OrderDetail({ id }: { id: string }) {
         vendorId: order.vendor_id,
         vendorSlug: order.vendors.slug,
         vendorName: order.vendors.department === "shop" ? "Shop" : order.vendors.business_name,
-        name: item.name_snapshot,
+        name: displayProductName(item.name_snapshot),
         priceCents: item.unit_price_cents,
         qty: item.quantity,
         image: item.image_url ?? null,
@@ -296,7 +297,7 @@ export function OrderDetail({ id }: { id: string }) {
             {data.review.items.map((itemReview) => {
               const item = order.order_items.find((line) => line.product_id === itemReview.product_id);
               if (!item || (!itemReview.rating && !itemReview.body)) return null;
-              return <p className="cm-od-item-review" key={itemReview.product_id}><b>{item.name_snapshot}</b>{itemReview.rating ? ` · ★ ${itemReview.rating}` : ""}{itemReview.body && <><br />{itemReview.body}</>}</p>;
+              return <p className="cm-od-item-review" key={itemReview.product_id}><b>{displayProductName(item.name_snapshot)}</b>{itemReview.rating ? ` · ★ ${itemReview.rating}` : ""}{itemReview.body && <><br />{itemReview.body}</>}</p>;
             })}
             <button className="cm-od-edit-review" type="button" onClick={() => setReviewOpen(true)}>Edit review</button>
           </>
@@ -315,7 +316,7 @@ export function OrderDetail({ id }: { id: string }) {
         <h2>Your items</h2>
         {order.order_items.map((item, index) => <div key={`${item.name_snapshot}-${index}`} className="cm-od-i">
           <span className="cm-od-qty">{item.quantity}</span>
-          <div><b>{item.name_snapshot}</b>{optionSummary(item.options_snapshot ?? []) && <small>{optionSummary(item.options_snapshot ?? [])}</small>}<small>{zar(item.unit_price_cents)} each</small></div>
+          <div><b>{displayProductName(item.name_snapshot)}</b>{optionSummary(item.options_snapshot ?? []) && <small>{optionSummary(item.options_snapshot ?? [])}</small>}<small>{zar(item.unit_price_cents)} each</small></div>
           <span>{zar(item.line_total_cents)}</span>
         </div>)}
       </section>

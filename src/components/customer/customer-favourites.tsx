@@ -8,6 +8,7 @@ import { CustomerHeader } from "./customer-header";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { shopCoverPlaceholder } from "@/lib/shop-image-placeholders";
 import { zar } from "@/lib/money";
+import { displayProductName } from "@/lib/product-display";
 import { AccountBack, Icon } from "./account-ui";
 import { ShopFallbackImage } from "./shop-fallback-image";
 
@@ -172,17 +173,20 @@ export function CustomerFavourites() {
       {!error && Boolean(products?.length) && <>
         <h2>Saved items</h2>
         <div className="ar-pgrid">
-          {products?.map((product) => <article className="ar-prod" key={product.id}>
+          {products?.map((product) => {
+            const productName = displayProductName(product.name);
+            return <article className="ar-prod" key={product.id}>
             <Link href={`/v/${product.vendorSlug}/i/${product.id}`}>
               <div className="ar-prod-img">{product.image && <Image src={product.image} alt="" fill sizes="160px" unoptimized />}</div>
               <div className="ar-prod-t">
-                <strong>{product.name}</strong>
+                <strong>{productName}</strong>
                 <span>{product.menuCategory} · {product.vendorName}</span>
                 <b>{zar(product.priceCents)}</b>
               </div>
             </Link>
-            <button type="button" className="ar-prod-x" aria-label={`Remove ${product.name} from favourites`} disabled={removingId === product.id} onClick={() => void removeFavoriteProduct(product.id)}>×</button>
-          </article>)}
+            <button type="button" className="ar-prod-x" aria-label={`Remove ${productName} from favourites`} disabled={removingId === product.id} onClick={() => void removeFavoriteProduct(product.id)}>×</button>
+          </article>;
+          })}
         </div>
       </>}
     </main>

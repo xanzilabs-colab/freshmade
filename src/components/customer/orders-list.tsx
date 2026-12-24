@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
 import { zar } from "@/lib/money";
+import { displayProductName } from "@/lib/product-display";
 import { useCart } from "./cart-store";
 import { Loader } from "@/components/ui/loader";
 import { OrderPinCard, OrderThumb } from "./order-ui";
@@ -43,7 +44,7 @@ function orderSourceLabel(order: CustomerOrder) {
 function summary(order: CustomerOrder) {
   return order.order_items.map((item) => {
     const opts = optionSummary(item.options_snapshot ?? []);
-    return `${item.quantity} × ${item.name_snapshot}${opts ? ` (${opts})` : ""}`;
+    return `${item.quantity} × ${displayProductName(item.name_snapshot)}${opts ? ` (${opts})` : ""}`;
   }).join(", ");
 }
 
@@ -214,7 +215,7 @@ export function OrdersList({ paymentComplete = false, paidGroupId }: { paymentCo
         vendorId: order.vendor_id,
         vendorSlug: slug,
         vendorName: orderSourceLabel(order),
-        name: item.name_snapshot,
+        name: displayProductName(item.name_snapshot),
         priceCents: item.unit_price_cents,
         qty: item.quantity,
         image: item.image_url ?? null,

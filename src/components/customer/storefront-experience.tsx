@@ -9,6 +9,7 @@ import { HighVolumeNotice } from "@/components/customer/high-volume-notice";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { shopCoverPlaceholder, SHOP_LOGO_PLACEHOLDER } from "@/lib/shop-image-placeholders";
 import { zar } from "@/lib/money";
+import { displayProductName } from "@/lib/product-display";
 import { ProductList, type MenuProduct } from "./product-list";
 import { ShopFallbackImage } from "./shop-fallback-image";
 
@@ -16,6 +17,7 @@ type StorefrontPromotion = {
   id: string;
   name: string;
   label: string;
+  symbol: "percent" | "amount" | "bundle";
 };
 
 type Props = {
@@ -347,11 +349,20 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
         </div>
 
         {promotions.length > 0 && <section className="cm-store-promotions" aria-label="Current offers">
-          <div className="cm-store-promotions-heading"><span>Current offers</span><strong>{promotions.length}</strong></div>
-          <div className="cm-store-promotions-list">{promotions.map((promotion) => <article key={promotion.id}>
-            <span aria-hidden="true">%</span>
-            <div><strong>{promotion.name}</strong><small>{promotion.label}</small></div>
-          </article>)}</div>
+          {promotions.map((promotion) => <article className="cm-store-promotion-card" key={promotion.id}>
+            <span className="cm-store-promotion-current"><i aria-hidden="true" />Current</span>
+            <div className="cm-store-promotion-row">
+              <span className="cm-store-promotion-rosette" aria-hidden="true">
+                {promotion.symbol === "percent" ? "%" : promotion.symbol === "amount" ? "R" : <svg viewBox="0 0 24 24"><path d="m12 2 2.4 6.1L21 10.5l-6.6 2.4L12 19l-2.4-6.1L3 10.5l6.6-2.4L12 2Z" /></svg>}
+              </span>
+              <span className="cm-store-promotion-copy">
+                <strong>{promotion.name}</strong>
+                <span className="cm-store-promotion-separator" aria-hidden="true">·</span>
+                <small>{promotion.label}</small>
+              </span>
+              <span className="cm-store-promotion-claim">Claim</span>
+            </div>
+          </article>)}
         </section>}
       </section>
 
@@ -377,7 +388,7 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
             <span className="cm-store-search-result-image">
               {product.image && <Image src={product.image} alt="" fill sizes="64px" unoptimized />}
             </span>
-            <span className="cm-store-search-result-copy"><strong>{product.name}</strong><small>{product.menu_category}</small></span>
+            <span className="cm-store-search-result-copy"><strong>{displayProductName(product.name)}</strong><small>{product.menu_category}</small></span>
             <strong className="cm-store-search-result-price">{zar(product.price_cents)}</strong>
           </button>) : <p className="cm-empty-inline">No menu items match “{searchTerm.trim()}”. Try another search.</p>}
         </div>
