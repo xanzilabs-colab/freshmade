@@ -103,7 +103,7 @@ export function CustomerBottomNav() {
     if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js").catch((error: unknown) => console.error("Service worker registration failed.", error));
   }, []);
 
-  if (path === "/checkout" || path.startsWith("/dev/")) return null;
+  if (path === "/cart" || path === "/checkout" || path.startsWith("/dev/")) return null;
   return <nav ref={navRef} aria-label="Customer navigation" className="cm-tabbar" style={{ position: "fixed", left: 0, right: 0, bottom: 0, transform: "none" }}>
     {activeIndex >= 0 && indicator && <span className="cm-tab-indicator" aria-hidden="true" style={{ left: indicator.left, width: indicator.width }} />}
     {items.map((item, index) => {
