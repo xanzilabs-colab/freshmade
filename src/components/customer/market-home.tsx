@@ -2051,14 +2051,14 @@ export function MarketHome({
           </div>}
         </section>}
         <section className="cm-shoplist-cards" aria-label="Shop Lists">
-          <Link href="/shop-lists/new?kind=shopping" className="cm-shoplist-card">
-            <span aria-hidden="true">☷</span><strong>Shopping list</strong><small>Build a list and shop it</small>
+          <Link href="/shop-lists/new?kind=shopping" className="cm-shoplist-card cm-shoplist-card--shopping">
+            <span className="cm-shoplist-card-icon" aria-hidden="true">☷</span><strong>Shopping list</strong><span className="cm-shoplist-card-arrow" aria-hidden="true">›</span>
           </Link>
-          <Link href="/shop-lists/new?kind=stokvel" className="cm-shoplist-card">
-            <span aria-hidden="true">◉</span><strong>Stokvel</strong><small>One organiser shops the list</small>
+          <Link href="/shop-lists/new?kind=stokvel" className="cm-shoplist-card cm-shoplist-card--stokvel">
+            <span className="cm-shoplist-card-icon" aria-hidden="true">◉</span><strong>Stokvel</strong><span className="cm-shoplist-card-arrow" aria-hidden="true">›</span>
           </Link>
-          <Link href="/shop-lists/new?kind=errands" className="cm-shoplist-card">
-            <span className="cm-shoplist-card-icon--runner" aria-hidden="true"><Image src="/assets/loader/fetcha-runner-static-brand.svg" alt="" width={40} height={36} /></span><strong>Errands</strong><small>Items outside the catalogue</small>
+          <Link href="/shop-lists/new?kind=errands" className="cm-shoplist-card cm-shoplist-card--errands">
+            <span className="cm-shoplist-card-icon cm-shoplist-card-icon--runner" aria-hidden="true"><Image src="/assets/loader/fetcha-runner-static-brand.svg" alt="" width={24} height={22} /></span><strong>Errands</strong><span className="cm-shoplist-card-arrow" aria-hidden="true">›</span>
           </Link>
         </section>
       </> : <>
