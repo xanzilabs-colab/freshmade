@@ -3,7 +3,7 @@ import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { StorefrontExperience } from "@/components/customer/storefront-experience";
 import { catalogImageUrl } from "@/lib/catalog-images";
-import { getActiveVendorPromotions } from "@/lib/vendor-promotions";
+import { getActiveVendorPromotions, promotionValueLabel } from "@/lib/vendor-promotions";
 import { getActiveDiscountCodePromotions } from "@/lib/discount-codes";
 import { getReviewStats } from "@/lib/reviews";
 import { vendorOrderLoad } from "@/lib/vendor-order-load";
@@ -103,6 +103,20 @@ export default async function Storefront({ params }: { params: Promise<{ slug: s
       }}
       products={products}
       reviewStats={reviewStats}
+      promotions={[
+        ...promotions.map((promotion) => ({
+          id: promotion.id,
+          name: promotion.name,
+          label: promotionValueLabel(promotion),
+          symbol: promotion.type,
+        })),
+        ...discountCodes.map((discount) => ({
+          id: discount.id,
+          name: discount.name,
+          label: `Use ${discount.label} at checkout`,
+          symbol: discount.type,
+        })),
+      ]}
     />
   );
 }

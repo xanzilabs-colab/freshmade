@@ -1641,9 +1641,16 @@ export function MarketHome({
       : 0);
   }), [categoryStoreFilters, visible]);
   const categoryOffersActive = filter === "offers" || categoryStoreFilters.has("offers");
-  const todayDealProducts = useMemo(() => visible.flatMap((vendor) => vendor.products
-    .filter((product) => Boolean(product.promotionLabel))
-    .map((product) => ({ product, vendor }))), [visible]);
+  const todayDealProducts = useMemo(() => {
+    const seenProductIds = new Set<string>();
+    return visible.flatMap((vendor) => vendor.products
+      .filter((product) => {
+        if (!product.promotionLabel || seenProductIds.has(product.id)) return false;
+        seenProductIds.add(product.id);
+        return true;
+      })
+      .map((product) => ({ product, vendor })));
+  }, [visible]);
   const browseScopeHasMatchingItems = browseMode && isBrowseScoped && scopedVendorsIgnoringStock.length > 0;
   const browseScopeHasStock = browseMode && isBrowseScoped && scopedVendors.length > 0;
 
