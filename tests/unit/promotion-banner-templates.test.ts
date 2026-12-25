@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { initialPromotionBannerIndex } from "@/lib/promotion-banner-templates";
+import { initialPromotionBannerIndex, selectHeroPromotionBanners } from "@/lib/promotion-banner-templates";
+
+describe("hero promotion banners", () => {
+  it("only includes full hero banners, not mid-page and strip campaigns", () => {
+    const banners = [
+      { id: "image", groupKey: "full_banner" as const },
+      { id: "mid", groupKey: "two_liner" as const },
+      { id: "strip", groupKey: "single_hook" as const },
+    ];
+    expect(selectHeroPromotionBanners(banners).map(({ id }) => id)).toEqual(["image"]);
+  });
+});
 
 describe("initial promotion banner slide", () => {
   it("starts on the first uploaded image campaign", () => {

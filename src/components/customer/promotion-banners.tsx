@@ -509,10 +509,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
-import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
-import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation";
 import {
   initialPromotionBannerIndex,
+  selectHeroPromotionBanners,
   type PromotionBannerCampaign,
   type PromotionBannerMode,
   type PromotionBannerTemplateKey,
@@ -535,21 +534,8 @@ type BannerContent = {
   imageUrl: string;
   href: string;
   ctaLabel: string;
-  adCampaignId?: string;
   badgeText?: string | null;
   promoCode?: string | null;
-};
-
-type AdCampaign = {
-  id: string;
-  headline: string | null;
-  subtext: string | null;
-  cta_label: string;
-  image_url: string | null;
-  accent_color: string;
-  target_type: "store" | "menu_item";
-  target_item_id: string | null;
-  vendors?: { slug?: string; business_name?: string; is_open?: boolean; next_open_at?: string | null } | { slug?: string; business_name?: string; is_open?: boolean; next_open_at?: string | null }[];
 };
 
 type Slide = BannerContent & {
@@ -595,27 +581,6 @@ function toBanner(campaign: PromotionBannerCampaign): BannerContent {
   };
 }
 
-function toAdBanner(campaign: AdCampaign): BannerContent {
-  const vendor = Array.isArray(campaign.vendors) ? campaign.vendors[0] : campaign.vendors;
-  const opensAt = vendor?.next_open_at;
-  return {
-    id: `ad-${campaign.id}`,
-    bannerMode: "template",
-    templateKey: "green",
-    eyebrow: "SPONSORED",
-    title: campaign.headline || vendor?.business_name || "Featured local shop",
-    description: vendor?.is_open === false
-      ? opensAt
-        ? `Closed · Opens at ${new Date(opensAt).toLocaleTimeString("en-ZA", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Johannesburg" })}`
-        : "Closed · Browse the menu"
-      : campaign.subtext || "Explore this featured local menu.",
-    imageUrl: campaign.image_url || "/assets/categories/Wings.webp",
-    href: adCampaignHref(campaign),
-    ctaLabel: campaign.cta_label,
-    adCampaignId: campaign.id,
-  };
-}
-
 function toSlide(banner: BannerContent): Slide {
   const lines = splitHeadline(banner.title);
   const longest = Math.max(...lines.map((line) => line.length));
@@ -630,16 +595,12 @@ function toSlide(banner: BannerContent): Slide {
 }
 
 export function PromotionBanners() {
-  const selectedLocation = useSelectedDeliveryLocation();
-  const selectedLat = selectedLocation?.lat;
-  const selectedLng = selectedLocation?.lng;
   const [campaigns, setCampaigns] = useState<BannerContent[]>([]);
   const [activeIdx, setActiveIdx] = useState(0);
   const [broken, setBroken] = useState<Set<string>>(() => new Set());
   const [copied, setCopied] = useState<string | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
-  const trackedAds = useRef(new Set<string>());
   const stageRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<(HTMLElement | null)[]>([]);
   const mediaRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -662,40 +623,18 @@ export function PromotionBanners() {
     const requestId = ++requestIdRef.current;
     const timeout = window.setTimeout(() => controller.abort(), 10_000);
     try {
-      const adParams = new URLSearchParams({ placement: "hero_carousel" });
-      if (selectedLat !== undefined && selectedLng !== undefined) {
-        adParams.set("lat", String(selectedLat));
-        adParams.set("lng", String(selectedLng));
-      }
       const bannerUrl = "/api/promotion-banners";
-      const adUrl = `/api/ad-campaigns?${adParams}`;
-      const [bannerResult, adResult] = await Promise.allSettled([
-        fetch(bannerUrl, { signal: controller.signal, cache: "no-store" })
-          .then(async (response) => {
-            if (!response.ok) throw new Error("Could not load promotional banners.");
-            const body = await response.json() as { banners?: PromotionBannerCampaign[] };
-            if (!Array.isArray(body.banners)) throw new Error("Promotional banners response was invalid.");
-            return body.banners.map(toBanner);
-          }),
-        fetch(adUrl, { signal: controller.signal, cache: "no-store" })
-          .then(async (response) => {
-            if (!response.ok) throw new Error("Could not load sponsored banners.");
-            const body = await response.json() as { campaigns: AdCampaign[]; rotationSeconds?: number };
-            if (!Array.isArray(body.campaigns)) throw new Error("Sponsored banners response was invalid.");
-            return body;
-          }),
-      ]);
+      const response = await fetch(bannerUrl, { signal: controller.signal, cache: "no-store" });
       if (controller.signal.aborted || requestId !== requestIdRef.current) return;
-      if (bannerResult.status === "rejected") console.error("Could not load promotional banners.", bannerResult.reason);
-      if (adResult.status === "rejected") console.error("Could not load sponsored banners.", adResult.reason);
-      const platformBanners = bannerResult.status === "fulfilled" ? bannerResult.value : [];
-      const paidBanners = adResult.status === "fulfilled" ? adResult.value.campaigns.map(toAdBanner) : [];
-      if (bannerResult.status === "fulfilled" || adResult.status === "fulfilled") setCampaigns([...platformBanners, ...paidBanners]);
+      if (!response.ok) throw new Error("Could not load promotional banners.");
+      const body = await response.json() as { banners?: PromotionBannerCampaign[] };
+      if (!Array.isArray(body.banners)) throw new Error("Promotional banners response was invalid.");
+      setCampaigns(selectHeroPromotionBanners(body.banners).map(toBanner));
     } finally {
       window.clearTimeout(timeout);
       if (requestRef.current === controller) requestRef.current = null;
     }
-  }, [selectedLat, selectedLng]);
+  }, []);
 
   useEffect(() => {
     void load().catch((error: unknown) => {
@@ -719,18 +658,6 @@ export function PromotionBanners() {
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [load]);
-  useEffect(() => {
-    for (const slide of slides) {
-      if (!slide.adCampaignId || trackedAds.current.has(slide.adCampaignId)) continue;
-      trackedAds.current.add(slide.adCampaignId);
-      void fetch(`/api/ad-campaigns/${slide.adCampaignId}/track`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "impression" }),
-      }).catch(() => undefined);
-    }
-  }, [slides]);
-
   /* ---------------- fan carousel engine ---------------- */
   useIsoLayoutEffect(() => {
     const stage = stageRef.current;
@@ -952,7 +879,6 @@ export function PromotionBanners() {
         // photo only sits in a clean panel on layouts 2 and 4 (no dark overlay)
         const imageOnly = slide.bannerMode === "image";
         const hasPhoto = (imageOnly || PHOTO_VARIANTS.has(variant)) && Boolean(slide.imageUrl) && !broken.has(slide.id);
-        const onLink = () => { if (slide.adCampaignId) trackAdCampaignClick(slide.adCampaignId); };
         const cta = slide.ctaLabel || "View deal";
         return <article
           key={slide.id}
@@ -988,7 +914,6 @@ export function PromotionBanners() {
             aria-hidden={imageOnly ? undefined : "true"}
             aria-label={imageOnly ? slide.title : undefined}
             draggable={false}
-            onClick={onLink}
           />
 
           {!imageOnly && <>
@@ -1005,7 +930,7 @@ export function PromotionBanners() {
               </h2>
               {slide.description && <p className="cm-hc-sub">{slide.description}</p>}
               <div className="cm-hc-acts">
-                <Link className="cm-hc-cta" href={slide.href} tabIndex={on ? 0 : -1} draggable={false} onClick={onLink}>
+                <Link className="cm-hc-cta" href={slide.href} tabIndex={on ? 0 : -1} draggable={false}>
                   {cta}
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                 </Link>

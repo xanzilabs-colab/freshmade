@@ -12,6 +12,7 @@ export async function GET() {
     const { data, error } = await supabaseAdmin().from("marketplace_promotion_banners")
       .select("id,banner_mode,template_key,group_key,eyebrow,title,description,cta_label,href,image_url,image_path,sort_order,is_active,starts_at,ends_at,created_at")
       .eq("is_active", true)
+      .eq("group_key", "full_banner")
       .lte("starts_at", now)
       .or(`ends_at.is.null,ends_at.gt.${now}`)
       .order("sort_order", { ascending: true })

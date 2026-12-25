@@ -46,6 +46,10 @@ export type PromotionBannerCampaign = {
   createdAt: string;
 };
 
+export function selectHeroPromotionBanners<T extends Pick<PromotionBannerCampaign, "groupKey">>(banners: readonly T[]) {
+  return banners.filter((banner) => banner.groupKey === "full_banner");
+}
+
 export function initialPromotionBannerIndex(banners: readonly Pick<PromotionBannerCampaign, "bannerMode">[]) {
   const imageIndex = banners.findIndex((banner) => banner.bannerMode === "image");
   return imageIndex === -1 ? 0 : imageIndex;
