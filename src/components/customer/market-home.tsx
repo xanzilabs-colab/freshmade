@@ -346,28 +346,30 @@ function TodayDealCard({ product, vendor }: { product: Product; vendor: Vendor }
     data-market-listing-type="product"
     data-market-listing-id={product.id}
   >
-    <Link className="cm-today-deal-image" href={productHref} aria-label={`View ${productName}`}>
-      {product.image
-        ? <Image src={product.image} alt="" fill sizes="64px" unoptimized loading="lazy" decoding="async" />
-        : <CategoryIcon name={vendor.category?.name} className="h-8 w-8" />}
-    </Link>
+    <div className="cm-today-deal-visual">
+      <Link className="cm-today-deal-image" href={productHref} aria-label={`View ${productName}`}>
+        {product.image
+          ? <Image src={product.image} alt="" fill sizes="64px" unoptimized loading="lazy" decoding="async" />
+          : <CategoryIcon name={vendor.category?.name} className="h-8 w-8" />}
+      </Link>
+      <button
+        type="button"
+        className="cm-today-deal-add"
+        aria-label={`Choose options for ${productName}`}
+        disabled={unavailable}
+        data-market-listing-tap=""
+        data-market-listing-type="product"
+        data-market-listing-id={product.id}
+        onClick={() => cart.openOptions(product.id)}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      </button>
+    </div>
     <div className="cm-today-deal-copy">
       <span className="cm-today-deal-tag">{product.promotionLabel}</span>
       <Link className="cm-today-deal-name" href={productHref} title={productName}>{productName}</Link>
       <div className="cm-today-deal-bottom">
         <strong className="cm-today-deal-price">{zar(product.price_cents)}</strong>
-        <button
-          type="button"
-          className="cm-today-deal-add"
-          aria-label={`Choose options for ${productName}`}
-          disabled={unavailable}
-          data-market-listing-tap=""
-          data-market-listing-type="product"
-          data-market-listing-id={product.id}
-          onClick={() => cart.openOptions(product.id)}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-        </button>
       </div>
     </div>
   </article>;

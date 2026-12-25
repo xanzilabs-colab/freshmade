@@ -6591,6 +6591,7 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-today-deals-list{display:flex;gap:8px;min-width:0;overflow-x:auto;padding:3px 2px 5px;border-radius:6px;background:#fff;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .cm-today-deals-list::-webkit-scrollbar{display:none}
 .cm-today-deal-card{display:grid;flex:0 0 calc((100% - 8px)/2);grid-template-columns:64px minmax(0,1fr);align-items:center;gap:10px;min-width:0;padding:8px;border-radius:6px;background:#fff;box-shadow:0 1px 3px rgba(0,79,80,.06),0 4px 10px rgba(0,79,80,.045);scroll-snap-align:start}
+.cm-today-deal-visual{position:relative;width:64px;height:64px}
 .cm-today-deal-image{position:relative;display:grid;width:64px;height:64px;place-items:center;overflow:hidden;border-radius:6px;background:#e8f2f0;color:var(--fm-teal);text-decoration:none}
 .cm-today-deal-image img{object-fit:cover}
 .cm-today-deal-copy{display:grid;grid-template-rows:auto auto 34px;gap:3px;min-width:0}
@@ -6598,7 +6599,7 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-today-deal-name{display:block;min-width:0;overflow:hidden;color:var(--fm-ink);font-size:13px;font-weight:800;line-height:1.2;text-decoration:none;text-overflow:ellipsis;white-space:nowrap}
 .cm-today-deal-bottom{display:flex;align-items:center;gap:9px;min-width:0}
 .cm-today-deal-price{min-width:0;overflow:hidden;color:var(--fm-teal-dark);font-size:13px;font-weight:800;text-overflow:ellipsis;white-space:nowrap}
-.cm-today-deal-add{display:grid;flex:none;width:32px;height:32px;place-items:center;margin-left:auto;padding:0;border:0;border-radius:50%;background:var(--fm-teal);color:#fff}
+.cm-today-deal-add{position:absolute;right:3px;bottom:3px;z-index:1;display:grid;width:28px;height:28px;place-items:center;padding:0;border:0;border-radius:50%;background:var(--fm-teal);color:#fff}
 .cm-today-deal-add svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 .cm-today-deal-add:disabled{background:#c9d6d3}
 html body:has(.cm-home) .cm-active-order--delivery{min-height:62px;padding:12px 16px;gap:10px}
