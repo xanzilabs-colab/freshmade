@@ -192,10 +192,19 @@ export function ShopCataloguePage({
   ), [products, search, selectedCategory, selectedDepartmentId, selectedCatalogueCategoryId, selectedSubcategoryId]);
 
   useEffect(() => {
-    setSelectedDepartmentId("");
+    const isLiquorGroup = /^(liquor|alcohol|liquor 18)$/.test(normalized(selectedCategory));
+    const liquorDepartments = isLiquorGroup
+      ? departments.filter((department) => matchesShopCatalogueCategory({
+        name: "",
+        departmentName: department.name,
+        categoryName: null,
+        subcategoryName: null,
+      }, selectedCategory))
+      : [];
+    setSelectedDepartmentId(liquorDepartments.length === 1 ? liquorDepartments[0].id : "");
     setSelectedCatalogueCategoryId("");
     setSelectedSubcategoryId("");
-  }, [selectedCategory]);
+  }, [departments, selectedCategory]);
 
   const visibleDepartments = useMemo(() => departments.filter((department) =>
     matchesShopCatalogueCategory({
@@ -706,18 +715,13 @@ export function ShopCataloguePage({
 
   if (selectedCategory !== "All items" || selectedDepartmentId || selectedCatalogueCategoryId || selectedSubcategoryId) return <div className="cm-shop-catalogue-content cm-shop-category-view">
     {renderTaxonomyNavigation()}
-    <header className="cm-shop-category-header">
-      <h1>{catalogueViewTitle}</h1>
-      <p>Browse {catalogueViewTitle.toLowerCase()} products by aisle.</p>
-      <div className="cm-shop-category-banner" aria-hidden="true"><span>{catalogueViewTitle}</span></div>
-    </header>
-    {categoryIsGardens && renderFreshMarketBand(true)}
     <button className="cm-shop-category-back" type="button" onClick={() => {
       setSelectedDepartmentId("");
       setSelectedCatalogueCategoryId("");
       setSelectedSubcategoryId("");
       onSelectedCategory("All items");
-    }}>Back to all Shop sections</button>
+    }}><span aria-hidden="true">←</span> Back to all Shop sections</button>
+    {categoryIsGardens && renderFreshMarketBand(true)}
     {renderCarousel({ id: "best-sellers", title: "Best sellers", subtitle: `Popular ${catalogueViewTitle.toLowerCase()} products`, products: bestSellers, variant: "standard" })}
     {groupedAisles.map((aisle) => {
       const aisleProducts = categoryProducts.filter((product) => aisleForProduct(product) === aisle);

@@ -17,7 +17,9 @@ describe("matchesShopCatalogueCategory", () => {
   it("filters a liquor department down to the selected Beer subcategory", () => {
     const beer = { name: "Castle Lager", departmentName: "Wine, Beer & Spirits (18+)", categoryName: "Beer", subcategoryName: "Lager" };
     const wine = { name: "Chenin Blanc", departmentName: "Wine, Beer & Spirits (18+)", categoryName: "Wine", subcategoryName: "White Wine" };
+    const liquorDepartment = { name: "", departmentName: beer.departmentName, categoryName: null };
 
+    expect(matchesShopCatalogueCategory(liquorDepartment, "Liquor (18+)")).toBe(true);
     expect(matchesShopCatalogueCategory(beer, "Beer")).toBe(true);
     expect(matchesShopCatalogueCategory(wine, "Beer")).toBe(false);
     expect(matchesShopCatalogueCategory(beer, "Lager")).toBe(true);

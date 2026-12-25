@@ -5603,11 +5603,9 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shop-category-grid .cm-shop-redesign-card{width:100%;flex:none}
 .cm-shop-category-aisle{margin:24px 0 32px;padding-bottom:24px;border-bottom:1px solid #dfe9e8}
 .cm-fresh-market-see-all{flex:0 0 150px;border:1px solid var(--fm-teal-2);border-radius:14px;background:#fff;color:var(--fm-teal-dark);font-weight:800}
-.cm-shop-category-header{margin:18px 0 24px}
-.cm-shop-category-header h1{margin:0;font-size:30px;font-weight:900}
-.cm-shop-category-header p{margin:6px 0 14px;color:#68747c}
-.cm-shop-category-banner{display:flex;min-height:110px;align-items:flex-end;padding:18px;border-radius:18px;background:linear-gradient(120deg,#E8F6F3,#fff0ce);color:#004F50;font-size:24px;font-weight:900}
-.cm-shop-category-back{margin:12px 0;padding:8px 0;border:0;background:none;color:var(--fm-teal-dark);font-weight:800}
+.cm-shop-category-back{display:inline-flex;align-items:center;gap:10px;margin:4px 0 18px;padding:10px 16px;border:1px solid #cfe2de;border-radius:10px;background:#fff;color:var(--fm-teal-dark);font-size:15px;font-weight:900;box-shadow:0 3px 10px rgba(0,79,80,.08);cursor:pointer}
+.cm-shop-category-back span{font-size:20px;line-height:1}
+.cm-shop-category-back:hover{background:#f4faf8}
 .cm-shop-section-grid-view{max-width:1240px;margin:0 auto;padding-bottom:96px;scroll-margin-top:100px}
 .cm-shop-grid-title{display:flex;align-items:center;gap:16px;padding:12px 0}
 .cm-shop-grid-title button{border:0;background:none;color:var(--fm-teal-dark);font-weight:800}

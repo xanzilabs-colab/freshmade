@@ -1537,7 +1537,9 @@ export function MarketHome({
     ? browseDepartmentOptions.find((department) =>
       department.id === activeBrowseDepartment.id
       || department.id === activeBrowseDepartment.parent_id)
-    : undefined;
+    : browseService?.id === "liquor" && browseDepartmentOptions.length === 1
+      ? browseDepartmentOptions[0]
+      : undefined;
   const browseSubcategoryOptions = selectedMasterDepartment?.subcategories ?? [];
   const activeCategoryOption = browseSubcategoryOptions.find((option) => option.id === activeBrowseDepartment?.id
     || option.id === activeBrowseDepartment?.parent_id
