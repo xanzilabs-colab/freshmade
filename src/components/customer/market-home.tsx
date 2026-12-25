@@ -795,7 +795,7 @@ function PopularNearShopCard({ vendor, sponsored = false }: { vendor: Vendor; sp
     <span className="cm-popular-near-shop-avatar">
       <ShopFallbackImage src={vendor.logo} fallbackSrc={SHOP_LOGO_PLACEHOLDER} alt="" width={48} height={48} unoptimized />
     </span>
-    {sponsored && <span className="cm-popular-near-shop-sponsored">Sponsored</span>}
+    {sponsored && <span className="cm-popular-near-shop-sponsored">Ad</span>}
     <strong className="cm-popular-near-shop-name" title={vendor.business_name}>{vendor.business_name}</strong>
     <span className="cm-popular-near-shop-rating">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9z" /></svg>

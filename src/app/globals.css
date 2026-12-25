@@ -6626,11 +6626,12 @@ html body:has(.cm-home) .cm-active-order--delivery{min-height:62px;padding:12px 
 .cm-home-page .cm-popular-near-shops-rail{box-sizing:border-box;width:calc(100% + var(--cm-page-gutter) + var(--cm-page-gutter));margin-left:calc(-1 * var(--cm-page-gutter));padding-left:max(20px,var(--cm-page-gutter));padding-right:10px;scroll-padding-left:max(20px,var(--cm-page-gutter))}
 .cm-popular-near-shops-rail::-webkit-scrollbar{display:none}
 .cm-popular-near-shop-card{position:relative;display:grid;flex:0 0 calc(26.3158% - 9.47px);max-width:230px;min-width:0;align-content:start;justify-items:center;gap:5px;padding:8px 6px 10px;border:1px solid #e1e9e7;border-radius:15px;background:#fff;color:var(--fm-ink);text-align:center;text-decoration:none;box-shadow:0 1px 4px rgba(18,50,45,.07);scroll-snap-align:start;transition:box-shadow .18s ease}
-.cm-popular-near-shop-card.is-sponsored{padding-right:15px}
+.cm-popular-near-shop-card.is-sponsored{padding-top:25px;border-color:#ead9bd;background:#fffefa;box-shadow:0 2px 8px rgba(143,105,48,.11),0 1px 3px rgba(18,50,45,.06)}
+.cm-popular-near-shop-card.is-sponsored:hover{box-shadow:0 4px 11px rgba(143,105,48,.15),0 2px 5px rgba(18,50,45,.07)}
 .cm-popular-near-shop-card:hover{box-shadow:0 2px 6px rgba(18,50,45,.09)}
 .cm-popular-near-shop-card:active{transform:scale(.98)}
 .cm-popular-near-shop-card:focus-visible{outline:2px solid var(--fm-teal);outline-offset:2px}
-.cm-popular-near-shop-sponsored{position:absolute;top:50%;right:0;z-index:2;max-height:calc(100% - 16px);overflow:hidden;padding:8px 4px;border-radius:999px;background:var(--fm-teal);box-shadow:0 2px 6px rgba(0,79,80,.2);color:#fff;font-size:8px;font-weight:800;line-height:1;text-overflow:ellipsis;transform:translate(50%,-50%);white-space:nowrap;writing-mode:vertical-rl}
+.cm-popular-near-shop-sponsored{position:absolute;top:5px;right:5px;z-index:2;display:grid;min-width:24px;height:17px;place-items:center;padding:0 6px;border:1px solid #ead9bd;border-radius:999px;background:#fff4e3;color:#004f50;font-size:9px;font-weight:850;line-height:1}
 .cm-popular-near-shop-avatar{display:grid;place-items:center;width:44px;height:44px;overflow:hidden;border-radius:50%;background:#f2f6f5}
 .cm-popular-near-shop-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover}
 .cm-popular-near-shop-name{display:block;width:100%;min-width:0;overflow:hidden;color:var(--fm-ink);font-size:11px;font-weight:800;line-height:1.15;text-overflow:ellipsis;white-space:nowrap}
