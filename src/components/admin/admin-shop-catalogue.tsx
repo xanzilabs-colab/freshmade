@@ -33,6 +33,8 @@ const emptyProduct = {
 
 export function AdminShopCatalogue() {
   const fileInput = useRef<HTMLInputElement>(null);
+  const productFormRef = useRef<HTMLElement>(null);
+  const productNameRef = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<Catalogue | null>(null);
   const [product, setProduct] = useState(emptyProduct);
   const [taxonomyDepartmentId, setTaxonomyDepartmentId] = useState("");
@@ -263,6 +265,30 @@ export function AdminShopCatalogue() {
   const activeCategoriesForDepartment = (departmentId: string) => categoriesForDepartment(departmentId).filter((item) => item.is_active);
   const activeSubcategoriesForCategory = (categoryId: string) => (data?.subcategories ?? [])
     .filter((item) => item.is_active && item.category_id === categoryId);
+  function editProduct(item: Product) {
+    setError("");
+    setMessage("");
+    setProduct({
+      id: item.id,
+      name: item.name,
+      description: item.description ?? "",
+      brand: item.brand ?? "",
+      sizeLabel: item.size_label ?? "",
+      barcode: item.barcode ?? "",
+      externalId: item.external_id ?? "",
+      sourceUrl: item.source_url ?? "",
+      price: (item.price_cents / 100).toFixed(2),
+      imagePath: item.image_path ?? "",
+      departmentId: item.department_id ?? "",
+      categoryId: item.category_id ?? "",
+      subcategoryId: item.subcategory_id ?? "",
+      isActive: item.is_active,
+    });
+    requestAnimationFrame(() => {
+      productFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      productNameRef.current?.focus({ preventScroll: true });
+    });
+  }
   function updateImportRow(index: number, changes: Partial<CatalogueImportRow>) {
     setImportRows((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, ...changes } : row));
   }
@@ -692,11 +718,11 @@ export function AdminShopCatalogue() {
       </div>
     </section>
 
-    <section className="card mt-4 grid gap-4 p-5">
+    <section ref={productFormRef} className="card mt-4 grid gap-4 p-5" style={{ scrollMarginTop: `${adminHeaderHeight}px` }}>
       <h2 className="text-xl font-bold">{product.id ? "Edit catalogue product" : "Add catalogue product"}</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className="grid gap-1 text-sm font-semibold lg:col-span-2">Product name
-          <input placeholder="Product name" value={product.name} onChange={(event) => setProduct({ ...product, name: event.target.value })} />
+          <input ref={productNameRef} placeholder="Product name" value={product.name} onChange={(event) => setProduct({ ...product, name: event.target.value })} />
         </label>
         <button type="button" className="btn btn-secondary self-end" disabled={busy || fillingFields || !product.name.trim()} onClick={() => void fillProductFields()}>
           {fillingFields ? "AI is filling…" : "Fill missing fields with AI"}
@@ -831,12 +857,7 @@ export function AdminShopCatalogue() {
           <small>{data?.departments.find((entry) => entry.id === item.department_id)?.name ?? "No department"} · {data?.categories.find((entry) => entry.id === item.category_id)?.name ?? "No category"} · {data?.subcategories.find((entry) => entry.id === item.subcategory_id)?.name ?? "No subcategory"}</small>
         </div>
         <div className="admin-shopcatalogue-product-actions">
-          <button className="btn btn-secondary" type="button" onClick={() => setProduct({
-            id: item.id, name: item.name, description: item.description ?? "", brand: item.brand ?? "", sizeLabel: item.size_label ?? "",
-            barcode: item.barcode ?? "", externalId: item.external_id ?? "", sourceUrl: item.source_url ?? "",
-            price: (item.price_cents / 100).toFixed(2), imagePath: item.image_path ?? "", departmentId: item.department_id ?? "",
-            categoryId: item.category_id ?? "", subcategoryId: item.subcategory_id ?? "", isActive: item.is_active,
-          })}>Edit</button>
+          <button className="btn btn-secondary" type="button" onClick={() => editProduct(item)}>Edit</button>
           {item.is_active && <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => void save("product", {
             id: item.id, name: item.name, description: item.description, brand: item.brand, sizeLabel: item.size_label,
             barcode: item.barcode, externalId: item.external_id, sourceUrl: item.source_url, priceCents: item.price_cents,
