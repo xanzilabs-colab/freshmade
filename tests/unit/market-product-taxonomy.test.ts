@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { productMatchesBrowseDepartment } from "@/lib/market-product-taxonomy";
+
+describe("Browse product taxonomy filters", () => {
+  const product = {
+    id: "menu-product",
+    name: "Orange soda",
+    menu_category: "Drinks",
+    catalogue_department_id: "drinks-department",
+    catalogue_department_name: "Drinks & Juices",
+    catalogue_category_id: "soda-category",
+    catalogue_category_name: "Carbonated Drinks",
+    catalogue_subcategory_id: "orange-soda-subcategory",
+    catalogue_subcategory_name: "Orange Soda",
+    local_market_category_id: null,
+    local_market_category_name: null,
+    local_market_parent_category_id: null,
+    local_market_parent_category_name: null,
+  };
+
+  it("matches a selected subcategory by its ID, not only by product text", () => {
+    expect(productMatchesBrowseDepartment(product, {
+      id: "orange-soda-subcategory",
+      name: "Soft Drinks",
+    })).toBe(true);
+  });
+
+  it("keeps department and category ID matching intact", () => {
+    expect(productMatchesBrowseDepartment(product, {
+      id: "drinks-department",
+      name: "Other",
+    })).toBe(true);
+    expect(productMatchesBrowseDepartment(product, {
+      id: "soda-category",
+      name: "Other",
+    })).toBe(true);
+  });
+});

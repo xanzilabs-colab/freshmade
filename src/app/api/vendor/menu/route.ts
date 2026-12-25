@@ -13,6 +13,7 @@ import { livestockColorError, livestockListingName, LivestockMenuSchema } from "
 import { isMissingLivestockProductColumns, livestockListingSchemaInstalled, livestockProductCategories } from "@/lib/livestock-server";
 import { LocalMarketMenuSchema, VendorMenuCreateSchema } from "@/lib/vendor-menu-schema";
 import { fetchAllPages, isPostgrestCode } from "@/lib/supabase/paginate";
+import { isMissingVendorMenuProductSubcategoryColumn } from "@/lib/shop-catalogue-schema";
 
 const Update = z.object({
   productId: z.string().uuid(),
@@ -26,12 +27,6 @@ const Update = z.object({
   available_for_delivery: z.boolean().optional(),
   available_for_collection: z.boolean().optional(),
 });
-
-function isMissingProductSubcategoryColumn(error: unknown) {
-  if ((!isPostgrestCode(error, "42703") && !isPostgrestCode(error, "PGRST204"))
-    || typeof error !== "object" || error === null || !("message" in error)) return false;
-  return typeof error.message === "string" && error.message.includes("subcategory_id");
-}
 
 export async function GET() {
   try {
@@ -61,7 +56,7 @@ export async function GET() {
         livestock_color: product.livestock_color ?? null,
       }));
       error = null;
-    } else if (isMissingProductSubcategoryColumn(error)) {
+    } else if (isMissingVendorMenuProductSubcategoryColumn(error)) {
       console.warn("products.subcategory_id is not installed; loading vendor menu without subcategory assignments.");
       const legacyMenuResult = await admin.from("products")
         .select("*,product_images(path,sort_order)")

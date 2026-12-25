@@ -11,7 +11,11 @@ import { effectiveMinimumOrderCents } from "@/lib/minimum-order";
 import { aggregateNearbyCatalogueStock } from "@/lib/nearby-stock";
 import { getReviewStats } from "@/lib/reviews";
 import { fetchAllPages } from "@/lib/supabase/paginate";
-import { isMissingShopCatalogueSubcategoriesTable } from "@/lib/shop-catalogue-schema";
+import {
+  isMissingShopCatalogueProductSubcategoryColumn,
+  isMissingShopCatalogueSubcategoriesTable,
+  isMissingVendorMenuProductSubcategoryColumn,
+} from "@/lib/shop-catalogue-schema";
 import { livestockListingSchemaInstalled } from "@/lib/livestock-server";
 import { isWithinOpeningHours } from "@/lib/vendor-opening-hours";
 
@@ -23,7 +27,13 @@ function missingParentColumn(error: { code?: string; message?: string; details?:
   return error.code === "42703" || (message.includes("parent_id") && (message.includes("column") || message.includes("schema cache")));
 }
 
-type CatalogueProductRow = { id: string; department_id: string | null; category_id: string | null };
+type CatalogueProductRow = {
+  id: string;
+  department_id: string | null;
+  category_id: string | null;
+  subcategory_id: string | null;
+};
+type MenuProductSubcategoryRow = { id: string; subcategory_id: string | null };
 type PopularShopMetricRow = {
   vendor_id: string;
   local_order_volume: number | string;
@@ -37,16 +47,44 @@ async function fetchCatalogueClassifications(admin: ReturnType<typeof supabaseAd
   const ids = [...new Set(productIds)];
   for (let offset = 0; offset < ids.length; offset += pageSize) {
     const { data, error } = await admin.from("shop_catalogue_products")
-      .select("id,department_id,category_id")
+      .select("id,department_id,category_id,subcategory_id")
       .eq("is_active", true)
       .in("id", ids.slice(offset, offset + pageSize));
+    if (isMissingShopCatalogueProductSubcategoryColumn(error)) {
+      const legacyResult = await admin.from("shop_catalogue_products")
+        .select("id,department_id,category_id")
+        .eq("is_active", true)
+        .in("id", ids.slice(offset, offset + pageSize));
+      if (legacyResult.error) throw legacyResult.error;
+      rows.push(...((legacyResult.data ?? []).map((product) => ({ ...product, subcategory_id: null })) as CatalogueProductRow[]));
+      continue;
+    }
     if (error) {
-      console.error("Could not load catalogue products.", error);
-      break;
+      throw error;
     }
     rows.push(...((data ?? []) as CatalogueProductRow[]));
   }
   return rows;
+}
+
+async function fetchMenuProductSubcategoryIds(admin: ReturnType<typeof supabaseAdmin>, productIds: string[]) {
+  const pageSize = 500;
+  const rows: MenuProductSubcategoryRow[] = [];
+  const ids = [...new Set(productIds)];
+  for (let offset = 0; offset < ids.length; offset += pageSize) {
+    const { data, error } = await admin.from("products")
+      .select("id,subcategory_id")
+      .in("id", ids.slice(offset, offset + pageSize));
+    if (isMissingVendorMenuProductSubcategoryColumn(error)) {
+      console.warn("products.subcategory_id is not installed; Browse subcategory filters are unavailable.");
+      return new Map<string, string>();
+    }
+    if (error) throw error;
+    rows.push(...((data ?? []) as MenuProductSubcategoryRow[]));
+  }
+  return new Map(rows.flatMap((product) => product.subcategory_id
+    ? [[product.id, product.subcategory_id] as const]
+    : []));
 }
 
 export async function GET(request: Request) {
@@ -129,7 +167,20 @@ export async function GET(request: Request) {
   const catalogueProductIds = (data ?? []).flatMap((vendor) => (
     (vendor.products as { catalogue_product_id: string | null }[] | null) ?? []
   ).flatMap((product) => product.catalogue_product_id ? [product.catalogue_product_id] : []));
-  const catalogueProducts = await fetchCatalogueClassifications(admin, catalogueProductIds);
+  const menuProductIds = (data ?? []).flatMap((vendor) => (
+    (vendor.products as { id: string }[] | null) ?? []
+  ).map((product) => product.id));
+  let catalogueProducts: CatalogueProductRow[];
+  let menuProductSubcategoryIds: Map<string, string>;
+  try {
+    [catalogueProducts, menuProductSubcategoryIds] = await Promise.all([
+      fetchCatalogueClassifications(admin, catalogueProductIds),
+      fetchMenuProductSubcategoryIds(admin, menuProductIds),
+    ]);
+  } catch (error) {
+    console.error("Could not load Browse product taxonomy.", error);
+    return Response.json({ error: "Could not load Browse product categories." }, { status: 500 });
+  }
   const visibleVendorIds = (data ?? []).map((vendor) => vendor.id);
   const { data: assignments, error: assignmentError } = visibleVendorIds.length
     ? await admin.from("vendor_category_assignments")
@@ -349,11 +400,14 @@ export async function GET(request: Request) {
   }
   const catalogueDepartmentById = new Map((catalogueDepartments ?? []).map((department) => [department.id, department]));
   const catalogueCategoryById = new Map((catalogueCategories ?? []).map((category) => [category.id, category]));
+  const catalogueSubcategoryById = new Map((catalogueSubcategories ?? []).map((subcategory) => [subcategory.id, subcategory]));
   const catalogueClassificationById = new Map(catalogueProducts.map((product) => [product.id, {
     departmentId: product.department_id as string | null,
     departmentName: catalogueDepartmentById.get(product.department_id as string)?.name ?? null,
     categoryId: product.category_id as string | null,
     categoryName: catalogueCategoryById.get(product.category_id as string)?.name ?? null,
+    subcategoryId: product.subcategory_id,
+    subcategoryName: catalogueSubcategoryById.get(product.subcategory_id ?? "")?.name ?? null,
   }]));
   const reviewStatsResults = await Promise.allSettled(visibleRows.map((vendor) => getReviewStats(admin, "shop", vendor.id)));
   const failedReviewStats = reviewStatsResults.find((result) => result.status === "rejected");
@@ -416,6 +470,20 @@ export async function GET(request: Request) {
         deleted_at: string | null;
         product_images?: { path: string; sort_order: number }[];
       }[] | null) ?? []).filter((product) => !product.deleted_at).map((product) => {
+        const catalogueClassification = product.catalogue_product_id
+          ? catalogueClassificationById.get(product.catalogue_product_id)
+          : null;
+        const menuSubcategoryId = menuProductSubcategoryIds.get(product.id) ?? null;
+        const menuSubcategory = catalogueSubcategoryById.get(menuSubcategoryId ?? "");
+        const menuCategory = menuSubcategory
+          ? catalogueCategoryById.get(menuSubcategory.category_id)
+          : null;
+        const categoryId = menuCategory?.id ?? catalogueClassification?.categoryId ?? null;
+        const departmentId = menuCategory?.department_id ?? catalogueClassification?.departmentId ?? null;
+        const categoryName = menuCategory?.name ?? catalogueClassification?.categoryName ?? null;
+        const departmentName = catalogueDepartmentById.get(departmentId ?? "")?.name
+          ?? catalogueClassification?.departmentName
+          ?? null;
         const localMarketCategory = product.local_market_category_id
           ? categoriesById.get(product.local_market_category_id)
           : null;
@@ -430,10 +498,12 @@ export async function GET(request: Request) {
           name: product.name,
           description: product.description,
           menu_category: product.menu_category ?? "Other",
-          catalogue_department_id: product.catalogue_product_id ? catalogueClassificationById.get(product.catalogue_product_id)?.departmentId ?? null : null,
-          catalogue_department_name: product.catalogue_product_id ? catalogueClassificationById.get(product.catalogue_product_id)?.departmentName ?? null : null,
-          catalogue_category_id: product.catalogue_product_id ? catalogueClassificationById.get(product.catalogue_product_id)?.categoryId ?? null : null,
-          catalogue_category_name: product.catalogue_product_id ? catalogueClassificationById.get(product.catalogue_product_id)?.categoryName ?? null : null,
+          catalogue_department_id: departmentId,
+          catalogue_department_name: departmentName,
+          catalogue_category_id: categoryId,
+          catalogue_category_name: categoryName,
+          catalogue_subcategory_id: menuSubcategoryId ?? catalogueClassification?.subcategoryId ?? null,
+          catalogue_subcategory_name: menuSubcategory?.name ?? catalogueClassification?.subcategoryName ?? null,
           local_market_category_id: product.local_market_category_id,
           local_market_category_name: localMarketCategory?.name ?? null,
           local_market_parent_category_id: localMarketParentCategory?.id ?? null,

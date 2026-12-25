@@ -22,3 +22,12 @@ export function isMissingShopCatalogueProductSubcategoryColumn(error: unknown) {
     && text.includes("subcategory_id")
     && text.includes("shop_catalogue_products");
 }
+
+export function isMissingVendorMenuProductSubcategoryColumn(error: unknown) {
+  const value = error as PostgrestError | null;
+  const text = errorText(error);
+  return (value?.code === "42703" || value?.code === "PGRST204")
+    && text.includes("subcategory_id")
+    && text.includes("products")
+    && !text.includes("shop_catalogue_products");
+}

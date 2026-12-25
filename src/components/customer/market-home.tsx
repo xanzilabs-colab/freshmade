@@ -50,6 +50,7 @@ import {
   productMatchesMarketplaceCategory,
   vendorMatchesMarketplaceCategory,
 } from "@/lib/marketplace-product-categories";
+import { productMatchesBrowseDepartment } from "@/lib/market-product-taxonomy";
 
 type Product = {
   id: string;
@@ -67,6 +68,8 @@ type Product = {
   catalogue_department_name: string | null;
   catalogue_category_id: string | null;
   catalogue_category_name: string | null;
+  catalogue_subcategory_id: string | null;
+  catalogue_subcategory_name: string | null;
   image: string | null;
   promotionLabel: string | null;
   order_count: number;
@@ -1053,35 +1056,11 @@ const normalizeText = (value: string | null | undefined) =>
 const productInStock = (product: Product) =>
   !product.track_stock || (product.stock_count ?? 0) > 0 || (product.nearby_stock_count ?? 0) > 0;
 
-const SPIRITS_WORDS = /\b(spirits?|vodka|whisk(?:e)?y|gin|rum|brandy|tequila|liqueurs?|cognac)\b/;
-
-// Does this product belong to the clicked department/sub-category chip (e.g. Liquor → Beer)?
-function productMatchesDepartment(product: Product, department: { id: string; name: string }) {
-  if (product.catalogue_category_id === department.id || product.catalogue_department_id === department.id) return true;
-  if (product.local_market_category_id === department.id || product.local_market_parent_category_id === department.id) return true;
-  const name = normalizeText(department.name);
-  if (!name) return false;
-  const text = ` ${normalizeText(`${product.name} ${product.menu_category ?? ""} ${product.catalogue_category_name ?? ""} ${product.local_market_category_name ?? ""} ${product.local_market_parent_category_name ?? ""}`)} `;
-  if (normalizeText(product.catalogue_category_name) === name
-    || normalizeText(product.catalogue_department_name) === name
-    || normalizeText(product.menu_category) === name) return true;
-  if (/liquor|alcohol/.test(name)) {
-    return /liquor|alcohol/.test(normalizeText(product.catalogue_department_name))
-      || isAlcoholicProduct(product.menu_category, product.name);
-  }
-  if (/\bbeers?\b/.test(name)) return /\b(beers?|lagers?|ales?|stouts?|pilsners?)\b/.test(text);
-  if (/cider|cooler/.test(name)) return /\b(ciders?|coolers?)\b/.test(text);
-  if (/\bwines?\b|champagne|bubbly/.test(name)) {
-    return /\b(wines?|champagne|bubbly|merlot|cabernet|sauvignon|chardonnay|pinotage|shiraz)\b/.test(text);
-  }
-  if (SPIRITS_WORDS.test(name)) return SPIRITS_WORDS.test(text);
-  return text.includes(` ${name} `);
-}
-
 // Does this product match the top-level service/category (no department chip selected)?
 function productMatchesBrowseLabels(product: Product, labels: string[], wantsLiquor: boolean) {
   const catalogueDepartment = normalizeText(product.catalogue_department_name);
   const catalogueCategory = normalizeText(product.catalogue_category_name);
+  const catalogueSubcategory = normalizeText(product.catalogue_subcategory_name);
   const menuCategory = normalizeText(product.menu_category);
   if (wantsLiquor && (
     /liquor|alcohol/.test(catalogueDepartment)
@@ -1093,6 +1072,7 @@ function productMatchesBrowseLabels(product: Product, labels: string[], wantsLiq
     return normalizedLabel !== ""
       && (catalogueDepartment.includes(normalizedLabel)
         || catalogueCategory.includes(normalizedLabel)
+        || catalogueSubcategory.includes(normalizedLabel)
         || menuCategory === normalizedLabel
         || (menuCategory !== "" && ` ${menuCategory} `.includes(` ${normalizedLabel} `)));
   });
@@ -1589,11 +1569,12 @@ export function MarketHome({
     if (product.local_market_category_id) return "local-markets";
     const catalogueDepartment = normalizeText(product.catalogue_department_name);
     const catalogueCategory = normalizeText(product.catalogue_category_name);
+    const catalogueSubcategory = normalizeText(product.catalogue_subcategory_name);
     const text = normalizeText(`${product.name} ${product.menu_category}`);
-    if (/liquor|alcohol|beer|cider|wine|spirits/.test(`${catalogueDepartment} ${catalogueCategory}`)
+    if (/liquor|alcohol|beer|cider|wine|spirits/.test(`${catalogueDepartment} ${catalogueCategory} ${catalogueSubcategory}`)
       || isAlcoholicProduct(product.menu_category, product.name)) return "liquor";
-    if (/hubbly|shisha|hookah/.test(`${catalogueDepartment} ${catalogueCategory} ${text}`)) return "hubbly";
-    if (/fresh produce|garden|plant|nursery/.test(`${catalogueDepartment} ${catalogueCategory}`)) return "gardens";
+    if (/hubbly|shisha|hookah|vapes?|nicotine/.test(`${catalogueDepartment} ${catalogueCategory} ${catalogueSubcategory} ${text}`)) return "hubbly";
+    if (/fresh produce|garden|plant|nursery/.test(`${catalogueDepartment} ${catalogueCategory} ${catalogueSubcategory}`)) return "gardens";
     return vendorHomeService(vendor);
   }, [vendorHomeService]);
 
@@ -1622,7 +1603,7 @@ export function MarketHome({
         if (isSubCategory && !assignedToCategory
           && !productMatchesMarketplaceCategory(product, browseCategoryLabels)
           && !productMatchesBrowseLabels(product, browseCategoryLabels, browseService.id === "liquor")) return false;
-        if (activeBrowseDepartment && !productMatchesDepartment(product, activeBrowseDepartment)) return false;
+        if (activeBrowseDepartment && !productMatchesBrowseDepartment(product, activeBrowseDepartment)) return false;
         return true;
       });
       return products.length ? [{ ...vendor, products }] : [];
