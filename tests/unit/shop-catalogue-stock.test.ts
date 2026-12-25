@@ -14,11 +14,12 @@ const product = {
 };
 
 describe("aggregateShopCatalogueStock", () => {
-  it("combines in-stock listings while excluding each vendor's two-unit buffer", () => {
+  it("combines all positive-stock listings and excludes out-of-stock vendors", () => {
     const results = aggregateShopCatalogueStock([
       { product, vendorId: "vendor-1", menuProductId: "menu-1", stockCount: 8, orderCount: 4 },
       { product: { ...product, id: "catalogue-duplicate" }, vendorId: "vendor-2", menuProductId: "menu-2", stockCount: 3, orderCount: 5 },
       { product, vendorId: "vendor-3", menuProductId: "menu-3", stockCount: 2 },
+      { product, vendorId: "vendor-4", menuProductId: "menu-4", stockCount: 0 },
     ]);
 
     expect(results).toHaveLength(1);
@@ -26,9 +27,9 @@ describe("aggregateShopCatalogueStock", () => {
       product,
       vendorId: "vendor-1",
       menuProductId: "menu-1",
-      combinedStock: 11,
+      combinedStock: 13,
       orderCount: 9,
-      partnerCount: 2,
+      partnerCount: 3,
     });
   });
 

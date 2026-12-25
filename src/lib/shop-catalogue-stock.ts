@@ -8,6 +8,7 @@ type CatalogueProduct = {
   image_path: string | null;
   department_id: string | null;
   category_id: string | null;
+  subcategory_id?: string | null;
 };
 
 export type ShopCatalogueStockEntry = {
@@ -30,7 +31,7 @@ export function aggregateShopCatalogueStock(entries: readonly ShopCatalogueStock
   }>();
 
   for (const entry of entries) {
-    if (entry.stockCount <= 2) continue;
+    if (entry.stockCount <= 0) continue;
     const product = entry.product;
     const identity = product.barcode?.trim()
       ? `barcode:${product.barcode.trim()}`

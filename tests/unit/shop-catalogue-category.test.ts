@@ -15,13 +15,36 @@ describe("matchesShopCatalogueCategory", () => {
   });
 
   it("filters a liquor department down to the selected Beer subcategory", () => {
-    const beer = { name: "Castle Lager", departmentName: "Liquor, Beer & Wine", categoryName: "Beer" };
-    const wine = { name: "Chenin Blanc", departmentName: "Liquor, Beer & Wine", categoryName: "Wines" };
+    const beer = { name: "Castle Lager", departmentName: "Wine, Beer & Spirits (18+)", categoryName: "Beer", subcategoryName: "Lager" };
+    const wine = { name: "Chenin Blanc", departmentName: "Wine, Beer & Spirits (18+)", categoryName: "Wine", subcategoryName: "White Wine" };
 
     expect(matchesShopCatalogueCategory(beer, "Beer")).toBe(true);
     expect(matchesShopCatalogueCategory(wine, "Beer")).toBe(false);
+    expect(matchesShopCatalogueCategory(beer, "Lager")).toBe(true);
     expect(matchesShopCatalogueCategory(beer, "Liquor (18+)")).toBe(true);
     expect(matchesShopCatalogueCategory(wine, "Liquor (18+)")).toBe(true);
+    expect(matchesShopCatalogueCategory(beer, "Groceries")).toBe(false);
+    expect(matchesShopCatalogueCategory(beer, "Drinks")).toBe(false);
+  });
+
+  it("includes configured grocery departments instead of guessing from product names", () => {
+    const pantry = { name: "Tomato sauce", departmentName: "Pantry", categoryName: "Sauces" };
+    const dairy = { name: "Full cream milk", departmentName: "Dairy & Eggs", categoryName: "Milk" };
+    const liquor = { name: "Red wine", departmentName: "Wine, Beer & Spirits (18+)", categoryName: "Wine" };
+
+    expect(matchesShopCatalogueCategory(pantry, "Groceries")).toBe(true);
+    expect(matchesShopCatalogueCategory(dairy, "Groceries")).toBe(true);
+    expect(matchesShopCatalogueCategory(liquor, "Groceries")).toBe(false);
+    expect(matchesShopCatalogueCategory(liquor, "Liquor (18+)")).toBe(true);
+  });
+
+  it("keeps alcohol products out of groceries without classifying barware as liquor", () => {
+    const miscategorizedBeer = { name: "Castle Lager", departmentName: "Pantry", categoryName: "Drinks" };
+    const wineGlasses = { name: "Wine Glasses Set", departmentName: "Homeware", categoryName: "Wine Glasses" };
+
+    expect(matchesShopCatalogueCategory(miscategorizedBeer, "Groceries")).toBe(false);
+    expect(matchesShopCatalogueCategory(miscategorizedBeer, "Liquor (18+)")).toBe(true);
+    expect(matchesShopCatalogueCategory(wineGlasses, "Liquor (18+)")).toBe(false);
   });
 
   it("allows all products in a selected department and keeps food categories out of Shop", () => {

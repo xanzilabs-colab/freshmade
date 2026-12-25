@@ -78,7 +78,6 @@ async function fetchAvailableVendorCatalogueProducts(
       .not("catalogue_product_id", "is", null)
       .eq("is_available", true)
       .eq("track_stock", true)
-      .gt("stock_count", 2)
       .is("deleted_at", null)
       .order("id")
       .range(page * pageSize, page * pageSize + pageSize - 1);
@@ -93,7 +92,7 @@ export async function GET(request: Request) {
   if (!hasSupabaseEnv()) return NextResponse.json({ products: [], departments: [], categories: [] });
   const params = new URL(request.url).searchParams;
   const page = Math.max(0, Number.parseInt(params.get("page") ?? "0", 10) || 0);
-  const pageSize = Math.min(24, Math.max(1, Number.parseInt(params.get("pageSize") ?? "24", 10) || 24));
+  const pageSize = Math.min(500, Math.max(1, Number.parseInt(params.get("pageSize") ?? "24", 10) || 24));
 
   const admin = supabaseAdmin({ signal: AbortSignal.timeout(15_000) });
   const [departmentResult, categoryResult, subcategoryResult] = await Promise.all([
@@ -277,6 +276,7 @@ export async function GET(request: Request) {
   });
   const departmentsById = new Map((departments ?? []).map((department) => [department.id, department]));
   const categoriesById = new Map((categories ?? []).map((category) => [category.id, category]));
+  const subcategoriesById = new Map((subcategories ?? []).map((subcategory) => [subcategory.id, subcategory]));
   const stockEntries: ShopCatalogueStockEntry[] = sortedMenuProducts.flatMap((menuProduct) => {
     const catalogueProduct = catalogueById.get(menuProduct.catalogue_product_id);
     const vendor = vendorsById.get(menuProduct.vendor_id);
@@ -309,6 +309,8 @@ export async function GET(request: Request) {
       departmentName: department?.name ?? null,
       categoryId: product.category_id,
       categoryName: category?.name ?? null,
+      subcategoryId: product.subcategory_id ?? null,
+      subcategoryName: subcategoriesById.get(product.subcategory_id ?? "")?.name ?? null,
       combinedStock: aggregate.combinedStock,
       orderCount: aggregate.orderCount,
       partnerCount: aggregate.partnerCount,

@@ -8,6 +8,7 @@ import { useCart } from "./cart-store";
 import { zar } from "@/lib/money";
 import { matchesShopCatalogueCategory } from "@/lib/shop-catalogue-category";
 import { displayProductName } from "@/lib/product-display";
+import { MarketCategoryIllustration } from "@/components/category-icon";
 
 type ShopProduct = {
   id: string;
@@ -20,6 +21,8 @@ type ShopProduct = {
   departmentName: string | null;
   categoryId: string | null;
   categoryName: string | null;
+  subcategoryId: string | null;
+  subcategoryName: string | null;
   combinedStock: number;
   orderCount: number;
   partnerCount: number;
@@ -56,7 +59,14 @@ type FreshListing = {
 
 type CataloguePayload = {
   products?: ShopProduct[];
+  departments?: CatalogueDepartment[];
+  categories?: CatalogueCategory[];
+  subcategories?: CatalogueSubcategory[];
+  hasMore?: boolean;
 };
+type CatalogueDepartment = { id: string; name: string; sort_order: number };
+type CatalogueCategory = { id: string; department_id: string; name: string; sort_order: number };
+type CatalogueSubcategory = { id: string; category_id: string; name: string; sort_order: number };
 type Density = "standard" | "compact" | "list";
 type GridSort = "nearest" | "popular" | "price_low" | "price_high" | "stock";
 type Section = { id: string; title: string; subtitle?: string; products: ShopProduct[]; variant: "hero" | "standard" | "compact" };
@@ -67,14 +77,6 @@ const cardText = (product: ShopProduct) =>
   `${product.name} ${product.brand ?? ""} ${product.sizeLabel ?? ""} ${product.departmentName ?? ""} ${product.categoryName ?? ""}`.toLowerCase();
 const normalized = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const freshMarketPageSize = 10;
-
-function isSnacks(product: ShopProduct) {
-  return /snack|sweet|confection|chip|crisp/.test(`${product.departmentName ?? ""} ${product.categoryName ?? ""}`);
-}
-
-function isWholesale(product: ShopProduct) {
-  return /wholesale|bulk|multipack|multi pack|case of|family pack/.test(cardText(product));
-}
 
 function listingSearchText(listing: FreshListing) {
   return `${listing.categoryName} ${listing.amountLabel} ${listing.packingLabel ?? ""}`.toLowerCase();
@@ -95,6 +97,12 @@ export function ShopCataloguePage({
 }) {
   const cart = useCart();
   const [products, setProducts] = useState<ShopProduct[]>([]);
+  const [departments, setDepartments] = useState<CatalogueDepartment[]>([]);
+  const [catalogueCategories, setCatalogueCategories] = useState<CatalogueCategory[]>([]);
+  const [catalogueSubcategories, setCatalogueSubcategories] = useState<CatalogueSubcategory[]>([]);
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState("");
+  const [selectedCatalogueCategoryId, setSelectedCatalogueCategoryId] = useState("");
+  const [selectedSubcategoryId, setSelectedSubcategoryId] = useState("");
   const [freshListings, setFreshListings] = useState<FreshListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -126,16 +134,32 @@ export function ShopCataloguePage({
       } catch { /* Nearby listings can load without an optional saved location. */ }
       return "";
     })();
+    const loadCatalogue = async () => {
+      const allProducts: ShopProduct[] = [];
+      let page = 0;
+      let hasMore = true;
+      let hierarchy: CataloguePayload | null = null;
+      while (hasMore) {
+        const response = await fetch(`/api/shop/catalogue?page=${page}&pageSize=500`);
+        const result = await response.json() as CataloguePayload & { error?: string };
+        if (!response.ok) throw new Error(result.error ?? "Could not load shop products. Please try again.");
+        if (!hierarchy) hierarchy = result;
+        allProducts.push(...(result.products ?? []));
+        hasMore = result.hasMore === true;
+        page += 1;
+      }
+      return { allProducts, hierarchy };
+    };
     void Promise.allSettled([
-      fetch("/api/shop/catalogue?page=0&pageSize=24"),
+      loadCatalogue(),
       fetch(`/api/fresh-market/listings${savedLocation}`, { cache: "no-store" }),
     ]).then(async ([catalogueResult, marketResult]) => {
       if (catalogueResult.status === "rejected") throw catalogueResult.reason;
-      const catalogueResponse = catalogueResult.value;
-      const catalogueBody = await catalogueResponse.json() as CataloguePayload & { error?: string };
-      if (!catalogueResponse.ok) throw new Error(catalogueBody.error ?? "Could not load shop products. Please try again.");
       if (!active) return;
-      setProducts(Array.isArray(catalogueBody.products) ? catalogueBody.products : []);
+      setProducts(catalogueResult.value.allProducts);
+      setDepartments(catalogueResult.value.hierarchy?.departments ?? []);
+      setCatalogueCategories(catalogueResult.value.hierarchy?.categories ?? []);
+      setCatalogueSubcategories(catalogueResult.value.hierarchy?.subcategories ?? []);
       try {
         if (marketResult.status === "rejected") throw marketResult.reason;
         const marketResponse = marketResult.value;
@@ -161,17 +185,33 @@ export function ShopCataloguePage({
   const visibleProducts = useMemo(() => products.filter((product) =>
     product.combinedStock > 0
     && matchesShopCatalogueCategory(product, selectedCategory)
+    && (!selectedDepartmentId || product.departmentId === selectedDepartmentId)
+    && (!selectedCatalogueCategoryId || product.categoryId === selectedCatalogueCategoryId)
+    && (!selectedSubcategoryId || product.subcategoryId === selectedSubcategoryId)
     && (!search || cardText(product).includes(search)),
-  ), [products, search, selectedCategory]);
+  ), [products, search, selectedCategory, selectedDepartmentId, selectedCatalogueCategoryId, selectedSubcategoryId]);
 
-  const groceries = useMemo(() => visibleProducts.filter((product) => matchesShopCatalogueCategory(product, "Groceries")), [visibleProducts]);
-  const drinks = useMemo(() => visibleProducts.filter((product) => matchesShopCatalogueCategory(product, "Drinks")), [visibleProducts]);
-  const liquor = useMemo(() => visibleProducts.filter((product) => matchesShopCatalogueCategory(product, "Liquor (18+)")), [visibleProducts]);
-  const hubbly = useMemo(() => visibleProducts.filter((product) => matchesShopCatalogueCategory(product, "Hubbly")), [visibleProducts]);
-  const liveChickens = useMemo(() => visibleProducts.filter((product) => matchesShopCatalogueCategory(product, "Live chickens")), [visibleProducts]);
-  const snacks = useMemo(() => visibleProducts.filter(isSnacks), [visibleProducts]);
-  const wholesale = useMemo(() => visibleProducts.filter(isWholesale), [visibleProducts]);
-  const quickGrab = useMemo(() => visibleProducts.filter((product) => !snacks.includes(product)).slice(0, maxCarouselItems), [snacks, visibleProducts]);
+  useEffect(() => {
+    setSelectedDepartmentId("");
+    setSelectedCatalogueCategoryId("");
+    setSelectedSubcategoryId("");
+  }, [selectedCategory]);
+
+  const visibleDepartments = useMemo(() => departments.filter((department) =>
+    matchesShopCatalogueCategory({
+      name: "",
+      departmentName: department.name,
+      categoryName: null,
+      subcategoryName: null,
+    }, selectedCategory),
+  ), [departments, selectedCategory]);
+  const selectedDepartment = departments.find((department) => department.id === selectedDepartmentId) ?? null;
+  const visibleCatalogueCategories = catalogueCategories.filter((category) =>
+    category.department_id === selectedDepartmentId);
+  const selectedCatalogueCategory = catalogueCategories.find((category) => category.id === selectedCatalogueCategoryId) ?? null;
+  const visibleCatalogueSubcategories = selectedCatalogueCategory
+    ? catalogueSubcategories.filter((subcategory) => subcategory.category_id === selectedCatalogueCategory.id)
+    : [];
   const popular = useMemo(() => visibleProducts.slice().sort((a, b) =>
     b.orderCount - a.orderCount || b.combinedStock - a.combinedStock || a.name.localeCompare(b.name),
   ).slice(0, maxCarouselItems), [visibleProducts]);
@@ -179,31 +219,27 @@ export function ShopCataloguePage({
 
   const sections = useMemo<Section[]>(() => {
     if (selectedCategory !== "All items" || search) return [];
-    const candidates: Section[] = [
+    const departmentSections = departments.flatMap((department) => {
+      const departmentProducts = visibleProducts.filter((product) => product.departmentId === department.id);
+      return departmentProducts.length
+        ? [{ id: `department-${department.id}`, title: department.name, products: departmentProducts, variant: "standard" as const }]
+        : [];
+    });
+    const uncategorizedProducts = visibleProducts.filter((product) => !product.departmentId);
+    if (uncategorizedProducts.length) {
+      departmentSections.push({ id: "department-other", title: "Other", products: uncategorizedProducts, variant: "standard" as const });
+    }
+    const productSections: Section[] = [
       { id: "popular", title: "Most bought items", subtitle: hasPopularityData ? "Top sellers from completed orders" : "Popular products from nearby shops", products: popular, variant: "standard" },
-      { id: "groceries", title: "Groceries essentials", products: groceries, variant: "standard" },
-      { id: "quick-grab", title: "Quick grab", products: quickGrab, variant: "compact" },
-      { id: "drinks", title: "Drinks", products: drinks, variant: "standard" },
-      { id: "snacks", title: "Snacks and sweets", products: snacks.slice(0, maxCarouselItems), variant: "compact" },
-      { id: "liquor", title: "Liquor (18+)", products: liquor, variant: "standard" },
-      { id: "hubbly", title: "Hubbly and smoking accessories", products: hubbly, variant: "compact" },
-      { id: "chickens", title: "Live chickens", products: liveChickens, variant: "compact" },
+      ...departmentSections,
       { id: "all-products", title: "All products", subtitle: "Browse everything available in Shop", products: visibleProducts, variant: "standard" },
     ];
-    const wholesaleSections = [...new Set(wholesale.map((product) => product.categoryName ?? product.departmentName ?? "Wholesale and bulk"))]
-      .map((aisle) => ({
-        id: `wholesale-${normalized(aisle)}`,
-        title: aisle,
-        products: wholesale.filter((product) => (product.categoryName ?? product.departmentName ?? "Wholesale and bulk") === aisle),
-        variant: "standard" as const,
-      }));
-    return [...candidates.slice(0, 7), ...wholesaleSections, ...candidates.slice(7)]
-      .filter((section) => section.products.length > 0)
+    return productSections.filter((section) => section.products.length > 0)
       .map((section) => ({
         ...section,
         products: section.id === "all-products" ? section.products : section.products.slice(0, maxCarouselItems),
       }));
-  }, [drinks, groceries, hasPopularityData, hubbly, liquor, liveChickens, popular, quickGrab, snacks, wholesale, visibleProducts, selectedCategory, search]);
+  }, [departments, hasPopularityData, popular, visibleProducts, selectedCategory, search]);
 
   const marketResults = useMemo(() => freshListings.filter((listing) =>
     listing.stockQty > 0 && (!search || listingSearchText(listing).includes(search)),
@@ -273,6 +309,80 @@ export function ShopCataloguePage({
     setVisibleCount(pageSize);
   };
 
+  const renderTaxonomyNavigation = () => <section className="cm-shop-catalogue-taxonomy" aria-label="Shop catalogue categories">
+    <div className="cm-shop-taxonomy-level">
+      <p>Departments</p>
+      <div className="cm-shop-taxonomy-options">
+        <button
+          type="button"
+          className={!selectedDepartmentId ? "is-active" : ""}
+          aria-pressed={!selectedDepartmentId}
+          onClick={() => {
+            setSelectedDepartmentId("");
+            setSelectedCatalogueCategoryId("");
+            setSelectedSubcategoryId("");
+          }}
+        >All departments</button>
+        {visibleDepartments.map((department) => <button
+          type="button"
+          key={department.id}
+          className={selectedDepartmentId === department.id ? "is-active" : ""}
+          aria-pressed={selectedDepartmentId === department.id}
+          onClick={() => {
+            setSelectedDepartmentId(selectedDepartmentId === department.id ? "" : department.id);
+            setSelectedCatalogueCategoryId("");
+            setSelectedSubcategoryId("");
+          }}
+        >
+          <MarketCategoryIllustration name={department.name} />
+          <span>{department.name}</span>
+        </button>)}
+      </div>
+    </div>
+    {selectedDepartment && <div className="cm-shop-taxonomy-level">
+      <p>{selectedDepartment.name} categories</p>
+      <div className="cm-shop-taxonomy-options">
+        <button
+          type="button"
+          className={!selectedCatalogueCategoryId ? "is-active" : ""}
+          aria-pressed={!selectedCatalogueCategoryId}
+          onClick={() => {
+            setSelectedCatalogueCategoryId("");
+            setSelectedSubcategoryId("");
+          }}
+        >All categories</button>
+        {visibleCatalogueCategories.map((category) => <button
+          type="button"
+          key={category.id}
+          className={selectedCatalogueCategoryId === category.id ? "is-active" : ""}
+          aria-pressed={selectedCatalogueCategoryId === category.id}
+          onClick={() => {
+            setSelectedCatalogueCategoryId(selectedCatalogueCategoryId === category.id ? "" : category.id);
+            setSelectedSubcategoryId("");
+          }}
+        >{category.name}</button>)}
+      </div>
+    </div>}
+    {selectedCatalogueCategory && visibleCatalogueSubcategories.length > 0 && <div className="cm-shop-taxonomy-level">
+      <p>{selectedCatalogueCategory.name} subcategories</p>
+      <div className="cm-shop-taxonomy-options">
+        <button
+          type="button"
+          className={!selectedSubcategoryId ? "is-active" : ""}
+          aria-pressed={!selectedSubcategoryId}
+          onClick={() => setSelectedSubcategoryId("")}
+        >All subcategories</button>
+        {visibleCatalogueSubcategories.map((subcategory) => <button
+          type="button"
+          key={subcategory.id}
+          className={selectedSubcategoryId === subcategory.id ? "is-active" : ""}
+          aria-pressed={selectedSubcategoryId === subcategory.id}
+          onClick={() => setSelectedSubcategoryId(selectedSubcategoryId === subcategory.id ? "" : subcategory.id)}
+        >{subcategory.name}</button>)}
+      </div>
+    </div>}
+  </section>;
+
   const addProduct = useCallback((product: ShopProduct) => {
     cart.add({
       productId: product.menuProductId,
@@ -327,11 +437,20 @@ export function ShopCataloguePage({
     else cart.setQty(line.lineKey, Math.min(quantity, max, 50));
   };
 
-  const categoryIsGardens = /gardens and local market|fresh from local markets/.test(normalized(selectedCategory));
-  const categoryProducts = selectedCategory === "All items"
-    ? visibleProducts
-    : visibleProducts.filter((product) => matchesShopCatalogueCategory(product, selectedCategory));
-  const groupedAisles = [...new Set(categoryProducts.map((product) => product.categoryName ?? product.departmentName ?? "Other"))];
+  const categoryIsGardens = /gardens and local market|fresh from local markets/.test(normalized(selectedCategory))
+    || /fresh produce|garden|plant/.test(normalized(selectedDepartment?.name ?? ""));
+  const categoryProducts = visibleProducts;
+  const selectedSubcategory = catalogueSubcategories.find((subcategory) => subcategory.id === selectedSubcategoryId);
+  const catalogueViewTitle = selectedSubcategory?.name
+    ?? selectedCatalogueCategory?.name
+    ?? selectedDepartment?.name
+    ?? selectedCategory;
+  const aisleForProduct = (product: ShopProduct): string => selectedSubcategoryId
+    ? product.subcategoryName ?? product.categoryName ?? product.departmentName ?? "Other"
+    : selectedDepartmentId
+      ? product.categoryName ?? product.departmentName ?? "Other"
+      : product.departmentName ?? "Other";
+  const groupedAisles = [...new Set(categoryProducts.map(aisleForProduct))];
   const bestSellers = categoryProducts.slice().sort((a, b) => b.combinedStock - a.combinedStock || a.name.localeCompare(b.name)).slice(0, 10);
 
   const gridItems = filteredGrid.slice(0, visibleCount);
@@ -544,7 +663,7 @@ export function ShopCataloguePage({
   if (loadError) return <div className="cm-shop-catalogue-status" role="alert">{loadError}</div>;
 
   if (sectionGrid) {
-    return <main className="cm-shop-section-grid-view" ref={gridRef} aria-label={`${sectionGrid.title} products`}>
+    return <>{renderTaxonomyNavigation()}<main className="cm-shop-section-grid-view" ref={gridRef} aria-label={`${sectionGrid.title} products`}>
       <header className="cm-shop-grid-title">
         <button type="button" onClick={closeGrid} aria-label="Back to Shop sections">← Back to Shop</button>
         <h1>{sectionGrid.title}</h1>
@@ -580,22 +699,28 @@ export function ShopCataloguePage({
         <div aria-hidden="true" style={{ gridColumn: "1 / -1", height: Math.max(0, (rowCount - lastRow) * rowHeight) }} />
       </div>}
       {visibleCount < filteredGrid.length && <div ref={loadMoreRef} className="cm-shop-grid-loading" role="status">Loading more products…</div>}
-    </main>;
+    </main></>;
   }
 
-  if (search) return <div className="cm-shop-catalogue-content">{renderSearchResults()}</div>;
+  if (search) return <div className="cm-shop-catalogue-content">{renderTaxonomyNavigation()}{renderSearchResults()}</div>;
 
-  if (selectedCategory !== "All items") return <div className="cm-shop-catalogue-content cm-shop-category-view">
+  if (selectedCategory !== "All items" || selectedDepartmentId || selectedCatalogueCategoryId || selectedSubcategoryId) return <div className="cm-shop-catalogue-content cm-shop-category-view">
+    {renderTaxonomyNavigation()}
     <header className="cm-shop-category-header">
-      <h1>{selectedCategory}</h1>
-      <p>Browse {selectedCategory.toLowerCase()} products by aisle.</p>
-      <div className="cm-shop-category-banner" aria-hidden="true"><span>{selectedCategory}</span></div>
+      <h1>{catalogueViewTitle}</h1>
+      <p>Browse {catalogueViewTitle.toLowerCase()} products by aisle.</p>
+      <div className="cm-shop-category-banner" aria-hidden="true"><span>{catalogueViewTitle}</span></div>
     </header>
     {categoryIsGardens && renderFreshMarketBand(true)}
-    <button className="cm-shop-category-back" type="button" onClick={() => onSelectedCategory("All items")}>Back to all Shop sections</button>
-    {renderCarousel({ id: "best-sellers", title: "Best sellers", subtitle: `Popular ${selectedCategory.toLowerCase()} products`, products: bestSellers, variant: "standard" })}
+    <button className="cm-shop-category-back" type="button" onClick={() => {
+      setSelectedDepartmentId("");
+      setSelectedCatalogueCategoryId("");
+      setSelectedSubcategoryId("");
+      onSelectedCategory("All items");
+    }}>Back to all Shop sections</button>
+    {renderCarousel({ id: "best-sellers", title: "Best sellers", subtitle: `Popular ${catalogueViewTitle.toLowerCase()} products`, products: bestSellers, variant: "standard" })}
     {groupedAisles.map((aisle) => {
-      const aisleProducts = categoryProducts.filter((product) => (product.categoryName ?? product.departmentName ?? "Other") === aisle);
+      const aisleProducts = categoryProducts.filter((product) => aisleForProduct(product) === aisle);
       return <section id={`aisle-${normalized(aisle)}`} className="cm-shop-category-aisle" key={aisle}>
         {aisleProducts.length >= 6
           ? renderCarousel({ id: `aisle-${normalized(aisle)}`, title: aisle, products: aisleProducts, variant: "standard" })
@@ -608,6 +733,7 @@ export function ShopCataloguePage({
   </div>;
 
   return <div className="cm-shop-catalogue-content">
+    {renderTaxonomyNavigation()}
     {renderPoultryBand()}
     {showMarketBand && renderFreshMarketBand()}
     {sections.map((section) => <div key={section.id}>{renderCarousel(section)}</div>)}

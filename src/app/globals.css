@@ -3115,6 +3115,8 @@ body:has(.cm-checkout-app){background:#fff}
 .cm-browse-heading{margin:18px 0 8px}
 .cm-browse-heading h1{margin:0;font:800 30px/1.1 var(--fm-head);letter-spacing:-.04em}
 .cm-browse-heading .cm-multi-search{margin-top:12px}
+.cm-catalogue-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--fm-ink);font:inherit}
+.cm-catalogue-search input::placeholder{color:#4b5651;opacity:1}
 .cm-browse-service-nav,.cm-browse-subcategory-tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--fm-line);background:#fff;scrollbar-width:none}
 .cm-browse-service-nav{position:sticky;top:calc(var(--cm-header-height,54px) + 1px);z-index:41;margin:0 -16px;padding:0 10px}
 .cm-browse-service-nav::-webkit-scrollbar{display:none}
@@ -3127,6 +3129,14 @@ body:has(.cm-checkout-app){background:#fff}
 .cm-browse-subcategory-tab{flex:none;min-width:max-content;padding-right:14px;padding-left:14px}
 .cm-browse-subcategory-tabs::-webkit-scrollbar{display:none}
 .cm-browse-hierarchy-level .cm-browse-subcategory-tabs{margin-top:0;padding-left:max(24px,calc((100vw - 1240px)/2 + 24px))}
+.cm-shop-catalogue-taxonomy{display:grid;gap:10px;margin:0 0 18px}
+.cm-shop-taxonomy-level{display:grid;gap:5px;min-width:0}
+.cm-shop-taxonomy-level>p{margin:0;color:var(--fm-mute);font-size:11px;font-weight:750}
+.cm-shop-taxonomy-options{display:flex;gap:7px;min-width:0;overflow-x:auto;padding:2px 2px 5px;scrollbar-width:none;overscroll-behavior-x:contain}
+.cm-shop-taxonomy-options::-webkit-scrollbar{display:none}
+.cm-shop-taxonomy-options>button{display:flex;flex:none;min-height:38px;align-items:center;gap:6px;padding:6px 11px;border:1px solid var(--fm-line);border-radius:9px;background:#fff;color:var(--fm-ink);font-size:12px;font-weight:650;white-space:nowrap}
+.cm-shop-taxonomy-options>button.is-active{border-color:var(--fm-teal);background:var(--fm-teal);color:#fff}
+.cm-shop-taxonomy-options img,.cm-shop-taxonomy-options svg{width:21px;height:21px;object-fit:contain}
 .cm-browse-aisle{scroll-margin-top:135px;margin-top:24px}
 .cm-browse-title-row{margin-bottom:12px}
 .cm-browse-title-row h2{margin:0;font:800 20px/1.15 var(--fm-head);letter-spacing:-.03em}
