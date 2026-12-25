@@ -101,6 +101,14 @@ export function CustomerBottomNav() {
     };
   }, [autoHideOnScroll]);
 
+  useEffect(() => {
+    document.documentElement.classList.toggle("cm-customer-nav-hidden", autoHideOnScroll && navHidden);
+  }, [autoHideOnScroll, navHidden]);
+
+  useEffect(() => () => {
+    document.documentElement.classList.remove("cm-customer-nav-hidden");
+  }, []);
+
   useLayoutEffect(() => {
     if (activeIndex < 0) {
       setIndicator(null);

@@ -6597,7 +6597,7 @@ body.is-landing .m-sign{border-radius:0!important}
 html body:has(.cm-home) .cm-active-order--delivery{min-height:56px;padding:10px 14px;gap:10px}
 @media(max-width:1023px){
   body:has(.cm-home):has(.cm-active-order) .cm-home-page{padding-bottom:calc(180px + env(safe-area-inset-bottom))}
-  body:has(.cm-tabbar--scroll-hidden) .cm-active-order,
+  html.cm-customer-nav-hidden .cm-active-order,
   body:has(.cm-cart-page) .cm-active-order{bottom:calc(12px + env(safe-area-inset-bottom))}
 }
 
