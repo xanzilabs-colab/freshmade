@@ -6595,10 +6595,10 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-active-order--delivery .cm-active-order-icon{font-size:20px}
 .cm-active-order-delivery-label{min-width:0;flex:1;overflow:hidden;font-size:13px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
 .cm-active-order--delivery>span:last-child{flex:none}
-.cm-today-deals-list{display:flex;gap:8px;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.cm-today-deals-list{display:flex;gap:8px;min-width:0;overflow-x:auto;padding:3px 2px 5px;border-radius:6px;background:#fff;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .cm-today-deals-list::-webkit-scrollbar{display:none}
-.cm-today-deal-card{display:grid;flex:0 0 calc((100% - 8px)/2);grid-template-columns:64px minmax(0,1fr);align-items:center;gap:10px;min-width:0;padding:8px;border-radius:14px;background:#fff;box-shadow:0 2px 9px rgba(0,79,80,.08);scroll-snap-align:start}
-.cm-today-deal-image{position:relative;display:grid;width:64px;height:64px;place-items:center;overflow:hidden;border-radius:11px;background:#e8f2f0;color:var(--fm-teal);text-decoration:none}
+.cm-today-deal-card{display:grid;flex:0 0 calc((100% - 8px)/2);grid-template-columns:64px minmax(0,1fr);align-items:center;gap:10px;min-width:0;padding:8px;border-radius:6px;background:#fff;box-shadow:0 1px 3px rgba(0,79,80,.06),0 4px 10px rgba(0,79,80,.045);scroll-snap-align:start}
+.cm-today-deal-image{position:relative;display:grid;width:64px;height:64px;place-items:center;overflow:hidden;border-radius:6px;background:#e8f2f0;color:var(--fm-teal);text-decoration:none}
 .cm-today-deal-image img{object-fit:cover}
 .cm-today-deal-copy{display:grid;grid-template-rows:auto auto 34px;gap:3px;min-width:0}
 .cm-today-deal-tag{justify-self:start;max-width:100%;overflow:hidden;padding:3px 7px;border-radius:999px;background:var(--fm-teal);color:#fff;font-size:9px;font-weight:800;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
