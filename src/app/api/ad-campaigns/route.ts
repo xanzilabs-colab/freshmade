@@ -19,6 +19,9 @@ const Query = z.object({
 export async function GET(request: Request) {
   try {
     const params = Query.parse(Object.fromEntries(new URL(request.url).searchParams));
+    const cacheHeaders = params.placement === "hero_carousel"
+      ? { "Cache-Control": "no-store" }
+      : { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
     const admin = supabaseAdmin();
     const { data: placementConfig, error: placementConfigError } = params.placement
       ? await admin.from("campaign_placements")
@@ -30,7 +33,7 @@ export async function GET(request: Request) {
     if (placementConfigError) throw placementConfigError;
     if (params.placement && !placementConfig?.is_enabled) {
       return Response.json({ campaigns: [], rotationSeconds: 0 }, {
-        headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" },
+        headers: cacheHeaders,
       });
     }
     let query = admin.from("ad_campaigns")
@@ -148,7 +151,7 @@ export async function GET(request: Request) {
         .filter((campaign) => eligibleIds.has(campaign.id))
         .slice(0, Math.min(MAX_AD_CAMPAIGNS_PER_PLACEMENT, placementConfig?.max_advertisers ?? MAX_AD_CAMPAIGNS_PER_PLACEMENT)),
       rotationSeconds: placementConfig?.rotation_seconds ?? 5,
-    }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } });
+    }, { headers: cacheHeaders });
   } catch (error) {
     return toResponse(error);
   }
