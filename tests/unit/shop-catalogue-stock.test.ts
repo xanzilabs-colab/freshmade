@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregateShopCatalogueStock } from "@/lib/shop-catalogue-stock";
+import { aggregateShopCatalogueStock, withVendorMenuSubcategory } from "@/lib/shop-catalogue-stock";
 
 const product = {
   id: "catalogue-1",
@@ -47,5 +47,47 @@ describe("aggregateShopCatalogueStock", () => {
 
     expect(results).toHaveLength(1);
     expect(results[0]).toMatchObject({ combinedStock: 9, partnerCount: 2 });
+  });
+
+  it("uses the vendor menu subcategory and its parent category for Browse filtering", () => {
+    const catalogueProduct = {
+      ...product,
+      department_id: "old-department",
+      category_id: "old-category",
+      subcategory_id: null,
+    };
+    const menuSubcategory = { id: "menu-subcategory", category_id: "menu-category" };
+    const menuCategory = { id: "menu-category", department_id: "menu-department" };
+
+    expect(withVendorMenuSubcategory(
+      catalogueProduct,
+      menuSubcategory.id,
+      new Map([[menuSubcategory.id, menuSubcategory]]),
+      new Map([[menuCategory.id, menuCategory]]),
+    )).toMatchObject({
+      department_id: "menu-department",
+      category_id: "menu-category",
+      subcategory_id: "menu-subcategory",
+    });
+  });
+
+  it("keeps an identical catalogue item separate when vendors assign different taxonomy", () => {
+    const results = aggregateShopCatalogueStock([
+      {
+        product: { ...product, category_id: "category-a", subcategory_id: "subcategory-a" },
+        vendorId: "vendor-a",
+        menuProductId: "menu-a",
+        stockCount: 4,
+      },
+      {
+        product: { ...product, category_id: "category-b", subcategory_id: "subcategory-b" },
+        vendorId: "vendor-b",
+        menuProductId: "menu-b",
+        stockCount: 6,
+      },
+    ]);
+
+    expect(results).toHaveLength(2);
+    expect(results.map(({ product: item }) => item.subcategory_id)).toEqual(["subcategory-a", "subcategory-b"]);
   });
 });

@@ -182,14 +182,60 @@ export function ShopCataloguePage({
   }, []);
 
   const search = searchQuery.trim().toLowerCase();
-  const visibleProducts = useMemo(() => products.filter((product) =>
-    product.combinedStock > 0
-    && matchesShopCatalogueCategory(product, selectedCategory)
-    && (!selectedDepartmentId || product.departmentId === selectedDepartmentId)
-    && (!selectedCatalogueCategoryId || product.categoryId === selectedCatalogueCategoryId)
-    && (!selectedSubcategoryId || product.subcategoryId === selectedSubcategoryId)
-    && (!search || cardText(product).includes(search)),
-  ), [products, search, selectedCategory, selectedDepartmentId, selectedCatalogueCategoryId, selectedSubcategoryId]);
+  const filterResult = useMemo(() => {
+    const counts = {
+      inStock: 0,
+      serviceCategory: 0,
+      department: 0,
+      catalogueCategory: 0,
+      subcategory: 0,
+      search: 0,
+    };
+    const visibleProducts: ShopProduct[] = [];
+    for (const product of products) {
+      if (product.combinedStock <= 0) continue;
+      counts.inStock += 1;
+      if (!matchesShopCatalogueCategory(product, selectedCategory)) continue;
+      counts.serviceCategory += 1;
+      if (selectedDepartmentId && product.departmentId !== selectedDepartmentId) continue;
+      counts.department += 1;
+      if (selectedCatalogueCategoryId && product.categoryId !== selectedCatalogueCategoryId) continue;
+      counts.catalogueCategory += 1;
+      if (selectedSubcategoryId && product.subcategoryId !== selectedSubcategoryId) continue;
+      counts.subcategory += 1;
+      if (search && !cardText(product).includes(search)) continue;
+      counts.search += 1;
+      visibleProducts.push(product);
+    }
+    return { visibleProducts, counts };
+  }, [products, search, selectedCategory, selectedDepartmentId, selectedCatalogueCategoryId, selectedSubcategoryId]);
+  const visibleProducts = filterResult.visibleProducts;
+
+  const noMatchFilterLogKey = useRef("");
+  useEffect(() => {
+    if (loading || !selectedSubcategoryId || visibleProducts.length > 0) return;
+    const diagnostic = {
+      category: selectedCategory,
+      departmentId: selectedDepartmentId || null,
+      catalogueCategoryId: selectedCatalogueCategoryId || null,
+      subcategoryId: selectedSubcategoryId,
+      loadedProductCount: products.length,
+      filterCounts: filterResult.counts,
+    };
+    const key = JSON.stringify(diagnostic);
+    if (noMatchFilterLogKey.current === key) return;
+    noMatchFilterLogKey.current = key;
+    console.warn("[Shop Browse] No products matched the selected subcategory.", diagnostic);
+  }, [
+    filterResult.counts,
+    loading,
+    products.length,
+    selectedCategory,
+    selectedCatalogueCategoryId,
+    selectedDepartmentId,
+    selectedSubcategoryId,
+    visibleProducts.length,
+  ]);
 
   useEffect(() => {
     const isLiquorGroup = /^(liquor|alcohol|liquor 18)$/.test(normalized(selectedCategory));

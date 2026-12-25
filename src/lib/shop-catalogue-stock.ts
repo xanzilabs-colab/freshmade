@@ -19,6 +19,22 @@ export type ShopCatalogueStockEntry = {
   orderCount?: number;
 };
 
+export function withVendorMenuSubcategory(
+  product: CatalogueProduct,
+  subcategoryId: string | null | undefined,
+  subcategoriesById: ReadonlyMap<string, { id: string; category_id: string }>,
+  categoriesById: ReadonlyMap<string, { id: string; department_id: string }>,
+) {
+  const subcategory = subcategoryId ? subcategoriesById.get(subcategoryId) : undefined;
+  if (!subcategory) return product;
+  const category = categoriesById.get(subcategory.category_id);
+  return {
+    ...product,
+    subcategory_id: subcategory.id,
+    ...(category ? { category_id: category.id, department_id: category.department_id } : {}),
+  };
+}
+
 export function aggregateShopCatalogueStock(entries: readonly ShopCatalogueStockEntry[]) {
   const aggregates = new Map<string, {
     product: CatalogueProduct;
@@ -36,10 +52,11 @@ export function aggregateShopCatalogueStock(entries: readonly ShopCatalogueStock
     const identity = product.barcode?.trim()
       ? `barcode:${product.barcode.trim()}`
       : `name:${(product.brand ?? "").trim().toLowerCase()}:${product.name.trim().toLowerCase()}:${(product.size_label ?? "").trim().toLowerCase()}`;
-    const current = aggregates.get(identity);
+    const taxonomyIdentity = `${product.department_id ?? ""}:${product.category_id ?? ""}:${product.subcategory_id ?? ""}`;
+    const current = aggregates.get(`${identity}:taxonomy:${taxonomyIdentity}`);
     const partnerIds = current?.partnerIds ?? new Set<string>();
     partnerIds.add(entry.vendorId);
-    aggregates.set(identity, {
+    aggregates.set(`${identity}:taxonomy:${taxonomyIdentity}`, {
       product: current?.product ?? product,
       vendorId: current?.vendorId ?? entry.vendorId,
       menuProductId: current?.menuProductId ?? entry.menuProductId,

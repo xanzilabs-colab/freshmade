@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { demoVendorsEnabled, hasSupabaseEnv } from "@/lib/env";
 import { catalogImageUrl } from "@/lib/catalog-images";
-import { aggregateShopCatalogueStock, type ShopCatalogueStockEntry } from "@/lib/shop-catalogue-stock";
+import { aggregateShopCatalogueStock, type ShopCatalogueStockEntry, withVendorMenuSubcategory } from "@/lib/shop-catalogue-stock";
 import { estimateShopSchedule, isMissingScheduledShopSchema, type ShopQueueOrder, type ShopVendorHours } from "@/lib/shop-scheduling";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 import {
   isMissingShopCatalogueProductSubcategoryColumn,
   isMissingShopCatalogueSubcategoriesTable,
+  isMissingVendorMenuProductSubcategoryColumn,
 } from "@/lib/shop-catalogue-schema";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +42,7 @@ type VendorCatalogueProduct = {
   vendor_id: string;
   catalogue_product_id: string;
   stock_count: number;
+  subcategory_id?: string | null;
 };
 
 async function fetchCatalogueProducts(admin: ReturnType<typeof supabaseAdmin>, catalogueProductIds: string[]): Promise<CatalogueProduct[]> {
@@ -72,15 +74,34 @@ async function fetchAvailableVendorCatalogueProducts(
 ): Promise<VendorCatalogueProduct[]> {
   const pageSize = 1000;
   const rows: VendorCatalogueProduct[] = [];
+  let warnedMissingSubcategoryColumn = false;
   for (let page = 0; page < 50; page++) {
     const { data, error } = await admin.from("products")
-      .select("id,vendor_id,catalogue_product_id,stock_count")
+      .select("id,vendor_id,catalogue_product_id,stock_count,subcategory_id")
       .not("catalogue_product_id", "is", null)
       .eq("is_available", true)
       .eq("track_stock", true)
       .is("deleted_at", null)
       .order("id")
       .range(page * pageSize, page * pageSize + pageSize - 1);
+    if (isMissingVendorMenuProductSubcategoryColumn(error)) {
+      if (!warnedMissingSubcategoryColumn) {
+        console.warn("products.subcategory_id is not installed; Shop Browse is using catalogue subcategories.");
+        warnedMissingSubcategoryColumn = true;
+      }
+      const legacyResult = await admin.from("products")
+        .select("id,vendor_id,catalogue_product_id,stock_count")
+        .not("catalogue_product_id", "is", null)
+        .eq("is_available", true)
+        .eq("track_stock", true)
+        .is("deleted_at", null)
+        .order("id")
+        .range(page * pageSize, page * pageSize + pageSize - 1);
+      if (legacyResult.error) throw legacyResult.error;
+      rows.push(...((legacyResult.data ?? []) as VendorCatalogueProduct[]));
+      if (!legacyResult.data || legacyResult.data.length < pageSize) break;
+      continue;
+    }
     if (error) throw error;
     rows.push(...((data ?? []) as VendorCatalogueProduct[]));
     if (!data || data.length < pageSize) break;
@@ -277,12 +298,24 @@ export async function GET(request: Request) {
   const departmentsById = new Map((departments ?? []).map((department) => [department.id, department]));
   const categoriesById = new Map((categories ?? []).map((category) => [category.id, category]));
   const subcategoriesById = new Map((subcategories ?? []).map((subcategory) => [subcategory.id, subcategory]));
+  const menuSubcategoryOverrideCount = sortedMenuProducts.filter((menuProduct) => {
+    const catalogueProduct = catalogueById.get(menuProduct.catalogue_product_id);
+    return Boolean(menuProduct.subcategory_id
+      && catalogueProduct
+      && menuProduct.subcategory_id !== catalogueProduct.subcategory_id);
+  }).length;
+  if (menuSubcategoryOverrideCount > 0) {
+    console.info("Applied vendor menu subcategory assignments to Shop catalogue products.", {
+      linkedMenuProductCount: sortedMenuProducts.length,
+      overrideCount: menuSubcategoryOverrideCount,
+    });
+  }
   const stockEntries: ShopCatalogueStockEntry[] = sortedMenuProducts.flatMap((menuProduct) => {
     const catalogueProduct = catalogueById.get(menuProduct.catalogue_product_id);
     const vendor = vendorsById.get(menuProduct.vendor_id);
     if (!catalogueProduct || !vendor) return [];
     return [{
-      product: catalogueProduct,
+      product: withVendorMenuSubcategory(catalogueProduct, menuProduct.subcategory_id, subcategoriesById, categoriesById),
       vendorId: vendor.id,
       menuProductId: menuProduct.id,
       stockCount: menuProduct.stock_count,
