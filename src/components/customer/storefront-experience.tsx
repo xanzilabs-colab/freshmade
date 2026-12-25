@@ -4,21 +4,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CategoryIcon } from "@/components/category-icon";
 import { CustomerHeader } from "@/components/customer/customer-header";
 import { HighVolumeNotice } from "@/components/customer/high-volume-notice";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { shopCoverPlaceholder, SHOP_LOGO_PLACEHOLDER } from "@/lib/shop-image-placeholders";
 import { zar } from "@/lib/money";
 import { displayProductName } from "@/lib/product-display";
+import { useCart } from "./cart-store";
 import { ProductList, type MenuProduct } from "./product-list";
 import { ShopFallbackImage } from "./shop-fallback-image";
-
-type StorefrontPromotion = {
-  id: string;
-  name: string;
-  label: string;
-  symbol: "percent" | "amount" | "bundle";
-};
 
 type Props = {
   vendor: {
@@ -47,7 +42,6 @@ type Props = {
     averageRating: number;
     reviewCount: number;
   };
-  promotions: StorefrontPromotion[];
 };
 
 function SearchIcon() {
@@ -70,8 +64,9 @@ function LocationIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></svg>;
 }
 
-export function StorefrontExperience({ vendor, products, reviewStats, promotions }: Props) {
+export function StorefrontExperience({ vendor, products, reviewStats }: Props) {
   const router = useRouter();
+  const cart = useCart();
   const [compact, setCompact] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -94,6 +89,7 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
       .sort((a, b) => b.order_count - a.order_count || a.name.localeCompare(b.name))
       .slice(0, 30);
   }, [products, searchTerm]);
+  const dealProducts = useMemo(() => products.filter((product) => product.promotionLabel), [products]);
 
   useEffect(() => {
     let frame = 0;
@@ -350,21 +346,38 @@ export function StorefrontExperience({ vendor, products, reviewStats, promotions
           </div>
         </div>
 
-        {promotions.length > 0 && <section className="cm-store-promotions" aria-label="Current offers">
-          {promotions.map((promotion) => <article className="cm-store-promotion-card" key={promotion.id}>
-            <span className="cm-store-promotion-current"><i aria-hidden="true" />Current</span>
-            <div className="cm-store-promotion-row">
-              <span className="cm-store-promotion-rosette" aria-hidden="true">
-                {promotion.symbol === "percent" ? "%" : promotion.symbol === "amount" ? "R" : <svg viewBox="0 0 24 24"><path d="m12 2 2.4 6.1L21 10.5l-6.6 2.4L12 19l-2.4-6.1L3 10.5l6.6-2.4L12 2Z" /></svg>}
-              </span>
-              <span className="cm-store-promotion-copy">
-                <strong>{promotion.name}</strong>
-                <span className="cm-store-promotion-separator" aria-hidden="true">·</span>
-                <small>{promotion.label}</small>
-              </span>
-              <span className="cm-store-promotion-claim">Claim</span>
-            </div>
-          </article>)}
+        {dealProducts.length > 0 && <section className="cm-store-deals" aria-labelledby="cm-store-deals-title">
+          <h2 id="cm-store-deals-title" className="cm-store-deals-title">Today&apos;s deals</h2>
+          <div className="cm-store-deals-list">
+            {dealProducts.map((product) => {
+              const productName = displayProductName(product.name);
+              const unavailable = !vendor.isOpen
+                || !product.is_available
+                || (product.track_stock && (product.stock_count ?? 0) <= 0)
+                || (!product.available_for_delivery && !product.available_for_collection);
+              return <article className="cm-store-deal-card" key={product.id}>
+                <span className={`cm-store-deal-image${product.image ? "" : " is-empty"}`}>
+                  {product.image
+                    ? <Image src={product.image} alt="" fill sizes="68px" unoptimized loading="lazy" decoding="async" />
+                    : <CategoryIcon name={product.menu_category || vendor.category} className="h-8 w-8" />}
+                </span>
+                <div className="cm-store-deal-copy">
+                  <span className="cm-store-deal-tag">{product.promotionLabel}</span>
+                  <strong title={productName}>{productName}</strong>
+                  <span className="cm-store-deal-price">{zar(product.price_cents)}</span>
+                </div>
+                <button
+                  type="button"
+                  className="cm-store-deal-add"
+                  aria-label={`Choose options for ${productName}`}
+                  disabled={unavailable}
+                  onClick={() => cart.openOptions(product.id)}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
+              </article>;
+            })}
+          </div>
         </section>}
       </section>
 
