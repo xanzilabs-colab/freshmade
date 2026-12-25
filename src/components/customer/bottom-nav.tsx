@@ -67,14 +67,14 @@ export function CustomerBottomNav() {
   const itemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
   const [navHidden, setNavHidden] = useState(false);
-  const autoHideOnScroll = path === "/order" || path === "/browse";
+  const autoHideOnScroll = path === "/order" || path === "/browse" || path.startsWith("/browse/");
   const activeIndex = items.findIndex((item) => item.href === "/order"
     ? path === "/order" || path.startsWith("/v/")
     : path === item.href || path.startsWith(`${item.href}/`));
 
   useEffect(() => {
+    setNavHidden(false);
     if (!autoHideOnScroll) {
-      setNavHidden(false);
       return;
     }
 
@@ -87,8 +87,11 @@ export function CustomerBottomNav() {
       if (Math.abs(delta) < 3) return;
       lastScrollY = scrollY;
 
-      const navHasFocus = Boolean(navRef.current?.contains(document.activeElement));
-      setNavHidden(!navHasFocus && scrollY > 24 && delta > 0);
+      const activeElement = document.activeElement;
+      const navHasKeyboardFocus = navRef.current?.contains(activeElement)
+        && activeElement instanceof HTMLElement
+        && activeElement.matches(":focus-visible");
+      setNavHidden(!navHasKeyboardFocus && scrollY > 24 && delta > 0);
     };
     const onScroll = () => {
       if (!frame) frame = window.requestAnimationFrame(updateVisibility);
@@ -99,7 +102,7 @@ export function CustomerBottomNav() {
       window.removeEventListener("scroll", onScroll);
       if (frame) window.cancelAnimationFrame(frame);
     };
-  }, [autoHideOnScroll]);
+  }, [autoHideOnScroll, path]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("cm-customer-nav-hidden", autoHideOnScroll && navHidden);

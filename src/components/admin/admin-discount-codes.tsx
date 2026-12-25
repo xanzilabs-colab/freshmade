@@ -150,7 +150,7 @@ export function AdminDiscountCodes() {
       <label className="text-sm font-bold">Custom code (optional)<input className="field mt-1 uppercase" maxLength={8} value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} /><span className="mt-1 block text-xs font-normal text-[var(--text-2)]">Use 4 to 8 letters or numbers. Example: WELCOME, FIRST10, SAVE15.</span></label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-bold">Discount type<select className="field mt-1" value={type} onChange={(event) => setType(event.target.value as typeof type)}><option value="percent">Percent off</option><option value="amount">Rand off per item</option></select></label>
-        <label className="text-sm font-bold">{type === "percent" ? "Percent off" : "Rand off each item"}<input className="field mt-1" type="number" min="0.01" max={type === "percent" ? 90 : 10_000} step={type === "percent" ? 1 : 0.01} required value={value} onChange={(event) => setValue(event.target.value)} /></label>
+        <label className="text-sm font-bold">{type === "percent" ? "Percent off" : "Rand off each item"}<input className="field mt-1" type="number" min={type === "percent" ? 1 : "0.01"} max={type === "percent" ? 90 : 10_000} step={type === "percent" ? 1 : 0.01} required value={value} onChange={(event) => setValue(event.target.value)} /></label>
       </div>
       <p className="text-xs text-[var(--text-2)]">Discount codes do not stack with an automatic offer on the same item.</p>
       <fieldset className="grid gap-2 sm:grid-cols-2">
