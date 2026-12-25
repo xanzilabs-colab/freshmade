@@ -98,6 +98,24 @@ describe("marketBrowseCategories", () => {
     ]);
   });
 
+  it("keeps non-grocery departments out of the Groceries hierarchy", () => {
+    const categories = marketBrowseCategories([], [
+      { id: "pantry", name: "Pantry", sort_order: 10 },
+      { id: "drinks", name: "Drinks & Juices", sort_order: 20 },
+      { id: "liquor", name: "Wine, Beer & Spirits (18+)", sort_order: 30 },
+      { id: "hubbly", name: "Vapes & Nicotine (18+)", sort_order: 40 },
+      { id: "garden", name: "Garden & Pool", sort_order: 50 },
+      { id: "baby", name: "Baby & Mom", sort_order: 60 },
+    ]);
+
+    expect(categories.find((category) => category.slug === "spaza")?.departments.map((department) => department.name))
+      .toEqual(["Pantry", "Drinks & Juices", "Baby & Mom"]);
+    expect(categories.find((category) => category.slug === "alcohol")?.departments.map((department) => department.name))
+      .toEqual(["Wine, Beer & Spirits (18+)"]);
+    expect(categories.find((category) => category.slug === "hubbly")?.departments.map((department) => department.name))
+      .toEqual(["Vapes & Nicotine (18+)"]);
+  });
+
   it("uses every active spirit subcategory from the master catalogue", () => {
     const categories = marketBrowseCategories(
       [{ id: "liquor", slug: "liquor-stores", name: "Liquor Stores", parent_id: null }],

@@ -7,6 +7,7 @@ import { zar } from "@/lib/money";
 import { displayProductName } from "@/lib/product-display";
 import { Loader } from "@/components/ui/loader";
 import { clearClientReadCache } from "@/lib/client-read-cache";
+import { shopCatalogueDepartmentLabel } from "@/lib/shop-catalogue-labels";
 
 type Department = { id: string; name: string; sort_order: number };
 type Category = { id: string; department_id: string; name: string; sort_order: number };
@@ -210,7 +211,7 @@ export function VendorMenuCatalogue() {
               }}>
                 <option value="">All departments</option>
                 {departments.map((department) => <option key={department.id} value={department.id}>
-                  {department.name} ({departmentCounts[department.id] ?? 0})
+                  {shopCatalogueDepartmentLabel(department.name)} ({departmentCounts[department.id] ?? 0})
                 </option>)}
               </select>
             </label>
@@ -239,7 +240,7 @@ export function VendorMenuCatalogue() {
         <section className="vendor-catalogue-results" aria-label="Catalogue products">
           <header className="vendor-catalogue-results-heading">
             <div>
-              <p className="vendor-page-kicker">{query ? "Search results" : selectedDepartment?.name ?? "All departments"}</p>
+              <p className="vendor-page-kicker">{query ? "Search results" : selectedDepartment ? shopCatalogueDepartmentLabel(selectedDepartment.name) : "All departments"}</p>
               <h2>{selectedCategory?.name ?? (query ? "Matching products" : "Choose products")}</h2>
             </div>
             <span aria-live="polite">{totalProducts} {totalProducts === 1 ? "product" : "products"}</span>
@@ -268,7 +269,7 @@ export function VendorMenuCatalogue() {
                   ? <div className="vendor-catalogue-product-image"><Image src={product.image_url} alt="" fill sizes="(max-width: 720px) 44vw, (max-width: 1100px) 30vw, 220px" unoptimized loading="lazy" /></div>
                   : <div className="vendor-catalogue-product-image vendor-catalogue-product-image--empty" aria-label="No product image">No product image</div>}
                 <div className="vendor-catalogue-product-body">
-                  <p className="vendor-catalogue-product-category">{[department?.name ?? selectedDepartment?.name, category?.name, subcategory?.name].filter(Boolean).join(" / ") || "Catalogue product"}</p>
+                  <p className="vendor-catalogue-product-category">{[department ? shopCatalogueDepartmentLabel(department.name) : selectedDepartment ? shopCatalogueDepartmentLabel(selectedDepartment.name) : null, category?.name, subcategory?.name].filter(Boolean).join(" / ") || "Catalogue product"}</p>
                   <h3>{displayProductName(product.name)}</h3>
                   {(product.brand || product.size_label) && <p className="vendor-catalogue-product-meta">{[product.brand, product.size_label].filter(Boolean).join(" · ")}</p>}
                   {product.description && <p className="vendor-catalogue-product-description">{product.description}</p>}

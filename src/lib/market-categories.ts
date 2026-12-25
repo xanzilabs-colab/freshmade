@@ -1,3 +1,5 @@
+import { matchesShopCatalogueCategory } from "./shop-catalogue-category";
+
 type CategoryRecord = {
   id: string;
   slug: string;
@@ -205,7 +207,13 @@ export function marketBrowseCategories(
           alcohol: ["Wine, Beer & Spirits (18+)"],
           hubbly: ["Vapes & Nicotine (18+)"],
           livestock: ["Meat & Poultry"],
-          spaza: catalogueDepartments.map((department) => department.name),
+          spaza: catalogueDepartments
+            .filter((department) => matchesShopCatalogueCategory({
+              name: "",
+              departmentName: department.name,
+              categoryName: null,
+            }, "Groceries"))
+            .map((department) => department.name),
           food: [
             "Bakery", "Drinks & Juices", "Frozen", "Snacks & Sweets",
             "Meat & Poultry", "Dairy & Eggs", "Coffee, Tea & Hot Drinks", "Pantry",

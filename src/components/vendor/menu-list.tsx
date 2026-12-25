@@ -9,6 +9,7 @@ import { displayProductName } from "@/lib/product-display";
 import { groupByMenuCategory } from "@/lib/menu-categories";
 import { parseVendorMenuJson, type VendorMenuImportItem } from "@/lib/vendor-menu-import";
 import { cachedFetch, clearClientReadCache, peekCachedJson } from "@/lib/client-read-cache";
+import { shopCatalogueDepartmentLabel } from "@/lib/shop-catalogue-labels";
 
 type Product = { id: string; name: string; description: string | null; menu_category: string; subcategory_id: string | null; price_cents: number; is_available: boolean; track_stock: boolean; stock_count: number | null; ready_now: boolean; prep_minutes: number | null; catalogue_product_id: string | null; livestock_category_id?: string | null; available_for_delivery: boolean; available_for_collection: boolean; product_images: { url: string }[] };
 type Department = { id: string; name: string };
@@ -240,7 +241,7 @@ export function MenuList() {
               subcategoryId: "",
             })}>
               <option value="">Choose department</option>
-              {departments.map((department) => <option value={department.id} key={department.id}>{department.name}</option>)}
+              {departments.map((department) => <option value={department.id} key={department.id}>{shopCatalogueDepartmentLabel(department.name)}</option>)}
             </select>
           </label>
           <label className="text-sm font-semibold">Category

@@ -7,6 +7,7 @@ import { filterExistingCatalogueRows, normalizeCatalogueImport, parseCatalogueJs
 import { filterShopCatalogueProducts } from "@/lib/shop-catalogue-filter";
 import { applyCatalogueFieldSuggestions } from "@/lib/shop-catalogue-enrichment";
 import { suggestCatalogueFields } from "@/lib/shop-catalogue-gemini";
+import { prioritizeShopCatalogueDepartments, shopCatalogueDepartmentLabel } from "@/lib/shop-catalogue-labels";
 
 type Department = { id: string; name: string; sort_order: number; is_active: boolean };
 type Category = { id: string; department_id: string; name: string; sort_order: number; is_active: boolean };
@@ -261,7 +262,7 @@ export function AdminShopCatalogue() {
 
   const cents = (value: string) => Math.round(Number(value.replace(",", ".")) * 100);
   const categoriesForDepartment = (departmentId: string) => (data?.categories ?? []).filter((item) => item.department_id === departmentId);
-  const activeDepartments = (data?.departments ?? []).filter((item) => item.is_active);
+  const activeDepartments = prioritizeShopCatalogueDepartments((data?.departments ?? []).filter((item) => item.is_active));
   const activeCategoriesForDepartment = (departmentId: string) => categoriesForDepartment(departmentId).filter((item) => item.is_active);
   const activeSubcategoriesForCategory = (categoryId: string) => (data?.subcategories ?? [])
     .filter((item) => item.is_active && item.category_id === categoryId);
@@ -443,7 +444,7 @@ export function AdminShopCatalogue() {
       category.id === item.category_id && category.is_active && category.department_id === departmentFilter
     ));
   });
-  const taxonomyDepartments = data?.departments ?? [];
+  const taxonomyDepartments = prioritizeShopCatalogueDepartments(data?.departments ?? []);
   const taxonomyDepartment = taxonomyDepartments.find((item) => item.id === taxonomyDepartmentId) ?? taxonomyDepartments[0] ?? null;
   const taxonomyCategories = taxonomyDepartment ? categoriesForDepartment(taxonomyDepartment.id) : [];
   const visibleProducts = filterShopCatalogueProducts(
@@ -489,7 +490,7 @@ export function AdminShopCatalogue() {
                   const category = data?.categories.find((candidate) => candidate.id === item.category_id);
                   const department = category && data?.departments.find((candidate) => candidate.id === category.department_id);
                   return <option value={item.id} key={item.id}>
-                    {[department?.name, category?.name, item.name].filter(Boolean).join(" / ")}
+                    {[department ? shopCatalogueDepartmentLabel(department.name) : null, category?.name, item.name].filter(Boolean).join(" / ")}
                   </option>;
                 })}
               </select>
@@ -529,7 +530,7 @@ export function AdminShopCatalogue() {
               setImportSubcategoryId("");
             }}>
               <option value="">Keep JSON values</option>
-              {activeDepartments.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+              {activeDepartments.map((item) => <option value={item.id} key={item.id}>{shopCatalogueDepartmentLabel(item.name)}</option>)}
             </select>
           </label>
           <label>Assign every product to category
@@ -573,7 +574,7 @@ export function AdminShopCatalogue() {
               updateImportRow(index, { department: department?.name ?? null, category: null, subcategory: null });
             }}>
               <option value="">Keep JSON value{row.department ? ` (${row.department})` : ""}</option>
-              {activeDepartments.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+              {activeDepartments.map((item) => <option value={item.id} key={item.id}>{shopCatalogueDepartmentLabel(item.name)}</option>)}
             </select></label>
             <label>Category<select value={rowCategoryId} disabled={busy || fillingFields || !rowDepartmentId} onChange={(event) => {
               const category = data?.categories.find((item) => item.id === event.target.value);
@@ -617,7 +618,7 @@ export function AdminShopCatalogue() {
           <h3>Add or edit a category</h3>
           <label>Department
             <select value={category.departmentId} onChange={(event) => setCategory({ ...category, departmentId: event.target.value })}>
-              <option value="">Choose department</option>{(data?.departments ?? []).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+              <option value="">Choose department</option>{prioritizeShopCatalogueDepartments(data?.departments ?? []).map((item) => <option value={item.id} key={item.id}>{shopCatalogueDepartmentLabel(item.name)}</option>)}
             </select>
           </label>
           <input placeholder="Category name" value={category.name} onChange={(event) => setCategory({ ...category, name: event.target.value })} />
@@ -636,7 +637,7 @@ export function AdminShopCatalogue() {
               categoryId: "",
             })}>
               <option value="">Choose department</option>
-              {(data?.departments ?? []).filter((item) => item.is_active || item.id === subcategory.departmentId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+              {prioritizeShopCatalogueDepartments((data?.departments ?? []).filter((item) => item.is_active || item.id === subcategory.departmentId)).map((item) => <option value={item.id} key={item.id}>{shopCatalogueDepartmentLabel(item.name)}</option>)}
             </select>
           </label>
           <label>Category
@@ -666,7 +667,7 @@ export function AdminShopCatalogue() {
             aria-pressed={taxonomyDepartment?.id === item.id}
             onClick={() => setTaxonomyDepartmentId(item.id)}
           >
-            <span>{item.name}</span>
+            <span>{shopCatalogueDepartmentLabel(item.name)}</span>
             <small>{categoriesForDepartment(item.id).length} categories</small>
           </button>)}
         </nav>
@@ -674,7 +675,7 @@ export function AdminShopCatalogue() {
           <header className="admin-shopcatalogue-category-heading">
             <div>
               <p className="admin-eyebrow">Categories</p>
-              <h3>{taxonomyDepartment?.name ?? "Choose a department"}</h3>
+              <h3>{taxonomyDepartment ? shopCatalogueDepartmentLabel(taxonomyDepartment.name) : "Choose a department"}</h3>
               <p>{taxonomyCategories.length} categories in this department</p>
             </div>
             {taxonomyDepartment && <button type="button" className="btn btn-secondary" onClick={() => setDepartment({
@@ -739,7 +740,7 @@ export function AdminShopCatalogue() {
             categoryId: "",
             subcategoryId: "",
           })}>
-            <option value="">Choose department</option>{activeDepartments.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            <option value="">Choose department</option>{activeDepartments.map((item) => <option value={item.id} key={item.id}>{shopCatalogueDepartmentLabel(item.name)}</option>)}
           </select>
         </label>
         <label className="grid gap-1 text-sm font-semibold">Category
@@ -788,7 +789,7 @@ export function AdminShopCatalogue() {
             }
           }}>
             <option value="">All departments</option>
-            {activeDepartments.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            {activeDepartments.map((item) => <option value={item.id} key={item.id}>{shopCatalogueDepartmentLabel(item.name)}</option>)}
           </select>
         </label>
         <label className="grid gap-1 text-sm font-semibold">Category
@@ -805,7 +806,7 @@ export function AdminShopCatalogue() {
               const department = category && data?.departments.find((candidate) => candidate.id === category.department_id);
               const label = categoryFilter
                 ? item.name
-                : [department?.name, category?.name, item.name].filter(Boolean).join(" / ");
+                : [department ? shopCatalogueDepartmentLabel(department.name) : null, category?.name, item.name].filter(Boolean).join(" / ");
               return <option value={item.id} key={item.id}>{label}</option>;
             })}
           </select>

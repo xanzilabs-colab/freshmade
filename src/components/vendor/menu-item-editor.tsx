@@ -10,6 +10,7 @@ import { zar } from "@/lib/money";
 import { CUSTOM_MENU_CATEGORY, MENU_CATEGORY_OPTIONS, menuCategoryOptions } from "@/lib/menu-categories";
 import { cachedFetch, clearClientReadCache } from "@/lib/client-read-cache";
 import { normalizeProductPreparation } from "@/lib/product-preparation";
+import { shopCatalogueDepartmentLabel } from "@/lib/shop-catalogue-labels";
 import type { VendorOptionGroupInput } from "@/lib/vendor-menu-options";
 import { VendorMenuCatalogue } from "@/components/vendor/vendor-menu-catalogue";
 import type { LocalMarketBundleType } from "@/lib/local-markets";
@@ -598,7 +599,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
             setSubcategoryId("");
           }}>
             <option value="">Choose department</option>
-            {catalogueDepartments.map((department) => <option value={department.id} key={department.id}>{department.name}</option>)}
+            {catalogueDepartments.map((department) => <option value={department.id} key={department.id}>{shopCatalogueDepartmentLabel(department.name)}</option>)}
           </select>
         </label>
         <label className="block text-sm font-semibold">Category

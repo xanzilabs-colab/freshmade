@@ -40,6 +40,17 @@ describe("matchesShopCatalogueCategory", () => {
     expect(matchesShopCatalogueCategory(liquor, "Liquor (18+)")).toBe(true);
   });
 
+  it("matches the canonical vapes department to Hubbly instead of Groceries", () => {
+    const hubblyProduct = {
+      name: "Shisha tobacco",
+      departmentName: "Vapes & Nicotine (18+)",
+      categoryName: "Hubbly",
+    };
+
+    expect(matchesShopCatalogueCategory(hubblyProduct, "Hubbly")).toBe(true);
+    expect(matchesShopCatalogueCategory(hubblyProduct, "Groceries")).toBe(false);
+  });
+
   it("keeps alcohol products out of groceries without classifying barware as liquor", () => {
     const miscategorizedBeer = { name: "Castle Lager", departmentName: "Pantry", categoryName: "Drinks" };
     const wineGlasses = { name: "Wine Glasses Set", departmentName: "Homeware", categoryName: "Wine Glasses" };

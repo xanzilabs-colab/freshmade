@@ -10,16 +10,22 @@ import {
 
 const departments = [
   { name: "Bakery", sort_order: 10 },
-  { name: "Beverages, Juices & Cordials", sort_order: 20 },
+  { name: "Drinks & Juices", sort_order: 20 },
   { name: "Coffee, Tea & Hot Drinks", sort_order: 25 },
   { name: "Dairy & Eggs", sort_order: 50 },
   { name: "Fresh Produce", sort_order: 30 },
-  { name: "Liquor, Beer & Wine", sort_order: 110 },
-  { name: "Maize", sort_order: 75 },
-  { name: "Pantry & Dry Goods", sort_order: 70 },
+  { name: "Wine, Beer & Spirits (18+)", sort_order: 110 },
+  { name: "Vapes & Nicotine (18+)", sort_order: 120 },
+  { name: "Pantry", sort_order: 70 },
   { name: "Snacks & Sweets", sort_order: 100 },
-  { name: "Baby", sort_order: 140 },
-  { name: "Live Poultry", sort_order: 130 },
+  { name: "Baby & Mom", sort_order: 140 },
+  { name: "Meat & Poultry", sort_order: 130 },
+  { name: "Frozen", sort_order: 150 },
+  { name: "Cleaning & Household", sort_order: 160 },
+  { name: "Personal Care", sort_order: 170 },
+  { name: "Fish & Seafood", sort_order: 180 },
+  { name: "Garden & Pool", sort_order: 190 },
+  { name: "Pet Supplies", sort_order: 200 },
 ];
 
 describe("vendor menu policy", () => {
@@ -84,29 +90,36 @@ describe("vendor menu policy", () => {
   it("prioritizes departments that match assigned vendor categories", () => {
     expect(rankCatalogueDepartments(departments, ["spaza-shops"]).map((department) => department.name))
       .toEqual([
-        "Pantry & Dry Goods",
-        "Beverages, Juices & Cordials",
+        "Pantry",
+        "Drinks & Juices",
         "Coffee, Tea & Hot Drinks",
-        "Maize",
         "Snacks & Sweets",
         "Bakery",
         "Fresh Produce",
         "Dairy & Eggs",
-        "Baby",
-        "Liquor, Beer & Wine",
-        "Live Poultry",
+        "Cleaning & Household",
+        "Personal Care",
+        "Baby & Mom",
+        "Meat & Poultry",
+        "Wine, Beer & Spirits (18+)",
+        "Vapes & Nicotine (18+)",
+        "Frozen",
+        "Fish & Seafood",
+        "Garden & Pool",
+        "Pet Supplies",
       ]);
     expect(rankCatalogueDepartments(departments, ["groceries-fresh-produce"]).slice(0, 7).map((department) => department.name))
       .toEqual([
         "Fresh Produce",
         "Bakery",
-        "Beverages, Juices & Cordials",
+        "Drinks & Juices",
         "Coffee, Tea & Hot Drinks",
         "Dairy & Eggs",
-        "Pantry & Dry Goods",
-        "Maize",
+        "Pantry",
+        "Meat & Poultry",
       ]);
-    expect(rankCatalogueDepartments(departments, ["livestock"])[0].name).toBe("Live Poultry");
-    expect(rankCatalogueDepartments(departments, ["liquor-stores"])[0].name).toBe("Liquor, Beer & Wine");
+    expect(rankCatalogueDepartments(departments, ["livestock"])[0].name).toBe("Meat & Poultry");
+    expect(rankCatalogueDepartments(departments, ["liquor-stores"])[0].name).toBe("Wine, Beer & Spirits (18+)");
+    expect(rankCatalogueDepartments(departments, ["hubbly-products"])[0].name).toBe("Vapes & Nicotine (18+)");
   });
 });

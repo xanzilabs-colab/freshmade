@@ -45,7 +45,7 @@ export function matchesShopCatalogueCategory(
   }
   if (/^(liquor|alcohol|liquor 18+)$/.test(label)) return isLiquorProduct(product);
   if (label === "liquor beer wine") return department === label || category === label;
-  if (label === "hubbly") return /hubbly|shisha|hookah/.test(assignedText);
+  if (label === "hubbly") return /hubbly|shisha|hookah|vapes?|nicotine/.test(assignedText);
   if (label === "wholesale and bulk" || label === "wholesale" || label === "bulk") {
     return /wholesale|bulk|multipack|multi pack|case of|family pack/.test(`${assignedText} ${name}`);
   }

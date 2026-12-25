@@ -232,6 +232,9 @@ const SHORT_BROWSE_LABELS: Record<string, string> = {
   "pantry & dry goods": "Pantry",
   "frozen foods": "Frozen",
   "liquor, beer & wine": "Liquor",
+  "wine, beer & spirits (18+)": "Liquor",
+  "vapes & nicotine (18+)": "Hubbly",
+  "drinks & juices": "Drinks",
 };
 
 function shortBrowseLabel(name: string) {
@@ -1536,7 +1539,11 @@ export function MarketHome({
   const selectedMasterDepartment = activeBrowseDepartment
     ? browseDepartmentOptions.find((department) =>
       department.id === activeBrowseDepartment.id
-      || department.id === activeBrowseDepartment.parent_id)
+      || department.id === activeBrowseDepartment.parent_id
+      || department.subcategories?.some((category) =>
+        category.id === activeBrowseDepartment.id
+        || category.id === activeBrowseDepartment.parent_id
+        || category.subcategories?.some((subcategory) => subcategory.id === activeBrowseDepartment.id)))
     : browseService?.id === "liquor" && browseDepartmentOptions.length === 1
       ? browseDepartmentOptions[0]
       : undefined;
@@ -1545,6 +1552,11 @@ export function MarketHome({
     || option.id === activeBrowseDepartment?.parent_id
     || option.slug === activeBrowseDepartment?.slug);
   const browseSpiritOptions = activeCategoryOption?.subcategories ?? [];
+  const selectedCatalogueDepartmentId = selectedMasterDepartment?.id ?? "";
+  const selectedCatalogueCategoryId = activeCategoryOption?.id === selectedMasterDepartment?.id
+    ? ""
+    : activeCategoryOption?.id ?? "";
+  const selectedCatalogueSubcategoryId = browseSpiritOptions.find((option) => option.id === activeBrowseDepartment?.id)?.id ?? "";
   const matchesSelectedCategories = useCallback((vendor: Vendor) => selectedCategories.length === 0 || selectedCategories.some((name) => {
     const selectedCategory = categories.find((item) => item.name === name);
     return vendorMatchesMarketplaceCategory(vendor, [name], selectedCategory?.categoryIds ?? []);
@@ -2111,8 +2123,8 @@ export function MarketHome({
                 className={catalogueCategory === tab.filter ? "is-active" : ""}
                 onClick={() => {
                   setCatalogueCategory(tab.filter);
-                  setActiveBrowseCategory(undefined);
-                  setActiveBrowseService(undefined);
+                  setActiveBrowseCategory("category" in tab ? tab.category : undefined);
+                  setActiveBrowseService("category" in tab ? marketplaceServiceForCategory(tab.category)?.id : undefined);
                   setActiveBrowseDepartment(null);
                 }}
               >
@@ -2148,7 +2160,7 @@ export function MarketHome({
             </button>)}
           </div>
         </section>}
-        {!catalogueMode && browseDepartmentOptions.length > 0 && <section className="cm-browse-hierarchy" aria-label="Shop departments">
+        {browseDepartmentOptions.length > 0 && <section className="cm-browse-hierarchy" aria-label="Shop departments">
           <div className={`cm-quick-picks-rail cm-browse-department-rail${selectedMasterDepartment ? " is-expanded" : ""}`}>
             {browseDepartmentOptions.map((department, departmentIndex) => {
               const isSelected = selectedMasterDepartment?.id === department.id;
@@ -2286,6 +2298,9 @@ export function MarketHome({
       {catalogueMode
         ? <ShopCataloguePage
           selectedCategory={catalogueCategory}
+          selectedDepartmentId={selectedCatalogueDepartmentId}
+          selectedCatalogueCategoryId={selectedCatalogueCategoryId}
+          selectedSubcategoryId={selectedCatalogueSubcategoryId}
           searchQuery={query}
           localMarketProductCards={localMarketBrowseItems.map(({ product, vendor }) => (
             <LocalMarketProductCard key={product.id} product={product} vendor={vendor} />
