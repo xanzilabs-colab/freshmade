@@ -639,7 +639,6 @@ button[aria-busy="true"]{cursor:progress}
 .cm-featured-item-image img{object-fit:cover}
 .cm-featured-item>b{display:block;overflow:hidden;margin-top:6px;font-size:12px;font-weight:700;line-height:1.1;text-overflow:ellipsis;white-space:nowrap}
 .cm-featured-item>strong{display:block;margin-top:2px;color:var(--fm-green-dark);font-size:12px;font-weight:800}
-.cm-featured-item-offer{display:inline-block;max-width:100%;overflow:hidden;margin-top:3px;padding:2px 5px;border-radius:5px;background:#fff2dc;color:#8f4b00;font-size:9px;font-weight:800;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
 .cm-empty-state{display:grid;justify-items:center;gap:8px;max-width:480px;margin:25px auto 0;padding:44px 20px;border:1px solid var(--fm-line);border-radius:22px;background:#fff;text-align:center}
 .cm-empty-icon{display:grid;place-items:center;width:68px;height:68px;margin-bottom:4px;border-radius:50%;background:var(--fm-soft) url("/fetcha-assets/runner-teal.png") center/contain no-repeat;font-size:0}
 .cm-empty-icon>*{display:none}
@@ -899,7 +898,7 @@ textarea.cm-input{min-height:76px}
 .cm-order-timeline small{display:block;margin-top:1px;color:var(--fm-mute);font-size:13px;font-weight:500}
 .cm-order-details{display:grid;gap:14px;margin:10px 0 0}.cm-order-details div{display:grid;gap:2px}
 .cm-order-details dt{color:var(--fm-mute);font-size:12px;font-weight:600}.cm-order-details dd{margin:0;font-size:14px}
-.cm-active-order{position:fixed;right:0;bottom:calc(96px + env(safe-area-inset-bottom));left:0;z-index:45;display:flex;align-items:center;gap:10px;width:min(460px,calc(100vw - 24px));min-height:54px;margin:0 auto;padding:8px 14px;border-radius:16px;background:var(--fm-green-dark);box-shadow:var(--fm-shadow-md);color:#fff!important;transition:bottom .28s cubic-bezier(.2,.8,.2,1)}
+.cm-active-order{position:fixed;right:0;bottom:calc(96px + env(safe-area-inset-bottom));left:0;z-index:45;display:flex;align-items:center;gap:10px;width:min(460px,calc(100vw - 24px));min-height:62px;margin:0 auto;padding:12px 16px;border-radius:16px;background:var(--fm-green-dark);box-shadow:var(--fm-shadow-md);color:#fff!important;transition:bottom .28s cubic-bezier(.2,.8,.2,1)}
 .cm-active-order-icon{font-size:21px}
 .cm-active-order-badge{padding:5px 8px;border-radius:999px;background:var(--fm-gold);color:var(--fm-ink);font-size:10px;font-weight:800;white-space:nowrap}
 
@@ -4100,8 +4099,8 @@ html body .cm-parcel-page .cm-cart-count{top:-3px;right:-3px;min-width:16px;heig
 
 @media(max-width:1023px){
   /* --- active orders strip: black, directly above nav --- */
-  html body .cm-active-order{bottom:calc(76px + env(safe-area-inset-bottom))!important;min-height:54px;padding:10px 14px;gap:12px;border-radius:16px;background:var(--fm-teal-dark)!important;box-shadow:none}
-  html body .cm-active-order :is(small,span):not(.cm-active-order-icon):not(.cm-active-order-badge){color:#cfd2cc!important;opacity:1}
+  html body:has(.cm-parcel-page) .cm-active-order{bottom:calc(76px + env(safe-area-inset-bottom))!important;min-height:54px;padding:10px 14px;gap:12px;border-radius:16px;background:var(--fm-teal-dark)!important;box-shadow:none}
+  html body:has(.cm-parcel-page) .cm-active-order :is(small,span):not(.cm-active-order-icon):not(.cm-active-order-badge){color:#cfd2cc!important;opacity:1}
 
   /* --- request bar sits above the strip --- */
   html body:has(.cm-parcel-page):has(.cm-active-order) .fp-submit{bottom:calc(138px + env(safe-area-inset-bottom))!important}
@@ -6590,11 +6589,24 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-category-store-list .cm-vendor-card--all-stores:not(.cm-vendor-card--sponsored) .cm-all-store-card-link{grid-template-columns:minmax(0,1fr);height:auto}
 .cm-category-store-list .cm-vendor-card--all-stores:not(.cm-vendor-card--sponsored) .cm-all-store-cover{aspect-ratio:16/9;height:auto;min-height:0}
 .cm-category-store-list .cm-vendor-card--all-stores:not(.cm-vendor-card--sponsored) .cm-all-store-details{gap:6px;padding:12px 54px 14px 12px}
-.cm-active-order--delivery{min-height:56px;padding:10px 14px;gap:10px}
+.cm-active-order--delivery{min-height:62px;padding:12px 16px;gap:10px}
 .cm-active-order--delivery .cm-active-order-icon{font-size:20px}
 .cm-active-order-delivery-label{min-width:0;flex:1;overflow:hidden;font-size:13px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
 .cm-active-order--delivery>span:last-child{flex:none}
-html body:has(.cm-home) .cm-active-order--delivery{min-height:56px;padding:10px 14px;gap:10px}
+.cm-today-deals-list{display:grid;gap:8px}
+.cm-today-deal-card{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:10px;min-width:0;padding:8px;border-radius:14px;background:#fff;box-shadow:0 2px 9px rgba(0,79,80,.08)}
+.cm-today-deal-image{position:relative;display:grid;width:64px;height:64px;place-items:center;overflow:hidden;border-radius:11px;background:#e8f2f0;color:var(--fm-teal);text-decoration:none}
+.cm-today-deal-image img{object-fit:cover}
+.cm-today-deal-copy{display:grid;grid-template-rows:auto auto 34px;gap:3px;min-width:0}
+.cm-today-deal-tag{justify-self:start;max-width:100%;overflow:hidden;padding:3px 7px;border-radius:999px;background:var(--fm-teal);color:#fff;font-size:9px;font-weight:800;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
+.cm-today-deal-name{display:block;min-width:0;overflow:hidden;color:var(--fm-ink);font-size:13px;font-weight:800;line-height:1.2;text-decoration:none;text-overflow:ellipsis;white-space:nowrap}
+.cm-today-deal-bottom{display:flex;align-items:center;gap:9px;min-width:0}
+.cm-today-deal-price{min-width:0;overflow:hidden;color:var(--fm-teal-dark);font-size:13px;font-weight:800;text-overflow:ellipsis;white-space:nowrap}
+.cm-today-deal-add{display:grid;flex:none;width:32px;height:32px;place-items:center;margin-left:auto;padding:0;border:0;border-radius:50%;background:var(--fm-teal);color:#fff}
+.cm-today-deal-add svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.cm-today-deal-add:disabled{background:#c9d6d3}
+@media(min-width:640px){.cm-today-deals-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+html body:has(.cm-home) .cm-active-order--delivery{min-height:62px;padding:12px 16px;gap:10px}
 @media(max-width:1023px){
   body:has(.cm-home):has(.cm-active-order) .cm-home-page{padding-bottom:calc(180px + env(safe-area-inset-bottom))}
   html.cm-customer-nav-hidden .cm-active-order,

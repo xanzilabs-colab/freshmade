@@ -329,6 +329,44 @@ function ProductCard({
   </button>;
 };
 
+function TodayDealCard({ product, vendor }: { product: Product; vendor: Vendor }) {
+  const cart = useCart();
+  const productName = displayProductName(product.name);
+  const productHref = `/v/${vendor.slug}/i/${product.id}`;
+  const unavailable = !vendor.is_open || !product.is_available;
+  return <article
+    className="cm-today-deal-card"
+    data-market-listing-view=""
+    data-market-listing-type="product"
+    data-market-listing-id={product.id}
+  >
+    <Link className="cm-today-deal-image" href={productHref} aria-label={`View ${productName}`}>
+      {product.image
+        ? <Image src={product.image} alt="" fill sizes="64px" unoptimized loading="lazy" decoding="async" />
+        : <CategoryIcon name={vendor.category?.name} className="h-8 w-8" />}
+    </Link>
+    <div className="cm-today-deal-copy">
+      <span className="cm-today-deal-tag">{product.promotionLabel}</span>
+      <Link className="cm-today-deal-name" href={productHref} title={productName}>{productName}</Link>
+      <div className="cm-today-deal-bottom">
+        <strong className="cm-today-deal-price">{zar(product.price_cents)}</strong>
+        <button
+          type="button"
+          className="cm-today-deal-add"
+          aria-label={`Choose options for ${productName}`}
+          disabled={unavailable}
+          data-market-listing-tap=""
+          data-market-listing-type="product"
+          data-market-listing-id={product.id}
+          onClick={() => cart.openOptions(product.id)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        </button>
+      </div>
+    </div>
+  </article>;
+}
+
 function LocalMarketProductCard({ product, vendor }: { product: Product; vendor: Vendor }) {
   const cart = useCart();
   const bundleLabel = product.market_bundle_type
@@ -763,7 +801,6 @@ function PopularNearShopCard({ vendor, sponsored = false }: { vendor: Vendor; sp
 function VendorCard({
   vendor,
   sponsored = false,
-  offersOnly = false,
   featuredEats = false,
   allStoresCard = false,
   favorite = false,
@@ -775,7 +812,6 @@ function VendorCard({
 }: {
   vendor: Vendor;
   sponsored?: boolean;
-  offersOnly?: boolean;
   featuredEats?: boolean;
   allStoresCard?: boolean;
   favorite?: boolean;
@@ -842,7 +878,7 @@ function VendorCard({
       </button>
     </article>;
   }
-  return <article className={`cm-vendor-card cm-vendor-card--featured${featuredEats ? " cm-vendor-card--eats-featured" : ""}${offersOnly ? " cm-vendor-card--offers" : ""}`} data-market-listing-view="" data-market-listing-type="vendor" data-market-listing-id={vendor.id}>
+  return <article className={`cm-vendor-card cm-vendor-card--featured${featuredEats ? " cm-vendor-card--eats-featured" : ""}`} data-market-listing-view="" data-market-listing-type="vendor" data-market-listing-id={vendor.id}>
     <Link data-market-listing-tap="" data-market-listing-type="vendor" data-market-listing-id={vendor.id} href={destination} aria-label={`Open ${vendor.business_name}`} onPointerEnter={prefetchDestination} onFocus={prefetchDestination} onClick={onAdClick}>
       <div className="cm-vendor-photo cm-featured-cover">
         <ShopFallbackImage src={vendor.cover} fallbackSrc={shopCoverPlaceholder(vendor.id)} alt="" fill sizes="(max-width: 639px) 300px, 320px" unoptimized />
@@ -887,7 +923,6 @@ function VendorCard({
           </span>
           <b>{displayProductName(product.name)}</b>
           <strong>{zar(product.price_cents)}</strong>
-          {offersOnly && product.promotionLabel && <small className="cm-featured-item-offer">{product.promotionLabel}</small>}
           {product.track_stock && <StockCount
             count={product.nearby_stock_count ?? product.stock_count ?? 0}
             nearby={product.nearby_stock_count !== null}
@@ -1586,7 +1621,7 @@ export function MarketHome({
     if (!browseMode && products.length === 0) return [];
     const visibleVendor = products === vendor.products ? vendor : { ...vendor, products };
     const matchesCategory = browseMode ? matchesSelectedCategories(vendor) : true;
-    const matchesOffer = filter === "all" || Boolean(vendor.promotionLabel) || products.some((product) => Boolean(product.promotionLabel));
+    const matchesOffer = filter === "all" || products.some((product) => Boolean(product.promotionLabel));
     const text = `${vendor.business_name} ${vendor.description ?? ""} ${products.map((item) => `${item.name} ${item.description ?? ""} ${item.promotionLabel ?? ""}`).join(" ")} ${vendor.category?.name ?? ""} ${vendor.promotionLabel ?? ""}`.toLowerCase();
     return matchesCategory && matchesOffer && text.includes(query.trim().toLowerCase()) ? [visibleVendor] : [];
   }), [browseMode, filter, matchesSelectedCategories, query, scopedVendors, selectedCategories]);
@@ -1606,12 +1641,9 @@ export function MarketHome({
       : 0);
   }), [categoryStoreFilters, visible]);
   const categoryOffersActive = filter === "offers" || categoryStoreFilters.has("offers");
-  const currentOfferVendors = useMemo(() => visible.flatMap((vendor) => {
-    const promotedProducts = vendor.products.filter((product) => Boolean(product.promotionLabel));
-    if (!vendor.promotionLabel && promotedProducts.length === 0) return [];
-    return [{ ...vendor, products: promotedProducts }];
-  }), [visible]);
-  const currentOfferItemCount = currentOfferVendors.reduce((count, vendor) => count + vendor.products.length, 0);
+  const todayDealProducts = useMemo(() => visible.flatMap((vendor) => vendor.products
+    .filter((product) => Boolean(product.promotionLabel))
+    .map((product) => ({ product, vendor }))), [visible]);
   const browseScopeHasMatchingItems = browseMode && isBrowseScoped && scopedVendorsIgnoringStock.length > 0;
   const browseScopeHasStock = browseMode && isBrowseScoped && scopedVendors.length > 0;
 
@@ -1934,9 +1966,9 @@ export function MarketHome({
     </section> : null;
     }
     if (sectionId === "current_offers") {
-      return currentOfferVendors.length > 0 ? <section className="cm-section" aria-label="Current offers">
-        <div className="cm-section-heading"><h2>Current offers</h2><span>{currentOfferVendors.length} shops · {currentOfferItemCount} items</span></div>
-        <div className="cm-vendor-grid">{currentOfferVendors.slice(0, 10).map((vendor) => <VendorCard key={vendor.id} vendor={vendor} offersOnly />)}</div>
+      return todayDealProducts.length > 0 ? <section className="cm-section" aria-label="Today's deals">
+        <div className="cm-section-heading"><h2>Today&apos;s deals</h2><span>{Math.min(todayDealProducts.length, 10)} items</span></div>
+        <div className="cm-today-deals-list">{todayDealProducts.slice(0, 10).map(({ product, vendor }) => <TodayDealCard key={product.id} product={product} vendor={vendor} />)}</div>
       </section> : null;
     }
     if (sectionId === "food_near_you") return sponsoredSectionContent(sectionId);
@@ -2233,7 +2265,7 @@ export function MarketHome({
 
       {!catalogueMode && <div className="cm-filter-rail" role="group" aria-label="Filter shops">
         <button type="button" className={filter === "all" ? "is-active" : ""} aria-pressed={filter === "all"} onClick={() => { setFilter("all"); setSelectedCategories([]); }}>All local shops</button>
-        <button type="button" className={filter === "offers" ? "is-active" : ""} aria-pressed={filter === "offers"} onClick={() => setFilter("offers")}>Current offers</button>
+        <button type="button" className={filter === "offers" ? "is-active" : ""} aria-pressed={filter === "offers"} onClick={() => setFilter("offers")}>Today&apos;s deals</button>
       </div>}
       {catalogueMode
         ? <ShopCataloguePage
@@ -2311,13 +2343,13 @@ export function MarketHome({
               <p>Try changing the filters or choose another food category.</p>
             </section>}
           </section>
-        </> : !browseMode && filter === "offers" ? currentOfferVendors.length > 0 ? <section className="cm-section" aria-label="Current offers">
-          <div className="cm-section-heading"><h2>Current offers</h2><span>{currentOfferVendors.length} shops · {currentOfferItemCount} items</span></div>
-          <div className="cm-vendor-grid">{currentOfferVendors.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} offersOnly />)}</div>
+        </> : !browseMode && filter === "offers" ? todayDealProducts.length > 0 ? <section className="cm-section" aria-label="Today's deals">
+          <div className="cm-section-heading"><h2>Today&apos;s deals</h2><span>{todayDealProducts.length} items</span></div>
+          <div className="cm-today-deals-list">{todayDealProducts.map(({ product, vendor }) => <TodayDealCard key={product.id} product={product} vendor={vendor} />)}</div>
         </section> : <section className="cm-empty-state">
           <span className="cm-empty-icon"><CategoryIcon name="Hot Plates" className="h-8 w-8" /></span>
-          <h2>No current offers</h2>
-          <p>Promoted shops and discounted items will appear here when available.</p>
+          <h2>No deals today</h2>
+          <p>Items included in active offers will appear here when available.</p>
           <button type="button" className="cm-button cm-button--small" onClick={() => setFilter("all")}>Show all shops</button>
         </section> : !browseMode ? <>
           {homeSectionDisplayOrder.map((sectionId) => <Fragment key={sectionId}>

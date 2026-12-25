@@ -26,7 +26,7 @@ const SECTION_LABELS: Record<string, string> = {
   quick_picks: "Quick picks",
   popular_near_you: "Popular near you",
   featured_stores: "Featured stores",
-  current_offers: "Current offers",
+  current_offers: "Today's deals",
   mid_banner_anchor: "Mid-page banner anchor",
   featured_partner: "Featured partner spotlight",
   food_near_you: "Food near you",
