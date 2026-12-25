@@ -19,13 +19,25 @@ type BrowseProduct = {
 const normalizeText = (value: string | null | undefined) =>
   (value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const spiritsWords = /\b(spirits?|vodka|whisk(?:e)?y|gin|rum|brandy|tequila|liqueurs?|cognac)\b/;
+const hubblyWords = /\b(hubbly|shisha|hookah|vapes?|nicotine)\b/;
+
+export function isHubblyBrowseProduct(product: BrowseProduct) {
+  return hubblyWords.test(normalizeText([
+    product.catalogue_department_name,
+    product.catalogue_category_name,
+    product.catalogue_subcategory_name,
+    product.menu_category,
+    product.name,
+  ].filter(Boolean).join(" ")));
+}
 
 export function productMatchesBrowseDepartment(product: BrowseProduct, department: { id: string; name: string }) {
+  const name = normalizeText(department.name);
+  if (/\b(liquor|alcohol|wine|beer|spirits)\b/.test(name) && isHubblyBrowseProduct(product)) return false;
   if (product.catalogue_category_id === department.id
     || product.catalogue_department_id === department.id
     || product.catalogue_subcategory_id === department.id) return true;
   if (product.local_market_category_id === department.id || product.local_market_parent_category_id === department.id) return true;
-  const name = normalizeText(department.name);
   if (!name) return false;
   const text = ` ${normalizeText(`${product.name} ${product.menu_category ?? ""} ${product.catalogue_category_name ?? ""} ${product.catalogue_subcategory_name ?? ""} ${product.local_market_category_name ?? ""} ${product.local_market_parent_category_name ?? ""}`)} `;
   if (normalizeText(product.catalogue_category_name) === name

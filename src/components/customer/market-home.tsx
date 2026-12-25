@@ -50,7 +50,7 @@ import {
   productMatchesMarketplaceCategory,
   vendorMatchesMarketplaceCategory,
 } from "@/lib/marketplace-product-categories";
-import { productMatchesBrowseDepartment } from "@/lib/market-product-taxonomy";
+import { isHubblyBrowseProduct, productMatchesBrowseDepartment } from "@/lib/market-product-taxonomy";
 
 type Product = {
   id: string;
@@ -214,8 +214,7 @@ const SHOP_SERVICE_TABS: { label: string; filter: string; image: string; categor
   { label: "Drinks", filter: "Drinks", category: "drinks", image: "Drinks" },
   { label: "Liquor (18+)", filter: "Liquor (18+)", category: "alcohol", image: "Alcohol" },
   { label: "Hubbly", filter: "Hubbly", category: "hubbly", image: "Hubbly" },
-  { label: "Fresh from local markets", filter: "Fresh from local markets", category: "garden", image: "Garden" },
-  { label: "Wholesale and bulk", filter: "Wholesale and bulk", category: "spaza", image: "Grocery" },
+  { label: "Markets", filter: "Fresh from local markets", category: "garden", image: "Garden" },
   { label: "Live Stock", filter: "Live Stock", category: "livestock", image: "Live chickens" },
   { label: "Motor Care", filter: "Motor Care", image: "Motor Care" },
 ] as const;
@@ -1572,10 +1571,9 @@ export function MarketHome({
     const catalogueDepartment = normalizeText(product.catalogue_department_name);
     const catalogueCategory = normalizeText(product.catalogue_category_name);
     const catalogueSubcategory = normalizeText(product.catalogue_subcategory_name);
-    const text = normalizeText(`${product.name} ${product.menu_category}`);
+    if (isHubblyBrowseProduct(product)) return "hubbly";
     if (/liquor|alcohol|beer|cider|wine|spirits/.test(`${catalogueDepartment} ${catalogueCategory} ${catalogueSubcategory}`)
       || isAlcoholicProduct(product.menu_category, product.name)) return "liquor";
-    if (/hubbly|shisha|hookah|vapes?|nicotine/.test(`${catalogueDepartment} ${catalogueCategory} ${catalogueSubcategory} ${text}`)) return "hubbly";
     if (/fresh produce|garden|plant|nursery/.test(`${catalogueDepartment} ${catalogueCategory} ${catalogueSubcategory}`)) return "gardens";
     return vendorHomeService(vendor);
   }, [vendorHomeService]);
@@ -2128,7 +2126,7 @@ export function MarketHome({
                 <MarketCategoryIllustration name={service.image} /><span>{service.label}</span>
               </Link>)}
         </nav>
-        {!catalogueMode && browseCategoryOptions.length > 0 && browseDepartmentOptions.length === 0 && <section className="cm-quick-picks" aria-label="Shop categories">
+        {!catalogueMode && browseCategoryOptions.length > 0 && browseDepartmentOptions.length === 0 && <section className="cm-quick-picks cm-browse-category-tabs-sticky" aria-label="Shop categories">
           <div className="cm-section-heading"><h2>{browseService ? `${browseService.label} categories` : "Shop by category"}</h2></div>
           <div className="cm-browse-subcategory-tabs">
             {browseCategoryOptions.map((category) => <button

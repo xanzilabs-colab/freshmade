@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { productMatchesBrowseDepartment } from "@/lib/market-product-taxonomy";
+import { isHubblyBrowseProduct, productMatchesBrowseDepartment } from "@/lib/market-product-taxonomy";
 
 describe("Browse product taxonomy filters", () => {
   const product = {
@@ -34,5 +34,28 @@ describe("Browse product taxonomy filters", () => {
       id: "soda-category",
       name: "Other",
     })).toBe(true);
+  });
+
+  it("keeps Hubbly taxonomy out of Liquor even when its product name sounds alcoholic", () => {
+    const hubblyProduct = {
+      ...product,
+      name: "Rum flavoured hookah mix",
+      catalogue_department_id: "vapes-department",
+      catalogue_department_name: "Vapes & Nicotine (18+)",
+      catalogue_category_id: "hubbly-category",
+      catalogue_category_name: "Hubbly & Smoking Accessories",
+      catalogue_subcategory_id: "hookah-subcategory",
+      catalogue_subcategory_name: "Hookah & Accessories",
+    };
+
+    expect(isHubblyBrowseProduct(hubblyProduct)).toBe(true);
+    expect(productMatchesBrowseDepartment(hubblyProduct, {
+      id: "liquor-department",
+      name: "Wine, Beer & Spirits (18+)",
+    })).toBe(false);
+    expect(productMatchesBrowseDepartment(hubblyProduct, {
+      id: "hookah-subcategory",
+      name: "Wine & Spirits",
+    })).toBe(false);
   });
 });

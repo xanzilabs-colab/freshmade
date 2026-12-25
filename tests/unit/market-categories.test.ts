@@ -15,7 +15,7 @@ describe("marketBrowseCategories", () => {
 
     expect(categories.map((category) => category.name)).toEqual([
       "Food",
-      "Fresh from local markets",
+      "Markets",
       "Desserts",
       "Kotas",
       "Drinks",

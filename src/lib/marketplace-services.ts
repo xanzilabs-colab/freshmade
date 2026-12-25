@@ -10,8 +10,8 @@ export const MARKETPLACE_SERVICES = [
   },
   {
     id: "local-markets",
-    label: "Local Markets",
-    title: "Local Markets",
+    label: "Markets",
+    title: "Markets",
     detail: "Fresh fruit and vegetable bundles from street vendors",
     categorySlug: "local-markets",
     image: "Garden",
