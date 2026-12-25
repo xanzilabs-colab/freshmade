@@ -2,6 +2,7 @@ import { AD_TEMPLATES, type AdPlacement, type AdTemplateId } from "@/lib/ad-temp
 
 export type PromotionBannerTemplateKey = "green" | "orange" | AdTemplateId;
 export type PromotionBannerGroupKey = "full_banner" | "two_liner" | "single_hook";
+export type PromotionBannerMode = "template" | "image";
 
 export const PROMOTION_BANNER_GROUPS: { key: PromotionBannerGroupKey; label: string }[] = [
   { key: "full_banner", label: "Full banner" },
@@ -29,6 +30,7 @@ const VENDOR_AD_GROUPS = {
 
 export type PromotionBannerCampaign = {
   id: string;
+  bannerMode: PromotionBannerMode;
   templateKey: PromotionBannerTemplateKey;
   groupKey: PromotionBannerGroupKey;
   eyebrow: string;

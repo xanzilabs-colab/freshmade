@@ -8,10 +8,12 @@ import {
   PROMOTION_BANNER_GROUPS,
   PROMOTION_BANNER_TEMPLATES,
   type PromotionBannerCampaign,
+  type PromotionBannerMode,
   type PromotionBannerTemplateKey,
 } from "@/lib/promotion-banner-templates";
 
 type BannerDraft = {
+  bannerMode: PromotionBannerMode;
   templateKey: PromotionBannerTemplateKey;
   eyebrow: string;
   title: string;
@@ -26,6 +28,7 @@ function templateDraft(templateKey: PromotionBannerTemplateKey): BannerDraft {
   const template = PROMOTION_BANNER_TEMPLATES.find((item) => item.key === templateKey);
   if (!template) throw new Error("The selected promotion banner template is unavailable.");
   return {
+    bannerMode: "template",
     templateKey,
     eyebrow: template.eyebrow,
     title: template.title,
@@ -39,6 +42,7 @@ function templateDraft(templateKey: PromotionBannerTemplateKey): BannerDraft {
 
 function campaignDraft(campaign: PromotionBannerCampaign): BannerDraft {
   return {
+    bannerMode: campaign.bannerMode,
     templateKey: campaign.templateKey,
     eyebrow: campaign.eyebrow,
     title: campaign.title,
@@ -132,14 +136,21 @@ export function AdminPromotionBanners() {
     setDraft((current) => current ? { ...current, [key]: value } : current);
   }
 
+  const editingCampaign = editingId ? banners.find((campaign) => campaign.id === editingId) : null;
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft || saving) return;
+    if (draft.bannerMode === "image" && !selectedImage && editingCampaign?.bannerMode !== "image") {
+      setError("Choose a predesigned banner image before publishing image-only mode.");
+      return;
+    }
     setSaving(true);
     setError("");
     setMessage("");
     try {
       const form = new FormData();
+      form.set("bannerMode", draft.bannerMode);
       form.set("templateKey", draft.templateKey);
       form.set("eyebrow", draft.eyebrow);
       form.set("title", draft.title);
@@ -241,10 +252,9 @@ export function AdminPromotionBanners() {
     ? AD_TEMPLATES.find((item) => item.id === draft.templateKey)
     : null;
   const previewImage = selectedImageUrl
-    ? selectedImageUrl
-    : editingId
-      ? banners.find((campaign) => campaign.id === editingId)?.imageUrl ?? previewTemplate?.imageUrl
-      : previewTemplate?.imageUrl;
+    ?? (draft?.bannerMode === "image"
+      ? editingCampaign?.bannerMode === "image" ? editingCampaign.imageUrl : null
+      : editingCampaign?.imageUrl ?? previewTemplate?.imageUrl);
 
   return <div className="admin-promo-manager">
     {error && <p className="admin-promo-alert is-error" role="alert">{error}</p>}
@@ -254,12 +264,32 @@ export function AdminPromotionBanners() {
       <div className="admin-promo-editor-heading">
         <div>
           <p className="admin-eyebrow">{editingId ? "EDIT CAMPAIGN" : "NEW CAMPAIGN"}</p>
-          <h2>{editingId ? "Edit live banner" : "Preview your template"}</h2>
+          <h2>{editingId ? "Edit live banner" : draft.bannerMode === "image" ? "Set up image banner" : "Preview your template"}</h2>
         </div>
         <button className="btn btn-secondary" type="button" onClick={closeEditor}>Close</button>
       </div>
 
-      {adTemplate
+      <fieldset className="admin-promo-design-mode">
+        <legend>Banner design</legend>
+        <div>
+          <button type="button" className={draft.bannerMode === "template" ? "is-active" : ""} aria-pressed={draft.bannerMode === "template"} onClick={() => updateDraft("bannerMode", "template")}>
+            Build with template
+          </button>
+          <button type="button" className={draft.bannerMode === "image" ? "is-active" : ""} aria-pressed={draft.bannerMode === "image"} onClick={() => updateDraft("bannerMode", "image")}>
+            Use banner image
+          </button>
+        </div>
+        <p>{draft.bannerMode === "image" ? "Your predesigned image fills the entire banner. No text or buttons are layered over it." : "Customize the text and image in the selected template."}</p>
+      </fieldset>
+
+      {draft.bannerMode === "image"
+        ? <div className="admin-promo-image-banner-preview">
+          {previewImage
+            ? <Image src={previewImage} alt="" fill sizes="(max-width: 700px) 100vw, 900px" unoptimized />
+            : <span>Choose a predesigned banner image</span>}
+          <button type="button" onClick={() => imageInput.current?.click()}>{previewImage ? "Replace image" : "Choose image"}</button>
+        </div>
+        : adTemplate
         ? <div className={`admin-promo-ad-preview admin-promo-ad-preview--${adTemplate.templateType} admin-promo-ad-preview--${adTemplate.id}`}>
           <button
             className="admin-promo-ad-image-picker"
@@ -305,10 +335,16 @@ export function AdminPromotionBanners() {
           className="admin-promo-file-input"
           type="file"
           accept="image/jpeg,image/png,image/webp"
-          onChange={(event) => setSelectedImage(event.target.files?.[0] ?? null)}
+          onChange={(event) => {
+            setSelectedImage(event.target.files?.[0] ?? null);
+            setError("");
+          }}
         />
 
       <div className="admin-promo-editor-fields">
+        {draft.bannerMode === "image" && <label>Campaign title (admin only)
+          <input className="field" required maxLength={120} value={draft.title} onChange={(event) => updateDraft("title", event.target.value)} placeholder="e.g. Summer weekend banner" />
+        </label>}
         <label>Button destination
           <input className="field" required maxLength={500} value={draft.href} onChange={(event) => updateDraft("href", event.target.value)} placeholder="#market-results or https://example.com" />
         </label>
@@ -331,7 +367,9 @@ export function AdminPromotionBanners() {
             onChange={(event) => updateDraft("durationValue", event.target.value)}
           />}
         </fieldset>
-        <p className="admin-promo-inline-help">Click the preview text to edit it in place. Click the image to choose a replacement. Changes publish automatically when saved.</p>
+        <p className="admin-promo-inline-help">{draft.bannerMode === "image"
+          ? "Upload a predesigned banner image. The customer-facing banner will show only your image; the campaign title is for admins."
+          : "Click the preview text to edit it in place. Click the image to choose a replacement. Changes publish automatically when saved."}</p>
       </div>
       <div className="admin-promo-editor-actions">
         <button className="btn btn-secondary" type="button" onClick={closeEditor}>Cancel</button>
@@ -387,10 +425,10 @@ export function AdminPromotionBanners() {
             <div className="admin-promo-campaign-copy">
               <div className="admin-promo-campaign-title">
                 <span className={`admin-promo-status admin-promo-status--${campaignStatus(campaign).toLowerCase()}`}>{campaignStatus(campaign)}</span>
-                <span>{campaign.templateKey} template</span>
+                <span>{campaign.bannerMode === "image" ? "Image banner" : `${campaign.templateKey} template`}</span>
               </div>
               <h3>{campaign.title}</h3>
-              <p>{campaign.eyebrow} · {campaign.description}</p>
+              {campaign.bannerMode !== "image" && <p>{campaign.eyebrow} · {campaign.description}</p>}
               <small>{campaign.endsAt && Date.parse(campaign.endsAt) <= Date.now() ? "Ended" : "Ends"}: {formatEndDate(campaign.endsAt)}</small>
             </div>
             <div className="admin-promo-campaign-actions">

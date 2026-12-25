@@ -514,6 +514,7 @@ import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation
 import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
 import {
   type PromotionBannerCampaign,
+  type PromotionBannerMode,
   type PromotionBannerTemplateKey,
 } from "@/lib/promotion-banner-templates";
 import {
@@ -526,6 +527,7 @@ import {
 
 type BannerContent = {
   id: string;
+  bannerMode: PromotionBannerMode;
   templateKey: PromotionBannerTemplateKey;
   eyebrow: string;
   title: string;
@@ -582,6 +584,7 @@ function toBanner(campaign: PromotionBannerCampaign): BannerContent {
   const extra = campaign as unknown as { badgeText?: unknown; promoCode?: unknown };
   return {
     id: campaign.id,
+    bannerMode: campaign.bannerMode,
     templateKey: campaign.templateKey,
     eyebrow: campaign.eyebrow,
     title: campaign.title,
@@ -599,6 +602,7 @@ function toAdBanner(campaign: AdCampaign): BannerContent {
   const opensAt = vendor?.next_open_at;
   return {
     id: `ad-${campaign.id}`,
+    bannerMode: "template",
     templateKey: "green",
     eyebrow: "SPONSORED",
     title: campaign.headline || vendor?.business_name || "Featured local shop",
@@ -940,7 +944,8 @@ export function PromotionBanners() {
         const on = i === activeIdx;
         const variant = variantFor(i, N);
         // photo only sits in a clean panel on layouts 2 and 4 (no dark overlay)
-        const hasPhoto = PHOTO_VARIANTS.has(variant) && Boolean(slide.imageUrl) && !broken.has(slide.id);
+        const imageOnly = slide.bannerMode === "image";
+        const hasPhoto = (imageOnly || PHOTO_VARIANTS.has(variant)) && Boolean(slide.imageUrl) && !broken.has(slide.id);
         const onLink = () => { if (slide.adCampaignId) trackAdCampaignClick(slide.adCampaignId); };
         const cta = slide.ctaLabel || "View deal";
         return <article
@@ -948,7 +953,7 @@ export function PromotionBanners() {
           ref={(el) => { cardRefs.current[i] = el; }}
           data-slide={i}
           data-v={variant}
-          className={`cm-hc-card${on ? " on" : ""}${hasPhoto ? " has-photo" : ""}`}
+          className={`cm-hc-card${on ? " on" : ""}${hasPhoto ? " has-photo" : ""}${imageOnly ? " cm-hc-card--image-only" : ""}`}
           role="group"
           aria-roledescription="slide"
           aria-label={`${i + 1} of ${N}`}
@@ -961,7 +966,7 @@ export function PromotionBanners() {
                 src={slide.imageUrl}
                 alt=""
                 fill
-                sizes="(max-width: 640px) 40vw, 140px"
+                sizes={imageOnly ? "(max-width: 700px) 90vw, 640px" : "(max-width: 640px) 40vw, 140px"}
                 draggable={false}
                 unoptimized
                 onError={() => setBroken((current) => new Set(current).add(slide.id))}
@@ -969,30 +974,40 @@ export function PromotionBanners() {
             </div>
           </div>}
 
-          <Link className="cm-hc-cover" href={slide.href} tabIndex={-1} aria-hidden="true" draggable={false} onClick={onLink} />
+          <Link
+            className="cm-hc-cover"
+            href={slide.href}
+            tabIndex={imageOnly ? (on ? 0 : -1) : -1}
+            aria-hidden={imageOnly ? undefined : "true"}
+            aria-label={imageOnly ? slide.title : undefined}
+            draggable={false}
+            onClick={onLink}
+          />
 
-          <span className="cm-hc-eyebrow">{slide.eyebrow || "Sponsored"}</span>
-          {slide.badge && <div className={`cm-hc-badge${Math.max(slide.badge.top.length, slide.badge.bottom.length) > 7 ? " sm" : Math.max(slide.badge.top.length, slide.badge.bottom.length) > 5 ? " md" : ""}`} aria-hidden="true">
-            <span>{slide.badge.top}{slide.badge.bottom && <><br />{slide.badge.bottom}</>}</span>
-          </div>}
+          {!imageOnly && <>
+            <span className="cm-hc-eyebrow">{slide.eyebrow || "Sponsored"}</span>
+            {slide.badge && <div className={`cm-hc-badge${Math.max(slide.badge.top.length, slide.badge.bottom.length) > 7 ? " sm" : Math.max(slide.badge.top.length, slide.badge.bottom.length) > 5 ? " md" : ""}`} aria-hidden="true">
+              <span>{slide.badge.top}{slide.badge.bottom && <><br />{slide.badge.bottom}</>}</span>
+            </div>}
 
-          <div className="cm-hc-txt">
-            <h2 className={`cm-hc-title cm-hc-title--${slide.size}`} aria-label={slide.title}>
-              {slide.lines.map((line, k) => <span className="cm-hc-ln" key={k}>
-                <span style={{ "--d": `${(0.08 + k * 0.09).toFixed(2)}s` } as CSSProperties}>{line}</span>
-              </span>)}
-            </h2>
-            {slide.description && <p className="cm-hc-sub">{slide.description}</p>}
-            <div className="cm-hc-acts">
-              <Link className="cm-hc-cta" href={slide.href} tabIndex={on ? 0 : -1} draggable={false} onClick={onLink}>
-                {cta}
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-              </Link>
-              {slide.code && <button type="button" className="cm-hc-code" tabIndex={on ? 0 : -1} onClick={(event) => copyCode(event, slide.code!)}>
-                {copied === slide.code ? "Copied ✓" : <>Code <b>{slide.code}</b></>}
-              </button>}
+            <div className="cm-hc-txt">
+              <h2 className={`cm-hc-title cm-hc-title--${slide.size}`} aria-label={slide.title}>
+                {slide.lines.map((line, k) => <span className="cm-hc-ln" key={k}>
+                  <span style={{ "--d": `${(0.08 + k * 0.09).toFixed(2)}s` } as CSSProperties}>{line}</span>
+                </span>)}
+              </h2>
+              {slide.description && <p className="cm-hc-sub">{slide.description}</p>}
+              <div className="cm-hc-acts">
+                <Link className="cm-hc-cta" href={slide.href} tabIndex={on ? 0 : -1} draggable={false} onClick={onLink}>
+                  {cta}
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </Link>
+                {slide.code && <button type="button" className="cm-hc-code" tabIndex={on ? 0 : -1} onClick={(event) => copyCode(event, slide.code!)}>
+                  {copied === slide.code ? "Copied ✓" : <>Code <b>{slide.code}</b></>}
+                </button>}
+              </div>
             </div>
-          </div>
+          </>}
         </article>;
       })}
     </div>

@@ -6284,6 +6284,12 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-hc .cm-hc-card[data-v="2"].has-photo .cm-hc-sub,
 .cm-hc .cm-hc-card[data-v="4"].has-photo .cm-hc-sub{max-width:100%}
 
+.cm-hc .cm-hc-card[data-v].cm-hc-card--image-only .cm-hc-deco{display:none}
+.cm-hc .cm-hc-card[data-v].cm-hc-card--image-only.has-photo .cm-hc-media{inset:0;left:0;right:0;top:0;bottom:0;width:auto;clip-path:none}
+.cm-hc .cm-hc-card[data-v].cm-hc-card--image-only .cm-hc-pimg{inset:0}
+.cm-hc .cm-hc-card[data-v].cm-hc-card--image-only .cm-hc-cover{z-index:6}
+.cm-hc .cm-hc-card.cm-hc-card--image-only{background:#004F50}
+
 /* ---------- text ---------- */
 .cm-hc .cm-hc-eyebrow{position:absolute;z-index:4;top:14px;left:16px;max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--eb);pointer-events:none}
 

@@ -15,6 +15,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 const BannerId = z.string().uuid();
 const FormFields = z.object({
   templateKey: z.custom<PromotionBannerTemplateKey>(isPromotionBannerTemplateKey),
+  bannerMode: z.enum(["template", "image"]),
   eyebrow: z.string().trim().min(1).max(100),
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().min(1).max(240),
@@ -27,6 +28,7 @@ const FormFields = z.object({
 function parseForm(form: FormData) {
   const fields = FormFields.parse({
     templateKey: form.get("templateKey"),
+    bannerMode: form.get("bannerMode"),
     eyebrow: form.get("eyebrow"),
     title: form.get("title"),
     description: form.get("description"),
@@ -43,7 +45,7 @@ export async function GET() {
   try {
     await requireRole("admin");
     const { data, error } = await supabaseAdmin().from("marketplace_promotion_banners")
-      .select("id,template_key,group_key,eyebrow,title,description,cta_label,href,image_url,image_path,sort_order,is_active,starts_at,ends_at,created_at")
+      .select("id,banner_mode,template_key,group_key,eyebrow,title,description,cta_label,href,image_url,image_path,sort_order,is_active,starts_at,ends_at,created_at")
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true });
     if (error) throw error;
@@ -72,10 +74,14 @@ export async function POST(request: Request) {
     const endsAt = campaignEndDate(fields.durationKind, fields.durationValue);
     const id = randomUUID();
     const image = form.get("image");
+    if (fields.bannerMode === "image" && !(image instanceof File && image.size > 0)) {
+      throw new HttpError(400, "Upload a predesigned banner image for image-only mode.");
+    }
     if (image instanceof File && image.size > 0) uploadedPath = await uploadPromotionBannerImage(id, image);
 
     const { data, error } = await admin.from("marketplace_promotion_banners").insert({
       id,
+      banner_mode: fields.bannerMode,
       template_key: fields.templateKey,
       group_key: template.groupKey,
       eyebrow: fields.eyebrow,
@@ -90,7 +96,7 @@ export async function POST(request: Request) {
       starts_at: new Date().toISOString(),
       ends_at: endsAt,
       created_by: actor.id,
-    }).select("id,template_key,group_key,eyebrow,title,description,cta_label,href,image_url,image_path,sort_order,is_active,starts_at,ends_at,created_at").single();
+    }).select("id,banner_mode,template_key,group_key,eyebrow,title,description,cta_label,href,image_url,image_path,sort_order,is_active,starts_at,ends_at,created_at").single();
     if (error) {
       if (uploadedPath) {
         try {

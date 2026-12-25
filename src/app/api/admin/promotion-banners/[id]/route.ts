@@ -15,6 +15,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 const BannerId = z.string().uuid();
 const FormFields = z.object({
   templateKey: z.custom<PromotionBannerTemplateKey>(isPromotionBannerTemplateKey),
+  bannerMode: z.enum(["template", "image"]),
   eyebrow: z.string().trim().min(1).max(100),
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().min(1).max(240),
@@ -36,7 +37,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       const { data, error } = await admin.from("marketplace_promotion_banners")
         .update({ is_active: input.isActive, updated_at: new Date().toISOString() })
         .eq("id", id)
-        .select("id,template_key,group_key,eyebrow,title,description,cta_label,href,image_url,image_path,sort_order,is_active,starts_at,ends_at,created_at")
+        .select("id,banner_mode,template_key,group_key,eyebrow,title,description,cta_label,href,image_url,image_path,sort_order,is_active,starts_at,ends_at,created_at")
         .single();
       if (error) throw error;
       return Response.json({ banner: serializePromotionBanner(data as PromotionBannerRow) }, {
@@ -47,6 +48,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     const form = await request.formData();
     const fields = FormFields.parse({
       templateKey: form.get("templateKey"),
+      bannerMode: form.get("bannerMode"),
       eyebrow: form.get("eyebrow"),
       title: form.get("title"),
       description: form.get("description"),
@@ -69,9 +71,13 @@ export async function PATCH(request: Request, context: RouteContext) {
       ? undefined
       : campaignEndDate(fields.durationKind, fields.durationValue);
     const image = form.get("image");
+    if (fields.bannerMode === "image" && !(image instanceof File && image.size > 0) && !current.image_path) {
+      throw new HttpError(400, "Upload a predesigned banner image for image-only mode.");
+    }
     if (image instanceof File && image.size > 0) uploadedPath = await uploadPromotionBannerImage(id, image);
 
     const update: Record<string, string | null> = {
+      banner_mode: fields.bannerMode,
       template_key: fields.templateKey,
       group_key: template.groupKey,
       eyebrow: fields.eyebrow,
@@ -92,7 +98,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     const { data, error } = await admin.from("marketplace_promotion_banners")
       .update(update)
       .eq("id", id)
-      .select("id,template_key,group_key,eyebrow,title,description,cta_label,href,image_url,image_path,sort_order,is_active,starts_at,ends_at,created_at")
+      .select("id,banner_mode,template_key,group_key,eyebrow,title,description,cta_label,href,image_url,image_path,sort_order,is_active,starts_at,ends_at,created_at")
       .single();
     if (error) {
       if (uploadedPath) {
