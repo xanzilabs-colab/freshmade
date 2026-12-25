@@ -1533,11 +1533,6 @@ export function MarketHome({
     || option.id === activeBrowseDepartment?.parent_id
     || option.slug === activeBrowseDepartment?.slug);
   const browseSpiritOptions = activeCategoryOption?.subcategories ?? [];
-  const selectedCatalogueDepartmentId = selectedMasterDepartment?.id ?? "";
-  const selectedCatalogueCategoryId = activeCategoryOption?.id === selectedMasterDepartment?.id
-    ? ""
-    : activeCategoryOption?.id ?? "";
-  const selectedCatalogueSubcategoryId = browseSpiritOptions.find((option) => option.id === activeBrowseDepartment?.id)?.id ?? "";
   const matchesSelectedCategories = useCallback((vendor: Vendor) => selectedCategories.length === 0 || selectedCategories.some((name) => {
     const selectedCategory = categories.find((item) => item.name === name);
     return vendorMatchesMarketplaceCategory(vendor, [name], selectedCategory?.categoryIds ?? []);
@@ -2141,7 +2136,7 @@ export function MarketHome({
             </button>)}
           </div>
         </section>}
-        {browseDepartmentOptions.length > 0 && <section className="cm-browse-hierarchy" aria-label="Shop departments">
+        {!catalogueMode && browseDepartmentOptions.length > 0 && <section className="cm-browse-hierarchy" aria-label="Shop departments">
           <div className={`cm-quick-picks-rail cm-browse-department-rail${selectedMasterDepartment ? " is-expanded" : ""}`}>
             {browseDepartmentOptions.map((department, departmentIndex) => {
               const isSelected = selectedMasterDepartment?.id === department.id;
@@ -2279,9 +2274,6 @@ export function MarketHome({
       {catalogueMode
         ? <ShopCataloguePage
           selectedCategory={catalogueCategory}
-          selectedDepartmentId={selectedCatalogueDepartmentId}
-          selectedCatalogueCategoryId={selectedCatalogueCategoryId}
-          selectedSubcategoryId={selectedCatalogueSubcategoryId}
           searchQuery={query}
           localMarketProductCards={localMarketBrowseItems.map(({ product, vendor }) => (
             <LocalMarketProductCard key={product.id} product={product} vendor={vendor} />
