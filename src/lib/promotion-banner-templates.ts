@@ -46,6 +46,11 @@ export type PromotionBannerCampaign = {
   createdAt: string;
 };
 
+export function initialPromotionBannerIndex(banners: readonly Pick<PromotionBannerCampaign, "bannerMode">[]) {
+  const imageIndex = banners.findIndex((banner) => banner.bannerMode === "image");
+  return imageIndex === -1 ? 0 : imageIndex;
+}
+
 export const PROMOTION_BANNER_TEMPLATES: PromotionBannerTemplate[] = [
   {
     key: "green",

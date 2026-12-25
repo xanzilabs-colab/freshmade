@@ -513,6 +513,7 @@ import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destinat
 import { useSelectedDeliveryLocation } from "@/hooks/useSelectedDeliveryLocation";
 import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
 import {
+  initialPromotionBannerIndex,
   type PromotionBannerCampaign,
   type PromotionBannerMode,
   type PromotionBannerTemplateKey,
@@ -654,6 +655,7 @@ export function PromotionBanners() {
 
   const slides = useMemo(() => campaigns.map(toSlide), [campaigns]);
   const N = slides.length;
+  const initialIndex = initialPromotionBannerIndex(slides);
   const carouselKey = slides.map((slide) => slide.id).join("|");
 
   const load = useCallback(async () => {
@@ -731,8 +733,8 @@ export function PromotionBanners() {
     if (!stage || N === 0) return;
     const m = motion.current;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    m.target = 0;
-    m.cur = N > 1 ? -1.4 : 0; // intro swoosh into place
+    m.target = initialIndex;
+    m.cur = N > 1 ? initialIndex - 1.4 : initialIndex; // intro swoosh into place
     m.painted = Number.NaN;
     m.idx = -1;
     m.progress = 0;
@@ -820,7 +822,7 @@ export function PromotionBanners() {
       visibilityObserver?.disconnect();
       stage.removeEventListener("wheel", onWheel);
     };
-  }, [carouselKey, N]);
+  }, [carouselKey, initialIndex, N]);
 
   useEffect(() => () => { if (copyTimer.current) window.clearTimeout(copyTimer.current); }, []);
 
@@ -967,6 +969,7 @@ export function PromotionBanners() {
                 alt=""
                 fill
                 sizes={imageOnly ? "(max-width: 700px) 90vw, 640px" : "(max-width: 640px) 40vw, 140px"}
+                loading={imageOnly && i === initialIndex ? "eager" : "lazy"}
                 draggable={false}
                 unoptimized
                 onError={() => setBroken((current) => new Set(current).add(slide.id))}
