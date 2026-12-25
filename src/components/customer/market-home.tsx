@@ -777,7 +777,7 @@ function PopularNearShopCard({ vendor, sponsored = false }: { vendor: Vendor; sp
     : "Prep time unavailable";
   const rating = vendor.popular_shop_rating ?? vendor.average_rating ?? 0;
   return <Link
-    className="cm-popular-near-shop-card"
+    className={`cm-popular-near-shop-card${sponsored ? " is-sponsored" : ""}`}
     href={`/v/${vendor.slug}`}
     aria-label={`Open ${vendor.business_name}, rated ${rating === 0 ? "0" : rating.toFixed(1)}, preparation ${prepTime}`}
     data-market-listing-view=""
