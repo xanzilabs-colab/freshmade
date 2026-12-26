@@ -214,7 +214,7 @@ const termsPage: DocumentPage = {
       heading: "10. Contact",
       paragraphs: [
         <>
-          Questions: <a href="mailto:support@freshamade.app">support@freshamade.app</a>.
+          Questions: <a href="mailto:support@getfetcha.co.za">support@getfetcha.co.za</a>.
         </>,
       ],
     },
@@ -295,7 +295,7 @@ const compliancePage: DocumentPage = {
       heading: "Report a concern",
       paragraphs: [
         <>
-          Email <a href="mailto:support@freshamade.app">support@freshamade.app</a> to report unsafe food, fraud or abuse.
+          Email <a href="mailto:support@getfetcha.co.za">support@getfetcha.co.za</a> to report unsafe food, fraud or abuse.
         </>,
       ],
     },
@@ -343,7 +343,7 @@ function getDocument(route: LandingRoute): DocumentPage {
           heading: "Contact us",
           paragraphs: [
             <>
-              Email <a href="mailto:support@freshamade.app">support@freshamade.app</a>. We reply within one business day.
+              Email <a href="mailto:support@getfetcha.co.za">support@getfetcha.co.za</a>. We reply within one business day.
             </>,
           ],
         },

@@ -1,11 +1,14 @@
 import type { CapacitorConfig } from "@capacitor/cli";
+import appConfig from "./config/fetcha-apps.json";
 
+const customerApp = appConfig.androidApps.find((app) => app.role === "customer");
+if (!customerApp) throw new Error("Customer Android app configuration is missing.");
 const config: CapacitorConfig = {
-  appId: "co.za.freshamade.app",
-  appName: "Fetcha",
+  appId: customerApp.applicationId,
+  appName: customerApp.name,
   webDir: "public",
-  server: { url: "https://freshamade.co.za", cleartext: false },
-  android: { allowMixedContent: false },
+  server: { url: `https://${customerApp.host}${customerApp.startPath}`, cleartext: false },
+  android: { allowMixedContent: false, appendUserAgent: customerApp.userAgent },
 };
 
 export default config;

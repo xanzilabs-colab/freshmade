@@ -12,7 +12,7 @@ export function getVapidConfig(env?: VapidEnvironment) {
   };
   const publicKey = source.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() || null;
   const privateKey = source.VAPID_PRIVATE_KEY?.trim() || null;
-  const subject = source.VAPID_SUBJECT?.trim() || "mailto:you@freshamade.co.za";
+  const subject = source.VAPID_SUBJECT?.trim() || "mailto:support@getfetcha.co.za";
   return { publicKey, privateKey, subject, configured: Boolean(publicKey && privateKey) };
 }
 

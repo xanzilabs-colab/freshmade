@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { Capacitor } from "@capacitor/core";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { clearClientReadCache } from "@/lib/client-read-cache";
 import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
 import { CopyBtn, Icon, NavRow, useToast } from "@/components/customer/account-ui";
+import appConfig from "../../../config/fetcha-apps.json";
+import { openAppLink } from "@/lib/open-app-link";
 
 type Profile = { full_name: string | null; phone_e164: string | null; phone_verified: boolean; is_guest: boolean; fetcha_id: string };
 
@@ -117,6 +120,9 @@ export default function Account() {
     ? `${profile.phone_e164}${profile.phone_verified ? " · Verified WhatsApp" : " · Not verified"}`
     : "Your WhatsApp number is saved with your orders";
   const isGuest = !profile || profile.is_guest || !profile.full_name;
+  const vendorHost = appConfig.androidApps.find((app) => app.role === "vendor")?.host;
+  const driverHost = appConfig.androidApps.find((app) => app.role === "driver")?.host;
+  if (!vendorHost || !driverHost) throw new Error("Fetcha app-link configuration is incomplete.");
 
   return <div className="customer-app ar">
     <main className="ar-page">
@@ -178,10 +184,22 @@ export default function Account() {
 
       <div className="ar-promo">
         <div><b>Own a shop?</b><span>Sell on Fetcha in your town</span></div>
-        <Link className="ar-btn sm" href="/vendor/login">Vendor portal</Link>
+        <a className="ar-btn sm" href={`https://${vendorHost}/vendor/login`} onClick={(event) => {
+          if (!Capacitor.isNativePlatform()) return;
+          event.preventDefault();
+          void openAppLink(`https://${vendorHost}/vendor/login`);
+        }}>Vendor portal</a>
       </div>
       <div className="ar-grp" style={{ marginTop: 10 }}>
-        <NavRow href="/driver/apply" icon="bike" title="Ride with Fetcha" sub="Deliver with us in your town" />
+        <a href={`https://${driverHost}/driver/apply`} onClick={(event) => {
+          if (!Capacitor.isNativePlatform()) return;
+          event.preventDefault();
+          void openAppLink(`https://${driverHost}/driver/apply`);
+        }} className="ar-row">
+          <span className="ar-ic"><Icon name="bike" size={19} /></span>
+          <span className="ar-tx"><b>Ride with Fetcha</b><small>Deliver with us in your town</small></span>
+          <span className="ar-ch"><Icon name="chev" size={18} /></span>
+        </a>
       </div>
 
       {message && <p className="ar-msg err" role="status">{message}</p>}

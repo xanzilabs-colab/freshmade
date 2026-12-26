@@ -1,0 +1,13 @@
+{
+  "appId": "co.za.freshamade.app.vendor",
+  "appName": "Fetcha Vendor",
+  "webDir": "public",
+  "server": {
+    "url": "https://vendor.getfetcha.co.za/vendor",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "appendUserAgent": "FetchaNative/vendor"
+  }
+}

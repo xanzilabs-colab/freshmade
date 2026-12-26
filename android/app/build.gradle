@@ -1,10 +1,13 @@
 apply plugin: 'com.android.application'
 
+def appConfig = new groovy.json.JsonSlurper().parse(rootProject.file('../config/fetcha-apps.json'))
+def customerAppConfig = appConfig.androidApps.find { it.role == 'customer' }
+
 android {
     namespace "co.za.freshamade.app"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "co.za.freshamade.app"
+        applicationId customerAppConfig.applicationId
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
@@ -14,6 +17,23 @@ android {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    flavorDimensions "app"
+    productFlavors {
+        appConfig.androidApps.each { appConfigEntry ->
+            create(appConfigEntry.flavor) {
+                dimension "app"
+                if (appConfigEntry.applicationId != customerAppConfig.applicationId) {
+                    applicationIdSuffix appConfigEntry.applicationId.substring(customerAppConfig.applicationId.length())
+                }
+                manifestPlaceholders = [
+                    appLabel: appConfigEntry.name,
+                    appLinkHost: appConfigEntry.host,
+                    launcherIcon: "@drawable/${appConfigEntry.launcherIcon}"
+                ]
+                resValue "color", "app_splash_background", appConfigEntry.splashColor
+            }
         }
     }
     buildTypes {
@@ -44,11 +64,11 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+def hasAllFlavorFirebaseConfigs = appConfig.androidApps.every {
+    file("src/${it.flavor}/google-services.json").exists()
+}
+if (hasAllFlavorFirebaseConfigs) {
+    apply plugin: 'com.google.gms.google-services'
+} else {
+    logger.warn("Native FCM is disabled: add a matching google-services.json under each app flavor before building for native push.")
 }

@@ -2,6 +2,9 @@
   "name": "freshamade",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "predev": "node scripts/copy-maplibre-worker.mjs",
     "dev": "next dev",
@@ -22,6 +25,8 @@
   },
   "dependencies": {
     "@capacitor/android": "^7.2.0",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/app-launcher": "^7.0.4",
     "@capacitor/browser": "^7.0.5",
     "@capacitor/core": "^7.2.0",
     "@capacitor/geolocation": "^7.1.8",
@@ -33,6 +38,7 @@
     "@upstash/redis": "^1.41.1",
     "date-fns": "^4.1.0",
     "date-fns-tz": "^3.2.0",
+    "firebase-admin": "^14.7.0",
     "html-to-image": "^1.11.13",
     "jszip": "^3.10.2",
     "libphonenumber-js": "^1.11.20",

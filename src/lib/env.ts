@@ -12,9 +12,6 @@ const schema = z.object({
   ZERNIO_API_KEY: z.string().optional(),
   ZERNIO_WEBHOOK_SECRET: z.string().optional(),
   PAYMENT_PROVIDER: z.string().default("mock"),
-  VENDOR_APP_HOST: z.string().optional(),
-  DRIVER_APP_HOST: z.string().optional(),
-  ADMIN_APP_HOST: z.string().optional(),
 });
 
 export type AppEnv = z.infer<typeof schema>;

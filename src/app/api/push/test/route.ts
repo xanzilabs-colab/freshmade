@@ -4,8 +4,12 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { getVapidConfig, isSupportedPushEndpoint } from "@/lib/vapid";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
+import { isInvalidFcmToken, sendFcmNotification } from "@/lib/fcm";
 
-const Input = z.object({ endpoint: z.string().url().max(2048).refine(isSupportedPushEndpoint) });
+const Input = z.union([
+  z.object({ kind: z.literal("webpush"), endpoint: z.string().url().max(2048).refine(isSupportedPushEndpoint) }),
+  z.object({ kind: z.literal("fcm"), endpoint: z.string().min(1).max(4096) }),
+]);
 
 export async function POST(request: Request) {
   try {
@@ -15,11 +19,30 @@ export async function POST(request: Request) {
     const input = Input.parse(await request.json());
     const admin = supabaseAdmin();
     const { data: subscription, error } = await admin.from("push_subscriptions")
-      .select("id,endpoint,keys").eq("user_id", user.id).eq("endpoint", input.endpoint).eq("kind", "webpush").maybeSingle();
+      .select("id,kind,endpoint,keys").eq("user_id", user.id).eq("endpoint", input.endpoint).eq("kind", input.kind).maybeSingle();
     if (error) throw error;
     if (!subscription) throw new HttpError(404, "This device has no saved push subscription. Turn notifications on and try again.");
     const { data: profile, error: profileError } = await admin.from("profiles").select("role").eq("id", user.id).single();
     if (profileError) throw profileError;
+
+    if (subscription.kind === "fcm") {
+      try {
+        await sendFcmNotification(subscription.endpoint, {
+          title: "Fetcha test",
+          body: "Push notifications are reaching this device.",
+          url: profile.role === "admin" ? "/admin/account" : profile.role === "vendor" ? "/vendor/account" : profile.role === "driver" ? "/driver/account" : "/account/notifications",
+        });
+      } catch (reason) {
+        if (isInvalidFcmToken(reason)) {
+          const { error: deleteError } = await admin.from("push_subscriptions").delete().eq("id", subscription.id);
+          if (deleteError) throw deleteError;
+          throw new HttpError(410, "This device's push token expired. Turn notifications off, then on again.");
+        }
+        console.error("Native FCM test delivery failed.", { userId: user.id, error: String(reason) });
+        throw new HttpError(502, "Firebase rejected this device's test notification. Check the Firebase service account configuration.");
+      }
+      return Response.json({ sent: true });
+    }
 
     const config = getVapidConfig();
     if (!config.publicKey || !config.privateKey) throw new HttpError(503, "Push notifications are not configured on the server.");

@@ -1,0 +1,13 @@
+{
+  "appId": "co.za.freshamade.app.driver",
+  "appName": "Fetcha Driver",
+  "webDir": "public",
+  "server": {
+    "url": "https://driver.getfetcha.co.za/driver",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "appendUserAgent": "FetchaNative/driver"
+  }
+}

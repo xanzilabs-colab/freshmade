@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useEffect } from "react";
+import { Capacitor } from "@capacitor/core";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { NativePushSubscribe } from "./native-push-subscribe";
 
 type AppRole = "customer" | "vendor" | "driver" | "admin";
 
@@ -13,7 +15,16 @@ function applicationKey(value: string) {
   return Uint8Array.from(raw, (character) => character.charCodeAt(0));
 }
 
-export function PushSubscribe({ embedded = false, onEnabled, app = "customer", appearance = "default" }: { embedded?: boolean; onEnabled?: () => void; app?: AppRole; appearance?: "default" | "order-switch" | "account-switch" }) {
+type PushSubscribeProps = { embedded?: boolean; onEnabled?: () => void; app?: AppRole; appearance?: "default" | "order-switch" | "account-switch" };
+
+export function PushSubscribe(props: PushSubscribeProps) {
+  const [native, setNative] = useState<boolean | null>(null);
+  useEffect(() => { setNative(Capacitor.isNativePlatform()); }, []);
+  if (native === null) return <section className={props.embedded ? "cm-push-settings" : "cm-settings-card cm-settings-section"} role="status">Checking notification settings…</section>;
+  return native ? <NativePushSubscribe {...props} /> : <WebPushSubscribe {...props} />;
+}
+
+function WebPushSubscribe({ embedded = false, onEnabled, app = "customer", appearance = "default" }: PushSubscribeProps) {
   const [message, setMessage] = useState("");
   const [messageKind, setMessageKind] = useState<"error" | "info" | "success">("info");
   const [busy, setBusy] = useState(false);
@@ -154,7 +165,7 @@ export function PushSubscribe({ embedded = false, onEnabled, app = "customer", a
       const response = await fetch("/api/push/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ endpoint: subscription.endpoint }),
+        body: JSON.stringify({ kind: "webpush", endpoint: subscription.endpoint }),
       });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not send a test notification.");

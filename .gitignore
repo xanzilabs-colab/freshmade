@@ -26,6 +26,12 @@
 .DS_Store
 *.pem
 client_secret_*.json
+/android/app/google-services.json
+/android/app/src/*/google-services.json
+/android/*.jks
+/android/*.keystore
+/android/app/*.jks
+/android/app/*.keystore
 
 # debug
 npm-debug.log*

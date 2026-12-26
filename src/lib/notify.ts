@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { sendNotification, setVapidDetails } from "web-push";
+import { isInvalidFcmToken, sendFcmNotification } from "@/lib/fcm";
 import { supabaseAdmin } from "./supabase/admin";
 import { sendWa } from "./wa/send";
 import { outboxRetry } from "./notification-retry";
@@ -508,29 +509,49 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
   if (error) throw error;
   for (const message of messages ?? []) {
     try {
-      const payload = message.payload as { text?: string; template?: string; vars?: string[]; kind?: string; autoAccepted?: boolean; orderId?: string; number?: number | string; items?: string; itemCount?: number; total?: number; shopListId?: string };
+      const payload = message.payload as { text?: string; template?: string; vars?: string[]; kind?: string; autoAccepted?: boolean; orderId?: string; number?: number | string; items?: string; itemCount?: number; total?: number; shopListId?: string; title?: string; body?: string; url?: string };
       if (message.channel === "push") {
         if (!message.user_id) throw new Error("Push notification is missing its recipient.");
         const { data: subscriptions, error: subscriptionsError } = await admin.from("push_subscriptions")
-          .select("id,endpoint,keys").eq("user_id", message.user_id).eq("kind", "webpush");
+          .select("id,kind,endpoint,keys").eq("user_id", message.user_id);
         if (subscriptionsError) throw subscriptionsError;
         if (!subscriptions?.length) {
           const { error: skippedError } = await admin.from("notification_outbox").update({ status: "skipped" }).eq("id", message.id);
           if (skippedError) throw skippedError;
           continue;
         }
-        const { publicKey, privateKey, subject } = getVapidConfig();
-        if (!publicKey || !privateKey) throw new Error("Web Push VAPID keys are not configured.");
-        setVapidDetails(subject, publicKey, privateKey);
-        for (const subscription of subscriptions) {
+        const webSubscriptions = subscriptions.filter((subscription) => subscription.kind === "webpush");
+        const fcmSubscriptions = subscriptions.filter((subscription) => subscription.kind === "fcm");
+        if (webSubscriptions.length) {
+          const { publicKey, privateKey, subject } = getVapidConfig();
+          if (!publicKey || !privateKey) throw new Error("Web Push VAPID keys are not configured.");
+          setVapidDetails(subject, publicKey, privateKey);
+          for (const subscription of webSubscriptions) {
+            try {
+              await sendNotification(
+                { endpoint: subscription.endpoint, keys: subscription.keys as { p256dh: string; auth: string } },
+                JSON.stringify(payload),
+              );
+            } catch (sendError) {
+              const statusCode = sendError instanceof Error && "statusCode" in sendError ? sendError.statusCode : undefined;
+              if (statusCode === 404 || statusCode === 410) {
+                const { error: deleteError } = await admin.from("push_subscriptions").delete().eq("id", subscription.id);
+                if (deleteError) throw deleteError;
+                continue;
+              }
+              throw sendError;
+            }
+          }
+        }
+        for (const subscription of fcmSubscriptions) {
           try {
-            await sendNotification(
-              { endpoint: subscription.endpoint, keys: subscription.keys as { p256dh: string; auth: string } },
-              JSON.stringify(payload),
-            );
+            await sendFcmNotification(subscription.endpoint, {
+              title: payload.title ?? "Fetcha update",
+              body: payload.body ?? "You have a new update from Fetcha.",
+              url: payload.url ?? "/",
+            });
           } catch (sendError) {
-            const statusCode = sendError instanceof Error && "statusCode" in sendError ? sendError.statusCode : undefined;
-            if (statusCode === 404 || statusCode === 410) {
+            if (isInvalidFcmToken(sendError)) {
               const { error: deleteError } = await admin.from("push_subscriptions").delete().eq("id", subscription.id);
               if (deleteError) throw deleteError;
               continue;

@@ -1,0 +1,60 @@
+{
+  "apexHost": "getfetcha.co.za",
+  "wwwHost": "www.getfetcha.co.za",
+  "supportPath": "/support/customers",
+  "androidApps": [
+    {
+      "flavor": "customer",
+      "role": "customer",
+      "name": "Fetcha",
+      "host": "app.getfetcha.co.za",
+      "applicationId": "co.za.freshamade.app",
+      "startPath": "/order",
+      "routePrefix": "/order",
+      "userAgent": "FetchaNative/customer",
+      "launcherIcon": "ic_fetcha_customer",
+      "splashColor": "#004F50"
+    },
+    {
+      "flavor": "driver",
+      "role": "driver",
+      "name": "Fetcha Driver",
+      "host": "driver.getfetcha.co.za",
+      "applicationId": "co.za.freshamade.app.driver",
+      "startPath": "/driver",
+      "routePrefix": "/driver",
+      "userAgent": "FetchaNative/driver",
+      "launcherIcon": "ic_fetcha_driver",
+      "splashColor": "#073B3A"
+    },
+    {
+      "flavor": "vendor",
+      "role": "vendor",
+      "name": "Fetcha Vendor",
+      "host": "vendor.getfetcha.co.za",
+      "applicationId": "co.za.freshamade.app.vendor",
+      "startPath": "/vendor",
+      "routePrefix": "/vendor",
+      "userAgent": "FetchaNative/vendor",
+      "launcherIcon": "ic_fetcha_vendor",
+      "splashColor": "#E9F7F5"
+    }
+  ],
+  "portalHosts": [
+    {
+      "role": "vendor",
+      "host": "vendor.getfetcha.co.za",
+      "routePrefix": "/vendor"
+    },
+    {
+      "role": "driver",
+      "host": "driver.getfetcha.co.za",
+      "routePrefix": "/driver"
+    },
+    {
+      "role": "admin",
+      "host": "admin.getfetcha.co.za",
+      "routePrefix": "/admin"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "appId": "co.za.freshamade.app",
+  "appName": "Fetcha",
+  "webDir": "public",
+  "server": {
+    "url": "https://app.getfetcha.co.za/order",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "appendUserAgent": "FetchaNative/customer"
+  }
+}

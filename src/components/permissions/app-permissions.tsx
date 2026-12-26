@@ -5,6 +5,7 @@ import { PushSubscribe } from "@/components/customer/push-subscribe";
 import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
+import { nativePushTokenKey } from "@/components/customer/native-push-subscribe";
 
 type AppRole = "customer" | "vendor" | "driver" | "admin";
 type LocationState = "checking" | "granted" | "prompt" | "denied" | "unsupported";
@@ -114,12 +115,22 @@ export function AppPermissionPrompt({ app }: { app: AppRole }) {
 
   const checkPermissions = useCallback(async () => {
     if (typeof window === "undefined") return;
-    const [location, registration] = await Promise.all([
-      locationState(),
-      "serviceWorker" in navigator ? navigator.serviceWorker.getRegistration().catch(() => undefined) : Promise.resolve(undefined),
-    ]);
+    const location = await locationState();
     setLocationSupported(location !== "unsupported");
     setLocationGranted(location === "granted");
+    if (Capacitor.isNativePlatform()) {
+      const response = await fetch("/api/push/subscribe", { cache: "no-store" });
+      if (!response.ok) throw new Error("Could not check native notification settings.");
+      const settings = await response.json() as { nativePushConfigured?: boolean };
+      const supported = settings.nativePushConfigured === true;
+      setPushSupported(supported);
+      const enabled = supported && Boolean(localStorage.getItem(nativePushTokenKey()));
+      setPushEnabled(enabled);
+      return { locationNeedsPermission: location !== "granted" && location !== "unsupported", pushNeedsSetup: supported && !enabled };
+    }
+    const registration = "serviceWorker" in navigator
+      ? await navigator.serviceWorker.getRegistration().catch(() => undefined)
+      : undefined;
     const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
     setPushSupported(supported);
     const subscription = registration ? await registration.pushManager.getSubscription().catch(() => null) : null;
@@ -160,7 +171,9 @@ export function AppPermissionPrompt({ app }: { app: AppRole }) {
       <p className="cm-permission-intro">Allow location and notifications so Fetcha can provide relevant updates. You can change these later in account settings.</p>
       {locationSupported && !locationGranted && <LocationPermissionSettings app={app} embedded onGranted={() => { setLocationGranted(true); finishIfEnabled(); }} />}
       {pushSupported && !pushEnabled && <PushSubscribe app={app} embedded onEnabled={() => { setPushEnabled(true); finishIfEnabled(); }} />}
-      {!locationSupported && !pushSupported && <p className="cm-permission-status" role="status">This browser does not support location or push notifications.</p>}
+      {!locationSupported && !pushSupported && <p className="cm-permission-status" role="status">
+        {Capacitor.isNativePlatform() ? "Native notifications are not configured for this app yet." : "This browser does not support location or push notifications."}
+      </p>}
       <button className="cm-button cm-button--secondary cm-permission-secondary" type="button" onClick={dismiss}>Not now</button>
     </section>
   </div>;

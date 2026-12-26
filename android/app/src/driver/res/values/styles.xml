@@ -1,0 +1,12 @@
+<resources>
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/app_splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_fetcha_driver</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+        <item name="android:background">@drawable/splash</item>
+        <item name="android:statusBarColor">@color/app_splash_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">@color/app_splash_background</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

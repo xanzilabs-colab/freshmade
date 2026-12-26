@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import appConfig from "../config/fetcha-apps.json";
 
 const protectedApps = ["vendor", "driver", "admin"] as const;
 const protectedPrefixes = [
@@ -17,19 +18,49 @@ function hasSessionCookie(request: NextRequest) {
 }
 
 export async function middleware(request: NextRequest) {
-  const host = request.headers.get("host")?.split(":")[0].toLowerCase();
-  const portalHosts = [
-    { app: "vendor", host: process.env.VENDOR_APP_HOST?.toLowerCase() },
-    { app: "driver", host: process.env.DRIVER_APP_HOST?.toLowerCase() },
-    { app: "admin", host: process.env.ADMIN_APP_HOST?.toLowerCase() },
-  ];
-  const portal = portalHosts.find((item) => item.host && item.host === host);
+  const host = request.nextUrl.hostname.toLowerCase();
   const originalPath = request.nextUrl.pathname;
-  const orderHost = process.env.ORDER_APP_HOST?.toLowerCase();
-  const path = orderHost && orderHost === host && originalPath === "/"
-    ? "/order"
-    : portal && originalPath !== "/auth/callback" && !originalPath.startsWith(`/${portal.app}`) && !originalPath.startsWith("/api/")
-      ? `/${portal.app}${originalPath === "/" ? "" : originalPath}`
+  if (host === appConfig.wwwHost) {
+    return NextResponse.redirect(new URL(`https://${appConfig.apexHost}${request.nextUrl.pathname}${request.nextUrl.search}`, request.url), 308);
+  }
+  if (host === appConfig.apexHost && originalPath === "/support") {
+    return NextResponse.redirect(new URL(`/#${appConfig.supportPath}`, request.url), 308);
+  }
+
+  const nativeApp = appConfig.androidApps.find((app) => request.headers.get("user-agent")?.includes(app.userAgent));
+  const sharedNativePath = originalPath.startsWith("/api/")
+    || originalPath.startsWith("/auth/")
+    || originalPath.startsWith("/_next/")
+    || originalPath.startsWith("/.well-known/");
+  const deniedNativePath = nativeApp && !sharedNativePath && (
+    originalPath === "/admin" || originalPath.startsWith("/admin/")
+    || (nativeApp.role === "customer" && (
+      originalPath === "/vendor" || originalPath.startsWith("/vendor/")
+      || originalPath === "/driver" || originalPath.startsWith("/driver/")
+    ))
+    || (nativeApp.role === "vendor" && (
+      originalPath === "/driver" || originalPath.startsWith("/driver/")
+      || originalPath === "/order" || originalPath.startsWith("/order/")
+      || originalPath === "/account" || originalPath.startsWith("/account/")
+    ))
+    || (nativeApp.role === "driver" && (
+      originalPath === "/vendor" || originalPath.startsWith("/vendor/")
+      || originalPath === "/order" || originalPath.startsWith("/order/")
+      || originalPath === "/account" || originalPath.startsWith("/account/")
+    ))
+  );
+  if (deniedNativePath && nativeApp) {
+    return NextResponse.redirect(new URL(nativeApp.startPath, `https://${nativeApp.host}`));
+  }
+
+  const appHost = appConfig.androidApps.find((app) => app.host === host);
+  const portal = appConfig.portalHosts.find((item) => item.host === host);
+  const routePrefix = portal?.routePrefix;
+  const alreadyPrefixed = routePrefix && (originalPath === routePrefix || originalPath.startsWith(`${routePrefix}/`));
+  const path = routePrefix && !alreadyPrefixed && !originalPath.startsWith("/api/") && !originalPath.startsWith("/auth/")
+    ? `${routePrefix}${originalPath === "/" ? "" : originalPath}`
+    : appHost && originalPath === "/"
+      ? appHost.startPath
       : originalPath;
   const rewriteUrl = path === originalPath ? null : new URL(`${path}${request.nextUrl.search}`, request.url);
   const isProtectedPrefix = protectedPrefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
@@ -56,5 +87,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|sw.js|robots.txt|.*\\.(?:png|jpg|jpeg|svg|webp|webmanifest|apk)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|\\.well-known|favicon.ico|sw.js|robots.txt|.*\\.(?:avif|css|eot|gif|ico|jpeg|jpg|js|json|map|mjs|mp3|mp4|otf|pdf|png|svg|ttf|txt|webm|webmanifest|webp|woff2?|xml|zip|apk)$).*)"],
 };

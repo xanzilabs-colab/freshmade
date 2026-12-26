@@ -8,7 +8,7 @@ import "./landing-home.css";
 
 /* Replace this before launch. It is shown in the footer exactly like the HTML reference. */
 const COMPANY_NO = "[add registration number]";
-const SUPPORT_EMAIL = "support@fetcha.app";
+const SUPPORT_EMAIL = "support@getfetcha.co.za";
 
 const examples = [
   ["kota and chips", "Food"],
