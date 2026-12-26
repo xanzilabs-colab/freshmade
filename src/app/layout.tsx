@@ -14,6 +14,7 @@ export const metadata: Metadata = {
   description: "Fetcha brings you fast food, groceries, alcohol and more. Send a list and a rider will find it, buy it and deliver it. Send parcels too.",
   manifest: "/manifest.webmanifest?v=3",
   applicationName: "Fetcha",
+  appleWebApp: { capable: true, title: "Fetcha", statusBarStyle: "default" },
   icons: {
     icon: [
       { url: "/fetcha-assets/favicon.png?v=3", type: "image/png", sizes: "512x512" },

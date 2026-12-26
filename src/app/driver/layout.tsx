@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: "Driver portal | Fetcha",
   robots: { index: false, follow: false },
   manifest: "/driver/manifest.webmanifest?v=2",
+  appleWebApp: { capable: true, title: "Fetcha Driver", statusBarStyle: "default" },
   icons: {
     icon: [
       { url: "/icons/driver/favicon.ico", type: "image/x-icon" },

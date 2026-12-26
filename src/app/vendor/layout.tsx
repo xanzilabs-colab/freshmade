@@ -5,6 +5,7 @@ export const metadata: Metadata = {
   title: "Vendor portal | Fetcha",
   robots: { index: false, follow: false },
   manifest: "/vendor/manifest.webmanifest?v=2",
+  appleWebApp: { capable: true, title: "Fetcha Vendor", statusBarStyle: "default" },
   icons: {
     icon: [
       { url: "/icons/vendor/favicon.ico", type: "image/x-icon" },
