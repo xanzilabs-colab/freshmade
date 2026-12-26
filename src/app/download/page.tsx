@@ -1,24 +1,22 @@
 import Link from "next/link";
+import appConfig from "../../../config/fetcha-apps.json";
 
 export default function Download() {
   return (
     <main className="mx-auto min-h-screen max-w-xl space-y-4 px-4 py-8">
       <Link className="font-bold text-[var(--primary-700)]" href="/">{"<"} Fetcha</Link>
       <h1 className="pt-4 text-3xl font-black">Take Fetcha with you</h1>
-      <p className="leading-6 text-[var(--text-2)]">Choose an app to continue. You can add it to your phone’s home screen from your browser menu.</p>
-      <section id="customer" className="card p-5">
-        <h2 className="font-bold">Customer app</h2>
-        <Link className="btn btn-primary mt-4 inline-flex" href="/order">Open customer ordering</Link>
-      </section>
-      <section id="vendor" className="card p-5">
-        <h2 className="font-bold">Vendor app</h2>
-        <Link className="btn btn-primary mt-4 inline-flex" href="/vendor/login">Open the vendor portal</Link>
-      </section>
-      <section id="driver" className="card p-5">
-        <h2 className="font-bold">Driver app</h2>
-        <Link className="btn btn-primary mt-4 inline-flex" href="/driver/login">Open the driver portal</Link>
-      </section>
-      <p className="text-sm leading-6 text-[var(--muted)]">Standalone Android APK downloads are not included in this repository yet. These links open the corresponding web apps instead.</p>
+      <p className="leading-6 text-[var(--text-2)]">Download the Android app for your role, or keep using Fetcha on the web. iPhone apps are coming soon.</p>
+      {appConfig.androidApps.map((app) => (
+        <section key={app.role} id={app.role} className="card p-5">
+          <h2 className="font-bold">{app.name}</h2>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <a className="btn btn-primary inline-flex" href={app.downloadPath} download>Download Android app</a>
+            <a className="btn btn-secondary inline-flex" href={`https://${app.host}${app.startPath}`}>Open on web</a>
+          </div>
+          <p className="mt-3 text-sm text-[var(--muted)]">iPhone app coming soon.</p>
+        </section>
+      ))}
     </main>
   );
 }

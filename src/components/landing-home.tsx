@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { geocode, reverseGeocode } from "@/lib/maps/tomtom";
+import { isIosDevice } from "@/lib/device-platform";
+import appConfig from "../../config/fetcha-apps.json";
 import { LandingDocument, type LandingRoute } from "./landing-documents";
 import "./landing-home.css";
 
@@ -19,11 +20,29 @@ const examples = [
   ["a box to my sister", "Parcel"],
 ] as const;
 
+type AppRole = (typeof appConfig.androidApps)[number]["role"];
+
+function getApp(role: AppRole) {
+  const app = appConfig.androidApps.find((entry) => entry.role === role);
+  if (!app) throw new Error(`Missing app configuration for ${role}`);
+  return app;
+}
+
+const APPS = {
+  customer: getApp("customer"),
+  driver: getApp("driver"),
+  vendor: getApp("vendor"),
+};
 const APK = {
-  customer: "/downloads/Fetcha.apk",
-  vendor: "/downloads/Fetcha-Vendor.apk",
-  rider: "/downloads/Fetcha-Rider.apk",
-} as const;
+  customer: APPS.customer.downloadPath,
+  driver: APPS.driver.downloadPath,
+  vendor: APPS.vendor.downloadPath,
+};
+const WEB_URL = {
+  customer: `https://${APPS.customer.host}`,
+  driver: `https://${APPS.driver.host}`,
+  vendor: `https://${APPS.vendor.host}`,
+};
 
 function Header({ open, setOpen, onLegalLink }: { open: boolean; setOpen: (value: boolean) => void; onLegalLink: () => void }) {
   const close = () => setOpen(false);
@@ -58,7 +77,7 @@ function Header({ open, setOpen, onLegalLink }: { open: boolean; setOpen: (value
   </header>;
 }
 
-function Footer({ onLegalLink }: { onLegalLink: () => void }) {
+function Footer({ onLegalLink, isIos }: { onLegalLink: () => void; isIos: boolean }) {
   return <footer>
     <div className="w">
       <div className="ft">
@@ -68,11 +87,12 @@ function Footer({ onLegalLink }: { onLegalLink: () => void }) {
         </div>
         <div>
           <h4>Get started</h4>
-          <Link href="/account/sign-up">Customer sign up (web)</Link>
-          <Link href="/vendor/login">Vendor sign up (web)</Link>
-          <a href={APK.customer} download>Customer app</a>
-          <a href={APK.vendor} download>Vendor app</a>
-          <a href={APK.rider} download>Rider app</a>
+          <a href={`${WEB_URL.customer}/account/sign-up`}>Customer sign up (web)</a>
+          <a href={`${WEB_URL.vendor}/vendor/login`}>Vendor sign up (web)</a>
+          <a href={`${WEB_URL.driver}/driver/apply`}>Driver application (web)</a>
+          {!isIos && <a href={APK.customer} download>Customer app</a>}
+          {!isIos && <a href={APK.vendor} download>Vendor app</a>}
+          {!isIos && <a href={APK.driver} download>Driver app</a>}
           <a href="#apps">iPhone, coming soon</a>
         </div>
         <div>
@@ -358,7 +378,7 @@ function Hero() {
               <div className="res" hidden={!result}>
                 <div className="stamp" aria-hidden="true">got it</div>
                 <div><small>Delivering to</small><strong>{result}</strong></div>
-                <Link className="btn" href="/account/sign-up">Create your account to order</Link>
+                <a className="btn" href={`${WEB_URL.customer}/account/sign-up`}>Create your account to order</a>
               </div>
             </div>
           </form>
@@ -368,7 +388,7 @@ function Hero() {
   </section>;
 }
 
-function Sections() {
+function Sections({ isIos }: { isIos: boolean }) {
   return <>
     <Hero />
     <section className="sec" id="what">
@@ -383,9 +403,9 @@ function Sections() {
     </section>
     <section className="sec" id="join" style={{ paddingTop: 0 }}>
       <div className="w">
-        <div className="row"><h2 className="d">order</h2><p>Food, groceries, errands and parcels. Create your account on the web in minutes, no download needed.</p><Link className="go" href="/account/sign-up">Sign up as a customer</Link></div>
-        <div className="row"><h2 className="d">sell</h2><p>Run your menu, orders and payouts. Register your shop on the web, no download needed.</p><Link className="go" href="/vendor/login">Sign up as a vendor</Link></div>
-        <div className="row"><h2 className="d">ride</h2><p>Deliver on your schedule. See what a job pays before you accept.</p><a className="go" href="#apps">Get the rider app</a></div>
+        <div className="row"><h2 className="d">order</h2><p>Food, groceries, errands and parcels. Create your account on the web in minutes, no download needed.</p><a className="go" href={`${WEB_URL.customer}/account/sign-up`}>Sign up as a customer</a></div>
+        <div className="row"><h2 className="d">sell</h2><p>Run your menu, orders and payouts. Register your shop on the web, no download needed.</p><a className="go" href={`${WEB_URL.vendor}/vendor/login`}>Sign up as a vendor</a></div>
+        <div className="row"><h2 className="d">ride</h2><p>Deliver on your schedule. See what a job pays before you accept.</p><a className="go" href={`${WEB_URL.driver}/driver/apply`}>Apply as a driver</a></div>
       </div>
     </section>
     <section className="sec ap" id="apps">
@@ -395,12 +415,23 @@ function Sections() {
           <p className="lede">Create your account on the web, no download needed. Prefer an app? Android is ready now, iPhone coming soon.</p>
         </div>
         <div className="apps">
-          <Link href="/account/sign-up">Customer account<span>Sign up on web</span></Link>
-          <Link href="/vendor/login">Vendor account<span>Sign up on web</span></Link>
-          <a href={APK.customer} download>Customer app<span>Download</span></a>
-          <a href={APK.vendor} download>Vendor app<span>Download</span></a>
-          <a href={APK.rider} download>Rider app<span>Download</span></a>
-          <a className="off" href="#apps" aria-disabled="true">iPhone<span>Coming soon</span></a>
+          <a href={`${WEB_URL.customer}/account/sign-up`}>Customer account<span>Sign up on web</span></a>
+          <a href={`${WEB_URL.vendor}/vendor/login`}>Vendor account<span>Sign up on web</span></a>
+          <a href={`${WEB_URL.driver}/driver/apply`}>Driver application<span>Apply on web</span></a>
+          {isIos ? (
+            <>
+              <a className="off" href="#apps" aria-disabled="true">Customer app<span>iPhone · Coming soon</span></a>
+              <a className="off" href="#apps" aria-disabled="true">Vendor app<span>iPhone · Coming soon</span></a>
+              <a className="off" href="#apps" aria-disabled="true">Driver app<span>iPhone · Coming soon</span></a>
+            </>
+          ) : (
+            <>
+              <a href={APK.customer} download>Customer app<span>Download Android app</span></a>
+              <a href={APK.vendor} download>Vendor app<span>Download Android app</span></a>
+              <a href={APK.driver} download>Driver app<span>Download Android app</span></a>
+            </>
+          )}
+          {!isIos && <a className="off" href="#apps" aria-disabled="true">iPhone<span>Coming soon</span></a>}
         </div>
       </div>
     </section>
@@ -408,7 +439,7 @@ function Sections() {
       <div className="w">
         <h2 className="d">questions?</h2>
         <div>
-          <details><summary>Do I need to download the app?</summary><p>No. Customers can create an account at <Link href="/account/sign-up"><b>our web account page</b></Link> and vendors can register at <Link href="/vendor/login"><b>our vendor page</b></Link>. The Android apps are optional, and riders use the Rider app.</p></details>
+          <details><summary>Do I need to download the app?</summary><p>No. Customers can create an account at <a href={`${WEB_URL.customer}/account/sign-up`}><b>our web account page</b></a> and vendors can register at <a href={`${WEB_URL.vendor}/vendor/login`}><b>our vendor page</b></a>. The Android apps are optional, and drivers can apply on the <a href={`${WEB_URL.driver}/driver/apply`}><b>driver website</b></a>.</p></details>
           <details><summary>What can I order on Fetcha?</summary><p>Fast food and takeaways, groceries, alcohol (18+ only) and other things from local shops. You can also send an errand or a parcel.</p></details>
           <details><summary>What if it isn&apos;t on the app?</summary><p>Send an errand. Give us your list and a rider goes to find it, buys it and delivers it to you.</p></details>
           <details><summary>Which areas do you serve?</summary><p>We are growing area by area. Enter your address in the app to see what is available near you.</p></details>
@@ -422,7 +453,12 @@ function Sections() {
 export default function LandingHome({ route }: { route: LandingRoute | null }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [hideCta, setHideCta] = useState(false);
+  const [isIos, setIsIos] = useState(false);
   const onLegalLink = () => window.scrollTo(0, 0);
+
+  useEffect(() => {
+    setIsIos(isIosDevice());
+  }, []);
 
   useEffect(() => {
     document.body.style.overflow = menuOpen ? "hidden" : "";
@@ -457,8 +493,8 @@ export default function LandingHome({ route }: { route: LandingRoute | null }) {
 
   return <div className={`fl${menuOpen ? " mo" : ""}`}>
     <Header open={menuOpen} setOpen={setMenuOpen} onLegalLink={onLegalLink} />
-    <main id="app">{route ? <LandingDocument route={route} /> : <Sections />}</main>
-    <Footer onLegalLink={onLegalLink} />
+    <main id="app">{route ? <LandingDocument route={route} /> : <Sections isIos={isIos} />}</main>
+    <Footer onLegalLink={onLegalLink} isIos={isIos} />
     {!route && <a className={`mb${hideCta ? " off" : ""}`} href="#apps">Get started<span>Web or Android</span></a>}
   </div>;
 }

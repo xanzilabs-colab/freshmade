@@ -1,6 +1,6 @@
 # Fetcha domains and Android apps
 
-The host and Android application IDs are centralized in [`config/fetcha-apps.json`](../../config/fetcha-apps.json). Deploy this repository once; the middleware routes each hostname to the existing page tree. Production browser auth cookies are scoped to `.getfetcha.co.za`. Capacitor WebViews keep their own app-local storage, so signing into one installed app does not sign in the other apps or the user's browser.
+The host, Android application IDs, and APK download paths are centralized in [`config/fetcha-apps.json`](../../config/fetcha-apps.json). Deploy this repository once; the middleware routes each hostname to the existing page tree. Browser auth cookies are host-only, so customer, vendor, and driver subdomains do not share signed-in accounts. Capacitor apps also have separate Android package IDs and app-local WebView storage.
 
 ## Vercel domains and DNS
 

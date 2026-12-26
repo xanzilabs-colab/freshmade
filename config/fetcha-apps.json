@@ -11,6 +11,7 @@
       "applicationId": "co.za.freshamade.app",
       "startPath": "/order",
       "routePrefix": "/order",
+      "downloadPath": "/downloads/Fetcha-Customer.apk",
       "userAgent": "FetchaNative/customer",
       "launcherIcon": "ic_fetcha_customer",
       "splashColor": "#004F50"
@@ -23,6 +24,7 @@
       "applicationId": "co.za.freshamade.app.driver",
       "startPath": "/driver",
       "routePrefix": "/driver",
+      "downloadPath": "/downloads/Fetcha-Driver.apk",
       "userAgent": "FetchaNative/driver",
       "launcherIcon": "ic_fetcha_driver",
       "splashColor": "#073B3A"
@@ -35,6 +37,7 @@
       "applicationId": "co.za.freshamade.app.vendor",
       "startPath": "/vendor",
       "routePrefix": "/vendor",
+      "downloadPath": "/downloads/Fetcha-Vendor.apk",
       "userAgent": "FetchaNative/vendor",
       "launcherIcon": "ic_fetcha_vendor",
       "splashColor": "#E9F7F5"

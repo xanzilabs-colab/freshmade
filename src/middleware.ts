@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import appConfig from "../config/fetcha-apps.json";
+import { isSupabaseSessionCookie } from "./lib/supabase/cookie-options";
 
 const protectedApps = ["vendor", "driver", "admin"] as const;
 const protectedPrefixes = [
@@ -12,19 +13,35 @@ const protectedPrefixes = [
 ];
 
 function hasSessionCookie(request: NextRequest) {
-  return request.cookies
-    .getAll()
-    .some((cookie) => cookie.name.startsWith("sb-") && cookie.name.includes("-auth-token"));
+  return request.cookies.getAll().some((cookie) => isSupabaseSessionCookie(cookie.name));
+}
+
+function clearLegacySharedCookies(request: NextRequest, response: NextResponse) {
+  const host = request.nextUrl.hostname.toLowerCase();
+  if (host !== appConfig.apexHost && !host.endsWith(`.${appConfig.apexHost}`)) return response;
+
+  for (const cookie of request.cookies.getAll()) {
+    if (!isSupabaseSessionCookie(cookie.name)) continue;
+    response.cookies.set(cookie.name, "", {
+      domain: `.${appConfig.apexHost}`,
+      path: "/",
+      maxAge: 0,
+      expires: new Date(0),
+      secure: true,
+      sameSite: "lax",
+    });
+  }
+  return response;
 }
 
 export async function middleware(request: NextRequest) {
   const host = request.nextUrl.hostname.toLowerCase();
   const originalPath = request.nextUrl.pathname;
   if (host === appConfig.wwwHost) {
-    return NextResponse.redirect(new URL(`https://${appConfig.apexHost}${request.nextUrl.pathname}${request.nextUrl.search}`, request.url), 308);
+    return clearLegacySharedCookies(request, NextResponse.redirect(new URL(`https://${appConfig.apexHost}${request.nextUrl.pathname}${request.nextUrl.search}`, request.url), 308));
   }
   if (host === appConfig.apexHost && originalPath === "/support") {
-    return NextResponse.redirect(new URL(`/#${appConfig.supportPath}`, request.url), 308);
+    return clearLegacySharedCookies(request, NextResponse.redirect(new URL(`/#${appConfig.supportPath}`, request.url), 308));
   }
 
   const nativeApp = appConfig.androidApps.find((app) => request.headers.get("user-agent")?.includes(app.userAgent));
@@ -50,7 +67,7 @@ export async function middleware(request: NextRequest) {
     ))
   );
   if (deniedNativePath && nativeApp) {
-    return NextResponse.redirect(new URL(nativeApp.startPath, `https://${nativeApp.host}`));
+    return clearLegacySharedCookies(request, NextResponse.redirect(new URL(nativeApp.startPath, `https://${nativeApp.host}`)));
   }
 
   const appHost = appConfig.androidApps.find((app) => app.host === host);
@@ -68,11 +85,11 @@ export async function middleware(request: NextRequest) {
     if (!hasSessionCookie(request)) {
       const signInUrl = new URL("/sign-in", request.url);
       signInUrl.searchParams.set("next", path);
-      return NextResponse.redirect(signInUrl);
+      return clearLegacySharedCookies(request, NextResponse.redirect(signInUrl));
     }
   }
   const app = protectedApps.find((name) => path === `/${name}` || path.startsWith(`/${name}/`));
-  if (!app) return rewriteUrl ? NextResponse.rewrite(rewriteUrl) : NextResponse.next();
+  if (!app) return clearLegacySharedCookies(request, rewriteUrl ? NextResponse.rewrite(rewriteUrl) : NextResponse.next());
 
   const isPublicDemo = app === "vendor" && path === "/vendor/demo/18000000-0000-4000-8000-000000000001";
   const isPublic = path === `/${app}/login`
@@ -80,10 +97,10 @@ export async function middleware(request: NextRequest) {
     || isPublicDemo
     || (app === "vendor" && path === "/vendor/google-signup")
     || (app === "driver" && path === "/driver/apply");
-  if (isPublic) return rewriteUrl ? NextResponse.rewrite(rewriteUrl, { request }) : NextResponse.next({ request });
+  if (isPublic) return clearLegacySharedCookies(request, rewriteUrl ? NextResponse.rewrite(rewriteUrl, { request }) : NextResponse.next({ request }));
 
-  if (!hasSessionCookie(request)) return NextResponse.redirect(new URL(`/${app}/login`, request.url));
-  return rewriteUrl ? NextResponse.rewrite(rewriteUrl, { request }) : NextResponse.next({ request });
+  if (!hasSessionCookie(request)) return clearLegacySharedCookies(request, NextResponse.redirect(new URL(`/${app}/login`, request.url)));
+  return clearLegacySharedCookies(request, rewriteUrl ? NextResponse.rewrite(rewriteUrl, { request }) : NextResponse.next({ request }));
 }
 
 export const config = {

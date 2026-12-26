@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { NextRequest } from "next/server";
+import { middleware } from "@/middleware";
+import { isSupabaseSessionCookie, supabaseCookieOptions } from "@/lib/supabase/cookie-options";
+
+describe("Supabase cookie scope", () => {
+  it("keeps browser auth cookies scoped to the current hostname", () => {
+    expect(supabaseCookieOptions).not.toHaveProperty("domain");
+  });
+
+  it("recognizes auth-token chunks without matching OAuth verifier cookies", () => {
+    expect(isSupabaseSessionCookie("sb-project-auth-token")).toBe(true);
+    expect(isSupabaseSessionCookie("sb-project-auth-token.0")).toBe(true);
+    expect(isSupabaseSessionCookie("sb-project-auth-token-code-verifier")).toBe(false);
+  });
+
+  it("expires legacy shared-domain auth cookies on Fetcha subdomains", async () => {
+    const request = new NextRequest("https://vendor.getfetcha.co.za/vendor/login", {
+      headers: {
+        cookie: [
+          "sb-project-auth-token=legacy-session",
+          "sb-project-auth-token.0=legacy-chunk",
+          "sb-project-auth-token-code-verifier=keep-for-oauth",
+        ].join("; "),
+      },
+    });
+
+    const response = await middleware(request);
+    const setCookie = response.headers.get("set-cookie") ?? "";
+    expect(setCookie).toContain("sb-project-auth-token=;");
+    expect(setCookie).toContain("sb-project-auth-token.0=;");
+    expect(setCookie).toContain("Domain=.getfetcha.co.za");
+    expect(setCookie).not.toContain("auth-token-code-verifier");
+  });
+});

@@ -1,11 +1,27 @@
 "use client";
 
 import Image from "next/image";
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import appConfig from "../../config/fetcha-apps.json";
+import { isIosDevice } from "@/lib/device-platform";
 
 type Props = { img: Record<string, string> };
 
 type MenuItemStyle = CSSProperties & { "--i": number };
+
+type AppRole = (typeof appConfig.androidApps)[number]["role"];
+
+function getAppDownloadPath(role: AppRole) {
+  const app = appConfig.androidApps.find((entry) => entry.role === role);
+  if (!app) throw new Error(`Missing app configuration for ${role}`);
+  return app.downloadPath;
+}
+
+const APK = {
+  customer: getAppDownloadPath("customer"),
+  driver: getAppDownloadPath("driver"),
+  vendor: getAppDownloadPath("vendor"),
+};
 
 function menuItemStyle(index: number): MenuItemStyle {
   return { "--i": index };
@@ -58,6 +74,12 @@ export function MobileLandingHeader() {
 }
 
 export default function MobileLanding({ img }: Props) {
+  const [isIos, setIsIos] = useState(false);
+
+  useEffect(() => {
+    setIsIos(isIosDevice());
+  }, []);
+
   return (
     <div className="mv">
       {/* HERO */}
@@ -162,10 +184,20 @@ export default function MobileLanding({ img }: Props) {
           <h2>Come hungry. Leave happy.</h2>
           <p>Find the good food being made around you. Fetcha is on Android now, with iPhone coming soon.</p>
           <div className="m-apps">
-            <a href="/order">Customer app<span>Open</span></a>
-            <a href="/vendor/login">Vendor app<span>Open</span></a>
-            <a href="/driver/login">Rider app<span>Open</span></a>
-            <a className="off" href="#m-download">iPhone<span>Coming soon</span></a>
+            {isIos ? (
+              <>
+                <a className="off" href="#m-download" aria-disabled="true">Customer app<span>iPhone · Coming soon</span></a>
+                <a className="off" href="#m-download" aria-disabled="true">Vendor app<span>iPhone · Coming soon</span></a>
+                <a className="off" href="#m-download" aria-disabled="true">Driver app<span>iPhone · Coming soon</span></a>
+              </>
+            ) : (
+              <>
+                <a href={APK.customer} download>Customer app<span>Download Android app</span></a>
+                <a href={APK.vendor} download>Vendor app<span>Download Android app</span></a>
+                <a href={APK.driver} download>Driver app<span>Download Android app</span></a>
+                <a className="off" href="#m-download">iPhone<span>Coming soon</span></a>
+              </>
+            )}
           </div>
         </div>
       </section>
