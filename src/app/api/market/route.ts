@@ -29,6 +29,12 @@ function missingParentColumn(error: { code?: string; message?: string; details?:
 
 type CatalogueProductRow = {
   id: string;
+  name: string;
+  description: string | null;
+  brand: string | null;
+  size_label: string | null;
+  price_cents: number;
+  image_path: string | null;
   department_id: string | null;
   category_id: string | null;
   subcategory_id: string | null;
@@ -47,12 +53,12 @@ async function fetchCatalogueClassifications(admin: ReturnType<typeof supabaseAd
   const ids = [...new Set(productIds)];
   for (let offset = 0; offset < ids.length; offset += pageSize) {
     const { data, error } = await admin.from("shop_catalogue_products")
-      .select("id,department_id,category_id,subcategory_id")
+      .select("id,name,description,brand,size_label,price_cents,image_path,department_id,category_id,subcategory_id")
       .eq("is_active", true)
       .in("id", ids.slice(offset, offset + pageSize));
     if (isMissingShopCatalogueProductSubcategoryColumn(error)) {
       const legacyResult = await admin.from("shop_catalogue_products")
-        .select("id,department_id,category_id")
+        .select("id,name,description,brand,size_label,price_cents,image_path,department_id,category_id")
         .eq("is_active", true)
         .in("id", ids.slice(offset, offset + pageSize));
       if (legacyResult.error) throw legacyResult.error;
@@ -401,6 +407,7 @@ export async function GET(request: Request) {
   const catalogueDepartmentById = new Map((catalogueDepartments ?? []).map((department) => [department.id, department]));
   const catalogueCategoryById = new Map((catalogueCategories ?? []).map((category) => [category.id, category]));
   const catalogueSubcategoryById = new Map((catalogueSubcategories ?? []).map((subcategory) => [subcategory.id, subcategory]));
+  const catalogueProductById = new Map(catalogueProducts.map((product) => [product.id, product]));
   const catalogueClassificationById = new Map(catalogueProducts.map((product) => [product.id, {
     departmentId: product.department_id as string | null,
     departmentName: catalogueDepartmentById.get(product.department_id as string)?.name ?? null,
@@ -469,11 +476,17 @@ export async function GET(request: Request) {
         prep_minutes: number | null;
         deleted_at: string | null;
         product_images?: { path: string; sort_order: number }[];
-      }[] | null) ?? []).filter((product) => !product.deleted_at).map((product) => {
+      }[] | null) ?? []).filter((product) => !product.deleted_at
+        && (!product.catalogue_product_id || catalogueProductById.has(product.catalogue_product_id))).map((product) => {
+        const catalogueProduct = product.catalogue_product_id
+          ? catalogueProductById.get(product.catalogue_product_id)
+          : null;
         const catalogueClassification = product.catalogue_product_id
           ? catalogueClassificationById.get(product.catalogue_product_id)
           : null;
-        const menuSubcategoryId = menuProductSubcategoryIds.get(product.id) ?? null;
+        const menuSubcategoryId = product.catalogue_product_id
+          ? null
+          : menuProductSubcategoryIds.get(product.id) ?? null;
         const menuSubcategory = catalogueSubcategoryById.get(menuSubcategoryId ?? "");
         const menuCategory = menuSubcategory
           ? catalogueCategoryById.get(menuSubcategory.category_id)
@@ -495,9 +508,13 @@ export async function GET(request: Request) {
           : null;
         return {
           id: product.id,
-          name: product.name,
-          description: product.description,
-          menu_category: product.menu_category ?? "Other",
+          name: catalogueProduct?.name ?? product.name,
+          description: product.catalogue_product_id ? catalogueProduct?.description ?? null : product.description,
+          menu_category: product.catalogue_product_id
+            ? categoryName ?? departmentName ?? "Other"
+            : product.menu_category ?? "Other",
+          brand: catalogueProduct?.brand ?? null,
+          size_label: catalogueProduct?.size_label ?? null,
           catalogue_department_id: departmentId,
           catalogue_department_name: departmentName,
           catalogue_category_id: categoryId,
@@ -515,7 +532,7 @@ export async function GET(request: Request) {
           livestock_category_name: livestockCategory?.name ?? null,
           livestock_category_slug: livestockCategory?.slug ?? null,
           livestock_color: product.livestock_color ?? null,
-          price_cents: product.price_cents,
+          price_cents: catalogueProduct?.price_cents ?? product.price_cents,
           track_stock: product.track_stock,
           stock_count: product.track_stock ? product.stock_count : null,
           nearby_stock_count: hasLocation && product.catalogue_product_id
@@ -527,7 +544,9 @@ export async function GET(request: Request) {
           order_count: popularity.get(product.id) ?? 0,
           ranking_score: productRankingScores.get(product.id) ?? null,
           ranking_rank: productRankingRanks.get(product.id) ?? null,
-          image: catalogImageUrl(product.product_images?.sort((a, b) => a.sort_order - b.sort_order)[0]?.path ?? null, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl),
+          image: catalogueProduct?.image_path
+            ? catalogImageUrl(catalogueProduct.image_path, (path) => admin.storage.from("shop-catalogue-images").getPublicUrl(path).data.publicUrl)
+            : catalogImageUrl(product.product_images?.sort((a, b) => a.sort_order - b.sort_order)[0]?.path ?? null, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl),
           promotionLabel: discountByProduct.get(product.id) ?? promotionByProduct.get(product.id) ?? null,
         };
       }),

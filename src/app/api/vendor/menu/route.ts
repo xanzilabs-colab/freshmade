@@ -13,7 +13,10 @@ import { livestockColorError, livestockListingName, LivestockMenuSchema } from "
 import { isMissingLivestockProductColumns, livestockListingSchemaInstalled, livestockProductCategories } from "@/lib/livestock-server";
 import { LocalMarketMenuSchema, VendorMenuCreateSchema } from "@/lib/vendor-menu-schema";
 import { fetchAllPages, isPostgrestCode } from "@/lib/supabase/paginate";
-import { isMissingVendorMenuProductSubcategoryColumn } from "@/lib/shop-catalogue-schema";
+import {
+  isMissingShopCatalogueProductSubcategoryColumn,
+  isMissingVendorMenuProductSubcategoryColumn,
+} from "@/lib/shop-catalogue-schema";
 
 const Update = z.object({
   productId: z.string().uuid(),
@@ -75,18 +78,69 @@ export async function GET() {
     if (departmentResult.error) throw departmentResult.error;
     if (categoryResult.error) throw categoryResult.error;
     if (subcategoryResult.error && !isPostgrestCode(subcategoryResult.error, "PGRST205")) throw subcategoryResult.error;
+    const catalogueProductIds = [...new Set((data ?? []).flatMap((product) => (
+      product.catalogue_product_id ? [product.catalogue_product_id] : []
+    )))];
+    let catalogueProducts: {
+      id: string;
+      name: string;
+      description: string | null;
+      price_cents: number;
+      department_id: string | null;
+      category_id: string | null;
+      subcategory_id: string | null;
+    }[] = [];
+    if (catalogueProductIds.length) {
+      const catalogueResult = await admin.from("shop_catalogue_products")
+        .select("id,name,description,price_cents,department_id,category_id,subcategory_id")
+        .in("id", catalogueProductIds);
+      if (isMissingShopCatalogueProductSubcategoryColumn(catalogueResult.error)) {
+        const legacyCatalogueResult = await admin.from("shop_catalogue_products")
+          .select("id,name,description,price_cents,department_id,category_id")
+          .in("id", catalogueProductIds);
+        if (legacyCatalogueResult.error) throw legacyCatalogueResult.error;
+        catalogueProducts = (legacyCatalogueResult.data ?? []).map((product) => ({
+          ...product,
+          subcategory_id: null,
+        }));
+      } else {
+        if (catalogueResult.error) throw catalogueResult.error;
+        catalogueProducts = catalogueResult.data ?? [];
+      }
+    }
+    const catalogueProductsById = new Map(catalogueProducts.map((product) => [product.id, product]));
+    const departmentsById = new Map((departmentResult.data ?? []).map((department) => [department.id, department]));
+    const categoriesById = new Map((categoryResult.data ?? []).map((category) => [category.id, category]));
     const localMarketMode = categorySlugs.includes("local-markets") || vendor.department === "gardens_local_market";
     const localMarketCategories = localMarketMode ? await localMarketProductCategories(admin) : [];
     const livestockMode = !localMarketMode && canManageLivestockMenu(categorySlugs);
     const livestockCategories = livestockMode ? await livestockProductCategories(admin) : [];
     const livestockListingsReady = livestockMode ? await livestockListingSchemaInstalled(admin) : true;
-    const products = (data ?? []).map((product) => ({
-      ...product,
-      product_images: (product.product_images ?? []).map((image) => ({
-        ...image,
-        url: catalogImageUrl(image.path, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl),
-      })).sort((a, b) => a.sort_order - b.sort_order),
-    }));
+    const products = (data ?? []).map((product) => {
+      const catalogueProduct = product.catalogue_product_id
+        ? catalogueProductsById.get(product.catalogue_product_id)
+        : null;
+      const category = catalogueProduct?.category_id
+        ? categoriesById.get(catalogueProduct.category_id)
+        : null;
+      const department = catalogueProduct?.department_id
+        ? departmentsById.get(catalogueProduct.department_id)
+        : null;
+      return {
+        ...product,
+        ...(product.catalogue_product_id ? {
+          name: catalogueProduct?.name ?? product.name,
+          description: catalogueProduct?.description ?? null,
+          price_cents: catalogueProduct?.price_cents ?? product.price_cents,
+          menu_category: category?.name ?? department?.name ?? "Other",
+          subcategory_id: catalogueProduct?.subcategory_id ?? null,
+        } : {}),
+        product_images: (product.product_images ?? []).map((image) => ({
+          ...image,
+          url: catalogImageUrl(image.path, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl),
+        })).sort((a, b) => a.sort_order - b.sort_order),
+      };
+    });
     return Response.json({
       products,
       departments: departmentResult.data,
@@ -225,6 +279,23 @@ export async function PATCH(request: Request) {
     const { vendor } = await requireVendor();
     const input = Update.parse(await request.json());
     const admin = supabaseAdmin();
+    if (input.menu_category !== undefined || input.subcategory_id !== undefined
+      || input.ready_now !== undefined || input.prep_minutes !== undefined || input.track_stock !== undefined) {
+      const { data: product, error } = await admin.from("products")
+        .select("catalogue_product_id")
+        .eq("id", input.productId).eq("vendor_id", vendor.id)
+        .is("deleted_at", null).maybeSingle();
+      if (error) throw error;
+      if (!product) throw new HttpError(404, "Menu item not found.");
+      if (product.catalogue_product_id) {
+        if (input.menu_category !== undefined || input.subcategory_id !== undefined) {
+          throw new HttpError(409, "Catalogue classifications are managed in the main catalogue.");
+        }
+        if (input.ready_now !== undefined || input.prep_minutes !== undefined || input.track_stock !== undefined) {
+          throw new HttpError(409, "Catalogue details and stock tracking are managed centrally. Update availability or stock only.");
+        }
+      }
+    }
     const categorySlugs = await vendorCategorySlugs(admin, vendor.id, vendor.category_id);
     if (!canManageManualMenu(categorySlugs)
       && (input.track_stock !== undefined || input.stock_count !== undefined)) {

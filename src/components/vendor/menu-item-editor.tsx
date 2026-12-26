@@ -343,31 +343,34 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         if (!response.ok || (isNew && !result.productId)) throw new Error(result.error ?? "Could not save this Local Markets listing.");
         if (isNew) productId = result.productId as string;
       } else {
-        if (!subcategoryId) throw new Error("Choose a catalogue subcategory for this item.");
+        const catalogueProduct = Boolean(product?.catalogue_product_id);
+        if (!catalogueProduct && !subcategoryId) throw new Error("Choose a catalogue subcategory for this item.");
         const payload = {
-          name,
-          description,
-          menuCategory: categoryChoice === CUSTOM_MENU_CATEGORY ? customCategory.trim() : categoryChoice,
-          subcategoryId,
-          priceCents,
+          ...(catalogueProduct ? {} : {
+            name,
+            description,
+            menuCategory: categoryChoice === CUSTOM_MENU_CATEGORY ? customCategory.trim() : categoryChoice,
+            subcategoryId,
+            priceCents,
+            readyNow,
+            prepMinutes,
+            trackStock,
+            stockCount: trackStock ? stockCount : null,
+            lowStockThreshold: trackStock ? lowStock : null,
+            optionGroups: optionGroups.map((group) => ({
+              name: group.name,
+              selectionType: group.selectionType,
+              required: group.required,
+              maxSelections: group.maxSelections,
+              options: group.options.map((option) => ({
+                name: option.name,
+                priceDeltaCents: option.priceDeltaCents,
+              })),
+            })),
+          }),
           isAvailable: available,
-          readyNow,
-          prepMinutes,
           availableForDelivery,
           availableForCollection,
-          trackStock,
-          stockCount: trackStock ? stockCount : null,
-          lowStockThreshold: trackStock ? lowStock : null,
-          optionGroups: optionGroups.map((group) => ({
-            name: group.name,
-            selectionType: group.selectionType,
-            required: group.required,
-            maxSelections: group.maxSelections,
-            options: group.options.map((option) => ({
-              name: option.name,
-              priceDeltaCents: option.priceDeltaCents,
-            })),
-          })),
         };
         if (isNew) {
           const response = await fetch("/api/vendor/menu", {
@@ -462,7 +465,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
     {error && <p className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}
     {message && <p className="mb-4 rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]" role="status">{message}</p>}
     <form className="space-y-4" onSubmit={(event) => void save(event)}>
-      {!isNew && <section className="card p-4">
+      {!isNew && !product?.catalogue_product_id && <section className="card p-4">
         <h2 className="mb-3 font-bold">Photos <span className="text-sm font-normal text-[var(--muted)]">(first photo is the cover)</span></h2>
         <div className="flex flex-wrap gap-3">
           {product?.product_images.map((image, index) => <div className="relative" key={image.id}>
@@ -590,6 +593,10 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         <label className="block text-sm font-semibold">Price in Rand<div className="relative mt-1"><span className="absolute left-3 top-3 text-[var(--muted)]">R</span><input className="field pl-8" required inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} /></div></label>
         {price && Number(price.replace(",", ".")) > 0 && <p className="text-sm text-[var(--muted)]">Customer price: {zar(Math.round(Number(price.replace(",", ".")) * 100))}</p>}
       </section> : <section className="card space-y-4 p-4">
+        {product?.catalogue_product_id ? <div className="rounded-xl bg-[var(--surface-2)] p-3 text-sm text-[var(--text-2)]">
+          <strong className="block text-[var(--text)]">Product details are managed in the main catalogue.</strong>
+          Name, description, price, category, and product options can only be changed by an administrator. Update availability here; stock is managed in your daily stock tracker.
+        </div> : <>
         <label className="block text-sm font-semibold">Item name<input className="field mt-1" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
         <label className="block text-sm font-semibold">Description<textarea className="field mt-1" rows={3} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
         <label className="block text-sm font-semibold">Department
@@ -628,8 +635,9 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         </label>}
         <label className="block text-sm font-semibold">Price in Rand<div className="relative mt-1"><span className="absolute left-3 top-3 text-[var(--muted)]">R</span><input className="field pl-8" required inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} /></div></label>
         {price && Number(price.replace(",", ".")) > 0 && <p className="text-sm text-[var(--muted)]">Customer price: {zar(Math.round(Number(price.replace(",", ".")) * 100))}</p>}
+        </>}
       </section>}
-      {!localMarketMode && !livestockListingMode && <section className="card space-y-4 p-4">
+      {!localMarketMode && !livestockListingMode && !product?.catalogue_product_id && <section className="card space-y-4 p-4">
         <div>
           <h2 className="font-bold">Required choices and extras</h2>
           <p className="mt-1 text-sm text-[var(--muted)]">Customers choose required options before adding this item. Optional extras are multi-select.</p>

@@ -288,7 +288,9 @@ export function MenuList() {
             {product.product_images[0]?.url
               ? <Image className="h-16 w-16 rounded-xl object-cover" src={product.product_images[0].url} alt="" width={64} height={64} unoptimized loading="lazy" decoding="async" />
               : <span className="grid h-16 w-16 place-items-center rounded-xl bg-[var(--primary-50)] text-2xl">🍽️</span>}
-            <span className="min-w-0"><span className="block truncate font-bold">{productName}</span><span className="block text-sm text-[var(--text-2)]">{zar(product.price_cents)}{product.track_stock ? ` · ${product.stock_count ?? 0} in stock` : " · no stock limit"}</span><span className="block text-xs text-[var(--text-2)]">{product.ready_now ? "Ready now" : product.prep_minutes === null ? "Shop prep time" : `${product.prep_minutes} min prep`} · {itemFulfilment}</span>{!product.subcategory_id && <span className="mt-1 block text-xs font-bold text-[var(--danger)]">Unassigned — choose a subcategory</span>}</span>
+            <span className="min-w-0"><span className="block truncate font-bold">{productName}</span><span className="block text-sm text-[var(--text-2)]">{zar(product.price_cents)}{product.track_stock ? ` · ${product.stock_count ?? 0} in stock` : " · no stock limit"}</span><span className="block text-xs text-[var(--text-2)]">{product.ready_now ? "Ready now" : product.prep_minutes === null ? "Shop prep time" : `${product.prep_minutes} min prep`} · {itemFulfilment}</span>{!product.subcategory_id && (product.catalogue_product_id
+              ? <span className="mt-1 block text-xs text-[var(--text-2)]">Catalogue classification needs admin review.</span>
+              : <span className="mt-1 block text-xs font-bold text-[var(--danger)]">Unassigned — choose a subcategory</span>)}</span>
           </Link>
           <div className="vendor-menu-controls">
             <label className="vendor-menu-control">

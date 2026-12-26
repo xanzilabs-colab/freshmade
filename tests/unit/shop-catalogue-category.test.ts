@@ -29,6 +29,19 @@ describe("matchesShopCatalogueCategory", () => {
     expect(matchesShopCatalogueCategory(beer, "Drinks")).toBe(false);
   });
 
+  it("uses the main catalogue classification instead of inferring Drinks from product names", () => {
+    expect(matchesShopCatalogueCategory({
+      name: "Coca-Cola 500 ml",
+      departmentName: "Other",
+      categoryName: null,
+    }, "Drinks")).toBe(false);
+    expect(matchesShopCatalogueCategory({
+      name: "Water",
+      departmentName: "Drinks & Juices",
+      categoryName: "Bottled Water",
+    }, "Drinks")).toBe(true);
+  });
+
   it("includes configured grocery departments instead of guessing from product names", () => {
     const pantry = { name: "Tomato sauce", departmentName: "Pantry", categoryName: "Sauces" };
     const dairy = { name: "Full cream milk", departmentName: "Dairy & Eggs", categoryName: "Milk" };

@@ -19,22 +19,6 @@ export type ShopCatalogueStockEntry = {
   orderCount?: number;
 };
 
-export function withVendorMenuSubcategory(
-  product: CatalogueProduct,
-  subcategoryId: string | null | undefined,
-  subcategoriesById: ReadonlyMap<string, { id: string; category_id: string }>,
-  categoriesById: ReadonlyMap<string, { id: string; department_id: string }>,
-) {
-  const subcategory = subcategoryId ? subcategoriesById.get(subcategoryId) : undefined;
-  if (!subcategory) return product;
-  const category = categoriesById.get(subcategory.category_id);
-  return {
-    ...product,
-    subcategory_id: subcategory.id,
-    ...(category ? { category_id: category.id, department_id: category.department_id } : {}),
-  };
-}
-
 export function aggregateShopCatalogueStock(entries: readonly ShopCatalogueStockEntry[]) {
   const aggregates = new Map<string, {
     product: CatalogueProduct;

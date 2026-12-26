@@ -31,6 +31,13 @@ const Update = z.object({
 }).refine((value) => value.availableForDelivery || value.availableForCollection, {
   message: "Choose delivery, collection, or both for this item.",
 });
+const CatalogueAvailabilityUpdate = z.object({
+  isAvailable: z.boolean(),
+  availableForDelivery: z.boolean(),
+  availableForCollection: z.boolean(),
+}).strict().refine((value) => value.availableForDelivery || value.availableForCollection, {
+  message: "Choose delivery, collection, or both for this item.",
+});
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   try {
@@ -102,9 +109,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         market_bundle_unit: input.bundleUnit,
       });
       const { data: existingProduct, error: productError } = await admin.from("products")
-        .select("id").eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).maybeSingle();
+        .select("id,catalogue_product_id").eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).maybeSingle();
       if (productError) throw productError;
       if (!existingProduct) throw new HttpError(404, "Menu item not found.");
+      if (existingProduct.catalogue_product_id) {
+        throw new HttpError(409, "Catalogue products are managed in the main catalogue.");
+      }
       const { error } = await admin.rpc("save_vendor_menu_item", {
         p_product_id: id,
         p_vendor_id: vendor.id,
@@ -189,11 +199,28 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       }
     }
 
-    const input = Update.parse(body);
     const { data: existingProduct, error: productError } = await admin.from("products")
-      .select("track_stock,stock_count").eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).maybeSingle();
+      .select("catalogue_product_id,track_stock,stock_count").eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).maybeSingle();
     if (productError) throw productError;
     if (!existingProduct) throw new HttpError(404, "Menu item not found.");
+    if (existingProduct.catalogue_product_id) {
+      const lockedFields = [
+        "name", "description", "menuCategory", "subcategoryId", "priceCents",
+        "readyNow", "prepMinutes", "trackStock", "stockCount", "lowStockThreshold", "optionGroups",
+      ];
+      if (typeof body !== "object" || body === null || lockedFields.some((field) => field in body)) {
+        throw new HttpError(409, "Product details and classifications are managed in the main catalogue. Only availability can be changed here.");
+      }
+      const availability = CatalogueAvailabilityUpdate.parse(body);
+      const { error } = await admin.from("products").update({
+        is_available: availability.isAvailable,
+        available_for_delivery: availability.availableForDelivery,
+        available_for_collection: availability.availableForCollection,
+      }).eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null);
+      if (error) throw error;
+      return Response.json({ saved: true });
+    }
+    const input = Update.parse(body);
     const catalogueVendor = !canManageManualMenu(categorySlugs);
     if (!catalogueVendor && input.trackStock && input.stockCount === null) throw new HttpError(400, "Enter a stock count when stock tracking is on.");
     const { error } = await admin.rpc("save_vendor_menu_item", {
