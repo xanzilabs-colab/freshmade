@@ -28,6 +28,7 @@
 client_secret_*.json
 /android/app/google-services.json
 /android/app/src/*/google-services.json
+/android/keystore.properties
 /android/*.jks
 /android/*.keystore
 /android/app/*.jks

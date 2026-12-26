@@ -100,4 +100,13 @@ Run these from the repository's `android` directory in PowerShell:
 .\gradlew.bat :app:assembleVendorRelease
 ```
 
-The generated APKs are under `android/app/build/outputs/apk/{customer,driver,vendor}/release/`. The current Gradle project does not configure release signing; these release APKs are unsigned until a release signing configuration is supplied.
+To sign all three flavors with one release key, create `android/keystore.properties` locally (it is git-ignored) with:
+
+```properties
+storeFile=C:/Users/<your-user>/fetcha-release.jks
+storePassword=<your-store-password>
+keyAlias=fetcha
+keyPassword=<your-key-password>
+```
+
+Do not commit or share this file. Gradle signs the release APKs when this file exists and validates that all four values are present. Without it, the same tasks still produce unsigned APKs. The generated APKs are under `android/app/build/outputs/apk/{customer,driver,vendor}/release/`. A single key means all three packages use the same SHA-256 fingerprint in the App Links configuration.
