@@ -6,6 +6,7 @@ import { Capacitor } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { buildNativeOAuthCallbackPath } from "@/lib/native-oauth-callback";
 import appConfig from "../../../config/fetcha-apps.json";
 
 export function AppLinkHandler() {
@@ -43,19 +44,7 @@ export function AppLinkHandler() {
         void Browser.close().catch((error: unknown) => {
           console.error("Could not close the OAuth browser after receiving an app link.", error);
         });
-        const callbackParams = new URLSearchParams();
-        callbackParams.set("app", app.role);
-        if (incoming.searchParams.get("app") !== app.role) {
-          callbackParams.set("error", "invalid_app");
-        } else {
-          const code = incoming.searchParams.get("code");
-          if (code) callbackParams.set("code", code);
-          else callbackParams.set("error", incoming.searchParams.get("error") ?? "missing_code");
-          if (app.role === "customer" && incoming.searchParams.get("intent") === "link") {
-            callbackParams.set("intent", "link");
-          }
-        }
-        target = `/auth/native-oauth-callback?${callbackParams.toString()}`;
+        target = buildNativeOAuthCallbackPath(app.role, incoming.searchParams);
       }
       const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       if (target === current) return;
