@@ -4,7 +4,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { getGoogleOAuthDestination } from "@/lib/supabase/google-oauth-destination";
 
 const requestSchema = z.object({
-  app: z.enum(["customer", "vendor", "driver"]),
+  app: z.enum(["customer", "vendor", "driver"]).optional(),
   intent: z.enum(["sign_in", "link"]).optional(),
 });
 
@@ -29,7 +29,9 @@ export async function POST(request: Request) {
     return Response.json({ error: "Could not load your account. Please try signing in again." }, { status: 500 });
   }
 
-  const result = getGoogleOAuthDestination(parsed.data.app, profile.role, parsed.data.intent);
+  const app = parsed.data.app
+    ?? (profile.role === "vendor" || profile.role === "driver" ? profile.role : "customer");
+  const result = getGoogleOAuthDestination(app, profile.role, parsed.data.intent);
   if (result.kind === "disabled") {
     await supabase.auth.signOut();
     return Response.json({ error: "Admin accounts cannot sign in here." }, { status: 403 });

@@ -44,4 +44,32 @@ describe("OAuth callback routing", () => {
     expect(new URL(response.headers.get("location") ?? "").protocol).toBe("https:");
     expect(mocks.supabaseServer).not.toHaveBeenCalled();
   });
+
+  it("sends web callbacks to browser-side PKCE completion and preserves app intent", async () => {
+    const request = new NextRequest(
+      "https://vendor.getfetcha.co.za/auth/callback/vendor?code=auth-code",
+      { headers: { cookie: "fetcha-auth-intent=link" } },
+    );
+
+    const response = await GET(request);
+    const location = new URL(response.headers.get("location") ?? "");
+
+    expect(location.pathname).toBe("/auth/google/complete");
+    expect(location.searchParams.get("code")).toBe("auth-code");
+    expect(location.searchParams.get("app")).toBe("vendor");
+    expect(location.searchParams.get("intent")).toBe("link");
+    expect(mocks.supabaseServer).not.toHaveBeenCalled();
+  });
+
+  it("keeps role inference available for legacy root callbacks", async () => {
+    const request = new NextRequest("https://itsfreshmade.vercel.app/auth/callback?code=auth-code");
+
+    const response = await GET(request);
+    const location = new URL(response.headers.get("location") ?? "");
+
+    expect(location.pathname).toBe("/auth/google/complete");
+    expect(location.searchParams.get("app")).toBeNull();
+    expect(location.searchParams.get("code")).toBe("auth-code");
+    expect(mocks.supabaseServer).not.toHaveBeenCalled();
+  });
 });

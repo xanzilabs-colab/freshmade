@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import appConfig from "../config/fetcha-apps.json";
 import { isSupabaseSessionCookie } from "./lib/supabase/cookie-options";
-import { getNativeAppForPath, getNativeAppForRequest } from "./lib/native-app-routing";
+import { getNativeAppForRequest } from "./lib/native-app-routing";
 
 const protectedApps = ["vendor", "driver", "admin"] as const;
 const protectedPrefixes = [
@@ -94,8 +94,7 @@ export async function middleware(request: NextRequest) {
     ))
   );
   if (deniedNativePath && nativeApp) {
-    const targetApp = getNativeAppForPath(path, nativeApp);
-    return clearLegacySharedCookies(request, NextResponse.redirect(new URL(targetApp.startPath, `https://${targetApp.host}`)));
+    return clearLegacySharedCookies(request, NextResponse.redirect(new URL(nativeApp.startPath, `https://${nativeApp.host}`)));
   }
 
   const isProtectedPrefix = protectedPrefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));

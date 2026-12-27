@@ -10,6 +10,10 @@ type NativeOAuthCallbackClientProps = {
   error: string;
 };
 
+function isOAuthApp(value: string): value is "customer" | "vendor" | "driver" {
+  return value === "customer" || value === "vendor" || value === "driver";
+}
+
 export function NativeOAuthCallbackClient({ app, code, intent, error: callbackError }: NativeOAuthCallbackClientProps) {
   const [error, setError] = useState("");
 
@@ -20,7 +24,7 @@ export function NativeOAuthCallbackClient({ app, code, intent, error: callbackEr
         setError("Sign-in was cancelled or could not be completed. Please try again.");
         return;
       }
-      if (!code || (app !== "customer" && app !== "vendor" && app !== "driver")) {
+      if (!code || (app && !isOAuthApp(app))) {
         setError("This sign-in link is invalid. Please try again.");
         return;
       }
@@ -32,7 +36,10 @@ export function NativeOAuthCallbackClient({ app, code, intent, error: callbackEr
         const response = await fetch("/api/auth/native-oauth/complete", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ app, intent }),
+          body: JSON.stringify({
+            ...(app ? { app } : {}),
+            intent: intent === "link" ? "link" : "sign_in",
+          }),
         });
         const result = await response.json() as { destination?: string; error?: string };
         if (!response.ok || !result.destination) {
@@ -41,7 +48,13 @@ export function NativeOAuthCallbackClient({ app, code, intent, error: callbackEr
         if (!active) return;
         window.location.replace(result.destination);
       } catch (reason) {
-        if (active) setError(reason instanceof Error ? reason.message : "Could not finish Google sign-in.");
+        if (!active) return;
+        const code = typeof reason === "object" && reason !== null && "code" in reason
+          ? reason.code
+          : undefined;
+        setError(code === "pkce_code_verifier_not_found" || code === "flow_state_expired"
+          ? "This sign-in link expired or opened in another browser. Start Google sign-in again in this app."
+          : reason instanceof Error ? reason.message : "Could not finish Google sign-in.");
       }
     }
     void finishSignIn();

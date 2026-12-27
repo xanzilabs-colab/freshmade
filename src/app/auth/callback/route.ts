@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/supabase/admin";
-import { supabaseServer } from "@/lib/supabase/server";
 import {
   getGoogleOAuthAppFromCallbackPath,
-  getGoogleOAuthDestination,
   resolveGoogleOAuthApp,
   type GoogleOAuthApp,
 } from "@/lib/supabase/google-oauth-destination";
@@ -72,54 +69,14 @@ export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
   if (!code) return redirect(request, new URL(failurePath(app), request.url));
 
-  const supabase = await supabaseServer();
-  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-  if (error || !data.user) {
-    if (error) {
-      console.error("Sign-in callback code exchange failed.", {
-        code: error.code,
-        message: error.message,
-        host: request.nextUrl.hostname,
-        path: request.nextUrl.pathname,
-        app,
-        hasCodeVerifierCookie: request.cookies.getAll().some((cookie) => cookie.name.endsWith("-auth-token-code-verifier")),
-        hasPendingAppCookie: Boolean(request.cookies.get("fetcha-auth-app")?.value),
-      });
-    }
-    const retry = error?.code === "flow_state_not_found"
-      || error?.code === "flow_state_expired"
-      || error?.code === "pkce_code_verifier_not_found";
-    return redirect(request, new URL(failurePath(app, retry), request.url));
-  }
-
-  const { data: profile, error: profileError } = await supabaseAdmin()
-    .from("profiles")
-    .select("role")
-    .eq("id", data.user.id)
-    .maybeSingle();
-  if (profileError || !profile) {
-    console.error("Could not load the sign-in account role.", profileError);
-    return redirect(request, new URL(failurePath(app), request.url));
-  }
-
-  if (profile.role === "admin") {
-    await supabase.auth.signOut();
-    return redirect(request, new URL("/admin/login?oauth=disabled", request.url));
-  }
-  const resolvedApp = app ?? (profile.role === "vendor" || profile.role === "driver" ? profile.role : "customer");
   const intent = request.nextUrl.searchParams.get("intent") === "link"
     || request.cookies.get("fetcha-auth-intent")?.value === "link"
     ? "link"
     : null;
-  const result = getGoogleOAuthDestination(resolvedApp, profile.role, intent);
-  if (result.kind === "disabled") {
-    await supabase.auth.signOut();
-    return redirect(request, new URL("/admin/login?oauth=disabled", request.url));
-  }
-  if (result.kind === "forbidden") {
-    await supabase.auth.signOut();
-    return redirect(request, new URL(failurePath(app), request.url));
-  }
 
-  return redirect(request, new URL(result.destination, request.url));
+  const completionUrl = new URL("/auth/google/complete", request.url);
+  completionUrl.searchParams.set("code", code);
+  if (app) completionUrl.searchParams.set("app", app);
+  if (intent) completionUrl.searchParams.set("intent", intent);
+  return redirect(request, completionUrl);
 }
