@@ -15,3 +15,15 @@ verify_jwt = true
 
 [functions.shop-catalogue-enrich]
 verify_jwt = true
+
+[auth]
+additional_redirect_urls = [
+  "http://localhost:3000/auth/callback",
+  "https://vercel.app",
+  "https://vendor.freshamade.co.za/auth/callback",
+  "https://driver.freshamade.co.za/auth/callback",
+  "https://app.getfetcha.co.za/auth/callback",
+  "https://vendor.getfetcha.co.za/auth/callback",
+  "https://driver.getfetcha.co.za/auth/callback",
+  "https://itsfreshmade.vercel.app/auth/callback"
+]
