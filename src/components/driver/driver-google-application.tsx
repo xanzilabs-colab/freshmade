@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { whatsappAuthEnabled } from "@/lib/whatsapp-auth";
@@ -17,33 +16,27 @@ export function DriverGoogleApplication() {
   const [whatsappUrl, setWhatsappUrl] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [wasRejected, setWasRejected] = useState(false);
-  const [accountLoading, setAccountLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    let active = true;
-    async function loadAccount() {
-      try {
-        const { data, error: userError } = await supabaseBrowser().auth.getUser();
-        if (userError) throw new Error("Could not verify the Google session. Sign in again.");
-        if (!data.user) throw new Error("Sign in with Google before applying.");
-        const response = await fetch("/api/driver/apply", { cache: "no-store" });
-        const result = await response.json() as { status?: string; error?: string };
-        if (!response.ok) throw new Error(result.error ?? "Could not load your application status.");
-        if (!active) return;
-        setFullName(String(data.user.user_metadata.full_name ?? ""));
-        setEmail(data.user.email ?? "");
-        if (result.status === "pending") setSubmitted(true);
-        if (result.status === "rejected") setWasRejected(true);
-      } catch (reason) {
-        if (active) setError(reason instanceof Error ? reason.message : "Could not verify the Google session.");
-      } finally {
-        if (active) setAccountLoading(false);
+    void supabaseBrowser().auth.getUser().then(async ({ data, error: userError }) => {
+      if (userError) {
+        setError("Could not verify the Google session. Sign in again.");
+        return;
       }
-    }
-    void loadAccount();
-    return () => { active = false; };
+      if (!data.user) {
+        setError("Sign in with Google before applying.");
+        return;
+      }
+      setFullName(String(data.user.user_metadata.full_name ?? ""));
+      setEmail(data.user.email ?? "");
+      const response = await fetch("/api/driver/apply", { cache: "no-store" });
+      const result = await response.json() as { status?: string; error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not load your application status.");
+      if (result.status === "pending") setSubmitted(true);
+      if (result.status === "rejected") setWasRejected(true);
+    }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not verify the Google session."));
   }, []);
 
   async function submit(event: React.FormEvent) {
@@ -86,87 +79,32 @@ export function DriverGoogleApplication() {
     }
   }
 
-  return <main className="driver-application-page">
-    <div className="driver-application-wrap">
-      <header className="driver-application-top">
-        <Link href="/driver/login" className="driver-application-back">← <span>Driver sign in</span></Link>
-        <Link href="/driver/login" className="driver-application-brand" aria-label="Fetcha Driver">
-          <Image src="/fetcha-assets/logo-primary.png" alt="Fetcha" width={2314} height={584} priority />
-          <span>DRIVER</span>
-        </Link>
-      </header>
-      <div className="driver-application-layout">
-        <aside className="driver-application-intro">
-          <p className="driver-application-eyebrow">DRIVER APPLICATION</p>
-          <h1>Get moving.<br /><span>Earn on your terms.</span></h1>
-          <p className="driver-application-intro-copy">A clear, simple application. Verify your WhatsApp number, tell us how you deliver, and our team will review your details.</p>
-          <ol className="driver-application-steps">
-            <li className={sent ? "is-complete" : "is-current"}><span>01</span><div><strong>Share your details</strong><small>Add your name and contact number.</small></div></li>
-            <li className={sent ? "is-current" : ""}><span>02</span><div><strong>Verify and submit</strong><small>Confirm your number and vehicle.</small></div></li>
-            <li><span>03</span><div><strong>Application review</strong><small>We’ll let you know when it’s reviewed.</small></div></li>
-          </ol>
-        </aside>
-        <section className="driver-application-card" aria-labelledby="driver-application-title">
-          {submitted ? <div className="driver-application-success">
-            <span className="driver-application-success-icon" aria-hidden="true">✓</span>
-            <p className="driver-application-eyebrow">APPLICATION RECEIVED</p>
-            <h2 id="driver-application-title">Thanks, {fullName.trim().split(/\s+/)[0] || "you"}.</h2>
-            <p>Your application is in review. Driver access is enabled after approval. We’ll contact you on your verified WhatsApp number if we need anything else.</p>
-            <Link href="/driver/login" className="driver-button">Back to driver sign in</Link>
-          </div> : <>
-            <div className="driver-application-card-heading">
-              <span className="driver-application-step-label">STEP {sent ? "2" : "1"} OF 2</span>
-              <h2 id="driver-application-title">{sent ? "Verify and finish" : "Your driver application"}</h2>
-              <p>{sent ? "Enter the code we sent to WhatsApp, then submit your details for review." : "Start with your details. We’ll verify your WhatsApp number before you submit."}</p>
-              <div className="driver-application-progress" aria-label={`Step ${sent ? 2 : 1} of 2`}>
-                <span className={sent ? "is-complete" : "is-current"} />
-                <span className={sent ? "is-current" : ""} />
-              </div>
-            </div>
-            {!whatsappAuthEnabled && <p className="driver-application-notice" role="status">WhatsApp verification is unavailable right now. Please try again later or contact support.</p>}
-            {wasRejected && <p className="driver-application-notice is-error">Your previous application wasn’t approved. Update your details and apply again.</p>}
-            {accountLoading ? <div className="driver-application-loading" role="status">Loading your Google account…</div> : error && !email ? <p role="alert" className="driver-application-notice is-error">{error}</p> : <form className="driver-application-form" onSubmit={(event) => void submit(event)}>
-              <div className="driver-application-fields">
-                <label className="driver-application-field">Your name
-                  <input className="driver-field" required autoComplete="name" minLength={2} maxLength={80} value={fullName} onChange={(event) => setFullName(event.target.value)} />
-                </label>
-                <label className="driver-application-field">Google email
-                  <input className="driver-field is-readonly" type="email" readOnly value={email} />
-                  <small>Linked to your Google account</small>
-                </label>
-                <label className="driver-application-field">WhatsApp number
-                  <input className="driver-field" required readOnly={sent} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" />
-                </label>
-                {sent && <label className="driver-application-field">6-digit verification code
-                  <input className="driver-field driver-application-code" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} />
-                  <button type="button" className="driver-application-text-button" disabled={busy} onClick={() => { setSent(false); setCode(""); setWhatsappUrl(""); }}>Use a different number</button>
-                </label>}
-                <fieldset className="driver-application-vehicle">
-                  <legend>How will you deliver?</legend>
-                  <label className={vehicleType === "car" ? "is-selected" : ""}>
-                    <input type="radio" name="vehicleType" value="car" checked={vehicleType === "car"} onChange={() => setVehicleType("car")} />
-                    <span className="driver-application-vehicle-icon" aria-hidden="true">Car</span>
-                    <span><strong>Car</strong><small>Deliver by car</small></span>
-                  </label>
-                  <label className={vehicleType === "bike" ? "is-selected" : ""}>
-                    <input type="radio" name="vehicleType" value="bike" checked={vehicleType === "bike"} onChange={() => setVehicleType("bike")} />
-                    <span className="driver-application-vehicle-icon" aria-hidden="true">Bike</span>
-                    <span><strong>Motorbike</strong><small>Deliver by motorbike</small></span>
-                  </label>
-                </fieldset>
-              </div>
-              <label className="driver-application-consent">
-                <input type="checkbox" required checked={consentAccepted} onChange={(event) => setConsentAccepted(event.target.checked)} />
-                <span>I agree to the <Link href="/privacy">privacy notice</Link> and consent to Fetcha reviewing these details for driver onboarding.</span>
-              </label>
-              {error && <p role="alert" className="driver-application-notice is-error">{error}</p>}
-              {whatsappUrl && <a className="driver-application-whatsapp-link" href={whatsappUrl} target="_blank" rel="noopener noreferrer">Open WhatsApp to message Fetcha</a>}
-              <button aria-busy={busy} disabled={busy || accountLoading || !whatsappAuthEnabled} className="driver-button driver-application-submit">{busy ? "Please wait…" : !whatsappAuthEnabled ? "Verification unavailable" : sent ? "Submit application" : "Send WhatsApp code"}</button>
-              <p className="driver-application-privacy">Your details are only used to verify and review your driver application.</p>
-            </form>}
-          </>}
-        </section>
-      </div>
-    </div>
+  return <main className="driver-login-page">
+    <section className="driver-login-card mx-auto w-full max-w-lg">
+      <Link href="/driver/login" className="driver-login-home">{"<"} Driver sign in</Link>
+      {submitted ? <>
+        <p className="driver-login-kicker mt-8">Application received</p>
+        <h1 className="driver-login-title">We’ll review your details</h1>
+        <p className="driver-login-description">Your driver access stays locked until an administrator reviews and approves your application. We’ll use the verified WhatsApp number you provided if we need to contact you.</p>
+        <Link href="/driver/login" className="driver-button mt-6 block text-center">Back to driver sign in</Link>
+      </> : <>
+        <p className="driver-login-kicker mt-8">Google account</p>
+        <h1 className="driver-login-title">Apply to deliver with Fetcha</h1>
+        <p className="driver-login-description">Verify your WhatsApp number and choose your vehicle. Admin approval is required before driver tools are enabled.</p>
+        {!whatsappAuthEnabled && <p className="fm-snackbar fm-snackbar--info" role="status">WhatsApp verification is disabled in this deployment. Try again later or contact support.</p>}
+        {wasRejected && <p className="fm-snackbar fm-snackbar--error">Your previous application was not approved. You can update your details and apply again.</p>}
+        <form className="driver-login-form mt-6" onSubmit={(event) => void submit(event)}>
+          <label>Your name<input className="driver-field" required autoComplete="name" minLength={2} maxLength={80} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
+          <label>Google email<input className="driver-field" type="email" readOnly value={email} /></label>
+          <label>WhatsApp number<input className="driver-field" required readOnly={sent} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
+          {sent && <label>6-digit WhatsApp code<input className="driver-field text-center text-xl tracking-[.3em]" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
+          <label>Vehicle type<select className="driver-field" value={vehicleType} onChange={(event) => setVehicleType(event.target.value === "bike" ? "bike" : "car")}><option value="car">Car</option><option value="bike">Motorbike</option></select></label>
+          <label className="flex items-start gap-3 text-sm"><input className="mt-1" type="checkbox" required checked={consentAccepted} onChange={(event) => setConsentAccepted(event.target.checked)} /><span>I agree to the privacy notice and consent to Fetcha reviewing these details for driver onboarding.</span></label>
+          {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
+          {whatsappUrl && <a className="driver-button" href={whatsappUrl} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>}
+          <button aria-busy={busy} disabled={busy || !whatsappAuthEnabled} className="driver-button">{busy ? "Please wait…" : !whatsappAuthEnabled ? "WhatsApp verification unavailable" : sent ? "Submit driver application" : "Send WhatsApp verification code"}</button>
+        </form>
+      </>}
+    </section>
   </main>;
 }
