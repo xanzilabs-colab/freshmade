@@ -32,4 +32,15 @@ describe("Supabase cookie scope", () => {
     expect(setCookie).toContain("Domain=.getfetcha.co.za");
     expect(setCookie).not.toContain("auth-token-code-verifier");
   });
+
+  it("routes root-level Supabase callback codes to the initiating app", async () => {
+    const request = new NextRequest("https://itsfreshmade.vercel.app/?code=auth-code", {
+      headers: { cookie: "fetcha-auth-app=vendor" },
+    });
+
+    const response = await middleware(request);
+
+    expect(response.headers.get("x-middleware-rewrite"))
+      .toBe("https://itsfreshmade.vercel.app/auth/callback?code=auth-code&app=vendor");
+  });
 });

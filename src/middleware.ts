@@ -37,6 +37,15 @@ function clearLegacySharedCookies(request: NextRequest, response: NextResponse) 
 export async function middleware(request: NextRequest) {
   const host = request.nextUrl.hostname.toLowerCase();
   const originalPath = request.nextUrl.pathname;
+  const pendingAuthApp = request.cookies.get("fetcha-auth-app")?.value;
+  if (originalPath === "/" && request.nextUrl.searchParams.has("code")
+    && (pendingAuthApp === "customer" || pendingAuthApp === "vendor" || pendingAuthApp === "driver")) {
+    const callbackUrl = new URL("/auth/callback", request.url);
+    callbackUrl.search = request.nextUrl.search;
+    callbackUrl.searchParams.set("app", pendingAuthApp);
+    return clearLegacySharedCookies(request, NextResponse.rewrite(callbackUrl, { request }));
+  }
+
   if (host === appConfig.wwwHost) {
     return clearLegacySharedCookies(request, NextResponse.redirect(new URL(`https://${appConfig.apexHost}${request.nextUrl.pathname}${request.nextUrl.search}`, request.url), 308));
   }
