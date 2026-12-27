@@ -159,7 +159,7 @@ export default function Account() {
       void customerCachePolicy().then(async (nextPolicy) => {
         if (!active) return;
         if (policy?.scope !== nextPolicy.scope) {
-          clearClientReadCache();
+          clearClientReadCache({ preservePublic: true });
           policy = nextPolicy;
           for (const url of urls) applyCached(url);
         }
@@ -199,7 +199,7 @@ export default function Account() {
     try {
       const { error } = await supabaseBrowser().auth.signOut();
       if (error) throw error;
-      clearClientReadCache();
+      clearClientReadCache({ preservePublic: true });
       router.replace("/order");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not sign out.");

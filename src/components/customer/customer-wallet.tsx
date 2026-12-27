@@ -117,7 +117,7 @@ export function CustomerWallet() {
     const { data, error: sessionError } = await supabaseBrowser().auth.getSession();
     if (sessionError) throw sessionError;
     if (data.session?.user.id !== scope) {
-      clearClientReadCache();
+      clearClientReadCache({ preservePublic: true });
       throw new Error("Your customer account changed. Reopen your wallet to refresh its balance.");
     }
     const policy: CachePolicy = { ...WALLET_CACHE_POLICY, scope };

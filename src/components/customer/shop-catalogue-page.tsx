@@ -16,6 +16,7 @@ import { useShopNav } from "@/lib/shop/useShopNav";
 import { isAlcoholicShopText } from "@/lib/shop/alcohol";
 import { browseChildren } from "@/lib/shop/tree";
 import type { Node } from "@/lib/shop/types";
+import { cachedFetch } from "@/lib/client-read-cache";
 
 type ShopProduct = {
   id: string;
@@ -83,6 +84,14 @@ type Section = { id: string; title: string; subtitle?: string; products: ShopPro
 
 const maxCarouselItems = 15;
 const pageSize = 24;
+const SHOP_LISTINGS_CACHE_POLICY = {
+  maxAgeMs: 30_000,
+  staleWhileRevalidateMs: 6 * 60 * 60_000,
+  browserCache: true,
+  cacheNoStore: true,
+  persist: true,
+  scope: "public",
+};
 const cardText = (product: ShopProduct) =>
   `${product.name} ${product.brand ?? ""} ${product.sizeLabel ?? ""} ${product.departmentName ?? ""} ${product.categoryName ?? ""}`.toLowerCase();
 const normalized = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -183,7 +192,7 @@ export function ShopCataloguePage({
       let hasMore = true;
       let hierarchy: CataloguePayload | null = null;
       while (hasMore) {
-        const response = await fetch(`/api/shop/catalogue?page=${page}&pageSize=500`);
+        const response = await cachedFetch(`/api/shop/catalogue?page=${page}&pageSize=500`, undefined, SHOP_LISTINGS_CACHE_POLICY);
         const result = await response.json() as CataloguePayload & { error?: string };
         if (!response.ok) throw new Error(result.error ?? "Could not load shop products. Please try again.");
         if (!hierarchy) hierarchy = result;
@@ -195,8 +204,8 @@ export function ShopCataloguePage({
     };
     void Promise.allSettled([
       loadCatalogue(),
-      fetch("/api/shop/butchery", { cache: "no-store" }),
-      fetch(`/api/fresh-market/listings${savedLocation}`, { cache: "no-store" }),
+      cachedFetch("/api/shop/butchery", { cache: "no-store" }, SHOP_LISTINGS_CACHE_POLICY),
+      cachedFetch(`/api/fresh-market/listings${savedLocation}`, { cache: "no-store" }, SHOP_LISTINGS_CACHE_POLICY),
     ]).then(async ([catalogueResult, butcheryResult, marketResult]) => {
       if (catalogueResult.status === "rejected") throw catalogueResult.reason;
       if (butcheryResult.status === "rejected") throw butcheryResult.reason;

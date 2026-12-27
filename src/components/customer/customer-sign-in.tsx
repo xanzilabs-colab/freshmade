@@ -146,7 +146,7 @@ export function CustomerSignIn({ mode = "sign_in" }: { mode?: "sign_in" | "sign_
     try {
       const { error: signOutError } = await supabaseBrowser().auth.signOut();
       if (signOutError) throw signOutError;
-      clearClientReadCache();
+      clearClientReadCache({ preservePublic: true });
       window.location.assign("/account/sign-in?preserve=guest");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not switch accounts.");
@@ -200,7 +200,7 @@ export function CustomerSignIn({ mode = "sign_in" }: { mode?: "sign_in" | "sign_
       if (data.session?.user.is_anonymous) {
         const { error: signOutError } = await supabase.auth.signOut();
         if (signOutError) throw signOutError;
-        clearClientReadCache();
+        clearClientReadCache({ preservePublic: true });
       }
       await startGoogleAuth("customer");
     } catch (reason) {

@@ -27,8 +27,9 @@ const listeners = new Set<CacheListener>();
 const DEFAULT_POLICY = { maxAgeMs: 5_000, staleWhileRevalidateMs: 20_000 };
 const PERSIST_PREFIX = "fetcha:client-read-cache:v1:";
 const PERSIST_INDEX_KEY = `${PERSIST_PREFIX}index`;
-const PERSISTED_ENTRY_LIMIT = 8;
-const PERSISTED_BODY_LIMIT = 500_000;
+const PERSISTED_ENTRY_LIMIT = 24;
+const PERSISTED_BODY_LIMIT = 1_000_000;
+const PERSISTED_STORAGE_LIMIT = 1_800_000;
 let cacheEpoch = 0;
 
 function responseFromCache(entry: CachedResponse) {
@@ -92,13 +93,21 @@ function persistEntry(key: string, entry: CachedResponse) {
   try {
     const storage = window.localStorage;
     const itemKey = storageKey(key);
-    const index = JSON.parse(storage.getItem(PERSIST_INDEX_KEY) ?? "[]") as string[];
+    const storedIndex = JSON.parse(storage.getItem(PERSIST_INDEX_KEY) ?? "[]") as unknown;
+    const index = Array.isArray(storedIndex)
+      ? storedIndex.filter((item): item is string => typeof item === "string" && storage.getItem(item) !== null)
+      : [];
+    const serialized = JSON.stringify(entry);
     const nextIndex = [...index.filter((item) => item !== itemKey), itemKey];
-    while (nextIndex.length > PERSISTED_ENTRY_LIMIT) {
-      const expiredKey = nextIndex.shift();
-      if (expiredKey) storage.removeItem(expiredKey);
+    let totalLength = nextIndex.reduce((total, item) => total + (item === itemKey ? 0 : storage.getItem(item)?.length ?? 0), 0);
+    while (nextIndex.length > PERSISTED_ENTRY_LIMIT || totalLength + serialized.length > PERSISTED_STORAGE_LIMIT) {
+      const oldestKey = nextIndex.find((item) => item !== itemKey);
+      if (!oldestKey) return;
+      nextIndex.splice(nextIndex.indexOf(oldestKey), 1);
+      totalLength -= storage.getItem(oldestKey)?.length ?? 0;
+      storage.removeItem(oldestKey);
     }
-    storage.setItem(itemKey, JSON.stringify(entry));
+    storage.setItem(itemKey, serialized);
     storage.setItem(PERSIST_INDEX_KEY, JSON.stringify(nextIndex));
   } catch (error) {
     console.warn("Could not persist cached Fetcha data to device storage.", error);
@@ -150,16 +159,33 @@ export function peekCachedJson<T>(url: string, policy: CachePolicy = DEFAULT_POL
   }
 }
 
-export function clearClientReadCache() {
+export function clearClientReadCache(options: { preservePublic?: boolean } = {}) {
   cacheEpoch += 1;
+  const publicEntries = options.preservePublic
+    ? [...responses.entries()].filter(([key]) => key.startsWith("public\u0000"))
+    : [];
   responses.clear();
+  for (const [key, entry] of publicEntries) responses.set(key, entry);
   inFlight.clear();
   if (typeof window !== "undefined") {
     try {
+      const retainedKeys: string[] = [];
       for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
         const key = window.localStorage.key(index);
-        if (key?.startsWith(PERSIST_PREFIX)) window.localStorage.removeItem(key);
+        if (!key?.startsWith(PERSIST_PREFIX) || key === PERSIST_INDEX_KEY) continue;
+        let isPublic = false;
+        if (options.preservePublic) {
+          try {
+            isPublic = decodeURIComponent(key.slice(PERSIST_PREFIX.length)).startsWith("public\u0000");
+          } catch {
+            isPublic = false;
+          }
+        }
+        if (isPublic) retainedKeys.push(key);
+        else window.localStorage.removeItem(key);
       }
+      if (options.preservePublic) window.localStorage.setItem(PERSIST_INDEX_KEY, JSON.stringify(retainedKeys.reverse()));
+      else window.localStorage.removeItem(PERSIST_INDEX_KEY);
     } catch (error) {
       console.warn("Could not clear cached Fetcha data from device storage.", error);
     }

@@ -109,6 +109,9 @@ describe("client read cache", () => {
       }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ balance: 20 }), {
         headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" },
+      }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ vendors: ["shop"] }), {
+        headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" },
       }));
     const listener = vi.fn();
     const unsubscribe = subscribeClientReadCache(listener);
@@ -135,11 +138,41 @@ describe("client read cache", () => {
       expect(peekCachedJson(url, policy)).toEqual({ balance: 20 });
       expect(listener).toHaveBeenCalledWith(url, "customer-1");
 
+      const publicPolicy = { ...policy, scope: "public" };
+      await cachedFetch("/api/market", { cache: "no-store" }, publicPolicy);
+      clearClientReadCache({ preservePublic: true });
+      expect(peekCachedJson(url, policy)).toBeNull();
+      expect(peekCachedJson("/api/market", publicPolicy)).toEqual({ vendors: ["shop"] });
+      expect(window.localStorage.length).toBeGreaterThan(0);
+
       clearClientReadCache();
       expect(window.localStorage.length).toBe(0);
     } finally {
       unsubscribe();
     }
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("retains more than eight persisted reads within the storage budget", async () => {
+    const persisted = new Map<string, string>();
+    const localStorage = {
+      get length() { return persisted.size; },
+      getItem: (key: string) => persisted.get(key) ?? null,
+      setItem: (key: string, value: string) => { persisted.set(key, value); },
+      removeItem: (key: string) => { persisted.delete(key); },
+      key: (index: number) => [...persisted.keys()][index] ?? null,
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify({ url: String(input) }), {
+      headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" },
+    }));
+    vi.stubGlobal("window", { localStorage });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const policy = { cacheNoStore: true, persist: true, scope: "customer-1" };
+    for (let index = 0; index < 10; index += 1) {
+      await cachedFetch(`/api/account/snapshot-${index}`, { cache: "no-store" }, policy);
+    }
+
+    expect(localStorage.length).toBe(11);
   });
 });
