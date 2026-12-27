@@ -32,3 +32,7 @@ export function hasSupabaseEnv() {
 export function demoVendorsEnabled(value = process.env.DEMO_VENDORS) {
   return value === "true";
 }
+
+export function orderAppEnabled(value = process.env.ORDER_APP_ENABLED) {
+  return value !== "false";
+}

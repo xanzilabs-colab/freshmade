@@ -77,7 +77,7 @@ function Header({ open, setOpen, onLegalLink }: { open: boolean; setOpen: (value
   </header>;
 }
 
-function Footer({ onLegalLink, isIos }: { onLegalLink: () => void; isIos: boolean }) {
+function Footer({ onLegalLink, isIos, orderAppEnabled }: { onLegalLink: () => void; isIos: boolean; orderAppEnabled: boolean }) {
   return <footer>
     <div className="w">
       <div className="ft">
@@ -87,13 +87,13 @@ function Footer({ onLegalLink, isIos }: { onLegalLink: () => void; isIos: boolea
         </div>
         <div>
           <h4>Get started</h4>
-          <a href={`${WEB_URL.customer}/account/sign-up`}>Customer sign up (web)</a>
+          {orderAppEnabled && <a href={`${WEB_URL.customer}/account/sign-up`}>Customer sign up (web)</a>}
           <a href={`${WEB_URL.vendor}/vendor/login`}>Vendor sign up (web)</a>
           <a href={`${WEB_URL.driver}/driver/apply`}>Driver application (web)</a>
-          {!isIos && <a href={APK.customer} download>Customer app</a>}
+          {orderAppEnabled && !isIos && <a href={APK.customer} download>Customer app</a>}
           {!isIos && <a href={APK.vendor} download>Vendor app</a>}
           {!isIos && <a href={APK.driver} download>Driver app</a>}
-          <a href="#apps">iPhone, coming soon</a>
+          {orderAppEnabled && <a href="#apps">iPhone, coming soon</a>}
         </div>
         <div>
           <h4>Support</h4>
@@ -120,7 +120,7 @@ function Footer({ onLegalLink, isIos }: { onLegalLink: () => void; isIos: boolea
   </footer>;
 }
 
-function Hero() {
+function Hero({ orderAppEnabled }: { orderAppEnabled: boolean }) {
   const input = useRef<HTMLInputElement | null>(null);
   const routeEl = useRef<HTMLDivElement | null>(null);
   const typed = useRef<HTMLSpanElement | null>(null);
@@ -378,7 +378,9 @@ function Hero() {
               <div className="res" hidden={!result}>
                 <div className="stamp" aria-hidden="true">got it</div>
                 <div><small>Delivering to</small><strong>{result}</strong></div>
-                <a className="btn" href={`${WEB_URL.customer}/account/sign-up`}>Create your account to order</a>
+                {orderAppEnabled
+                  ? <a className="btn" href={`${WEB_URL.customer}/account/sign-up`}>Create your account to order</a>
+                  : <p role="status">Customer ordering is temporarily unavailable.</p>}
               </div>
             </div>
           </form>
@@ -388,9 +390,9 @@ function Hero() {
   </section>;
 }
 
-function Sections({ isIos }: { isIos: boolean }) {
+function Sections({ isIos, orderAppEnabled }: { isIos: boolean; orderAppEnabled: boolean }) {
   return <>
-    <Hero />
+    <Hero orderAppEnabled={orderAppEnabled} />
     <section className="sec" id="what">
       <div className="w">
         <div className="fetch">
@@ -403,7 +405,9 @@ function Sections({ isIos }: { isIos: boolean }) {
     </section>
     <section className="sec" id="join" style={{ paddingTop: 0 }}>
       <div className="w">
-        <div className="row"><h2 className="d">order</h2><p>Food, groceries, errands and parcels. Create your account on the web in minutes, no download needed.</p><a className="go" href={`${WEB_URL.customer}/account/sign-up`}>Sign up as a customer</a></div>
+        <div className="row"><h2 className="d">order</h2><p>{orderAppEnabled
+          ? "Food, groceries, errands and parcels. Create your account on the web in minutes, no download needed."
+          : "Customer ordering is temporarily unavailable."}</p>{orderAppEnabled && <a className="go" href={`${WEB_URL.customer}/account/sign-up`}>Sign up as a customer</a>}</div>
         <div className="row"><h2 className="d">sell</h2><p>Run your menu, orders and payouts. Register your shop on the web, no download needed.</p><a className="go" href={`${WEB_URL.vendor}/vendor/login`}>Sign up as a vendor</a></div>
         <div className="row"><h2 className="d">ride</h2><p>Deliver on your schedule. See what a job pays before you accept.</p><a className="go" href={`${WEB_URL.driver}/driver/apply`}>Apply as a driver</a></div>
       </div>
@@ -412,26 +416,28 @@ function Sections({ isIos }: { isIos: boolean }) {
       <div className="w">
         <div>
           <h2 className="d">get fetcha.</h2>
-          <p className="lede">Create your account on the web, no download needed. Prefer an app? Android is ready now, iPhone coming soon.</p>
+          <p className="lede">{orderAppEnabled
+            ? "Create your account on the web, no download needed. Prefer an app? Android is ready now, iPhone coming soon."
+            : "Customer ordering is temporarily unavailable. Vendor and driver sign-ups are still open."}</p>
         </div>
         <div className="apps">
-          <a href={`${WEB_URL.customer}/account/sign-up`}>Customer account<span>Sign up on web</span></a>
+          {orderAppEnabled && <a href={`${WEB_URL.customer}/account/sign-up`}>Customer account<span>Sign up on web</span></a>}
           <a href={`${WEB_URL.vendor}/vendor/login`}>Vendor account<span>Sign up on web</span></a>
           <a href={`${WEB_URL.driver}/driver/apply`}>Driver application<span>Apply on web</span></a>
           {isIos ? (
             <>
-              <a className="off" href="#apps" aria-disabled="true">Customer app<span>iPhone · Coming soon</span></a>
+              {orderAppEnabled && <a className="off" href="#apps" aria-disabled="true">Customer app<span>iPhone · Coming soon</span></a>}
               <a className="off" href="#apps" aria-disabled="true">Vendor app<span>iPhone · Coming soon</span></a>
               <a className="off" href="#apps" aria-disabled="true">Driver app<span>iPhone · Coming soon</span></a>
             </>
           ) : (
             <>
-              <a href={APK.customer} download>Customer app<span>Download Android app</span></a>
+              {orderAppEnabled && <a href={APK.customer} download>Customer app<span>Download Android app</span></a>}
               <a href={APK.vendor} download>Vendor app<span>Download Android app</span></a>
               <a href={APK.driver} download>Driver app<span>Download Android app</span></a>
             </>
           )}
-          {!isIos && <a className="off" href="#apps" aria-disabled="true">iPhone<span>Coming soon</span></a>}
+          {orderAppEnabled && !isIos && <a className="off" href="#apps" aria-disabled="true">iPhone<span>Coming soon</span></a>}
         </div>
       </div>
     </section>
@@ -439,7 +445,9 @@ function Sections({ isIos }: { isIos: boolean }) {
       <div className="w">
         <h2 className="d">questions?</h2>
         <div>
-          <details><summary>Do I need to download the app?</summary><p>No. Customers can create an account at <a href={`${WEB_URL.customer}/account/sign-up`}><b>our web account page</b></a> and vendors can register at <a href={`${WEB_URL.vendor}/vendor/login`}><b>our vendor page</b></a>. The Android apps are optional, and drivers can apply on the <a href={`${WEB_URL.driver}/driver/apply`}><b>driver website</b></a>.</p></details>
+          <details><summary>Do I need to download the app?</summary><p>{orderAppEnabled
+            ? <>No. Customers can create an account at <a href={`${WEB_URL.customer}/account/sign-up`}><b>our web account page</b></a> and vendors can register at <a href={`${WEB_URL.vendor}/vendor/login`}><b>our vendor page</b></a>. The Android apps are optional, and drivers can apply on the <a href={`${WEB_URL.driver}/driver/apply`}><b>driver website</b></a>.</>
+            : <>Customer account sign-ups are temporarily unavailable. Vendors can register at <a href={`${WEB_URL.vendor}/vendor/login`}><b>our vendor page</b></a>, and drivers can apply on the <a href={`${WEB_URL.driver}/driver/apply`}><b>driver website</b></a>.</>}</p></details>
           <details><summary>What can I order on Fetcha?</summary><p>Fast food and takeaways, groceries, alcohol (18+ only) and other things from local shops. You can also send an errand or a parcel.</p></details>
           <details><summary>What if it isn&apos;t on the app?</summary><p>Send an errand. Give us your list and a rider goes to find it, buys it and delivers it to you.</p></details>
           <details><summary>Which areas do you serve?</summary><p>We are growing area by area. Enter your address in the app to see what is available near you.</p></details>
@@ -450,7 +458,7 @@ function Sections({ isIos }: { isIos: boolean }) {
   </>;
 }
 
-export default function LandingHome({ route }: { route: LandingRoute | null }) {
+export default function LandingHome({ route, orderAppEnabled }: { route: LandingRoute | null; orderAppEnabled: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [hideCta, setHideCta] = useState(false);
   const [isIos, setIsIos] = useState(false);
@@ -493,8 +501,8 @@ export default function LandingHome({ route }: { route: LandingRoute | null }) {
 
   return <div className={`fl${menuOpen ? " mo" : ""}`}>
     <Header open={menuOpen} setOpen={setMenuOpen} onLegalLink={onLegalLink} />
-    <main id="app">{route ? <LandingDocument route={route} /> : <Sections isIos={isIos} />}</main>
-    <Footer onLegalLink={onLegalLink} isIos={isIos} />
+    <main id="app">{route ? <LandingDocument route={route} /> : <Sections isIos={isIos} orderAppEnabled={orderAppEnabled} />}</main>
+    <Footer onLegalLink={onLegalLink} isIos={isIos} orderAppEnabled={orderAppEnabled} />
     {!route && <a className={`mb${hideCta ? " off" : ""}`} href="#apps">Get started<span>Web or Android</span></a>}
   </div>;
 }

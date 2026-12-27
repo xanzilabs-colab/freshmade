@@ -5,7 +5,7 @@ import { outboxRetry } from "@/lib/notification-retry";
 import { canTransition } from "@/lib/order-transitions";
 import { priceLines, type Promo } from "@/lib/pricing";
 import { parseItemCaption, parsePrice, parseVendorOrderCommand } from "@/lib/wa/bot/parse";
-import { demoVendorsEnabled } from "@/lib/env";
+import { demoVendorsEnabled, orderAppEnabled } from "@/lib/env";
 import { customerSessionErrorMessage } from "@/lib/customer-session-error";
 import { drivingDistances } from "@/lib/routing";
 import { oneRelation } from "@/lib/supabase/relations";
@@ -71,6 +71,14 @@ describe("demo vendor visibility setting", () => {
       expect(paymentAccountingProvider("paystack")).toBe("paystack");
       expect(isPaystackTestMode()).toBe(false);
     });
+  });
+});
+
+describe("order app landing-page setting", () => {
+  it("disables order links only when the environment value is false", () => {
+    expect(orderAppEnabled("false")).toBe(false);
+    expect(orderAppEnabled("true")).toBe(true);
+    expect(orderAppEnabled(undefined)).toBe(true);
   });
 });
 
