@@ -1,19 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
-import { getGoogleOAuthDestination, type GoogleOAuthApp } from "@/lib/supabase/google-oauth-destination";
+import { getGoogleOAuthDestination, resolveGoogleOAuthApp, type GoogleOAuthApp } from "@/lib/supabase/google-oauth-destination";
 import appConfig from "../../../../config/fetcha-apps.json";
 
 type AppIntent = GoogleOAuthApp;
 
 function callbackApp(request: NextRequest): AppIntent | null {
-  const requested = request.nextUrl.searchParams.get("app");
-  if (requested === "customer" || requested === "vendor" || requested === "driver") return requested;
-  const host = request.nextUrl.hostname.toLowerCase();
-  const hostApp = appConfig.androidApps.find((entry) => entry.host === host);
-  if (hostApp?.role === "customer" || hostApp?.role === "vendor" || hostApp?.role === "driver") return hostApp.role;
-  if (host === appConfig.apexHost || host === appConfig.wwwHost) return "customer";
-  return null;
+  return resolveGoogleOAuthApp(
+    request.nextUrl.searchParams.get("app"),
+    request.cookies.get("fetcha-auth-app")?.value ?? null,
+    request.nextUrl.hostname,
+  );
 }
 
 function failurePath(app: AppIntent | null, retry = false) {
@@ -87,7 +85,11 @@ export async function GET(request: NextRequest) {
     return redirect(request, new URL("/admin/login?oauth=disabled", request.url));
   }
   const resolvedApp = app ?? (profile.role === "vendor" || profile.role === "driver" ? profile.role : "customer");
-  const result = getGoogleOAuthDestination(resolvedApp, profile.role, request.nextUrl.searchParams.get("intent"));
+  const intent = request.nextUrl.searchParams.get("intent") === "link"
+    || request.cookies.get("fetcha-auth-intent")?.value === "link"
+    ? "link"
+    : null;
+  const result = getGoogleOAuthDestination(resolvedApp, profile.role, intent);
   if (result.kind === "disabled") {
     await supabase.auth.signOut();
     return redirect(request, new URL("/admin/login?oauth=disabled", request.url));

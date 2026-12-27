@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { getGoogleOAuthDestination } from "@/lib/supabase/google-oauth-destination";
+import { getGoogleOAuthDestination, resolveGoogleOAuthApp } from "@/lib/supabase/google-oauth-destination";
 
 describe("Google OAuth destination", () => {
+  it("uses the pending app cookie when the callback URL loses its app query", () => {
+    expect(resolveGoogleOAuthApp(null, "vendor", "itsfreshmade.vercel.app")).toBe("vendor");
+    expect(resolveGoogleOAuthApp(null, "driver", "itsfreshmade.vercel.app")).toBe("driver");
+  });
+
+  it("prefers an explicit app and otherwise infers the app from its host", () => {
+    expect(resolveGoogleOAuthApp("driver", "vendor", "vendor.getfetcha.co.za")).toBe("driver");
+    expect(resolveGoogleOAuthApp(null, null, "driver.getfetcha.co.za")).toBe("driver");
+  });
+
   it("returns each app's own landing route for a matching account", () => {
     expect(getGoogleOAuthDestination("customer", "customer")).toEqual({ kind: "success", destination: "/order" });
     expect(getGoogleOAuthDestination("vendor", "vendor")).toEqual({ kind: "success", destination: "/vendor" });

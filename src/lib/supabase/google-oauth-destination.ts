@@ -1,4 +1,25 @@
+import appConfig from "../../../config/fetcha-apps.json";
+
 export type GoogleOAuthApp = "customer" | "vendor" | "driver";
+
+function isGoogleOAuthApp(value: string | null | undefined): value is GoogleOAuthApp {
+  return value === "customer" || value === "vendor" || value === "driver";
+}
+
+export function resolveGoogleOAuthApp(
+  requested: string | null,
+  pending: string | null,
+  hostname: string,
+): GoogleOAuthApp | null {
+  if (isGoogleOAuthApp(requested)) return requested;
+  if (isGoogleOAuthApp(pending)) return pending;
+
+  const host = hostname.toLowerCase();
+  const hostApp = appConfig.androidApps.find((entry) => entry.host === host);
+  if (isGoogleOAuthApp(hostApp?.role)) return hostApp.role;
+  if (host === appConfig.apexHost || host === appConfig.wwwHost) return "customer";
+  return null;
+}
 
 export type GoogleOAuthDestination =
   | { kind: "disabled" }
