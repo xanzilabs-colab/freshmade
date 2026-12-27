@@ -192,7 +192,7 @@ export function NativePushSubscribe({ embedded = false, onEnabled, app = "custom
       const body = await response.json() as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not send a test notification.");
       setMessageKind("success");
-      setMessage("Test sent. Check this device's notifications.");
+      setMessage("Firebase accepted the test. Check the notification shade or the in-app alert.");
     } catch (error) {
       setMessageKind("error");
       setMessage(error instanceof Error ? error.message : "Could not send a native test notification.");

@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { sendPush } from "@/lib/send-push";
+import { sendPushToUserDevices } from "@/lib/send-push";
 
 const Input = z.object({
   userId: z.string().uuid(),
@@ -35,7 +35,16 @@ export async function POST(request: Request) {
   if (!parsed.success) return Response.json({ error: "Invalid push notification request." }, { status: 400 });
 
   try {
-    const result = await sendPush(parsed.data.userId, parsed.data);
+    const result = await sendPushToUserDevices(parsed.data.userId, parsed.data);
+    if (result.total === 0) {
+      return Response.json({
+        error: "No push subscriptions or Firebase tokens are registered for this user.",
+        ...result,
+      }, { status: 409 });
+    }
+    if (result.sent === 0) {
+      return Response.json({ error: "No push notification was accepted for delivery.", ...result }, { status: 502 });
+    }
     return Response.json(result);
   } catch (error) {
     console.error("Server-to-server Firebase push delivery failed.", {

@@ -32,7 +32,7 @@ export async function POST(request: Request) {
           body: "Push notifications are reaching this device.",
           url: profile.role === "admin" ? "/admin/account" : profile.role === "vendor" ? "/vendor/account" : profile.role === "driver" ? "/driver/account" : "/account/notifications",
         });
-        console.info("Firebase web push test notification delivered.", { userId: user.id, messageId });
+        console.info("Firebase accepted web push test notification.", { userId: user.id, messageId });
       } catch (reason) {
         if (isInvalidFcmToken(reason)) {
           const { error: deleteError } = await admin.from("push_tokens").delete().eq("user_id", user.id).eq("token", input.endpoint);
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
           body: "Push notifications are reaching this device.",
           url: profile.role === "admin" ? "/admin/account" : profile.role === "vendor" ? "/vendor/account" : profile.role === "driver" ? "/driver/account" : "/account/notifications",
         });
-        console.info("Native Firebase push test notification delivered.", { userId: user.id, messageId });
+        console.info("Firebase accepted native push test notification.", { userId: user.id, messageId });
       } catch (reason) {
         if (isInvalidFcmToken(reason)) {
           const { error: deleteError } = await admin.from("push_subscriptions").delete().eq("id", subscription.id);

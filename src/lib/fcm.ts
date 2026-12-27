@@ -45,12 +45,9 @@ function getServiceAccount(webProjectId = getFirebaseWebConfig()?.projectId) {
       })
     : null;
   if (individualAccount && (!webProjectId || individualAccount.project_id === webProjectId)) return individualAccount;
-  if (individualCredentialsPresent) {
-    const reason = !individualAccount
-      ? "invalid_service_account_or_private_key"
-      : "project_id_mismatch";
-    console.error("Individual Firebase Admin credentials are unusable.", { reason });
-  }
+  const individualFailureReason = individualCredentialsPresent
+    ? !individualAccount ? "invalid_service_account_or_private_key" : "project_id_mismatch"
+    : null;
 
   const raw = process.env.FCM_SERVICE_ACCOUNT_JSON?.trim();
   if (raw) {
@@ -70,6 +67,9 @@ function getServiceAccount(webProjectId = getFirebaseWebConfig()?.projectId) {
     }
   }
 
+  if (individualFailureReason) {
+    console.error("Individual Firebase Admin credentials are unusable.", { reason: individualFailureReason });
+  }
   if (!webProjectId) {
     console.error("Firebase web push project configuration is missing or invalid.");
   }
