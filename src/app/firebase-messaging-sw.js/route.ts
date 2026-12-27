@@ -40,7 +40,10 @@ messaging.onBackgroundMessage((payload) => {
     body,
     icon: "/icons/fetcha-192.png",
     badge: "/icons/fetcha-192.png",
-    data: { url }
+    data: { url },
+    requireInteraction: true,
+    renotify: true,
+    vibrate: [100, 50, 100]
   });
 });
 self.addEventListener("install", () => self.skipWaiting());

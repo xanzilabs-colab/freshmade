@@ -3,6 +3,7 @@ import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getMessaging } from "firebase-admin/messaging";
 import { z } from "zod";
 import { getFirebaseWebConfig } from "@/lib/firebase-web-config";
+import { ANDROID_PUSH_CHANNEL_ID } from "@/lib/push-config";
 
 const ServiceAccount = z.object({
   project_id: z.string().min(1),
@@ -95,9 +96,21 @@ function messageFor(payload: FcmPayload) {
     notification: { title: payload.title, body: payload.body },
     data: { url: payload.url },
     webpush: {
-      notification: { icon: "/icons/fetcha-192.png" },
+      notification: {
+        icon: "/icons/fetcha-192.png",
+        requireInteraction: true,
+        renotify: true,
+      },
     },
-    android: { priority: "high" as const },
+    android: {
+      priority: "high" as const,
+      notification: {
+        channelId: ANDROID_PUSH_CHANNEL_ID,
+        priority: "max" as const,
+        defaultSound: true,
+        defaultVibrateTimings: true,
+      },
+    },
   };
 }
 

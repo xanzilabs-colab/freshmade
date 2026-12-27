@@ -83,8 +83,9 @@ self.addEventListener("push", (event) => {
     body: payload.body || "",
     icon: "/icons/fetcha-192.png?v=3",
     badge: "/icons/fetcha-192.png?v=3",
-    tag: payload.tag || "fetcha",
-    renotify: true,
+    ...(payload.tag ? { tag: payload.tag, renotify: true } : {}),
+    requireInteraction: true,
+    vibrate: [100, 50, 100],
     data: { url: payload.url || "/" },
   }));
 });

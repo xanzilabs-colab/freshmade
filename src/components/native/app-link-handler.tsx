@@ -7,6 +7,7 @@ import { PushNotifications } from "@capacitor/push-notifications";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { buildNativeOAuthCallbackPath } from "@/lib/native-oauth-callback";
+import { ANDROID_PUSH_CHANNEL_ID } from "@/lib/push-config";
 import appConfig from "../../../config/fetcha-apps.json";
 
 type ForegroundPushNotice = { title: string; body: string };
@@ -20,6 +21,24 @@ export function AppLinkHandler() {
     if (!Capacitor.isNativePlatform()) return;
     const app = appConfig.androidApps.find((entry) => navigator.userAgent.includes(entry.userAgent));
     if (!app) return;
+
+    if (Capacitor.getPlatform() === "android") {
+      void PushNotifications.createChannel({
+        id: ANDROID_PUSH_CHANNEL_ID,
+        name: "Fetcha urgent alerts",
+        description: "Important order and account updates",
+        importance: 5,
+        visibility: 0,
+        vibration: true,
+        lights: true,
+        lightColor: "#006060",
+      }).catch((error: unknown) => {
+        console.error("Could not create the high-importance Android push channel.", {
+          channelId: ANDROID_PUSH_CHANNEL_ID,
+          error: error instanceof Error ? error.message : "Unknown notification channel error.",
+        });
+      });
+    }
 
     let active = true;
     let lastHandledUrl = "";
