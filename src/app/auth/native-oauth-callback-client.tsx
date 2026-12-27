@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
@@ -16,6 +17,11 @@ function isOAuthApp(value: string): value is "customer" | "vendor" | "driver" {
 
 export function NativeOAuthCallbackClient({ app, code, intent, error: callbackError }: NativeOAuthCallbackClientProps) {
   const [error, setError] = useState("");
+  const retryPath = app === "vendor"
+    ? "/vendor/login?oauth=retry"
+    : app === "driver"
+      ? "/driver/login?oauth=retry"
+      : "/account/sign-in?oauth=retry";
 
   useEffect(() => {
     let active = true;
@@ -67,7 +73,12 @@ export function NativeOAuthCallbackClient({ app, code, intent, error: callbackEr
     <main className="flex min-h-screen items-center justify-center p-6">
       <section className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-lg">
         {error
-          ? <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>
+          ? <>
+            <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>
+            <Link href={retryPath} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-800 px-4 text-sm font-bold text-white">
+              Start sign-in again
+            </Link>
+          </>
           : <p role="status" className="text-sm font-semibold text-slate-700">Finishing Google sign-in…</p>}
       </section>
     </main>

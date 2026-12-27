@@ -3,14 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   appAuthCallbackUrl: vi.fn(),
   browserOpen: vi.fn(),
-  isNativePlatform: vi.fn(),
   linkIdentity: vi.fn(),
   signInWithOAuth: vi.fn(),
   supabaseBrowser: vi.fn(),
 }));
 
 vi.mock("@capacitor/browser", () => ({ Browser: { open: mocks.browserOpen } }));
-vi.mock("@capacitor/core", () => ({ Capacitor: { isNativePlatform: mocks.isNativePlatform } }));
 vi.mock("@/lib/supabase/auth-callback-url", () => ({ appAuthCallbackUrl: mocks.appAuthCallbackUrl }));
 vi.mock("@/lib/supabase/browser", () => ({ supabaseBrowser: mocks.supabaseBrowser }));
 
@@ -22,7 +20,6 @@ describe("Google sign-in launcher", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubGlobal("window", { location: { assign } });
-    mocks.isNativePlatform.mockReturnValue(false);
     mocks.appAuthCallbackUrl.mockReturnValue(new URL("https://vendor.getfetcha.co.za/auth/callback/vendor"));
     mocks.signInWithOAuth.mockResolvedValue({
       data: { url: "https://project.supabase.co/auth/v1/authorize?provider=google" },
@@ -53,7 +50,6 @@ describe("Google sign-in launcher", () => {
   });
 
   it("opens the native OAuth bootstrap flow for driver sign-in", async () => {
-    mocks.isNativePlatform.mockReturnValue(true);
     mocks.appAuthCallbackUrl.mockReturnValue(new URL("https://driver.getfetcha.co.za/auth/callback/driver?native=1"));
 
     await startGoogleAuth("driver");

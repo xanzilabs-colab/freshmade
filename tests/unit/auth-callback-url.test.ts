@@ -78,6 +78,28 @@ describe("appAuthCallbackUrl", () => {
       .toBe("https://vendor.getfetcha.co.za/auth/callback/vendor?native=1");
   });
 
+  it("recognizes a role-specific native WebView even when Capacitor reports web", () => {
+    isNativePlatform.mockReturnValue(false);
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: { userAgent: "Mozilla/5.0 FetchaNative/vendor" },
+    });
+
+    expect(appAuthCallbackUrl("vendor").toString())
+      .toBe("https://vendor.getfetcha.co.za/auth/callback/vendor?native=1");
+  });
+
+  it("infers the native app from its host when the native user agent is absent", () => {
+    isNativePlatform.mockReturnValue(true);
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: { userAgent: "Mozilla/5.0" },
+    });
+
+    expect(appAuthCallbackUrl("vendor").toString())
+      .toBe("https://vendor.getfetcha.co.za/auth/callback/vendor?native=1");
+  });
+
   it("preserves identity-link intent in a short-lived routing cookie", () => {
     expect(appAuthCallbackUrl("customer", "link").searchParams.get("intent")).toBe("link");
     expect(document.cookie).toContain("fetcha-auth-intent=link");

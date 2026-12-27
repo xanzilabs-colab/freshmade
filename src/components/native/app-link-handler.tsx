@@ -7,7 +7,7 @@ import { PushNotifications } from "@capacitor/push-notifications";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { buildNativeOAuthCallbackPath } from "@/lib/native-oauth-callback";
-import appConfig from "../../../config/fetcha-apps.json";
+import { getNativeAppForRequest, getNativeAppFromUserAgent } from "@/lib/native-app-routing";
 
 type ForegroundPushNotice = { title: string; body: string };
 
@@ -17,8 +17,10 @@ export function AppLinkHandler() {
   const foregroundPushTimer = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    const app = appConfig.androidApps.find((entry) => navigator.userAgent.includes(entry.userAgent));
+    const userAgent = navigator.userAgent;
+    const nativeAppFromUserAgent = getNativeAppFromUserAgent(userAgent);
+    if (!Capacitor.isNativePlatform() && !nativeAppFromUserAgent) return;
+    const app = nativeAppFromUserAgent ?? getNativeAppForRequest(window.location.hostname, userAgent);
 
     let active = true;
     let lastHandledUrl = "";

@@ -1,7 +1,6 @@
 "use client";
 
 import { Browser } from "@capacitor/browser";
-import { Capacitor } from "@capacitor/core";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { appAuthCallbackUrl } from "@/lib/supabase/auth-callback-url";
 import appConfig from "../../../config/fetcha-apps.json";
@@ -13,10 +12,11 @@ export async function startGoogleAuth(
   linkCurrentIdentity = false,
   prompt?: "select_account",
 ) {
-  const native = Capacitor.isNativePlatform();
+  const callbackUrl = appAuthCallbackUrl(app, app === "customer" && linkCurrentIdentity ? "link" : undefined);
+  const native = callbackUrl.searchParams.get("native") === "1";
   const supabase = supabaseBrowser();
   const options = {
-    redirectTo: appAuthCallbackUrl(app, app === "customer" && linkCurrentIdentity ? "link" : undefined).toString(),
+    redirectTo: callbackUrl.toString(),
     skipBrowserRedirect: true,
     ...(prompt ? { queryParams: { prompt } } : {}),
   };
