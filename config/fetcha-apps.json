@@ -11,7 +11,7 @@
       "applicationId": "co.za.freshamade.app",
       "startPath": "/order",
       "routePrefix": "/order",
-      "downloadPath": "/downloads/Fetcha-Customer.apk",
+      "downloadPath": "/downloads/Fetcha.apk",
       "userAgent": "FetchaNative/customer",
       "launcherIcon": "ic_fetcha_customer",
       "splashColor": "#004F50"

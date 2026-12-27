@@ -40,41 +40,48 @@ export function AppDownloadPrompt() {
     <>
       <aside
         aria-label={`${details.app.name} app installation`}
-        className="fixed inset-x-3 z-[100] mx-auto flex max-w-lg items-center gap-3 rounded-2xl border border-teal-100 bg-white p-3 text-slate-900 shadow-2xl"
+        className="fixed inset-x-3 z-[100] mx-auto max-w-lg rounded-3xl border border-teal-100 bg-white p-4 text-slate-900 shadow-[0_20px_60px_-18px_rgba(15,53,54,0.38)] sm:p-5"
         style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 0.75rem)" }}
       >
-        <Image src={details.icon} alt="" width={48} height={48} className="shrink-0 rounded-xl" />
-        <div className="min-w-0 flex-1">
-          <p className="font-bold">{details.app.name} {details.isIos ? "web app" : "app"}</p>
-          <p className="text-sm text-slate-600">
-            {details.isIos ? "Add this web app to your Home Screen for quick, app-like access." : "Get the Android app for a faster mobile experience."}
-          </p>
+        <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+          <Image src={details.icon} alt="" width={56} height={56} className="size-14 shrink-0 rounded-2xl shadow-sm" />
+          <div className="min-w-0 flex-1 pt-0.5">
+            <p className="text-base font-extrabold tracking-tight">{details.app.name}</p>
+            <p className="mt-1 text-sm leading-5 text-slate-600">
+              {details.isIos
+                ? "Add Fetcha to your Home Screen for quick, app-like access."
+                : `Download the ${details.app.name} Android app for quick access wherever you go.`}
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss app installation prompt"
+            className="-mr-1 -mt-1 grid size-9 shrink-0 place-items-center rounded-full text-xl leading-none text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+            onClick={() => setDismissed(true)}
+          >
+            ×
+          </button>
         </div>
         {details.isIos ? (
           <button
             type="button"
-            className="shrink-0 rounded-xl bg-teal-700 px-3 py-2 text-sm font-bold text-white"
+            className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-teal-800 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-teal-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
             onClick={() => setShowIosInstructions(true)}
           >
-            Install web app
+            How to install on iPhone
           </button>
         ) : (
           <a
-            className="shrink-0 rounded-xl bg-teal-700 px-3 py-2 text-sm font-bold text-white"
+            className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-teal-800 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-teal-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
             href={details.app.downloadPath}
             download
           >
-            Download app
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-5">
+              <path d="M10 2.5v9m0 0 3.5-3.5M10 11.5 6.5 8M3.5 13.5v2a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Download for Android
           </a>
         )}
-        <button
-          type="button"
-          aria-label="Dismiss app installation prompt"
-          className="self-start rounded-full px-2 py-1 text-lg leading-none text-slate-500 hover:bg-slate-100"
-          onClick={() => setDismissed(true)}
-        >
-          ×
-        </button>
       </aside>
       {showIosInstructions && (
         <div
