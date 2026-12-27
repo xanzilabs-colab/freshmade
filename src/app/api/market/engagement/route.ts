@@ -31,7 +31,11 @@ export async function POST(request: Request) {
 
   const { data, error } = await supabaseAdmin().rpc("record_market_listing_engagement", {
     p_session_id: parsed.data.sessionId,
-    p_events: parsed.data.events,
+    p_events: parsed.data.events.map(({ entityType, entityId, eventType }) => ({
+      entity_type: entityType,
+      entity_id: entityId,
+      event_type: eventType,
+    })),
   });
   if (error) {
     console.error("Could not save marketplace listing engagement.", error);

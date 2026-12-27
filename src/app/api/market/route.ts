@@ -96,16 +96,6 @@ async function fetchMenuProductSubcategoryIds(admin: ReturnType<typeof supabaseA
 export async function GET(request: Request) {
   if (!hasSupabaseEnv()) return Response.json({ vendors: [] }, { headers: { "Cache-Control": "no-store" } });
   const admin = supabaseAdmin({ signal: AbortSignal.timeout(15_000) });
-  const { error: rankingRefreshError } = await admin.rpc("refresh_market_listing_rankings");
-  if (rankingRefreshError) {
-    console.error("Could not refresh daily marketplace rankings.", rankingRefreshError);
-    return Response.json({ error: "Could not load daily marketplace rankings." }, { status: 500 });
-  }
-  const { error: shopRankingRefreshError } = await admin.rpc("refresh_market_shop_popular_rankings");
-  if (shopRankingRefreshError) {
-    console.error("Could not refresh daily Popular near you shop metrics.", shopRankingRefreshError);
-    return Response.json({ error: "Could not load Popular near you shop rankings." }, { status: 500 });
-  }
   const url = new URL(request.url);
   const latValue = url.searchParams.get("lat");
   const lngValue = url.searchParams.get("lng");

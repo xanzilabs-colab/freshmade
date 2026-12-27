@@ -52,8 +52,11 @@ function redirect(request: NextRequest, destination: URL) {
 
 export async function GET(request: NextRequest) {
   const app = callbackApp(request);
+  const nativeCallback = request.nextUrl.searchParams.get("native") === "1"
+    || (request.nextUrl.hostname === appConfig.nativeAuthBootstrapHost
+      && request.cookies.get("fetcha-auth-native")?.value === "1");
 
-  if (request.nextUrl.searchParams.get("native") === "1") {
+  if (nativeCallback) {
     const nativeApp = appConfig.androidApps.find((entry) => entry.role === app);
     if (!app || !nativeApp) return redirect(request, new URL(failurePath(app), request.url));
     const nativeCallback = new URL(`${nativeApp.oauthScheme}://auth/callback`);
