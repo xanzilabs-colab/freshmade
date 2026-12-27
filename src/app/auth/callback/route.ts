@@ -6,6 +6,16 @@ import appConfig from "../../../../config/fetcha-apps.json";
 
 type AppIntent = GoogleOAuthApp;
 
+function callbackApp(request: NextRequest): AppIntent | null {
+  const requested = request.nextUrl.searchParams.get("app");
+  if (requested === "customer" || requested === "vendor" || requested === "driver") return requested;
+  const host = request.nextUrl.hostname.toLowerCase();
+  const hostApp = appConfig.androidApps.find((entry) => entry.host === host);
+  if (hostApp?.role === "customer" || hostApp?.role === "vendor" || hostApp?.role === "driver") return hostApp.role;
+  if (host === appConfig.apexHost || host === appConfig.wwwHost) return "customer";
+  return null;
+}
+
 function failurePath(app: AppIntent, retry = false) {
   const reason = retry ? "retry" : "failed";
   if (app === "vendor") return `/vendor/login?oauth=${reason}`;
@@ -14,10 +24,8 @@ function failurePath(app: AppIntent, retry = false) {
 }
 
 export async function GET(request: NextRequest) {
-  const app = request.nextUrl.searchParams.get("app");
-  if (app !== "customer" && app !== "vendor" && app !== "driver") {
-    return NextResponse.redirect(new URL("/?oauth=failed", request.url));
-  }
+  const app = callbackApp(request);
+  if (!app) return NextResponse.redirect(new URL("/account/sign-in?oauth=failed", request.url));
 
   if (request.nextUrl.searchParams.get("native") === "1") {
     const nativeApp = appConfig.androidApps.find((entry) => entry.role === app);

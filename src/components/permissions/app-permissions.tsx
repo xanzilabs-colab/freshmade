@@ -6,6 +6,7 @@ import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 import { nativePushTokenKey } from "@/components/customer/native-push-subscribe";
+import { isNativeFirebaseMessagingConfigured } from "@/lib/native-push-capabilities";
 
 type AppRole = "customer" | "vendor" | "driver" | "admin";
 type LocationState = "checking" | "granted" | "prompt" | "denied" | "unsupported";
@@ -119,10 +120,11 @@ export function AppPermissionPrompt({ app }: { app: AppRole }) {
     setLocationSupported(location !== "unsupported");
     setLocationGranted(location === "granted");
     if (Capacitor.isNativePlatform()) {
+      const appFirebaseConfigured = await isNativeFirebaseMessagingConfigured();
       const response = await fetch("/api/push/subscribe", { cache: "no-store" });
       if (!response.ok) throw new Error("Could not check native notification settings.");
       const settings = await response.json() as { nativePushConfigured?: boolean };
-      const supported = settings.nativePushConfigured === true;
+      const supported = appFirebaseConfigured && settings.nativePushConfigured === true;
       setPushSupported(supported);
       const enabled = supported && Boolean(localStorage.getItem(nativePushTokenKey()));
       setPushEnabled(enabled);

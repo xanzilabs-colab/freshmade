@@ -3,7 +3,7 @@ import { getGoogleOAuthDestination } from "@/lib/supabase/google-oauth-destinati
 
 describe("Google OAuth destination", () => {
   it("returns each app's own landing route for a matching account", () => {
-    expect(getGoogleOAuthDestination("customer", "customer")).toEqual({ kind: "success", destination: "/orders" });
+    expect(getGoogleOAuthDestination("customer", "customer")).toEqual({ kind: "success", destination: "/order" });
     expect(getGoogleOAuthDestination("vendor", "vendor")).toEqual({ kind: "success", destination: "/vendor" });
     expect(getGoogleOAuthDestination("driver", "driver")).toEqual({ kind: "success", destination: "/driver" });
   });

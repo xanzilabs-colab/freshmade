@@ -83,7 +83,7 @@ export async function middleware(request: NextRequest) {
   const isProtectedPrefix = protectedPrefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
   if (!protectedApps.find((name) => path === `/${name}` || path.startsWith(`/${name}/`)) && isProtectedPrefix) {
     if (!hasSessionCookie(request)) {
-      const signInUrl = new URL("/sign-in", request.url);
+      const signInUrl = new URL("/account/sign-in", request.url);
       signInUrl.searchParams.set("next", path);
       return clearLegacySharedCookies(request, NextResponse.redirect(signInUrl));
     }

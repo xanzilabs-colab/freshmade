@@ -23,6 +23,6 @@ export function getGoogleOAuthDestination(
           ? "/vendor/google-signup"
           : app === "driver"
             ? "/driver/apply"
-            : "/orders";
+            : "/order";
   return { kind: "success", destination };
 }

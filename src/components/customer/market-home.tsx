@@ -893,7 +893,7 @@ function VendorCard({
       <div className="cm-vendor-photo cm-featured-cover">
         <ShopFallbackImage src={vendor.cover} fallbackSrc={shopCoverPlaceholder(vendor.id)} alt="" fill sizes="(max-width: 639px) 300px, 320px" unoptimized />
         {featuredEats
-          ? vendor.promotionLabel && <PromotionTag label={vendor.promotionLabel} />
+          ? sponsored ? <PromotionTag label="Sponsored" /> : vendor.promotionLabel && <PromotionTag label={vendor.promotionLabel} />
           : sponsored ? <PromotionTag label="Sponsored" /> : vendor.promotionLabel && <PromotionTag label={vendor.promotionLabel} />}
         {!featuredEats && <span className="cm-featured-scrim" aria-hidden="true" />}
         {!featuredEats && !vendor.is_open && <span className="cm-featured-status"><i className="is-closed" />{closedStatusLabel(vendor)}</span>}
@@ -2109,7 +2109,7 @@ export function MarketHome({
     window.history.pushState({}, "", `/browse?${params.toString()}`);
   };
 
-  return <div className={`customer-app cm-home${browseMode ? " cm-browse-page" : ""}${catalogueMode ? " cm-shop-catalogue" : ""}${headerScrolled && !catalogueMode ? " is-header-hidden" : ""}`}>
+  return <div className={`customer-app cm-home${browseMode ? " cm-browse-page" : ""}${catalogueMode ? " cm-shop-catalogue" : ""}${headerScrolled ? " is-header-hidden" : ""}`}>
     {!(catalogueMode && shopDepartmentSelected) && <CustomerHeader locationLabel={area} onOpenSearch={openSearch} scrolled={headerScrolled} />}
     <main className={`cm-page ${browseMode ? "cm-browse-content" : "cm-home-page"}${catalogueMode ? " cm-shop-catalogue-page" : ""}`}>
       {browseMode ? <>
@@ -2135,7 +2135,8 @@ export function MarketHome({
         </div>
         <nav className="cm-browse-service-nav" aria-label={catalogueMode ? "Shop product groups" : "Shop services"}>
           {catalogueMode
-            ? SHOP_SERVICE_TABS.filter((tab) => !availableShopGroups || availableShopGroups.includes(tab.group))
+            ? SHOP_SERVICE_TABS.filter((tab) => ["all", "butchery", "markets", "motor-care"].includes(tab.group)
+              || !availableShopGroups || availableShopGroups.includes(tab.group))
               .sort((left, right) => GROUP_ORDER.indexOf(left.group) - GROUP_ORDER.indexOf(right.group))
               .map((tab) => <button
                 key={tab.filter}
@@ -2330,7 +2331,6 @@ export function MarketHome({
             <LiveStockProductCard key={product.id} product={product} vendor={vendor} />
           ))}
           onDepartmentSelected={setShopDepartmentSelected}
-          onSearch={openSearch}
           onAvailableGroups={setAvailableShopGroups}
         />
         : browseMode && browseService?.id === "local-markets" ? <div id="market-results">

@@ -3,6 +3,7 @@
 import { PushNotifications } from "@capacitor/push-notifications";
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
+import { isNativeFirebaseMessagingConfigured } from "@/lib/native-push-capabilities";
 
 type AppRole = "customer" | "vendor" | "driver" | "admin";
 type Appearance = "default" | "order-switch" | "account-switch";
@@ -52,9 +53,26 @@ export function NativePushSubscribe({ embedded = false, onEnabled, app = "custom
   useEffect(() => {
     let active = true;
     void (async () => {
+      const appFirebaseConfigured = await isNativeFirebaseMessagingConfigured();
       const response = await fetch("/api/push/subscribe", { cache: "no-store" });
       if (!response.ok) throw new Error("Could not check native notification settings.");
       const result = await response.json() as { nativePushConfigured?: boolean };
+      if (!appFirebaseConfigured) {
+        if (!active) return;
+        setConfigured(false);
+        setEnabled(false);
+        setConfigurationCheckFailed(false);
+        setMessage("This app build is missing its Firebase Android configuration. Add this app's google-services.json and rebuild before enabling push notifications.");
+        return;
+      }
+      if (!result.nativePushConfigured) {
+        if (!active) return;
+        setConfigured(false);
+        setEnabled(false);
+        setConfigurationCheckFailed(false);
+        setMessage("Native push notifications are not configured on the server yet.");
+        return;
+      }
       let token = localStorage.getItem(nativePushTokenKey());
       if (result.nativePushConfigured && token) {
         if (app === "customer") await ensureCustomerSession();
@@ -84,10 +102,9 @@ export function NativePushSubscribe({ embedded = false, onEnabled, app = "custom
         localStorage.setItem(nativePushTokenKey(), token);
       }
       if (!active) return;
-      setConfigured(result.nativePushConfigured === true);
-      setEnabled(Boolean(result.nativePushConfigured && token));
+      setConfigured(true);
+      setEnabled(Boolean(token));
       setConfigurationCheckFailed(false);
-      if (!result.nativePushConfigured) setMessage("Native push is not configured for this deployment yet.");
     })().catch((error: unknown) => {
       if (!active) return;
       setConfigured(false);
@@ -103,6 +120,12 @@ export function NativePushSubscribe({ embedded = false, onEnabled, app = "custom
     setBusy(true);
     setMessage("");
     try {
+      if (!await isNativeFirebaseMessagingConfigured()) {
+        setConfigured(false);
+        setMessageKind("error");
+        setMessage("This app build is missing its Firebase Android configuration. Add this app's google-services.json and rebuild before enabling push notifications.");
+        return;
+      }
       if (app === "customer") await ensureCustomerSession();
       const token = await requestFcmToken();
       const response = await fetch("/api/push/subscribe", {

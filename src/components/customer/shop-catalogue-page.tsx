@@ -107,7 +107,6 @@ export function ShopCataloguePage({
   localMarketProductCards = [],
   poultryProductCards = [],
   onDepartmentSelected,
-  onSearch,
   onAvailableGroups,
 }: {
   selectedCategory: string;
@@ -115,7 +114,6 @@ export function ShopCataloguePage({
   localMarketProductCards?: ReactNode[];
   poultryProductCards?: ReactNode[];
   onDepartmentSelected?: (selected: boolean) => void;
-  onSearch?: () => void;
   onAvailableGroups?: (groups: string[]) => void;
 }) {
   const cart = useCart();
@@ -127,6 +125,7 @@ export function ShopCataloguePage({
   const [selectedDepartmentId, setSelectedDepartmentId] = useState("");
   const [selectedCatalogueCategoryId, setSelectedCatalogueCategoryId] = useState("");
   const [selectedSubcategoryId, setSelectedSubcategoryId] = useState("");
+  const [allDepartmentsOpen, setAllDepartmentsOpen] = useState(false);
   const [selectedFilters, setSelectedFilters] = useState<Selected>({});
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [filterSheetSection, setFilterSheetSection] = useState("");
@@ -165,6 +164,20 @@ export function ShopCataloguePage({
     });
     return () => window.cancelAnimationFrame(frame);
   }, [filterSheetOpen, filterSheetSection]);
+
+  useEffect(() => {
+    if (!allDepartmentsOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAllDepartmentsOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [allDepartmentsOpen]);
 
   useEffect(() => {
     try {
@@ -276,12 +289,6 @@ export function ShopCataloguePage({
                 : selectedCategory === "Motor Care" ? "motor-care" : "all";
   const filterDefinitions = FILTERS[groupKey];
   const baseVisibleProducts = filterResult.visibleProducts;
-  const filterQuickOptions = filterDefinitions.map((filter) => ({
-    ...filter,
-    options: availableOptions(baseVisibleProducts, filter),
-    count: selectedFilters[filter.key]?.length ?? 0,
-  }));
-  const quickFilters = filterQuickOptions.filter((filter) => filter.options.length >= 2).slice(0, 3);
   const visibleProducts = applyFilters(baseVisibleProducts, selectedFilters).filter((product) => {
     const price = product.priceCents / 100;
     return (!minimumPrice || price >= Number(minimumPrice))
@@ -367,6 +374,19 @@ export function ShopCataloguePage({
   }, [catalogueCategories, catalogueSubcategories, visibleDepartments, visibleProducts]);
   const skippedDepartmentLevel = visibleDepartments.length === 1
     && departmentTiles.some((tile) => tile.categoryId !== null);
+  const chooseDepartment = (tile: (typeof departmentTiles)[number]) => {
+    setSelectedDepartmentId(tile.departmentId);
+    setSelectedCatalogueCategoryId(tile.categoryId ?? "");
+    setSelectedSubcategoryId(tile.typeId ?? "");
+    setAllDepartmentsOpen(false);
+    nav.set({ d: tile.departmentId, c: tile.categoryId, t: tile.typeId });
+  };
+  const renderDepartmentTile = (tile: (typeof departmentTiles)[number]) => (
+    <button key={tile.id} type="button" className="cm-shop-department-tile" onClick={() => chooseDepartment(tile)}>
+      <MarketCategoryIllustration name={tile.name} />
+      <strong>{tile.name}</strong>
+    </button>
+  );
   const popular = useMemo(() => visibleProducts.slice().sort((a, b) =>
     b.orderCount - a.orderCount || b.combinedStock - a.combinedStock || a.name.localeCompare(b.name),
   ).slice(0, maxCarouselItems), [visibleProducts]);
@@ -555,9 +575,7 @@ export function ShopCataloguePage({
         title={selectedCatalogueCategory?.name ?? selectedDepartment.name}
         categories={categoryChips}
         activeId={activeChip || null}
-        quickFilters={quickFilters}
-        onSearch={() => onSearch?.()}
-        onFilter={(key) => openFilterSheet(key ?? "")}
+        onFilter={() => openFilterSheet()}
         onCategory={(id) => {
           if (selectedCatalogueCategory) {
             setSelectedSubcategoryId(id ?? "");
@@ -586,19 +604,38 @@ export function ShopCataloguePage({
         }}
       />;
     }
-    return <section className="cm-shop-department-grid" aria-label="Shop departments">
-      {departmentTiles.map((tile) => <button key={tile.id} type="button" className="cm-shop-department-tile"
-        onClick={() => {
-          setSelectedDepartmentId(tile.departmentId);
-          setSelectedCatalogueCategoryId(tile.categoryId ?? "");
-          setSelectedSubcategoryId(tile.typeId ?? "");
-          nav.set({ d: tile.departmentId, c: tile.categoryId, t: tile.typeId });
-        }}>
-        <MarketCategoryIllustration name={tile.name} />
-        <strong>{tile.name}</strong>
-      </button>)}
-    </section>;
+    return <>
+      <header className="cm-shop-department-grid-heading">
+        <h2>Departments</h2>
+        {departmentTiles.length > 6 && <button type="button" onClick={() => setAllDepartmentsOpen(true)}>
+          View all <span aria-hidden="true">({departmentTiles.length})</span>
+        </button>}
+      </header>
+      <section className="cm-shop-department-grid" aria-label="Shop departments">
+        {departmentTiles.slice(0, 6).map(renderDepartmentTile)}
+      </section>
+    </>;
   };
+
+  const renderAllDepartmentsSheet = () => allDepartmentsOpen ? <div
+    className="cm-shop-departments-backdrop"
+    role="presentation"
+    onMouseDown={(event) => {
+      if (event.target === event.currentTarget) setAllDepartmentsOpen(false);
+    }}
+  >
+    <section className="cm-shop-departments-sheet" role="dialog" aria-modal="true" aria-labelledby="cm-shop-departments-title">
+      <header>
+        <button type="button" aria-label="Close all departments" onClick={() => setAllDepartmentsOpen(false)}>←</button>
+        <h2 id="cm-shop-departments-title">All departments</h2>
+        <span>{departmentTiles.length}</span>
+      </header>
+      <p>Choose a department to browse</p>
+      <div className="cm-shop-departments-sheet-grid">
+        {departmentTiles.map(renderDepartmentTile)}
+      </div>
+    </section>
+  </div> : null;
 
   const addProduct = useCallback((product: ShopProduct) => {
     cart.add({
@@ -916,6 +953,7 @@ export function ShopCataloguePage({
 
   if (selectedCategory !== "All items" && !selectedDepartmentId) return <div className="cm-shop-catalogue-content cm-shop-group-view">
     {renderFilterSheet()}
+    {renderAllDepartmentsSheet()}
     {renderTaxonomyNavigation()}
     <button type="button" className="cm-shop-filter-trigger" onClick={() => openFilterSheet()}>
       Filter &amp; sort
