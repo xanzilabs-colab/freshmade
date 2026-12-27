@@ -67,3 +67,22 @@ export const LocalMarketMenuSchema = z.object({
     });
   }
 });
+
+export const ButcheryMenuSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  description: z.string().trim().max(500).default(""),
+  departmentId: z.string().uuid(),
+  categoryId: z.string().uuid(),
+  subcategoryId: z.string().uuid().nullable().default(null),
+  sellingUnit: z.enum(["pack", "kg"]),
+  priceCents: z.number().int().min(1).max(1_000_000),
+  stockCount: z.number().int().min(0).max(10000),
+  lowStockThreshold: z.number().int().min(0).max(10000).default(5),
+  isAvailable: z.boolean().default(true),
+  availableForDelivery: z.boolean().default(true),
+  availableForCollection: z.boolean().default(true),
+  attributes: z.record(z.string(), z.string().trim().max(100)).default({}),
+  optionGroups: VendorOptionGroupsSchema.default([]),
+}).refine((value) => value.availableForDelivery || value.availableForCollection, {
+  message: "Choose delivery, collection, or both for this item.",
+});

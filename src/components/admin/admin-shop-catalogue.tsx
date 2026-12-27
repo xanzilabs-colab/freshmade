@@ -8,6 +8,8 @@ import { filterShopCatalogueProducts } from "@/lib/shop-catalogue-filter";
 import { applyCatalogueFieldSuggestions } from "@/lib/shop-catalogue-enrichment";
 import { suggestCatalogueFields } from "@/lib/shop-catalogue-gemini";
 import { prioritizeShopCatalogueDepartments, shopCatalogueDepartmentLabel } from "@/lib/shop-catalogue-labels";
+import { FILTERS } from "@/lib/shop/filters";
+import type { GroupKey } from "@/lib/shop/types";
 
 type Department = { id: string; name: string; sort_order: number; is_active: boolean };
 type Category = { id: string; department_id: string; name: string; sort_order: number; is_active: boolean };
@@ -17,6 +19,7 @@ type Product = {
   barcode: string | null; external_id: string | null; source_url: string | null; price_cents: number;
   image_path: string | null; department_id: string | null; category_id: string | null; is_active: boolean;
   subcategory_id?: string | null;
+  attributes?: Record<string, string>;
 };
 type Catalogue = { departments: Department[]; categories: Category[]; subcategories: Subcategory[]; products: Product[] };
 type CatalogueReview = {
@@ -30,6 +33,7 @@ type CatalogueReview = {
 const emptyProduct = {
   id: "", name: "", description: "", brand: "", sizeLabel: "", barcode: "", externalId: "",
   sourceUrl: "", price: "", imagePath: "", departmentId: "", categoryId: "", subcategoryId: "", isActive: true,
+  attributes: {} as Record<string, string>,
 };
 
 export function AdminShopCatalogue() {
@@ -283,6 +287,7 @@ export function AdminShopCatalogue() {
       departmentId: item.department_id ?? "",
       categoryId: item.category_id ?? "",
       subcategoryId: item.subcategory_id ?? "",
+      attributes: item.attributes ?? {},
       isActive: item.is_active,
     });
     requestAnimationFrame(() => {
@@ -455,6 +460,13 @@ export function AdminShopCatalogue() {
     data?.departments ?? [],
     data?.categories ?? [],
   ).filter((item) => !subcategoryFilter || item.subcategory_id === subcategoryFilter);
+  const selectedProductDepartment = data?.departments.find((item) => item.id === product.departmentId)?.name.toLocaleLowerCase() ?? "";
+  const productAttributeGroup: GroupKey = /butchery/.test(selectedProductDepartment) ? "butchery"
+    : /liquor|wine|beer|alcohol/.test(selectedProductDepartment) ? "liquor"
+      : /hubbly|vape|nicotine/.test(selectedProductDepartment) ? "hubbly"
+        : /drink|beverage/.test(selectedProductDepartment) ? "drinks"
+          : /live|poultry/.test(selectedProductDepartment) ? "livestock" : "groceries";
+  const productAttributeFields = FILTERS[productAttributeGroup].filter((field) => field.key !== "brand" && field.key !== "size");
 
   return <main className="admin-main">
     <div className="admin-page-heading">
@@ -761,13 +773,38 @@ export function AdminShopCatalogue() {
         <input placeholder="Image URL or path" value={product.imagePath} onChange={(event) => setProduct({ ...product, imagePath: event.target.value })} />
         <input className="sm:col-span-2" placeholder="Source URL" value={product.sourceUrl} onChange={(event) => setProduct({ ...product, sourceUrl: event.target.value })} />
         <textarea className="sm:col-span-3" placeholder="Description" value={product.description} onChange={(event) => setProduct({ ...product, description: event.target.value })} />
+        {productAttributeFields.length > 0 && <fieldset className="grid gap-3 rounded-xl border border-[var(--line)] p-4 sm:col-span-2 lg:col-span-3">
+          <legend className="px-1 text-sm font-bold">Product filters · {shopCatalogueDepartmentLabel(data?.departments.find((item) => item.id === product.departmentId)?.name ?? "Shop")}</legend>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {productAttributeFields.map((field) => <label className="grid gap-1 text-sm font-semibold" key={field.key}>{field.label}
+              {field.options
+                ? <select value={product.attributes[field.key] ?? ""} onChange={(event) => setProduct({
+                  ...product,
+                  attributes: { ...product.attributes, [field.key]: event.target.value },
+                })}>
+                  <option value="">Not specified</option>
+                  {field.options.map((option) => <option key={option} value={option}>{option}</option>)}
+                </select>
+                : <input value={product.attributes[field.key] ?? ""} maxLength={100} onChange={(event) => setProduct({
+                  ...product,
+                  attributes: { ...product.attributes, [field.key]: event.target.value },
+                })} />}
+            </label>)}
+          </div>
+        </fieldset>}
       </div>
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={busy || !product.name || !product.price} onClick={() => void save("product", {
           id: product.id || undefined, name: product.name, description: product.description || null, brand: product.brand || null,
           sizeLabel: product.sizeLabel || null, barcode: product.barcode || null, externalId: product.externalId || null,
           sourceUrl: product.sourceUrl || null, priceCents: cents(product.price), imagePath: product.imagePath || null,
-          departmentId: product.departmentId || null, categoryId: product.categoryId || null, subcategoryId: product.subcategoryId || null, isActive: product.isActive,
+          departmentId: product.departmentId || null, categoryId: product.categoryId || null, subcategoryId: product.subcategoryId || null,
+          attributes: {
+            ...product.attributes,
+            ...(product.brand.trim() ? { brand: product.brand.trim() } : {}),
+            ...(product.sizeLabel.trim() ? { size: product.sizeLabel.trim() } : {}),
+          },
+          isActive: product.isActive,
         })}>{product.id ? "Save product" : "Add product"}</button>
         {product.id && <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => setProduct(emptyProduct)}>Cancel edit</button>}
       </div>

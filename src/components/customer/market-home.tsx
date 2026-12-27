@@ -21,6 +21,8 @@ import { StockCount } from "./stock-count";
 import { usePolling } from "@/lib/polling/usePolling";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { matchesShopCatalogueCategory } from "@/lib/shop-catalogue-category";
+import { GROUP_ORDER } from "@/lib/shop/taxonomy";
+import type { GroupKey } from "@/lib/shop/types";
 import { insertSponsored } from "@/lib/marketplace-sponsored";
 import { ShopCataloguePage } from "./shop-catalogue-page";
 import { localMarketBundleLabel } from "@/lib/local-markets";
@@ -207,16 +209,17 @@ const MARKET_CONTENT_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 
 const SPONSORED_LISTING_CACHE_POLICY = { maxAgeMs: 15_000, staleWhileRevalidateMs: 60 * 60_000, browserCache: true, persist: true, scope: "public" };
 const MARKET_REQUEST_TIMEOUT_MS = 20_000;
 const FOOD_CATEGORY_SLUGS = MARKETPLACE_SERVICES.find((service) => service.id === "food")?.categorySlugs ?? [];
-const SHOP_BROWSE_CATEGORIES = new Set(["drinks", "alcohol", "garden", "livestock", "spaza", "hubbly", "local-markets"]);
-const SHOP_SERVICE_TABS: { label: string; filter: string; image: string; category?: string; href?: string }[] = [
-  { label: "All", filter: "All items", image: "All" },
-  { label: "Groceries", filter: "Groceries", category: "spaza", image: "Grocery" },
-  { label: "Drinks", filter: "Drinks", category: "drinks", image: "Drinks" },
-  { label: "Liquor (18+)", filter: "Liquor (18+)", category: "alcohol", image: "Alcohol" },
-  { label: "Hubbly", filter: "Hubbly", category: "hubbly", image: "Hubbly" },
-  { label: "Markets", filter: "Fresh from local markets", category: "garden", image: "Garden" },
-  { label: "Live Stock", filter: "Live Stock", category: "livestock", image: "Live chickens" },
-  { label: "Motor Care", filter: "Motor Care", image: "Motor Care" },
+const SHOP_BROWSE_CATEGORIES = new Set(["drinks", "alcohol", "garden", "livestock", "spaza", "hubbly", "local-markets", "butcheries"]);
+const SHOP_SERVICE_TABS: { group: GroupKey; label: string; filter: string; image: string; category?: string; href?: string }[] = [
+  { group: "all", label: "All", filter: "All items", image: "All" },
+  { group: "groceries", label: "Groceries", filter: "Groceries", category: "spaza", image: "Grocery" },
+  { group: "butchery", label: "Butchery", filter: "Butchery", category: "butcheries", image: "Meat & Poultry" },
+  { group: "drinks", label: "Drinks", filter: "Drinks", category: "drinks", image: "Drinks" },
+  { group: "liquor", label: "Liquor (18+)", filter: "Liquor (18+)", category: "alcohol", image: "Alcohol" },
+  { group: "hubbly", label: "Hubbly", filter: "Hubbly", category: "hubbly", image: "Hubbly" },
+  { group: "livestock", label: "Live Stock", filter: "Live Stock", category: "livestock", image: "Live chickens" },
+  { group: "markets", label: "Markets", filter: "Fresh from local markets", category: "garden", image: "Garden" },
+  { group: "motor-care", label: "Motor Care", filter: "Motor Care", image: "Motor Care" },
 ] as const;
 
 const SHORT_BROWSE_LABELS: Record<string, string> = {
@@ -1091,6 +1094,7 @@ export function MarketHome({
   initialService?: string;
 } = {}) {
   useMarketListingAnalytics();
+  const router = useRouter();
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [shopVisibility, setShopVisibility] = useState<ShopVisibilitySlot[]>([]);
   const [sponsoredListings, setSponsoredListings] = useState<SponsoredListingCampaign[]>([]);
@@ -1117,6 +1121,8 @@ export function MarketHome({
   const [activeBrowseService, setActiveBrowseService] = useState(initialService);
   const [activeBrowseDepartment, setActiveBrowseDepartment] = useState<{ id: string; slug: string; name: string; parent_id: string | null } | null>(null);
   const [catalogueCategory, setCatalogueCategory] = useState("All items");
+  const [availableShopGroups, setAvailableShopGroups] = useState<string[] | null>(null);
+  const [shopDepartmentSelected, setShopDepartmentSelected] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [headerScrolled, setHeaderScrolled] = useState(false);
   const [homeStickyVisible, setHomeStickyVisible] = useState(false);
@@ -1491,8 +1497,18 @@ export function MarketHome({
     if (!browseMode) return;
     const syncFromHistory = () => {
       const params = new URLSearchParams(window.location.search);
-      setActiveBrowseCategory(params.get("category") ?? undefined);
-      setActiveBrowseService(params.get("service") ?? undefined);
+      const group = params.get("g");
+      if (catalogueMode && group) {
+        const groupTab = SHOP_SERVICE_TABS.find((tab) => tab.group === group);
+        if (groupTab) {
+          setCatalogueCategory(groupTab.filter);
+          setActiveBrowseCategory(groupTab.category);
+          setActiveBrowseService(groupTab.category ? marketplaceServiceForCategory(groupTab.category)?.id : undefined);
+        }
+      } else {
+        setActiveBrowseCategory(params.get("category") ?? undefined);
+        setActiveBrowseService(params.get("service") ?? undefined);
+      }
       const departmentSlug = params.get("department");
       if (departmentSlug) {
         const departments = categories.find((category) => category.slug === params.get("category"))?.departments ?? [];
@@ -1505,9 +1521,10 @@ export function MarketHome({
         setActiveBrowseDepartment(null);
       }
     };
+    syncFromHistory();
     window.addEventListener("popstate", syncFromHistory);
     return () => window.removeEventListener("popstate", syncFromHistory);
-  }, [browseMode, categories]);
+  }, [browseMode, categories, catalogueMode]);
 
   const browseService = browseMode
     ? marketplaceServiceById(activeBrowseService) ?? marketplaceServiceForCategory(activeBrowseCategory)
@@ -2093,11 +2110,14 @@ export function MarketHome({
   };
 
   return <div className={`customer-app cm-home${browseMode ? " cm-browse-page" : ""}${catalogueMode ? " cm-shop-catalogue" : ""}${headerScrolled ? " is-header-hidden" : ""}`}>
-    <CustomerHeader locationLabel={area} onOpenSearch={openSearch} scrolled={headerScrolled} />
+    {!(catalogueMode && shopDepartmentSelected) && <CustomerHeader locationLabel={area} onOpenSearch={openSearch} scrolled={headerScrolled} />}
     <main className={`cm-page ${browseMode ? "cm-browse-content" : "cm-home-page"}${catalogueMode ? " cm-shop-catalogue-page" : ""}`}>
       {browseMode ? <>
-        <div className="cm-browse-heading">
-          <h1>{catalogueMode ? "Shop" : isBrowseScoped ? browseTitle : "Shop local stores"}</h1>
+        {!(catalogueMode && shopDepartmentSelected) && <>
+        {catalogueMode && <div className="cm-browse-heading cm-shop-browse-title"><h1>Shop</h1></div>}
+        <div className={catalogueMode ? "cm-shop-group-sticky" : undefined}>
+        <div className={catalogueMode ? "cm-browse-heading cm-shop-browse-controls" : "cm-browse-heading"}>
+          {!catalogueMode && <h1>{isBrowseScoped ? browseTitle : "Shop local stores"}</h1>}
           <div className="cm-shoplist-search-row">
             {catalogueMode ? <label className="cm-multi-search cm-catalogue-search">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
@@ -2115,7 +2135,9 @@ export function MarketHome({
         </div>
         <nav className="cm-browse-service-nav" aria-label={catalogueMode ? "Shop product groups" : "Shop services"}>
           {catalogueMode
-            ? SHOP_SERVICE_TABS.map((tab) => <button
+            ? SHOP_SERVICE_TABS.filter((tab) => !availableShopGroups || availableShopGroups.includes(tab.group))
+              .sort((left, right) => GROUP_ORDER.indexOf(left.group) - GROUP_ORDER.indexOf(right.group))
+              .map((tab) => <button
                 key={tab.filter}
                 type="button"
                 className={catalogueCategory === tab.filter ? "is-active" : ""}
@@ -2124,6 +2146,8 @@ export function MarketHome({
                   setActiveBrowseCategory("category" in tab ? tab.category : undefined);
                   setActiveBrowseService("category" in tab ? marketplaceServiceForCategory(tab.category)?.id : undefined);
                   setActiveBrowseDepartment(null);
+                  setShopDepartmentSelected(false);
+                  router.push(`/browse?g=${tab.group}`, { scroll: false });
                 }}
               >
                 <MarketCategoryIllustration name={tab.image} /><span>{tab.label}</span>
@@ -2143,6 +2167,7 @@ export function MarketHome({
                 <MarketCategoryIllustration name={service.image} /><span>{service.label}</span>
               </Link>)}
         </nav>
+        </div>
         {!catalogueMode && browseCategoryOptions.length > 0 && browseDepartmentOptions.length === 0 && <section className="cm-quick-picks cm-browse-category-tabs-sticky" aria-label="Shop categories">
           <div className="cm-section-heading"><h2>{browseService ? `${browseService.label} categories` : "Shop by category"}</h2></div>
           <div className="cm-browse-subcategory-tabs">
@@ -2230,7 +2255,7 @@ export function MarketHome({
             </div>
           </div>}
         </section>}
-        <section className="cm-shoplist-cards" aria-label="Shop Lists">
+        {catalogueMode && catalogueCategory === "All items" && <section className="cm-shoplist-cards" aria-label="Shop Lists">
           <Link href="/shop-lists/new?kind=shopping" className="cm-shoplist-card cm-shoplist-card--shopping">
             <span className="cm-shoplist-card-icon" aria-hidden="true">☷</span><strong>Shopping list</strong><span className="cm-shoplist-card-arrow" aria-hidden="true">›</span>
           </Link>
@@ -2240,7 +2265,8 @@ export function MarketHome({
           <Link href="/shop-lists/new?kind=errands" className="cm-shoplist-card cm-shoplist-card--errands">
             <span className="cm-shoplist-card-icon cm-shoplist-card-icon--runner" aria-hidden="true"><Image src="/assets/loader/fetcha-runner-static-brand.svg" alt="" width={24} height={22} /></span><strong>Errands</strong><span className="cm-shoplist-card-arrow" aria-hidden="true">›</span>
           </Link>
-        </section>
+        </section>}
+        </>}
       </> : <>
           <div className="cm-eats-greeting">
             <p className="cm-eats-greeting-label">{greeting}</p>
@@ -2303,12 +2329,9 @@ export function MarketHome({
           poultryProductCards={freshPoultryItems.map(({ product, vendor }) => (
             <LiveStockProductCard key={product.id} product={product} vendor={vendor} />
           ))}
-          onSelectedCategory={(category) => {
-            setCatalogueCategory(category);
-            setActiveBrowseCategory(undefined);
-            setActiveBrowseService(undefined);
-            setActiveBrowseDepartment(null);
-          }}
+          onDepartmentSelected={setShopDepartmentSelected}
+          onSearch={openSearch}
+          onAvailableGroups={setAvailableShopGroups}
         />
         : browseMode && browseService?.id === "local-markets" ? <div id="market-results">
           {loading ? <Loader size={88} label="Loading fresh market listings…" className="fm-loader--block" /> : loadError ? <section className="cm-empty-state" role="alert">

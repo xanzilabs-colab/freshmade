@@ -11,10 +11,13 @@ import { localMarketProductCategories } from "@/lib/local-markets-server";
 import { localMarketOrderName } from "@/lib/local-markets";
 import { livestockColorError, livestockListingName, LivestockMenuSchema } from "@/lib/livestock-listings";
 import { isMissingLivestockProductColumns, livestockListingSchemaInstalled, livestockProductCategories } from "@/lib/livestock-server";
-import { LocalMarketMenuSchema, VendorMenuCreateSchema } from "@/lib/vendor-menu-schema";
+import { ButcheryMenuSchema, LocalMarketMenuSchema, VendorMenuCreateSchema } from "@/lib/vendor-menu-schema";
+import { resolveButcheryProductClassification, saveButcheryProductClassification } from "@/lib/butchery-menu";
 import { fetchAllPages, isPostgrestCode } from "@/lib/supabase/paginate";
+import { BUTCHERY_VENDOR_DEPARTMENT_ACCESS } from "@/lib/shop/taxonomy";
 import {
   isMissingShopCatalogueProductSubcategoryColumn,
+  isMissingVendorMenuProductClassificationColumn,
   isMissingVendorMenuProductSubcategoryColumn,
 } from "@/lib/shop-catalogue-schema";
 
@@ -36,7 +39,7 @@ export async function GET() {
     const { vendor } = await requireVendor();
     const admin = supabaseAdmin();
     const [menuResult, departmentResult, categoryResult, subcategoryResult, categorySlugs] = await Promise.all([
-      admin.from("products").select("id,name,description,menu_category,subcategory_id,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,catalogue_product_id,available_for_delivery,available_for_collection,local_market_listing_id,livestock_category_id,livestock_color,product_images(path,sort_order)").eq("vendor_id", vendor.id).is("deleted_at", null).is("local_market_listing_id", null).is("local_market_category_id", null).order("sort_order"),
+      admin.from("products").select("*,product_images(path,sort_order)").eq("vendor_id", vendor.id).is("deleted_at", null).is("local_market_listing_id", null).is("local_market_category_id", null).order("sort_order"),
       fetchAllPages((from, to) => admin.from("shop_catalogue_departments")
         .select("id,name,sort_order").order("sort_order").order("name").order("id").range(from, to)),
       fetchAllPages((from, to) => admin.from("shop_catalogue_categories")
@@ -46,7 +49,9 @@ export async function GET() {
       vendorCategorySlugs(admin, vendor.id, vendor.category_id),
     ]);
     let { data, error } = menuResult;
-    if (isMissingLivestockProductColumns(error)) {
+    if (isMissingLivestockProductColumns(error)
+      || isMissingVendorMenuProductClassificationColumn(error)
+      || isMissingVendorMenuProductSubcategoryColumn(error)) {
       console.warn("Livestock listing columns are not installed; loading the existing menu fields.");
       const legacyMenuResult = await admin.from("products")
         .select("*,product_images(path,sort_order)")
@@ -114,6 +119,8 @@ export async function GET() {
     const localMarketMode = categorySlugs.includes("local-markets") || vendor.department === "gardens_local_market";
     const localMarketCategories = localMarketMode ? await localMarketProductCategories(admin) : [];
     const livestockMode = !localMarketMode && canManageLivestockMenu(categorySlugs);
+    const butcheryMode = !localMarketMode && !livestockMode
+      && (categorySlugs.includes("butcheries") || categorySlugs.includes("butchery"));
     const livestockCategories = livestockMode ? await livestockProductCategories(admin) : [];
     const livestockListingsReady = livestockMode ? await livestockListingSchemaInstalled(admin) : true;
     const products = (data ?? []).map((product) => {
@@ -126,6 +133,7 @@ export async function GET() {
       const department = catalogueProduct?.department_id
         ? departmentsById.get(catalogueProduct.department_id)
         : null;
+      const productImages: { id: string; path: string; sort_order: number }[] = product.product_images ?? [];
       return {
         ...product,
         ...(product.catalogue_product_id ? {
@@ -135,7 +143,7 @@ export async function GET() {
           menu_category: category?.name ?? department?.name ?? "Other",
           subcategory_id: catalogueProduct?.subcategory_id ?? null,
         } : {}),
-        product_images: (product.product_images ?? []).map((image) => ({
+        product_images: productImages.map((image) => ({
           ...image,
           url: catalogImageUrl(image.path, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl),
         })).sort((a, b) => a.sort_order - b.sort_order),
@@ -154,6 +162,13 @@ export async function GET() {
       livestockMode,
       livestockCategories,
       livestockListingsReady,
+      butcheryMode,
+      butcheryDepartments: butcheryMode
+        ? (departmentResult.data ?? []).filter((department) => department.name === "Butchery")
+        : [],
+      allowedButcheryDepartmentNames: butcheryMode
+        ? [...new Set(categorySlugs.flatMap((slug) => BUTCHERY_VENDOR_DEPARTMENT_ACCESS[slug] ?? []))]
+        : [],
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return toResponse(error); }
 }
@@ -163,6 +178,8 @@ export async function POST(request: Request) {
     const admin = supabaseAdmin();
     const categorySlugs = await vendorCategorySlugs(admin, vendor.id, vendor.category_id);
     const localMarketMode = categorySlugs.includes("local-markets") || vendor.department === "gardens_local_market";
+    const butcheryMode = !localMarketMode && !canManageLivestockMenu(categorySlugs)
+      && (categorySlugs.includes("butcheries") || categorySlugs.includes("butchery"));
     if (localMarketMode) {
       const body = await request.json();
       const input = LocalMarketMenuSchema.parse(body);
@@ -198,6 +215,36 @@ export async function POST(request: Request) {
       });
       if (error) throw error;
       if (!productId) throw new HttpError(500, "The Local Markets item could not be saved.");
+      return Response.json({ productId }, { status: 201 });
+    }
+    if (butcheryMode) {
+      const input = ButcheryMenuSchema.parse(await request.json());
+      const classification = await resolveButcheryProductClassification(admin, categorySlugs, input);
+      const { data: productId, error } = await admin.rpc("save_vendor_menu_item", {
+        p_product_id: null,
+        p_vendor_id: vendor.id,
+        p_product: {
+          name: input.name,
+          description: input.description,
+          menu_category: classification.category.name,
+          subcategory_id: input.subcategoryId,
+          price_cents: input.priceCents,
+          is_available: input.isAvailable,
+          ready_now: true,
+          prep_minutes: null,
+          available_for_delivery: input.availableForDelivery,
+          available_for_collection: input.availableForCollection,
+          track_stock: true,
+          stock_count: input.stockCount,
+          low_stock_threshold: input.lowStockThreshold,
+        },
+        p_groups: optionGroupsForRpc(input.optionGroups),
+      });
+      if (error) throw error;
+      if (!productId) throw new HttpError(500, "The Butchery item could not be saved.");
+      await saveButcheryProductClassification(
+        admin, vendor.id, productId, classification, input.subcategoryId, input.sellingUnit,
+      );
       return Response.json({ productId }, { status: 201 });
     }
     if (canManageLivestockMenu(categorySlugs)) {

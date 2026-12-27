@@ -15,6 +15,7 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 import { canPayWithWallet } from "@/lib/customer-wallet";
 import { isScheduledShopCart, isUnifiedShopCart } from "@/lib/shop-cart";
+import { isAlcoholicShopText } from "@/lib/shop/alcohol";
 
 const DeliveryLocationPicker = dynamic(() => import("@/components/DeliveryLocationPicker"), { ssr: false });
 
@@ -98,6 +99,8 @@ export function CheckoutForm() {
   const hasClosedShopProducts = cart.lines.some((line) => line.scheduleWhenClosed);
   const unifiedShopOrder = isUnifiedShopCart(cart.lines);
   const scheduledShop = isScheduledShopCart(cart.lines);
+  const requiresAgeConfirmation = cart.lines.some((line) =>
+    line.isAlcoholic === true || isAlcoholicShopText(line.name));
   const [fulfilment, setFulfilment] = useState<"delivery" | "collection">("delivery");
   const [fulfilmentOptions, setFulfilmentOptions] = useState<{ delivery: boolean; collection: boolean } | null>(null);
   const [fulfilmentOptionsError, setFulfilmentOptionsError] = useState("");
@@ -118,6 +121,7 @@ export function CheckoutForm() {
   const [cutlery, setCutlery] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
   const [consent, setConsent] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [error, setError] = useState("");
   const [quoteError, setQuoteError] = useState("");
   const [quote, setQuote] = useState<{ subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number; minimumOrderViolations: MinimumOrderViolation[]; scheduledReleaseAt: string | null; scheduledDeliveryAt: string | null } | null>(null);
@@ -446,7 +450,9 @@ export function CheckoutForm() {
         },
         body: JSON.stringify({
           idempotencyKey: idempotencyKey.current,
-          lines: cart.lines.map(({ productId, qty, optionIds }) => ({ productId, qty, optionIds })),
+          lines: cart.lines.map(({ productId, qty, optionIds, noteToButcher }) => ({
+            productId, qty, optionIds, ...(noteToButcher?.trim() ? { noteToButcher: noteToButcher.trim() } : {}),
+          })),
           fulfilment,
           paymentMethod: paymentOption === "pay_online" ? "eft" : paymentOption.includes("cash") ? "cash" : "card",
           paymentOption,
@@ -462,6 +468,7 @@ export function CheckoutForm() {
           pinConfirmed: fulfilment === "delivery" ? pinConfirmed : undefined,
           note: orderNote,
           consent,
+          ageConfirmed,
           scheduledShop,
           ...coords,
           ref: typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("ref") : null,
@@ -500,7 +507,7 @@ export function CheckoutForm() {
     </>}
   </section>;
 
-  const blocked = busy || !consent || !quote || quote.minimumOrderViolations.length > 0 || Boolean(quoteError)
+  const blocked = busy || !consent || (requiresAgeConfirmation && !ageConfirmed) || !quote || quote.minimumOrderViolations.length > 0 || Boolean(quoteError)
     || (hasClosedShopProducts && !scheduledShop)
     || (paymentOption === "saved_card" && !savedPaymentMethodId)
     || (paymentOption === "wallet" && (walletLoading || !checkoutWallet || !quote || checkoutWallet.balanceCents < quote.totalCents))
@@ -710,6 +717,10 @@ export function CheckoutForm() {
             {quote.minimumOrderViolations.map((violation) => <p key={violation.vendorId}>Add {zar(violation.shortfallCents)} more to {violation.businessName} to reach its {zar(violation.minimumOrderCents)} minimum order.</p>)}
           </div>}
           {!quoteError && !quote && <p className="cm-summary-note">Checking prices, stock{fulfilment === "delivery" ? " and delivery fees" : ""}…</p>}
+          {requiresAgeConfirmation && <label className="cm-consent cm-age-confirmation">
+            <input required type="checkbox" checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} />
+            <span>I confirm I am 18 years old or older and may legally purchase the alcohol in this order.</span>
+          </label>}
           <label className="cm-consent"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and consent to using my details, including WhatsApp order updates to the number above, to fulfil this order.</span></label>
           {error && <p role="alert" className="cm-form-error cm-checkout-desktop-error">{error}</p>}
           <button aria-busy={busy} disabled={blocked} className="cm-button cm-checkout-button cm-checkout-desktop-submit">

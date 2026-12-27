@@ -45,7 +45,7 @@ async function provisionVendor(userId: string, input: VendorProvisionInput) {
     }
     subcategoryIds = selectedCategories.map((category) => category.id);
   }
-  if (mainCategory.slug === "butchery" && subcategoryIds.length === 0) {
+  if ((mainCategory.slug === "butchery" || mainCategory.slug === "butcheries") && subcategoryIds.length === 0) {
     throw new HttpError(400, "Choose at least one Butchery category.");
   }
 

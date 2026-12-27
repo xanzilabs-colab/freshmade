@@ -11,6 +11,8 @@ import { localMarketProductCategories } from "@/lib/local-markets-server";
 import { livestockColorError, livestockListingName, LivestockMenuSchema } from "@/lib/livestock-listings";
 import { isMissingLivestockProductColumns, livestockListingSchemaInstalled, livestockProductCategories } from "@/lib/livestock-server";
 import { LocalMarketMenuSchema } from "@/lib/vendor-menu-schema";
+import { ButcheryMenuSchema } from "@/lib/vendor-menu-schema";
+import { resolveButcheryProductClassification, saveButcheryProductClassification } from "@/lib/butchery-menu";
 
 const Id = z.string().uuid();
 const Update = z.object({
@@ -45,7 +47,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const id = Id.parse((await context.params).id);
     const admin = supabaseAdmin();
     let { data, error } = await admin.from("products")
-      .select("id,name,description,menu_category,subcategory_id,price_cents,is_available,track_stock,stock_count,low_stock_threshold,ready_now,prep_minutes,available_for_delivery,available_for_collection,catalogue_product_id,local_market_category_id,market_bundle_type,market_bundle_value,market_bundle_unit,livestock_category_id,livestock_color,product_images(id,path,sort_order),product_option_groups(id,name,selection_type,is_required,max_selections,sort_order,product_options(id,name,price_delta_cents,sort_order))")
+      .select("*,product_images(id,path,sort_order),product_option_groups(id,name,selection_type,is_required,max_selections,sort_order,product_options(id,name,price_delta_cents,sort_order))")
       .eq("id", id).eq("vendor_id", vendor.id).is("deleted_at", null).single();
     if (isMissingLivestockProductColumns(error)) {
       const fallback = await admin.from("products")
@@ -63,11 +65,21 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       ? (await livestockProductCategories(supabaseAdmin()))
         .find((category) => category.id === data.livestock_category_id) ?? null
       : null;
-    const images = (data.product_images ?? []).map((image) => ({
+    const images: { id: string; path: string; sort_order: number; url: string }[] =
+      (data.product_images ?? []).map((image: { id: string; path: string; sort_order: number }) => ({
       ...image,
       url: catalogImageUrl(image.path, (path) => supabaseAdmin().storage.from("product-images").getPublicUrl(path).data.publicUrl),
-    })).sort((a, b) => a.sort_order - b.sort_order);
-    const optionGroups = (data.product_option_groups ?? []).slice().sort((a, b) => a.sort_order - b.sort_order).map((group) => ({
+    })).sort((a: { sort_order: number }, b: { sort_order: number }) => a.sort_order - b.sort_order);
+    const optionGroupRows: {
+      id: string;
+      name: string;
+      selection_type: "single" | "multiple";
+      is_required: boolean;
+      max_selections: number | null;
+      sort_order: number;
+      product_options: { name: string; price_delta_cents: number; sort_order: number }[] | null;
+    }[] = data.product_option_groups ?? [];
+    const optionGroups = optionGroupRows.slice().sort((a, b) => a.sort_order - b.sort_order).map((group) => ({
       name: group.name,
       selectionType: group.selection_type,
       required: group.is_required,
@@ -98,6 +110,45 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const admin = supabaseAdmin();
     const body = await request.json();
     const categorySlugs = await vendorCategorySlugs(admin, vendor.id, vendor.category_id);
+    const butcheryMode = categorySlugs.includes("butcheries") || categorySlugs.includes("butchery");
+    if (butcheryMode && typeof body === "object" && body !== null && "departmentId" in body) {
+      const input = ButcheryMenuSchema.parse(body);
+      const { data: existingProduct, error: productError } = await admin.from("products")
+        .select("id,catalogue_product_id").eq("id", id).eq("vendor_id", vendor.id)
+        .is("deleted_at", null).maybeSingle();
+      if (productError) throw productError;
+      if (!existingProduct) throw new HttpError(404, "Menu item not found.");
+      if (existingProduct.catalogue_product_id) {
+        throw new HttpError(409, "Catalogue products are managed in the main catalogue.");
+      }
+      const classification = await resolveButcheryProductClassification(admin, categorySlugs, input);
+      const { error } = await admin.rpc("save_vendor_menu_item", {
+        p_product_id: id,
+        p_vendor_id: vendor.id,
+        p_product: {
+          name: input.name,
+          description: input.description,
+          menu_category: classification.category.name,
+          subcategory_id: input.subcategoryId,
+          price_cents: input.priceCents,
+          is_available: input.isAvailable,
+          ready_now: true,
+          prep_minutes: null,
+          available_for_delivery: input.availableForDelivery,
+          available_for_collection: input.availableForCollection,
+          track_stock: true,
+          stock_count: input.stockCount,
+          low_stock_threshold: input.lowStockThreshold,
+        },
+        p_groups: optionGroupsForRpc(input.optionGroups),
+      });
+      if (error?.message.includes("product_not_found")) throw new HttpError(404, "Menu item not found.");
+      if (error) throw error;
+      await saveButcheryProductClassification(
+        admin, vendor.id, id, classification, input.subcategoryId, input.sellingUnit,
+      );
+      return Response.json({ saved: true });
+    }
     if (categorySlugs.includes("local-markets") || vendor.department === "gardens_local_market") {
       const input = LocalMarketMenuSchema.parse(body);
       const category = (await localMarketProductCategories(admin))

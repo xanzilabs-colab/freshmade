@@ -9,6 +9,13 @@ import { zar } from "@/lib/money";
 import { matchesShopCatalogueCategory } from "@/lib/shop-catalogue-category";
 import { displayProductName } from "@/lib/product-display";
 import { MarketCategoryIllustration } from "@/components/category-icon";
+import { DepartmentHeader } from "./DepartmentHeader";
+import { availableOptions, applyFilters, FILTERS, type Selected } from "@/lib/shop/filters";
+import type { GroupKey } from "@/lib/shop/types";
+import { useShopNav } from "@/lib/shop/useShopNav";
+import { isAlcoholicShopText } from "@/lib/shop/alcohol";
+import { browseChildren } from "@/lib/shop/tree";
+import type { Node } from "@/lib/shop/types";
 
 type ShopProduct = {
   id: string;
@@ -36,6 +43,9 @@ type ShopProduct = {
   menuProductId: string;
   sponsored?: boolean;
   featured?: boolean;
+  isButchery?: boolean;
+  isAlcoholic?: boolean;
+  attributes?: Record<string, string | string[] | undefined>;
 };
 
 type FreshListing = {
@@ -85,17 +95,22 @@ function listingSearchText(listing: FreshListing) {
 export function ShopCataloguePage({
   selectedCategory,
   searchQuery,
-  onSelectedCategory,
   localMarketProductCards = [],
   poultryProductCards = [],
+  onDepartmentSelected,
+  onSearch,
+  onAvailableGroups,
 }: {
   selectedCategory: string;
   searchQuery: string;
-  onSelectedCategory: (category: string) => void;
   localMarketProductCards?: ReactNode[];
   poultryProductCards?: ReactNode[];
+  onDepartmentSelected?: (selected: boolean) => void;
+  onSearch?: () => void;
+  onAvailableGroups?: (groups: string[]) => void;
 }) {
   const cart = useCart();
+  const nav = useShopNav();
   const [products, setProducts] = useState<ShopProduct[]>([]);
   const [departments, setDepartments] = useState<CatalogueDepartment[]>([]);
   const [catalogueCategories, setCatalogueCategories] = useState<CatalogueCategory[]>([]);
@@ -103,6 +118,12 @@ export function ShopCataloguePage({
   const [selectedDepartmentId, setSelectedDepartmentId] = useState("");
   const [selectedCatalogueCategoryId, setSelectedCatalogueCategoryId] = useState("");
   const [selectedSubcategoryId, setSelectedSubcategoryId] = useState("");
+  const [selectedFilters, setSelectedFilters] = useState<Selected>({});
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [filterSheetSection, setFilterSheetSection] = useState("");
+  const [openSellersOnly, setOpenSellersOnly] = useState(false);
+  const [minimumPrice, setMinimumPrice] = useState("");
+  const [maximumPrice, setMaximumPrice] = useState("");
   const [freshListings, setFreshListings] = useState<FreshListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -113,6 +134,28 @@ export function ShopCataloguePage({
   const [viewport, setViewport] = useState({ top: 0, height: 900, width: 1200 });
   const gridRef = useRef<HTMLElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setSelectedDepartmentId(nav.department ?? "");
+    setSelectedCatalogueCategoryId(nav.category ?? "");
+    setSelectedSubcategoryId(nav.type ?? "");
+  }, [nav.category, nav.department, nav.type]);
+
+  useEffect(() => {
+    setSelectedFilters(nav.filters);
+  }, [nav.filters]);
+
+  useEffect(() => {
+    onDepartmentSelected?.(Boolean(nav.department));
+  }, [nav.department, onDepartmentSelected]);
+
+  useEffect(() => {
+    if (!filterSheetOpen || !filterSheetSection) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(`filter-${filterSheetSection}`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [filterSheetOpen, filterSheetSection]);
 
   useEffect(() => {
     try {
@@ -152,11 +195,16 @@ export function ShopCataloguePage({
     };
     void Promise.allSettled([
       loadCatalogue(),
+      fetch("/api/shop/butchery", { cache: "no-store" }),
       fetch(`/api/fresh-market/listings${savedLocation}`, { cache: "no-store" }),
-    ]).then(async ([catalogueResult, marketResult]) => {
+    ]).then(async ([catalogueResult, butcheryResult, marketResult]) => {
       if (catalogueResult.status === "rejected") throw catalogueResult.reason;
+      if (butcheryResult.status === "rejected") throw butcheryResult.reason;
       if (!active) return;
-      setProducts(catalogueResult.value.allProducts);
+      const butcheryResponse = butcheryResult.value;
+      const butcheryBody = await butcheryResponse.json() as { products?: ShopProduct[]; error?: string };
+      if (!butcheryResponse.ok) throw new Error(butcheryBody.error ?? "Could not load Butchery products.");
+      setProducts([...catalogueResult.value.allProducts, ...(butcheryBody.products ?? [])]);
       setDepartments(catalogueResult.value.hierarchy?.departments ?? []);
       setCatalogueCategories(catalogueResult.value.hierarchy?.categories ?? []);
       setCatalogueSubcategories(catalogueResult.value.hierarchy?.subcategories ?? []);
@@ -209,7 +257,35 @@ export function ShopCataloguePage({
     }
     return { visibleProducts, counts };
   }, [products, search, selectedCategory, selectedDepartmentId, selectedCatalogueCategoryId, selectedSubcategoryId]);
-  const visibleProducts = filterResult.visibleProducts;
+  const groupKey: GroupKey = selectedCategory === "Groceries" ? "groceries"
+    : selectedCategory === "Butchery" ? "butchery"
+      : selectedCategory === "Drinks" ? "drinks"
+        : selectedCategory.toLocaleLowerCase().startsWith("liquor") ? "liquor"
+          : selectedCategory === "Hubbly" ? "hubbly"
+            : selectedCategory === "Live Stock" ? "livestock"
+              : selectedCategory === "Fresh from local markets" ? "markets"
+                : selectedCategory === "Motor Care" ? "motor-care" : "all";
+  const filterDefinitions = FILTERS[groupKey];
+  const baseVisibleProducts = filterResult.visibleProducts;
+  const filterQuickOptions = filterDefinitions.map((filter) => ({
+    ...filter,
+    options: availableOptions(baseVisibleProducts, filter),
+    count: selectedFilters[filter.key]?.length ?? 0,
+  }));
+  const quickFilters = filterQuickOptions.filter((filter) => filter.options.length >= 2).slice(0, 3);
+  const visibleProducts = applyFilters(baseVisibleProducts, selectedFilters).filter((product) => {
+    const price = product.priceCents / 100;
+    return (!minimumPrice || price >= Number(minimumPrice))
+      && (!maximumPrice || price <= Number(maximumPrice))
+      && (!openSellersOnly || product.businessOpenNow);
+  });
+  const hasActiveFilters = Object.values(selectedFilters).some((values) => values.length > 0)
+    || Boolean(minimumPrice || maximumPrice || openSellersOnly);
+
+  const openFilterSheet = (section = "") => {
+    setFilterSheetSection(section);
+    setFilterSheetOpen(true);
+  };
 
   const noMatchFilterLogKey = useRef("");
   useEffect(() => {
@@ -237,40 +313,76 @@ export function ShopCataloguePage({
     visibleProducts.length,
   ]);
 
-  useEffect(() => {
-    const isLiquorGroup = /^(liquor|alcohol|liquor 18)$/.test(normalized(selectedCategory));
-    const liquorDepartments = isLiquorGroup
-      ? departments.filter((department) => matchesShopCatalogueCategory({
-        name: "",
-        departmentName: department.name,
-        categoryName: null,
-        subcategoryName: null,
-      }, selectedCategory))
-      : [];
-    setSelectedDepartmentId(liquorDepartments.length === 1 ? liquorDepartments[0].id : "");
-    setSelectedCatalogueCategoryId("");
-    setSelectedSubcategoryId("");
-  }, [departments, selectedCategory]);
-
   const visibleDepartments = useMemo(() => departments.filter((department) =>
-    matchesShopCatalogueCategory({
-      name: "",
-      departmentName: department.name,
-      categoryName: null,
-      subcategoryName: null,
-    }, selectedCategory),
-  ), [departments, selectedCategory]);
+    visibleProducts.some((product) => product.departmentId === department.id),
+  ), [departments, visibleProducts]);
   const selectedDepartment = departments.find((department) => department.id === selectedDepartmentId) ?? null;
   const visibleCatalogueCategories = catalogueCategories.filter((category) =>
-    category.department_id === selectedDepartmentId);
+    category.department_id === selectedDepartmentId && visibleProducts.some((product) => product.categoryId === category.id));
   const selectedCatalogueCategory = catalogueCategories.find((category) => category.id === selectedCatalogueCategoryId) ?? null;
   const visibleCatalogueSubcategories = selectedCatalogueCategory
-    ? catalogueSubcategories.filter((subcategory) => subcategory.category_id === selectedCatalogueCategory.id)
+    ? catalogueSubcategories.filter((subcategory) => subcategory.category_id === selectedCatalogueCategory.id
+      && visibleProducts.some((product) => product.subcategoryId === subcategory.id))
     : [];
+  const departmentTiles = useMemo(() => {
+    const categoryParents = new Map(catalogueCategories.map((category) => [category.id, category.department_id]));
+    const subcategoryParents = new Map(catalogueSubcategories.map((subcategory) => [subcategory.id, subcategory.category_id]));
+    const nodes: Node[] = visibleDepartments.map((department) => ({
+      id: department.id,
+      name: department.name,
+      productCount: visibleProducts.filter((product) => product.departmentId === department.id).length,
+      children: catalogueCategories.filter((category) => category.department_id === department.id).map((category) => ({
+        id: category.id,
+        name: category.name,
+        productCount: visibleProducts.filter((product) => product.categoryId === category.id).length,
+        children: catalogueSubcategories.filter((subcategory) => subcategory.category_id === category.id).map((subcategory) => ({
+          id: subcategory.id,
+          name: subcategory.name,
+          productCount: visibleProducts.filter((product) => product.subcategoryId === subcategory.id).length,
+          children: [],
+        })),
+      })),
+    }));
+    return browseChildren(nodes).map((node) => {
+      const parentCategoryId = subcategoryParents.get(node.id);
+      const departmentId = parentCategoryId
+        ? categoryParents.get(parentCategoryId) ?? ""
+        : categoryParents.get(node.id) ?? node.id;
+      return {
+        id: node.id,
+        name: node.name,
+        departmentId,
+        categoryId: parentCategoryId ?? (categoryParents.has(node.id) ? node.id : null),
+        typeId: parentCategoryId ? node.id : null,
+      };
+    });
+  }, [catalogueCategories, catalogueSubcategories, visibleDepartments, visibleProducts]);
+  const skippedDepartmentLevel = visibleDepartments.length === 1
+    && departmentTiles.some((tile) => tile.categoryId !== null);
   const popular = useMemo(() => visibleProducts.slice().sort((a, b) =>
     b.orderCount - a.orderCount || b.combinedStock - a.combinedStock || a.name.localeCompare(b.name),
   ).slice(0, maxCarouselItems), [visibleProducts]);
   const hasPopularityData = popular.some((product) => product.orderCount > 0);
+  const availableGroups = useMemo(() => {
+    const groups = new Set<string>();
+    if (products.some((product) => product.combinedStock > 0) || freshListings.some((listing) => listing.stockQty > 0)
+      || localMarketProductCards.length || poultryProductCards.length) groups.add("all");
+    const definitions: [string, string][] = [
+      ["groceries", "Groceries"], ["butchery", "Butchery"], ["drinks", "Drinks"],
+      ["liquor", "Liquor (18+)"], ["hubbly", "Hubbly"], ["livestock", "Live Stock"],
+      ["motor-care", "Motor Care"],
+    ];
+    for (const [key, label] of definitions) {
+      if (products.some((product) => product.combinedStock > 0 && matchesShopCatalogueCategory(product, label))) groups.add(key);
+    }
+    if (products.some((product) => matchesShopCatalogueCategory(product, "Live Stock")) || poultryProductCards.length) groups.add("livestock");
+    if (freshListings.some((listing) => listing.stockQty > 0) || localMarketProductCards.length) groups.add("markets");
+    return [...groups];
+  }, [freshListings, localMarketProductCards.length, products, poultryProductCards.length]);
+
+  useEffect(() => {
+    if (!loading) onAvailableGroups?.(availableGroups);
+  }, [availableGroups, loading, onAvailableGroups]);
 
   const sections = useMemo<Section[]>(() => {
     if (selectedCategory !== "All items" || search) return [];
@@ -297,8 +409,10 @@ export function ShopCataloguePage({
   }, [departments, hasPopularityData, popular, visibleProducts, selectedCategory, search]);
 
   const marketResults = useMemo(() => freshListings.filter((listing) =>
-    listing.stockQty > 0 && (!search || listingSearchText(listing).includes(search)),
-  ), [freshListings, search]);
+    listing.stockQty > 0
+      && (selectedCategory === "All items" || selectedCategory === "Fresh from local markets")
+      && (!search || listingSearchText(listing).includes(search)),
+  ), [freshListings, search, selectedCategory]);
   const showMarketBand = marketResults.length > 0 || localMarketProductCards.length > 0;
 
   const filteredGrid = useMemo(() => {
@@ -363,80 +477,120 @@ export function ShopCataloguePage({
     setSectionGrid(null);
     setVisibleCount(pageSize);
   };
+  const clearFilters = () => {
+    setSelectedFilters({});
+    setMinimumPrice("");
+    setMaximumPrice("");
+    setOpenSellersOnly(false);
+    setSort("popular");
+    nav.set(Object.fromEntries(Object.keys(nav.filters).map((key) => [`f_${key}`, null])), "replace");
+  };
+  const sortedCategoryProducts = visibleProducts.slice().sort((a, b) => {
+    if (sort === "price_low") return a.priceCents - b.priceCents;
+    if (sort === "price_high") return b.priceCents - a.priceCents;
+    return b.orderCount - a.orderCount || b.combinedStock - a.combinedStock || a.name.localeCompare(b.name);
+  });
+  const renderFilterSheet = () => filterSheetOpen ? <div className="cm-shop-filter-backdrop" onMouseDown={(event) => {
+    if (event.target === event.currentTarget) setFilterSheetOpen(false);
+  }}>
+    <section className="cm-shop-filter-sheet" role="dialog" aria-modal="true" aria-labelledby="cm-shop-filter-title">
+      <header><h2 id="cm-shop-filter-title">Filter &amp; sort</h2><button type="button" onClick={() => setFilterSheetOpen(false)} aria-label="Close filters">×</button></header>
+      <div className="cm-shop-filter-sheet-content">
+        <fieldset id="filter-sort"><legend>Sort</legend>
+          {[
+            ["popular", "Recommended"],
+            ["price_low", "Price low to high"],
+            ["price_high", "Price high to low"],
+          ].map(([value, label]) => <label key={value}>
+            <input type="radio" name="shop-sort" checked={sort === value || (value === "popular" && sort === "nearest")} onChange={() => setSort(value as GridSort)} />
+            <span>{label}</span>
+          </label>)}
+        </fieldset>
+        <fieldset id="filter-price"><legend>Price range</legend>
+          <div className="cm-shop-filter-price-range">
+            <label>From (R)<input inputMode="decimal" type="number" min="0" value={minimumPrice} onChange={(event) => setMinimumPrice(event.target.value)} /></label>
+            <label>To (R)<input inputMode="decimal" type="number" min="0" value={maximumPrice} onChange={(event) => setMaximumPrice(event.target.value)} /></label>
+          </div>
+        </fieldset>
+        <label className="cm-shop-filter-open"><input type="checkbox" checked={openSellersOnly} onChange={(event) => setOpenSellersOnly(event.target.checked)} /><span>Open sellers only</span></label>
+        {filterDefinitions.map((filter) => {
+          const options = availableOptions(baseVisibleProducts, filter);
+          if (!options.length) return null;
+          const selected = selectedFilters[filter.key] ?? [];
+          return <fieldset id={`filter-${filter.key}`} key={filter.key}><legend>{filter.label}</legend>
+            {options.map((option) => <label key={option}>
+              <input type="checkbox" checked={selected.includes(option)} onChange={() => {
+                const nextValues = selected.includes(option)
+                  ? selected.filter((value) => value !== option)
+                  : [...selected, option];
+                setSelectedFilters((current) => ({ ...current, [filter.key]: nextValues }));
+                nav.set({ [`f_${filter.key}`]: nextValues.length ? nextValues.join(",") : null }, "replace");
+              }} />
+              <span>{option}</span>
+            </label>)}
+          </fieldset>;
+        })}
+      </div>
+      <footer><button type="button" onClick={clearFilters}>Clear</button>
+        <button type="button" onClick={() => setFilterSheetOpen(false)}>Show {visibleProducts.length} results</button></footer>
+    </section>
+  </div> : null;
 
-  const renderTaxonomyNavigation = () => <section className="cm-shop-catalogue-taxonomy" aria-label="Shop catalogue categories">
-    <div className="cm-shop-taxonomy-level">
-      <p>Departments</p>
-      <div className="cm-shop-taxonomy-options">
-        <button
-          type="button"
-          className={!selectedDepartmentId ? "is-active" : ""}
-          aria-pressed={!selectedDepartmentId}
-          onClick={() => {
+  const renderTaxonomyNavigation = () => {
+    if (selectedCategory === "All items") return null;
+    if (selectedDepartment && (selectedCatalogueCategoryId || selectedDepartmentId)) {
+      const categoryChips = selectedCatalogueCategory
+        ? visibleCatalogueSubcategories.map((subcategory) => ({ id: subcategory.id, name: subcategory.name }))
+        : visibleCatalogueCategories.map((category) => ({ id: category.id, name: category.name }));
+      const activeChip = selectedCatalogueCategory ? selectedSubcategoryId : selectedCatalogueCategoryId;
+      return <DepartmentHeader
+        title={selectedCatalogueCategory?.name ?? selectedDepartment.name}
+        categories={categoryChips}
+        activeId={activeChip || null}
+        quickFilters={quickFilters}
+        onSearch={() => onSearch?.()}
+        onFilter={(key) => openFilterSheet(key ?? "")}
+        onCategory={(id) => {
+          if (selectedCatalogueCategory) {
+            setSelectedSubcategoryId(id ?? "");
+            nav.set({ t: id });
+          } else {
+            setSelectedCatalogueCategoryId(id ?? "");
+            setSelectedSubcategoryId("");
+            nav.set({ c: id, t: null });
+          }
+        }}
+        onBack={() => {
+          if (selectedSubcategoryId) {
+            setSelectedSubcategoryId("");
+            nav.set({ t: null });
+          } else if (selectedCatalogueCategoryId && skippedDepartmentLevel) {
             setSelectedDepartmentId("");
             setSelectedCatalogueCategoryId("");
-            setSelectedSubcategoryId("");
-          }}
-        >All departments</button>
-        {visibleDepartments.map((department) => <button
-          type="button"
-          key={department.id}
-          className={selectedDepartmentId === department.id ? "is-active" : ""}
-          aria-pressed={selectedDepartmentId === department.id}
-          onClick={() => {
-            setSelectedDepartmentId(selectedDepartmentId === department.id ? "" : department.id);
+            nav.set({ d: null, c: null, t: null });
+          } else if (selectedCatalogueCategoryId) {
             setSelectedCatalogueCategoryId("");
-            setSelectedSubcategoryId("");
-          }}
-        >
-          <MarketCategoryIllustration name={department.name} />
-          <span>{department.name}</span>
-        </button>)}
-      </div>
-    </div>
-    {selectedDepartment && <div className="cm-shop-taxonomy-level">
-      <p>{selectedDepartment.name} categories</p>
-      <div className="cm-shop-taxonomy-options">
-        <button
-          type="button"
-          className={!selectedCatalogueCategoryId ? "is-active" : ""}
-          aria-pressed={!selectedCatalogueCategoryId}
-          onClick={() => {
-            setSelectedCatalogueCategoryId("");
-            setSelectedSubcategoryId("");
-          }}
-        >All categories</button>
-        {visibleCatalogueCategories.map((category) => <button
-          type="button"
-          key={category.id}
-          className={selectedCatalogueCategoryId === category.id ? "is-active" : ""}
-          aria-pressed={selectedCatalogueCategoryId === category.id}
-          onClick={() => {
-            setSelectedCatalogueCategoryId(selectedCatalogueCategoryId === category.id ? "" : category.id);
-            setSelectedSubcategoryId("");
-          }}
-        >{category.name}</button>)}
-      </div>
-    </div>}
-    {selectedCatalogueCategory && visibleCatalogueSubcategories.length > 0 && <div className="cm-shop-taxonomy-level">
-      <p>{selectedCatalogueCategory.name} subcategories</p>
-      <div className="cm-shop-taxonomy-options">
-        <button
-          type="button"
-          className={!selectedSubcategoryId ? "is-active" : ""}
-          aria-pressed={!selectedSubcategoryId}
-          onClick={() => setSelectedSubcategoryId("")}
-        >All subcategories</button>
-        {visibleCatalogueSubcategories.map((subcategory) => <button
-          type="button"
-          key={subcategory.id}
-          className={selectedSubcategoryId === subcategory.id ? "is-active" : ""}
-          aria-pressed={selectedSubcategoryId === subcategory.id}
-          onClick={() => setSelectedSubcategoryId(selectedSubcategoryId === subcategory.id ? "" : subcategory.id)}
-        >{subcategory.name}</button>)}
-      </div>
-    </div>}
-  </section>;
+            nav.set({ c: null, t: null });
+          } else {
+            setSelectedDepartmentId("");
+            nav.set({ d: null, c: null, t: null });
+          }
+        }}
+      />;
+    }
+    return <section className="cm-shop-department-grid" aria-label="Shop departments">
+      {departmentTiles.map((tile) => <button key={tile.id} type="button" className="cm-shop-department-tile"
+        onClick={() => {
+          setSelectedDepartmentId(tile.departmentId);
+          setSelectedCatalogueCategoryId(tile.categoryId ?? "");
+          setSelectedSubcategoryId(tile.typeId ?? "");
+          nav.set({ d: tile.departmentId, c: tile.categoryId, t: tile.typeId });
+        }}>
+        <MarketCategoryIllustration name={tile.name} />
+        <strong>{tile.name}</strong>
+      </button>)}
+    </section>;
+  };
 
   const addProduct = useCallback((product: ShopProduct) => {
     cart.add({
@@ -449,6 +603,9 @@ export function ShopCataloguePage({
       qty: 1,
       image: product.image,
       department: "shop",
+      isButchery: product.isButchery,
+      isAlcoholic: product.isAlcoholic === true
+        || isAlcoholicShopText(`${product.name} ${product.departmentName ?? ""} ${product.categoryName ?? ""}`),
       scheduleWhenClosed: !product.businessOpenNow,
       scheduledReleaseAt: product.scheduledReleaseAt,
       estimatedDeliveryAt: product.estimatedDeliveryAt,
@@ -494,19 +651,9 @@ export function ShopCataloguePage({
 
   const categoryIsGardens = /gardens and local market|fresh from local markets/.test(normalized(selectedCategory))
     || /fresh produce|garden|plant/.test(normalized(selectedDepartment?.name ?? ""));
-  const categoryProducts = visibleProducts;
-  const selectedSubcategory = catalogueSubcategories.find((subcategory) => subcategory.id === selectedSubcategoryId);
-  const catalogueViewTitle = selectedSubcategory?.name
-    ?? selectedCatalogueCategory?.name
-    ?? selectedDepartment?.name
-    ?? selectedCategory;
-  const aisleForProduct = (product: ShopProduct): string => selectedSubcategoryId
-    ? product.subcategoryName ?? product.categoryName ?? product.departmentName ?? "Other"
-    : selectedDepartmentId
-      ? product.categoryName ?? product.departmentName ?? "Other"
-      : product.departmentName ?? "Other";
-  const groupedAisles = [...new Set(categoryProducts.map(aisleForProduct))];
-  const bestSellers = categoryProducts.slice().sort((a, b) => b.combinedStock - a.combinedStock || a.name.localeCompare(b.name)).slice(0, 10);
+  const bestSellers = visibleProducts.slice().sort((a, b) =>
+    b.orderCount - a.orderCount || b.combinedStock - a.combinedStock || a.name.localeCompare(b.name),
+  ).slice(0, 10);
 
   const gridItems = filteredGrid.slice(0, visibleCount);
   const cols = density === "list" ? 1 : density === "compact" ? (viewport.width < 640 ? 4 : 8) : (viewport.width < 640 ? 2 : 6);
@@ -540,7 +687,7 @@ export function ShopCataloguePage({
       <div className="cm-shop-redesign-media">
         {product.image
           ? <Image src={product.image} alt={productName} fill sizes="(max-width: 639px) 42vw, 220px" unoptimized loading="lazy" decoding="async" />
-          : <span aria-hidden="true">🛒</span>}
+          : <span className="cm-shop-product-image-placeholder" aria-hidden="true">🛍</span>}
         {product.sponsored && <span className="cm-shop-sponsored">Sponsored</span>}
         {variant === "standard" && (quantity > 0
           ? <div className="cm-shop-redesign-stepper">
@@ -718,7 +865,7 @@ export function ShopCataloguePage({
   if (loadError) return <div className="cm-shop-catalogue-status" role="alert">{loadError}</div>;
 
   if (sectionGrid) {
-    return <>{renderTaxonomyNavigation()}<main className="cm-shop-section-grid-view" ref={gridRef} aria-label={`${sectionGrid.title} products`}>
+    return <>{renderFilterSheet()}{renderTaxonomyNavigation()}<main className="cm-shop-section-grid-view" ref={gridRef} aria-label={`${sectionGrid.title} products`}>
       <header className="cm-shop-grid-title">
         <button type="button" onClick={closeGrid} aria-label="Back to Shop sections">← Back to Shop</button>
         <h1>{sectionGrid.title}</h1>
@@ -757,36 +904,44 @@ export function ShopCataloguePage({
     </main></>;
   }
 
-  if (search) return <div className="cm-shop-catalogue-content">{renderTaxonomyNavigation()}{renderSearchResults()}</div>;
+  if (search) return <div className="cm-shop-catalogue-content">{renderFilterSheet()}{renderTaxonomyNavigation()}{renderSearchResults()}</div>;
 
-  if (selectedCategory !== "All items" || selectedDepartmentId || selectedCatalogueCategoryId || selectedSubcategoryId) return <div className="cm-shop-catalogue-content cm-shop-category-view">
+  if (selectedCategory !== "All items" && !selectedDepartmentId) return <div className="cm-shop-catalogue-content cm-shop-group-view">
+    {renderFilterSheet()}
     {renderTaxonomyNavigation()}
-    <button className="cm-shop-category-back" type="button" onClick={() => {
-      onSelectedCategory("All items");
-      setSelectedDepartmentId("");
-      setSelectedCatalogueCategoryId("");
-      setSelectedSubcategoryId("");
-    }}><span aria-hidden="true">←</span> Back to all Shop sections</button>
+    <button type="button" className="cm-shop-filter-trigger" onClick={() => openFilterSheet()}>
+      Filter &amp; sort
+    </button>
+    {hasActiveFilters && !visibleProducts.length && <section className="cm-shop-catalogue-status"><p>No matches</p><button type="button" onClick={clearFilters}>Clear filters</button></section>}
+    {groupKey === "livestock" && renderPoultryBand()}
     {categoryIsGardens && renderFreshMarketBand(true)}
-    {renderCarousel({ id: "best-sellers", title: "Best sellers", subtitle: `Popular ${catalogueViewTitle.toLowerCase()} products`, products: bestSellers, variant: "standard" })}
-    {groupedAisles.map((aisle) => {
-      const aisleProducts = categoryProducts.filter((product) => aisleForProduct(product) === aisle);
-      return <section id={`aisle-${normalized(aisle)}`} className="cm-shop-category-aisle" key={aisle}>
-        {aisleProducts.length >= 6
-          ? renderCarousel({ id: `aisle-${normalized(aisle)}`, title: aisle, products: aisleProducts, variant: "standard" })
-          : <><h2>{aisle}</h2><div className="cm-shop-category-grid">
-            {aisleProducts.map((product) => renderProductCard({ product, variant: "standard" }))}
-          </div></>}
-      </section>;
-    })}
-    {!bestSellers.length && <p className="cm-shop-catalogue-status">No products are available for this category yet.</p>}
+    {renderCarousel({ id: "best-sellers", title: "Best sellers", subtitle: "Popular items in this section", products: bestSellers, variant: "standard" })}
+    {!bestSellers.length && !departmentTiles.length && !poultryProductCards.length && !showMarketBand
+      && <p className="cm-shop-catalogue-status">No products are available in this section.</p>}
+  </div>;
+
+  if (selectedDepartmentId) return <div className="cm-shop-catalogue-content cm-shop-category-view">
+    {renderFilterSheet()}
+    {renderTaxonomyNavigation()}
+    <div className="cm-shop-filter-result-bar">
+      <span>{visibleProducts.length} results</span>
+      <button type="button" onClick={() => openFilterSheet()}>Filter &amp; sort</button>
+    </div>
+    {categoryIsGardens && renderFreshMarketBand(true)}
+    {!visibleProducts.length
+      ? <section className="cm-shop-catalogue-status"><p>No matches</p><button type="button" onClick={clearFilters}>Clear filters</button></section>
+      : <div className="cm-shop-category-grid cm-shop-department-products">
+        {sortedCategoryProducts.map((product) => renderProductCard({ product, variant: "standard" }))}
+      </div>}
   </div>;
 
   return <div className="cm-shop-catalogue-content">
+    {renderFilterSheet()}
     {renderTaxonomyNavigation()}
     {renderPoultryBand()}
     {showMarketBand && renderFreshMarketBand()}
     {sections.map((section) => <div key={section.id}>{renderCarousel(section)}</div>)}
+    {hasActiveFilters && !visibleProducts.length && <section className="cm-shop-catalogue-status"><p>No matches</p><button type="button" onClick={clearFilters}>Clear filters</button></section>}
     {!sections.length && visibleProducts.length > 0 && <section className="cm-shop-category-grid" aria-label="All Shop products">
       {visibleProducts.map((product) => renderProductCard({ product, variant: "standard" }))}
     </section>}

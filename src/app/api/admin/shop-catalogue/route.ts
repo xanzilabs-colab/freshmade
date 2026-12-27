@@ -3,7 +3,10 @@ import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { normalizeCatalogueImport } from "@/lib/shop-catalogue-import";
 import { getCatalogueProductIdsForBrandRemoval, getUniqueCatalogueBrands } from "@/lib/shop-catalogue-filter";
-import { isMissingShopCatalogueProductSubcategoryColumn } from "@/lib/shop-catalogue-schema";
+import {
+  isMissingShopCatalogueProductAttributesColumn,
+  isMissingShopCatalogueProductSubcategoryColumn,
+} from "@/lib/shop-catalogue-schema";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { fetchAllPages, isPostgrestCode } from "@/lib/supabase/paginate";
 
@@ -44,6 +47,7 @@ const Product = z.object({
   departmentId: z.string().uuid().nullable().default(null),
   categoryId: z.string().uuid().nullable().default(null),
   subcategoryId: z.string().uuid().nullable().default(null),
+  attributes: z.record(z.string(), z.string().trim().max(100)).default({}),
   isActive: z.boolean().default(true),
 });
 
@@ -100,7 +104,7 @@ export async function GET(request: Request) {
       fetchAllPages((from, to) => admin.from("shop_catalogue_subcategories")
         .select("id,category_id,name,slug,sort_order,is_active").order("sort_order").order("name").order("id").range(from, to)),
       fetchAllPages((from, to) => admin.from("shop_catalogue_products")
-        .select("id,name,description,brand,size_label,barcode,external_id,source_url,price_cents,image_path,department_id,category_id,subcategory_id,is_active")
+        .select("id,name,description,brand,size_label,barcode,external_id,source_url,price_cents,image_path,department_id,category_id,subcategory_id,attributes,is_active")
         .order("name").order("id").range(from, to), { maxRows: 5_000 }),
     ]);
     if (departmentResult.error) throw departmentResult.error;
@@ -111,10 +115,24 @@ export async function GET(request: Request) {
     if (isMissingShopCatalogueProductSubcategoryColumn(productResult.error)) {
       console.warn("shop_catalogue_products.subcategory_id is not installed; loading catalogue without subcategory assignments.");
       const legacyProductResult = await fetchAllPages((from, to) => admin.from("shop_catalogue_products")
-        .select("id,name,description,brand,size_label,barcode,external_id,source_url,price_cents,image_path,department_id,category_id,is_active")
+        .select("id,name,description,brand,size_label,barcode,external_id,source_url,price_cents,image_path,department_id,category_id,attributes,is_active")
+        .order("name").order("id").range(from, to), { maxRows: 5_000 });
+      if (legacyProductResult.error && isMissingShopCatalogueProductAttributesColumn(legacyProductResult.error)) {
+        const olderProductResult = await fetchAllPages((from, to) => admin.from("shop_catalogue_products")
+          .select("id,name,description,brand,size_label,barcode,external_id,source_url,price_cents,image_path,department_id,category_id,is_active")
+          .order("name").order("id").range(from, to), { maxRows: 5_000 });
+        if (olderProductResult.error) throw olderProductResult.error;
+        catalogueProducts = olderProductResult.data.map((product) => ({ ...product, subcategory_id: null, attributes: {} }));
+      } else {
+        if (legacyProductResult.error) throw legacyProductResult.error;
+        catalogueProducts = legacyProductResult.data.map((product) => ({ ...product, subcategory_id: null }));
+      }
+    } else if (isMissingShopCatalogueProductAttributesColumn(productResult.error)) {
+      const legacyProductResult = await fetchAllPages((from, to) => admin.from("shop_catalogue_products")
+        .select("id,name,description,brand,size_label,barcode,external_id,source_url,price_cents,image_path,department_id,category_id,subcategory_id,is_active")
         .order("name").order("id").range(from, to), { maxRows: 5_000 });
       if (legacyProductResult.error) throw legacyProductResult.error;
-      catalogueProducts = legacyProductResult.data.map((product) => ({ ...product, subcategory_id: null }));
+      catalogueProducts = legacyProductResult.data.map((product) => ({ ...product, attributes: {} }));
     } else if (productResult.error) {
       throw productResult.error;
     }
@@ -287,6 +305,7 @@ export async function POST(request: Request) {
         department_id: input.product.departmentId,
         category_id: input.product.categoryId,
         subcategory_id: input.product.subcategoryId,
+        attributes: input.product.attributes,
         is_active: input.product.isActive,
       };
       const query = input.product.id

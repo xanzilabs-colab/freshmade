@@ -7,6 +7,7 @@ import { ensureCustomerSession } from "@/lib/customer-session";
 import { displayProductName } from "@/lib/product-display";
 import { cartLineKey, type OptionSnapshot } from "@/lib/product-options";
 import { CustomerItemOptionsSheet } from "./customer-item-options-sheet";
+import { isAlcoholicShopText } from "@/lib/shop/alcohol";
 
 export type CartLine = {
   lineKey: string;
@@ -29,6 +30,9 @@ export type CartLine = {
   estimatedDeliveryAt?: string | null;
   optionIds: string[];
   optionSnapshot: OptionSnapshot[];
+  isButchery?: boolean;
+  isAlcoholic?: boolean;
+  noteToButcher?: string;
 };
 export type AddCartLine = Omit<CartLine, "lineKey" | "qty"> & { qty?: number };
 type CartContextValue = {
@@ -38,6 +42,7 @@ type CartContextValue = {
   replace: (lineKey: string, line: AddCartLine) => void;
   remove: (lineKey: string) => void;
   setQty: (lineKey: string, qty: number) => void;
+  setLineNote: (lineKey: string, note: string) => void;
   setScheduledShop: (scheduled: boolean) => void;
   clear: () => void;
   openOptions: (productId: string, lineKey?: string) => void;
@@ -53,7 +58,7 @@ function addLineToCart(current: CartLine[], line: AddCartLine) {
   const maxQty = Math.min(50, displayLine.freshMarketMaxQty ?? 50);
   if (existing) {
     return current.map((item) => item.lineKey === lineKey
-      ? { ...item, ...displayLine, lineKey, qty: Math.min(maxQty, item.qty + (displayLine.qty ?? 1)) }
+        ? { ...item, ...displayLine, noteToButcher: displayLine.noteToButcher ?? item.noteToButcher, lineKey, qty: Math.min(maxQty, item.qty + (displayLine.qty ?? 1)) }
       : item);
   }
   return [...current, { ...displayLine, lineKey, qty: Math.min(maxQty, displayLine.qty ?? 1) }];
@@ -93,6 +98,9 @@ function storedCartLines(): CartLine[] {
         qty: Math.min(line.qty, 50),
         ...(typeof line.image === "string" || line.image === null ? { image: line.image } : {}),
         ...(line.department === "shop" ? { department: "shop" } : {}),
+        ...(line.isButchery === true ? { isButchery: true } : {}),
+        ...(line.isAlcoholic === true || isAlcoholicShopText(line.name) ? { isAlcoholic: true } : {}),
+        ...(typeof line.noteToButcher === "string" ? { noteToButcher: line.noteToButcher.slice(0, 240) } : {}),
         ...(line.isFreshMarketListing === true ? { isFreshMarketListing: true } : {}),
         ...(typeof line.freshMarketAmount === "string" ? { freshMarketAmount: line.freshMarketAmount } : {}),
         ...(typeof line.freshMarketUnit === "string" || line.freshMarketUnit === null ? { freshMarketUnit: line.freshMarketUnit } : {}),
@@ -158,6 +166,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           scheduleWhenClosed: currentLine.scheduleWhenClosed,
           scheduledReleaseAt: currentLine.scheduledReleaseAt,
           estimatedDeliveryAt: currentLine.estimatedDeliveryAt,
+          isButchery: currentLine.isButchery,
+          isAlcoholic: currentLine.isAlcoholic,
+          noteToButcher: currentLine.noteToButcher,
         }
         : line;
       const next = [...current];
@@ -179,6 +190,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setQty: (lineKey, qty) => setLines((current) => qty < 1
       ? current.filter((line) => line.lineKey !== lineKey)
       : current.map((line) => line.lineKey === lineKey ? { ...line, qty: Math.min(50, qty) } : line)),
+    setLineNote: (lineKey, note) => setLines((current) => current.map((line) =>
+      line.lineKey === lineKey ? { ...line, noteToButcher: note.slice(0, 240) } : line)),
     setScheduledShop: (scheduled) => setLines((current) => {
       if (!current.some((line) => line.department === "shop" && line.scheduleWhenClosed !== scheduled)) return current;
       return current.map((line) => line.department === "shop"

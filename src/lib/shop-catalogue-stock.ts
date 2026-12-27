@@ -9,6 +9,7 @@ type CatalogueProduct = {
   department_id: string | null;
   category_id: string | null;
   subcategory_id?: string | null;
+  attributes?: Record<string, string | string[]>;
 };
 
 export type ShopCatalogueStockEntry = {

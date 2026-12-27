@@ -15,6 +15,7 @@ import type { VendorOptionGroupInput } from "@/lib/vendor-menu-options";
 import { VendorMenuCatalogue } from "@/components/vendor/vendor-menu-catalogue";
 import type { LocalMarketBundleType } from "@/lib/local-markets";
 import type { LivestockColor } from "@/lib/livestock-listings";
+import { BUTCHERY_FILTERS } from "@/lib/shop/taxonomy";
 
 type EditorOption = VendorOptionGroupInput["options"][number] & { key: string };
 type EditorOptionGroup = Omit<VendorOptionGroupInput, "options"> & { key: string; options: EditorOption[] };
@@ -30,6 +31,9 @@ type Product = {
   description: string | null;
   menu_category: string;
   subcategory_id?: string | null;
+  department_id?: string | null;
+  category_id?: string | null;
+  attributes?: Record<string, string>;
   price_cents: number;
   is_available: boolean;
   track_stock: boolean;
@@ -108,6 +112,10 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   const [lowStock, setLowStock] = useState(5);
   const [optionGroups, setOptionGroups] = useState<EditorOptionGroup[]>([]);
   const [localMarketMode, setLocalMarketMode] = useState(false);
+  const [butcheryMode, setButcheryMode] = useState(false);
+  const [allowedButcheryDepartmentNames, setAllowedButcheryDepartmentNames] = useState<string[]>([]);
+  const [butcherySellingUnit, setButcherySellingUnit] = useState<"pack" | "kg">("pack");
+  const [butcheryAttributes, setButcheryAttributes] = useState<Record<string, string>>({});
   const [localMarketCategories, setLocalMarketCategories] = useState<LocalMarketCategory[]>([]);
   const [livestockMode, setLivestockMode] = useState(false);
   const [livestockListingsReady, setLivestockListingsReady] = useState(true);
@@ -141,6 +149,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
     [localMarketCategories, localMarketGroupId],
   );
   const livestockListingMode = livestockMode && (isNew || Boolean(product?.livestock_category_id));
+  const butcheryListingMode = butcheryMode && (isNew || Boolean(product?.department_id || product?.category_id));
 
   useEffect(() => {
     let cancelled = false;
@@ -154,6 +163,8 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         livestockMode?: boolean;
         livestockCategories?: LivestockCategory[];
         livestockListingsReady?: boolean;
+        butcheryMode?: boolean;
+        allowedButcheryDepartmentNames?: string[];
         departments?: CatalogueDepartment[];
         categories?: CatalogueCategory[];
         subcategories?: CatalogueSubcategory[];
@@ -166,6 +177,8 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         setDefaultPrepMinutes(body.defaultPrepMinutes ?? 20);
         setManualMenuAllowed(body.canManageManualMenu);
         setLocalMarketMode(body.localMarketMode === true);
+        setButcheryMode(body.butcheryMode === true);
+        setAllowedButcheryDepartmentNames(body.allowedButcheryDepartmentNames ?? []);
         setLocalMarketCategories(body.localMarketCategories ?? []);
         setLivestockMode(body.livestockMode === true);
         setLivestockListingsReady(body.livestockListingsReady !== false);
@@ -216,6 +229,12 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       setName(row.name);
       setDescription(row.description ?? "");
       setSubcategoryId(row.subcategory_id ?? "");
+      setCatalogueDepartmentId(row.department_id ?? "");
+      setCatalogueCategoryId(row.category_id ?? "");
+      setButcherySellingUnit(row.attributes?.selling_unit === "kg" ? "kg" : "pack");
+      setButcheryAttributes(Object.fromEntries(
+        BUTCHERY_FILTERS.flatMap(({ key }) => typeof row.attributes?.[key] === "string" ? [[key, row.attributes[key]]] : []),
+      ));
       setLocalMarketCategoryId(row.local_market_category_id ?? "");
       setLivestockCategoryId(row.livestock_category_id ?? "");
       setLivestockColor(row.livestock_color ?? "");
@@ -254,6 +273,12 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
     setCatalogueDepartmentId(category.department_id);
   }, [subcategoryId, catalogueCategories, catalogueSubcategories]);
 
+  useEffect(() => {
+    if (!butcheryMode || catalogueDepartmentId || !catalogueDepartments.length) return;
+    const department = catalogueDepartments.find((item) => item.name === allowedButcheryDepartmentNames[0]);
+    if (department) setCatalogueDepartmentId(department.id);
+  }, [allowedButcheryDepartmentNames, butcheryMode, catalogueDepartmentId, catalogueDepartments]);
+
   async function uploadImages(productId: string) {
     const client = supabaseBrowser();
     for (const file of files) {
@@ -287,7 +312,42 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       const priceCents = Math.round(Number(price.replace(",", ".")) * 100);
       if (!Number.isSafeInteger(priceCents) || priceCents < 1) throw new Error("Enter a valid price greater than zero.");
       let productId = itemId;
-      if (livestockListingMode) {
+      if (butcheryListingMode) {
+        if (!catalogueDepartmentId || !catalogueCategoryId) throw new Error("Choose a Butchery department and category.");
+        const payload = {
+          name,
+          description,
+          departmentId: catalogueDepartmentId,
+          categoryId: catalogueCategoryId,
+          subcategoryId: subcategoryId || null,
+          sellingUnit: butcherySellingUnit,
+          priceCents,
+          stockCount,
+          lowStockThreshold: lowStock,
+          isAvailable: available,
+          availableForDelivery,
+          availableForCollection,
+          attributes: butcheryAttributes,
+          optionGroups: optionGroups.map((group) => ({
+            name: group.name,
+            selectionType: group.selectionType,
+            required: group.required,
+            maxSelections: group.maxSelections,
+            options: group.options.map((option) => ({
+              name: option.name,
+              priceDeltaCents: option.priceDeltaCents,
+            })),
+          })),
+        };
+        const response = await fetch(isNew ? "/api/vendor/menu" : `/api/vendor/menu/${itemId}`, {
+          method: isNew ? "POST" : "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const result = await response.json() as { productId?: string; error?: string };
+        if (!response.ok || (isNew && !result.productId)) throw new Error(result.error ?? "Could not save this Butchery item.");
+        if (isNew) productId = result.productId as string;
+      } else if (livestockListingMode) {
         if (!livestockCategoryId) throw new Error("Choose a live stock category.");
         const numericBundleValue = bundleType === "single" ? null : Number(bundleValue);
         if (bundleType !== "single" && (!Number.isFinite(numericBundleValue) || numericBundleValue === null || numericBundleValue <= 0)) {
@@ -400,7 +460,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       }
       if (files.length) await uploadImages(productId);
       clearClientReadCache();
-      setMessage(livestockListingMode ? "Live stock listing saved." : localMarketMode ? "Produce listing saved." : "Menu item saved.");
+      setMessage(butcheryListingMode ? "Butchery item saved." : livestockListingMode ? "Live stock listing saved." : localMarketMode ? "Produce listing saved." : "Menu item saved.");
       if (isNew) router.replace(`/vendor/menu/${productId}`);
       else {
         setFiles([]);
@@ -457,7 +517,9 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   return <main className="vendor-page mx-auto min-h-screen max-w-xl px-4 py-6 pb-32">
     <Link href="/vendor/menu" className="font-bold text-[var(--primary-700)]">{"<"} Menu</Link>
     <p className="vendor-page-kicker">Your storefront</p>
-    <h1 className="my-5 text-3xl font-black">{livestockListingMode
+    <h1 className="my-5 text-3xl font-black">{butcheryListingMode
+      ? isNew ? "Add Butchery item" : "Edit Butchery item"
+      : livestockListingMode
       ? isNew ? "Add live stock listing" : "Edit live stock listing"
       : localMarketMode
       ? isNew ? "Add produce listing" : "Edit produce listing"
@@ -482,7 +544,64 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         <p className="mt-2 text-xs text-[var(--muted)]">Images are compressed to WebP and 1200 px before upload. Up to eight photos.</p>
         {files.length > 0 && <p className="mt-2 text-sm">{files.length} photo(s) selected</p>}
       </section>}
-      {livestockListingMode ? <section className="card space-y-4 p-4">
+      {butcheryListingMode ? <section className="card space-y-4 p-4">
+        <p className="text-sm text-[var(--text-2)]">List meat by pack or kilogram. Your signup selections limit which departments you can use.</p>
+        <label className="block text-sm font-semibold">Item name<input className="field mt-1" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
+        <label className="block text-sm font-semibold">Description<textarea className="field mt-1" rows={3} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+        <label className="block text-sm font-semibold">Department
+          <select className="field mt-1" required value={catalogueDepartmentId} onChange={(event) => {
+            setCatalogueDepartmentId(event.target.value);
+            setCatalogueCategoryId("");
+            setSubcategoryId("");
+          }}>
+            <option value="">Choose department</option>
+            {catalogueDepartments.filter((department) => allowedButcheryDepartmentNames.includes(department.name))
+              .map((department) => <option value={department.id} key={department.id}>{department.name}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm font-semibold">Category
+          <select className="field mt-1" required disabled={!catalogueDepartmentId} value={catalogueCategoryId} onChange={(event) => {
+            setCatalogueCategoryId(event.target.value);
+            setSubcategoryId("");
+          }}>
+            <option value="">Choose category</option>
+            {catalogueCategories.filter((category) => category.department_id === catalogueDepartmentId)
+              .map((category) => <option value={category.id} key={category.id}>{category.name}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm font-semibold">Type (optional)
+          <select className="field mt-1" disabled={!catalogueCategoryId} value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)}>
+            <option value="">No type</option>
+            {catalogueSubcategories.filter((subcategory) => subcategory.category_id === catalogueCategoryId)
+              .map((subcategory) => <option value={subcategory.id} key={subcategory.id}>{subcategory.name}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm font-semibold">Price unit
+          <select className="field mt-1" value={butcherySellingUnit} onChange={(event) => setButcherySellingUnit(event.target.value as "pack" | "kg")}>
+            <option value="pack">Per pack</option>
+            <option value="kg">Per kg</option>
+          </select>
+        </label>
+        {BUTCHERY_FILTERS.map((filter) => <label className="block text-sm font-semibold" key={filter.key}>{filter.label}
+          <select className="field mt-1" value={butcheryAttributes[filter.key] ?? ""} onChange={(event) => setButcheryAttributes((current) => ({
+            ...current,
+            ...(event.target.value ? { [filter.key]: event.target.value } : {}),
+          }))}>
+            <option value="">Not specified</option>
+            {filter.options.map((option) => <option key={option} value={option}>{option}</option>)}
+          </select>
+        </label>)}
+        <label className="block text-sm font-semibold">Price in Rand<div className="relative mt-1"><span className="absolute left-3 top-3 text-[var(--muted)]">R</span><input className="field pl-8" required inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} /></div></label>
+        {price && Number(price.replace(",", ".")) > 0 && <p className="text-sm text-[var(--muted)]">Customer price: {zar(Math.round(Number(price.replace(",", ".")) * 100))} per {butcherySellingUnit}</p>}
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block text-sm font-semibold">Available stock
+            <input className="field mt-1" type="number" min={0} max={10000} required value={stockCount} onChange={(event) => setStockCount(Number(event.target.value))} />
+          </label>
+          <label className="block text-sm font-semibold">Warn at
+            <input className="field mt-1" type="number" min={0} max={10000} value={lowStock} onChange={(event) => setLowStock(Number(event.target.value))} />
+          </label>
+        </div>
+      </section> : livestockListingMode ? <section className="card space-y-4 p-4">
         <p className="text-sm text-[var(--text-2)]">Choose what you sell, set its selling unit and price, then update its available stock from your daily stock tracker.</p>
         <label className="block text-sm font-semibold">Category
           <select className="field mt-1" required value={livestockCategoryId} onChange={(event) => {
@@ -637,7 +756,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         {price && Number(price.replace(",", ".")) > 0 && <p className="text-sm text-[var(--muted)]">Customer price: {zar(Math.round(Number(price.replace(",", ".")) * 100))}</p>}
         </>}
       </section>}
-      {!localMarketMode && !livestockListingMode && !product?.catalogue_product_id && <section className="card space-y-4 p-4">
+      {!localMarketMode && !livestockListingMode && !butcheryListingMode && !product?.catalogue_product_id && <section className="card space-y-4 p-4">
         <div>
           <h2 className="font-bold">Required choices and extras</h2>
           <p className="mt-1 text-sm text-[var(--muted)]">Customers choose required options before adding this item. Optional extras are multi-select.</p>
@@ -695,9 +814,9 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       {livestockListingMode && !livestockListingsReady && <p className="rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">Live stock listings need the latest database migration before they can be saved.</p>}
       <section className="vendor-item-settings card">
         <div className="vendor-item-settings-heading">
-          <h2>{localMarketMode || livestockListingMode ? "Listing availability" : "Ordering &amp; preparation"}</h2>
-          <p>{localMarketMode || livestockListingMode
-            ? `Choose whether this ${livestockListingMode ? "livestock" : "produce"} listing is visible and which order methods you accept.`
+          <h2>{localMarketMode || livestockListingMode || butcheryListingMode ? "Listing availability" : "Ordering &amp; preparation"}</h2>
+          <p>{localMarketMode || livestockListingMode || butcheryListingMode
+            ? `Choose whether this ${livestockListingMode ? "livestock" : butcheryListingMode ? "Butchery" : "produce"} listing is visible and which order methods you accept.`
             : cataloguePreparationFixed ? "Catalogue products are ready to dispatch and do not require preparation." : "Control whether customers can order this item and how quickly it is prepared."}</p>
         </div>
         <div className="vendor-item-setting-list">
@@ -754,7 +873,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         </fieldset>
       </section>
       {!localMarketMode && <section className="vendor-item-settings card">
-        {manualMenuAllowed && !product?.catalogue_product_id && !livestockListingMode ? <>
+        {manualMenuAllowed && !product?.catalogue_product_id && !livestockListingMode && !butcheryListingMode ? <>
         <div className="vendor-item-settings-heading">
           <h2>Stock management</h2>
           <p>Keep item availability in sync with what you have on hand.</p>

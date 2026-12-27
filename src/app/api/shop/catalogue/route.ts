@@ -5,8 +5,10 @@ import { catalogImageUrl } from "@/lib/catalog-images";
 import { aggregateShopCatalogueStock, type ShopCatalogueStockEntry } from "@/lib/shop-catalogue-stock";
 import { estimateShopSchedule, isMissingScheduledShopSchema, type ShopQueueOrder, type ShopVendorHours } from "@/lib/shop-scheduling";
 import { fetchAllPages } from "@/lib/supabase/paginate";
+import { isAlcoholicShopText } from "@/lib/shop/alcohol";
 import {
   isMissingShopCatalogueProductSubcategoryColumn,
+  isMissingShopCatalogueProductAttributesColumn,
   isMissingShopCatalogueSubcategoriesTable,
 } from "@/lib/shop-catalogue-schema";
 
@@ -24,6 +26,7 @@ type CatalogueProduct = {
   department_id: string | null;
   category_id: string | null;
   subcategory_id?: string | null;
+  attributes?: Record<string, string | string[]>;
 };
 
 type ShopVendorRow = {
@@ -49,16 +52,40 @@ async function fetchCatalogueProducts(admin: ReturnType<typeof supabaseAdmin>, c
   const ids = [...new Set(catalogueProductIds)];
   for (let offset = 0; offset < ids.length; offset += pageSize) {
     const { data, error } = await admin.from("shop_catalogue_products")
-      .select("id,name,brand,size_label,barcode,price_cents,image_path,department_id,category_id,subcategory_id,is_active")
+      .select("id,name,brand,size_label,barcode,price_cents,image_path,department_id,category_id,subcategory_id,attributes,is_active")
       .eq("is_active", true)
       .in("id", ids.slice(offset, offset + pageSize));
     if (isMissingShopCatalogueProductSubcategoryColumn(error)) {
       const legacyResult = await admin.from("shop_catalogue_products")
-        .select("id,name,brand,size_label,barcode,price_cents,image_path,department_id,category_id,is_active")
+        .select("id,name,brand,size_label,barcode,price_cents,image_path,department_id,category_id,attributes,is_active")
         .eq("is_active", true)
         .in("id", ids.slice(offset, offset + pageSize));
-      if (legacyResult.error) throw legacyResult.error;
-      rows.push(...((legacyResult.data ?? []) as CatalogueProduct[]));
+      if (isMissingShopCatalogueProductAttributesColumn(legacyResult.error)) {
+        const olderResult = await admin.from("shop_catalogue_products")
+          .select("id,name,brand,size_label,barcode,price_cents,image_path,department_id,category_id,is_active")
+          .eq("is_active", true).in("id", ids.slice(offset, offset + pageSize));
+        if (olderResult.error) throw olderResult.error;
+        rows.push(...((olderResult.data ?? []).map((product) => ({ ...product, attributes: {} })) as CatalogueProduct[]));
+      } else {
+        if (legacyResult.error) throw legacyResult.error;
+        rows.push(...((legacyResult.data ?? []).map((product) => ({ ...product, subcategory_id: null })) as CatalogueProduct[]));
+      }
+      continue;
+    }
+    if (isMissingShopCatalogueProductAttributesColumn(error)) {
+      const legacyResult = await admin.from("shop_catalogue_products")
+        .select("id,name,brand,size_label,barcode,price_cents,image_path,department_id,category_id,subcategory_id,is_active")
+        .eq("is_active", true).in("id", ids.slice(offset, offset + pageSize));
+      if (isMissingShopCatalogueProductSubcategoryColumn(legacyResult.error)) {
+        const olderResult = await admin.from("shop_catalogue_products")
+          .select("id,name,brand,size_label,barcode,price_cents,image_path,department_id,category_id,is_active")
+          .eq("is_active", true).in("id", ids.slice(offset, offset + pageSize));
+        if (olderResult.error) throw olderResult.error;
+        rows.push(...((olderResult.data ?? []).map((product) => ({ ...product, subcategory_id: null, attributes: {} })) as CatalogueProduct[]));
+      } else {
+        if (legacyResult.error) throw legacyResult.error;
+        rows.push(...((legacyResult.data ?? []).map((product) => ({ ...product, attributes: {} })) as CatalogueProduct[]));
+      }
       continue;
     }
     if (error) throw error;
@@ -311,6 +338,12 @@ export async function GET(request: Request) {
       categoryName: category?.name ?? null,
       subcategoryId: product.subcategory_id ?? null,
       subcategoryName: subcategoriesById.get(product.subcategory_id ?? "")?.name ?? null,
+      attributes: {
+        ...(product.attributes ?? {}),
+        ...(product.brand ? { brand: product.brand } : {}),
+        ...(product.size_label ? { size: product.size_label } : {}),
+      },
+      isAlcoholic: isAlcoholicShopText(`${product.name} ${department?.name ?? ""} ${category?.name ?? ""}`),
       combinedStock: aggregate.combinedStock,
       orderCount: aggregate.orderCount,
       partnerCount: aggregate.partnerCount,

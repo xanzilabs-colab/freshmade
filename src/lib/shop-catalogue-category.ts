@@ -9,7 +9,7 @@ const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, 
 const liquorTerms = /\b(alcohol|alcoholic|liquor|beer|lager|ale|cider|wine|champagne|spirits?|vodka|whisky|whiskey|gin|rum|brandy|tequila|cocktails?|liqueurs?)\b/;
 const nonAlcoholProductTerms = /\b(glass(?:es)?|goblets?|openers?|corkscrews?|racks?|barware|coasters?|mixers?|decanters?)\b/;
 const groceryDepartmentTerms = /\b(grocer(?:y|ies)|spaza|pantry|bakery|beverages?|drinks?|coffee|tea|deli|cold cuts|fish|seafood|frozen|fresh produce|dairy|eggs|meat|poultry|snacks?|sweets|health|pharmacy|cleaning|household|pet supplies|baby|mom|prepared meals|desserts?|personal care)\b/;
-const nonGroceryDepartmentTerms = /\b(home appliances|beauty|fragrance|outdoors|braai|hardware|electrical|vapes?|nicotine|tech|gadgets|garden|pool|kitchen|homeware|bags?|luggage|car care|party|gifting|sport|leisure|stationery|crafts|toys|wine|beer|spirits|liquor|alcohol|hubbly|shisha)\b/;
+const nonGroceryDepartmentTerms = /\b(home appliances|beauty|fragrance|outdoors|braai|hardware|electrical|vapes?|nicotine|tech|gadgets|garden|pool|kitchen|homeware|bags?|luggage|car care|party|gifting|sport|leisure|stationery|crafts|toys|wine|beer|spirits|liquor|alcohol|hubbly|shisha|butchery)\b/;
 const drinkDepartmentTerms = /\b(beverages?|drinks?|juices?|cordials?|coffee|tea|hot drinks?)\b/;
 
 function isLiquorProduct(product: ShopCatalogueCategoryProduct) {
@@ -32,6 +32,7 @@ export function matchesShopCatalogueCategory(
   const isMaizeProduct = /\b(?:maize|maizemeal|mealie|mielie)\b/.test(name);
 
   if (!label || label === "all items" || label === "all") return true;
+  if (label === "butchery") return department === "butchery";
   if (/^(food|kotas?|wings|desserts?|frozen treats|chips|shisanyama|plates|burgers?|baked)$/.test(label)) return false;
   if (/^(maize|maize meal|mealie meal|mielie meal)$/.test(label)) return isMaizeProduct || department === "maize" || category === "maize";
   if (/^(bakery|bread|bread rolls wraps bagels)$/.test(label) && isMaizeProduct) return false;

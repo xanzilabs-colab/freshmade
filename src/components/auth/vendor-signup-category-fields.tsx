@@ -40,7 +40,7 @@ export function VendorSignupCategoryFields({
 
   const selected = categories.find((category) => category.id === value);
   const manualMenuAllowed = selected ? canManageManualMenu([selected.slug]) : null;
-  const isButchery = selected?.slug === "butchery";
+  const isButchery = selected?.slug === "butchery" || selected?.slug === "butcheries";
   const butcherySubcategories = isButchery
     ? subcategories.filter((category) => category.parent_id === selected.id)
       .filter((category) => BUTCHERY_VENDOR_SUBCATEGORIES.some((item) => item.slug === category.slug))

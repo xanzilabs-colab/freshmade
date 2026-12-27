@@ -30,7 +30,7 @@ function scheduleTime(value: string) {
 }
 
 export function CartPage() {
-  const { lines, ready, setQty, remove, openOptions, setScheduledShop } = useCart();
+  const { lines, ready, setQty, remove, openOptions, setScheduledShop, setLineNote } = useCart();
   const router = useRouter();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [shopDetails, setShopDetails] = useState<ShopDetail[]>([]);
@@ -227,6 +227,12 @@ export function CartPage() {
                 <strong className="cm-cart-line-total">{zar(line.qty * line.priceCents)}</strong>
               </span>
             </button>
+              {line.isButchery && <label className="cm-cart-butcher-note">
+                <span>Note to butcher <small>Optional, max 240 characters</small></span>
+                <textarea value={line.noteToButcher ?? ""} maxLength={240} rows={2}
+                  placeholder="e.g. Please trim the fat"
+                  onChange={(event) => setLineNote(line.lineKey, event.target.value)} />
+              </label>}
             <div className="cm-cart-actions">
               <div className="cm-quantity">
                 <button type="button" disabled={line.qty <= 1} onClick={() => setQty(line.lineKey, line.qty - 1)} aria-label={`Remove one ${line.name}`}>−</button>

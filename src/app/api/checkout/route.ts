@@ -24,6 +24,7 @@ import { estimateShopOrderSchedule } from "@/lib/shop-schedule-service";
 import { isSingleVendorEatsOrderAllowed } from "@/lib/order-vendor-rules";
 import { enforce } from "@/lib/limits/rateLimit";
 import { shouldCreateOrderAtCheckout } from "@/lib/checkout-order-policy";
+import { isAlcoholicShopText } from "@/lib/shop/alcohol";
 
 const PaymentOptionSchema = z.enum([
   "apple_pay", "google_pay", "card", "saved_card", "pay_online",
@@ -36,6 +37,7 @@ const Body = z.object({
     productId: z.string().uuid(),
     qty: z.number().int().min(1).max(50),
     optionIds: z.array(z.string().trim().min(1).max(160)).max(160).default([]),
+    noteToButcher: z.string().trim().max(240).optional(),
   })).min(1).max(40),
   fulfilment: z.enum(["delivery", "collection"]),
   paymentMethod: z.enum(["card", "eft", "cash"]),
@@ -53,6 +55,7 @@ const Body = z.object({
   pinConfirmed: z.boolean().optional(),
   note: z.string().trim().max(300).optional(),
   consent: z.literal(true),
+  ageConfirmed: z.boolean().default(false),
   scheduledShop: z.boolean().default(false),
   ref: z.string().max(100).nullable().optional(),
   promoCode: z.string().trim().min(1).max(30).optional(),
@@ -126,7 +129,7 @@ export async function POST(request: Request) {
     const quantities = new Map<string, number>();
     body.lines.forEach((line) => quantities.set(line.productId, (quantities.get(line.productId) ?? 0) + line.qty));
     if ([...quantities.values()].some((quantity) => quantity > 50)) throw new HttpError(400, "You can order up to 50 of each item.");
-    const { data: products, error: productError } = await admin.from("products").select("id,vendor_id,local_market_listing_id,menu_category,price_cents,is_available,available_for_delivery,available_for_collection,deleted_at").in("id", ids);
+    const { data: products, error: productError } = await admin.from("products").select("id,vendor_id,name,catalogue_product_id,local_market_listing_id,menu_category,price_cents,is_available,available_for_delivery,available_for_collection,deleted_at").in("id", ids);
     if (productError) throw productError;
     if (!products || products.length !== ids.length || products.some((product) => product.deleted_at || !product.is_available)) {
       throw new HttpError(409, "An item is no longer available.", "unavailable");
@@ -179,6 +182,20 @@ export async function POST(request: Request) {
     if (vendorError) throw vendorError;
     if (categoryError) throw categoryError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A shop is no longer accepting orders.", "vendor_closed");
+    const categoriesById = new Map((categories ?? []).map((category) => [category.id, category]));
+    const liquorVendorCategoryIds = new Set((categories ?? [])
+      .filter((category) => /liquor|alcohol/.test(category.slug))
+      .map((category) => category.id));
+    const hasAlcohol = products.some((product) => isAlcoholicShopText(`${product.name} ${product.menu_category ?? ""}`))
+      || vendors.some((vendor) => liquorVendorCategoryIds.has(vendor.category_id));
+    if (hasAlcohol && !body.ageConfirmed) {
+      throw new HttpError(400, "Confirm that you are 18 or older to place an order containing alcohol.", "age_confirmation_required");
+    }
+    const butcheryVendorIds = new Set(vendors.filter((vendor) =>
+      ["butcheries", "butchery"].includes(vendor.category_id
+        ? categoriesById.get(vendor.category_id)?.slug ?? ""
+        : ""),
+    ).map((vendor) => vendor.id));
     if (!isSingleVendorEatsOrderAllowed(vendors)) {
       throw new HttpError(409, "Place an Eats order from one shop at a time. Remove items from other shops to continue.", "single_eats_vendor_required");
     }
@@ -333,15 +350,27 @@ export async function POST(request: Request) {
       p_note: body.note ?? null,
       p_service_fee_cents: calculatedServiceFeeCents,
       p_vendor_delivery_fees: deliveryFeeByVendor,
-      p_lines: priceList.map((line, index) => ({
-        product_id: line.productId,
-        quantity: line.qty,
-        unit_price_cents: line.unitPrice,
-        base_price_cents: productById.get(line.productId)!.price_cents,
-        discount_cents: line.discount,
-        promotion_id: line.promotionId,
-        options_snapshot: selectedLines[index].optionSnapshot,
-      })),
+      p_lines: priceList.map((line, index) => {
+        const noteToButcher = body.lines[index].noteToButcher?.trim();
+        const product = productById.get(line.productId)!;
+        return {
+          product_id: line.productId,
+          quantity: line.qty,
+          unit_price_cents: line.unitPrice,
+          base_price_cents: product.price_cents,
+          discount_cents: line.discount,
+          promotion_id: line.promotionId,
+          options_snapshot: [
+            ...selectedLines[index].optionSnapshot,
+            ...(noteToButcher && butcheryVendorIds.has(product.vendor_id)
+              ? [{
+                group_name: "Note to butcher",
+                options: [{ name: noteToButcher, price_delta_cents: 0 }],
+              }]
+              : []),
+          ],
+        };
+      }),
       p_expires_minutes: Number(settings.unpaid_expiry_minutes),
       p_idempotency_key: body.idempotencyKey,
       p_payment_option: body.paymentOption,
