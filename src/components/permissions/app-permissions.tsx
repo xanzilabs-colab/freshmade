@@ -47,7 +47,7 @@ export function LocationPermissionSettings({ app, embedded = false, onGranted }:
     setMessageKind("info");
     if (state === "denied") {
       setMessageKind("error");
-      setMessage("Location is blocked for this site. Allow it in your browser or device settings, then return here.");
+      setMessage("Location is blocked. Allow it in your device settings.");
       return;
     }
     setBusy(true);
@@ -80,22 +80,53 @@ export function LocationPermissionSettings({ app, embedded = false, onGranted }:
 
   const title = app === "driver" ? "Location sharing" : app === "vendor" ? "Shop location" : "Location access";
   const description = app === "driver"
-    ? "Allow location so the driver app can share your position while you are on duty."
+    ? "Share your location while on duty."
     : app === "vendor"
-      ? "Allow location to help set up or confirm your shop location."
+      ? "Set or confirm your shop location."
       : app === "admin"
-        ? "Allow location for admin tools that need your device location."
-        : "Allow location to find nearby shops and make delivery addresses easier to set. TomTom can suggest nearby addresses.";
-  const content = <>
-    <h2 className="font-bold">{title}</h2>
-    <p className="mt-1 text-sm text-[var(--text-2)]">{description}</p>
-    <button type="button" className="cm-button cm-button--secondary mt-3 w-full" aria-busy={busy} disabled={busy || state === "unsupported"} onClick={requestLocation}>
-      {busy ? "Checking location…" : state === "granted" ? "Update current location" : state === "denied" ? "Location blocked in settings" : "Allow location"}
-    </button>
-    {message && <p className={`fm-snackbar fm-snackbar--${messageKind}`} role={messageKind === "error" ? "alert" : "status"}>{message}</p>}
-  </>;
+        ? "Use location for admin tools."
+        : "Find nearby shops and set delivery locations.";
+  const visibleMessage = message || (state === "denied" ? "Location is blocked. Allow it in your device settings." : "");
+  const visibleMessageKind = state === "denied" && !message ? "error" : messageKind;
+  const actionLabel = busy || state === "checking"
+    ? "Checking…"
+    : state === "granted"
+      ? "Update"
+      : state === "denied"
+        ? "Blocked"
+        : state === "unsupported"
+          ? "Unavailable"
+          : "Allow";
 
-  return embedded ? <div className="cm-push-settings">{content}</div> : <section className="cm-settings-card cm-settings-section">{content}</section>;
+  return (
+    <section className={`cm-location-settings${embedded ? " cm-location-settings--embedded" : ""}`}>
+      <span className="cm-location-settings-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M19 10.1c0 5.2-7 11.4-7 11.4S5 15.3 5 10.1a7 7 0 1 1 14 0Z" />
+          <circle cx="12" cy="10" r="2.3" />
+        </svg>
+      </span>
+      <div className="cm-location-settings-copy">
+        <strong>{title}</strong>
+        <p>{state === "unsupported" ? "Location is not available in this browser." : description}</p>
+      </div>
+      <button
+        type="button"
+        className="cm-location-settings-action"
+        aria-label={busy || state === "checking" ? "Checking location" : state === "granted" ? "Update current location" : state === "denied" ? "Location is blocked" : state === "unsupported" ? "Location unavailable" : "Allow location"}
+        aria-busy={busy}
+        disabled={busy || state === "checking" || state === "denied" || state === "unsupported"}
+        onClick={requestLocation}
+      >
+        {actionLabel}
+      </button>
+      {visibleMessage && (
+        <p className={`cm-location-settings-message cm-location-settings-message--${visibleMessageKind}`} role={visibleMessageKind === "error" ? "alert" : "status"}>
+          {visibleMessage}
+        </p>
+      )}
+    </section>
+  );
 }
 
 export function AppPermissionPrompt({ app }: { app: AppRole }) {

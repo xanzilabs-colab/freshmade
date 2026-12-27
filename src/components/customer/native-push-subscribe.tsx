@@ -180,14 +180,15 @@ export function NativePushSubscribe({ embedded = false, onEnabled, app = "custom
 
   async function sendTest() {
     setTesting(true);
-    setMessage("");
+    setMessageKind("info");
+    setMessage("The test arrives in about 5 seconds. Switch to your Home screen now.");
     try {
       const token = localStorage.getItem(nativePushTokenKey());
       if (!token) throw new Error("This device has no saved push token. Turn notifications on again.");
       const response = await fetch("/api/push/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "fcm", endpoint: token }),
+        body: JSON.stringify({ kind: "fcm", endpoint: token, backgroundTest: true }),
       });
       const body = await response.json() as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not send a test notification.");

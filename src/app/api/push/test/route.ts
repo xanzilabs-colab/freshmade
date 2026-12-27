@@ -8,7 +8,7 @@ import { getFcmErrorMetadata, isInvalidFcmToken, sendFcmNotification } from "@/l
 
 const Input = z.union([
   z.object({ kind: z.literal("webpush"), endpoint: z.string().url().max(2048).refine(isSupportedPushEndpoint) }),
-  z.object({ kind: z.literal("fcm"), endpoint: z.string().min(1).max(4096) }),
+  z.object({ kind: z.literal("fcm"), endpoint: z.string().min(1).max(4096), backgroundTest: z.boolean().optional() }),
   z.object({ kind: z.literal("firebase-web"), endpoint: z.string().min(1).max(4096) }),
 ]);
 
@@ -55,6 +55,9 @@ export async function POST(request: Request) {
 
     if (subscription.kind === "fcm") {
       try {
+        if (input.kind === "fcm" && input.backgroundTest) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 5000));
+        }
         const messageId = await sendFcmNotification(subscription.endpoint, {
           title: "Fetcha test",
           body: "Push notifications are reaching this device.",
