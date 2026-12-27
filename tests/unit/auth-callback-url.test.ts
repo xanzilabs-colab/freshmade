@@ -51,6 +51,13 @@ describe("appAuthCallbackUrl", () => {
     expect(document.cookie).toContain("Domain=.getfetcha.co.za");
   });
 
+  it("keeps legacy vendor callbacks on the initiating host", () => {
+    setBrowserLocation("vendor.freshamade.co.za", "https://vendor.freshamade.co.za");
+
+    expect(appAuthCallbackUrl("vendor").toString())
+      .toBe("https://vendor.freshamade.co.za/auth/callback/vendor");
+  });
+
   it("encodes the app role in the callback path on preview hosts", () => {
     setBrowserLocation("itsfreshmade.vercel.app", "https://itsfreshmade.vercel.app");
 

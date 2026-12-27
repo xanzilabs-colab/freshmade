@@ -22,6 +22,8 @@ additional_redirect_urls = [
   "https://vercel.app",
   "https://vendor.freshamade.co.za/auth/callback",
   "https://driver.freshamade.co.za/auth/callback",
+  "https://vendor.freshamade.co.za/auth/callback/vendor",
+  "https://driver.freshamade.co.za/auth/callback/driver",
   "https://app.getfetcha.co.za/auth/callback",
   "https://vendor.getfetcha.co.za/auth/callback",
   "https://driver.getfetcha.co.za/auth/callback",
