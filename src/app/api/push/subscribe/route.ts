@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
 import { getVapidConfig, isSupportedPushEndpoint } from "@/lib/vapid";
 import { isFcmConfigured } from "@/lib/fcm";
+import { isFirebaseWebPushConfigured } from "@/lib/firebase-web-config";
 
 const Subscription = z.object({
   endpoint: z.string().url().max(2048).refine(isSupportedPushEndpoint),
@@ -12,7 +13,12 @@ const Subscription = z.object({
 export async function GET() {
   const { publicKey, configured } = getVapidConfig();
   return Response.json(
-    { publicKey: configured ? publicKey : null, configured, nativePushConfigured: isFcmConfigured() },
+    {
+      publicKey: configured ? publicKey : null,
+      configured,
+      nativePushConfigured: isFcmConfigured(),
+      webFcmConfigured: isFirebaseWebPushConfigured(),
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

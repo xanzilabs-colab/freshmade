@@ -11,6 +11,7 @@ const ServiceAccount = z.object({
 type FcmPayload = { title: string; body: string; url: string };
 
 export function isFcmConfigured() {
+  if (process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY) return true;
   const raw = process.env.FCM_SERVICE_ACCOUNT_JSON?.trim();
   if (!raw) return false;
   try {
@@ -22,9 +23,16 @@ export function isFcmConfigured() {
 }
 
 function getFirebaseApp() {
+  const individualAccount = process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY
+    ? {
+        project_id: process.env.FIREBASE_PROJECT_ID,
+        client_email: process.env.FIREBASE_CLIENT_EMAIL,
+        private_key: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, "\n"),
+      }
+    : null;
   const raw = process.env.FCM_SERVICE_ACCOUNT_JSON;
-  if (!raw) throw new Error("FCM_SERVICE_ACCOUNT_JSON is not configured.");
-  const account = ServiceAccount.parse(JSON.parse(raw));
+  if (!individualAccount && !raw) throw new Error("Firebase Admin credentials are not configured.");
+  const account = ServiceAccount.parse(individualAccount ?? JSON.parse(raw!));
   const existing = getApps().find((app) => app.name === "fetcha-notifications");
   if (existing) return existing;
   return initializeApp({
@@ -37,12 +45,28 @@ function getFirebaseApp() {
   }, "fetcha-notifications");
 }
 
+function messageFor(payload: FcmPayload) {
+  return {
+    notification: { title: payload.title, body: payload.body },
+    data: { url: payload.url },
+    webpush: {
+      notification: { icon: "/icons/fetcha-192.png" },
+    },
+    android: { priority: "high" as const },
+  };
+}
+
 export async function sendFcmNotification(token: string, payload: FcmPayload) {
   return getMessaging(getFirebaseApp()).send({
     token,
-    notification: { title: payload.title, body: payload.body },
-    data: { url: payload.url },
-    android: { priority: "high" },
+    ...messageFor(payload),
+  });
+}
+
+export async function sendFcmBatch(tokens: string[], payload: FcmPayload) {
+  return getMessaging(getFirebaseApp()).sendEachForMulticast({
+    tokens,
+    ...messageFor(payload),
   });
 }
 

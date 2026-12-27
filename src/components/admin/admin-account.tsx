@@ -7,6 +7,7 @@ import { LocationPermissionSettings } from "@/components/permissions/app-permiss
 import { Loader } from "@/components/ui/loader";
 import { clearClientReadCache } from "@/lib/client-read-cache";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { deleteFirebaseWebPushTokenOnSignOut } from "@/lib/firebase-web-push-client";
 
 type Preferences = {
   phone_e164: string | null;
@@ -125,6 +126,7 @@ export function AdminAccount() {
     setSigningOut(true);
     setError("");
     try {
+      await deleteFirebaseWebPushTokenOnSignOut();
       const { error: signOutError } = await supabaseBrowser().auth.signOut();
       if (signOutError) throw signOutError;
       clearClientReadCache();

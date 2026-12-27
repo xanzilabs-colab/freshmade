@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDriverPortal } from "@/components/driver/driver-shell";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { deleteFirebaseWebPushTokenOnSignOut } from "@/lib/firebase-web-push-client";
 import { GoogleIdentitySettings } from "@/components/auth/google-identity-settings";
 import { clearClientReadCache } from "@/lib/client-read-cache";
 import { LocationPermissionSettings } from "@/components/permissions/app-permissions";
@@ -24,6 +25,7 @@ export default function DriverAccountPage() {
     setSigningOut(true);
     setMessage("");
     try {
+      await deleteFirebaseWebPushTokenOnSignOut();
       const { error } = await supabaseBrowser().auth.signOut();
       if (error) throw error;
       clearClientReadCache();

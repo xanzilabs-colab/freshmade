@@ -12,6 +12,7 @@ import { parcelNotificationContent, type ParcelNotificationEvent } from "./parce
 import { decryptParcelDropoffPin, decryptParcelPickupPin } from "./crypto";
 import { orderNotificationContent } from "./role-notification-content";
 import { formatOrderNumber } from "./order-number";
+import { sendPush } from "./send-push";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -257,10 +258,13 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
     }
     if (order.driver_id) {
       const content = orderNotificationContent({ role: "driver", event, orderNumber });
-      if (content) await enqueueAppNotification({
-        userId: order.driver_id, role: "driver", event, ...content, orderId,
-        dedupeKey: `app:${orderId}:driver:${order.driver_id}:${event}`,
-      });
+      if (content) {
+        await enqueuePush(order.driver_id, event, content, `push:${orderId}:driver:${event}`);
+        await enqueueAppNotification({
+          userId: order.driver_id, role: "driver", event, ...content, orderId,
+          dedupeKey: `app:${orderId}:driver:${order.driver_id}:${event}`,
+        });
+      }
     }
   }
   if (options.dispatch !== false) {
@@ -515,9 +519,32 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
         const { data: subscriptions, error: subscriptionsError } = await admin.from("push_subscriptions")
           .select("id,kind,endpoint,keys").eq("user_id", message.user_id);
         if (subscriptionsError) throw subscriptionsError;
+        const payload = message.payload as { title?: string; body?: string; url?: string };
+        try {
+          const result = await sendPush(message.user_id, {
+            title: payload.title ?? "Fetcha update",
+            body: payload.body ?? "You have a new update from Fetcha.",
+            url: payload.url ?? "/",
+          });
+          if (result.failed > 0) {
+            console.warn("Some Firebase web push notifications could not be delivered.", {
+              userId: message.user_id,
+              failed: result.failed,
+            });
+          }
+        } catch (pushError) {
+          console.error("Firebase web push delivery failed; continuing with existing push channels.", {
+            userId: message.user_id,
+            error: pushError instanceof Error ? pushError.message : String(pushError),
+          });
+        }
         if (!subscriptions?.length) {
-          const { error: skippedError } = await admin.from("notification_outbox").update({ status: "skipped" }).eq("id", message.id);
-          if (skippedError) throw skippedError;
+          const { error: sentError } = await admin.from("notification_outbox").update({
+            status: "sent",
+            sent_at: new Date().toISOString(),
+            attempts: message.attempts + 1,
+          }).eq("id", message.id);
+          if (sentError) throw sentError;
           continue;
         }
         const webSubscriptions = subscriptions.filter((subscription) => subscription.kind === "webpush");

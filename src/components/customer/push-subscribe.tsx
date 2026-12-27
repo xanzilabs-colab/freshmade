@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { NativePushSubscribe } from "./native-push-subscribe";
+import { FirebaseWebPushSubscribe } from "./firebase-web-push-subscribe";
 
 type AppRole = "customer" | "vendor" | "driver" | "admin";
 
@@ -21,7 +22,10 @@ export function PushSubscribe(props: PushSubscribeProps) {
   const [native, setNative] = useState<boolean | null>(null);
   useEffect(() => { setNative(Capacitor.isNativePlatform()); }, []);
   if (native === null) return <section className={props.embedded ? "cm-push-settings" : "cm-settings-card cm-settings-section"} role="status">Checking notification settings…</section>;
-  return native ? <NativePushSubscribe {...props} /> : <WebPushSubscribe {...props} />;
+  if (native) return <NativePushSubscribe {...props} />;
+  return process.env.NEXT_PUBLIC_FIREBASE_CONFIG
+    ? <FirebaseWebPushSubscribe {...props} />
+    : <WebPushSubscribe {...props} />;
 }
 
 function WebPushSubscribe({ embedded = false, onEnabled, app = "customer", appearance = "default" }: PushSubscribeProps) {

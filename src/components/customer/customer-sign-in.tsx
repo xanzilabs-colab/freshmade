@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { deleteFirebaseWebPushTokenOnSignOut } from "@/lib/firebase-web-push-client";
 import { usePolling } from "@/lib/polling/usePolling";
 import { clearClientReadCache } from "@/lib/client-read-cache";
 import { ensureCustomerSession } from "@/lib/customer-session";
@@ -144,6 +145,7 @@ export function CustomerSignIn({ mode = "sign_in" }: { mode?: "sign_in" | "sign_
     setError("");
     setMessage("");
     try {
+      await deleteFirebaseWebPushTokenOnSignOut();
       const { error: signOutError } = await supabaseBrowser().auth.signOut();
       if (signOutError) throw signOutError;
       clearClientReadCache({ preservePublic: true });
@@ -198,6 +200,7 @@ export function CustomerSignIn({ mode = "sign_in" }: { mode?: "sign_in" | "sign_
       const { data, error } = await supabase.auth.getSession();
       if (error) throw error;
       if (data.session?.user.is_anonymous) {
+        await deleteFirebaseWebPushTokenOnSignOut();
         const { error: signOutError } = await supabase.auth.signOut();
         if (signOutError) throw signOutError;
         clearClientReadCache({ preservePublic: true });

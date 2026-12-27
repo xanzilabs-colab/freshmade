@@ -19,6 +19,7 @@ import { zar } from "@/lib/money";
 import { CopyBtn, Icon, NavRow, useToast } from "@/components/customer/account-ui";
 import appConfig from "../../../config/fetcha-apps.json";
 import { openAppLink } from "@/lib/open-app-link";
+import { deleteFirebaseWebPushTokenOnSignOut } from "@/lib/firebase-web-push-client";
 
 type Profile = { full_name: string | null; phone_e164: string | null; phone_verified: boolean; is_guest: boolean; fetcha_id: string };
 type ProfileResponse = { profile?: Profile; error?: string };
@@ -197,6 +198,7 @@ export default function Account() {
   async function signOut() {
     if (!window.confirm("You will lose this order history unless you verified your WhatsApp number. Sign out?")) return;
     try {
+      await deleteFirebaseWebPushTokenOnSignOut();
       const { error } = await supabaseBrowser().auth.signOut();
       if (error) throw error;
       clearClientReadCache({ preservePublic: true });

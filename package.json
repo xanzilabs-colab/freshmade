@@ -38,6 +38,7 @@
     "@upstash/redis": "^1.41.1",
     "date-fns": "^4.1.0",
     "date-fns-tz": "^3.2.0",
+    "firebase": "11.10.0",
     "firebase-admin": "^14.7.0",
     "html-to-image": "^1.11.13",
     "jszip": "^3.10.2",

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { clearClientReadCache } from "@/lib/client-read-cache";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { deleteFirebaseWebPushTokenOnSignOut } from "@/lib/firebase-web-push-client";
 
 export function VendorSignOut() {
   const router = useRouter();
@@ -14,6 +15,7 @@ export function VendorSignOut() {
     setBusy(true);
     setError("");
     try {
+      await deleteFirebaseWebPushTokenOnSignOut();
       const { error: signOutError } = await supabaseBrowser().auth.signOut();
       if (signOutError) throw signOutError;
       clearClientReadCache();

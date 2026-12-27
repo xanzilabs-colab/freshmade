@@ -9,6 +9,7 @@ import { isInvalidFcmToken, sendFcmNotification } from "@/lib/fcm";
 const Input = z.union([
   z.object({ kind: z.literal("webpush"), endpoint: z.string().url().max(2048).refine(isSupportedPushEndpoint) }),
   z.object({ kind: z.literal("fcm"), endpoint: z.string().min(1).max(4096) }),
+  z.object({ kind: z.literal("firebase-web"), endpoint: z.string().min(1).max(4096) }),
 ]);
 
 export async function POST(request: Request) {
@@ -18,6 +19,30 @@ export async function POST(request: Request) {
     if (authError || !user) throw new HttpError(401, "Sign in to test push notifications.");
     const input = Input.parse(await request.json());
     const admin = supabaseAdmin();
+    if (input.kind === "firebase-web") {
+      const { data: tokenRow, error: tokenError } = await admin.from("push_tokens")
+        .select("token").eq("user_id", user.id).eq("token", input.endpoint).maybeSingle();
+      if (tokenError) throw tokenError;
+      if (!tokenRow) throw new HttpError(404, "This device has no saved Firebase push token. Enable notifications and try again.");
+      const { data: profile, error: profileError } = await admin.from("profiles").select("role").eq("id", user.id).single();
+      if (profileError) throw profileError;
+      try {
+        await sendFcmNotification(tokenRow.token, {
+          title: "Fetcha test",
+          body: "Push notifications are reaching this device.",
+          url: profile.role === "admin" ? "/admin/account" : profile.role === "vendor" ? "/vendor/account" : profile.role === "driver" ? "/driver/account" : "/account/notifications",
+        });
+      } catch (reason) {
+        if (isInvalidFcmToken(reason)) {
+          const { error: deleteError } = await admin.from("push_tokens").delete().eq("user_id", user.id).eq("token", input.endpoint);
+          if (deleteError) throw deleteError;
+          throw new HttpError(410, "This Firebase push token expired. Enable notifications again.");
+        }
+        console.error("Firebase web push test delivery failed.", { userId: user.id, error: String(reason) });
+        throw new HttpError(502, "Firebase rejected this device's test notification. Check the Firebase service account configuration.");
+      }
+      return Response.json({ sent: true });
+    }
     const { data: subscription, error } = await admin.from("push_subscriptions")
       .select("id,kind,endpoint,keys").eq("user_id", user.id).eq("endpoint", input.endpoint).eq("kind", input.kind).maybeSingle();
     if (error) throw error;
