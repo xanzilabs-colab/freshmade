@@ -14,6 +14,7 @@ type VendorSignupInput = {
   fullName: string;
   businessName: string;
   mainCategoryId: string;
+  categoryIds?: string[];
   email?: string;
   privacyAccepted: true;
 };
@@ -27,10 +28,26 @@ type VendorProvisionInput = Omit<VendorSignupInput, "code" | "phone"> & { phone:
 
 async function provisionVendor(userId: string, input: VendorProvisionInput) {
   const admin = supabaseAdmin();
-  const { data: mainCategory, error: categoryError } = await admin.from("categories").select("id")
+  const { data: mainCategory, error: categoryError } = await admin.from("categories").select("id,slug")
     .eq("id", input.mainCategoryId).is("parent_id", null).eq("is_active", true).maybeSingle();
   if (categoryError) throw categoryError;
   if (!mainCategory) throw new HttpError(400, "Choose an active main shop category.");
+  const selectedCategoryIds = [...new Set(input.categoryIds ?? [])];
+  let subcategoryIds: string[] = [];
+  if (selectedCategoryIds.length) {
+    const { data: selectedCategories, error: subcategoryError } = await admin.from("categories")
+      .select("id,parent_id,slug").in("id", selectedCategoryIds).eq("is_active", true);
+    if (subcategoryError) throw subcategoryError;
+    if (!selectedCategories?.length
+      || selectedCategories.length !== selectedCategoryIds.length
+      || selectedCategories.some((category) => category.parent_id !== mainCategory.id)) {
+      throw new HttpError(400, "Choose valid subcategories for this shop.");
+    }
+    subcategoryIds = selectedCategories.map((category) => category.id);
+  }
+  if (mainCategory.slug === "butchery" && subcategoryIds.length === 0) {
+    throw new HttpError(400, "Choose at least one Butchery category.");
+  }
 
   let existingVendor: { id: string; owner_id: string | null; business_name: string; email: string | null; category_id: string | null } | null = null;
   let existingProfile: { id: string } | null = null;
@@ -124,10 +141,10 @@ async function provisionVendor(userId: string, input: VendorProvisionInput) {
     if (!vendorId) throw new HttpError(500, "Could not create your vendor profile.");
     const { error: assignmentDeleteError } = await admin.from("vendor_category_assignments").delete().eq("vendor_id", vendorId);
     if (assignmentDeleteError) throw assignmentDeleteError;
-    const { error: assignmentInsertError } = await admin.from("vendor_category_assignments").insert({
-      vendor_id: vendorId,
-      category_id: mainCategory.id,
-    });
+    const { error: assignmentInsertError } = await admin.from("vendor_category_assignments").insert([
+      { vendor_id: vendorId, category_id: mainCategory.id },
+      ...subcategoryIds.map((categoryId) => ({ vendor_id: vendorId, category_id: categoryId })),
+    ]);
     if (assignmentInsertError) throw assignmentInsertError;
 
     const profileValues = {
@@ -219,7 +236,7 @@ export async function completeGoogleVendorSignup(input: VendorSignupInput) {
   return { vendorId, phone };
 }
 
-export async function completeVendorAccountSignup(input: Pick<VendorSignupInput, "fullName" | "businessName" | "mainCategoryId" | "privacyAccepted">) {
+export async function completeVendorAccountSignup(input: Pick<VendorSignupInput, "fullName" | "businessName" | "mainCategoryId" | "categoryIds" | "privacyAccepted">) {
   const user = await requireRole("customer");
   if (!user.email || !user.email_confirmed_at) {
     throw new HttpError(403, "Confirm your email address before creating a vendor account.");

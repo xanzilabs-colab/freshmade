@@ -12,6 +12,7 @@ export function GoogleVendorSignup() {
   const [fullName, setFullName] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [mainCategoryId, setMainCategoryId] = useState("");
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [email, setEmail] = useState("");
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [ready, setReady] = useState(false);
@@ -57,7 +58,7 @@ export function GoogleVendorSignup() {
       const response = await fetch("/api/vendor/auth/complete-signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fullName, businessName, mainCategoryId, privacyAccepted }),
+        body: JSON.stringify({ fullName, businessName, mainCategoryId, categoryIds, privacyAccepted }),
       });
       const result = await response.json() as { error?: string; created?: boolean };
       if (!response.ok) throw new Error(result.error ?? "Could not create your vendor account.");
@@ -82,7 +83,10 @@ export function GoogleVendorSignup() {
         <label className="block text-sm font-semibold">Account email<input className="field mt-1" type="email" autoComplete="email" value={email} readOnly /></label>
         <label className="block text-sm font-semibold">Your name<input className="field mt-1" required autoComplete="name" minLength={2} maxLength={80} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
         <label className="block text-sm font-semibold">Business name<input className="field mt-1" required autoComplete="organization" minLength={2} maxLength={60} value={businessName} onChange={(event) => setBusinessName(event.target.value)} /></label>
-        <VendorSignupCategoryFields value={mainCategoryId} onChange={setMainCategoryId} />
+        <VendorSignupCategoryFields value={mainCategoryId} onChange={(categoryId) => {
+          setMainCategoryId(categoryId);
+          setCategoryIds([]);
+        }} categoryIds={categoryIds} onCategoryIdsChange={setCategoryIds} />
         <label className="vendor-consent"><input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and consent to using these details to set up my shop.</span></label>
         {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
         <button aria-busy={busy} disabled={busy || !ready || !privacyAccepted || !mainCategoryId} className="btn btn-primary w-full">{busy ? "Please wait…" : "Finish vendor setup"}</button>

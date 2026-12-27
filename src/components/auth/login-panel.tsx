@@ -19,6 +19,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
   const [fullName, setFullName] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [mainCategoryId, setMainCategoryId] = useState("");
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [businessEmail, setBusinessEmail] = useState("");
   const [vendorMode, setVendorMode] = useState<"sign_in" | "sign_up">("sign_in");
   const [vendorMethod, setVendorMethod] = useState<"whatsapp" | "email_password" | "email_code">("whatsapp");
@@ -86,7 +87,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             : `/api/vendor/auth/${sent ? "verify-code" : "request-code"}`;
           const payload = sent
             ? signingUp
-              ? { phone, code, fullName, businessName, mainCategoryId, email: businessEmail, privacyAccepted }
+              ? { phone, code, fullName, businessName, mainCategoryId, categoryIds, email: businessEmail, privacyAccepted }
               : { phone, code }
             : { phone };
           const response = await fetch(endpoint, {
@@ -275,7 +276,10 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
               <label className="block text-sm font-semibold">Your name<input className="field mt-1" required autoComplete="name" minLength={2} maxLength={80} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
               <label className="block text-sm font-semibold">Business name<input className="field mt-1" required autoComplete="organization" minLength={2} maxLength={60} value={businessName} onChange={(event) => setBusinessName(event.target.value)} /></label>
             </>}
-            {vendorMode === "sign_up" && vendorMethod === "whatsapp" && <VendorSignupCategoryFields value={mainCategoryId} onChange={setMainCategoryId} />}
+            {vendorMode === "sign_up" && vendorMethod === "whatsapp" && <VendorSignupCategoryFields value={mainCategoryId} onChange={(categoryId) => {
+              setMainCategoryId(categoryId);
+              setCategoryIds([]);
+            }} categoryIds={categoryIds} onCategoryIdsChange={setCategoryIds} />}
             {vendorMethod === "whatsapp" ? <>
               {vendorMode === "sign_up" && <label className="block text-sm font-semibold">Business email <span className="font-normal text-[var(--muted)]">(optional)</span><input className="field mt-1" type="email" autoComplete="email" maxLength={254} value={businessEmail} onChange={(event) => setBusinessEmail(event.target.value)} /></label>}
               <label className="block text-sm font-semibold">WhatsApp number<input className="field mt-1" required readOnly={sent} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>

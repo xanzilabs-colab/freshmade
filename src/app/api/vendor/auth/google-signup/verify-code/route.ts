@@ -8,6 +8,7 @@ const Input = z.object({
   fullName: z.string().trim().min(2).max(80),
   businessName: z.string().trim().min(2).max(60),
   mainCategoryId: z.string().uuid(),
+  categoryIds: z.array(z.string().uuid()).max(4).default([]),
   email: z.string().trim().email().max(254).or(z.literal("")).optional(),
   privacyAccepted: z.literal(true),
 });
