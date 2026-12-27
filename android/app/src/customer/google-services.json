@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "1035639418738",
+    "project_id": "fetcha-29212",
+    "storage_bucket": "fetcha-29212.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1035639418738:android:4790518fa8603734a377eb",
+        "android_client_info": {
+          "package_name": "co.za.freshamade.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDUCALPVOUHqg6O840fnk0DNnl0WUGr3BI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1035639418738:android:0e9d4cbc15b68449a377eb",
+        "android_client_info": {
+          "package_name": "co.za.freshamade.app.driver"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDUCALPVOUHqg6O840fnk0DNnl0WUGr3BI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1035639418738:android:cfc25b931b3a53fca377eb",
+        "android_client_info": {
+          "package_name": "co.za.freshamade.app.vendor"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDUCALPVOUHqg6O840fnk0DNnl0WUGr3BI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
