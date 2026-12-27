@@ -187,6 +187,44 @@ describe("customer WhatsApp code requests", () => {
   });
 });
 
+describe("driver WhatsApp sign-in codes", () => {
+  it("uses the approved login template for an existing driver account", async () => {
+    mocks.maybeSingle.mockResolvedValue({ data: { id: "driver-1" }, error: null });
+
+    const result = await sendLoginCode("+27815918802", "driver");
+
+    expect(result).toEqual({
+      phone: "+27815918802",
+      needsSignup: false,
+      requiresWhatsAppLogin: false,
+    });
+    expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({
+      phone_e164: "+27815918802",
+      purpose: "driver",
+    }));
+    expect(mocks.sendWa).toHaveBeenCalledWith(
+      "+27815918802",
+      expect.objectContaining({ type: "text", body: expect.stringContaining("sign-in code") }),
+      { name: "login_code", vars: [expect.stringMatching(/^\d{6}$/), expect.stringMatching(/^\d{6}$/)] },
+      undefined,
+      { templateFirst: true },
+    );
+    expect(mocks.eq).toHaveBeenCalledWith("role", "driver");
+  });
+
+  it("does not issue a code to numbers that are not linked to driver accounts", async () => {
+    mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
+
+    await expect(sendLoginCode("+27815918802", "driver")).resolves.toEqual({
+      phone: "+27815918802",
+      needsSignup: false,
+      requiresWhatsAppLogin: true,
+    });
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.sendWa).not.toHaveBeenCalled();
+  });
+});
+
 describe("driver application WhatsApp codes", () => {
   it("uses a separate signup purpose for verified driver applications", async () => {
     await sendDriverSignupCode("+27815918802");

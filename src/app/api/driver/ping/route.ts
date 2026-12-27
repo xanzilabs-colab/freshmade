@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { geoPointWkt } from "@/lib/geo";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { requireDriverOnboardingComplete } from "@/lib/driver-onboarding";
 
 const Input = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), accuracy: z.number().min(0).max(100) });
 let warnedMissingTrackingTable = false;
@@ -10,6 +11,7 @@ let warnedMissingTrackingTable = false;
 export async function POST(request: Request) {
   try {
     const user = await requireRole("driver");
+    await requireDriverOnboardingComplete(user.id);
     const { lat, lng, accuracy } = Input.parse(await request.json());
     if (accuracy > 100) throw new HttpError(400, "Location accuracy must be 100 metres or better.");
     const admin = supabaseAdmin();

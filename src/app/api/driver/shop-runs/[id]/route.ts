@@ -5,6 +5,7 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { dispatchShopListNotifications, notifyShopRunDriverOutside } from "@/lib/notify";
 import { oneRelation } from "@/lib/supabase/relations";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { requireDriverOnboardingComplete } from "@/lib/driver-onboarding";
 
 const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("start"), mode: z.enum(["partner_pickup", "in_store"]), partnerId: z.string().uuid().nullable().default(null) }),
@@ -37,6 +38,7 @@ async function verifyDeliveryPin(runId: string, value: string) {
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireRole("driver");
+    await requireDriverOnboardingComplete(user.id);
     const { id } = await params;
     const input = Action.parse(await request.json());
     const admin = supabaseAdmin();

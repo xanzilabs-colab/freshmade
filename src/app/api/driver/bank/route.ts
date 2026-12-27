@@ -68,6 +68,17 @@ export async function POST(request: Request) {
       branch_code: input.branchCode,
     }).eq("user_id", user.id);
     if (payoutDetailsError) throw payoutDetailsError;
+    const { data: driver, error: driverError } = await admin.from("driver_profiles")
+      .select("manually_onboarded").eq("user_id", user.id).single();
+    if (driverError) throw driverError;
+    if (driver.manually_onboarded) {
+      const { error: auditError } = await admin.from("manual_driver_audit").insert({
+        driver_id: user.id,
+        actor_id: user.id,
+        event: "driver_bank_details_updated",
+      });
+      if (auditError) throw auditError;
+    }
     return Response.json({ saved: true, accountLast4: input.accountNumber.slice(-4) });
   } catch (error) {
     return toResponse(error);

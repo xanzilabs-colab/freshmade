@@ -6,6 +6,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { usePathname } from "next/navigation";
 import { AppPermissionPrompt } from "@/components/permissions/app-permissions";
 import { RoleNotificationBell } from "@/components/notifications/role-notification-bell";
+import { DriverOnboarding } from "@/components/driver/driver-onboarding";
+import { Loader } from "@/components/ui/loader";
 
 type DriverProfile = {
   display_name: string;
@@ -13,6 +15,8 @@ type DriverProfile = {
   is_on_duty: boolean;
   is_demo: boolean;
   is_livestock_courier: boolean;
+  manually_onboarded: boolean;
+  onboarding_complete: boolean;
 };
 type WalletEntry = { order_id: string | null; parcel_id: string | null; order_number: string | null; amount_cents: number; status: string; memo: string; created_at: string };
 type DriverWallet = { available_cents: number; pending_cents: number; entries: WalletEntry[] };
@@ -40,7 +44,7 @@ export function useDriverPortal() {
   return value;
 }
 
-export function DriverShell({ children }: { children: React.ReactNode }) {
+export function DriverShell({ children, initialOnboardingRequired = false }: { children: React.ReactNode; initialOnboardingRequired?: boolean }) {
   const pathname = usePathname();
   const isLogin = pathname === "/driver/login";
   const isApplication = pathname === "/driver/apply";
@@ -51,6 +55,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
   const [activeCount, setActiveCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [apiOnboardingRequired, setApiOnboardingRequired] = useState(false);
 
   useEffect(() => {
     if (isAuthPage) {
@@ -65,6 +70,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
       if (current && body.profile) {
         setProfile(body.profile);
         setWallet(body.wallet ?? null);
+        setApiOnboardingRequired(Boolean(body.profile.manually_onboarded && !body.profile.onboarding_complete));
       }
     }).catch(() => {
       if (current) {
@@ -72,7 +78,9 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
         setNotice("Could not load driver settings. Refresh the page to try again.");
       }
     }).finally(() => {
-      if (current) setProfileLoading(false);
+      if (current) {
+        setProfileLoading(false);
+      }
     });
     return () => { current = false; };
   }, [isAuthPage]);
@@ -99,10 +107,16 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
   }, [profile, busy]);
 
   const contextValue = useMemo(() => ({ profile, wallet, loading: profileLoading, activeCount, setActiveCount }), [profile, wallet, profileLoading, activeCount]);
+  const onboardingRequired = initialOnboardingRequired || apiOnboardingRequired;
+  const portalContent = onboardingRequired
+    ? <DriverOnboarding />
+    : profileLoading && !isAuthPage
+      ? <main className="driver-main"><Loader size={36} label="Loading your driver portal…" /></main>
+      : children;
 
   return <DriverPortalContext.Provider value={contextValue}>
     <div className={`driver-shell ${isLogin ? "driver-login-shell" : ""} ${isApplication ? "driver-application-shell" : ""}`}>
-      {!isAuthPage && <header className="driver-top">
+      {!isAuthPage && !onboardingRequired && <header className="driver-top">
         <div className="driver-wrap driver-top-inner">
           <Link className="driver-logo" href="/driver" aria-label="Fetcha Driver home">
             <Image src="/fetcha-assets/logo-primary.png" alt="Fetcha" width={2314} height={584} priority />
@@ -125,9 +139,9 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
           <RoleNotificationBell role="driver" />
         </div>
       </header>}
-      {!isAuthPage && <AppPermissionPrompt app="driver" />}
-      {children}
-      {!isAuthPage && <nav className="driver-tabbar" aria-label="Primary">
+      {!isAuthPage && !onboardingRequired && <AppPermissionPrompt app="driver" />}
+      {portalContent}
+      {!isAuthPage && !onboardingRequired && <nav className="driver-tabbar" aria-label="Primary">
         {navItems.map((item) => {
           const active = pathname === item.href || (item.href !== "/driver" && pathname?.startsWith(`${item.href}/`));
           return <Link key={item.href} className={`driver-tab ${active ? "active" : ""}`} href={item.href} aria-current={active ? "page" : undefined}>

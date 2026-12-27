@@ -24,6 +24,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
   const [businessEmail, setBusinessEmail] = useState("");
   const [vendorMode, setVendorMode] = useState<"sign_in" | "sign_up">("sign_in");
   const [vendorMethod, setVendorMethod] = useState<"whatsapp" | "email_password" | "email_code">("whatsapp");
+  const [driverMethod, setDriverMethod] = useState<"email_password" | "whatsapp">("email_password");
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -181,14 +182,34 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
           }
         }
       } else {
-        const { error: authError } = await supabaseBrowser().auth.signInWithPassword({ email, password });
-        if (authError) {
-          throw new Error(isAdmin
-            ? "Sign-in failed. Check the email and password, and confirm this admin account was seeded in the Supabase project used by this site."
-            : "Email or password is incorrect.");
+        if (isDriver && driverMethod === "whatsapp") {
+          if (!whatsappAuthEnabled) throw new Error("WhatsApp verification is unavailable in this deployment.");
+          const response = await fetch(`/api/driver/auth/${sent ? "verify-code" : "request-code"}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(sent ? { phone, code } : { phone }),
+          });
+          const result = await response.json() as { error?: string; verified?: boolean; requiresWhatsAppLogin?: boolean };
+          if (!response.ok) throw new Error(result.error ?? "Could not continue.");
+          if (result.requiresWhatsAppLogin) {
+            setError("This number is not linked to an eligible driver account. Contact Fetcha support.");
+          } else if (result.verified) {
+            router.push("/driver");
+            router.refresh();
+          } else {
+            setSent(true);
+            setSignupNotice("A sign-in code has been sent to your WhatsApp.");
+          }
+        } else {
+          const { error: authError } = await supabaseBrowser().auth.signInWithPassword({ email, password });
+          if (authError) {
+            throw new Error(isAdmin
+              ? "Sign-in failed. Check the email and password, and confirm this admin account was seeded in the Supabase project used by this site."
+              : "Email or password is incorrect.");
+          }
+          router.push(`/${role}`);
+          router.refresh();
         }
-        router.push(`/${role}`);
-        router.refresh();
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not sign in.");
@@ -265,6 +286,11 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
           <button type="button" role="tab" aria-selected={vendorMethod === "whatsapp"} onClick={() => changeVendorMethod("whatsapp")}>WhatsApp</button>
         </div>}
         {role === "vendor" && vendorMethod === "whatsapp" && !whatsappAuthEnabled && <p className="fm-snackbar fm-snackbar--info" role="status">WhatsApp verification is unavailable in this deployment. You can still use email or Google.</p>}
+        {isDriver && <div className="vendor-auth-modes driver-auth-modes" role="tablist" aria-label="Driver sign-in method">
+          <button type="button" role="tab" aria-selected={driverMethod === "email_password"} onClick={() => { setDriverMethod("email_password"); setSent(false); setCode(""); setError(""); setSignupNotice(""); }}>Email &amp; password</button>
+          <button type="button" role="tab" aria-selected={driverMethod === "whatsapp"} onClick={() => { setDriverMethod("whatsapp"); setSent(false); setCode(""); setError(""); setSignupNotice(""); }}>WhatsApp code</button>
+        </div>}
+        {isDriver && driverMethod === "whatsapp" && !whatsappAuthEnabled && <p className="fm-snackbar fm-snackbar--info" role="status">WhatsApp verification is unavailable in this deployment. Use email and password instead.</p>}
         {!isAdmin && <div className={isDriver ? "mt-5" : "mt-6"}>
           <button type="button" aria-busy={busy} disabled={busy} onClick={() => void google()} className={isDriver ? "driver-button w-full" : "btn btn-primary w-full"}>
             {busy ? "Please wait…" : "Continue with Google"}
@@ -307,16 +333,22 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
               {vendorMethod === "email_code" && sent && <button type="button" className="vendor-auth-change" disabled={busy} onClick={() => { setSent(false); setCode(""); }}>Change email or send another code</button>}
             </>}
             {signupNotice && <p role="status" className="rounded-xl bg-[var(--primary-50)] p-3 text-sm text-[var(--primary-800)]">{signupNotice}</p>}
+          </> : isDriver && driverMethod === "whatsapp" ? <>
+            <label>WhatsApp number<input className="driver-field" required readOnly={sent} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
+            {sent && <label>6-digit WhatsApp code<input className="driver-field text-center text-xl tracking-[.3em]" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
+            {!sent && <p className="text-xs text-[var(--muted)]">Use the verified WhatsApp number registered to your driver account.</p>}
+            {sent && <button type="button" className="vendor-auth-change" disabled={busy} onClick={() => { setSent(false); setCode(""); setError(""); }}>Change number or resend code</button>}
           </> : <>
             <label className={isDriver ? undefined : "block text-sm font-semibold"}>Email<input className={isDriver ? "driver-field" : "field mt-1"} required type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
             <label className={isDriver ? undefined : "block text-sm font-semibold"}>Password<PasswordInput className={isDriver ? "driver-field" : "field"} wrapperClassName="mt-1" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
           </>}
+          {signupNotice && isDriver && <p role="status" className="fm-snackbar fm-snackbar--info">{signupNotice}</p>}
           {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
-          {!whatsappSignupFallback && <button aria-busy={busy} disabled={busy || (role === "vendor" && vendorMode === "sign_up" && !privacyAccepted) || (role === "vendor" && vendorMode === "sign_up" && vendorMethod === "whatsapp" && !mainCategoryId) || (role === "vendor" && vendorMethod === "whatsapp" && !whatsappAuthEnabled)} className={isDriver ? "driver-button" : "btn btn-primary w-full"}>{busy ? "Please wait…" : role === "vendor" ? vendorMethod === "whatsapp" ? sent ? vendorMode === "sign_up" ? "Finish vendor signup" : "Verify and sign in" : vendorMode === "sign_up" ? "Send verification code" : "Send WhatsApp code" : vendorMethod === "email_password" ? emailSignupPending ? "Resend confirmation email" : vendorMode === "sign_up" ? "Create account with email" : "Sign in with email" : sent ? "Verify email code" : vendorMode === "sign_up" ? "Send signup code" : "Send sign-in code" : "Sign in"}</button>}
+          {!whatsappSignupFallback && <button aria-busy={busy} disabled={busy || (role === "vendor" && vendorMode === "sign_up" && !privacyAccepted) || (role === "vendor" && vendorMode === "sign_up" && vendorMethod === "whatsapp" && !mainCategoryId) || (role === "vendor" && vendorMethod === "whatsapp" && !whatsappAuthEnabled) || (isDriver && driverMethod === "whatsapp" && !whatsappAuthEnabled)} className={isDriver ? "driver-button" : "btn btn-primary w-full"}>{busy ? "Please wait…" : role === "vendor" ? vendorMethod === "whatsapp" ? sent ? vendorMode === "sign_up" ? "Finish vendor signup" : "Verify and sign in" : vendorMode === "sign_up" ? "Send verification code" : "Send WhatsApp code" : vendorMethod === "email_password" ? emailSignupPending ? "Resend confirmation email" : vendorMode === "sign_up" ? "Create account with email" : "Sign in with email" : sent ? "Verify email code" : vendorMode === "sign_up" ? "Send signup code" : "Send sign-in code" : isDriver && driverMethod === "whatsapp" ? sent ? "Verify and sign in" : "Send WhatsApp code" : "Sign in"}</button>}
         </form>
         {isAdmin
           ? <p className="admin-login-help">Private staff portal. If you have the right credentials but still cannot sign in, ensure this account was seeded in the same Supabase project used by this deployment.</p>
-          : <p className={isDriver ? "driver-login-footer" : "mt-6 border-t border-[var(--line)] pt-4 text-xs text-[var(--muted)]"}>{role === "vendor" ? vendorMode === "sign_up" ? "Already have a vendor account? Choose Sign in above." : "Your vendor dashboard and shop information are private to your account." : "Private staff portal. There is no public registration for this app."}</p>}
+          : <p className={isDriver ? "driver-login-footer" : "mt-6 border-t border-[var(--line)] pt-4 text-xs text-[var(--muted)]"}>{role === "vendor" ? vendorMode === "sign_up" ? "Already have a vendor account? Choose Sign in above." : "Your vendor dashboard and shop information are private to your account." : isDriver ? "Use the email and password or verified WhatsApp number provided for your driver account." : "Private staff portal. There is no public registration for this app."}</p>}
         </section>
       </div>
     </main>

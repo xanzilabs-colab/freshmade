@@ -12,6 +12,7 @@ import { LocationPermissionSettings } from "@/components/permissions/app-permiss
 import { PushSubscribe } from "@/components/customer/push-subscribe";
 import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
+import { DriverAccountSettings } from "@/components/driver/driver-account-settings";
 
 const vehicleLabels: Record<string, string> = { bike: "Bicycle", car: "Car" };
 
@@ -87,6 +88,7 @@ export default function DriverAccountPage() {
       </section>
 
       <GoogleIdentitySettings app="driver" />
+      <DriverAccountSettings />
       <section className="driver-section driver-account-section" aria-labelledby="driver-account-permissions-heading">
         <div className="driver-section-heading"><h2 id="driver-account-permissions-heading">App permissions</h2></div>
         <LocationPermissionSettings app="driver" />

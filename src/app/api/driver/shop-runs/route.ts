@@ -4,6 +4,7 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { dispatchShopListNotifications } from "@/lib/notify";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { requireDriverOnboardingComplete } from "@/lib/driver-onboarding";
 
 const Claim = z.object({ runId: z.string().uuid() });
 
@@ -39,6 +40,7 @@ type RunRow = {
 export async function GET() {
   try {
     const user = await requireRole("driver");
+    await requireDriverOnboardingComplete(user.id);
     const admin = supabaseAdmin();
     const [{ data: board, error: boardError }, { data: active, error: activeError }, { data: partners, error: partnersError }] = await Promise.all([
       admin.from("shop_runs").select(selectRun).eq("status", "open").order("created_at").limit(50),
@@ -123,6 +125,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const user = await requireRole("driver");
+    await requireDriverOnboardingComplete(user.id);
     const { runId } = Claim.parse(await request.json());
     const { data, error } = await supabaseAdmin().rpc("claim_shop_run", {
       p_run_id: runId,

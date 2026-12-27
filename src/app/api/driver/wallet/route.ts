@@ -3,12 +3,14 @@ import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { getDriverWallet } from "@/lib/driver-wallet";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { requireDriverOnboardingComplete } from "@/lib/driver-onboarding";
 
 const Request = z.object({ amount: z.number().positive() });
 
 export async function GET() {
   try {
     const user = await requireRole("driver");
+    await requireDriverOnboardingComplete(user.id);
     const admin = supabaseAdmin();
     const [{ data: profile, error: profileError }, { data: payouts, error: payoutError }, { data: wallet, error: walletError }, { data: bank, error: bankError }] = await Promise.all([
       admin.from("driver_profiles").select("is_demo").eq("user_id", user.id).single(),
@@ -35,6 +37,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const user = await requireRole("driver");
+    await requireDriverOnboardingComplete(user.id);
     const { data: profile, error: profileError } = await supabaseAdmin().from("driver_profiles")
       .select("is_demo").eq("user_id", user.id).single();
     if (profileError) throw profileError;

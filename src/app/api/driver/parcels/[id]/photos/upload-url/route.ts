@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { requireDriverOnboardingComplete } from "@/lib/driver-onboarding";
 
 const Input = z.object({
   fileName: z.string().trim().min(1).max(200),
@@ -12,6 +13,7 @@ const Input = z.object({
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireRole("driver");
+    await requireDriverOnboardingComplete(user.id);
     const { id } = await params;
     const parcelId = z.string().uuid().parse(id);
     const input = Input.parse(await request.json());

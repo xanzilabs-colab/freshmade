@@ -6,6 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { dispatchOutbox, notifyOrderEvent } from "@/lib/notify";
 import { transitionOrder } from "@/lib/orders";
 import { geoPointWkt } from "@/lib/geo";
+import { requireDriverOnboardingComplete } from "@/lib/driver-onboarding";
 
 const Action = z.object({
   action: z.enum(["picked_up", "on_the_way", "driver_outside", "delivered"]),
@@ -17,6 +18,7 @@ const Action = z.object({
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireRole("driver");
+    await requireDriverOnboardingComplete(user.id);
     const { id } = await params;
     const { action, pin, lat, lng, accuracy } = Action.parse(await request.json());
     if (action === "driver_outside") {

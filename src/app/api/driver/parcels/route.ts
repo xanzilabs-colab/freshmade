@@ -3,12 +3,14 @@ import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { notifyParcelEvent } from "@/lib/notify";
+import { requireDriverOnboardingComplete } from "@/lib/driver-onboarding";
 
 const Claim = z.object({ parcelId: z.string().uuid() });
 
 export async function POST(request: Request) {
   try {
     const user = await requireRole("driver");
+    await requireDriverOnboardingComplete(user.id);
     const { parcelId } = Claim.parse(await request.json());
     const { data, error } = await supabaseAdmin().rpc("claim_parcel_delivery", {
       p_parcel_id: parcelId,

@@ -1824,6 +1824,139 @@
   }
 }
 
+.driver-manual-onboarding {
+  padding-bottom: 32px;
+}
+
+.driver-onboarding-list {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.driver-onboarding-step {
+  padding: 18px;
+}
+
+.driver-onboarding-step .driver-section-heading {
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.driver-onboarding-step .driver-section-heading h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.driver-onboarding-status {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 5px 10px;
+  background: #fff3df;
+  color: #805000;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.driver-onboarding-status.is-done {
+  background: var(--greenbg);
+  color: var(--greendk);
+}
+
+.driver-account-settings-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.driver-account-settings-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.driver-account-settings-form input {
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 11px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.driver-onboarding-upload {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-weight: 800;
+}
+
+.driver-onboarding-upload input {
+  max-width: 100%;
+  margin-left: 12px;
+  font-size: 12px;
+}
+
+.driver-onboarding-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.driver-onboarding-check input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+
+.driver-onboarding-camera {
+  display: block;
+  width: 100%;
+  max-height: 380px;
+  margin: 14px 0;
+  border-radius: 14px;
+  background: #0a1717;
+  object-fit: cover;
+}
+
+.driver-button-secondary {
+  margin-top: 12px;
+  background: var(--greenbg);
+  color: var(--greendk);
+}
+
+.driver-account-settings {
+  display: grid;
+  gap: 20px;
+  padding: 18px;
+}
+
+.driver-account-settings-form + .driver-account-settings-form {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.driver-account-settings-form h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.driver-account-settings-form p {
+  margin: 0;
+  color: var(--mute);
+  font-size: 13px;
+}
+
 .driver-shell .driver-page,
 .driver-shell .driver-section,
 .driver-shell .driver-card,

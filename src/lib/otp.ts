@@ -7,7 +7,7 @@ import { supabaseServer } from "./supabase/server";
 import { sendWa } from "./wa/send";
 import { requireWhatsAppAuth } from "./whatsapp-auth";
 
-type Purpose = "vendor" | "customer";
+type Purpose = "vendor" | "customer" | "driver";
 type CodePurpose = Purpose | "vendor_signup" | "driver_signup";
 const hash = (phone: string, code: string) => {
   const secret = process.env.CRON_SECRET;
@@ -62,7 +62,8 @@ export async function sendLoginCode(inputPhone: string, purpose: Purpose) {
   const admin = supabaseAdmin();
   const identity = purpose === "vendor"
     ? await admin.from("vendors").select("id").eq("whatsapp_e164", phone).not("owner_id", "is", null).maybeSingle()
-    : await admin.from("profiles").select("id").eq("phone_e164", phone).eq("phone_verified", true).maybeSingle();
+    : await admin.from("profiles").select("id").eq("phone_e164", phone).eq("phone_verified", true)
+      .eq("role", purpose).maybeSingle();
   if (identity.error) throw identity.error;
   const needsSignup = purpose === "vendor" && !identity.data;
   if (identity.data) await createCode(phone, purpose);
@@ -70,7 +71,7 @@ export async function sendLoginCode(inputPhone: string, purpose: Purpose) {
   return {
     phone,
     needsSignup,
-    ...(purpose === "customer" ? { requiresWhatsAppLogin: !identity.data } : {}),
+    ...(purpose === "customer" || purpose === "driver" ? { requiresWhatsAppLogin: !identity.data } : {}),
   };
 }
 
@@ -100,7 +101,6 @@ export async function sendVendorPhoneLinkCode(inputPhone: string, userId: string
   if (vendor.whatsapp_e164 && vendor.whatsapp_e164 !== phone) {
     throw new HttpError(409, "A WhatsApp number is already linked to this shop. Contact support to change it.");
   }
-
   const [{ data: existingVendor, error: existingVendorError }, { data: existingProfile, error: profileError }] = await Promise.all([
     admin.from("vendors").select("id").eq("whatsapp_e164", phone).maybeSingle(),
     admin.from("profiles").select("id,phone_verified").eq("phone_e164", phone).maybeSingle(),
@@ -117,6 +117,25 @@ export async function sendVendorPhoneLinkCode(inputPhone: string, userId: string
     return { phone, alreadyLinked: true };
   }
   await createCode(phone, "vendor");
+  return { phone, alreadyLinked: false };
+}
+
+export async function sendDriverPhoneLinkCode(inputPhone: string, userId: string) {
+  requireWhatsAppAuth();
+  const phone = normalizePhone(inputPhone);
+  if (!phone) throw new HttpError(400, "Enter a valid South African number.");
+  const admin = supabaseAdmin();
+  const { data: current, error: currentError } = await admin.from("profiles")
+    .select("role,phone_e164,phone_verified").eq("id", userId).single();
+  if (currentError) throw currentError;
+  if (current.role !== "driver") throw new HttpError(403, "Driver access required.");
+  const { data: existing, error } = await admin.from("profiles").select("id").eq("phone_e164", phone).maybeSingle();
+  if (error) throw error;
+  if (existing && existing.id !== userId) {
+    throw new HttpError(409, "This WhatsApp number is already linked to another account.");
+  }
+  if (current.phone_e164 === phone && current.phone_verified) return { phone, alreadyLinked: true };
+  await createCode(phone, "driver");
   return { phone, alreadyLinked: false };
 }
 
@@ -187,7 +206,8 @@ export async function verifyLoginCode(inputPhone: string, inputCode: string, pur
     if (identityError) throw new HttpError(400, "Invalid or expired code.");
     userId = data.owner_id;
   } else {
-    const { data, error: identityError } = await admin.from("profiles").select("id").eq("phone_e164", phone).eq("phone_verified", true).single();
+    const { data, error: identityError } = await admin.from("profiles").select("id").eq("phone_e164", phone)
+      .eq("phone_verified", true).eq("role", purpose).single();
     if (identityError) throw new HttpError(400, "Invalid or expired code.");
     userId = data.id;
   }
@@ -200,7 +220,7 @@ export async function verifyLoginCode(inputPhone: string, inputCode: string, pur
     const { error } = await admin.auth.admin.updateUserById(userId, { email, email_confirm: true });
     if (error) throw new HttpError(500, "Could not prepare customer sign-in.");
   }
-  if (!email) throw new HttpError(500, `${purpose === "vendor" ? "Vendor" : "Customer"} sign-in identity is unavailable.`);
+  if (!email) throw new HttpError(500, `${purpose === "vendor" ? "Vendor" : purpose === "driver" ? "Driver" : "Customer"} sign-in identity is unavailable.`);
   const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type: "magiclink", email });
   if (linkError || !link.properties?.hashed_token) throw new HttpError(500, "Could not sign in.");
   const supabase = await supabaseServer();
@@ -212,6 +232,43 @@ export async function verifyLoginCode(inputPhone: string, inputCode: string, pur
       user_id: userId,
     }, { onConflict: "phone_e164" });
     if (contactError) throw contactError;
+  }
+
+  await consumeCode(admin, row.id);
+  return { phone };
+}
+
+export async function verifyDriverPhoneLinkCode(inputPhone: string, inputCode: string, userId: string) {
+  const { phone, admin, row } = await readValidCode(inputPhone, inputCode, "driver");
+  const { data: current, error: currentError } = await admin.from("profiles")
+    .select("role,phone_e164").eq("id", userId).single();
+  if (currentError) throw currentError;
+  if (current.role !== "driver") throw new HttpError(403, "Driver access required.");
+  const { data: existing, error: existingError } = await admin.from("profiles")
+    .select("id").eq("phone_e164", phone).maybeSingle();
+  if (existingError) throw existingError;
+  if (existing && existing.id !== userId) {
+    throw new HttpError(409, "This WhatsApp number is already linked to another account.");
+  }
+  const { error: updateError } = await admin.from("profiles").update({
+    phone_e164: phone,
+    phone_verified: true,
+    is_guest: false,
+  }).eq("id", userId);
+  if (updateError?.code === "23505") throw new HttpError(409, "This WhatsApp number is already linked to another account.");
+  if (updateError) throw updateError;
+
+  const { data: driver, error: driverError } = await admin.from("driver_profiles")
+    .select("manually_onboarded").eq("user_id", userId).single();
+  if (driverError) throw driverError;
+  if (driver.manually_onboarded) {
+    const { error: auditError } = await admin.from("manual_driver_audit").insert({
+      driver_id: userId,
+      actor_id: userId,
+      event: "whatsapp_changed",
+      details: { from: current.phone_e164, to: phone },
+    });
+    if (auditError) throw auditError;
   }
   await consumeCode(admin, row.id);
   return { phone };

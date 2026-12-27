@@ -5,9 +5,9 @@ import { SOUTH_AFRICAN_ACCOUNT_TYPES } from "@/lib/vendor-banking";
 import { Loader } from "@/components/ui/loader";
 
 type Bank = { name: string; code: string };
-type Props = { endpoint: "/api/driver/bank" | "/api/vendor/settings/bank"; title?: string };
+type Props = { endpoint: "/api/driver/bank" | "/api/vendor/settings/bank"; title?: string; onSaved?: () => void | Promise<void> };
 
-export function BankAccountForm({ endpoint, title = "Payout bank account" }: Props) {
+export function BankAccountForm({ endpoint, title = "Payout bank account", onSaved }: Props) {
   const [banks, setBanks] = useState<Bank[]>([]);
   const [form, setForm] = useState({ bankName: "", bankCode: "", accountType: "", accountHolder: "", accountNumber: "", branchCode: "", accountLast4: "" });
   const [loading, setLoading] = useState(true);
@@ -56,6 +56,7 @@ export function BankAccountForm({ endpoint, title = "Payout bank account" }: Pro
       if (!response.ok) throw new Error(result.error ?? "Could not save payout bank details.");
       setForm((current) => ({ ...current, accountLast4: result.accountLast4 ?? current.accountNumber.slice(-4) }));
       setMessage("Bank details saved securely.");
+      await onSaved?.();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save payout bank details.");
     } finally {

@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { notifyOrderEvent } from "@/lib/notify";
+import { requireDriverOnboardingComplete } from "@/lib/driver-onboarding";
 
 const Claim = z.object({ orderId: z.string().uuid() });
 const DEMO_DROPOFF = {
@@ -17,6 +18,7 @@ const DEMO_DROPOFF = {
 export async function GET() {
   try {
     const user = await requireRole("driver");
+    await requireDriverOnboardingComplete(user.id);
     const admin = supabaseAdmin();
     const { data: driverProfile, error: profileError } = await admin.from("driver_profiles")
       .select("is_demo,is_livestock_courier,vehicle_type,is_cod_enabled,unremitted_cash_debt").eq("user_id", user.id).single();
@@ -165,6 +167,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const user = await requireRole("driver");
+    await requireDriverOnboardingComplete(user.id);
     const { orderId } = Claim.parse(await request.json());
     const admin = supabaseAdmin();
     const { data: driverProfile, error: profileError } = await admin.from("driver_profiles")

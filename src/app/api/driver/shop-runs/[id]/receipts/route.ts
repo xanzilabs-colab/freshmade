@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { requireDriverOnboardingComplete } from "@/lib/driver-onboarding";
 
 const UploadInput = z.object({
   mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
@@ -32,6 +33,7 @@ async function getRun(id: string, driverId: string) {
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireRole("driver");
+    await requireDriverOnboardingComplete(user.id);
     const { id } = await params;
     const input = UploadInput.parse(await request.json());
     const run = await getRun(id, user.id);
@@ -48,6 +50,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireRole("driver");
+    await requireDriverOnboardingComplete(user.id);
     const { id } = await params;
     const input = ReceiptInput.parse(await request.json());
     await getRun(id, user.id);
