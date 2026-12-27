@@ -65,14 +65,14 @@ export function AppDownloadPrompt() {
         {details.isIos ? (
           <button
             type="button"
-            className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-teal-800 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-teal-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-teal-800 px-4 py-3 text-sm font-bold !text-white shadow-sm transition hover:bg-teal-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
             onClick={() => setShowIosInstructions(true)}
           >
             How to install on iPhone
           </button>
         ) : (
           <a
-            className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-teal-800 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-teal-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-teal-800 px-4 py-3 text-sm font-bold !text-white shadow-sm transition hover:bg-teal-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
             href={details.app.downloadPath}
             download
           >
