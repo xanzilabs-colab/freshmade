@@ -30,13 +30,33 @@ export function AppLinkHandler() {
       } catch {
         return;
       }
-      if (incoming.protocol !== "https:" || incoming.hostname !== app.host) return;
-      if (incoming.pathname === "/auth/callback") {
+      const isNativeOAuthCallback = incoming.protocol === `${app.oauthScheme}:`
+        && incoming.hostname === "auth"
+        && incoming.pathname === "/callback";
+      const isHttpsOAuthCallback = incoming.protocol === "https:"
+        && incoming.hostname === app.host
+        && incoming.pathname === "/auth/callback"
+        && incoming.searchParams.get("native") === "1";
+      if (!isNativeOAuthCallback && (incoming.protocol !== "https:" || incoming.hostname !== app.host)) return;
+      let target = `${incoming.pathname}${incoming.search}${incoming.hash}`;
+      if (isNativeOAuthCallback || isHttpsOAuthCallback) {
         void Browser.close().catch((error: unknown) => {
           console.error("Could not close the OAuth browser after receiving an app link.", error);
         });
+        const callbackParams = new URLSearchParams();
+        callbackParams.set("app", app.role);
+        if (incoming.searchParams.get("app") !== app.role) {
+          callbackParams.set("error", "invalid_app");
+        } else {
+          const code = incoming.searchParams.get("code");
+          if (code) callbackParams.set("code", code);
+          else callbackParams.set("error", incoming.searchParams.get("error") ?? "missing_code");
+          if (app.role === "customer" && incoming.searchParams.get("intent") === "link") {
+            callbackParams.set("intent", "link");
+          }
+        }
+        target = `/auth/native-oauth-callback?${callbackParams.toString()}`;
       }
-      const target = `${incoming.pathname}${incoming.search}${incoming.hash}`;
       const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       if (target !== current) router.replace(target);
     };

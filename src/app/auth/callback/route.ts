@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
+import { getGoogleOAuthDestination, type GoogleOAuthApp } from "@/lib/supabase/google-oauth-destination";
+import appConfig from "../../../../config/fetcha-apps.json";
 
-type AppIntent = "customer" | "vendor" | "driver";
+type AppIntent = GoogleOAuthApp;
 
 function failurePath(app: AppIntent, retry = false) {
   const reason = retry ? "retry" : "failed";
@@ -15,6 +17,19 @@ export async function GET(request: NextRequest) {
   const app = request.nextUrl.searchParams.get("app");
   if (app !== "customer" && app !== "vendor" && app !== "driver") {
     return NextResponse.redirect(new URL("/?oauth=failed", request.url));
+  }
+
+  if (request.nextUrl.searchParams.get("native") === "1") {
+    const nativeApp = appConfig.androidApps.find((entry) => entry.role === app);
+    if (!nativeApp) return NextResponse.redirect(new URL(failurePath(app), request.url));
+    const nativeCallback = new URL(`${nativeApp.oauthScheme}://auth/callback`);
+    nativeCallback.searchParams.set("app", app);
+    nativeCallback.searchParams.set("intent", request.nextUrl.searchParams.get("intent") === "link" ? "link" : "sign_in");
+    const code = request.nextUrl.searchParams.get("code");
+    const oauthError = request.nextUrl.searchParams.get("error");
+    if (code) nativeCallback.searchParams.set("code", code);
+    else nativeCallback.searchParams.set("error", oauthError ?? "missing_code");
+    return NextResponse.redirect(nativeCallback);
   }
 
   const code = request.nextUrl.searchParams.get("code");
@@ -38,25 +53,15 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL(failurePath(app), request.url));
   }
 
-  if (profile.role === "admin") {
+  const result = getGoogleOAuthDestination(app, profile.role, request.nextUrl.searchParams.get("intent"));
+  if (result.kind === "disabled") {
     await supabase.auth.signOut();
     return NextResponse.redirect(new URL("/admin/login?oauth=disabled", request.url));
   }
-  if (profile.role !== app && profile.role !== "customer") {
+  if (result.kind === "forbidden") {
     await supabase.auth.signOut();
     return NextResponse.redirect(new URL(failurePath(app), request.url));
   }
 
-  const destination = profile.role === "vendor"
-    ? "/vendor"
-    : profile.role === "driver"
-      ? "/driver"
-      : app === "customer" && request.nextUrl.searchParams.get("intent") === "link"
-        ? "/account/profile"
-      : app === "vendor"
-        ? "/vendor/google-signup"
-        : app === "driver"
-          ? "/driver/apply"
-          : "/orders";
-  return NextResponse.redirect(new URL(destination, request.url));
+  return NextResponse.redirect(new URL(result.destination, request.url));
 }
