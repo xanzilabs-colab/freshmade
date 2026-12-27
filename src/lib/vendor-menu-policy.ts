@@ -10,6 +10,7 @@ export const MANUAL_MENU_CATEGORY_SLUGS = [
   "local-markets",
   "butcheries",
   "butchery",
+  "electronics-accessories",
 ] as const;
 
 const departmentPriorities: { categorySlugs: string[]; departments: string[] }[] = [

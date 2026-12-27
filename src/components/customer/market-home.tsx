@@ -220,6 +220,7 @@ const SHOP_SERVICE_TABS: { group: GroupKey; label: string; filter: string; image
   { group: "livestock", label: "Live Stock", filter: "Live Stock", category: "livestock", image: "Live chickens" },
   { group: "markets", label: "Markets", filter: "Fresh from local markets", category: "garden", image: "Garden" },
   { group: "motor-care", label: "Motor Care", filter: "Motor Care", image: "Motor Care" },
+  { group: "electronics", label: "Electronics & Accessories", filter: "Electronics & Accessories", image: "Electronics" },
 ] as const;
 
 const SHORT_BROWSE_LABELS: Record<string, string> = {
@@ -2135,7 +2136,7 @@ export function MarketHome({
         </div>
         <nav className="cm-browse-service-nav" aria-label={catalogueMode ? "Shop product groups" : "Shop services"}>
           {catalogueMode
-            ? SHOP_SERVICE_TABS.filter((tab) => ["all", "butchery", "markets", "motor-care"].includes(tab.group)
+            ? SHOP_SERVICE_TABS.filter((tab) => ["all", "butchery", "markets", "motor-care", "electronics"].includes(tab.group)
               || !availableShopGroups || availableShopGroups.includes(tab.group))
               .sort((left, right) => GROUP_ORDER.indexOf(left.group) - GROUP_ORDER.indexOf(right.group))
               .map((tab) => <button
@@ -2332,6 +2333,13 @@ export function MarketHome({
           ))}
           onDepartmentSelected={setShopDepartmentSelected}
           onAvailableGroups={setAvailableShopGroups}
+          onBackToBrowse={() => {
+            setCatalogueCategory("All items");
+            setActiveBrowseCategory(undefined);
+            setActiveBrowseService(undefined);
+            setShopDepartmentSelected(false);
+            router.push("/browse?g=all", { scroll: false });
+          }}
         />
         : browseMode && browseService?.id === "local-markets" ? <div id="market-results">
           {loading ? <Loader size={88} label="Loading fresh market listings…" className="fm-loader--block" /> : loadError ? <section className="cm-empty-state" role="alert">

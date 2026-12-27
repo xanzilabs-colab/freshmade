@@ -10,9 +10,10 @@ import { localMarketOrderName } from "@/lib/local-markets";
 import { localMarketProductCategories } from "@/lib/local-markets-server";
 import { livestockColorError, livestockListingName, LivestockMenuSchema } from "@/lib/livestock-listings";
 import { isMissingLivestockProductColumns, livestockListingSchemaInstalled, livestockProductCategories } from "@/lib/livestock-server";
-import { LocalMarketMenuSchema } from "@/lib/vendor-menu-schema";
+import { ElectronicsMenuSchema, LocalMarketMenuSchema } from "@/lib/vendor-menu-schema";
 import { ButcheryMenuSchema } from "@/lib/vendor-menu-schema";
 import { resolveButcheryProductClassification, saveButcheryProductClassification } from "@/lib/butchery-menu";
+import { saveElectronicsMenuItem } from "@/lib/electronics-menu-server";
 
 const Id = z.string().uuid();
 const Update = z.object({
@@ -110,6 +111,26 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const admin = supabaseAdmin();
     const body = await request.json();
     const categorySlugs = await vendorCategorySlugs(admin, vendor.id, vendor.category_id);
+    if (categorySlugs.includes("electronics-accessories")
+      && typeof body === "object" && body !== null && "groupId" in body) {
+      const input = ElectronicsMenuSchema.parse(body);
+      const { data: existingProduct, error: productError } = await admin.from("products")
+        .select("id,catalogue_product_id,department_id").eq("id", id).eq("vendor_id", vendor.id)
+        .is("deleted_at", null).maybeSingle();
+      if (productError) throw productError;
+      if (!existingProduct) throw new HttpError(404, "Menu item not found.");
+      if (existingProduct.catalogue_product_id) {
+        throw new HttpError(409, "Catalogue products are managed in the main catalogue.");
+      }
+      const electronicsDepartment = await admin.from("shop_catalogue_departments")
+        .select("id").eq("name", "Electronics & Accessories").maybeSingle();
+      if (electronicsDepartment.error) throw electronicsDepartment.error;
+      if (existingProduct.department_id && existingProduct.department_id !== electronicsDepartment.data?.id) {
+        throw new HttpError(409, "This menu item is not an Electronics & Accessories product.");
+      }
+      await saveElectronicsMenuItem(admin, vendor.id, categorySlugs, input, id);
+      return Response.json({ saved: true });
+    }
     const butcheryMode = categorySlugs.includes("butcheries") || categorySlugs.includes("butchery");
     if (butcheryMode && typeof body === "object" && body !== null && "departmentId" in body) {
       const input = ButcheryMenuSchema.parse(body);

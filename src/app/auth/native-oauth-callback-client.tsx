@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
 type NativeOAuthCallbackClientProps = {
@@ -12,18 +11,17 @@ type NativeOAuthCallbackClientProps = {
 };
 
 export function NativeOAuthCallbackClient({ app, code, intent, error: callbackError }: NativeOAuthCallbackClientProps) {
-  const router = useRouter();
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
     async function finishSignIn() {
       if (callbackError) {
-        setError("Google sign-in was cancelled or could not be completed. Please try again.");
+        setError("Sign-in was cancelled or could not be completed. Please try again.");
         return;
       }
       if (!code || (app !== "customer" && app !== "vendor" && app !== "driver")) {
-        setError("This Google sign-in link is invalid. Please try again.");
+        setError("This sign-in link is invalid. Please try again.");
         return;
       }
       try {
@@ -38,11 +36,10 @@ export function NativeOAuthCallbackClient({ app, code, intent, error: callbackEr
         });
         const result = await response.json() as { destination?: string; error?: string };
         if (!response.ok || !result.destination) {
-          throw new Error(result.error ?? "Could not finish Google sign-in.");
+          throw new Error(result.error ?? "Could not finish sign-in.");
         }
         if (!active) return;
-        router.replace(result.destination);
-        router.refresh();
+        window.location.replace(result.destination);
       } catch (reason) {
         if (active) setError(reason instanceof Error ? reason.message : "Could not finish Google sign-in.");
       }
@@ -51,7 +48,7 @@ export function NativeOAuthCallbackClient({ app, code, intent, error: callbackEr
     return () => {
       active = false;
     };
-  }, [app, callbackError, code, intent, router]);
+  }, [app, callbackError, code, intent]);
 
   return (
     <main className="flex min-h-screen items-center justify-center p-6">

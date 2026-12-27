@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
   if (error || !data.user) {
-    if (error) console.error("Google OAuth code exchange failed.", { code: error.code, message: error.message });
+    if (error) console.error("Sign-in callback code exchange failed.", { code: error.code, message: error.message });
     const retry = error?.code === "flow_state_not_found" || error?.code === "flow_state_expired";
     return NextResponse.redirect(new URL(failurePath(app, retry), request.url));
   }
@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
     .eq("id", data.user.id)
     .maybeSingle();
   if (profileError || !profile) {
-    console.error("Could not load Google OAuth account role.", profileError);
+    console.error("Could not load the sign-in account role.", profileError);
     return NextResponse.redirect(new URL(failurePath(app), request.url));
   }
 

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { canManageManualMenu } from "@/lib/vendor-menu-policy";
 import { BUTCHERY_VENDOR_SUBCATEGORIES } from "@/lib/shop/taxonomy";
+import { ELECTRONICS_ACCESSORY_GROUPS } from "@/lib/electronics-taxonomy";
 
 type Category = { id: string; slug: string; name: string; parent_id: string | null };
 
@@ -45,6 +46,11 @@ export function VendorSignupCategoryFields({
     ? subcategories.filter((category) => category.parent_id === selected.id)
       .filter((category) => BUTCHERY_VENDOR_SUBCATEGORIES.some((item) => item.slug === category.slug))
     : [];
+  const isElectronics = selected?.slug === "electronics-accessories";
+  const electronicsSubcategories = isElectronics
+    ? subcategories.filter((category) => category.parent_id === selected.id)
+      .filter((category) => ELECTRONICS_ACCESSORY_GROUPS.some((item) => item.slug === category.slug))
+    : [];
   const toggleSubcategory = (categoryId: string) => {
     if (!onCategoryIdsChange) return;
     onCategoryIdsChange(categoryIds.includes(categoryId)
@@ -72,6 +78,23 @@ export function VendorSignupCategoryFields({
             checked={checked}
             onChange={() => toggleSubcategory(category.id)}
             aria-label={`${copy?.name ?? category.name}: ${copy?.hint ?? ""}`}
+          />
+        </label>;
+      })}
+    </fieldset>}
+    {isElectronics && <fieldset className="vendor-butchery-subcategories">
+      <legend>Electronics &amp; Accessories categories</legend>
+      <p>Choose all product groups your shop will sell.</p>
+      {electronicsSubcategories.map((category) => {
+        const group = ELECTRONICS_ACCESSORY_GROUPS.find((item) => item.slug === category.slug);
+        const checked = categoryIds.includes(category.id);
+        return <label className="vendor-butchery-subcategory" key={category.id}>
+          <span><strong>{group?.name ?? category.name}</strong><small>{group?.productTypes.join(", ")}</small></span>
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={() => toggleSubcategory(category.id)}
+            aria-label={`${group?.name ?? category.name}: ${group?.productTypes.join(", ") ?? ""}`}
           />
         </label>;
       })}

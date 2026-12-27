@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
@@ -16,13 +16,15 @@ import { VendorMenuCatalogue } from "@/components/vendor/vendor-menu-catalogue";
 import type { LocalMarketBundleType } from "@/lib/local-markets";
 import type { LivestockColor } from "@/lib/livestock-listings";
 import { BUTCHERY_FILTERS } from "@/lib/shop/taxonomy";
+import { ELECTRONICS_ACCESSORY_GROUPS } from "@/lib/electronics-taxonomy";
+import { BarcodeScannerModal } from "@/components/vendor/barcode-scanner-modal";
 
 type EditorOption = VendorOptionGroupInput["options"][number] & { key: string };
 type EditorOptionGroup = Omit<VendorOptionGroupInput, "options"> & { key: string; options: EditorOption[] };
 type LocalMarketCategory = { id: string; slug: string; name: string; parentCategoryId: string; parentCategoryName: string };
 type LivestockCategory = { id: string; slug: string; name: string };
 type CatalogueDepartment = { id: string; name: string; sort_order: number };
-type CatalogueCategory = { id: string; department_id: string; name: string; sort_order: number };
+type CatalogueCategory = { id: string; department_id: string; slug: string; name: string; sort_order: number };
 type CatalogueSubcategory = { id: string; category_id: string; name: string; sort_order: number };
 
 type Product = {
@@ -34,6 +36,7 @@ type Product = {
   department_id?: string | null;
   category_id?: string | null;
   attributes?: Record<string, string>;
+  barcode?: string | null;
   price_cents: number;
   is_available: boolean;
   track_stock: boolean;
@@ -114,6 +117,17 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   const [localMarketMode, setLocalMarketMode] = useState(false);
   const [butcheryMode, setButcheryMode] = useState(false);
   const [allowedButcheryDepartmentNames, setAllowedButcheryDepartmentNames] = useState<string[]>([]);
+  const [electronicsMode, setElectronicsMode] = useState(false);
+  const [allowedElectronicsGroupSlugs, setAllowedElectronicsGroupSlugs] = useState<string[]>([]);
+  const [electronicsEntryMode, setElectronicsEntryMode] = useState<"choose" | "manual">(isNew ? "choose" : "manual");
+  const [electronicsGroupId, setElectronicsGroupId] = useState("");
+  const [electronicsProductTypeId, setElectronicsProductTypeId] = useState("");
+  const [electronicsBrand, setElectronicsBrand] = useState("");
+  const [electronicsModelName, setElectronicsModelName] = useState("");
+  const [barcode, setBarcode] = useState("");
+  const [barcodeSource, setBarcodeSource] = useState("");
+  const [barcodeScannerOpen, setBarcodeScannerOpen] = useState(false);
+  const [barcodeLookupBusy, setBarcodeLookupBusy] = useState(false);
   const [butcherySellingUnit, setButcherySellingUnit] = useState<"pack" | "kg">("pack");
   const [butcheryAttributes, setButcheryAttributes] = useState<Record<string, string>>({});
   const [localMarketCategories, setLocalMarketCategories] = useState<LocalMarketCategory[]>([]);
@@ -150,6 +164,16 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   );
   const livestockListingMode = livestockMode && (isNew || Boolean(product?.livestock_category_id));
   const butcheryListingMode = butcheryMode && (isNew || Boolean(product?.department_id || product?.category_id));
+  const electronicsListingMode = electronicsMode && (isNew || Boolean(product?.department_id || product?.category_id));
+  const electronicsDepartment = catalogueDepartments.find((department) => department.name === "Electronics & Accessories");
+  const allowedElectronicsGroups = ELECTRONICS_ACCESSORY_GROUPS.filter((group) => allowedElectronicsGroupSlugs.includes(group.slug));
+  const electronicsCatalogueGroups = catalogueCategories.filter((category) =>
+    category.department_id === electronicsDepartment?.id
+    && allowedElectronicsGroups.some((group) => group.slug === category.slug),
+  );
+  const electronicsProductTypes = catalogueSubcategories.filter((subcategory) =>
+    subcategory.category_id === electronicsGroupId,
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -165,6 +189,8 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         livestockListingsReady?: boolean;
         butcheryMode?: boolean;
         allowedButcheryDepartmentNames?: string[];
+        electronicsMode?: boolean;
+        allowedElectronicsGroupSlugs?: string[];
         departments?: CatalogueDepartment[];
         categories?: CatalogueCategory[];
         subcategories?: CatalogueSubcategory[];
@@ -179,6 +205,8 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         setLocalMarketMode(body.localMarketMode === true);
         setButcheryMode(body.butcheryMode === true);
         setAllowedButcheryDepartmentNames(body.allowedButcheryDepartmentNames ?? []);
+        setElectronicsMode(body.electronicsMode === true);
+        setAllowedElectronicsGroupSlugs(body.allowedElectronicsGroupSlugs ?? []);
         setLocalMarketCategories(body.localMarketCategories ?? []);
         setLivestockMode(body.livestockMode === true);
         setLivestockListingsReady(body.livestockListingsReady !== false);
@@ -231,6 +259,12 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       setSubcategoryId(row.subcategory_id ?? "");
       setCatalogueDepartmentId(row.department_id ?? "");
       setCatalogueCategoryId(row.category_id ?? "");
+      setElectronicsGroupId(row.category_id ?? "");
+      setElectronicsProductTypeId(row.subcategory_id ?? "");
+      setElectronicsBrand(row.attributes?.brand ?? "");
+      setElectronicsModelName(row.attributes?.modelName ?? "");
+      setBarcodeSource(row.attributes?.barcodeSource ?? "");
+      setBarcode(row.barcode ?? "");
       setButcherySellingUnit(row.attributes?.selling_unit === "kg" ? "kg" : "pack");
       setButcheryAttributes(Object.fromEntries(
         BUTCHERY_FILTERS.flatMap(({ key }) => typeof row.attributes?.[key] === "string" ? [[key, row.attributes[key]]] : []),
@@ -279,6 +313,11 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
     if (department) setCatalogueDepartmentId(department.id);
   }, [allowedButcheryDepartmentNames, butcheryMode, catalogueDepartmentId, catalogueDepartments]);
 
+  useEffect(() => {
+    if (!electronicsMode || catalogueDepartmentId || !electronicsDepartment) return;
+    setCatalogueDepartmentId(electronicsDepartment.id);
+  }, [catalogueDepartmentId, electronicsDepartment, electronicsMode]);
+
   async function uploadImages(productId: string) {
     const client = supabaseBrowser();
     for (const file of files) {
@@ -303,6 +342,50 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
     }
   }
 
+  const handleBarcodeDetected = useCallback(async (value: string) => {
+    setBarcode(value);
+    setBarcodeSource("");
+    setBarcodeLookupBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`/api/barcode-lookup?barcode=${encodeURIComponent(value)}`, { cache: "no-store" });
+      const result = await response.json() as {
+        found?: boolean;
+        product?: { title: string; brand: string | null; description: string | null; imageUrl: string | null; source: "upcitemdb" | "open-products-facts" };
+        error?: string;
+      };
+      setBarcodeScannerOpen(false);
+      setElectronicsEntryMode("manual");
+      if (!response.ok) {
+        setMessage(`${result.error ?? "Barcode lookup is unavailable."} Enter product details manually.`);
+        return;
+      }
+      if (!result.found || !result.product) {
+        setMessage("Barcode not found — please enter product details manually");
+        return;
+      }
+      const foundBrand = result.product.brand ?? "";
+      const title = result.product.title.trim();
+      const model = foundBrand && title.toLocaleLowerCase().startsWith(foundBrand.toLocaleLowerCase())
+        ? title.slice(foundBrand.length).trim()
+        : title;
+      setElectronicsBrand(foundBrand);
+      setElectronicsModelName(model);
+      setDescription(result.product.description ?? "");
+      setBarcodeSource(result.product.source);
+      setMessage(`Product found via ${result.product.source}. Verify the details and add a product photo you own.`);
+    } catch (reason) {
+      setBarcodeScannerOpen(false);
+      setElectronicsEntryMode("manual");
+      setMessage(reason instanceof Error
+        ? `${reason.message} Enter product details manually.`
+        : "Barcode lookup failed. Enter product details manually.");
+    } finally {
+      setBarcodeLookupBusy(false);
+    }
+  }, []);
+
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -312,7 +395,33 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       const priceCents = Math.round(Number(price.replace(",", ".")) * 100);
       if (!Number.isSafeInteger(priceCents) || priceCents < 1) throw new Error("Enter a valid price greater than zero.");
       let productId = itemId;
-      if (butcheryListingMode) {
+      if (electronicsListingMode) {
+        if (!electronicsGroupId || !electronicsProductTypeId) throw new Error("Choose an Electronics category and product type.");
+        if (!files.length && !product?.product_images.length) {
+          throw new Error("Add a product image before saving.");
+        }
+        const payload = {
+          groupId: electronicsGroupId,
+          productTypeId: electronicsProductTypeId,
+          brand: electronicsBrand,
+          modelName: electronicsModelName,
+          description,
+          barcode: barcode || null,
+          barcodeSource: barcodeSource || null,
+          priceCents,
+          isAvailable: available,
+          availableForDelivery,
+          availableForCollection,
+        };
+        const response = await fetch(isNew ? "/api/vendor/menu" : `/api/vendor/menu/${itemId}`, {
+          method: isNew ? "POST" : "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const result = await response.json() as { productId?: string; error?: string };
+        if (!response.ok || (isNew && !result.productId)) throw new Error(result.error ?? "Could not save this Electronics item.");
+        if (isNew) productId = result.productId as string;
+      } else if (butcheryListingMode) {
         if (!catalogueDepartmentId || !catalogueCategoryId) throw new Error("Choose a Butchery department and category.");
         const payload = {
           name,
@@ -509,6 +618,28 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   </main>;
   if (isNew && !manualMenuAllowed && !livestockMode) return <VendorMenuCatalogue />;
   if (loading) return <div className="card p-5"><Loader size={48} label="Loading menu item…" className="fm-loader--block" /></div>;
+  if (electronicsListingMode && isNew && electronicsEntryMode === "choose") return <main className="vendor-page mx-auto min-h-screen max-w-xl px-4 py-6 pb-32">
+    <Link href="/vendor/menu" className="font-bold text-[var(--primary-700)]">{"<"} Menu</Link>
+    <p className="vendor-page-kicker">Your storefront</p>
+    <h1 className="my-5 text-3xl font-black">Add Electronics product</h1>
+    <p className="mb-5 text-sm text-[var(--text-2)]">Scan a barcode to look up product details, or enter the details yourself.</p>
+    {error && <p className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}
+    {barcodeScannerOpen && <BarcodeScannerModal
+      onDetected={handleBarcodeDetected}
+      onClose={() => setBarcodeScannerOpen(false)}
+    />}
+    <section className="card grid gap-3 p-4">
+      <button
+        className="btn btn-primary w-full"
+        type="button"
+        disabled={barcodeLookupBusy}
+        onClick={() => setBarcodeScannerOpen(true)}
+      >{barcodeLookupBusy ? "Looking up barcode…" : "Scan Barcode"}</button>
+      <button className="btn btn-light w-full" type="button" onClick={() => setElectronicsEntryMode("manual")}>
+        Enter Manually
+      </button>
+    </section>
+  </main>;
 
   const selectedLivestockCategory = livestockCategories.find((category) => category.id === livestockCategoryId);
   const categoryOptions = menuCategoryOptions(menuCategories);
@@ -517,7 +648,9 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   return <main className="vendor-page mx-auto min-h-screen max-w-xl px-4 py-6 pb-32">
     <Link href="/vendor/menu" className="font-bold text-[var(--primary-700)]">{"<"} Menu</Link>
     <p className="vendor-page-kicker">Your storefront</p>
-    <h1 className="my-5 text-3xl font-black">{butcheryListingMode
+    <h1 className="my-5 text-3xl font-black">{electronicsListingMode
+      ? isNew ? "Add Electronics product" : "Edit Electronics product"
+      : butcheryListingMode
       ? isNew ? "Add Butchery item" : "Edit Butchery item"
       : livestockListingMode
       ? isNew ? "Add live stock listing" : "Edit live stock listing"
@@ -540,11 +673,52 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         {files.length > 0 && <p className="mt-3 text-sm">{files.length} photo(s) ready to upload</p>}
       </section>}
       {isNew && <section className="card p-4">
-        <label className="block text-sm font-semibold">Photos<input className="field mt-2" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 8))} /></label>
+        <label className="block text-sm font-semibold">Product image<input className="field mt-2" type="file" accept="image/jpeg,image/png,image/webp" multiple required={electronicsListingMode} onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 8))} /></label>
         <p className="mt-2 text-xs text-[var(--muted)]">Images are compressed to WebP and 1200 px before upload. Up to eight photos.</p>
         {files.length > 0 && <p className="mt-2 text-sm">{files.length} photo(s) selected</p>}
+        {barcodeSource && <p className="mt-2 text-xs text-[var(--muted)]">Product details were looked up via {barcodeSource}. Verify the information before publishing; upload your own product photo.</p>}
       </section>}
-      {butcheryListingMode ? <section className="card space-y-4 p-4">
+      {electronicsListingMode ? <section className="card space-y-4 p-4">
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" className="btn btn-light" onClick={() => setBarcodeScannerOpen(true)}>Scan Barcode</button>
+          <button type="button" className="btn btn-light" onClick={() => setElectronicsEntryMode("manual")}>Enter Manually</button>
+        </div>
+        <label className="block text-sm font-semibold">Subcategory group
+          <select className="field mt-1" required value={electronicsGroupId} onChange={(event) => {
+            setElectronicsGroupId(event.target.value);
+            setCatalogueCategoryId(event.target.value);
+            setElectronicsProductTypeId("");
+            setSubcategoryId("");
+          }}>
+            <option value="">Choose a group</option>
+            {electronicsCatalogueGroups.map((group) => <option value={group.id} key={group.id}>{group.name}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm font-semibold">Product type
+          <select className="field mt-1" required disabled={!electronicsGroupId} value={electronicsProductTypeId} onChange={(event) => {
+            setElectronicsProductTypeId(event.target.value);
+            setSubcategoryId(event.target.value);
+          }}>
+            <option value="">Choose a product type</option>
+            {electronicsProductTypes.map((type) => <option value={type.id} key={type.id}>{type.name}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm font-semibold">Brand
+          <input className="field mt-1" required maxLength={100} value={electronicsBrand} onChange={(event) => setElectronicsBrand(event.target.value)} />
+        </label>
+        <label className="block text-sm font-semibold">Model / variant name
+          <input className="field mt-1" maxLength={80} placeholder="e.g. TWS-10 or 20W Fast" value={electronicsModelName} onChange={(event) => setElectronicsModelName(event.target.value)} />
+        </label>
+        <label className="block text-sm font-semibold">Description
+          <textarea className="field mt-1" rows={3} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} />
+        </label>
+        <label className="block text-sm font-semibold">Barcode
+          <input className="field mt-1" inputMode="numeric" maxLength={14} value={barcode} onChange={(event) => { setBarcode(event.target.value.replace(/\D/g, "")); setBarcodeSource(""); }} />
+        </label>
+        <label className="block text-sm font-semibold">Price in Rand<div className="relative mt-1"><span className="absolute left-3 top-3 text-[var(--muted)]">R</span><input className="field pl-8" required inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} /></div></label>
+        {price && Number(price.replace(",", ".")) > 0 && <p className="text-sm text-[var(--muted)]">Customer price: {zar(Math.round(Number(price.replace(",", ".")) * 100))}</p>}
+        {!electronicsCatalogueGroups.length && <p className="text-sm text-[var(--danger)]" role="alert">No Electronics groups are selected for your shop. Update your business category setup first.</p>}
+      </section> : butcheryListingMode ? <section className="card space-y-4 p-4">
         <p className="text-sm text-[var(--text-2)]">List meat by pack or kilogram. Your signup selections limit which departments you can use.</p>
         <label className="block text-sm font-semibold">Item name<input className="field mt-1" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
         <label className="block text-sm font-semibold">Description<textarea className="field mt-1" rows={3} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
@@ -893,8 +1067,12 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         </div>
         </>}
       </section>}
-      <button className="btn btn-primary w-full" aria-busy={busy} disabled={busy || Boolean(deletingImageId) || (livestockListingMode && !livestockListingsReady)}>{busy ? "Saving..." : localMarketMode || livestockListingMode ? "Save listing" : "Save item"}</button>
+      <button className="btn btn-primary w-full" aria-busy={busy} disabled={busy || Boolean(deletingImageId) || (livestockListingMode && !livestockListingsReady)}>{busy ? "Saving..." : localMarketMode || livestockListingMode ? "Save listing" : electronicsListingMode ? "Save product" : "Save item"}</button>
       {!isNew && <button className="vendor-danger-action w-full" type="button" aria-busy={busy} disabled={busy || Boolean(deletingImageId)} onClick={() => void deleteItem()}>Delete item</button>}
     </form>
+    {barcodeScannerOpen && <BarcodeScannerModal
+      onDetected={handleBarcodeDetected}
+      onClose={() => setBarcodeScannerOpen(false)}
+    />}
   </main>;
 }

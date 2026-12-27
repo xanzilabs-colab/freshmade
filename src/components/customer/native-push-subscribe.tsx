@@ -3,7 +3,7 @@
 import { PushNotifications } from "@capacitor/push-notifications";
 import { useEffect, useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
-import { isNativeFirebaseMessagingConfigured } from "@/lib/native-push-capabilities";
+import { getNativeFirebaseMessagingStatus, nativeFirebaseMessagingSetupMessage } from "@/lib/native-push-capabilities";
 
 type AppRole = "customer" | "vendor" | "driver" | "admin";
 type Appearance = "default" | "order-switch" | "account-switch";
@@ -53,16 +53,16 @@ export function NativePushSubscribe({ embedded = false, onEnabled, app = "custom
   useEffect(() => {
     let active = true;
     void (async () => {
-      const appFirebaseConfigured = await isNativeFirebaseMessagingConfigured();
+      const firebaseStatus = await getNativeFirebaseMessagingStatus();
       const response = await fetch("/api/push/subscribe", { cache: "no-store" });
       if (!response.ok) throw new Error("Could not check native notification settings.");
       const result = await response.json() as { nativePushConfigured?: boolean };
-      if (!appFirebaseConfigured) {
+      if (firebaseStatus !== "configured") {
         if (!active) return;
         setConfigured(false);
         setEnabled(false);
         setConfigurationCheckFailed(false);
-        setMessage("This app build is missing its Firebase Android configuration. Add this app's google-services.json and rebuild before enabling push notifications.");
+        setMessage(nativeFirebaseMessagingSetupMessage(firebaseStatus));
         return;
       }
       if (!result.nativePushConfigured) {
@@ -120,10 +120,11 @@ export function NativePushSubscribe({ embedded = false, onEnabled, app = "custom
     setBusy(true);
     setMessage("");
     try {
-      if (!await isNativeFirebaseMessagingConfigured()) {
+      const firebaseStatus = await getNativeFirebaseMessagingStatus();
+      if (firebaseStatus !== "configured") {
         setConfigured(false);
         setMessageKind("error");
-        setMessage("This app build is missing its Firebase Android configuration. Add this app's google-services.json and rebuild before enabling push notifications.");
+        setMessage(nativeFirebaseMessagingSetupMessage(firebaseStatus));
         return;
       }
       if (app === "customer") await ensureCustomerSession();

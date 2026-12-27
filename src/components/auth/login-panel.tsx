@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { startGoogleAuth } from "@/lib/supabase/google";
+import { appAuthCallbackUrl } from "@/lib/supabase/auth-callback-url";
 import { whatsappAuthEnabled } from "@/lib/whatsapp-auth";
 import { PasswordInput } from "./password-input";
 import { VendorSignupCategoryFields } from "./vendor-signup-category-fields";
@@ -38,8 +39,8 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
     const oauth = new URLSearchParams(window.location.search).get("oauth");
     if (oauth) {
       setError(oauth === "retry"
-        ? "Your Google sign-in session expired before returning. Please try again in this browser."
-        : "Google sign-in could not be completed. Please try again or choose another sign-in method.");
+        ? "Your sign-in session expired before returning. Please try again in this browser."
+        : "Sign-in could not be completed. Please try again or choose another sign-in method.");
     }
   }, []);
 
@@ -123,8 +124,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
           }
         } else if (useEmailPassword) {
           const normalizedEmail = email.trim().toLowerCase();
-          const callbackUrl = new URL("/auth/callback", window.location.origin);
-          callbackUrl.searchParams.set("app", "vendor");
+          const callbackUrl = appAuthCallbackUrl("vendor");
           if (signingUp && emailSignupPending) {
             const { error: resendError } = await supabase.auth.resend({
               type: "signup",
@@ -161,6 +161,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
               email: normalizedEmail,
               options: {
                 shouldCreateUser: signingUp,
+                emailRedirectTo: appAuthCallbackUrl("vendor").toString(),
                 ...(signingUp ? { data: { full_name: fullName, business_name: businessName } } : {}),
               },
             });

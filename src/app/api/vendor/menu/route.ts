@@ -11,10 +11,12 @@ import { localMarketProductCategories } from "@/lib/local-markets-server";
 import { localMarketOrderName } from "@/lib/local-markets";
 import { livestockColorError, livestockListingName, LivestockMenuSchema } from "@/lib/livestock-listings";
 import { isMissingLivestockProductColumns, livestockListingSchemaInstalled, livestockProductCategories } from "@/lib/livestock-server";
-import { ButcheryMenuSchema, LocalMarketMenuSchema, VendorMenuCreateSchema } from "@/lib/vendor-menu-schema";
+import { ButcheryMenuSchema, ElectronicsMenuSchema, LocalMarketMenuSchema, VendorMenuCreateSchema } from "@/lib/vendor-menu-schema";
 import { resolveButcheryProductClassification, saveButcheryProductClassification } from "@/lib/butchery-menu";
 import { fetchAllPages, isPostgrestCode } from "@/lib/supabase/paginate";
 import { BUTCHERY_VENDOR_DEPARTMENT_ACCESS } from "@/lib/shop/taxonomy";
+import { ELECTRONICS_ACCESSORY_GROUPS } from "@/lib/electronics-taxonomy";
+import { saveElectronicsMenuItem } from "@/lib/electronics-menu-server";
 import {
   isMissingShopCatalogueProductSubcategoryColumn,
   isMissingVendorMenuProductClassificationColumn,
@@ -43,7 +45,7 @@ export async function GET() {
       fetchAllPages((from, to) => admin.from("shop_catalogue_departments")
         .select("id,name,sort_order").order("sort_order").order("name").order("id").range(from, to)),
       fetchAllPages((from, to) => admin.from("shop_catalogue_categories")
-        .select("id,department_id,name,sort_order").order("sort_order").order("name").order("id").range(from, to)),
+        .select("id,department_id,slug,name,sort_order").order("sort_order").order("name").order("id").range(from, to)),
       fetchAllPages((from, to) => admin.from("shop_catalogue_subcategories")
         .select("id,category_id,name,sort_order").order("sort_order").order("name").order("id").range(from, to)),
       vendorCategorySlugs(admin, vendor.id, vendor.category_id),
@@ -121,6 +123,8 @@ export async function GET() {
     const livestockMode = !localMarketMode && canManageLivestockMenu(categorySlugs);
     const butcheryMode = !localMarketMode && !livestockMode
       && (categorySlugs.includes("butcheries") || categorySlugs.includes("butchery"));
+    const electronicsMode = !localMarketMode && !livestockMode && !butcheryMode
+      && categorySlugs.includes("electronics-accessories");
     const livestockCategories = livestockMode ? await livestockProductCategories(admin) : [];
     const livestockListingsReady = livestockMode ? await livestockListingSchemaInstalled(admin) : true;
     const products = (data ?? []).map((product) => {
@@ -163,6 +167,10 @@ export async function GET() {
       livestockCategories,
       livestockListingsReady,
       butcheryMode,
+      electronicsMode,
+      allowedElectronicsGroupSlugs: electronicsMode
+        ? ELECTRONICS_ACCESSORY_GROUPS.filter((group) => categorySlugs.includes(group.slug)).map((group) => group.slug)
+        : [],
       butcheryDepartments: butcheryMode
         ? (departmentResult.data ?? []).filter((department) => department.name === "Butchery")
         : [],
@@ -180,6 +188,8 @@ export async function POST(request: Request) {
     const localMarketMode = categorySlugs.includes("local-markets") || vendor.department === "gardens_local_market";
     const butcheryMode = !localMarketMode && !canManageLivestockMenu(categorySlugs)
       && (categorySlugs.includes("butcheries") || categorySlugs.includes("butchery"));
+    const electronicsMode = !localMarketMode && !canManageLivestockMenu(categorySlugs)
+      && !butcheryMode && categorySlugs.includes("electronics-accessories");
     if (localMarketMode) {
       const body = await request.json();
       const input = LocalMarketMenuSchema.parse(body);
@@ -245,6 +255,11 @@ export async function POST(request: Request) {
       await saveButcheryProductClassification(
         admin, vendor.id, productId, classification, input.subcategoryId, input.sellingUnit,
       );
+      return Response.json({ productId }, { status: 201 });
+    }
+    if (electronicsMode) {
+      const input = ElectronicsMenuSchema.parse(await request.json());
+      const productId = await saveElectronicsMenuItem(admin, vendor.id, categorySlugs, input);
       return Response.json({ productId }, { status: 201 });
     }
     if (canManageLivestockMenu(categorySlugs)) {

@@ -86,3 +86,19 @@ export const ButcheryMenuSchema = z.object({
 }).refine((value) => value.availableForDelivery || value.availableForCollection, {
   message: "Choose delivery, collection, or both for this item.",
 });
+
+export const ElectronicsMenuSchema = z.object({
+  groupId: z.string().uuid(),
+  productTypeId: z.string().uuid(),
+  brand: z.string().trim().min(1).max(100),
+  modelName: z.string().trim().max(80).default(""),
+  description: z.string().trim().max(500).default(""),
+  barcode: z.string().trim().regex(/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/).nullable().default(null),
+  barcodeSource: z.enum(["upcitemdb", "open-products-facts"]).nullable().default(null),
+  priceCents: z.number().int().min(1).max(1_000_000),
+  isAvailable: z.boolean().default(true),
+  availableForDelivery: z.boolean().default(true),
+  availableForCollection: z.boolean().default(true),
+}).refine((value) => value.availableForDelivery || value.availableForCollection, {
+  message: "Choose delivery, collection, or both for this item.",
+});

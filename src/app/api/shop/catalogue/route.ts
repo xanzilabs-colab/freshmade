@@ -46,6 +46,22 @@ type VendorCatalogueProduct = {
   stock_count: number;
 };
 
+type ElectronicsProduct = {
+  id: string;
+  vendor_id: string;
+  name: string;
+  description: string | null;
+  barcode: string | null;
+  price_cents: number;
+  department_id: string | null;
+  category_id: string | null;
+  subcategory_id: string | null;
+  attributes: Record<string, unknown> | null;
+  track_stock: boolean;
+  stock_count: number | null;
+  product_images: { path: string; sort_order: number }[] | null;
+};
+
 async function fetchCatalogueProducts(admin: ReturnType<typeof supabaseAdmin>, catalogueProductIds: string[]): Promise<CatalogueProduct[]> {
   const pageSize = 500;
   const rows: CatalogueProduct[] = [];
@@ -126,7 +142,7 @@ export async function GET(request: Request) {
     fetchAllPages((from, to) => admin.from("shop_catalogue_departments")
       .select("id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
     fetchAllPages((from, to) => admin.from("shop_catalogue_categories")
-      .select("id,department_id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
+      .select("id,department_id,slug,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
     fetchAllPages((from, to) => admin.from("shop_catalogue_subcategories")
       .select("id,category_id,name,sort_order").eq("is_active", true).order("sort_order").order("name").order("id").range(from, to)),
   ]);
@@ -150,7 +166,30 @@ export async function GET(request: Request) {
     console.error("Could not load Shop vendor catalogue stock.", error);
     return NextResponse.json({ error: "Could not load shop products." }, { status: 500 });
   }
-  const vendorIds = [...new Set(menuProducts.map((product) => product.vendor_id))];
+  const electronicsDepartment = departmentResult.data.find((department) => department.name === "Electronics & Accessories");
+  let electronicsProducts: ElectronicsProduct[] = [];
+  if (electronicsDepartment) {
+    const { data, error } = await fetchAllPages((from, to) => admin.from("products")
+      .select("id,vendor_id,name,description,barcode,price_cents,department_id,category_id,subcategory_id,attributes,track_stock,stock_count,product_images(path,sort_order)")
+      .eq("department_id", electronicsDepartment.id)
+      .is("catalogue_product_id", null)
+      .is("local_market_listing_id", null)
+      .is("local_market_category_id", null)
+      .eq("is_available", true)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .range(from, to));
+    if (error) {
+      console.error("Could not load direct Electronics & Accessories listings.", error);
+      return NextResponse.json({ error: "Could not load Electronics & Accessories products." }, { status: 500 });
+    }
+    electronicsProducts = ((data ?? []) as ElectronicsProduct[])
+      .filter((product) => !product.track_stock || (product.stock_count ?? 0) > 0);
+  }
+  const vendorIds = [...new Set([
+    ...menuProducts.map((product) => product.vendor_id),
+    ...electronicsProducts.map((product) => product.vendor_id),
+  ])];
   if (!vendorIds.length) {
     return NextResponse.json({ products: [], departments: departmentResult.data, categories: categoryResult.data, subcategories }, { headers: cacheHeaders });
   }
@@ -278,9 +317,13 @@ export async function GET(request: Request) {
   const eligibleMenuProductIds = menuProducts
     .filter((menuProduct) => vendorsById.has(menuProduct.vendor_id))
     .map((menuProduct) => menuProduct.id);
-  if (eligibleMenuProductIds.length) {
+  const popularProductIds = [
+    ...eligibleMenuProductIds,
+    ...electronicsProducts.filter((product) => vendorsById.has(product.vendor_id)).map((product) => product.id),
+  ];
+  if (popularProductIds.length) {
     const { data: popularProducts, error: popularityError } = await admin.rpc("market_popular_products", {
-      p_product_ids: eligibleMenuProductIds,
+      p_product_ids: popularProductIds,
     });
     if (popularityError) {
       console.error("Could not load Shop catalogue popularity.", popularityError);
@@ -354,17 +397,68 @@ export async function GET(request: Request) {
       estimatedDeliveryAt: availability?.estimatedDeliveryAt ?? null,
       vendorId: vendor.id,
       vendorSlug: vendor.slug,
+      vendorName: vendor.business_name,
       menuProductId: aggregate.menuProductId,
+    }];
+  });
+  const electronicsListings = electronicsProducts.flatMap((product) => {
+    const vendor = vendorsById.get(product.vendor_id);
+    if (!vendor) return [];
+    const category = categoriesById.get(product.category_id ?? "");
+    const department = departmentsById.get(product.department_id ?? "");
+    const productType = subcategoriesById.get(product.subcategory_id ?? "");
+    const attributes = product.attributes ?? {};
+    const stock = product.track_stock ? product.stock_count ?? 0 : 50;
+    const photo = product.product_images?.slice().sort((a, b) => a.sort_order - b.sort_order)[0];
+    const imagePath = photo?.path ?? null;
+    const fallbackImage = typeof attributes.imageUrl === "string" && attributes.imageUrl.startsWith("https://")
+      ? attributes.imageUrl
+      : null;
+    const availability = availabilityByVendor.get(vendor.id);
+    return [{
+      id: product.id,
+      name: product.name,
+      brand: typeof attributes.brand === "string" ? attributes.brand : null,
+      sizeLabel: typeof attributes.modelName === "string" ? attributes.modelName : null,
+      barcode: product.barcode,
+      priceCents: product.price_cents,
+      image: imagePath
+        ? catalogImageUrl(imagePath, (path) => admin.storage.from("product-images").getPublicUrl(path).data.publicUrl)
+        : fallbackImage,
+      departmentId: product.department_id,
+      departmentName: department?.name ?? null,
+      categoryId: product.category_id,
+      categoryName: category?.name ?? null,
+      subcategoryId: product.subcategory_id,
+      subcategoryName: productType?.name ?? null,
+      attributes: {
+        ...attributes,
+        ...(productType ? { productType: productType.name } : {}),
+      },
+      combinedStock: stock,
+      orderCount: popularity.get(product.id) ?? 0,
+      partnerCount: 1,
+      selectedVendorStock: stock,
+      stockTracked: product.track_stock,
+      availableNow: availability?.openNow ?? false,
+      businessOpenNow: availability?.businessOpenNow ?? false,
+      scheduledReleaseAt: availability?.scheduledReleaseAt ?? null,
+      estimatedDeliveryAt: availability?.estimatedDeliveryAt ?? null,
+      vendorId: vendor.id,
+      vendorSlug: vendor.slug,
+      vendorName: vendor.business_name,
+      menuProductId: product.id,
     }];
   });
 
   const from = page * pageSize;
-  const pagedProducts = products.slice(from, from + pageSize);
+  const allProducts = [...products, ...electronicsListings];
+  const pagedProducts = allProducts.slice(from, from + pageSize);
   return NextResponse.json({
     products: pagedProducts,
     page,
     pageSize,
-    hasMore: from + pageSize < products.length,
+    hasMore: from + pageSize < allProducts.length,
     departments: departments ?? [],
     categories: categories ?? [],
     subcategories,

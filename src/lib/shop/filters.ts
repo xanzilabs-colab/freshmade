@@ -28,6 +28,7 @@ export const FILTERS: Record<GroupKey, FilterDef[]> = {
   livestock: [{ key: "animal", label: "Animal" }, { key: "weight", label: "Weight" }],
   markets: common,
   "motor-care": common,
+  electronics: common,
 };
 
 export type Selected = Record<string, string[]>;

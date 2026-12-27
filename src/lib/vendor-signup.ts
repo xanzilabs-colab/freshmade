@@ -48,6 +48,9 @@ async function provisionVendor(userId: string, input: VendorProvisionInput) {
   if ((mainCategory.slug === "butchery" || mainCategory.slug === "butcheries") && subcategoryIds.length === 0) {
     throw new HttpError(400, "Choose at least one Butchery category.");
   }
+  if (mainCategory.slug === "electronics-accessories" && subcategoryIds.length === 0) {
+    throw new HttpError(400, "Choose at least one Electronics & Accessories category.");
+  }
 
   let existingVendor: { id: string; owner_id: string | null; business_name: string; email: string | null; category_id: string | null } | null = null;
   let existingProfile: { id: string } | null = null;

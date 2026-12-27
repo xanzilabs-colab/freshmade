@@ -17,12 +17,14 @@ import { isAlcoholicShopText } from "@/lib/shop/alcohol";
 import { browseChildren } from "@/lib/shop/tree";
 import type { Node } from "@/lib/shop/types";
 import { cachedFetch } from "@/lib/client-read-cache";
+import { ELECTRONICS_ACCESSORY_GROUPS } from "@/lib/electronics-taxonomy";
 
 type ShopProduct = {
   id: string;
   name: string;
   brand: string | null;
   sizeLabel: string | null;
+  barcode?: string | null;
   priceCents: number;
   image: string | null;
   departmentId: string | null;
@@ -41,6 +43,8 @@ type ShopProduct = {
   estimatedDeliveryAt: string | null;
   vendorId: string;
   vendorSlug: string;
+  vendorName?: string;
+  stockTracked?: boolean;
   menuProductId: string;
   sponsored?: boolean;
   featured?: boolean;
@@ -76,7 +80,7 @@ type CataloguePayload = {
   hasMore?: boolean;
 };
 type CatalogueDepartment = { id: string; name: string; sort_order: number };
-type CatalogueCategory = { id: string; department_id: string; name: string; sort_order: number };
+type CatalogueCategory = { id: string; department_id: string; slug: string; name: string; sort_order: number };
 type CatalogueSubcategory = { id: string; category_id: string; name: string; sort_order: number };
 type Density = "standard" | "compact" | "list";
 type GridSort = "nearest" | "popular" | "price_low" | "price_high" | "stock";
@@ -108,6 +112,7 @@ export function ShopCataloguePage({
   poultryProductCards = [],
   onDepartmentSelected,
   onAvailableGroups,
+  onBackToBrowse,
 }: {
   selectedCategory: string;
   searchQuery: string;
@@ -115,6 +120,7 @@ export function ShopCataloguePage({
   poultryProductCards?: ReactNode[];
   onDepartmentSelected?: (selected: boolean) => void;
   onAvailableGroups?: (groups: string[]) => void;
+  onBackToBrowse?: () => void;
 }) {
   const cart = useCart();
   const nav = useShopNav();
@@ -128,6 +134,11 @@ export function ShopCataloguePage({
   const [allDepartmentsOpen, setAllDepartmentsOpen] = useState(false);
   const [selectedFilters, setSelectedFilters] = useState<Selected>({});
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [electronicsGroupId, setElectronicsGroupId] = useState("");
+  const [electronicsFilterOpen, setElectronicsFilterOpen] = useState(false);
+  const [electronicsSelectedTypes, setElectronicsSelectedTypes] = useState<string[]>([]);
+  const [electronicsSelectedBrands, setElectronicsSelectedBrands] = useState<string[]>([]);
+  const [electronicsPriceRange, setElectronicsPriceRange] = useState<[number, number] | null>(null);
   const [filterSheetSection, setFilterSheetSection] = useState("");
   const [openSellersOnly, setOpenSellersOnly] = useState(false);
   const [minimumPrice, setMinimumPrice] = useState("");
@@ -401,7 +412,7 @@ export function ShopCataloguePage({
     const definitions: [string, string][] = [
       ["groceries", "Groceries"], ["butchery", "Butchery"], ["drinks", "Drinks"],
       ["liquor", "Liquor (18+)"], ["hubbly", "Hubbly"], ["livestock", "Live Stock"],
-      ["motor-care", "Motor Care"],
+      ["motor-care", "Motor Care"], ["electronics", "Electronics & Accessories"],
     ];
     for (const [key, label] of definitions) {
       if (products.some((product) => product.combinedStock > 0 && matchesShopCatalogueCategory(product, label))) groups.add(key);
@@ -645,7 +656,7 @@ export function ShopCataloguePage({
       productId: product.menuProductId,
       vendorId: product.vendorId,
       vendorSlug: product.vendorSlug,
-      vendorName: "Shop",
+      vendorName: product.vendorName ?? "Shop",
       name: product.name,
       priceCents: product.priceCents,
       qty: 1,
@@ -718,7 +729,7 @@ export function ShopCataloguePage({
   const featureProduct = sectionGrid?.products.find((product) => product.featured);
 
   // Keep these as render helpers so cart updates do not remount scroll-snap rails.
-  const renderProductCard = ({ product, variant }: { product: ShopProduct; variant: Density | "hero" }) => {
+  const renderProductCard = ({ product, variant }: { product: ShopProduct; variant: Density | "hero" | "electronics" }) => {
     const quantity = quantityFor(product.menuProductId);
     const productName = displayProductName(product.name);
     const stock = product.combinedStock;
@@ -737,7 +748,7 @@ export function ShopCataloguePage({
           ? <Image src={product.image} alt={productName} fill sizes="(max-width: 639px) 42vw, 220px" unoptimized loading="lazy" decoding="async" />
           : <span className="cm-shop-product-image-placeholder" aria-hidden="true">🛍</span>}
         {product.sponsored && <span className="cm-shop-sponsored">Sponsored</span>}
-        {variant === "standard" && (quantity > 0
+        {(variant === "standard" || variant === "electronics") && (quantity > 0
           ? <div className="cm-shop-redesign-stepper">
             <button type="button" aria-label={`Remove one ${productName}`} onClick={() => setQuantity(product.menuProductId, quantity - 1, maxQuantity, () => addProduct(product))}>−</button>
             <span>{quantity}</span>
@@ -777,7 +788,12 @@ export function ShopCataloguePage({
         <strong title={productName}>{productName}</strong>
         <small>{product.sizeLabel ?? "Standard"}</small>
         <b>{zar(product.priceCents)}</b>
-        {stock > 0 && <span className={stock <= 10 ? "cm-shop-redesign-stock is-low" : "cm-shop-redesign-stock"}>
+        {variant === "electronics" && product.attributes?.barcodeSource === "open-products-facts" && product.barcode
+          && <a className="cm-electronics-attribution" href={`https://world.openproductsfacts.org/product/${encodeURIComponent(product.barcode)}`} target="_blank" rel="noreferrer">
+            Product data: Open Products Facts (ODbL)
+          </a>}
+        {product.vendorName && variant === "electronics" && <span className="cm-electronics-seller-badge">{product.vendorName}</span>}
+        {product.stockTracked !== false && stock > 0 && <span className={stock <= 10 ? "cm-shop-redesign-stock is-low" : "cm-shop-redesign-stock"}>
           {stock > 10 ? `${stock} in stock` : `Only ${stock} left`}
         </span>}
       </div>}
@@ -787,6 +803,173 @@ export function ShopCataloguePage({
         <span>Popular near you</span><strong>{productName}</strong><small>Explore this popular collection</small>
       </button>}
     </article>;
+  };
+
+  const electronicsDepartment = departments.find((department) => department.name === "Electronics & Accessories");
+  const electronicsCategories = ELECTRONICS_ACCESSORY_GROUPS.map((group) => ({
+    ...group,
+    category: catalogueCategories.find((category) => category.department_id === electronicsDepartment?.id && category.slug === group.slug),
+  }));
+  const electronicsListings = products.filter((product) =>
+    product.departmentId === electronicsDepartment?.id
+      && product.combinedStock > 0
+      && (!search || cardText(product).includes(search)),
+  );
+  const electronicsBrands = [...new Set(electronicsListings
+    .map((product) => product.brand ?? product.attributes?.brand)
+    .filter((brand): brand is string => typeof brand === "string" && Boolean(brand.trim())))].sort();
+  const electronicsAvailableTypes = [...new Set(electronicsListings
+    .map((product) => product.subcategoryName)
+    .filter((type): type is string => Boolean(type)))];
+  const electronicsTypeOptions = ELECTRONICS_ACCESSORY_GROUPS
+    .filter((group) => !electronicsGroupId || electronicsCategories.find((entry) => entry.category?.id === electronicsGroupId)?.slug === group.slug)
+    .flatMap((group) => group.productTypes)
+    .filter((type) => electronicsAvailableTypes.includes(type));
+  const electronicsPrices = electronicsListings.map((product) => product.priceCents);
+  const electronicsMinPrice = electronicsPrices.reduce((minimum, price) => Math.min(minimum, price), Number.POSITIVE_INFINITY);
+  const electronicsMaxPrice = electronicsPrices.reduce((maximum, price) => Math.max(maximum, price), 0);
+  const resolvedElectronicsMinPrice = Number.isFinite(electronicsMinPrice) ? electronicsMinPrice : 0;
+  const electronicsFiltered = electronicsListings.filter((product) => {
+    if (electronicsGroupId && product.categoryId !== electronicsGroupId) return false;
+    const productType = product.subcategoryName ?? "";
+    if (electronicsSelectedTypes.length && !electronicsSelectedTypes.includes(productType)) return false;
+    const brand = product.brand ?? product.attributes?.brand;
+    if (electronicsSelectedBrands.length && (typeof brand !== "string" || !electronicsSelectedBrands.includes(brand))) return false;
+    if (electronicsPriceRange && (product.priceCents < electronicsPriceRange[0] || product.priceCents > electronicsPriceRange[1])) return false;
+    return true;
+  });
+
+  useEffect(() => {
+    if (selectedCategory !== "Electronics & Accessories") {
+      setElectronicsFilterOpen(false);
+      setElectronicsGroupId("");
+      setElectronicsSelectedTypes([]);
+      setElectronicsSelectedBrands([]);
+      setElectronicsPriceRange(null);
+      return;
+    }
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setElectronicsFilterOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [selectedCategory]);
+
+  const renderElectronicsView = () => {
+    const toggleSelection = (items: string[], value: string, update: (next: string[]) => void) => {
+      update(items.includes(value) ? items.filter((item) => item !== value) : [...items, value]);
+    };
+    const renderProduct = (product: ShopProduct) => renderProductCard({ product, variant: "electronics" });
+    const clearElectronicsFilters = () => {
+      setElectronicsSelectedTypes([]);
+      setElectronicsSelectedBrands([]);
+      setElectronicsPriceRange(null);
+    };
+    return <section className="cm-electronics-view" aria-label="Electronics & Accessories">
+      <header className="cm-electronics-header">
+        <button type="button" onClick={() => onBackToBrowse?.()} aria-label="Back to Shop">←</button>
+        <div><h1>Electronics &amp; Accessories</h1><p>Browse tech essentials from local shops.</p></div>
+        <button type="button" className="cm-electronics-filter-button" onClick={() => setElectronicsFilterOpen(true)}>Filter</button>
+      </header>
+      <div className="cm-electronics-content">
+        <section className="cm-electronics-groups" aria-label="Electronics categories">
+          {electronicsCategories.map(({ slug, name, category }) => (
+            <button
+              type="button"
+              key={slug}
+              className={`cm-electronics-group-card${electronicsGroupId === category?.id ? " is-active" : ""}`}
+              aria-pressed={electronicsGroupId === category?.id}
+              onClick={() => {
+                setElectronicsGroupId(electronicsGroupId === category?.id ? "" : category?.id ?? "");
+                setElectronicsSelectedTypes([]);
+              }}
+            >
+              <MarketCategoryIllustration name={name} />
+              <strong>{name}</strong>
+            </button>
+          ))}
+        </section>
+        {electronicsGroupId ? <section className="cm-electronics-results" aria-live="polite">
+          <header className="cm-electronics-section-heading">
+            <h2>{electronicsCategories.find((group) => group.category?.id === electronicsGroupId)?.name}</h2>
+            <button type="button" onClick={() => setElectronicsGroupId("")}>Show all groups</button>
+          </header>
+          {electronicsFiltered.length
+            ? <div className="cm-electronics-product-grid">{electronicsFiltered.map(renderProduct)}</div>
+            : <p className="cm-shop-catalogue-status">No products match this category and filter selection.</p>}
+        </section> : <div className="cm-electronics-sections">
+          {electronicsCategories.map(({ slug, name, category }) => {
+            const groupProducts = electronicsFiltered
+              .filter((product) => product.categoryId === category?.id)
+              .slice(0, 10);
+            return <section className="cm-electronics-group-section" key={slug} aria-label={name}>
+              <header className="cm-electronics-section-heading">
+                <h2>{name}</h2>
+                <button type="button" onClick={() => {
+                  setElectronicsGroupId(category?.id ?? "");
+                  setElectronicsSelectedTypes([]);
+                }}>See all</button>
+              </header>
+              {groupProducts.length
+                ? <div className="cm-electronics-section-products">{groupProducts.map(renderProduct)}</div>
+                : <p className="cm-electronics-empty">No listings yet.</p>}
+            </section>;
+          })}
+        </div>}
+        {!electronicsListings.length && <p className="cm-shop-catalogue-status">No Electronics &amp; Accessories listings are available right now.</p>}
+      </div>
+      {electronicsFilterOpen && <div className="cm-electronics-filter-backdrop" onMouseDown={(event) => {
+        if (event.target === event.currentTarget) setElectronicsFilterOpen(false);
+      }}>
+        <section className="cm-electronics-filter-sheet" role="dialog" aria-modal="true" aria-labelledby="cm-electronics-filter-title">
+          <header><h2 id="cm-electronics-filter-title">Filter products</h2><button type="button" onClick={() => setElectronicsFilterOpen(false)} aria-label="Close filters">×</button></header>
+          <div className="cm-electronics-filter-content">
+            <fieldset><legend>Product Type</legend>
+              {electronicsTypeOptions.length
+                ? electronicsTypeOptions.map((type) => <label key={type}>
+                  <input type="checkbox" checked={electronicsSelectedTypes.includes(type)} onChange={() => toggleSelection(electronicsSelectedTypes, type, setElectronicsSelectedTypes)} />
+                  <span>{type}</span>
+                </label>)
+                : <p>No product types are currently listed.</p>}
+            </fieldset>
+            <fieldset><legend>Brand</legend>
+              {electronicsBrands.length
+                ? electronicsBrands.map((brand) => <label key={brand}>
+                  <input type="checkbox" checked={electronicsSelectedBrands.includes(brand)} onChange={() => toggleSelection(electronicsSelectedBrands, brand, setElectronicsSelectedBrands)} />
+                  <span>{brand}</span>
+                </label>)
+                : <p>No brands are currently listed.</p>}
+            </fieldset>
+            <fieldset><legend>Price range</legend>
+              <div className="cm-electronics-price-labels">
+                <span>{zar(electronicsPriceRange?.[0] ?? resolvedElectronicsMinPrice)}</span>
+                <span>{zar(electronicsPriceRange?.[1] ?? electronicsMaxPrice)}</span>
+              </div>
+              <div className="cm-electronics-range">
+                  <input aria-label="Minimum price" type="range" min={resolvedElectronicsMinPrice} max={Math.max(resolvedElectronicsMinPrice, electronicsMaxPrice)} step="100" value={electronicsPriceRange?.[0] ?? resolvedElectronicsMinPrice} onChange={(event) => {
+                  const low = Math.min(Number(event.target.value), electronicsPriceRange?.[1] ?? electronicsMaxPrice);
+                  setElectronicsPriceRange([low, electronicsPriceRange?.[1] ?? electronicsMaxPrice]);
+                }} />
+                  <input aria-label="Maximum price" type="range" min={resolvedElectronicsMinPrice} max={Math.max(resolvedElectronicsMinPrice, electronicsMaxPrice)} step="100" value={electronicsPriceRange?.[1] ?? electronicsMaxPrice} onChange={(event) => {
+                    const high = Math.max(Number(event.target.value), electronicsPriceRange?.[0] ?? resolvedElectronicsMinPrice);
+                    setElectronicsPriceRange([electronicsPriceRange?.[0] ?? resolvedElectronicsMinPrice, high]);
+                }} />
+              </div>
+              <p>Prices range from {zar(resolvedElectronicsMinPrice)} to {zar(electronicsMaxPrice)}.</p>
+            </fieldset>
+          </div>
+          <footer>
+            <button type="button" onClick={clearElectronicsFilters}>Clear</button>
+            <button type="button" onClick={() => setElectronicsFilterOpen(false)}>Show {electronicsFiltered.length} results</button>
+          </footer>
+        </section>
+      </div>}
+    </section>;
   };
 
   const renderFreshMarketCard = ({ listing, compact = false }: { listing: FreshListing; compact?: boolean }) => {
@@ -919,6 +1102,8 @@ export function ShopCataloguePage({
     </section>)}
   </div>;
   if (loadError) return <div className="cm-shop-catalogue-status" role="alert">{loadError}</div>;
+
+  if (selectedCategory === "Electronics & Accessories") return renderElectronicsView();
 
   if (sectionGrid) {
     return <>{renderFilterSheet()}{renderTaxonomyNavigation()}<main className="cm-shop-section-grid-view" ref={gridRef} aria-label={`${sectionGrid.title} products`}>

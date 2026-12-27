@@ -58,7 +58,12 @@ export function AppLinkHandler() {
         target = `/auth/native-oauth-callback?${callbackParams.toString()}`;
       }
       const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-      if (target !== current) router.replace(target);
+      if (target === current) return;
+      if (isNativeOAuthCallback || isHttpsOAuthCallback) {
+        window.location.replace(target);
+      } else {
+        router.replace(target);
+      }
     };
     let listenersHandles: { remove: () => Promise<void> }[] = [];
     const listeners = Promise.all([

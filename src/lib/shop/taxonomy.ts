@@ -1,7 +1,7 @@
 import type { GroupKey } from "./types";
 
 export const GROUP_ORDER: GroupKey[] = [
-  "all", "groceries", "butchery", "drinks", "liquor", "hubbly", "livestock", "markets", "motor-care",
+  "all", "groceries", "butchery", "drinks", "liquor", "hubbly", "livestock", "markets", "motor-care", "electronics",
 ];
 
 export const BUTCHERY_VENDOR_SUBCATEGORIES = [

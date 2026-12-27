@@ -6,7 +6,7 @@ import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 import { nativePushTokenKey } from "@/components/customer/native-push-subscribe";
-import { isNativeFirebaseMessagingConfigured } from "@/lib/native-push-capabilities";
+import { getNativeFirebaseMessagingStatus, nativeFirebaseMessagingSetupMessage } from "@/lib/native-push-capabilities";
 
 type AppRole = "customer" | "vendor" | "driver" | "admin";
 type LocationState = "checking" | "granted" | "prompt" | "denied" | "unsupported";
@@ -104,6 +104,7 @@ export function AppPermissionPrompt({ app }: { app: AppRole }) {
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushSupported, setPushSupported] = useState(false);
   const [locationSupported, setLocationSupported] = useState(false);
+  const [nativePushSetupMessage, setNativePushSetupMessage] = useState("");
   const dismissedKey = `freshamade-permission-prompt-dismissed:${app}`;
 
   const wasDismissed = useCallback(() => {
@@ -120,12 +121,18 @@ export function AppPermissionPrompt({ app }: { app: AppRole }) {
     setLocationSupported(location !== "unsupported");
     setLocationGranted(location === "granted");
     if (Capacitor.isNativePlatform()) {
-      const appFirebaseConfigured = await isNativeFirebaseMessagingConfigured();
+      const firebaseStatus = await getNativeFirebaseMessagingStatus();
       const response = await fetch("/api/push/subscribe", { cache: "no-store" });
       if (!response.ok) throw new Error("Could not check native notification settings.");
       const settings = await response.json() as { nativePushConfigured?: boolean };
+      const appFirebaseConfigured = firebaseStatus === "configured";
       const supported = appFirebaseConfigured && settings.nativePushConfigured === true;
       setPushSupported(supported);
+      setNativePushSetupMessage(!appFirebaseConfigured
+        ? nativeFirebaseMessagingSetupMessage(firebaseStatus)
+        : settings.nativePushConfigured
+          ? ""
+          : "Fetcha’s server-side Firebase credentials are not configured yet, so push delivery cannot be enabled.");
       const enabled = supported && Boolean(localStorage.getItem(nativePushTokenKey()));
       setPushEnabled(enabled);
       return { locationNeedsPermission: location !== "granted" && location !== "unsupported", pushNeedsSetup: supported && !enabled };
@@ -189,10 +196,10 @@ export function AppPermissionPrompt({ app }: { app: AppRole }) {
       {locationSupported && !locationGranted && <LocationPermissionSettings app={app} embedded onGranted={() => { setLocationGranted(true); finishIfEnabled(); }} />}
       {pushSupported && !pushEnabled && <PushSubscribe app={app} embedded onEnabled={() => { setPushEnabled(true); finishIfEnabled(); }} />}
       {Capacitor.isNativePlatform() && !pushSupported && <p className="cm-permission-status" role="status">
-        Notifications can’t be enabled in this app build yet. It needs its Firebase Android configuration before Android can register this device for push.
+        {nativePushSetupMessage || "Native notifications are not configured for this app yet."}
       </p>}
-      {!locationSupported && !pushSupported && <p className="cm-permission-status" role="status">
-        {Capacitor.isNativePlatform() ? "Native notifications are not configured for this app yet." : "This browser does not support location or push notifications."}
+      {!locationSupported && !pushSupported && !Capacitor.isNativePlatform() && <p className="cm-permission-status" role="status">
+        This browser does not support location or push notifications.
       </p>}
       <button className="cm-button cm-button--secondary cm-permission-secondary" type="button" onClick={dismiss}>Not now</button>
     </section>

@@ -7,7 +7,8 @@ export type GroupKey =
   | "hubbly"
   | "livestock"
   | "markets"
-  | "motor-care";
+  | "motor-care"
+  | "electronics";
 
 export interface Node {
   id: string;
