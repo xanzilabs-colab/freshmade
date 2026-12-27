@@ -8,6 +8,7 @@ import { CustomerBottomNav } from "./bottom-nav";
 import { CustomerSession } from "./cart-store";
 import { CustomerAddressPicker } from "./customer-address-picker";
 import { CustomerFooter } from "./customer-footer";
+import { shouldRenderCustomerChrome } from "@/lib/customer-chrome-routing";
 
 export function CustomerChrome() {
   const path = usePathname();
@@ -18,7 +19,7 @@ export function CustomerChrome() {
     setFooterHost(document.querySelector<HTMLElement>(".customer-app"));
   }, [path]);
 
-  if (path === "/" || path.startsWith("/vendor") || path.startsWith("/driver") || path.startsWith("/admin") || path.startsWith("/api/")) return null;
+  if (!shouldRenderCustomerChrome(path)) return null;
   return <>
     {!path.startsWith("/orders") && <CustomerSession />}
     <CustomerAddressPicker />

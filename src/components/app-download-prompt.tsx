@@ -25,6 +25,8 @@ export function AppDownloadPrompt() {
   const [showIosInstructions, setShowIosInstructions] = useState(false);
 
   useEffect(() => {
+    if (window.location.pathname === "/auth" || window.location.pathname.startsWith("/auth/")) return;
+
     const userAgent = navigator.userAgent;
     if (isStandaloneWebApp() || appConfig.androidApps.some((app) => userAgent.includes(app.userAgent))) return;
 
