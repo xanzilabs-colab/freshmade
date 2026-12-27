@@ -4735,11 +4735,11 @@ html body .cm-active-order{background:var(--fm-teal-dark)!important}
 .cm-account-notification-copy{display:grid;gap:2px;min-width:0}
 .cm-account-notification-copy strong{font-size:15px;font-weight:650}
 .cm-account-notification-copy small{color:var(--fm-mute);font-size:12px;line-height:1.35}
-.cm-account-switch{position:relative;width:50px;height:30px;border-radius:999px;background:#cfd8d6;transition:background .15s}
+.ar .cm-account-switch{position:relative;width:50px;height:30px;padding:0;border:0;border-radius:999px;background:#cfd8d6;appearance:none;-webkit-appearance:none;transition:background .15s}
 .cm-account-switch::after{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;content:"";transition:transform .15s}
-.cm-account-switch[aria-checked=true]{background:var(--fm-teal)}
+.ar .cm-account-switch[aria-checked=true]{background:var(--fm-teal)}
 .cm-account-switch[aria-checked=true]::after{transform:translateX(20px)}
-.cm-account-switch:disabled{cursor:not-allowed;opacity:.5}
+.ar .cm-account-switch:disabled{cursor:not-allowed;opacity:.65}
 .cm-account-channel-card>.cm-settings-inline{display:inline-block;margin:0 0 12px 52px}
 .cm-account-channel-card>.cm-push-settings{margin:0;padding:0;border:0;background:transparent;box-shadow:none}
 .cm-account-notification-test{grid-column:2/4;justify-self:start;color:var(--fm-teal-dark);font-size:12px;font-weight:750}

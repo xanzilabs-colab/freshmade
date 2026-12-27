@@ -3,6 +3,7 @@ type ShopCatalogueCategoryProduct = {
   departmentName: string | null;
   categoryName: string | null;
   subcategoryName?: string | null;
+  isButchery?: boolean;
 };
 
 const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -32,7 +33,7 @@ export function matchesShopCatalogueCategory(
   const isMaizeProduct = /\b(?:maize|maizemeal|mealie|mielie)\b/.test(name);
 
   if (!label || label === "all items" || label === "all") return true;
-  if (label === "butchery") return department === "butchery";
+  if (label === "butchery") return product.isButchery === true || department === "butchery";
   if (/^(food|kotas?|wings|desserts?|frozen treats|chips|shisanyama|plates|burgers?|baked)$/.test(label)) return false;
   if (/^(maize|maize meal|mealie meal|mielie meal)$/.test(label)) return isMaizeProduct || department === "maize" || category === "maize";
   if (/^(bakery|bread|bread rolls wraps bagels)$/.test(label) && isMaizeProduct) return false;

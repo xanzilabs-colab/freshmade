@@ -90,6 +90,15 @@ describe("matchesShopCatalogueCategory", () => {
     expect(matchesShopCatalogueCategory(groceries, "Fresh from local markets")).toBe(false);
   });
 
+  it("keeps explicitly tagged butcher listings in the Butchery group", () => {
+    expect(matchesShopCatalogueCategory({
+      name: "Beef mince",
+      departmentName: null,
+      categoryName: null,
+      isButchery: true,
+    }, "Butchery")).toBe(true);
+  });
+
   it("keeps maize meal in Maize rather than imported bakery and bread categories", () => {
     const maize = {
       name: "White maize meal 5kg",

@@ -13,7 +13,13 @@ export async function GET() {
   try {
     const admin = supabaseAdmin({ signal: AbortSignal.timeout(15_000) });
     const { data: category, error: categoryError } = await admin.from("categories")
-      .select("id").eq("slug", "butcheries").is("parent_id", null).maybeSingle();
+      .select("id")
+      .in("slug", ["butcheries", "butchery"])
+      .is("parent_id", null)
+      .eq("is_active", true)
+      .order("slug")
+      .limit(1)
+      .maybeSingle();
     if (categoryError) throw categoryError;
     if (!category) return NextResponse.json({ products: [] }, { headers: cacheHeaders });
 

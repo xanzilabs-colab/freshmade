@@ -133,6 +133,7 @@ export function ShopCataloguePage({
   const [minimumPrice, setMinimumPrice] = useState("");
   const [maximumPrice, setMaximumPrice] = useState("");
   const [freshListings, setFreshListings] = useState<FreshListing[]>([]);
+  const [freshMarketError, setFreshMarketError] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [sectionGrid, setSectionGrid] = useState<Section | null>(null);
@@ -236,9 +237,11 @@ export function ShopCataloguePage({
         const marketBody = await marketResponse.json() as { listings?: FreshListing[]; error?: string };
         if (!marketResponse.ok) throw new Error(marketBody.error ?? "Could not load fresh market listings.");
         setFreshListings(Array.isArray(marketBody.listings) ? marketBody.listings : []);
+        setFreshMarketError("");
       } catch (reason) {
         if (!active) return;
         setFreshListings([]);
+        setFreshMarketError(reason instanceof Error ? reason.message : "Could not load fresh market listings.");
         console.error("Could not load Fresh Market listings.", reason);
       }
     }).catch((reason: unknown) => {
@@ -858,7 +861,7 @@ export function ShopCataloguePage({
   };
 
   const renderFreshMarketBand = (asGrid = false) => {
-    if (!showMarketBand) return null;
+    if (!showMarketBand && selectedCategory !== "Fresh from local markets") return null;
     const section: Section = { id: "fresh-market", title: "Fresh from local markets", subtitle: "Fresh produce from local markets near you. Choose the pack and price that suits you.", products: [], variant: "standard" };
     return <section className="cm-fresh-market-band" aria-label="Fresh from local markets">
       <header className="cm-shop-redesign-section-heading">
@@ -885,6 +888,14 @@ export function ShopCataloguePage({
           </div>
           <button className="cm-shop-carousel-arrow cm-shop-carousel-arrow--right" type="button" aria-label="Scroll fresh produce right" onClick={(event) => scrollCarousel(event.currentTarget.parentElement?.querySelector<HTMLDivElement>(".cm-fresh-market-carousel") ?? null, 1)}>›</button>
         </div>)}
+      {!localMarketProductCards.length && !marketResults.length && <p
+        className="cm-shop-catalogue-status"
+        role={freshMarketError ? "alert" : "status"}
+      >
+        {freshMarketError
+          ? `Fresh market listings could not load: ${freshMarketError}`
+          : "No active fresh market listings are available right now. Sellers need to publish an approved listing with available stock."}
+      </p>}
     </section>;
   };
 
@@ -960,9 +971,21 @@ export function ShopCataloguePage({
     </button>
     {hasActiveFilters && !visibleProducts.length && <section className="cm-shop-catalogue-status"><p>No matches</p><button type="button" onClick={clearFilters}>Clear filters</button></section>}
     {groupKey === "livestock" && renderPoultryBand()}
-    {categoryIsGardens && renderFreshMarketBand(true)}
-    {renderCarousel({ id: "best-sellers", title: "Best sellers", subtitle: "Popular items in this section", products: bestSellers, variant: "standard" })}
-    {!bestSellers.length && !departmentTiles.length && !poultryProductCards.length && !showMarketBand
+    {groupKey === "markets" && renderFreshMarketBand(true)}
+    {groupKey === "butchery"
+      ? <section className="cm-shop-department-products" aria-label="Butchery listings">
+        <header className="cm-shop-redesign-section-heading">
+          <div><h2>Butchery listings</h2><p>Available cuts and products from nearby butchers.</p></div>
+          <span>{visibleProducts.length} listings</span>
+        </header>
+        {visibleProducts.length
+          ? <div className="cm-shop-category-grid">{visibleProducts.map((product) => renderProductCard({ product, variant: "standard" }))}</div>
+          : <p className="cm-shop-catalogue-status" role="status">
+            {hasActiveFilters ? "No butchery listings match these filters." : "No active butchery listings are available near you right now."}
+          </p>}
+      </section>
+      : groupKey !== "markets" && renderCarousel({ id: "best-sellers", title: "Best sellers", subtitle: "Popular items in this section", products: bestSellers, variant: "standard" })}
+    {groupKey !== "markets" && groupKey !== "butchery" && !bestSellers.length && !departmentTiles.length && !poultryProductCards.length && !showMarketBand
       && <p className="cm-shop-catalogue-status">No products are available in this section.</p>}
   </div>;
 

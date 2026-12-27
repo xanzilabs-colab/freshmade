@@ -26,6 +26,7 @@
 .DS_Store
 *.pem
 client_secret_*.json
+fetcha-29212-firebase-adminsdk-fbsvc-2870da9c1a.json
 /android/app/google-services.json
 /android/app/src/*/google-services.json
 /android/keystore.properties

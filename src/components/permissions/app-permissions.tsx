@@ -188,6 +188,9 @@ export function AppPermissionPrompt({ app }: { app: AppRole }) {
       <p className="cm-permission-intro">Allow location and notifications so Fetcha can provide relevant updates. You can change these later in account settings.</p>
       {locationSupported && !locationGranted && <LocationPermissionSettings app={app} embedded onGranted={() => { setLocationGranted(true); finishIfEnabled(); }} />}
       {pushSupported && !pushEnabled && <PushSubscribe app={app} embedded onEnabled={() => { setPushEnabled(true); finishIfEnabled(); }} />}
+      {Capacitor.isNativePlatform() && !pushSupported && <p className="cm-permission-status" role="status">
+        Notifications can’t be enabled in this app build yet. It needs its Firebase Android configuration before Android can register this device for push.
+      </p>}
       {!locationSupported && !pushSupported && <p className="cm-permission-status" role="status">
         {Capacitor.isNativePlatform() ? "Native notifications are not configured for this app yet." : "This browser does not support location or push notifications."}
       </p>}
