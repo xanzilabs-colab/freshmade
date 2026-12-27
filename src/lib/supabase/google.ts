@@ -8,11 +8,16 @@ import appConfig from "../../../config/fetcha-apps.json";
 
 export type GoogleApp = "customer" | "vendor" | "driver";
 
-export async function startGoogleAuth(app: GoogleApp, linkCurrentIdentity = false) {
+export async function startGoogleAuth(
+  app: GoogleApp,
+  linkCurrentIdentity = false,
+  prompt?: "select_account",
+) {
   const native = Capacitor.isNativePlatform();
   const supabase = supabaseBrowser();
   const options = {
     redirectTo: appAuthCallbackUrl(app, app === "customer" && linkCurrentIdentity ? "link" : undefined).toString(),
+    ...(prompt ? { queryParams: { prompt } } : {}),
     ...(native ? { skipBrowserRedirect: true } : {}),
   };
   const result = linkCurrentIdentity

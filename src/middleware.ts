@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import appConfig from "../config/fetcha-apps.json";
 import { isSupabaseSessionCookie } from "./lib/supabase/cookie-options";
+import { getNativeAppForPath, getNativeAppForRequest } from "./lib/native-app-routing";
 
 const protectedApps = ["vendor", "driver", "admin"] as const;
 const protectedPrefixes = [
@@ -60,7 +61,17 @@ export async function middleware(request: NextRequest) {
     return clearLegacySharedCookies(request, NextResponse.redirect(new URL(`/#${appConfig.supportPath}`, request.url), 308));
   }
 
-  const nativeApp = appConfig.androidApps.find((app) => request.headers.get("user-agent")?.includes(app.userAgent));
+  const appHost = appConfig.androidApps.find((app) => app.host === host);
+  const portal = appConfig.portalHosts.find((item) => item.host === host);
+  const routePrefix = portal?.routePrefix;
+  const alreadyPrefixed = routePrefix && (originalPath === routePrefix || originalPath.startsWith(`${routePrefix}/`));
+  const path = routePrefix && !alreadyPrefixed && !originalPath.startsWith("/api/") && !originalPath.startsWith("/auth/")
+    ? `${routePrefix}${originalPath === "/" ? "" : originalPath}`
+    : appHost && originalPath === "/"
+      ? appHost.startPath
+      : originalPath;
+  const rewriteUrl = path === originalPath ? null : new URL(`${path}${request.nextUrl.search}`, request.url);
+  const nativeApp = getNativeAppForRequest(host, request.headers.get("user-agent"));
   const sharedNativePath = originalPath.startsWith("/api/")
     || originalPath.startsWith("/auth/")
     || originalPath.startsWith("/_next/")
@@ -83,19 +94,10 @@ export async function middleware(request: NextRequest) {
     ))
   );
   if (deniedNativePath && nativeApp) {
-    return clearLegacySharedCookies(request, NextResponse.redirect(new URL(nativeApp.startPath, `https://${nativeApp.host}`)));
+    const targetApp = getNativeAppForPath(path, nativeApp);
+    return clearLegacySharedCookies(request, NextResponse.redirect(new URL(targetApp.startPath, `https://${targetApp.host}`)));
   }
 
-  const appHost = appConfig.androidApps.find((app) => app.host === host);
-  const portal = appConfig.portalHosts.find((item) => item.host === host);
-  const routePrefix = portal?.routePrefix;
-  const alreadyPrefixed = routePrefix && (originalPath === routePrefix || originalPath.startsWith(`${routePrefix}/`));
-  const path = routePrefix && !alreadyPrefixed && !originalPath.startsWith("/api/") && !originalPath.startsWith("/auth/")
-    ? `${routePrefix}${originalPath === "/" ? "" : originalPath}`
-    : appHost && originalPath === "/"
-      ? appHost.startPath
-      : originalPath;
-  const rewriteUrl = path === originalPath ? null : new URL(`${path}${request.nextUrl.search}`, request.url);
   const isProtectedPrefix = protectedPrefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
   if (!protectedApps.find((name) => path === `/${name}` || path.startsWith(`/${name}/`)) && isProtectedPrefix) {
     if (!hasSessionCookie(request)) {

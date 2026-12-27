@@ -149,7 +149,7 @@ export function CustomerSignIn({ mode = "sign_in" }: { mode?: "sign_in" | "sign_
       const { error: signOutError } = await supabaseBrowser().auth.signOut();
       if (signOutError) throw signOutError;
       clearClientReadCache({ preservePublic: true });
-      window.location.assign("/account/sign-in?preserve=guest");
+      window.location.assign("/account/sign-in?preserve=guest&select_account=1");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not switch accounts.");
     } finally {
@@ -205,7 +205,8 @@ export function CustomerSignIn({ mode = "sign_in" }: { mode?: "sign_in" | "sign_
         if (signOutError) throw signOutError;
         clearClientReadCache({ preservePublic: true });
       }
-      await startGoogleAuth("customer");
+      const selectAccount = new URLSearchParams(window.location.search).get("select_account") === "1";
+      await startGoogleAuth("customer", false, selectAccount ? "select_account" : undefined);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "Google sign-in could not be started.";
       setError(message);
