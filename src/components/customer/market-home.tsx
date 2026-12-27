@@ -14,7 +14,7 @@ import { PromotionTag } from "./promotion-tag";
 import { adCampaignHref, trackAdCampaignClick } from "@/lib/ad-campaign-destination";
 import { CategoryIcon, MarketCategoryIllustration } from "@/components/category-icon";
 import { useCart } from "./cart-store";
-import { cachedFetch, peekCachedJson } from "@/lib/client-read-cache";
+import { cachedFetch, peekCachedJson, subscribeClientReadCache } from "@/lib/client-read-cache";
 import { Loader } from "@/components/ui/loader";
 import { HighVolumeNotice } from "./high-volume-notice";
 import { StockCount } from "./stock-count";
@@ -202,9 +202,9 @@ type SponsoredVendorItem = {
   adHref?: string;
   onAdClick?: () => void;
 };
-const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: Number.POSITIVE_INFINITY, browserCache: true };
-const MARKET_CONTENT_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 120_000, browserCache: true };
-const SPONSORED_LISTING_CACHE_POLICY = { maxAgeMs: 15_000, staleWhileRevalidateMs: 45_000, browserCache: true };
+const MARKET_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 7 * 24 * 60 * 60_000, browserCache: true, persist: true, scope: "public" };
+const MARKET_CONTENT_CACHE_POLICY = { maxAgeMs: 60_000, staleWhileRevalidateMs: 24 * 60 * 60_000, browserCache: true, persist: true, scope: "public" };
+const SPONSORED_LISTING_CACHE_POLICY = { maxAgeMs: 15_000, staleWhileRevalidateMs: 60 * 60_000, browserCache: true, persist: true, scope: "public" };
 const MARKET_REQUEST_TIMEOUT_MS = 20_000;
 const FOOD_CATEGORY_SLUGS = MARKETPLACE_SERVICES.find((service) => service.id === "food")?.categorySlugs ?? [];
 const SHOP_BROWSE_CATEGORIES = new Set(["drinks", "alcohol", "garden", "livestock", "spaza", "hubbly", "local-markets"]);
@@ -1121,6 +1121,7 @@ export function MarketHome({
   const [headerScrolled, setHeaderScrolled] = useState(false);
   const [homeStickyVisible, setHomeStickyVisible] = useState(false);
   const serviceTilesRef = useRef<HTMLElement | null>(null);
+  const marketCacheUrlRef = useRef("/api/market");
   const closeTimer = useRef<number | null>(null);
   const trackedSponsoredListings = useRef(new Set<string>());
   const refreshMarket = useCallback(() => setReloadCount((count) => count + 1), []);
@@ -1350,9 +1351,11 @@ export function MarketHome({
         const params = lat !== undefined && lng !== undefined
           ? `?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`
           : "";
+        const url = `/api/market${params}`;
+        marketCacheUrlRef.current = url;
         const controller = new AbortController();
         timeoutId = window.setTimeout(() => controller.abort(), MARKET_REQUEST_TIMEOUT_MS);
-        const result = await cachedFetch(`/api/market${params}`, { signal: controller.signal }, MARKET_CACHE_POLICY);
+        const result = await cachedFetch(url, { signal: controller.signal }, MARKET_CACHE_POLICY);
         if (!result.ok) {
           const errorBody = await result.json().catch(() => null) as { error?: string } | null;
           throw new Error(errorBody?.error ?? "Could not load local shops.");
@@ -1437,6 +1440,25 @@ export function MarketHome({
       window.removeEventListener("freshmade:location-updated", onLocationUpdated);
     };
   }, [reloadCount]);
+
+  useEffect(() => subscribeClientReadCache((url, scope) => {
+    if (scope !== "public" || url !== marketCacheUrlRef.current) return;
+    const cached = peekCachedJson<{
+      vendors?: Vendor[];
+      categories?: Category[];
+      area?: string;
+      popularItemsAvailable?: boolean;
+      shopVisibility?: ShopVisibilitySlot[];
+    }>(url, MARKET_CACHE_POLICY);
+    if (!cached) return;
+    setLoadError("");
+    setVendors(cached.vendors ?? []);
+    setShopVisibility(cached.shopVisibility ?? []);
+    setCategories(cached.categories ?? []);
+    setPopularItemsAvailable(cached.popularItemsAvailable ?? true);
+    setArea(cached.area ?? "Lebowakgomo");
+    setLoading(false);
+  }), []);
 
   useEffect(() => {
     if (!browseMode) return;

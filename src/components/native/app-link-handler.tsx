@@ -5,9 +5,12 @@ import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import appConfig from "../../../config/fetcha-apps.json";
 
 export function AppLinkHandler() {
+  const router = useRouter();
+
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const app = appConfig.androidApps.find((entry) => navigator.userAgent.includes(entry.userAgent));
@@ -33,7 +36,9 @@ export function AppLinkHandler() {
           console.error("Could not close the OAuth browser after receiving an app link.", error);
         });
       }
-      window.location.assign(incoming.toString());
+      const target = `${incoming.pathname}${incoming.search}${incoming.hash}`;
+      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (target !== current) router.replace(target);
     };
     let listenersHandles: { remove: () => Promise<void> }[] = [];
     const listeners = Promise.all([
@@ -59,7 +64,7 @@ export function AppLinkHandler() {
       active = false;
       void Promise.all(listenersHandles.map((handle) => handle.remove()));
     };
-  }, []);
+  }, [router]);
 
   return null;
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cachedFetch, clearClientReadCache, peekCachedJson } from "@/lib/client-read-cache";
+import { cachedFetch, clearClientReadCache, peekCachedJson, refreshCachedFetch, subscribeClientReadCache } from "@/lib/client-read-cache";
 
 afterEach(() => {
   clearClientReadCache();
@@ -92,5 +92,54 @@ describe("client read cache", () => {
     clearClientReadCache();
 
     expect(peekCachedJson("/api/vendor/menu")).toBeNull();
+  });
+
+  it("persists opted-in private reads per user and refreshes them on demand", async () => {
+    const url = "/api/account/wallet";
+    const policy = {
+      maxAgeMs: 60_000,
+      staleWhileRevalidateMs: 60_000,
+      cacheNoStore: true,
+      persist: true,
+      scope: "customer-1",
+    };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ balance: 10 }), {
+        headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" },
+      }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ balance: 20 }), {
+        headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" },
+      }));
+    const listener = vi.fn();
+    const unsubscribe = subscribeClientReadCache(listener);
+    const persisted = new Map<string, string>();
+    const localStorage = {
+      get length() { return persisted.size; },
+      getItem: (key: string) => persisted.get(key) ?? null,
+      setItem: (key: string, value: string) => { persisted.set(key, value); },
+      removeItem: (key: string) => { persisted.delete(key); },
+      key: (index: number) => [...persisted.keys()][index] ?? null,
+    };
+    vi.stubGlobal("window", { localStorage });
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const first = await cachedFetch(url, { cache: "no-store" }, policy);
+      expect(await first.json()).toEqual({ balance: 10 });
+      expect(peekCachedJson(url, policy)).toEqual({ balance: 10 });
+      expect(peekCachedJson(url, { ...policy, scope: "customer-2" })).toBeNull();
+      expect(window.localStorage.length).toBeGreaterThan(0);
+
+      const refreshed = await refreshCachedFetch(url, { cache: "no-store" }, policy);
+      expect(await refreshed.json()).toEqual({ balance: 20 });
+      expect(peekCachedJson(url, policy)).toEqual({ balance: 20 });
+      expect(listener).toHaveBeenCalledWith(url, "customer-1");
+
+      clearClientReadCache();
+      expect(window.localStorage.length).toBe(0);
+    } finally {
+      unsubscribe();
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

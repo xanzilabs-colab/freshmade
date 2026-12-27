@@ -2,6 +2,14 @@
 
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import {
+  cachedFetch,
+  clearClientReadCache,
+  peekCachedJson,
+  refreshCachedFetch,
+  subscribeClientReadCache,
+  type CachePolicy,
+} from "@/lib/client-read-cache";
 import { CustomerHeader } from "./customer-header";
 import { Loader } from "@/components/ui/loader";
 import { ensureCustomerSession } from "@/lib/customer-session";
@@ -33,6 +41,13 @@ type WalletResponse = {
   paymentEmail?: string | null;
   paymentMode?: string;
   error?: string;
+};
+
+const WALLET_CACHE_POLICY = {
+  maxAgeMs: 15_000,
+  staleWhileRevalidateMs: 7 * 24 * 60 * 60_000,
+  cacheNoStore: true,
+  persist: true,
 };
 
 type TransactionFilter = "all" | "added" | "spent";
@@ -77,6 +92,7 @@ export function CustomerWallet() {
   const [pinFeedback, setPinFeedback] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [cacheScope, setCacheScope] = useState<string | null>(null);
   const [guestSession, setGuestSession] = useState<boolean | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -96,8 +112,17 @@ export function CustomerWallet() {
     return transactionFilter === "added" ? incoming : !incoming;
   });
 
-  const load = useCallback(async () => {
-    const response = await fetch("/api/account/wallet", { cache: "no-store" });
+  const load = useCallback(async (scope: string, forceRefresh = false) => {
+    await ensureCustomerSession();
+    const { data, error: sessionError } = await supabaseBrowser().auth.getSession();
+    if (sessionError) throw sessionError;
+    if (data.session?.user.id !== scope) {
+      clearClientReadCache();
+      throw new Error("Your customer account changed. Reopen your wallet to refresh its balance.");
+    }
+    const policy: CachePolicy = { ...WALLET_CACHE_POLICY, scope };
+    const request = forceRefresh ? refreshCachedFetch : cachedFetch;
+    const response = await request("/api/account/wallet", { cache: "no-store" }, policy);
     const body = await response.json() as WalletResponse;
     if (!response.ok || !body.wallet) throw new Error(body.error ?? "Could not load your Fetcha wallet.");
     setWallet(body.wallet);
@@ -110,16 +135,47 @@ export function CustomerWallet() {
 
   useEffect(() => {
     let active = true;
+    let scope: string | null = null;
+    const applyCachedWallet = () => {
+      if (!scope) return false;
+      const policy: CachePolicy = { ...WALLET_CACHE_POLICY, scope };
+      const body = peekCachedJson<WalletResponse>("/api/account/wallet", policy);
+      if (!body?.wallet) return false;
+      setWallet(body.wallet);
+      setFetchaId(body.fetchaId ?? "");
+      setTransactions(body.transactions ?? []);
+      setSavedAccount(Boolean(body.savedAccount));
+      setPaymentEmail(body.paymentEmail ?? "");
+      setPaymentMode(body.paymentMode ?? "paystack");
+      setLoading(false);
+      return true;
+    };
+    const unsubscribe = subscribeClientReadCache((url, updatedScope) => {
+      if (url === "/api/account/wallet" && updatedScope === scope) applyCachedWallet();
+    });
     const initialize = async () => {
+      await ensureCustomerSession();
       const { data, error: sessionError } = await supabaseBrowser().auth.getSession();
       if (sessionError) throw sessionError;
-      if (active) setGuestSession(!data.session || Boolean(data.session.user.is_anonymous));
-      await ensureCustomerSession();
-      await load();
+      if (!data.session) throw new Error("Your customer session is unavailable. Please sign in again.");
+      scope = data.session.user.id;
+      if (!active) return;
+      setCacheScope(scope);
+      setGuestSession(Boolean(data.session.user.is_anonymous));
+      applyCachedWallet();
+      await load(scope);
     };
     void initialize().catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : "Could not load your Fetcha wallet.");
     }).finally(() => { if (active) setLoading(false); });
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible" && scope) {
+        void load(scope, true).catch((reason: unknown) => {
+          if (active) setError(reason instanceof Error ? reason.message : "Could not refresh your wallet.");
+        });
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
     const params = new URLSearchParams(window.location.search);
     const requestedSheet = params.get("sheet");
     if (requestedSheet === "deposit" || requestedSheet === "transfer" || requestedSheet === "pin") setWalletSheet(requestedSheet);
@@ -127,7 +183,11 @@ export function CustomerWallet() {
     if (depositState === "paid") setMessage("Your deposit was confirmed and added to your wallet.");
     else if (depositState === "cancelled") setMessage("Deposit checkout was cancelled; your wallet was not charged.");
     else if (depositState === "failed") setError("The deposit was not confirmed. No funds were added.");
-    return () => { active = false; };
+    return () => {
+      active = false;
+      unsubscribe();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [load]);
 
   function closeSheet() {
@@ -189,7 +249,8 @@ export function CustomerWallet() {
       setPinFeedback(body.message ?? `Your wallet PIN is ${changingExistingPin ? "changed" : "set"} and is required for transfers.`);
       setWalletSheet(null);
       try {
-        await load();
+        if (!cacheScope) throw new Error("The customer session is unavailable.");
+        await load(cacheScope, true);
       } catch {
         setError("Your PIN was saved, but we couldn't refresh your wallet status. Please reload the page to confirm.");
       }
@@ -258,7 +319,8 @@ export function CustomerWallet() {
         ? "Transfer complete. A WhatsApp notification has been queued for the recipient."
         : "Transfer complete.");
       try {
-        await load();
+        if (!cacheScope) throw new Error("The customer session is unavailable.");
+        await load(cacheScope, true);
       } catch {
         setError("Your transfer completed, but the wallet balance could not refresh. Reload this page to confirm the latest balance.");
       }

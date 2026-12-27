@@ -5020,6 +5020,7 @@ html body .cm-address-options-backdrop{background:rgba(0,20,19,.45)}
 .ar :focus-visible{outline:2px solid var(--a-teal);outline-offset:2px;border-radius:8px}
 .ar .ar-svg{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .ar .ar-page{width:min(100%,720px);margin:0 auto;padding:6px 16px 30px}
+.ar-account-home .ar-page{padding-top:calc(6px + env(safe-area-inset-top,0px))}
 
 /* type */
 .ar h1{font-family:inherit;font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.08;color:var(--a-ink)}

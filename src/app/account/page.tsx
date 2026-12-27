@@ -2,10 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { Capacitor } from "@capacitor/core";
 import { supabaseBrowser } from "@/lib/supabase/browser";
-import { clearClientReadCache } from "@/lib/client-read-cache";
+import {
+  cachedFetch,
+  clearClientReadCache,
+  peekCachedJson,
+  refreshCachedFetch,
+  subscribeClientReadCache,
+  type CachePolicy,
+} from "@/lib/client-read-cache";
 import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
 import { CopyBtn, Icon, NavRow, useToast } from "@/components/customer/account-ui";
@@ -13,6 +21,36 @@ import appConfig from "../../../config/fetcha-apps.json";
 import { openAppLink } from "@/lib/open-app-link";
 
 type Profile = { full_name: string | null; phone_e164: string | null; phone_verified: boolean; is_guest: boolean; fetcha_id: string };
+type ProfileResponse = { profile?: Profile; error?: string };
+type MessagesResponse = { unreadCount?: number; error?: string };
+type TicketsResponse = { tickets?: { unread?: boolean; status?: string }[]; error?: string };
+type WalletSummaryResponse = { wallet?: { balanceCents: number }; error?: string };
+type FavoritesResponse = { vendorIds?: string[]; error?: string };
+type AddressesResponse = { addresses?: unknown[]; error?: string };
+
+const ACCOUNT_CACHE_POLICY = {
+  maxAgeMs: 15_000,
+  staleWhileRevalidateMs: 7 * 24 * 60 * 60_000,
+  cacheNoStore: true,
+  persist: true,
+};
+
+async function customerCachePolicy(): Promise<CachePolicy> {
+  await ensureCustomerSession();
+  const { data, error } = await supabaseBrowser().auth.getSession();
+  if (error) throw error;
+  const scope = data.session?.user.id;
+  if (!scope) throw new Error("Could not identify the customer account for cached data.");
+  return { ...ACCOUNT_CACHE_POLICY, scope };
+}
+
+async function readAccountJson<T extends { error?: string }>(url: string, policy: CachePolicy, forceRefresh: boolean) {
+  const request = forceRefresh ? refreshCachedFetch : cachedFetch;
+  const response = await request(url, { cache: "no-store" }, policy);
+  const body = await response.json() as T;
+  if (!response.ok) throw new Error(body.error ?? "Could not load your account details.");
+  return body;
+}
 
 export default function Account() {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -26,81 +64,134 @@ export default function Account() {
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [summaryError, setSummaryError] = useState("");
   const { show, toast } = useToast();
-
-  useEffect(() => {
-    void ensureCustomerSession()
-      .then(() => fetch("/api/account/profile", { cache: "no-store" }))
-      .then(async (response) => {
-        const result = await response.json() as { profile?: Profile; error?: string };
-        if (!response.ok) throw new Error(result.error ?? "Could not load your account details.");
-        setProfile(result.profile ?? null);
-      })
-      .catch((error: unknown) => setMessage(error instanceof Error ? error.message : "Could not load your account details."));
-  }, []);
-
-  useEffect(() => {
-    void ensureCustomerSession().then(() => fetch("/api/account/messages", { cache: "no-store" }))
-      .then(async (response) => {
-        if (!response.ok) return;
-        const body = await response.json() as { unreadCount?: number };
-        setHasUnreadMessages((body.unreadCount ?? 0) > 0);
-      }).catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
-    void ensureCustomerSession().then(() => fetch("/api/support/tickets", { cache: "no-store" }))
-      .then(async (response) => {
-        if (!response.ok) return;
-        const body = await response.json() as { tickets?: { unread?: boolean; status?: string }[] };
-        const tickets = body.tickets ?? [];
-        setHasUnreadSupport(tickets.some((ticket) => ticket.unread));
-        setOpenSupportCount(tickets.filter((ticket) => ticket.status !== "resolved" && ticket.status !== "closed").length);
-      }).catch(() => undefined);
-  }, []);
+  const router = useRouter();
 
   useEffect(() => {
     let active = true;
-    async function readSummary() {
-      await ensureCustomerSession();
-      const readWallet = async () => {
-        const response = await fetch("/api/account/wallet", { cache: "no-store" });
-        const body = await response.json() as { wallet?: { balanceCents: number }; error?: string };
-        if (!response.ok || !body.wallet) throw new Error(body.error ?? "Wallet balance is unavailable.");
-        return body.wallet.balanceCents;
-      };
-      const readFavorites = async () => {
-        const response = await fetch("/api/customer/favorites", { cache: "no-store" });
-        const body = await response.json() as { vendorIds?: string[]; error?: string };
-        if (!response.ok) throw new Error(body.error ?? "Could not load saved shops.");
-        return body.vendorIds?.length ?? 0;
-      };
-      const readAddresses = async () => {
-        const response = await fetch("/api/account/addresses", { cache: "no-store" });
-        const body = await response.json() as { addresses?: unknown[]; error?: string };
-        if (!response.ok) throw new Error(body.error ?? "Could not load saved addresses.");
-        return body.addresses?.length ?? 0;
-      };
+    let policy: CachePolicy | null = null;
+    const urls = [
+      "/api/account/profile",
+      "/api/account/messages",
+      "/api/support/tickets",
+      "/api/account/wallet",
+      "/api/customer/favorites",
+      "/api/account/addresses",
+    ] as const;
+    const applyCached = (url: string) => {
+      if (!policy) return false;
+      if (url === urls[0]) {
+        const cached = peekCachedJson<ProfileResponse>(url, policy);
+        if (!cached) return false;
+        setProfile(cached.profile ?? null);
+        return true;
+      }
+      if (url === urls[1]) {
+        const cached = peekCachedJson<MessagesResponse>(url, policy);
+        if (!cached) return false;
+        setHasUnreadMessages((cached.unreadCount ?? 0) > 0);
+        return true;
+      }
+      if (url === urls[2]) {
+        const cached = peekCachedJson<TicketsResponse>(url, policy);
+        if (!cached) return false;
+        const tickets = cached.tickets ?? [];
+        setHasUnreadSupport(tickets.some((ticket) => ticket.unread));
+        setOpenSupportCount(tickets.filter((ticket) => ticket.status !== "resolved" && ticket.status !== "closed").length);
+        return true;
+      }
+      if (url === urls[3]) {
+        const cached = peekCachedJson<WalletSummaryResponse>(url, policy);
+        if (!cached?.wallet) return false;
+        setWalletBalanceCents(cached.wallet.balanceCents);
+        return true;
+      }
+      if (url === urls[4]) {
+        const cached = peekCachedJson<FavoritesResponse>(url, policy);
+        if (!cached) return false;
+        setFavoriteCount(cached.vendorIds?.length ?? 0);
+        return true;
+      }
+      if (url === urls[5]) {
+        const cached = peekCachedJson<AddressesResponse>(url, policy);
+        if (!cached) return false;
+        setAddressCount(cached.addresses?.length ?? 0);
+        return true;
+      }
+      return false;
+    };
+    const unsubscribe = subscribeClientReadCache((url, scope) => {
+      if (scope === policy?.scope) applyCached(url);
+    });
 
-      const [wallet, favorites, addresses] = await Promise.allSettled([
-        readWallet(),
-        readFavorites(),
-        readAddresses(),
+    async function load(forceRefresh: boolean) {
+      if (!policy) return;
+      const currentPolicy = policy;
+      const read = <T extends { error?: string }>(url: string) => readAccountJson<T>(url, currentPolicy, forceRefresh);
+      const [profileResult, messagesResult, ticketsResult, walletResult, favoritesResult, addressesResult] = await Promise.allSettled([
+        read<ProfileResponse>(urls[0]),
+        read<MessagesResponse>(urls[1]),
+        read<TicketsResponse>(urls[2]),
+        read<WalletSummaryResponse>(urls[3]),
+        read<FavoritesResponse>(urls[4]),
+        read<AddressesResponse>(urls[5]),
       ]);
       if (!active) return;
+      if (profileResult.status === "fulfilled") setProfile(profileResult.value.profile ?? null);
+      else setMessage(profileResult.reason instanceof Error ? profileResult.reason.message : "Could not load your account details.");
+      if (messagesResult.status === "fulfilled") setHasUnreadMessages((messagesResult.value.unreadCount ?? 0) > 0);
+      if (ticketsResult.status === "fulfilled") {
+        const tickets = ticketsResult.value.tickets ?? [];
+        setHasUnreadSupport(tickets.some((ticket) => ticket.unread));
+        setOpenSupportCount(tickets.filter((ticket) => ticket.status !== "resolved" && ticket.status !== "closed").length);
+      }
       const errors: string[] = [];
-      if (wallet.status === "fulfilled") setWalletBalanceCents(wallet.value);
+      if (walletResult.status === "fulfilled" && walletResult.value.wallet) setWalletBalanceCents(walletResult.value.wallet.balanceCents);
       else errors.push("Wallet balance unavailable.");
-      if (favorites.status === "fulfilled") setFavoriteCount(favorites.value);
+      if (favoritesResult.status === "fulfilled") setFavoriteCount(favoritesResult.value.vendorIds?.length ?? 0);
       else errors.push("Saved shop count unavailable.");
-      if (addresses.status === "fulfilled") setAddressCount(addresses.value);
+      if (addressesResult.status === "fulfilled") setAddressCount(addressesResult.value.addresses?.length ?? 0);
       else errors.push("Saved address count unavailable.");
       setSummaryError(errors.join(" "));
     }
 
-    void readSummary()
-      .catch(() => { if (active) setSummaryError("Account summary details could not be loaded."); })
-      .finally(() => { if (active) setSummaryLoading(false); });
-    return () => { active = false; };
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "visible") return;
+      void customerCachePolicy().then(async (nextPolicy) => {
+        if (!active) return;
+        if (policy?.scope !== nextPolicy.scope) {
+          clearClientReadCache();
+          policy = nextPolicy;
+          for (const url of urls) applyCached(url);
+        }
+        await load(true);
+      }).catch((error: unknown) => {
+        if (active) setSummaryError(error instanceof Error ? error.message : "Account details could not be refreshed.");
+      });
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    void customerCachePolicy().then(async (nextPolicy) => {
+      if (!active) return;
+      policy = nextPolicy;
+      let hasCachedSummary = false;
+      for (const url of urls) {
+        const hasCached = applyCached(url);
+        if (url === urls[3] || url === urls[4] || url === urls[5]) hasCachedSummary = hasCached || hasCachedSummary;
+      }
+      if (hasCachedSummary) setSummaryLoading(false);
+      await load(false);
+    }).catch((error: unknown) => {
+      if (active) {
+        setMessage(error instanceof Error ? error.message : "Could not load your account details.");
+        setSummaryError("Account summary details could not be loaded.");
+      }
+    }).finally(() => {
+      if (active) setSummaryLoading(false);
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, []);
 
   async function signOut() {
@@ -109,7 +200,7 @@ export default function Account() {
       const { error } = await supabaseBrowser().auth.signOut();
       if (error) throw error;
       clearClientReadCache();
-      window.location.assign("/order");
+      router.replace("/order");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not sign out.");
     }
@@ -124,7 +215,7 @@ export default function Account() {
   const driverHost = appConfig.androidApps.find((app) => app.role === "driver")?.host;
   if (!vendorHost || !driverHost) throw new Error("Fetcha app-link configuration is incomplete.");
 
-  return <div className="customer-app ar">
+  return <div className="customer-app ar ar-account-home">
     <main className="ar-page">
       <section className="ar-who">
         <span className="ar-av" aria-hidden>{name.charAt(0).toUpperCase()}</span>
