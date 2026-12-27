@@ -18,25 +18,28 @@ export function DepartmentHeader(props: {
   onFilter: (key?: string) => void;
 }) {
   const tucked = useHideOnScroll();
-  const chip = (active: boolean) =>
-    `shrink-0 rounded-full border px-4 h-9 text-sm font-semibold ${active
-      ? "bg-[#006060] text-white border-[#006060]"
-      : "bg-white text-[#0F2D2D] border-slate-200"}`;
-  return <header className="sticky top-0 z-30 border-b border-slate-100 bg-white pt-[env(safe-area-inset-top)]">
-    <div className="flex h-12 items-center gap-3 px-4">
-      <button type="button" onClick={props.onBack} aria-label="Back" className="h-10 w-10 text-xl">&larr;</button>
-      <h1 className="flex-1 truncate text-lg font-bold">{props.title}</h1>
-      <button type="button" onClick={props.onSearch} className="h-10 px-2 text-sm font-semibold">Search</button>
+  return <header className="cm-shop-department-header">
+    <div className="cm-shop-department-titlebar">
+      <button type="button" onClick={props.onBack} aria-label="Back" className="cm-shop-header-back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+      </button>
+      <h1>{props.title}</h1>
+      <button type="button" onClick={props.onSearch} className="cm-shop-header-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
+        <span>Search</span>
+      </button>
     </div>
-    {props.categories.length > 0 && <nav className="flex gap-2 overflow-x-auto px-4 pb-2" aria-label="Categories">
-      <button type="button" className={chip(!props.activeId)} onClick={() => props.onCategory(null)}>All</button>
+    {props.categories.length > 0 && <nav className="cm-shop-taxonomy-chips" aria-label="Categories">
+      <button type="button" className={!props.activeId ? "is-active" : ""} onClick={() => props.onCategory(null)}>All</button>
       {props.categories.map((category) => <button key={category.id} type="button"
-        className={chip(props.activeId === category.id)} onClick={() => props.onCategory(category.id)}>{category.name}</button>)}
+        className={props.activeId === category.id ? "is-active" : ""} onClick={() => props.onCategory(category.id)}>{category.name}</button>)}
     </nav>}
-    {!tucked && <div className="flex gap-2 overflow-x-auto px-4 pb-2" aria-label="Filters">
-      <button type="button" className={chip(false)} onClick={() => props.onFilter()}>Filter &amp; sort</button>
-      {props.quickFilters.map((filter) => <button key={filter.key} type="button" className={chip(filter.count > 0)}
-        onClick={() => props.onFilter(filter.key)}>{filter.label}{filter.count > 0 ? ` (${filter.count})` : ""}</button>)}
-    </div>}
+    <div className={`cm-shop-filter-chip-slot${tucked ? " is-tucked" : ""}`} aria-hidden={tucked}>
+      <nav className="cm-shop-filter-chips" aria-label="Filters">
+      <button type="button" onClick={() => props.onFilter()} tabIndex={tucked ? -1 : 0}>Filter &amp; sort</button>
+      {props.quickFilters.map((filter) => <button key={filter.key} type="button" className={filter.count > 0 ? "has-selection" : ""}
+        onClick={() => props.onFilter(filter.key)} tabIndex={tucked ? -1 : 0}>{filter.label}{filter.count > 0 ? ` (${filter.count})` : ""}</button>)}
+      </nav>
+    </div>
   </header>;
 }

@@ -2109,7 +2109,7 @@ export function MarketHome({
     window.history.pushState({}, "", `/browse?${params.toString()}`);
   };
 
-  return <div className={`customer-app cm-home${browseMode ? " cm-browse-page" : ""}${catalogueMode ? " cm-shop-catalogue" : ""}${headerScrolled ? " is-header-hidden" : ""}`}>
+  return <div className={`customer-app cm-home${browseMode ? " cm-browse-page" : ""}${catalogueMode ? " cm-shop-catalogue" : ""}${headerScrolled && !catalogueMode ? " is-header-hidden" : ""}`}>
     {!(catalogueMode && shopDepartmentSelected) && <CustomerHeader locationLabel={area} onOpenSearch={openSearch} scrolled={headerScrolled} />}
     <main className={`cm-page ${browseMode ? "cm-browse-content" : "cm-home-page"}${catalogueMode ? " cm-shop-catalogue-page" : ""}`}>
       {browseMode ? <>

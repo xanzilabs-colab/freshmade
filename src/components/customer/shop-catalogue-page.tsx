@@ -321,8 +321,7 @@ export function ShopCataloguePage({
     category.department_id === selectedDepartmentId && visibleProducts.some((product) => product.categoryId === category.id));
   const selectedCatalogueCategory = catalogueCategories.find((category) => category.id === selectedCatalogueCategoryId) ?? null;
   const visibleCatalogueSubcategories = selectedCatalogueCategory
-    ? catalogueSubcategories.filter((subcategory) => subcategory.category_id === selectedCatalogueCategory.id
-      && visibleProducts.some((product) => product.subcategoryId === subcategory.id))
+    ? catalogueSubcategories.filter((subcategory) => subcategory.category_id === selectedCatalogueCategory.id)
     : [];
   const departmentTiles = useMemo(() => {
     const categoryParents = new Map(catalogueCategories.map((category) => [category.id, category.department_id]));
