@@ -43,6 +43,8 @@ export function useDriverPortal() {
 export function DriverShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isLogin = pathname === "/driver/login";
+  const isApplication = pathname === "/driver/apply";
+  const isAuthPage = isLogin || isApplication;
   const [profile, setProfile] = useState<DriverProfile | null>(null);
   const [wallet, setWallet] = useState<DriverWallet | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
@@ -51,7 +53,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    if (isLogin) {
+    if (isAuthPage) {
       setProfileLoading(false);
       return;
     }
@@ -73,7 +75,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
       if (current) setProfileLoading(false);
     });
     return () => { current = false; };
-  }, [isLogin]);
+  }, [isAuthPage]);
 
   const updateDuty = useCallback(async () => {
     if (!profile || busy) return;
@@ -99,8 +101,8 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
   const contextValue = useMemo(() => ({ profile, wallet, loading: profileLoading, activeCount, setActiveCount }), [profile, wallet, profileLoading, activeCount]);
 
   return <DriverPortalContext.Provider value={contextValue}>
-    <div className={`driver-shell ${isLogin ? "driver-login-shell" : ""}`}>
-      {!isLogin && <header className="driver-top">
+    <div className={`driver-shell ${isLogin ? "driver-login-shell" : ""} ${isApplication ? "driver-application-shell" : ""}`}>
+      {!isAuthPage && <header className="driver-top">
         <div className="driver-wrap driver-top-inner">
           <Link className="driver-logo" href="/driver" aria-label="Fetcha Driver home">
             <Image src="/fetcha-assets/logo-primary.png" alt="Fetcha" width={2314} height={584} priority />
@@ -123,9 +125,9 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
           <RoleNotificationBell role="driver" />
         </div>
       </header>}
-      {!isLogin && <AppPermissionPrompt app="driver" />}
+      {!isAuthPage && <AppPermissionPrompt app="driver" />}
       {children}
-      {!isLogin && <nav className="driver-tabbar" aria-label="Primary">
+      {!isAuthPage && <nav className="driver-tabbar" aria-label="Primary">
         {navItems.map((item) => {
           const active = pathname === item.href || (item.href !== "/driver" && pathname?.startsWith(`${item.href}/`));
           return <Link key={item.href} className={`driver-tab ${active ? "active" : ""}`} href={item.href} aria-current={active ? "page" : undefined}>
