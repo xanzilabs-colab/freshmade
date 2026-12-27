@@ -7,8 +7,7 @@ set name = excluded.name,
     sort_order = excluded.sort_order,
     is_active = true,
     parent_id = null,
-    department = 'shop',
-    updated_at = now();
+    department = 'shop';
 
 with source_subcategories(slug, name, sort_order) as (
   values
@@ -33,7 +32,6 @@ set name = excluded.name,
     sort_order = excluded.sort_order,
     is_active = true,
     parent_id = excluded.parent_id,
-    department = 'shop',
-    updated_at = now();
+    department = 'shop';
 
 commit;
