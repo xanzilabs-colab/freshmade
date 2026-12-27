@@ -8,6 +8,7 @@
   },
   "android": {
     "allowMixedContent": false,
-    "appendUserAgent": "FetchaNative/vendor"
+    "appendUserAgent": "FetchaNative/vendor",
+    "adjustMarginsForEdgeToEdge": "auto"
   }
 }

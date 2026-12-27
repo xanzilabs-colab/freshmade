@@ -8,7 +8,11 @@ const config: CapacitorConfig = {
   appName: customerApp.name,
   webDir: "public",
   server: { url: `https://${customerApp.host}${customerApp.startPath}`, cleartext: false },
-  android: { allowMixedContent: false, appendUserAgent: customerApp.userAgent },
+  android: {
+    allowMixedContent: false,
+    appendUserAgent: customerApp.userAgent,
+    adjustMarginsForEdgeToEdge: "auto",
+  },
 };
 
 export default config;

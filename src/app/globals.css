@@ -1225,6 +1225,7 @@ textarea.cm-input{min-height:76px}
 @media(min-width:640px){.vendor-shell main h1{font-size:36px}}
 .vendor-header{position:sticky;top:0;z-index:50;background:rgba(253,253,251,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--fm-line)}
 .vendor-nav{width:100%;max-width:680px;margin:0 auto;padding:0 16px;height:60px;display:flex;align-items:center;gap:10px}
+.cm-topbar,.vendor-header,.driver-top{padding-top:env(safe-area-inset-top,0px)}
 .vendor-brand,.vendor-claim-logo{display:flex;align-items:center;gap:9px;font:800 18px var(--fm-head);letter-spacing:-.03em;color:var(--fm-green-dark)}
 .vendor-brand-logo{display:block;width:auto;height:30px;max-width:154px;object-fit:contain}
 .vendor-share-logo{display:block;width:auto;height:32px;max-width:148px;object-fit:contain}
