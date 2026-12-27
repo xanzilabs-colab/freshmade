@@ -1,6 +1,7 @@
 {
   "apexHost": "getfetcha.co.za",
   "wwwHost": "www.getfetcha.co.za",
+  "nativeAuthBootstrapHost": "itsfreshmade.vercel.app",
   "supportPath": "/support/customers",
   "androidApps": [
     {
@@ -15,7 +16,7 @@
       "downloadPath": "/downloads/Fetcha.apk",
       "userAgent": "FetchaNative/customer",
       "launcherIcon": "ic_fetcha_customer",
-      "splashColor": "#004F50"
+      "splashColor": "#006060"
     },
     {
       "flavor": "driver",
@@ -29,7 +30,7 @@
       "downloadPath": "/downloads/Fetcha-Driver.apk",
       "userAgent": "FetchaNative/driver",
       "launcherIcon": "ic_fetcha_driver",
-      "splashColor": "#073B3A"
+      "splashColor": "#006060"
     },
     {
       "flavor": "vendor",
@@ -43,7 +44,7 @@
       "downloadPath": "/downloads/Fetcha-Vendor.apk",
       "userAgent": "FetchaNative/vendor",
       "launcherIcon": "ic_fetcha_vendor",
-      "splashColor": "#E9F7F5"
+      "splashColor": "#006060"
     }
   ],
   "portalHosts": [

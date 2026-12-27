@@ -8,7 +8,6 @@ import { useCart } from "./cart-store";
 import { zar } from "@/lib/money";
 import { matchesShopCatalogueCategory } from "@/lib/shop-catalogue-category";
 import { displayProductName } from "@/lib/product-display";
-import { MarketCategoryIllustration } from "@/components/category-icon";
 import { DepartmentHeader } from "./DepartmentHeader";
 import { availableOptions, applyFilters, FILTERS, type Selected } from "@/lib/shop/filters";
 import type { GroupKey } from "@/lib/shop/types";
@@ -17,6 +16,7 @@ import { isAlcoholicShopText } from "@/lib/shop/alcohol";
 import { browseChildren } from "@/lib/shop/tree";
 import type { Node } from "@/lib/shop/types";
 import { cachedFetch } from "@/lib/client-read-cache";
+import { MarketCategoryIllustration } from "@/components/category-icon";
 import { ELECTRONICS_ACCESSORY_GROUPS } from "@/lib/electronics-taxonomy";
 
 type ShopProduct = {
@@ -889,7 +889,6 @@ export function ShopCataloguePage({
                 setElectronicsSelectedTypes([]);
               }}
             >
-              <MarketCategoryIllustration name={name} />
               <strong>{name}</strong>
             </button>
           ))}

@@ -4,6 +4,7 @@ import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { appAuthCallbackUrl } from "@/lib/supabase/auth-callback-url";
+import appConfig from "../../../config/fetcha-apps.json";
 
 export type GoogleApp = "customer" | "vendor" | "driver";
 
@@ -20,6 +21,9 @@ export async function startGoogleAuth(app: GoogleApp, linkCurrentIdentity = fals
   if (result.error) throw result.error;
   if (native) {
     if (!result.data.url) throw new Error("Google sign-in did not return a browser URL.");
-    await Browser.open({ url: result.data.url });
+    const bootstrapUrl = new URL("/auth/native-oauth/start", `https://${appConfig.nativeAuthBootstrapHost}`);
+    bootstrapUrl.searchParams.set("app", app);
+    bootstrapUrl.searchParams.set("authorize_url", result.data.url);
+    await Browser.open({ url: bootstrapUrl.toString() });
   }
 }

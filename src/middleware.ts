@@ -38,11 +38,18 @@ export async function middleware(request: NextRequest) {
   const host = request.nextUrl.hostname.toLowerCase();
   const originalPath = request.nextUrl.pathname;
   const pendingAuthApp = request.cookies.get("fetcha-auth-app")?.value;
-  if (originalPath === "/" && request.nextUrl.searchParams.has("code")
-    && (pendingAuthApp === "customer" || pendingAuthApp === "vendor" || pendingAuthApp === "driver")) {
+  const pendingAuthNative = request.cookies.get("fetcha-auth-native")?.value === "1";
+  if (originalPath === "/" && (request.nextUrl.searchParams.has("code") || request.nextUrl.searchParams.has("error"))) {
     const callbackUrl = new URL("/auth/callback", request.url);
     callbackUrl.search = request.nextUrl.search;
-    callbackUrl.searchParams.set("app", pendingAuthApp);
+    const app = pendingAuthApp === "customer" || pendingAuthApp === "vendor" || pendingAuthApp === "driver"
+      ? pendingAuthApp
+      : undefined;
+    if (app) callbackUrl.searchParams.set("app", app);
+    if (pendingAuthNative) callbackUrl.searchParams.set("native", "1");
+    if (request.cookies.get("fetcha-auth-intent")?.value === "link") {
+      callbackUrl.searchParams.set("intent", "link");
+    }
     return clearLegacySharedCookies(request, NextResponse.rewrite(callbackUrl, { request }));
   }
 

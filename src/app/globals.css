@@ -5548,10 +5548,9 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-electronics-header p{margin:3px 0 0;color:var(--fm-mute);font-size:12px}
 .cm-electronics-header .cm-electronics-filter-button{font-size:13px}
 .cm-electronics-content{overflow-y:auto;padding:14px max(16px,env(safe-area-inset-right,0px)) calc(30px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));overscroll-behavior:contain}
-.cm-electronics-groups{display:flex;gap:10px;overflow-x:auto;margin:0 -16px 18px;padding:2px 16px 10px;scrollbar-width:none;scroll-snap-type:x mandatory}
-.cm-electronics-group-card{display:grid;flex:0 0 128px;min-height:112px;align-content:center;justify-items:center;gap:8px;padding:10px;border:1px solid #e1ebe9;border-radius:15px;background:#f8fbfa;color:var(--fm-ink);text-align:center;scroll-snap-align:start}
-.cm-electronics-group-card>img,.cm-electronics-group-card>svg{width:38px;height:38px;object-fit:contain}
-.cm-electronics-group-card strong{font-size:11px;line-height:1.2}
+.cm-electronics-groups{display:flex;align-items:center;gap:8px;overflow-x:auto;margin:0 -16px 18px 0;padding:2px 16px 10px 24px;scrollbar-width:none;scroll-snap-type:x mandatory}
+.cm-electronics-group-card{display:flex;flex:0 0 auto;min-height:42px;align-items:center;justify-content:center;padding:10px 14px;border:1px solid #e1ebe9;border-radius:999px;background:#f8fbfa;color:var(--fm-ink);text-align:center;white-space:nowrap;scroll-snap-align:start}
+.cm-electronics-group-card strong{font-size:12px;line-height:1.2}
 .cm-electronics-group-card.is-active{border-color:var(--fm-teal);background:#e8f6f3;box-shadow:0 0 0 1px var(--fm-teal)}
 .cm-electronics-sections{display:grid;gap:20px}
 .cm-electronics-group-section{min-width:0;padding-bottom:18px;border-bottom:1px solid #e7efed}
@@ -5596,7 +5595,7 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-electronics-scanner-help,.cm-electronics-scanner-error{margin:0;color:var(--fm-mute);font-size:13px;line-height:1.45}
 .cm-electronics-scanner-error{color:#a52626}
 @keyframes cm-electronics-rise{from{transform:translateY(32px);opacity:.85}to{transform:none;opacity:1}}
-@media(min-width:700px){.cm-electronics-content{width:min(100%,1240px);margin:0 auto}.cm-electronics-group-card{flex-basis:180px}.cm-electronics-product-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:700px){.cm-electronics-content{width:min(100%,1240px);margin:0 auto}.cm-electronics-product-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(min-width:700px){.cm-electronics-scanner-backdrop{align-items:center;padding:20px}.cm-electronics-scanner{border-radius:22px}}
 @media(prefers-reduced-motion:reduce){.cm-electronics-view{animation:none}}
 .cm-shop-redesign-section{position:relative;margin:28px 0 36px}

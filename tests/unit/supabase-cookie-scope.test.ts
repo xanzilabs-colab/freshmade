@@ -43,4 +43,24 @@ describe("Supabase cookie scope", () => {
     expect(response.headers.get("x-middleware-rewrite"))
       .toBe("https://itsfreshmade.vercel.app/auth/callback?code=auth-code&app=vendor");
   });
+
+  it("routes native root callbacks using the browser bootstrap markers", async () => {
+    const request = new NextRequest("https://itsfreshmade.vercel.app/?code=auth-code", {
+      headers: { cookie: "fetcha-auth-app=driver; fetcha-auth-native=1; fetcha-auth-intent=link" },
+    });
+
+    const response = await middleware(request);
+
+    expect(response.headers.get("x-middleware-rewrite"))
+      .toBe("https://itsfreshmade.vercel.app/auth/callback?code=auth-code&app=driver&native=1&intent=link");
+  });
+
+  it("routes unknown root-level auth codes through the session callback instead of landing page", async () => {
+    const request = new NextRequest("https://itsfreshmade.vercel.app/?code=auth-code");
+
+    const response = await middleware(request);
+
+    expect(response.headers.get("x-middleware-rewrite"))
+      .toBe("https://itsfreshmade.vercel.app/auth/callback?code=auth-code");
+  });
 });

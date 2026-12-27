@@ -8,15 +8,24 @@ import { appAuthCallbackUrl } from "@/lib/supabase/auth-callback-url";
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
 const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+let browserCookies: string[] = [];
 
 function setBrowserLocation(hostname: string, origin: string) {
+  browserCookies = [];
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     value: { location: { hostname, origin, protocol: new URL(origin).protocol } },
   });
   Object.defineProperty(globalThis, "document", {
     configurable: true,
-    value: { cookie: "" },
+    value: {
+      get cookie() {
+        return browserCookies.join("; ");
+      },
+      set cookie(value: string) {
+        browserCookies.push(value);
+      },
+    },
   });
 }
 
@@ -60,5 +69,10 @@ describe("appAuthCallbackUrl", () => {
 
     expect(appAuthCallbackUrl("vendor").toString())
       .toBe("https://vendor.getfetcha.co.za/auth/callback?app=vendor&native=1");
+  });
+
+  it("preserves identity-link intent in a short-lived routing cookie", () => {
+    expect(appAuthCallbackUrl("customer", "link").searchParams.get("intent")).toBe("link");
+    expect(document.cookie).toContain("fetcha-auth-intent=link");
   });
 });

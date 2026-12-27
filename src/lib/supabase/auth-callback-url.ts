@@ -22,6 +22,9 @@ export function appAuthCallbackUrl(app: AuthCallbackApp, intent?: "link") {
   const cookieDomain = isFetchaHost ? `; Domain=.${appConfig.apexHost}` : "";
   const secureCookie = window.location.protocol === "https:" ? "; Secure" : "";
   document.cookie = `fetcha-auth-app=${app}; Path=/; Max-Age=600; SameSite=Lax${secureCookie}${cookieDomain}`;
+  document.cookie = intent
+    ? `fetcha-auth-intent=${intent}; Path=/; Max-Age=600; SameSite=Lax${secureCookie}${cookieDomain}`
+    : `fetcha-auth-intent=; Path=/; Max-Age=0; SameSite=Lax${secureCookie}${cookieDomain}`;
   const callbackHost = nativeApp ?? (isFetchaHost ? appConfigEntry : undefined);
   const origin = native || isFetchaHost ? `https://${callbackHost?.host ?? hostname}` : window.location.origin;
   const callbackUrl = new URL("/auth/callback", origin);

@@ -16,8 +16,9 @@ function callbackApp(request: NextRequest): AppIntent | null {
   return null;
 }
 
-function failurePath(app: AppIntent, retry = false) {
+function failurePath(app: AppIntent | null, retry = false) {
   const reason = retry ? "retry" : "failed";
+  if (!app) return `/account/sign-in?oauth=${reason}`;
   if (app === "vendor") return `/vendor/login?oauth=${reason}`;
   if (app === "driver") return `/driver/login?oauth=${reason}`;
   return `/account/sign-in?oauth=${reason}`;
@@ -33,6 +34,10 @@ function clearPendingAuthAppCookie(request: NextRequest, response: NextResponse)
   };
   response.cookies.set("fetcha-auth-app", "", cookieOptions);
   response.cookies.set("fetcha-auth-app", "", { ...cookieOptions, domain: `.${appConfig.apexHost}` });
+  response.cookies.set("fetcha-auth-native", "", cookieOptions);
+  response.cookies.set("fetcha-auth-native", "", { ...cookieOptions, domain: `.${appConfig.apexHost}` });
+  response.cookies.set("fetcha-auth-intent", "", cookieOptions);
+  response.cookies.set("fetcha-auth-intent", "", { ...cookieOptions, domain: `.${appConfig.apexHost}` });
   return response;
 }
 
@@ -42,11 +47,10 @@ function redirect(request: NextRequest, destination: URL) {
 
 export async function GET(request: NextRequest) {
   const app = callbackApp(request);
-  if (!app) return redirect(request, new URL("/account/sign-in?oauth=failed", request.url));
 
   if (request.nextUrl.searchParams.get("native") === "1") {
     const nativeApp = appConfig.androidApps.find((entry) => entry.role === app);
-    if (!nativeApp) return redirect(request, new URL(failurePath(app), request.url));
+    if (!app || !nativeApp) return redirect(request, new URL(failurePath(app), request.url));
     const nativeCallback = new URL(`${nativeApp.oauthScheme}://auth/callback`);
     nativeCallback.searchParams.set("app", app);
     nativeCallback.searchParams.set("intent", request.nextUrl.searchParams.get("intent") === "link" ? "link" : "sign_in");
@@ -78,7 +82,12 @@ export async function GET(request: NextRequest) {
     return redirect(request, new URL(failurePath(app), request.url));
   }
 
-  const result = getGoogleOAuthDestination(app, profile.role, request.nextUrl.searchParams.get("intent"));
+  if (profile.role === "admin") {
+    await supabase.auth.signOut();
+    return redirect(request, new URL("/admin/login?oauth=disabled", request.url));
+  }
+  const resolvedApp = app ?? (profile.role === "vendor" || profile.role === "driver" ? profile.role : "customer");
+  const result = getGoogleOAuthDestination(resolvedApp, profile.role, request.nextUrl.searchParams.get("intent"));
   if (result.kind === "disabled") {
     await supabase.auth.signOut();
     return redirect(request, new URL("/admin/login?oauth=disabled", request.url));
