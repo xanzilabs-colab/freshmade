@@ -25,5 +25,14 @@ additional_redirect_urls = [
   "https://app.getfetcha.co.za/auth/callback",
   "https://vendor.getfetcha.co.za/auth/callback",
   "https://driver.getfetcha.co.za/auth/callback",
-  "https://itsfreshmade.vercel.app/auth/callback"
+  "https://itsfreshmade.vercel.app/auth/callback",
+  "http://localhost:3000/auth/callback/customer",
+  "http://localhost:3000/auth/callback/vendor",
+  "http://localhost:3000/auth/callback/driver",
+  "https://app.getfetcha.co.za/auth/callback/customer",
+  "https://vendor.getfetcha.co.za/auth/callback/vendor",
+  "https://driver.getfetcha.co.za/auth/callback/driver",
+  "https://itsfreshmade.vercel.app/auth/callback/customer",
+  "https://itsfreshmade.vercel.app/auth/callback/vendor",
+  "https://itsfreshmade.vercel.app/auth/callback/driver"
 ]

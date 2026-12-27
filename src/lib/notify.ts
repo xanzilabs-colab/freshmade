@@ -549,6 +549,9 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
         }
         const webSubscriptions = subscriptions.filter((subscription) => subscription.kind === "webpush");
         const fcmSubscriptions = subscriptions.filter((subscription) => subscription.kind === "fcm");
+        let webPushSent = 0;
+        let fcmSent = 0;
+        let expiredSubscriptionsRemoved = 0;
         if (webSubscriptions.length) {
           const { publicKey, privateKey, subject } = getVapidConfig();
           if (!publicKey || !privateKey) throw new Error("Web Push VAPID keys are not configured.");
@@ -559,11 +562,13 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
                 { endpoint: subscription.endpoint, keys: subscription.keys as { p256dh: string; auth: string } },
                 JSON.stringify(payload),
               );
+              webPushSent += 1;
             } catch (sendError) {
               const statusCode = sendError instanceof Error && "statusCode" in sendError ? sendError.statusCode : undefined;
               if (statusCode === 404 || statusCode === 410) {
                 const { error: deleteError } = await admin.from("push_subscriptions").delete().eq("id", subscription.id);
                 if (deleteError) throw deleteError;
+                expiredSubscriptionsRemoved += 1;
                 continue;
               }
               throw sendError;
@@ -577,15 +582,28 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
               body: payload.body ?? "You have a new update from Fetcha.",
               url: payload.url ?? "/",
             });
+            fcmSent += 1;
           } catch (sendError) {
             if (isInvalidFcmToken(sendError)) {
               const { error: deleteError } = await admin.from("push_subscriptions").delete().eq("id", subscription.id);
               if (deleteError) throw deleteError;
+              expiredSubscriptionsRemoved += 1;
               continue;
             }
             throw sendError;
           }
         }
+        const pushDevices = webSubscriptions.length + fcmSubscriptions.length;
+        const pushDelivered = webPushSent + fcmSent;
+        console.info("Push notification delivery completed.", {
+          userId: message.user_id,
+          status: pushDelivered > 0 ? "success" : pushDevices === 0 ? "no_subscriptions" : "no_delivery",
+          pushDevices,
+          pushDelivered,
+          webPushSent,
+          fcmSent,
+          expiredSubscriptionsRemoved,
+        });
       } else {
         const { data: contact, error: contactError } = await admin.from("wa_contacts")
           .select("opted_in").eq("phone_e164", message.phone_e164).maybeSingle();

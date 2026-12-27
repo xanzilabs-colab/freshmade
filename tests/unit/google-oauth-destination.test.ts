@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { getGoogleOAuthDestination, resolveGoogleOAuthApp } from "@/lib/supabase/google-oauth-destination";
+import {
+  getGoogleOAuthAppFromCallbackPath,
+  getGoogleOAuthDestination,
+  resolveGoogleOAuthApp,
+} from "@/lib/supabase/google-oauth-destination";
 
 describe("Google OAuth destination", () => {
   it("uses the pending app cookie when the callback URL loses its app query", () => {
@@ -10,6 +14,12 @@ describe("Google OAuth destination", () => {
   it("prefers an explicit app and otherwise infers the app from its host", () => {
     expect(resolveGoogleOAuthApp("driver", "vendor", "vendor.getfetcha.co.za")).toBe("driver");
     expect(resolveGoogleOAuthApp(null, null, "driver.getfetcha.co.za")).toBe("driver");
+  });
+
+  it("recovers the initiating app from the callback path", () => {
+    expect(getGoogleOAuthAppFromCallbackPath("/auth/callback/vendor")).toBe("vendor");
+    expect(getGoogleOAuthAppFromCallbackPath("/auth/callback/driver")).toBe("driver");
+    expect(getGoogleOAuthAppFromCallbackPath("/auth/callback/unknown")).toBeNull();
   });
 
   it("returns each app's own landing route for a matching account", () => {

@@ -46,7 +46,7 @@ beforeEach(() => {
 describe("appAuthCallbackUrl", () => {
   it("returns email and OAuth callbacks to the matching vendor app host", () => {
     expect(appAuthCallbackUrl("vendor").toString())
-      .toBe("https://vendor.getfetcha.co.za/auth/callback?app=vendor");
+      .toBe("https://vendor.getfetcha.co.za/auth/callback/vendor?app=vendor");
     expect(document.cookie).toContain("fetcha-auth-app=vendor");
     expect(document.cookie).toContain("Domain=.getfetcha.co.za");
   });
@@ -55,7 +55,7 @@ describe("appAuthCallbackUrl", () => {
     setBrowserLocation("itsfreshmade.vercel.app", "https://itsfreshmade.vercel.app");
 
     expect(appAuthCallbackUrl("customer").toString())
-      .toBe("https://itsfreshmade.vercel.app/auth/callback?app=customer");
+      .toBe("https://itsfreshmade.vercel.app/auth/callback/customer?app=customer");
     expect(document.cookie).toContain("fetcha-auth-app=customer");
     expect(document.cookie).not.toContain("Domain=");
   });
@@ -68,7 +68,7 @@ describe("appAuthCallbackUrl", () => {
     });
 
     expect(appAuthCallbackUrl("vendor").toString())
-      .toBe("https://vendor.getfetcha.co.za/auth/callback?app=vendor&native=1");
+      .toBe("https://vendor.getfetcha.co.za/auth/callback/vendor?app=vendor&native=1");
   });
 
   it("preserves identity-link intent in a short-lived routing cookie", () => {

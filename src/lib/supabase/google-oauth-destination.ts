@@ -21,6 +21,11 @@ export function resolveGoogleOAuthApp(
   return null;
 }
 
+export function getGoogleOAuthAppFromCallbackPath(pathname: string): GoogleOAuthApp | null {
+  const match = pathname.match(/^\/auth\/callback\/(customer|vendor|driver)$/);
+  return isGoogleOAuthApp(match?.[1]) ? match[1] : null;
+}
+
 export type GoogleOAuthDestination =
   | { kind: "disabled" }
   | { kind: "forbidden" }

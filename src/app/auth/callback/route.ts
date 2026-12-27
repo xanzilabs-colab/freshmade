@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
-import { getGoogleOAuthDestination, resolveGoogleOAuthApp, type GoogleOAuthApp } from "@/lib/supabase/google-oauth-destination";
+import {
+  getGoogleOAuthAppFromCallbackPath,
+  getGoogleOAuthDestination,
+  resolveGoogleOAuthApp,
+  type GoogleOAuthApp,
+} from "@/lib/supabase/google-oauth-destination";
 import appConfig from "../../../../config/fetcha-apps.json";
 
 type AppIntent = GoogleOAuthApp;
@@ -9,7 +14,9 @@ type AppIntent = GoogleOAuthApp;
 function callbackApp(request: NextRequest): AppIntent | null {
   return resolveGoogleOAuthApp(
     request.nextUrl.searchParams.get("app"),
-    request.cookies.get("fetcha-auth-app")?.value ?? null,
+    getGoogleOAuthAppFromCallbackPath(request.nextUrl.pathname)
+      ?? request.cookies.get("fetcha-auth-app")?.value
+      ?? null,
     request.nextUrl.hostname,
   );
 }

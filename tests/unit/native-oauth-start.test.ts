@@ -13,7 +13,7 @@ function nativeAuthorizeUrl(app: "customer" | "vendor" | "driver") {
   const callbackHost = app === "customer" ? "app" : app;
   const authorizeUrl = new URL("https://project.supabase.co/auth/v1/authorize");
   authorizeUrl.searchParams.set("provider", "google");
-  authorizeUrl.searchParams.set("redirect_to", `https://${callbackHost}.getfetcha.co.za/auth/callback?app=${app}&native=1`);
+  authorizeUrl.searchParams.set("redirect_to", `https://${callbackHost}.getfetcha.co.za/auth/callback/${app}?app=${app}&native=1`);
   return authorizeUrl;
 }
 
