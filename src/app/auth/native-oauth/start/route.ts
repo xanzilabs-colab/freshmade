@@ -35,7 +35,6 @@ export async function GET(request: NextRequest) {
     || authorizeUrl.searchParams.get("provider") !== "google"
     || callbackUrl.origin !== `https://${appEntry.host}`
     || callbackUrl.pathname !== `/auth/callback/${app}`
-    || callbackUrl.searchParams.get("app") !== app
     || callbackUrl.searchParams.get("native") !== "1") {
     return NextResponse.json({ error: "Native sign-in URL does not match this app." }, { status: 400 });
   }

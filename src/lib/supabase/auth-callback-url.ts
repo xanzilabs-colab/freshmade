@@ -28,7 +28,6 @@ export function appAuthCallbackUrl(app: AuthCallbackApp, intent?: "link") {
   const callbackHost = nativeApp ?? (isFetchaHost ? appConfigEntry : undefined);
   const origin = native || isFetchaHost ? `https://${callbackHost?.host ?? hostname}` : window.location.origin;
   const callbackUrl = new URL(`/auth/callback/${app}`, origin);
-  callbackUrl.searchParams.set("app", app);
   if (native) callbackUrl.searchParams.set("native", "1");
   if (intent) callbackUrl.searchParams.set("intent", intent);
   return callbackUrl;

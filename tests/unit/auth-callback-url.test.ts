@@ -46,16 +46,16 @@ beforeEach(() => {
 describe("appAuthCallbackUrl", () => {
   it("returns email and OAuth callbacks to the matching vendor app host", () => {
     expect(appAuthCallbackUrl("vendor").toString())
-      .toBe("https://vendor.getfetcha.co.za/auth/callback/vendor?app=vendor");
+      .toBe("https://vendor.getfetcha.co.za/auth/callback/vendor");
     expect(document.cookie).toContain("fetcha-auth-app=vendor");
     expect(document.cookie).toContain("Domain=.getfetcha.co.za");
   });
 
-  it("remembers the app on preview hosts so root-level fallback codes can be routed", () => {
+  it("encodes the app role in the callback path on preview hosts", () => {
     setBrowserLocation("itsfreshmade.vercel.app", "https://itsfreshmade.vercel.app");
 
     expect(appAuthCallbackUrl("customer").toString())
-      .toBe("https://itsfreshmade.vercel.app/auth/callback/customer?app=customer");
+      .toBe("https://itsfreshmade.vercel.app/auth/callback/customer");
     expect(document.cookie).toContain("fetcha-auth-app=customer");
     expect(document.cookie).not.toContain("Domain=");
   });
@@ -68,7 +68,7 @@ describe("appAuthCallbackUrl", () => {
     });
 
     expect(appAuthCallbackUrl("vendor").toString())
-      .toBe("https://vendor.getfetcha.co.za/auth/callback/vendor?app=vendor&native=1");
+      .toBe("https://vendor.getfetcha.co.za/auth/callback/vendor?native=1");
   });
 
   it("preserves identity-link intent in a short-lived routing cookie", () => {

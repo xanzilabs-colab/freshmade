@@ -72,8 +72,20 @@ export async function GET(request: NextRequest) {
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
   if (error || !data.user) {
-    if (error) console.error("Sign-in callback code exchange failed.", { code: error.code, message: error.message });
-    const retry = error?.code === "flow_state_not_found" || error?.code === "flow_state_expired";
+    if (error) {
+      console.error("Sign-in callback code exchange failed.", {
+        code: error.code,
+        message: error.message,
+        host: request.nextUrl.hostname,
+        path: request.nextUrl.pathname,
+        app,
+        hasCodeVerifierCookie: request.cookies.getAll().some((cookie) => cookie.name.endsWith("-auth-token-code-verifier")),
+        hasPendingAppCookie: Boolean(request.cookies.get("fetcha-auth-app")?.value),
+      });
+    }
+    const retry = error?.code === "flow_state_not_found"
+      || error?.code === "flow_state_expired"
+      || error?.code === "pkce_code_verifier_not_found";
     return redirect(request, new URL(failurePath(app, retry), request.url));
   }
 
