@@ -1,1 +1,1 @@
-export const ANDROID_PUSH_CHANNEL_ID = "fetcha_alerts";
+export const ANDROID_PUSH_CHANNEL_ID = "fetcha_alerts_v2";

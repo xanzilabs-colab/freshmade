@@ -4,5 +4,5 @@
     <string name="title_activity_main">Fetcha</string>
     <string name="package_name">co.za.freshamade.app</string>
     <string name="custom_url_scheme">co.za.freshamade.app</string>
-    <string name="fetcha_alerts_channel_id">fetcha_alerts</string>
+    <string name="fetcha_alerts_channel_id">fetcha_alerts_v2</string>
 </resources>
