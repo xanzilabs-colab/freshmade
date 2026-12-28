@@ -17,24 +17,15 @@ verify_jwt = true
 verify_jwt = true
 
 [auth]
+site_url = "http://localhost:3000"
 additional_redirect_urls = [
-  "http://localhost:3000/auth/callback",
-  "https://vercel.app",
-  "https://vendor.freshamade.co.za/auth/callback",
-  "https://driver.freshamade.co.za/auth/callback",
-  "https://vendor.freshamade.co.za/auth/callback/vendor",
-  "https://driver.freshamade.co.za/auth/callback/driver",
-  "https://app.getfetcha.co.za/auth/callback",
-  "https://vendor.getfetcha.co.za/auth/callback",
-  "https://driver.getfetcha.co.za/auth/callback",
-  "https://itsfreshmade.vercel.app/auth/callback",
   "http://localhost:3000/auth/callback/customer",
   "http://localhost:3000/auth/callback/vendor",
   "http://localhost:3000/auth/callback/driver",
+  "https://app.getfetcha.co.za/auth/callback",
+  "https://vendor.getfetcha.co.za/auth/callback",
+  "https://driver.getfetcha.co.za/auth/callback",
   "https://app.getfetcha.co.za/auth/callback/customer",
   "https://vendor.getfetcha.co.za/auth/callback/vendor",
-  "https://driver.getfetcha.co.za/auth/callback/driver",
-  "https://itsfreshmade.vercel.app/auth/callback/customer",
-  "https://itsfreshmade.vercel.app/auth/callback/vendor",
-  "https://itsfreshmade.vercel.app/auth/callback/driver"
+  "https://driver.getfetcha.co.za/auth/callback/driver"
 ]

@@ -50,7 +50,6 @@ android {
                 manifestPlaceholders = [
                     appLabel: appConfigEntry.name,
                     appLinkHost: appConfigEntry.host,
-                    oauthScheme: appConfigEntry.oauthScheme,
                     launcherIcon: "@drawable/${appConfigEntry.launcherIcon}"
                 ]
                 resValue "color", "app_splash_background", appConfigEntry.splashColor

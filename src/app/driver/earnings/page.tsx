@@ -5,11 +5,18 @@ import { zar } from "@/lib/money";
 import { BankAccountForm } from "@/components/payout/bank-account-form";
 import { PayoutRequest } from "@/components/vendor/payout-request";
 import { isPaystackTestMode } from "@/lib/payments";
+import { HttpError } from "@/lib/errors";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
 export default async function DriverEarningsPage() {
-  const user = await requireRole("driver");
+  const user = await requireRole("driver").catch((error: unknown) => {
+    if (error instanceof HttpError && (error.status === 401 || error.status === 403)) {
+      redirect("/driver/login");
+    }
+    throw error;
+  });
   const { data: profile, error } = await supabaseAdmin().from("driver_profiles")
     .select("is_demo").eq("user_id", user.id).single();
   if (error) throw error;

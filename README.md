@@ -38,10 +38,11 @@ In Supabase **Authentication → Sign In / Providers → Google**, enable the pr
 
 - `http://localhost:3000/auth/callback`
 - `https://itsfreshmade.vercel.app/auth/callback`
-- `https://vendor.freshamade.co.za/auth/callback`
-- `https://driver.freshamade.co.za/auth/callback`
+- `https://app.getfetcha.co.za/auth/callback`
+- `https://vendor.getfetcha.co.za/auth/callback`
+- `https://driver.getfetcha.co.za/auth/callback`
 
-Add any other production/preview app origins that users will visit. The Google callback above is for Google Cloud; the app callback paths are the separate Supabase redirect allowlist. Keep the client secret in Supabase, not in browser code or committed files. `.env.local` is ignored, and Google credential JSON files are ignored as well.
+Production callbacks use the root `/auth/callback` path on each app's own hostname. Add any other preview app origins that users will visit. The Google callback above is for Google Cloud; the app callback paths are the separate Supabase redirect allowlist. Keep the client secret in Supabase, not in browser code or committed files. `.env.local` is ignored, and Google credential JSON files are ignored as well.
 
 Customers can link Google to the guest session used for their cart and existing orders, verify a WhatsApp number onto the current customer account, or sign in with a previously verified WhatsApp account. Checkout blocks anonymous sessions so new orders stay attached to a recoverable account; the cart remains saved on the device while the customer links or signs in. Enable **Allow manual linking** in Supabase Auth settings for Google identity linking; this is a project setting, not a database migration. Existing drivers can sign in with their staff credentials, then open `/driver/account` and select **Connect with Google**; after linking, they can use **Continue with Google** on the driver login page. Supabase can also automatically link identities with the same email, but drivers should use the signed-in connection flow to confirm the intended account. New vendors must also verify a WhatsApp number and complete shop details before vendor access is created. Driver Google sign-ups submit a WhatsApp-verified application; an admin must approve it in `/admin/drivers` before driver access is provisioned. Apply `0030_google_auth.sql` before enabling driver applications.
 

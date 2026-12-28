@@ -11,13 +11,12 @@ export function resolveGoogleOAuthApp(
   pending: string | null,
   hostname: string,
 ): GoogleOAuthApp | null {
-  if (isGoogleOAuthApp(requested)) return requested;
-  if (isGoogleOAuthApp(pending)) return pending;
-
   const host = hostname.toLowerCase();
   const hostApp = appConfig.androidApps.find((entry) => entry.host === host);
   if (isGoogleOAuthApp(hostApp?.role)) return hostApp.role;
   if (host === appConfig.apexHost || host === appConfig.wwwHost) return "customer";
+  if (isGoogleOAuthApp(requested)) return requested;
+  if (isGoogleOAuthApp(pending)) return pending;
   return null;
 }
 

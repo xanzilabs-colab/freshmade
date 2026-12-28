@@ -10,5 +10,15 @@
     "allowMixedContent": false,
     "appendUserAgent": "FetchaNative/customer",
     "adjustMarginsForEdgeToEdge": "auto"
+  },
+  "plugins": {
+    "SocialLogin": {
+      "providers": {
+        "google": true,
+        "facebook": false,
+        "apple": false,
+        "twitter": false
+      }
+    }
   }
 }

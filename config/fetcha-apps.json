@@ -1,7 +1,6 @@
 {
   "apexHost": "getfetcha.co.za",
   "wwwHost": "www.getfetcha.co.za",
-  "nativeAuthBootstrapHost": "itsfreshmade.vercel.app",
   "supportPath": "/support/customers",
   "androidApps": [
     {
@@ -9,7 +8,6 @@
       "role": "customer",
       "name": "Fetcha",
       "host": "app.getfetcha.co.za",
-      "oauthScheme": "co.za.freshamade.app",
       "applicationId": "co.za.freshamade.app",
       "startPath": "/order",
       "routePrefix": "/order",
@@ -23,7 +21,6 @@
       "role": "driver",
       "name": "Fetcha Driver",
       "host": "driver.getfetcha.co.za",
-      "oauthScheme": "co.za.freshamade.app.driver",
       "applicationId": "co.za.freshamade.app.driver",
       "startPath": "/driver",
       "routePrefix": "/driver",
@@ -37,7 +34,6 @@
       "role": "vendor",
       "name": "Fetcha Vendor",
       "host": "vendor.getfetcha.co.za",
-      "oauthScheme": "co.za.freshamade.app.vendor",
       "applicationId": "co.za.freshamade.app.vendor",
       "startPath": "/vendor",
       "routePrefix": "/vendor",

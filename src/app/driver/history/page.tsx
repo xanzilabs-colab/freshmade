@@ -4,11 +4,18 @@ import { oneRelation } from "@/lib/supabase/relations";
 import { DriverHistoryTabs, type DriverHistoryRecord } from "@/components/driver/driver-history-tabs";
 import { formatOrderNumber } from "@/lib/order-number";
 import { displayProductName } from "@/lib/product-display";
+import { HttpError } from "@/lib/errors";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
 export default async function DriverHistoryPage() {
-  const user = await requireRole("driver");
+  const user = await requireRole("driver").catch((error: unknown) => {
+    if (error instanceof HttpError && (error.status === 401 || error.status === 403)) {
+      redirect("/driver/login");
+    }
+    throw error;
+  });
   const admin = supabaseAdmin();
   const { data: profile, error: profileError } = await admin.from("driver_profiles")
     .select("is_demo").eq("user_id", user.id).single();

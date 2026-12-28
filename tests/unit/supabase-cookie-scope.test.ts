@@ -44,7 +44,7 @@ describe("Supabase cookie scope", () => {
       .toBe("https://itsfreshmade.vercel.app/auth/callback?code=auth-code&app=vendor");
   });
 
-  it("routes native root callbacks using the browser bootstrap markers", async () => {
+  it("does not forward obsolete native browser callback markers", async () => {
     const request = new NextRequest("https://itsfreshmade.vercel.app/?code=auth-code", {
       headers: { cookie: "fetcha-auth-app=driver; fetcha-auth-native=1; fetcha-auth-intent=link" },
     });
@@ -52,7 +52,7 @@ describe("Supabase cookie scope", () => {
     const response = await middleware(request);
 
     expect(response.headers.get("x-middleware-rewrite"))
-      .toBe("https://itsfreshmade.vercel.app/auth/callback?code=auth-code&app=driver&native=1&intent=link");
+      .toBe("https://itsfreshmade.vercel.app/auth/callback?code=auth-code&app=driver");
   });
 
   it("routes unknown root-level auth codes through the session callback instead of landing page", async () => {

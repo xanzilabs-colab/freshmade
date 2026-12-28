@@ -11,9 +11,13 @@ describe("Google OAuth destination", () => {
     expect(resolveGoogleOAuthApp(null, "driver", "itsfreshmade.vercel.app")).toBe("driver");
   });
 
-  it("prefers an explicit app and otherwise infers the app from its host", () => {
-    expect(resolveGoogleOAuthApp("driver", "vendor", "vendor.getfetcha.co.za")).toBe("driver");
+  it("prefers the app host over query or cookie state", () => {
+    expect(resolveGoogleOAuthApp("driver", "vendor", "vendor.getfetcha.co.za")).toBe("vendor");
     expect(resolveGoogleOAuthApp(null, null, "driver.getfetcha.co.za")).toBe("driver");
+  });
+
+  it("uses an explicit role only on generic preview hosts", () => {
+    expect(resolveGoogleOAuthApp("driver", "vendor", "itsfreshmade.vercel.app")).toBe("driver");
   });
 
   it("recovers the initiating app from the callback path", () => {

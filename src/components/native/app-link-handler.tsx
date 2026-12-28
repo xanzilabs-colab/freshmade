@@ -1,12 +1,10 @@
 "use client";
 
 import { App } from "@capacitor/app";
-import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { buildNativeOAuthCallbackPath } from "@/lib/native-oauth-callback";
 import { getNativeAppForRequest, getNativeAppFromUserAgent } from "@/lib/native-app-routing";
 
 type ForegroundPushNotice = { title: string; body: string };
@@ -37,28 +35,11 @@ export function AppLinkHandler() {
       } catch {
         return;
       }
-      const isNativeOAuthCallback = incoming.protocol === `${app.oauthScheme}:`
-        && incoming.hostname === "auth"
-        && incoming.pathname === "/callback";
-      const isHttpsOAuthCallback = incoming.protocol === "https:"
-        && incoming.hostname === app.host
-        && incoming.pathname === "/auth/callback"
-        && incoming.searchParams.get("native") === "1";
-      if (!isNativeOAuthCallback && (incoming.protocol !== "https:" || incoming.hostname !== app.host)) return;
-      let target = `${incoming.pathname}${incoming.search}${incoming.hash}`;
-      if (isNativeOAuthCallback || isHttpsOAuthCallback) {
-        void Browser.close().catch((error: unknown) => {
-          console.error("Could not close the OAuth browser after receiving an app link.", error);
-        });
-        target = buildNativeOAuthCallbackPath(app.role, incoming.searchParams);
-      }
+      if (incoming.protocol !== "https:" || incoming.hostname !== app.host) return;
+      const target = `${incoming.pathname}${incoming.search}${incoming.hash}`;
       const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       if (target === current) return;
-      if (isNativeOAuthCallback || isHttpsOAuthCallback) {
-        window.location.replace(target);
-      } else {
-        router.replace(target);
-      }
+      router.replace(target);
     };
     let listenersHandles: { remove: () => Promise<void> }[] = [];
     const listeners = Promise.all([

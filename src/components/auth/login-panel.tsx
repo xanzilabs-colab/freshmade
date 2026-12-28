@@ -296,6 +296,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             {busy ? "Please wait…" : "Continue with Google"}
           </button>
           <p className={isDriver ? "mt-3 text-center text-xs text-[var(--muted)]" : "mt-3 text-center text-xs text-[var(--muted)]"}>OR USE YOUR EXISTING SIGN-IN</p>
+          {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
         </div>}
         <form className={isDriver ? "driver-login-form" : "mt-6 space-y-4"} onSubmit={submit}>
           {role === "vendor" ? <>
@@ -343,7 +344,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             <label className={isDriver ? undefined : "block text-sm font-semibold"}>Password<PasswordInput className={isDriver ? "driver-field" : "field"} wrapperClassName="mt-1" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
           </>}
           {signupNotice && isDriver && <p role="status" className="fm-snackbar fm-snackbar--info">{signupNotice}</p>}
-          {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
+          {isAdmin && error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
           {!whatsappSignupFallback && <button aria-busy={busy} disabled={busy || (role === "vendor" && vendorMode === "sign_up" && !privacyAccepted) || (role === "vendor" && vendorMode === "sign_up" && vendorMethod === "whatsapp" && !mainCategoryId) || (role === "vendor" && vendorMethod === "whatsapp" && !whatsappAuthEnabled) || (isDriver && driverMethod === "whatsapp" && !whatsappAuthEnabled)} className={isDriver ? "driver-button" : "btn btn-primary w-full"}>{busy ? "Please wait…" : role === "vendor" ? vendorMethod === "whatsapp" ? sent ? vendorMode === "sign_up" ? "Finish vendor signup" : "Verify and sign in" : vendorMode === "sign_up" ? "Send verification code" : "Send WhatsApp code" : vendorMethod === "email_password" ? emailSignupPending ? "Resend confirmation email" : vendorMode === "sign_up" ? "Create account with email" : "Sign in with email" : sent ? "Verify email code" : vendorMode === "sign_up" ? "Send signup code" : "Send sign-in code" : isDriver && driverMethod === "whatsapp" ? sent ? "Verify and sign in" : "Send WhatsApp code" : "Sign in"}</button>}
         </form>
         {isAdmin

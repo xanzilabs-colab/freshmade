@@ -22,7 +22,7 @@ describe("OAuth callback routing", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.exchangeCodeForSession.mockResolvedValue({ error: null });
-    mocks.getUser.mockResolvedValue({ data: { user: { id: "oauth-user" } }, error: null });
+    mocks.getUser.mockResolvedValue({ data: { user: null }, error: { code: "session_not_found" } });
     mocks.maybeSingle.mockResolvedValue({ data: { role: "vendor" }, error: null });
     mocks.eq.mockReturnValue({ maybeSingle: mocks.maybeSingle });
     mocks.select.mockReturnValue({ eq: mocks.eq });
@@ -38,39 +38,12 @@ describe("OAuth callback routing", () => {
     });
   });
 
-  it("returns root-host native callbacks to the app instead of exchanging PKCE on the server", async () => {
-    const request = new NextRequest(
-      "https://itsfreshmade.vercel.app/auth/callback?code=auth-code",
-      { headers: { cookie: "fetcha-auth-app=driver; fetcha-auth-native=1" } },
-    );
-
-    const response = await GET(request);
-
-    const location = new URL(response.headers.get("location") ?? "");
-    expect(location.protocol).toBe("co.za.freshamade.app.driver:");
-    expect(location.hostname).toBe("auth");
-    expect(location.pathname).toBe("/callback");
-    expect(location.searchParams.get("code")).toBe("auth-code");
-    expect(location.searchParams.get("app")).toBe("driver");
-    expect(mocks.supabaseServer).not.toHaveBeenCalled();
-  });
-
-  it("does not interpret the bootstrap native marker on another host", async () => {
-    const request = new NextRequest(
-      "https://app.getfetcha.co.za/auth/callback",
-      { headers: { cookie: "fetcha-auth-app=customer; fetcha-auth-native=1" } },
-    );
-
-    const response = await GET(request);
-
-    expect(new URL(response.headers.get("location") ?? "").protocol).toBe("https:");
-    expect(mocks.supabaseServer).not.toHaveBeenCalled();
-  });
-
   it("exchanges web callbacks on the initiating server session and routes to the vendor portal", async () => {
+    mocks.getUser
+      .mockResolvedValueOnce({ data: { user: null }, error: { code: "session_not_found" } })
+      .mockResolvedValueOnce({ data: { user: { id: "oauth-user" } }, error: null });
     const request = new NextRequest(
-      "https://vendor.getfetcha.co.za/auth/callback/vendor?code=auth-code",
-      { headers: { cookie: "fetcha-auth-intent=link" } },
+      "https://vendor.getfetcha.co.za/auth/callback/vendor?intent=link&code=auth-code",
     );
 
     const response = await GET(request);
@@ -98,6 +71,9 @@ describe("OAuth callback routing", () => {
   });
 
   it("routes legacy root callbacks based on the authenticated account role", async () => {
+    mocks.getUser
+      .mockResolvedValueOnce({ data: { user: null }, error: { code: "session_not_found" } })
+      .mockResolvedValueOnce({ data: { user: { id: "oauth-user" } }, error: null });
     const request = new NextRequest("https://itsfreshmade.vercel.app/auth/callback?code=auth-code");
 
     const response = await GET(request);
@@ -105,5 +81,87 @@ describe("OAuth callback routing", () => {
 
     expect(location.pathname).toBe("/vendor");
     expect(mocks.exchangeCodeForSession).toHaveBeenCalledWith("auth-code");
+  });
+
+  it("routes a valid existing session home without attempting a missing-code exchange", async () => {
+    mocks.getUser.mockResolvedValueOnce({ data: { user: { id: "oauth-user" } }, error: null });
+    const request = new NextRequest("https://vendor.getfetcha.co.za/auth/callback/vendor");
+
+    const response = await GET(request);
+    const location = new URL(response.headers.get("location") ?? "");
+
+    expect(location.pathname).toBe("/vendor");
+    expect(mocks.exchangeCodeForSession).not.toHaveBeenCalled();
+  });
+
+  it("keeps an app-specific callback on its own role even if a query requests another app", async () => {
+    mocks.getUser
+      .mockResolvedValueOnce({ data: { user: null }, error: { code: "session_not_found" } })
+      .mockResolvedValueOnce({ data: { user: { id: "oauth-user" } }, error: null });
+    const request = new NextRequest(
+      "https://vendor.getfetcha.co.za/auth/callback/vendor?app=driver&code=auth-code",
+    );
+
+    const response = await GET(request);
+
+    expect(new URL(response.headers.get("location") ?? "").pathname).toBe("/vendor");
+  });
+
+  it("keeps a callback on its host even if its path requests another app", async () => {
+    mocks.getUser
+      .mockResolvedValueOnce({ data: { user: null }, error: { code: "session_not_found" } })
+      .mockResolvedValueOnce({ data: { user: { id: "oauth-user" } }, error: null });
+    const request = new NextRequest(
+      "https://vendor.getfetcha.co.za/auth/callback/customer?code=auth-code",
+    );
+
+    const response = await GET(request);
+
+    expect(new URL(response.headers.get("location") ?? "").pathname).toBe("/vendor");
+  });
+
+  it("routes a production root callback according to its app hostname", async () => {
+    mocks.maybeSingle.mockResolvedValue({ data: { role: "driver" }, error: null });
+    mocks.getUser
+      .mockResolvedValueOnce({ data: { user: null }, error: { code: "session_not_found" } })
+      .mockResolvedValueOnce({ data: { user: { id: "oauth-user" } }, error: null });
+    const request = new NextRequest(
+      "https://driver.getfetcha.co.za/auth/callback?code=auth-code",
+    );
+
+    const response = await GET(request);
+
+    expect(new URL(response.headers.get("location") ?? "").pathname).toBe("/driver");
+    expect(mocks.exchangeCodeForSession).toHaveBeenCalledWith("auth-code");
+  });
+
+  it("preserves an authenticated identity-link callback and routes the user back to profile", async () => {
+    mocks.getUser
+      .mockResolvedValueOnce({ data: { user: { id: "oauth-user" } }, error: null })
+      .mockResolvedValueOnce({ data: { user: { id: "oauth-user" } }, error: null });
+    mocks.maybeSingle.mockResolvedValue({ data: { role: "customer" }, error: null });
+    const request = new NextRequest(
+      "https://app.getfetcha.co.za/auth/callback/customer?intent=link&code=auth-code",
+    );
+
+    const response = await GET(request);
+
+    expect(new URL(response.headers.get("location") ?? "").pathname).toBe("/account/profile");
+    expect(mocks.exchangeCodeForSession).toHaveBeenCalledWith("auth-code");
+  });
+
+  it("ignores a stale shared intent cookie on a normal role-specific callback", async () => {
+    mocks.getUser
+      .mockResolvedValueOnce({ data: { user: null }, error: { code: "session_not_found" } })
+      .mockResolvedValueOnce({ data: { user: { id: "oauth-user" } }, error: null });
+    mocks.maybeSingle.mockResolvedValue({ data: { role: "customer" }, error: null });
+    const request = new NextRequest(
+      "https://app.getfetcha.co.za/auth/callback/customer?code=auth-code",
+      { headers: { cookie: "fetcha-auth-intent=link" } },
+    );
+
+    const response = await GET(request);
+
+    expect(new URL(response.headers.get("location") ?? "").pathname).toBe("/order");
   });
 });

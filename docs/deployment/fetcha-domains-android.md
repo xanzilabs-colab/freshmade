@@ -69,7 +69,7 @@ Do not commit these Firebase configuration files. Gradle only enables Google's s
 
 ## Google sign-in and Supabase
 
-Google sign-in uses the existing Supabase Google provider. Native apps open the OAuth URL in the system browser and return through verified App Links; browser web sign-in stays on the current hostname.
+Google sign-in uses the existing Supabase Google provider. Native apps use Google ID tokens directly; browser web sign-in returns to the current app hostname.
 
 In Supabase **Authentication → URL Configuration**, set the production Site URL to `https://app.getfetcha.co.za` and add these exact redirect URLs:
 
