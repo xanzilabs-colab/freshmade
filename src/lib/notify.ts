@@ -153,6 +153,17 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
       const { data: drivers, error: driversError } = await supabaseAdmin().from("driver_profiles")
         .select("user_id").eq("is_on_duty", true).eq("is_demo", order.is_demo);
       if (driversError) throw driversError;
+      const driverIds = (drivers ?? []).map((driver) => driver.user_id);
+      const [profilesResult, contactsResult] = driverIds.length
+        ? await Promise.all([
+            supabaseAdmin().from("profiles").select("id,phone_e164,phone_verified").in("id", driverIds),
+            supabaseAdmin().from("wa_contacts").select("user_id,opted_in").in("user_id", driverIds),
+          ])
+        : [{ data: [], error: null }, { data: [], error: null }];
+      if (profilesResult.error) throw profilesResult.error;
+      if (contactsResult.error) throw contactsResult.error;
+      const driverProfiles = new Map((profilesResult.data ?? []).map((profile) => [profile.id, profile]));
+      const whatsappPreferences = new Map((contactsResult.data ?? []).map((contact) => [contact.user_id, contact.opted_in]));
       for (const driver of drivers ?? []) {
         await enqueuePush(driver.user_id, "delivery_available", {
           title: "Delivery available",
@@ -164,6 +175,15 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
           userId: driver.user_id, role: "driver", event: "delivery_available", ...content, orderId,
           dedupeKey: `app:${orderId}:driver:${driver.user_id}:delivery_available`,
         });
+        const profile = driverProfiles.get(driver.user_id);
+        if (profile?.phone_verified && profile.phone_e164 && whatsappPreferences.get(driver.user_id) === true) {
+          await enqueue(profile.phone_e164, "delivery_available", {
+            orderId,
+            text: `A delivery from ${vendor.business_name} is available. Open Fetcha Driver to view and accept it.`,
+            template: "driver_delivery_available",
+            vars: [`#${orderNumber}`, vendor.business_name],
+          }, `wa:${orderId}:driver:${driver.user_id}:delivery_available`);
+        }
       }
     }
   } else if (event === "vendor_reminder") {

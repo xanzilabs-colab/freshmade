@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LocationPermissionSettings } from "@/components/permissions/app-permissions";
 import { PushSubscribe } from "@/components/customer/push-subscribe";
+import { WhatsAppNotificationSettings } from "@/components/notifications/whatsapp-notification-settings";
 import { VendorSignOut } from "@/components/vendor/vendor-signout";
 
 const settings = [
@@ -19,7 +20,11 @@ export default function VendorSettingsPage() {
     <p className="vendor-page-intro">Set up the details customers see and how you want to receive and prepare orders.</p>
     <div className="vendor-settings-links space-y-3">{settings.map(([label, href]) => <Link className="vendor-settings-link card flex items-center justify-between p-4 font-semibold" key={href} href={href}>{label}<span aria-hidden>›</span></Link>)}</div>
     <h2 className="mt-8 text-xl font-black">App permissions</h2>
-    <div className="mt-3 space-y-3"><LocationPermissionSettings app="vendor" /><PushSubscribe app="vendor" /></div>
+    <div className="mt-3 space-y-3">
+      <LocationPermissionSettings app="vendor" />
+      <PushSubscribe app="vendor" />
+      <WhatsAppNotificationSettings role="vendor" />
+    </div>
     <VendorSignOut />
   </main>;
 }

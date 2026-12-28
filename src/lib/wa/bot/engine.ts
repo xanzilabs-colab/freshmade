@@ -13,10 +13,13 @@ import { replaceVendorPrivateDocument } from "@/lib/vendor-private-documents";
 import { HttpError } from "@/lib/errors";
 import { supportAdminMessage } from "@/lib/support";
 import { formatOrderNumber } from "@/lib/order-number";
+import { VENDOR_SHARE_CARD_IDS, type VendorShareImageFormat } from "@/lib/vendor-share-image";
 
 type Session = { phone_e164: string; state: string; ctx: Record<string, unknown>; vendor_id: string | null };
-type Reply = (message: WaOut) => Promise<void>;
+type Reply = (message: WaOut, idempotencyKey?: string) => Promise<void>;
 const hint = "\n\nType *exit* any time to stop.";
+const VENDOR_APP_URL = "https://vendor.getfetcha.co.za";
+const REQUIRED_SUBCATEGORY_SLUGS = new Set(["butchery", "butcheries", "electronics-accessories"]);
 
 async function setState(session: Session, state: string, ctx = session.ctx) {
   session.state = state;
@@ -25,8 +28,8 @@ async function setState(session: Session, state: string, ctx = session.ctx) {
   if (error) throw error;
 }
 
-async function replyWithLog(message: WaOut, input: WaIn) {
-  const sent = await zernioProvider.send(input.from, message, input.messageId);
+async function replyWithLog(message: WaOut, input: WaIn, idempotencyKey = input.messageId) {
+  const sent = await zernioProvider.send(input.from, message, idempotencyKey);
   const { error } = await supabaseAdmin().from("wa_messages").insert({ direction: "out", phone_e164: input.from, provider_message_id: sent.id || randomUUID(), type: message.type, body: message });
   if (error && error.code !== "23505") throw error;
 }
@@ -143,14 +146,87 @@ async function handleAdminMessage(input: WaIn, reply: Reply, adminId: string) {
   return reply({ type: "text", body: "Message MENU for admin links or SUPPORT to review open requests." });
 }
 
-async function askCategories(reply: Reply) {
+async function askCategories(reply: Reply, page = 0) {
   const { data, error } = await supabaseAdmin().from("categories").select("id,name,emoji").eq("is_active", true).is("parent_id", null).order("sort_order");
   if (error) throw error;
+  const categories = data ?? [];
+  const pageSize = 7;
+  const pageCount = Math.max(1, Math.ceil(categories.length / pageSize));
+  const currentPage = Math.min(Math.max(0, page), pageCount - 1);
+  const rows = categories.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
+    .map((item) => ({ id: `ob:cat:${item.id}`, title: `${item.emoji ?? ""} ${item.name}`.trim() }));
+  if (currentPage > 0) rows.push({ id: `ob:catpage:${currentPage - 1}`, title: "Previous categories" });
+  if (currentPage < pageCount - 1) rows.push({ id: `ob:catpage:${currentPage + 1}`, title: "More categories" });
   return reply({
     type: "list",
-    body: `What do you sell? Choose your main category. This determines whether you add menu items manually or from the shop catalogue.${hint}`,
+    body: `What do you sell? Choose your main category.${pageCount > 1 ? ` (Page ${currentPage + 1} of ${pageCount})` : ""}${hint}`,
     button: "Choose category",
-    sections: [{ title: "Categories", rows: (data ?? []).map((item) => ({ id: `ob:cat:${item.id}`, title: `${item.emoji ?? ""} ${item.name}`.trim() })) }],
+    sections: [{ title: "Categories", rows }],
+  });
+}
+
+async function continueOnboardingAfterCategory(
+  session: Session,
+  category: { id: string; slug: string },
+  subcategoryIds: string[],
+  reply: Reply,
+) {
+  const admin = supabaseAdmin();
+  const { error: vendorError } = await admin.from("vendors").update({ category_id: category.id }).eq("id", session.vendor_id);
+  if (vendorError) throw vendorError;
+  const { error: clearAssignmentsError } = await admin.from("vendor_category_assignments")
+    .delete().eq("vendor_id", session.vendor_id);
+  if (clearAssignmentsError) throw clearAssignmentsError;
+  const { error: assignmentError } = await admin.from("vendor_category_assignments")
+    .insert([{ vendor_id: session.vendor_id, category_id: category.id }, ...subcategoryIds.map((categoryId) => ({
+      vendor_id: session.vendor_id,
+      category_id: categoryId,
+    }))]);
+  if (assignmentError) throw assignmentError;
+  await setState(session, "ob_location", {
+    ...session.ctx,
+    categorySlug: category.slug,
+    menuCategory: category.slug === "livestock" || category.slug === "live-chicken" ? "Chickens" : "Other",
+    selectedSubcategoryIds: subcategoryIds,
+  });
+  return reply(buttons("Where do you usually sell from? Send your WhatsApp location or tell me your area.", [{ id: "ob:loc:skip", title: "Set it later" }, { id: "ob:loc:away", title: "Type my area" }]));
+}
+
+async function askCategorySubcategories(
+  session: Session,
+  category: { id: string; slug: string },
+  selectedIds: string[],
+  page: number,
+  reply: Reply,
+) {
+  const { data, error } = await supabaseAdmin().from("categories")
+    .select("id,name").eq("is_active", true).eq("parent_id", category.id).order("sort_order");
+  if (error) throw error;
+  const subcategories = data ?? [];
+  if (!subcategories.length) return continueOnboardingAfterCategory(session, category, [], reply);
+  const pageSize = 7;
+  const pageCount = Math.max(1, Math.ceil(subcategories.length / pageSize));
+  const currentPage = Math.min(Math.max(0, page), pageCount - 1);
+  const rows = subcategories.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
+    .map((item) => ({
+      id: `ob:subcat:${item.id}`,
+      title: `${selectedIds.includes(item.id) ? "✓ " : ""}${item.name}`.slice(0, 24),
+    }));
+  if (currentPage > 0) rows.push({ id: `ob:subpage:${currentPage - 1}`, title: "Previous categories" });
+  if (currentPage < pageCount - 1) rows.push({ id: `ob:subpage:${currentPage + 1}`, title: "More categories" });
+  rows.push({ id: "ob:subcat:done", title: "Done choosing" });
+  await setState(session, "ob_subcategories", {
+    ...session.ctx,
+    categoryId: category.id,
+    categorySlug: category.slug,
+    selectedSubcategoryIds: selectedIds,
+    subcategoryPage: currentPage,
+  });
+  return reply({
+    type: "list",
+    body: `Choose all the categories that apply to your shop. Tap each one to select it${pageCount > 1 ? ` (Page ${currentPage + 1} of ${pageCount})` : ""}, then choose Done.${hint}`,
+    button: "Shop categories",
+    sections: [{ title: "Choose all that apply", rows }],
   });
 }
 
@@ -227,25 +303,50 @@ async function handleOnboarding(input: WaIn, session: Session, reply: Reply) {
     case "ob_name":
       return createVendor(session, input, text, reply);
     case "ob_category": {
+      if (id.startsWith("ob:catpage:")) {
+        const page = Number(id.slice("ob:catpage:".length));
+        return askCategories(reply, Number.isInteger(page) ? page : 0);
+      }
       if (!id.startsWith("ob:cat:")) return askCategories(reply);
       const categoryId = id.slice("ob:cat:".length);
       const { data: category, error: categoryError } = await admin.from("categories")
-        .select("slug").eq("id", categoryId).is("parent_id", null).eq("is_active", true).maybeSingle();
+        .select("id,slug").eq("id", categoryId).is("parent_id", null).eq("is_active", true).maybeSingle();
       if (categoryError) throw categoryError;
       if (!category) return askCategories(reply);
-      const { error } = await admin.from("vendors").update({ category_id: categoryId }).eq("id", session.vendor_id);
-      if (error) throw error;
-      const { error: clearAssignmentsError } = await admin.from("vendor_category_assignments")
-        .delete().eq("vendor_id", session.vendor_id);
-      if (clearAssignmentsError) throw clearAssignmentsError;
-      const { error: assignmentError } = await admin.from("vendor_category_assignments")
-        .insert({ vendor_id: session.vendor_id, category_id: categoryId });
-      if (assignmentError) throw assignmentError;
-      await setState(session, "ob_location", {
-        ...session.ctx,
-        menuCategory: category.slug === "livestock" || category.slug === "live-chicken" ? "Chickens" : "Other",
-      });
-      return reply(buttons("Where do you usually sell from? Send your WhatsApp location or tell me your area.", [{ id: "ob:loc:skip", title: "Set it later" }, { id: "ob:loc:away", title: "Type my area" }]));
+      return askCategorySubcategories(session, category, [], 0, reply);
+    }
+    case "ob_subcategories": {
+      const categoryId = typeof session.ctx.categoryId === "string" ? session.ctx.categoryId : "";
+      const categorySlug = typeof session.ctx.categorySlug === "string" ? session.ctx.categorySlug : "";
+      const { data: category, error: categoryError } = await admin.from("categories")
+        .select("id,slug").eq("id", categoryId).is("parent_id", null).eq("is_active", true).maybeSingle();
+      if (categoryError) throw categoryError;
+      if (!category || category.slug !== categorySlug) return askCategories(reply);
+      const selectedIds = Array.isArray(session.ctx.selectedSubcategoryIds)
+        ? session.ctx.selectedSubcategoryIds.filter((value): value is string => typeof value === "string")
+        : [];
+      if (id.startsWith("ob:subpage:")) {
+        const page = Number(id.slice("ob:subpage:".length));
+        return askCategorySubcategories(session, category, selectedIds, Number.isInteger(page) ? page : 0, reply);
+      }
+      if (id === "ob:subcat:done") {
+        if (REQUIRED_SUBCATEGORY_SLUGS.has(category.slug) && selectedIds.length === 0) {
+          return reply({ type: "text", body: `Choose at least one ${category.slug === "electronics-accessories" ? "product group" : "Butchery category"} before continuing.${hint}` });
+        }
+        return continueOnboardingAfterCategory(session, category, selectedIds, reply);
+      }
+      if (!id.startsWith("ob:subcat:")) {
+        return askCategorySubcategories(session, category, selectedIds, Number(session.ctx.subcategoryPage ?? 0), reply);
+      }
+      const subcategoryId = id.slice("ob:subcat:".length);
+      const { data: subcategory, error: subcategoryError } = await admin.from("categories")
+        .select("id").eq("id", subcategoryId).eq("parent_id", category.id).eq("is_active", true).maybeSingle();
+      if (subcategoryError) throw subcategoryError;
+      if (!subcategory) return askCategorySubcategories(session, category, selectedIds, Number(session.ctx.subcategoryPage ?? 0), reply);
+      const nextSelectedIds = selectedIds.includes(subcategory.id)
+        ? selectedIds.filter((selectedId) => selectedId !== subcategory.id)
+        : [...selectedIds, subcategory.id];
+      return askCategorySubcategories(session, category, nextSelectedIds, Number(session.ctx.subcategoryPage ?? 0), reply);
     }
     case "ob_location":
       if (input.kind === "location" && input.location && Number.isFinite(input.location.lat) && Number.isFinite(input.location.lng)) {
@@ -529,6 +630,53 @@ async function linkCustomer(input: WaIn, code: string, reply: Reply) {
   return reply({ type: "text", body: `Thanks ${group.contact_name}. Your WhatsApp number is verified and we'll send your order updates here.` });
 }
 
+async function sendVendorShareCards(
+  input: WaIn,
+  reply: Reply,
+  vendor: { slug: string; business_name: string },
+) {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required to send vendor share cards.");
+  const endpoint = new URL(`/api/vendors/${encodeURIComponent(vendor.slug)}/share-card`, appUrl);
+  let sent = 0;
+  try {
+    for (const cardId of VENDOR_SHARE_CARD_IDS) {
+      for (const format of ["r34", "r916"] as const satisfies readonly VendorShareImageFormat[]) {
+        const imageUrl = new URL(endpoint);
+        imageUrl.searchParams.set("card", cardId);
+        imageUrl.searchParams.set("format", format);
+        await reply({
+          type: "image",
+          url: imageUrl.toString(),
+          caption: `${vendor.business_name} · ${cardId.replaceAll("-", " ")} · ${format === "r34" ? "3:4" : "9:16"}`,
+        }, `${input.messageId}:share:${cardId}:${format}`);
+        sent += 1;
+      }
+    }
+  } catch (error) {
+    await reply({
+      type: "text",
+      body: `I sent ${sent} of 14 shop cards before a delivery error. Send *SHARE* again to retry the full set.`,
+    }, `${input.messageId}:share:delivery-error`);
+    throw error;
+  }
+  return reply({
+    type: "text",
+    body: `Sent all 14 shop cards: seven designs in 3:4 and 9:16. You can also download them from ${VENDOR_APP_URL}/vendor/share.`,
+  }, `${input.messageId}:share:complete`);
+}
+
+const VENDOR_MANAGEMENT_PAGES: Record<string, { label: string; path: string }> = {
+  "m:catalogue": { label: "Menu and catalogue", path: "/vendor/menu" },
+  "m:inventory": { label: "Inventory", path: "/vendor/inventory" },
+  "m:profile": { label: "Business profile", path: "/vendor/settings/profile" },
+  "m:hours": { label: "Opening hours", path: "/vendor/settings/hours" },
+  "m:location": { label: "Shop location", path: "/vendor/settings/location" },
+  "m:promotions": { label: "Promotions and ads", path: "/vendor/promotions" },
+  "m:banners": { label: "Homepage banners", path: "/vendor/promotion-banners" },
+  "m:earnings": { label: "Earnings and payouts", path: "/vendor/wallet" },
+};
+
 async function processInbound(input: WaIn) {
   const admin = supabaseAdmin();
   const loggedInput = input.mediaUrl ? { ...input, mediaUrl: undefined } : input;
@@ -537,7 +685,7 @@ async function processInbound(input: WaIn) {
   if (insertError) throw insertError;
   const { error: contactError } = await admin.from("wa_contacts").upsert({ phone_e164: input.from, last_inbound_at: new Date(input.timestamp * 1000).toISOString(), ...(input.conversationId ? { conversation_id: input.conversationId } : {}) }, { onConflict: "phone_e164" });
   if (contactError) throw contactError;
-  const reply: Reply = async (message) => { await replyWithLog(message, input); };
+  const reply: Reply = async (message, idempotencyKey) => { await replyWithLog(message, input, idempotencyKey); };
   const text = (input.text ?? input.caption ?? "").trim();
   const command = text.toLowerCase();
   if (command === "exit" || command === "stop") {
@@ -557,7 +705,7 @@ async function processInbound(input: WaIn) {
   }
   const orderCode = text.match(/\bFM-[A-Z0-9]{6}\b/i)?.[0].toUpperCase();
   if (orderCode) return linkCustomer(input, orderCode, reply);
-  const { data: vendor, error: vendorError } = await admin.from("vendors").select("id,status,is_checked_in,business_name,compliance_documents_due_at,proxy_approved_at,default_prep_minutes").eq("whatsapp_e164", input.from).maybeSingle();
+  const { data: vendor, error: vendorError } = await admin.from("vendors").select("id,slug,status,is_checked_in,business_name,compliance_documents_due_at,proxy_approved_at,default_prep_minutes").eq("whatsapp_e164", input.from).maybeSingle();
   if (vendorError) throw vendorError;
   if (vendor && (input.replyId ?? "").startsWith("ord:")) return handleOrderButton(input, reply, vendor);
   const vendorOrderCommand = parseVendorOrderCommand(text);
@@ -566,6 +714,29 @@ async function processInbound(input: WaIn) {
     return reply({ type: "text", body: "Use ACCEPT <order number>, DECLINE <order number>, READY <order number>, or COLLECTED <order number>. Reply ORDERS to see open orders." });
   }
   if (vendor && (command === "orders" || command === "waiting" || (input.replyId ?? "") === "m:orders")) return listVendorOrders(vendor.id, reply);
+  if (vendor && (command === "more" || (input.replyId ?? "") === "m:more")) {
+    return reply({
+      type: "list",
+      body: `More shop tools for ${vendor.business_name}.${hint}`,
+      button: "More shop tools",
+      sections: [{
+        title: "Management",
+        rows: [
+          { id: "m:promotions", title: "Promotions and ads" },
+          { id: "m:banners", title: "Homepage banners" },
+          { id: "m:earnings", title: "Earnings and payouts" },
+          { id: "m:help", title: "WhatsApp commands" },
+        ],
+      }],
+    });
+  }
+  if (vendor && (command === "share" || command === "share shop" || command === "share cards" || (input.replyId ?? "") === "m:share")) {
+    return sendVendorShareCards(input, reply, vendor);
+  }
+  const managementPage = VENDOR_MANAGEMENT_PAGES[input.replyId ?? ""];
+  if (vendor && managementPage) {
+    return reply({ type: "text", body: `${managementPage.label}: ${new URL(managementPage.path, VENDOR_APP_URL).toString()}` });
+  }
   if (vendor && (command === "menu" || (input.replyId ?? "") === "m:menu")) {
     const shopCanOpen = ["active", "proxy_approved"].includes(vendor.status);
     const shopActions = shopCanOpen
@@ -582,13 +753,24 @@ async function processInbound(input: WaIn) {
       button: "Vendor actions",
       sections: [
         { title: "Orders", rows: [{ id: "m:orders", title: "View active orders" }] },
-        ...(shopActions.length ? [{ title: "Shop", rows: shopActions }] : []),
+        { title: "Shop", rows: [
+          ...shopActions,
+          { id: "m:share", title: "Share all shop cards" },
+        ] },
+        { title: "Manage your shop", rows: [
+          { id: "m:catalogue", title: "Menu and catalogue" },
+          { id: "m:inventory", title: "Inventory" },
+          { id: "m:profile", title: "Business profile" },
+          { id: "m:hours", title: "Opening hours" },
+          { id: "m:location", title: "Shop location" },
+        ] },
+        { title: "More", rows: [{ id: "m:more", title: "More shop tools" }] },
         { title: "Help", rows: [{ id: "m:help", title: "WhatsApp commands" }] },
       ],
     });
   }
   if (vendor && (command === "help" || (input.replyId ?? "") === "m:help")) {
-    return reply({ type: "text", body: `WhatsApp vendor commands\n\nORDERS (or WAITING): view new, preparing, and ready orders.\nACCEPT <number>: accept a new order.\nDECLINE <number>: decline a new order.\nREADY <number>: mark a preparing order ready.\nCOLLECTED <number>: confirm a collection handover.\nOPEN / CLOSED: start or pause taking orders.\nMENU: show the vendor actions.\nLOGIN: send a vendor sign-in code.\n\nSelect an order in ORDERS to see its items and available next step.${hint}` });
+    return reply({ type: "text", body: `WhatsApp vendor commands\n\nORDERS (or WAITING): view new, preparing, and ready orders.\nACCEPT <number>: accept a new order.\nDECLINE <number>: decline a new order.\nREADY <number>: mark a preparing order ready.\nCOLLECTED <number>: confirm a collection handover.\nOPEN / CLOSED: start or pause taking orders.\nSHARE: send all seven shop-card designs in 3:4 and 9:16.\nMENU: show shop actions and management links.\nLOGIN: send a vendor sign-in code.\n\nSelect an order in ORDERS to see its items and available next step.${hint}` });
   }
   if (command === "open" || command === "closed" || (input.replyId ?? "") === "m:open" || (input.replyId ?? "") === "m:closed") {
     if (!vendor || (command === "open" && !["active", "proxy_approved"].includes(vendor.status))) return reply({ type: "text", body: "Your shop must be approved before you can open it." });
@@ -623,7 +805,7 @@ async function processInbound(input: WaIn) {
     if (command === "help" || command === "menu" || (input.replyId ?? "") === "ob:help") {
       await setState(session, "ob_welcome", {});
       return reply(buttons(
-        "I’ll guide you through your business name, category, selling area, hours, menu, contact details, and optional verification uploads. At the end, I’ll send a private link to claim your vendor account in the app.",
+        "I’ll guide you through your business name, shop categories, selling area, hours, menu, contact details, and optional verification uploads. At the end, I’ll send a private link to claim your vendor account in the app.",
         [{ id: "ob:start", title: "Register my business" }],
       ));
     }

@@ -171,14 +171,14 @@ export function AppPermissionPrompt({ app }: { app: AppRole }) {
     const settingsResponse = await fetch("/api/push/subscribe", { cache: "no-store" });
     if (!settingsResponse.ok) throw new Error("Could not check web notification settings.");
     const settings = await settingsResponse.json() as { configured?: boolean; webFcmConfigured?: boolean };
-    const firebaseConfigured = Boolean(process.env.NEXT_PUBLIC_FIREBASE_CONFIG);
-    const configured = firebaseConfigured ? settings.webFcmConfigured === true : settings.configured === true;
+    const usesFirebaseWebPush = app !== "vendor" && app !== "driver" && Boolean(process.env.NEXT_PUBLIC_FIREBASE_CONFIG);
+    const configured = usesFirebaseWebPush ? settings.webFcmConfigured === true : settings.configured === true;
     const supported = configured && "serviceWorker" in navigator && "Notification" in window
-      && (firebaseConfigured || "PushManager" in window);
+      && (usesFirebaseWebPush || "PushManager" in window);
     setPushSupported(supported);
     let enabled = false;
     if (supported && Notification.permission === "granted") {
-      if (firebaseConfigured) {
+      if (usesFirebaseWebPush) {
         const tokenResponse = await fetch("/api/push/token", { cache: "no-store" });
         if (tokenResponse.ok) enabled = (await tokenResponse.json() as { enabled?: boolean }).enabled === true;
       } else {
@@ -192,7 +192,7 @@ export function AppPermissionPrompt({ app }: { app: AppRole }) {
       locationNeedsPermission: location !== "granted" && location !== "unsupported",
       pushNeedsSetup: supported && Notification.permission !== "denied" && !enabled,
     };
-  }, []);
+  }, [app]);
 
   useEffect(() => {
     let active = true;

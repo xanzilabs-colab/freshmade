@@ -1111,13 +1111,14 @@ textarea.cm-input{min-height:76px}
 .cm-permission-status{margin:-4px 0 8px;color:var(--fm-green-dark);font-size:12px}
 .cm-push-settings{display:grid;gap:8px;margin:8px 0 0;padding:12px;border:1px solid var(--fm-line);border-radius:18px;background:#fff;box-shadow:0 4px 14px rgba(0,79,80,.06)}
 .cm-push-settings h2{margin:0;font-size:14px}.cm-push-settings p{margin:0;color:var(--fm-mute);font-size:12px;line-height:1.45}.cm-push-settings button{margin-top:0}
+.cm-permission-sheet .cm-push-settings>button.cm-button:first-of-type:not(:disabled){background:var(--fm-teal);color:#fff!important}
 .cm-location-settings{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:10px 12px;margin:0;padding:12px;border:1px solid var(--fm-line);border-radius:20px;background:#fff;box-shadow:0 6px 20px rgba(15,53,54,.08);text-align:left}
 .cm-location-settings-icon{display:grid;width:40px;height:40px;place-items:center;border-radius:14px;background:var(--fm-soft);color:var(--fm-green-dark)}
 .cm-location-settings-icon svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .cm-location-settings-copy{min-width:0}
 .cm-location-settings-copy strong{display:block;font-size:13px;font-weight:800;line-height:1.25}
 .cm-location-settings-copy p{margin:3px 0 0;color:var(--fm-mute);font-size:12px;line-height:1.35}
-.cm-location-settings-action{min-height:36px;padding:0 13px;border:0;border-radius:12px;background:var(--fm-green-dark);color:#fff;font-size:12px;font-weight:800;white-space:nowrap}
+.cm-location-settings-action{min-height:36px;padding:0 13px;border:0;border-radius:12px;background:var(--fm-green-dark);color:#fff!important;font-size:12px;font-weight:800;white-space:nowrap}
 .cm-location-settings-action:disabled{background:var(--fm-soft2);color:var(--fm-mute);cursor:not-allowed}
 .cm-location-settings-message{grid-column:1/-1;margin:0;padding:8px 10px;border-radius:12px;background:var(--fm-soft);color:var(--fm-ink);font-size:12px;line-height:1.35}
 .cm-location-settings-message--error{background:#fff1ef;color:#84271f}

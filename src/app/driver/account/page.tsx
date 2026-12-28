@@ -13,6 +13,7 @@ import { PushSubscribe } from "@/components/customer/push-subscribe";
 import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
 import { DriverAccountSettings } from "@/components/driver/driver-account-settings";
+import { WhatsAppNotificationSettings } from "@/components/notifications/whatsapp-notification-settings";
 
 const vehicleLabels: Record<string, string> = { bike: "Bicycle", car: "Car", motorcycle: "Motorbike / Motorcycle" };
 
@@ -93,6 +94,7 @@ export default function DriverAccountPage() {
         <div className="driver-section-heading"><h2 id="driver-account-permissions-heading">App permissions</h2></div>
         <LocationPermissionSettings app="driver" />
         <PushSubscribe app="driver" />
+        <WhatsAppNotificationSettings role="driver" />
       </section>
       {message && <p className="fm-snackbar fm-snackbar--error" role="alert">{message}</p>}
       <button className="driver-account-signout" type="button" aria-busy={signingOut} disabled={signingOut} onClick={() => void signOut()}>

@@ -29,6 +29,7 @@ vi.mock("@/lib/orders", () => ({
 
 const vendor = {
   id: "vendor-1",
+  slug: "test-kitchen",
   status: "active",
   is_checked_in: true,
   business_name: "Test Kitchen",
@@ -80,6 +81,47 @@ beforeEach(() => {
 });
 
 describe("WhatsApp vendor interactive order actions", () => {
+  it("sends every shop card image in both formats from SHARE", async () => {
+    process.env.NEXT_PUBLIC_APP_URL = "https://app.getfetcha.co.za";
+    await handleInbound({ ...inbound, kind: "text", text: "SHARE" });
+
+    const images = mocks.send.mock.calls
+      .map(([to, message]) => ({ to, message }))
+      .filter(({ message }) => (message as { type?: string }).type === "image");
+    expect(images).toHaveLength(14);
+    expect(images[0]).toMatchObject({
+      to: inbound.from,
+      message: {
+        type: "image",
+        url: expect.stringContaining("/api/vendors/test-kitchen/share-card?card=spot-split&format=r34"),
+      },
+    });
+    expect(images[13]).toMatchObject({
+      message: {
+        type: "image",
+        url: expect.stringContaining("card=house-dark&format=r916"),
+      },
+    });
+    expect(mocks.send).toHaveBeenLastCalledWith(
+      inbound.from,
+      expect.objectContaining({ type: "text", body: expect.stringContaining("all 14 shop cards") }),
+      `${inbound.messageId}:share:complete`,
+    );
+  });
+
+  it("includes shop cards and management links in the WhatsApp vendor menu", async () => {
+    await handleInbound({ ...inbound, kind: "text", text: "MENU" });
+
+    const sentMenu = mocks.send.mock.calls[0][1] as {
+      type: string;
+      sections: { rows: { id: string }[] }[];
+    };
+    expect(sentMenu.type).toBe("list");
+    const rows = sentMenu.sections.flatMap((section) => section.rows);
+    expect(rows).toEqual(expect.arrayContaining([expect.objectContaining({ id: "m:share" }), expect.objectContaining({ id: "m:catalogue" })]));
+    expect(rows.length).toBeLessThanOrEqual(10);
+  });
+
   it("processes Accept by button ID even when Zernio also provides the button label as text", async () => {
     await handleInbound({
       ...inbound,

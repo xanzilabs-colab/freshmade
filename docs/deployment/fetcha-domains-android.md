@@ -31,7 +31,7 @@ Update these in the Vercel **Production** environment:
 | `FCM_SERVICE_ACCOUNT_JSON` | Set the Firebase service-account JSON for the same Firebase project used by all three Android apps |
 | `VAPID_SUBJECT` | `mailto:support@getfetcha.co.za` (the code default is also updated) |
 
-Keep the existing Supabase, Zernio, payment, VAPID-key, and other application secrets unchanged unless their values themselves are rotating. Do not put service-account JSON, signing keys, or private credentials in the repository.
+Keep the existing Supabase, Zernio, payment, VAPID-key, and other application secrets unchanged unless their values themselves are rotating. Vendor and driver browser push uses the VAPID web-push keys; native Android push uses Firebase Admin. Do not put service-account JSON, signing keys, or private credentials in the repository.
 
 Set the Vercel project's Node.js runtime to **22 or newer**; the patched Firebase Admin SDK used for native FCM requires Node 22.
 

@@ -122,7 +122,7 @@ export function DriverAccountSettings() {
         <button className="driver-button" type="submit" disabled={Boolean(busy)}>{busy === "email" ? "Saving…" : "Change email"}</button>
       </form>
 
-      <form className="driver-account-settings-form" onSubmit={(event) => void (sent ? verifyPhoneCode(event) : requestPhoneCode(event))}>
+      <form id="driver-whatsapp-number" className="driver-account-settings-form" onSubmit={(event) => void (sent ? verifyPhoneCode(event) : requestPhoneCode(event))}>
         <h3>WhatsApp number</h3>
         <p>Current number: {identity.phone ?? "Not linked"}{identity.phoneVerified ? " · verified" : " · unverified"}</p>
         <label>WhatsApp number<input className="driver-field" required type="tel" inputMode="tel" autoComplete="tel" maxLength={30} value={newPhone} onChange={(event) => setNewPhone(event.target.value)} /></label>

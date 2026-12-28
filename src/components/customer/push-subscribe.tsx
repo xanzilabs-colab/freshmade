@@ -23,6 +23,7 @@ export function PushSubscribe(props: PushSubscribeProps) {
   useEffect(() => { setNative(Capacitor.isNativePlatform()); }, []);
   if (native === null) return <section className={props.embedded ? "cm-push-settings" : "cm-settings-card cm-settings-section"} role="status">Checking notification settings…</section>;
   if (native) return <NativePushSubscribe {...props} />;
+  if (props.app === "vendor" || props.app === "driver") return <WebPushSubscribe {...props} />;
   return process.env.NEXT_PUBLIC_FIREBASE_CONFIG
     ? <FirebaseWebPushSubscribe {...props} />
     : <WebPushSubscribe {...props} />;
