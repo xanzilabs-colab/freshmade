@@ -10,7 +10,7 @@ const Input = z.object({
   lastName: z.string().trim().min(1).max(60),
   address: z.string().trim().min(5).max(300),
   phone: z.string().min(5).max(30),
-  vehicleType: z.enum(["car", "bike", "van"]),
+  vehicleType: z.enum(["car", "motorcycle", "bike", "van"]),
 });
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {

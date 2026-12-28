@@ -7,7 +7,7 @@ type Application = {
   full_name: string;
   email: string;
   phone_e164: string;
-  vehicle_type: "car" | "bike" | "van";
+  vehicle_type: "car" | "motorcycle" | "bike" | "van";
   is_livestock_courier: boolean;
   status: "pending" | "approved" | "rejected";
   admin_note: string | null;
@@ -70,7 +70,7 @@ export function DriverApplications() {
             <span className="rounded-full bg-[var(--primary-50)] px-3 py-1 text-xs font-bold uppercase text-[var(--primary-800)]">{application.status}</span>
           </div>
           <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
-            <div><dt className="text-[var(--text-2)]">Vehicle</dt><dd className="font-semibold capitalize">{application.is_livestock_courier ? "Dedicated platform logistics van" : application.vehicle_type}</dd></div>
+            <div><dt className="text-[var(--text-2)]">Vehicle</dt><dd className="font-semibold">{application.is_livestock_courier ? "Dedicated platform logistics van" : application.vehicle_type === "motorcycle" ? "Motorbike / Motorcycle" : application.vehicle_type === "bike" ? "Bicycle" : "Car"}</dd></div>
             <div><dt className="text-[var(--text-2)]">Applied</dt><dd className="font-semibold">{dateLabel(application.created_at)}</dd></div>
             {application.admin_note && <div className="sm:col-span-2"><dt className="text-[var(--text-2)]">Review note</dt><dd>{application.admin_note}</dd></div>}
           </dl>

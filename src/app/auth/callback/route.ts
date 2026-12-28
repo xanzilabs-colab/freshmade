@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  getGoogleOAuthDestination,
   getGoogleOAuthAppFromCallbackPath,
   resolveGoogleOAuthApp,
   type GoogleOAuthApp,
 } from "@/lib/supabase/google-oauth-destination";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { supabaseServer } from "@/lib/supabase/server";
 import appConfig from "../../../../config/fetcha-apps.json";
 
 type AppIntent = GoogleOAuthApp;
@@ -47,6 +50,51 @@ function redirect(request: NextRequest, destination: URL) {
   return clearPendingAuthAppCookie(request, NextResponse.redirect(destination));
 }
 
+async function completeWebCallback(request: NextRequest, app: AppIntent | null, code: string, intent: string | null) {
+  const supabase = await supabaseServer();
+  const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+  if (exchangeError) {
+    console.error("Google OAuth code exchange failed.", {
+      app,
+      code: exchangeError.code ?? "unknown",
+    });
+    return redirect(request, new URL(failurePath(app, true), request.url));
+  }
+
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) {
+    console.error("Google OAuth session was not available after code exchange.", {
+      app,
+      code: userError?.code ?? "missing_user",
+    });
+    return redirect(request, new URL(failurePath(app, true), request.url));
+  }
+
+  const { data: profile, error: profileError } = await supabaseAdmin()
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profileError || !profile) {
+    console.error("Could not load the account role after Google OAuth.", {
+      app,
+      code: profileError?.code ?? "missing_profile",
+    });
+    return redirect(request, new URL(failurePath(app), request.url));
+  }
+
+  const destinationApp = app
+    ?? (profile.role === "vendor" || profile.role === "driver" ? profile.role : "customer");
+  const result = getGoogleOAuthDestination(destinationApp, profile.role, intent);
+  if (result.kind !== "success") {
+    const { error: signOutError } = await supabase.auth.signOut();
+    if (signOutError) console.error("Could not sign out after rejected Google OAuth callback.", signOutError);
+    return redirect(request, new URL(failurePath(destinationApp), request.url));
+  }
+
+  return redirect(request, new URL(result.destination, request.url));
+}
+
 export async function GET(request: NextRequest) {
   const app = callbackApp(request);
   const nativeCallback = request.nextUrl.searchParams.get("native") === "1"
@@ -74,9 +122,5 @@ export async function GET(request: NextRequest) {
     ? "link"
     : null;
 
-  const completionUrl = new URL("/auth/google/complete", request.url);
-  completionUrl.searchParams.set("code", code);
-  if (app) completionUrl.searchParams.set("app", app);
-  if (intent) completionUrl.searchParams.set("intent", intent);
-  return redirect(request, completionUrl);
+  return completeWebCallback(request, app, code, intent);
 }

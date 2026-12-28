@@ -14,7 +14,7 @@ import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
 import { DriverAccountSettings } from "@/components/driver/driver-account-settings";
 
-const vehicleLabels: Record<string, string> = { bike: "Bicycle", car: "Car" };
+const vehicleLabels: Record<string, string> = { bike: "Bicycle", car: "Car", motorcycle: "Motorbike / Motorcycle" };
 
 export default function DriverAccountPage() {
   const { profile, wallet, loading } = useDriverPortal();

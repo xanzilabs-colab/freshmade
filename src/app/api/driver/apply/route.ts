@@ -8,7 +8,7 @@ const Input = z.object({
   fullName: z.string().trim().min(2).max(80),
   phone: z.string().min(5).max(30),
   code: z.string().regex(/^\d{6}$/),
-  vehicleType: z.enum(["car", "bike"]),
+  vehicleType: z.enum(["car", "motorcycle", "bike"]),
   consentAccepted: z.literal(true),
 });
 

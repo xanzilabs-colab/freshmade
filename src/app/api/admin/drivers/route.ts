@@ -12,7 +12,7 @@ const CreateInput = z.object({
   phone: z.string().min(5).max(30),
   email: z.string().trim().email().max(254),
   password: z.string().min(10).max(128),
-  vehicleType: z.enum(["car", "bike", "van"]),
+  vehicleType: z.enum(["car", "motorcycle", "bike"]),
 });
 
 export async function GET() {

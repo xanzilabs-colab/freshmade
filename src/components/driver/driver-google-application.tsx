@@ -10,7 +10,7 @@ export function DriverGoogleApplication() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
-  const [vehicleType, setVehicleType] = useState<"car" | "bike">("car");
+  const [vehicleType, setVehicleType] = useState<"car" | "motorcycle" | "bike">("car");
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [sent, setSent] = useState(false);
   const [whatsappUrl, setWhatsappUrl] = useState("");
@@ -88,7 +88,6 @@ export function DriverGoogleApplication() {
         <p className="driver-login-description">Your driver access stays locked until an administrator reviews and approves your application. We’ll use the verified WhatsApp number you provided if we need to contact you.</p>
         <Link href="/driver/login" className="driver-button mt-6 block text-center">Back to driver sign in</Link>
       </> : <>
-        <p className="driver-login-kicker mt-8">Google account</p>
         <h1 className="driver-login-title">Apply to deliver with Fetcha</h1>
         <p className="driver-login-description">Verify your WhatsApp number and choose your vehicle. Admin approval is required before driver tools are enabled.</p>
         {!whatsappAuthEnabled && <p className="fm-snackbar fm-snackbar--info" role="status">WhatsApp verification is disabled in this deployment. Try again later or contact support.</p>}
@@ -98,8 +97,8 @@ export function DriverGoogleApplication() {
           <label>Google email<input className="driver-field" type="email" readOnly value={email} /></label>
           <label>WhatsApp number<input className="driver-field" required readOnly={sent} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
           {sent && <label>6-digit WhatsApp code<input className="driver-field text-center text-xl tracking-[.3em]" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
-          <label>Vehicle type<select className="driver-field" value={vehicleType} onChange={(event) => setVehicleType(event.target.value === "bike" ? "bike" : "car")}><option value="car">Car</option><option value="bike">Motorbike</option></select></label>
-          <label className="flex items-start gap-3 text-sm"><input className="mt-1" type="checkbox" required checked={consentAccepted} onChange={(event) => setConsentAccepted(event.target.checked)} /><span>I agree to the privacy notice and consent to Fetcha reviewing these details for driver onboarding.</span></label>
+          <label>Vehicle type<select className="driver-field" value={vehicleType} onChange={(event) => setVehicleType(event.target.value === "motorcycle" || event.target.value === "bike" ? event.target.value : "car")}><option value="car">Car</option><option value="motorcycle">Motorbike / Motorcycle</option><option value="bike">Bicycle</option></select></label>
+          <label className="flex items-start gap-3 text-sm"><input className="driver-consent-checkbox" type="checkbox" required checked={consentAccepted} onChange={(event) => setConsentAccepted(event.target.checked)} /><span>I agree to the privacy notice and consent to Fetcha reviewing these details for driver onboarding.</span></label>
           {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
           {whatsappUrl && <a className="driver-button" href={whatsappUrl} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>}
           <button aria-busy={busy} disabled={busy || !whatsappAuthEnabled} className="driver-button">{busy ? "Please wait…" : !whatsappAuthEnabled ? "WhatsApp verification unavailable" : sent ? "Submit driver application" : "Send WhatsApp verification code"}</button>

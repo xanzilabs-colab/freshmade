@@ -20,7 +20,7 @@ type HistoryEntry = {
   details: Record<string, unknown>;
   created_at: string;
 };
-type EditForm = { firstName: string; lastName: string; address: string; phone: string; vehicleType: "car" | "bike" | "van" };
+type EditForm = { firstName: string; lastName: string; address: string; phone: string; vehicleType: "car" | "motorcycle" | "bike" | "van" };
 type DriverForm = {
   firstName: string;
   lastName: string;
@@ -28,7 +28,7 @@ type DriverForm = {
   phone: string;
   email: string;
   password: string;
-  vehicleType: "car" | "bike" | "van";
+  vehicleType: "car" | "motorcycle" | "bike";
 };
 
 const blankForm: DriverForm = {
@@ -138,7 +138,7 @@ export function ManualDriverManagement() {
       lastName: lastNames.join(" "),
       address: driver.home_address ?? "",
       phone: driver.phone ?? "",
-      vehicleType: driver.vehicle_type === "bike" || driver.vehicle_type === "van" ? driver.vehicle_type : "car",
+      vehicleType: driver.vehicle_type === "bike" || driver.vehicle_type === "motorcycle" || driver.vehicle_type === "van" ? driver.vehicle_type : "car",
     });
     setEditingDriver(driver.user_id);
     setError("");
@@ -182,7 +182,7 @@ export function ManualDriverManagement() {
       <form className="manual-driver-form" onSubmit={(event) => void createDriver(event)}>
         <label>First name<input className="field" required autoComplete="given-name" maxLength={60} value={form.firstName} onChange={(event) => setForm({ ...form, firstName: event.target.value })} /></label>
         <label>Last name<input className="field" required autoComplete="family-name" maxLength={60} value={form.lastName} onChange={(event) => setForm({ ...form, lastName: event.target.value })} /></label>
-        <label>Vehicle type<select className="field" value={form.vehicleType} onChange={(event) => setForm({ ...form, vehicleType: event.target.value as DriverForm["vehicleType"] })}><option value="car">Car</option><option value="bike">Bicycle</option><option value="van">Van</option></select></label>
+        <label>Vehicle type<select className="field" value={form.vehicleType} onChange={(event) => setForm({ ...form, vehicleType: event.target.value as DriverForm["vehicleType"] })}><option value="car">Car</option><option value="motorcycle">Motorbike / Motorcycle</option><option value="bike">Bicycle</option></select></label>
         <label>WhatsApp number<input className="field" required type="tel" inputMode="tel" autoComplete="tel" maxLength={30} placeholder="082 123 4567" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label>
         <label className="manual-driver-wide">Residential address<input className="field" required autoComplete="street-address" minLength={5} maxLength={300} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label>
         <label>Email address<input className="field" required type="email" autoComplete="email" maxLength={254} value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
@@ -205,7 +205,7 @@ export function ManualDriverManagement() {
               <span className="manual-driver-vetted">Manually vetted</span>
             </header>
             <dl>
-              <div><dt>Vehicle</dt><dd>{driver.vehicle_type === "bike" ? "Bicycle" : driver.vehicle_type}</dd></div>
+              <div><dt>Vehicle</dt><dd>{driver.vehicle_type === "bike" ? "Bicycle" : driver.vehicle_type === "motorcycle" ? "Motorbike / Motorcycle" : driver.vehicle_type === "van" ? "Van (logistics)" : "Car"}</dd></div>
               <div><dt>Address</dt><dd>{driver.home_address ?? "Not recorded"}</dd></div>
               <div><dt>Added</dt><dd>{driver.manually_vetted_at ? dateLabel(driver.manually_vetted_at) : "—"}</dd></div>
             </dl>
@@ -222,7 +222,9 @@ export function ManualDriverManagement() {
               <label>First name<input className="field" required maxLength={60} value={editForm.firstName} onChange={(event) => setEditForm({ ...editForm, firstName: event.target.value })} /></label>
               <label>Last name<input className="field" required maxLength={60} value={editForm.lastName} onChange={(event) => setEditForm({ ...editForm, lastName: event.target.value })} /></label>
               <label>WhatsApp number<input className="field" required type="tel" maxLength={30} value={editForm.phone} onChange={(event) => setEditForm({ ...editForm, phone: event.target.value })} /></label>
-              <label>Vehicle<select className="field" value={editForm.vehicleType} onChange={(event) => setEditForm({ ...editForm, vehicleType: event.target.value as EditForm["vehicleType"] })}><option value="car">Car</option><option value="bike">Bicycle</option><option value="van">Van</option></select></label>
+              {editForm.vehicleType === "van"
+                ? <label>Vehicle<input className="field" value="Van (existing logistics vehicle)" readOnly /></label>
+                : <label>Vehicle<select className="field" value={editForm.vehicleType} onChange={(event) => setEditForm({ ...editForm, vehicleType: event.target.value as EditForm["vehicleType"] })}><option value="car">Car</option><option value="motorcycle">Motorbike / Motorcycle</option><option value="bike">Bicycle</option></select></label>}
               <label className="manual-driver-wide">Residential address<input className="field" required minLength={5} maxLength={300} value={editForm.address} onChange={(event) => setEditForm({ ...editForm, address: event.target.value })} /></label>
               <button className="btn btn-primary manual-driver-wide" type="submit" disabled={busy}>{busy ? "Saving…" : "Save changes"}</button>
             </form>}
