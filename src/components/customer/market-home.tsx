@@ -2261,9 +2261,6 @@ export function MarketHome({
           <Link href="/shop-lists/new?kind=shopping" className="cm-shoplist-card cm-shoplist-card--shopping">
             <span className="cm-shoplist-card-icon" aria-hidden="true">☷</span><strong>Shopping list</strong><span className="cm-shoplist-card-arrow" aria-hidden="true">›</span>
           </Link>
-          <Link href="/shop-lists/new?kind=stokvel" className="cm-shoplist-card cm-shoplist-card--stokvel">
-            <span className="cm-shoplist-card-icon" aria-hidden="true">◉</span><strong>Stokvel</strong><span className="cm-shoplist-card-arrow" aria-hidden="true">›</span>
-          </Link>
           <Link href="/shop-lists/new?kind=errands" className="cm-shoplist-card cm-shoplist-card--errands">
             <span className="cm-shoplist-card-icon cm-shoplist-card-icon--runner" aria-hidden="true"><Image src="/assets/loader/fetcha-runner-static-brand.svg" alt="" width={24} height={22} /></span><strong>Errands</strong><span className="cm-shoplist-card-arrow" aria-hidden="true">›</span>
           </Link>
@@ -2310,7 +2307,6 @@ export function MarketHome({
             </nav>
             {moreOpen && <div className="cm-home-more-sheet" role="menu" aria-label="More customer services">
               <Link href="/shop-lists" role="menuitem" onClick={() => setMoreOpen(false)}>Shop Lists</Link>
-              <Link href="/shop-lists/new?kind=stokvel" role="menuitem" onClick={() => setMoreOpen(false)}>Stokvel list</Link>
               <Link href="/shop-lists/new?kind=errands" role="menuitem" onClick={() => setMoreOpen(false)}>Errands</Link>
             </div>}
           </div>

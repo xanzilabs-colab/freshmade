@@ -5545,10 +5545,8 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shoplist-cards::-webkit-scrollbar,.cm-shop-redesign-carousel::-webkit-scrollbar,.cm-fresh-market-carousel::-webkit-scrollbar{display:none}
 .cm-shoplist-card{display:grid;grid-template-columns:24px minmax(0,1fr) 12px;min-height:48px;align-items:center;justify-content:initial;gap:4px;padding:7px 5px;border-radius:12px;box-shadow:none}
 .cm-shoplist-card--shopping{border:0;background:#e8f7f8;color:#075f66}
-.cm-shoplist-card--stokvel{border:0;background:#fff5da;color:#735717}
 .cm-shoplist-card--errands{border:0;background:#eaf6eb;color:#2f6840}
 .cm-shoplist-card>.cm-shoplist-card-icon{display:grid;width:24px;height:24px;place-items:center;border-radius:8px;background:#d5eef1;color:inherit;font-size:18px;font-weight:800;line-height:1}
-.cm-shoplist-card--stokvel>.cm-shoplist-card-icon{background:#f5e8bd}
 .cm-shoplist-card--errands>.cm-shoplist-card-icon{background:#d9eddc}
 .cm-shoplist-card .cm-shoplist-card-icon--runner{width:24px;height:24px;background:#d9eddc}
 .cm-shoplist-card-icon--runner img{width:24px;height:22px;object-fit:contain}
