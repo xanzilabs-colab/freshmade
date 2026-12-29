@@ -247,10 +247,6 @@ export async function verifyLoginCode(inputPhone: string, inputCode: string, pur
   if (!email) throw new HttpError(500, `${purpose === "vendor" ? "Vendor" : purpose === "driver" ? "Driver" : "Customer"} sign-in identity is unavailable.`);
   const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type: "magiclink", email });
   if (linkError || !link.properties?.hashed_token) throw new HttpError(500, "Could not sign in.");
-  if (purpose === "vendor") {
-    await consumeCode(admin, row.id);
-    return { phone, sessionTokenHash: link.properties.hashed_token };
-  }
   const supabase = await supabaseServer();
   const { error: signInError } = await supabase.auth.verifyOtp({ token_hash: link.properties.hashed_token, type: "magiclink" });
   if (signInError) throw new HttpError(500, "Could not sign in.");

@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   maybeSingle: vi.fn(),
   getUserById: vi.fn(),
   generateLink: vi.fn(),
+  verifyOtp: vi.fn(),
   sendWa: vi.fn(),
 }));
 
@@ -68,6 +69,8 @@ beforeEach(() => {
   });
   mocks.getUserById.mockResolvedValue({ data: { user: { email: "vendor@example.com" } }, error: null });
   mocks.generateLink.mockResolvedValue({ data: { properties: { hashed_token: "browser-session-token" } }, error: null });
+  mocks.verifyOtp.mockResolvedValue({ error: null });
+  mocks.supabaseServer.mockResolvedValue({ auth: { verifyOtp: mocks.verifyOtp } });
   mocks.sendWa.mockResolvedValue({ id: "message-1" });
 });
 
@@ -149,7 +152,7 @@ describe("vendor WhatsApp code requests", () => {
     expect(template.vars[0]).toBe(template.vars[1]);
   });
 
-  it("returns a one-time session token for the browser to establish the vendor login", async () => {
+  it("establishes the vendor session on the verification response", async () => {
     const phone = "+27815918802";
     const code = "123456";
     const codeHash = createHash("sha256")
@@ -160,14 +163,15 @@ describe("vendor WhatsApp code requests", () => {
       .mockResolvedValueOnce({ data: { owner_id: "vendor-user" }, error: null })
       .mockResolvedValueOnce({ data: { id: "code-1" }, error: null });
 
-    await expect(verifyVendorCode(phone, code)).resolves.toEqual({
-      phone,
-      sessionTokenHash: "browser-session-token",
-    });
+    await expect(verifyVendorCode(phone, code)).resolves.toEqual({ phone });
 
     expect(mocks.generateLink).toHaveBeenCalledWith({ type: "magiclink", email: "vendor@example.com" });
+    expect(mocks.verifyOtp).toHaveBeenCalledWith({
+      token_hash: "browser-session-token",
+      type: "magiclink",
+    });
     expect(mocks.update).toHaveBeenCalledWith({ consumed_at: expect.any(String) });
-    expect(mocks.supabaseServer).not.toHaveBeenCalled();
+    expect(mocks.supabaseServer).toHaveBeenCalled();
   });
 
   it("uses a verified vendor profile phone when the shop WhatsApp field is not linked", async () => {
