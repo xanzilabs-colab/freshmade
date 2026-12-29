@@ -60,18 +60,32 @@ export async function sendLoginCode(inputPhone: string, purpose: Purpose) {
   const phone = normalizePhone(inputPhone);
   if (!phone) throw new HttpError(400, "Enter a valid South African number.");
   const admin = supabaseAdmin();
-  const identity = purpose === "vendor"
-    ? await admin.from("vendors").select("id").eq("whatsapp_e164", phone).not("owner_id", "is", null).maybeSingle()
-    : await admin.from("profiles").select("id").eq("phone_e164", phone).eq("phone_verified", true)
+  let hasIdentity: boolean;
+  if (purpose === "vendor") {
+    const { data: vendor, error: vendorError } = await admin.from("vendors").select("id").eq("whatsapp_e164", phone)
+      .not("owner_id", "is", null).maybeSingle();
+    if (vendorError) throw vendorError;
+    if (vendor) {
+      hasIdentity = true;
+    } else {
+      const { data: profile, error: profileError } = await admin.from("profiles").select("id").eq("phone_e164", phone)
+        .eq("phone_verified", true).eq("role", "vendor").maybeSingle();
+      if (profileError) throw profileError;
+      hasIdentity = Boolean(profile);
+    }
+  } else {
+    const { data: profile, error: profileError } = await admin.from("profiles").select("id").eq("phone_e164", phone).eq("phone_verified", true)
       .eq("role", purpose).maybeSingle();
-  if (identity.error) throw identity.error;
-  const needsSignup = purpose === "vendor" && !identity.data;
-  if (identity.data) await createCode(phone, purpose);
+    if (profileError) throw profileError;
+    hasIdentity = Boolean(profile);
+  }
+  const needsSignup = purpose === "vendor" && !hasIdentity;
+  if (hasIdentity) await createCode(phone, purpose);
   else if (needsSignup) await createCode(phone, "vendor_signup");
   return {
     phone,
     needsSignup,
-    ...(purpose === "customer" || purpose === "driver" ? { requiresWhatsAppLogin: !identity.data } : {}),
+    ...(purpose === "customer" || purpose === "driver" ? { requiresWhatsAppLogin: !hasIdentity } : {}),
   };
 }
 
@@ -202,9 +216,17 @@ export async function verifyLoginCode(inputPhone: string, inputCode: string, pur
   const { phone, admin, row } = await readValidCode(inputPhone, inputCode, purpose);
   let userId: string | null = null;
   if (purpose === "vendor") {
-    const { data, error: identityError } = await admin.from("vendors").select("owner_id").eq("whatsapp_e164", phone).single();
-    if (identityError) throw new HttpError(400, "Invalid or expired code.");
-    userId = data.owner_id;
+    const { data: vendor, error: vendorError } = await admin.from("vendors").select("owner_id")
+      .eq("whatsapp_e164", phone).maybeSingle();
+    if (vendorError) throw vendorError;
+    userId = vendor?.owner_id ?? null;
+    if (!userId) {
+      const { data: profile, error: profileError } = await admin.from("profiles").select("id")
+        .eq("phone_e164", phone).eq("phone_verified", true).eq("role", "vendor").maybeSingle();
+      if (profileError) throw profileError;
+      userId = profile?.id ?? null;
+    }
+    if (!userId) throw new HttpError(400, "Invalid or expired code.");
   } else {
     const { data, error: identityError } = await admin.from("profiles").select("id").eq("phone_e164", phone)
       .eq("phone_verified", true).eq("role", purpose).single();

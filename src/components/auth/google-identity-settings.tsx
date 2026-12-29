@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { startGoogleAuth, type GoogleApp } from "@/lib/supabase/google";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { googleSignInEnabled } from "@/lib/google-sign-in";
 
 export function GoogleIdentitySettings({ app }: { app: GoogleApp }) {
   const [connected, setConnected] = useState(false);
@@ -18,6 +19,8 @@ export function GoogleIdentitySettings({ app }: { app: GoogleApp }) {
       setConnected(Boolean(data.user?.identities?.some((identity) => identity.provider === "google")));
     }).catch(() => setError("Could not check connected sign-in methods."));
   }, []);
+
+  if (!googleSignInEnabled()) return null;
 
   async function connect() {
     setBusy(true);

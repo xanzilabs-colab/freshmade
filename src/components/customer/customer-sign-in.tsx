@@ -8,6 +8,7 @@ import { usePolling } from "@/lib/polling/usePolling";
 import { clearClientReadCache } from "@/lib/client-read-cache";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { startGoogleAuth } from "@/lib/supabase/google";
+import { googleSignInEnabled } from "@/lib/google-sign-in";
 import { whatsappAuthEnabled } from "@/lib/whatsapp-auth";
 import { CustomerHeader, CustomerPageBack } from "./customer-header";
 
@@ -222,8 +223,8 @@ export function CustomerSignIn({ mode = "sign_in" }: { mode?: "sign_in" | "sign_
       {isSignUp && <p className="cm-account-subtitle">Create a customer account with Google or WhatsApp.</p>}
       <section className="cm-settings-card cm-settings-form">
         {needsSwitch && <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busyAction === "switch"} disabled={busy} onClick={() => void switchFromStaffAccount()}>{busyAction === "switch" ? "Switching…" : "Sign out of staff account and continue"}</button>}
-        {!linkWhatsApp && !pendingLogin && <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busyAction === "google"} disabled={busy} onClick={() => void google()}>{busyAction === "google" ? "Connecting…" : isSignUp ? "Sign up with Google" : "Continue with Google"}</button>}
-        {!linkWhatsApp && !pendingLogin && whatsappAuthEnabled && <div className="cm-settings-divider">OR</div>}
+        {!linkWhatsApp && !pendingLogin && googleSignInEnabled() && <button type="button" className="cm-button cm-button--secondary w-full" aria-busy={busyAction === "google"} disabled={busy} onClick={() => void google()}>{busyAction === "google" ? "Connecting…" : isSignUp ? "Sign up with Google" : "Continue with Google"}</button>}
+        {!linkWhatsApp && !pendingLogin && googleSignInEnabled() && whatsappAuthEnabled && <div className="cm-settings-divider">OR</div>}
         {pendingLogin ? <div className="cm-settings-form">
           <h2 className="font-bold">{loginTimedOut ? "Code expired" : loginFailed ? "Could not sign in" : "Continue in WhatsApp"}</h2>
           {(loginTimedOut || loginFailed) && <p className="cm-settings-note">{loginTimedOut ? "Start again to get a new code." : "Use the WhatsApp number linked to your account and try again."}</p>}

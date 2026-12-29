@@ -124,6 +124,21 @@ describe("vendor WhatsApp code requests", () => {
     expect(template.vars[0]).toBe(template.vars[1]);
   });
 
+  it("uses a verified vendor profile phone when the shop WhatsApp field is not linked", async () => {
+    mocks.maybeSingle
+      .mockResolvedValueOnce({ data: null, error: null })
+      .mockResolvedValueOnce({ data: { id: "vendor-user" }, error: null });
+
+    await expect(sendLoginCode("+27815918802", "vendor")).resolves.toEqual({
+      phone: "+27815918802",
+      needsSignup: false,
+    });
+
+    expect(mocks.eq).toHaveBeenCalledWith("role", "vendor");
+    expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ purpose: "vendor" }));
+    expect(mocks.sendWa).toHaveBeenCalled();
+  });
+
   it("removes a code when WhatsApp delivery fails so retries are not blocked", async () => {
     mocks.maybeSingle.mockResolvedValue({ data: { id: "vendor-1" }, error: null });
     mocks.sendWa.mockRejectedValue(new Error("Zernio unavailable."));

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { startGoogleAuth } from "@/lib/supabase/google";
 import { appAuthCallbackUrl } from "@/lib/supabase/auth-callback-url";
+import { googleSignInEnabled } from "@/lib/google-sign-in";
 import { whatsappAuthEnabled } from "@/lib/whatsapp-auth";
 import { PasswordInput } from "./password-input";
 import { VendorSignupCategoryFields } from "./vendor-signup-category-fields";
@@ -291,7 +292,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
           <button type="button" role="tab" aria-selected={driverMethod === "whatsapp"} onClick={() => { setDriverMethod("whatsapp"); setSent(false); setCode(""); setError(""); setSignupNotice(""); }}>WhatsApp code</button>
         </div>}
         {isDriver && driverMethod === "whatsapp" && !whatsappAuthEnabled && <p className="fm-snackbar fm-snackbar--info" role="status">WhatsApp verification is unavailable in this deployment. Use email and password instead.</p>}
-        {!isAdmin && <div className={isDriver ? "mt-5" : "mt-6"}>
+        {!isAdmin && googleSignInEnabled() && <div className={isDriver ? "mt-5" : "mt-6"}>
           <button type="button" aria-busy={busy} disabled={busy} onClick={() => void google()} className={isDriver ? "driver-button w-full" : "btn btn-primary w-full"}>
             {busy ? "Please wait…" : "Continue with Google"}
           </button>
