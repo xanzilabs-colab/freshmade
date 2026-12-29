@@ -1,19 +1,11 @@
-import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { normalizePhone } from "@/lib/phone";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { DRIVER_PRIVACY_VERSION, DRIVER_TERMS_VERSION } from "@/lib/driver-onboarding";
-
-const CreateInput = z.object({
-  firstName: z.string().trim().min(1).max(60),
-  lastName: z.string().trim().min(1).max(60),
-  address: z.string().trim().min(5).max(300),
-  phone: z.string().min(5).max(30),
-  email: z.string().trim().email().max(254),
-  password: z.string().min(10).max(128),
-  vehicleType: z.enum(["car", "motorcycle", "bike"]),
-});
+import { sendLoginCode } from "@/lib/otp";
+import { manualDriverAuthEmail, isManualDriverAuthEmail, manualDriverInputSchema, manualDriverWelcomeMessage } from "@/lib/manual-driver-auth";
+import { sendWa } from "@/lib/wa/send";
 
 export async function GET() {
   try {
@@ -54,7 +46,7 @@ export async function GET() {
       return {
         ...driver,
         phone: profileById.get(driver.user_id)?.phone_e164 ?? null,
-        email: authData.user?.email ?? null,
+        email: isManualDriverAuthEmail(authData.user?.email) ? null : authData.user?.email ?? null,
         checklist: {
           bank: Boolean(privateById.get(driver.user_id)?.bank_name),
           idDocument: Boolean(documentById.get(driver.user_id)?.id_doc_path),
@@ -70,10 +62,11 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const actor = await requireRole("admin");
-    const input = CreateInput.parse(await request.json());
+    const input = manualDriverInputSchema.parse(await request.json());
     const phone = normalizePhone(input.phone);
     if (!phone) throw new HttpError(400, "Enter a valid South African WhatsApp number.");
     const email = input.email.trim().toLowerCase();
+    if (isManualDriverAuthEmail(email)) throw new HttpError(400, "That email address uses a reserved Fetcha sign-in domain.");
     const fullName = `${input.firstName} ${input.lastName}`.trim();
     const admin = supabaseAdmin();
     const { data: existingPhone, error: phoneError } = await admin.from("profiles")
@@ -82,8 +75,8 @@ export async function POST(request: Request) {
     if (existingPhone) throw new HttpError(409, "This WhatsApp number is already linked to a Fetcha account.");
 
     const { data: created, error: createError } = await admin.auth.admin.createUser({
-      email,
-      password: input.password,
+      email: email || manualDriverAuthEmail(phone),
+      ...(input.password ? { password: input.password } : {}),
       email_confirm: true,
       user_metadata: { full_name: fullName },
     });
@@ -110,6 +103,43 @@ export async function POST(request: Request) {
       if (registerError.code === "23505") throw new HttpError(409, "This WhatsApp number is already linked to a Fetcha account.");
       throw registerError;
     }
-    return Response.json({ created: true }, { status: 201 });
+    const whatsapp = {
+      codeSent: false,
+      welcomeSent: false,
+      issue: null as "code_delivery_failed" | "message_window_closed" | "welcome_delivery_failed" | null,
+    };
+    try {
+      await sendLoginCode(phone, "driver");
+      whatsapp.codeSent = true;
+    } catch (sendError) {
+      whatsapp.issue = "code_delivery_failed";
+      console.error("Manual driver account was created, but WhatsApp sign-in code delivery failed.", {
+        driverId: created.user.id,
+        error: sendError instanceof Error ? sendError.message : String(sendError),
+      });
+    }
+    if (whatsapp.codeSent) {
+      try {
+        const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+        if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required to send the driver login link.");
+        const loginUrl = new URL("/driver/login", appUrl).toString();
+        await sendWa(phone, {
+          type: "text",
+          body: manualDriverWelcomeMessage(fullName, loginUrl),
+        });
+        whatsapp.welcomeSent = true;
+      } catch (sendError) {
+        if (sendError instanceof HttpError && sendError.code === "whatsapp_window_closed") {
+          whatsapp.issue = "message_window_closed";
+        } else {
+          whatsapp.issue = "welcome_delivery_failed";
+          console.error("Manual driver WhatsApp onboarding message could not be delivered.", {
+            driverId: created.user.id,
+            error: sendError instanceof Error ? sendError.message : String(sendError),
+          });
+        }
+      }
+    }
+    return Response.json({ created: true, whatsapp }, { status: 201 });
   } catch (error) { return toResponse(error); }
 }

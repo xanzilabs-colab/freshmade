@@ -25,7 +25,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
   const [businessEmail, setBusinessEmail] = useState("");
   const [vendorMode, setVendorMode] = useState<"sign_in" | "sign_up">("sign_in");
   const [vendorMethod, setVendorMethod] = useState<"whatsapp" | "email_password" | "email_code">("whatsapp");
-  const [driverMethod, setDriverMethod] = useState<"email_password" | "whatsapp">("email_password");
+  const [driverMethod, setDriverMethod] = useState<"email_password" | "whatsapp">("whatsapp");
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -291,7 +291,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
           : <Link href="/" className={isDriver ? "driver-login-home" : "font-bold text-[var(--primary-700)]"}>{"<"} <Image className="fetcha-auth-logo" src="/fetcha-assets/logo-primary.png" alt="Fetcha" width={2314} height={584} /></Link>}
         <p className={isAdmin ? "admin-login-kicker" : isDriver ? "driver-login-kicker" : "mt-8 text-sm font-bold uppercase tracking-widest text-[var(--primary-700)]"}>{isAdmin ? "Secure staff access" : `${role} portal`}</p>
         <h1 className={isDriver ? "driver-login-title" : "mt-2 text-3xl font-black"}>{role === "vendor" ? vendorMode === "sign_up" ? "Create your account" : title : title}</h1>
-        <p className={isAdmin ? "admin-login-description" : isDriver ? "driver-login-description" : "mt-2 text-sm text-[var(--text-2)]"}>{role === "vendor" ? vendorMode === "sign_up" ? "Create your account with email and add your shop details. WhatsApp is optional and can be linked later." : "Sign in with WhatsApp, email and password, or an email code." : isAdmin ? "Sign in with your Fetcha administrator account." : "Use the staff account created for you."}</p>
+        <p className={isAdmin ? "admin-login-description" : isDriver ? "driver-login-description" : "mt-2 text-sm text-[var(--text-2)]"}>{role === "vendor" ? vendorMode === "sign_up" ? "Create your account with email and add your shop details. WhatsApp is optional and can be linked later." : "Sign in with WhatsApp, email and password, or an email code." : isAdmin ? "Sign in with your Fetcha administrator account." : "Sign in with a WhatsApp code, or use email and password if you have them."}</p>
         {role === "vendor" && (
           <div className="vendor-auth-modes" role="tablist" aria-label="Vendor account options">
             <button type="button" role="tab" aria-selected={vendorMode === "sign_in"} onClick={() => changeVendorMode("sign_in")}>Sign in</button>

@@ -5,18 +5,28 @@ import { Loader } from "@/components/ui/loader";
 
 type Subscription = {
   subscription_plan: "trial" | "daily" | "weekly";
+  trial_ends_at: string | null;
   subscription_ends_at: string;
   is_store_active: boolean;
+  created_at: string;
+};
+
+type Wallet = {
+  available_cents: number;
+  pending_cents: number;
 };
 
 type History = {
   id: string;
   plan: "daily" | "weekly";
   amount: number;
-  payment_method: "paystack" | "cash" | "eft";
+  payment_method: "paystack" | "cash" | "eft" | "wallet" | "wallet_paystack";
   period_start: string;
   period_end: string;
   created_at: string;
+  status: "pending" | "paid" | "failed" | "expired" | "refunded";
+  wallet_contribution_cents: number;
+  paystack_amount_cents: number;
 };
 
 const plans = [
@@ -29,7 +39,7 @@ function dateLabel(value: string) {
 }
 
 function planLabel(plan: Subscription["subscription_plan"]) {
-  if (plan === "trial") return "14-Day Free Trial";
+  if (plan === "trial") return "7-Day Free Trial";
   if (plan === "daily") return "Daily Plan - R35/day";
   return "Weekly Plan - R180/week";
 }
@@ -37,17 +47,20 @@ function planLabel(plan: Subscription["subscription_plan"]) {
 export function VendorSubscriptions() {
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [history, setHistory] = useState<History[]>([]);
+  const [wallet, setWallet] = useState<Wallet | null>(null);
   const [busyPlan, setBusyPlan] = useState("");
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
 
   async function load() {
     try {
       const response = await fetch("/api/vendor/subscriptions", { cache: "no-store" });
-      const body = await response.json() as { subscription?: Subscription; history?: History[]; error?: string };
+      const body = await response.json() as { subscription?: Subscription; history?: History[]; wallet?: Wallet; error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load your subscription.");
       setSubscription(body.subscription ?? null);
       setHistory(body.history ?? []);
+      setWallet(body.wallet ?? null);
       setError("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load your subscription.");
@@ -59,18 +72,23 @@ export function VendorSubscriptions() {
   useEffect(() => { void load(); }, []);
 
   useEffect(() => {
-    const reference = new URLSearchParams(window.location.search).get("reference");
+    const params = new URLSearchParams(window.location.search);
+    const reference = params.get("reference");
     if (!reference) return;
+    const cancelled = params.get("payment") === "cancelled";
     void (async () => {
       try {
         const response = await fetch("/api/vendor/subscriptions/verify", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ reference }),
+          body: JSON.stringify({ reference, ...(cancelled ? { cancel: true } : {}) }),
         });
-        const body = await response.json() as { error?: string };
+        const body = await response.json() as { error?: string; status?: string };
         if (!response.ok) throw new Error(body.error ?? "Could not verify your payment.");
         window.history.replaceState({}, "", "/vendor/subscriptions");
+        setMessage(body.status === "paid"
+          ? "Subscription payment confirmed."
+          : cancelled ? "Checkout cancelled. Your reserved wallet funds have been released." : "Subscription checkout updated.");
         await load();
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : "Could not verify your payment.");
@@ -93,8 +111,20 @@ export function VendorSubscriptions() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ plan }),
       });
-      const body = await response.json() as { redirectUrl?: string; error?: string };
-      if (!response.ok || !body.redirectUrl) throw new Error(body.error ?? "Could not start your payment.");
+      const body = await response.json() as {
+        redirectUrl?: string;
+        paidWithWallet?: boolean;
+        walletContributionCents?: number;
+        paystackAmountCents?: number;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(body.error ?? "Could not start your payment.");
+      if (body.paidWithWallet) {
+        setMessage("The subscription was paid from your earnings wallet.");
+        await load();
+        return;
+      }
+      if (!body.redirectUrl) throw new Error("Could not start your Paystack checkout.");
       window.location.assign(body.redirectUrl);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not start your payment.");
@@ -106,6 +136,7 @@ export function VendorSubscriptions() {
 
   return <section>
     {error && <p role="alert" className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
+    {message && <p role="status" className="mb-4 rounded-xl bg-[#E8F6F3] p-3 text-sm font-semibold text-[#004F50]">{message}</p>}
     {subscription && <article className="card mb-6 p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -118,6 +149,11 @@ export function VendorSubscriptions() {
       <p className="mt-4 text-sm text-[var(--text-2)]">Expires {dateLabel(subscription.subscription_ends_at)}</p>
     </article>}
 
+    {wallet && <p className="mb-4 rounded-xl bg-[var(--bg)] p-4 text-sm">
+      Earnings wallet available: <strong>{new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(wallet.available_cents / 100)}</strong>.
+      Subscription funds are used first; Paystack charges any remaining balance.
+    </p>}
+
     <div className="grid gap-4 md:grid-cols-2">
       {plans.map((plan) => <article key={plan.key} className={`card p-5 ${plan.key === "weekly" ? "border-[#006060]" : ""}`}>
         {plan.key === "weekly" && <span className="mb-3 inline-block rounded-full bg-[#E8F6F3] px-3 py-1 text-xs font-bold text-[#004F50]">Recommended / Best Value</span>}
@@ -125,7 +161,7 @@ export function VendorSubscriptions() {
         <p className="mt-2 text-3xl font-black">{plan.price}<small className="text-sm font-semibold text-[var(--text-2)]"> / {plan.cadence}</small></p>
         <p className="mt-3 text-sm leading-6 text-[var(--text-2)]">{plan.description}</p>
         <button type="button" className="btn btn-primary mt-5 w-full" disabled={Boolean(busyPlan)} onClick={() => void selectPlan(plan.key)}>
-          {busyPlan === plan.key ? "Opening Paystack…" : "Select & Pay via Paystack"}
+          {busyPlan === plan.key ? "Processing…" : "Subscribe"}
         </button>
       </article>)}
     </div>
@@ -134,12 +170,13 @@ export function VendorSubscriptions() {
     <section className="card mt-6 overflow-hidden">
       <h2 className="p-5 text-lg font-black">Subscription payment history</h2>
       {history.length ? <div className="overflow-x-auto"><table className="w-full text-left text-sm">
-        <thead><tr className="border-y border-[var(--border)] text-[var(--text-2)]"><th className="p-3">Date</th><th className="p-3">Plan</th><th className="p-3">Amount</th><th className="p-3">Method</th><th className="p-3">Period covered</th></tr></thead>
+        <thead><tr className="border-y border-[var(--border)] text-[var(--text-2)]"><th className="p-3">Date</th><th className="p-3">Plan</th><th className="p-3">Amount</th><th className="p-3">Payment</th><th className="p-3">Status</th><th className="p-3">Period covered</th></tr></thead>
         <tbody>{history.map((item) => <tr key={item.id} className="border-b border-[var(--border)]">
           <td className="p-3">{dateLabel(item.created_at)}</td>
           <td className="p-3 capitalize">{item.plan}</td>
           <td className="p-3 font-bold">R{Number(item.amount).toFixed(2)}</td>
-          <td className="p-3 capitalize">{item.payment_method}</td>
+          <td className="p-3">{item.payment_method === "wallet_paystack" ? "Wallet + Paystack" : item.payment_method === "wallet" ? "Earnings wallet" : item.payment_method.toUpperCase()}</td>
+          <td className="p-3 capitalize">{item.status}</td>
           <td className="p-3">{dateLabel(item.period_start)} – {dateLabel(item.period_end)}</td>
         </tr>)}</tbody>
       </table></div> : <p className="p-5 text-sm text-[var(--text-2)]">No subscription payments yet.</p>}

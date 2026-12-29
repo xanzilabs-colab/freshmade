@@ -31,7 +31,7 @@ function scheduleTime(value: string) {
 }
 
 type MinimumOrderViolation = { vendorId: string; businessName: string; subtotalCents: number; minimumOrderCents: number; shortfallCents: number };
-type PaymentOption = "apple_pay" | "google_pay" | "card" | "saved_card" | "pay_online" | "wallet" | "cash_delivery" | "card_delivery" | "cash_collection" | "card_collection";
+type PaymentOption = "apple_pay" | "google_pay" | "card" | "saved_card" | "pay_online" | "wallet" | "cash_delivery";
 type SavedCard = { id: string; brand: string | null; last4: string; exp_month: string | null; exp_year: string | null; bank: string | null; nickname: string; is_default: boolean };
 type CheckoutWallet = { walletId: string; balanceCents: number };
 
@@ -142,7 +142,7 @@ export function CheckoutForm() {
       "wallet",
       "card",
       "pay_online",
-      ...(fulfilment === "delivery" ? ["cash_delivery", "card_delivery"] as const : []),
+      ...(fulfilment === "delivery" ? ["cash_delivery"] as const : []),
     ];
   useEffect(() => {
     if (scheduledShop && (paymentOption.includes("cash") || paymentOption.includes("_delivery") || paymentOption.includes("_collection"))) {
@@ -462,7 +462,7 @@ export function CheckoutForm() {
           cardNickname: paymentOption === "card" ? cardNickname : undefined,
           contactName,
           contactPhone,
-          ...(paymentOption !== "cash_delivery" && paymentOption !== "cash_collection" && email ? { email } : {}),
+          ...(paymentOption !== "cash_delivery" && email ? { email } : {}),
           deliveryDescription: fulfilment === "delivery" ? landmark.trim() || undefined : undefined,
           deliveryAccuracyM: fulfilment === "delivery" && location?.accuracy !== undefined ? Math.ceil(location.accuracy) : undefined,
           pinConfirmed: fulfilment === "delivery" ? pinConfirmed : undefined,
@@ -513,7 +513,7 @@ export function CheckoutForm() {
     || (paymentOption === "wallet" && (walletLoading || !checkoutWallet || !quote || checkoutWallet.balanceCents < quote.totalCents))
     || (fulfilment === "delivery" && (!location || !pinConfirmed));
   const total = quote ? zar(quote.totalCents) : null;
-  const online = paymentOption !== "wallet" && !paymentOption.includes("cash") && !paymentOption.includes("card_delivery") && !paymentOption.includes("card_collection");
+  const online = paymentOption !== "wallet" && paymentOption !== "cash_delivery";
   const walletLabel = paymentOption === "apple_pay" ? "Apple Pay" : paymentOption === "google_pay" ? "Google Pay" : null;
   const modeIndex = fulfilment === "collection" ? 1 : 0;
 
@@ -538,7 +538,7 @@ export function CheckoutForm() {
                   className={fulfilment === value ? "is-on" : ""}
                   onClick={() => {
                     setFulfilment(value);
-                    if (value === "collection" && (paymentOption === "cash_delivery" || paymentOption === "card_delivery")) {
+                    if (value === "collection" && paymentOption === "cash_delivery") {
                       setPaymentOption("card");
                     }
                   }}
@@ -643,13 +643,7 @@ export function CheckoutForm() {
                       ? "Fetcha wallet"
                       : value === "cash_delivery"
                         ? "Cash on delivery"
-                        : value === "card_delivery"
-                          ? "Card on delivery"
-                          : value === "cash_collection"
-                            ? "Cash in store"
-                            : value === "card_collection"
-                              ? "Card in store"
-                              : "Credit or debit card";
+                        : "Credit or debit card";
                 const description = value === "apple_pay" || value === "google_pay"
                   ? "Fastest checkout with the wallet on this device."
                   : value === "pay_online"
@@ -659,16 +653,10 @@ export function CheckoutForm() {
                         ? `Available balance ${zar(walletIsGuest ? 0 : checkoutWallet.balanceCents)}${walletInsufficient ? " · Add funds to use wallet" : ""}`
                         : "Wallet balance is unavailable."
                     : value === "cash_delivery"
-                      ? "Verified phone required. COD is limited to R250.00."
-                      : value === "card_delivery"
-                        ? "The driver brings a card machine."
-                        : value === "cash_collection"
-                          ? "Pay at the counter when you collect."
-                          : value === "card_collection"
-                            ? "Tap or insert your card at the counter."
-                            : savedCards.length
-                              ? "Choose a saved card or add a new one."
-                              : "Enter card details securely through Paystack.";
+                      ? "Pay cash to the driver when your delivery arrives."
+                      : savedCards.length
+                        ? "Choose a saved card or add a new one."
+                        : "Enter card details securely through Paystack.";
                 const selected = value === "card" ? paymentOption === "card" || paymentOption === "saved_card" : paymentOption === value;
                 return <button type="button" key={value} role="radio" aria-checked={selected} disabled={value === "wallet" && (walletLoading || !checkoutWallet || !quote || walletInsufficient)} onClick={() => setPaymentOption(value)} className={`cm-pay-row ${selected ? "is-selected" : ""}`}>
                   <span className="cm-pay-icon">{value === "apple_pay" ? Icon.applePay : value === "google_pay" ? Icon.googlePay : value === "pay_online" || value === "wallet" ? Icon.bank : value.includes("cash") ? Icon.cash : Icon.card}</span>
@@ -692,9 +680,11 @@ export function CheckoutForm() {
               <label className="cm-pay-save"><input type="checkbox" checked={saveCard} onChange={(event) => setSaveCard(event.target.checked)} /><span>Save this card for next time. Paystack securely stores the reusable authorization.</span></label>
               <p className="cm-co-secure">{Icon.lock}You will enter card details on Paystack. Fetcha never stores your PAN or CVV.</p>
             </div>}
-            {paymentOption === "card_delivery"
-              ? <p className="cm-co-secure">{Icon.lock}The order stays unpaid until the vendor or driver confirms payment received.</p>
-              : <p className="cm-co-secure">{Icon.lock}Online payments are verified by Paystack before the order is accepted.</p>}
+            {paymentOption === "cash_delivery"
+              ? <p className="cm-co-secure">{Icon.lock}Pay cash to the driver after delivery. Card payments are made online through Paystack.</p>
+              : paymentOption === "wallet"
+                ? <p className="cm-co-secure">{Icon.lock}Your Fetcha wallet will be charged securely when you place the order.</p>
+                : <p className="cm-co-secure">{Icon.lock}Online payments are verified by Paystack before the order is accepted.</p>}
           </section>
         </div>
 

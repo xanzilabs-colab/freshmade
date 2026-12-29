@@ -5,23 +5,17 @@ export type PaymentOption =
   | "saved_card"
   | "pay_online"
   | "wallet"
-  | "cash_delivery"
-  | "card_delivery"
-  | "cash_collection"
-  | "card_collection";
+  | "cash_delivery";
 
 export function paymentOptionRoute(option: PaymentOption) {
-  const manual = option === "cash_delivery"
-    || option === "card_delivery"
-    || option === "cash_collection"
-    || option === "card_collection";
+  const manual = option === "cash_delivery";
   return {
     manual,
     online: !manual && option !== "wallet",
     wallet: option === "wallet",
     paymentMethod: option === "pay_online"
       ? "eft" as const
-      : option === "cash_delivery" || option === "cash_collection"
+      : option === "cash_delivery"
         ? "cash" as const
         : "card" as const,
   };

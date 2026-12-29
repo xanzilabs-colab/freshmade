@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TomTom address and location tester</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#f6f5f1;--panel:#fff;--ink:#1d2320;--mute:#68716c;--line:#dcdad2;--accent:#1f6f54;--bad:#b3261e;--warn:#9a6700}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:16px;margin:0 8px 0 0}
+header input{flex:1 1 260px;min-width:200px}
+input,button{font:inherit}
+input[type=text],input[type=password]{padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;width:100%}
+button{padding:8px 12px;border:1px solid var(--ink);border-radius:6px;background:var(--ink);color:#fff;cursor:pointer}
+button.alt{background:#fff;color:var(--ink);border-color:var(--line)}
+button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chip{padding:4px 9px;border-radius:99px;background:#eceae3;font-size:13px}
+.chip.ok{background:#d9efe3;color:#14573f}.chip.no{background:#f6d9d6;color:var(--bad)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:14px;padding:14px 16px;align-items:start}
+@media(max-width:1000px){.wrap{grid-template-columns:1fr}}
+nav{display:flex;gap:6px;margin-bottom:12px}
+section{display:none}section.show{display:block}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>input{flex:1 1 240px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:700px){.cols{grid-template-columns:1fr}}
+h3{margin:0 0 8px;font-size:14px}
+.res{padding:8px;border-bottom:1px solid var(--line);cursor:pointer}
+.res:last-child{border:0}.res:hover{background:#f2f1ec}
+.res small{display:block;color:var(--mute)}
+.tag{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:4px;font-size:12px;background:#eceae3}
+.tag.red{background:#f6d9d6;color:var(--bad)}
+.bad{color:var(--bad)}.warn{color:var(--warn)}.mute{color:var(--mute)}
+.map{height:380px;border-radius:8px;border:1px solid var(--line)}
+.mapwrap{position:relative}
+.cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;z-index:500;pointer-events:none}
+.cross:before,.cross:after{content:"";position:absolute;background:#c0392b}
+.cross:before{left:10px;top:0;width:2px;height:22px}.cross:after{top:10px;left:0;height:2px;width:22px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+tr.pick td{background:#d9efe3}
+.verdict{padding:10px;border-radius:6px;background:#eef3ef;border:1px solid #c9dccf;margin-bottom:8px}
+.verdict b{font-size:15px}
+aside{position:sticky;top:10px}
+@media(max-width:1000px){aside{position:static}}
+aside .bar{display:flex;gap:8px;margin-bottom:8px}
+pre#log{margin:0;height:70vh;overflow:auto;background:#161b18;color:#dfe7e1;padding:10px;border-radius:8px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+</style>
+</head>
+<body>
+<!-- HOW TO USE
+ 1. Paste your key on the line `const TOMTOM_API_KEY = "..."` below (or type it in the box at the top).
+ 2. Serve this folder instead of double-clicking the file, so location and the key's allowed-origins work:
+      python -m http.server 8000     (then open http://localhost:8000/tomtom-tester.html)
+      or: npx serve
+ 3. Run each tab, then press "Copy full report" and paste it back, or screenshot the log. The key is masked.
+-->
+<header>
+  <h1>TomTom tester</h1>
+  <input id="key" type="password" placeholder="TomTom API key (masked in the log)" autocomplete="off">
+  <button id="testKey" class="alt" type="button">Test key</button>
+  <span id="keyChip" class="chip">key not tested</span>
+</header>
+
+<div class="wrap">
+<main>
+  <nav>
+    <button data-tab="search" class="on" type="button">1. Address search</button>
+    <button data-tab="map" class="alt" type="button">2. Map</button>
+    <button data-tab="loc" class="alt" type="button">3. My location</button>
+  </nav>
+
+  <section id="tab-search" class="show">
+    <div class="box">
+      <div class="row">
+        <input id="q" type="text" placeholder="Type the address you expect to find" autocomplete="off">
+        <button id="goSearch" type="button">Search</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label class="mute">Search near (lat, lng)</label>
+        <input id="at" type="text" value="-24.3050, 29.4650" style="max-width:220px">
+        <span class="mute">Default is the app's fallback point. Change it to your area.</span>
+      </div>
+    </div>
+    <div class="cols">
+      <div class="box"><h3>Fuzzy search (partial typing)</h3><div id="auto" class="mute">No search yet.</div></div>
+      <div class="box"><h3>Geocode (full address)</h3><div id="geo" class="mute">No search yet.</div></div>
+    </div>
+    <p class="mute">Click a result to write its raw TomTom data into the log.</p>
+  </section>
+
+  <section id="tab-map">
+    <div class="box">
+      <div class="row">
+        <button class="alt styleBtn on" data-map="1" data-style="day" type="button">Map</button>
+        <button class="alt styleBtn" data-map="1" data-style="sat" type="button">Satellite</button>
+        <input id="goto1" type="text" placeholder="Go to: lat, lng" style="max-width:220px">
+        <button id="gotoBtn1" class="alt" type="button">Go</button>
+      </div>
+    </div>
+    <div class="mapwrap"><div id="map1" class="map"></div><div class="cross"></div></div>
+    <div class="box" style="margin-top:12px"><div id="rev1" class="mute">Move the map. The red cross is the pin that gets looked up.</div></div>
+  </section>
+
+  <section id="tab-loc">
+    <div class="box">
+      <div class="row">
+        <button id="locGo" type="button">Get my location</button>
+        <button id="locStop" class="alt" type="button">Stop</button>
+        <span id="locStatus" class="mute">Not started.</span>
+      </div>
+    </div>
+    <div class="map" id="map2"></div>
+    <div class="box" style="margin-top:12px"><div id="locResult" class="mute">Nothing yet. Press the button and allow location access.</div></div>
+  </section>
+</main>
+
+<aside>
+  <div class="bar">
+    <button id="copy" type="button">Copy full report</button>
+    <button id="clear" class="alt" type="button">Clear</button>
+  </div>
+  <pre id="log"></pre>
+</aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const TOMTOM_API_KEY = "PASTE_YOUR_TOMTOM_API_KEY_HERE";
+const DEFAULT_LOCATION = { lat: -24.3050, lng: 29.4650 };
+const STREET_MAX_DISTANCE_M = 30;
+const POOR_FIX_M = 25;
+const TT = "https://api.tomtom.com";
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const uniq = (a) => [...new Set(a.filter(Boolean))];
+const keyInput = $("#key");
+keyInput.value = TOMTOM_API_KEY.startsWith("PASTE") ? "" : TOMTOM_API_KEY;
+const getKey = () => keyInput.value.trim();
+
+/* ---------- debug log ---------- */
+const logEl = $("#log");
+const lines = [];
+const mask = (s) => String(s).replace(/([?&])key=[^&"\s]+/g, "$1key=***");
+function log(tag, msg, data) {
+  let line = `[${new Date().toLocaleTimeString("en-GB")}] ${tag}: ${msg}`;
+  if (data !== undefined) line += "\n" + (typeof data === "string" ? data : JSON.stringify(data, null, 2));
+  lines.push(mask(line));
+  logEl.textContent = lines.join("\n\n");
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function envInfo() {
+  return [
+    `Page: ${location.href.split("#")[0]}`,
+    `Secure context: ${window.isSecureContext}`,
+    `Key: ${getKey() ? "set, " + getKey().length + " characters" : "NOT SET"}`,
+    `Browser: ${navigator.userAgent}`,
+    `Time: ${new Date().toISOString()}`,
+  ].join("\n");
+}
+$("#clear").onclick = () => { lines.length = 0; logEl.textContent = ""; };
+$("#copy").onclick = async () => {
+  const text = `=== TOMTOM TESTER REPORT ===\n${envInfo()}\n\n${lines.join("\n\n")}`;
+  try { await navigator.clipboard.writeText(text); }
+  catch { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+  $("#copy").textContent = "Copied";
+  setTimeout(() => ($("#copy").textContent = "Copy full report"), 1500);
+};
+log("START", "Page loaded", envInfo());
+if (!window.isSecureContext) log("WARNING", "Not a secure context. GPS will be blocked. Open it through http://localhost, not as a file.");
+
+/* ---------- TomTom request helper ---------- */
+// path example: "/search/2/geocode/Pretoria.json"
+async function ttFetch(label, path, params) {
+  if (!getKey()) throw new Error("No API key set");
+  const url = new URL(TT + path);
+  Object.entries(params || {}).forEach(([k, v]) => url.searchParams.set(k, v));
+  url.searchParams.set("key", getKey());
+  const t0 = performance.now();
+  let res;
+  try { res = await fetch(url); }
+  catch (e) { log(label, `NETWORK ERROR (blocked, CORS or offline): ${e.message}`); throw e; }
+  const text = await res.text();
+  let body; try { body = JSON.parse(text); } catch { body = text; }
+  log(label, `HTTP ${res.status} in ${Math.round(performance.now() - t0)} ms  ${url.pathname}?${url.searchParams.toString()}`);
+  if (!res.ok) {
+    const hint = res.status === 403 ? " (key invalid, API not enabled for this key, or domain not allowed)" : res.status === 429 ? " (rate limit / quota hit)" : "";
+    log(label, "ERROR BODY" + hint, body);
+    throw new Error(`HTTP ${res.status}${hint}`);
+  }
+  return body;
+}
+const hav = (a, b, c, d) => {
+  const R = 6371000, r = Math.PI / 180, dLat = (c - a) * r, dLng = (d - b) * r;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(x)));
+};
+function summarize(it) {
+  const a = it.address || {};
+  return { title: it.poi?.name, label: a.freeformAddress, resultType: it.type, matchType: it.matchType, houseNumber: a.streetNumber,
+    street: a.streetName, subdistrict: a.municipalitySubdivision, district: a.localName, city: a.municipality, postalCode: a.postalCode,
+    distance: it.dist != null ? Math.round(it.dist) : undefined, score: it.score,
+    lat: it.position?.lat, lng: it.position?.lon };
+}
+
+/* ---------- key test ---------- */
+$("#testKey").onclick = async () => {
+  const chip = $("#keyChip");
+  chip.className = "chip"; chip.textContent = "testing…";
+  let search = false, tiles = false;
+  try { await ttFetch("KEY TEST (search)", "/search/2/geocode/Pretoria.json", { countrySet: "ZA", limit: "1" }); search = true; } catch {}
+  tiles = await new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(true); img.onerror = () => resolve(false);
+    img.src = `${TT}/map/1/tile/basic/main/0/0/0.png?tileSize=256&key=${encodeURIComponent(getKey())}`;
+  });
+  log("KEY TEST (tiles)", tiles ? "Map tile loaded OK" : "Map tile FAILED (key rejected, domain not allowed, or Maps Display API not enabled for this key)");
+  chip.className = "chip " + (search && tiles ? "ok" : "no");
+  chip.textContent = `search ${search ? "OK" : "FAILED"} · tiles ${tiles ? "OK" : "FAILED"}`;
+};
+
+/* ---------- tabs ---------- */
+const maps = {};
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach((x) => x.className = "alt");
+  b.className = "on";
+  document.querySelectorAll("section").forEach((s) => s.classList.remove("show"));
+  $("#tab-" + b.dataset.tab).classList.add("show");
+  if (b.dataset.tab === "map") ensureMap(1);
+  if (b.dataset.tab === "loc") ensureMap(2);
+  Object.values(maps).forEach((m) => m.map.invalidateSize());
+});
+
+/* ---------- maps ---------- */
+const tileUrl = (style) => style === "sat"
+  ? `${TT}/map/1/tile/sat/main/{z}/{x}/{y}.jpg?key=${encodeURIComponent(getKey())}`
+  : `${TT}/map/1/tile/basic/main/{z}/{x}/{y}.png?tileSize=256&key=${encodeURIComponent(getKey())}`;
+function setTiles(m, style) {
+  m.style = style; m.errs = 0;
+  if (m.layer) m.map.removeLayer(m.layer);
+  m.layer = L.tileLayer(tileUrl(style), { maxNativeZoom: style === "sat" ? 19 : 22, maxZoom: 22, attribution: "© TomTom" });
+  m.layer.on("tileerror", () => { if (++m.errs === 1) log("TILES", "A TomTom map tile failed to load. Key rejected or Maps Display API not enabled for this key/domain."); });
+  m.layer.addTo(m.map);
+}
+function ensureMap(n) {
+  if (maps[n]) return maps[n];
+  const map = L.map("map" + n, { minZoom: 3, maxZoom: 22 }).setView([DEFAULT_LOCATION.lat, DEFAULT_LOCATION.lng], 16);
+  maps[n] = { map, layer: null, style: "day", errs: 0 };
+  setTiles(maps[n], "day");
+  if (n === 1) {
+    let timer;
+    map.on("moveend", () => { clearTimeout(timer); timer = setTimeout(() => reverseAt(map.getCenter().lat, map.getCenter().lng, undefined, "#rev1", "MAP PIN"), 500); });
+    reverseAt(DEFAULT_LOCATION.lat, DEFAULT_LOCATION.lng, undefined, "#rev1", "MAP PIN");
+  }
+  return maps[n];
+}
+keyInput.addEventListener("change", () => Object.values(maps).forEach((m) => setTiles(m, m.style)));
+document.querySelectorAll(".styleBtn").forEach((b) => b.onclick = () => {
+  document.querySelectorAll(".styleBtn").forEach((x) => x.classList.remove("on"));
+  b.classList.add("on");
+  setTiles(maps[1], b.dataset.style);
+});
+$("#gotoBtn1").onclick = () => {
+  const [lat, lng] = $("#goto1").value.split(",").map((v) => Number(v.trim()));
+  if (Number.isFinite(lat) && Number.isFinite(lng)) maps[1].map.setView([lat, lng], 18);
+  else log("MAP", "Enter coordinates like: -24.3050, 29.4650");
+};
+
+/* ---------- 1. address search ---------- */
+function renderSearch(el, outcome, name) {
+  if (outcome.status === "rejected") { el.innerHTML = `<p class="bad">${esc(outcome.reason.message)}</p>`; return; }
+  const items = outcome.value.results || [];
+  if (!items.length) { el.innerHTML = '<p class="warn">0 results from TomTom</p>'; log(name, "0 results"); return; }
+  el.innerHTML = items.map((it, i) => {
+    const s = summarize(it);
+    const tags = [];
+    if (!it.position) tags.push('<span class="tag">no coordinates: app ignores it</span>');
+    if (it.type === "Address Range" || it.matchType === "HouseNumberRange") tags.push('<span class="tag red">address range / interpolated: not an exact house point</span>');
+    const coords = s.lat != null ? `${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}` : "";
+    const dist = s.distance != null ? `${s.distance} m` : "";
+    return `<div class="res" data-i="${i}"><b>${esc(s.label || s.title || "(no label)")}</b><small>${esc(s.resultType || "")} ${esc(s.matchType || "")} ${dist} ${coords}</small>${tags.join(" ")}</div>`;
+  }).join("");
+  el.querySelectorAll(".res").forEach((d) => d.onclick = () => log(name + " RAW ITEM", items[d.dataset.i]));
+  log(name, `${items.length} results (total reported: ${outcome.value.summary?.totalResults ?? "?"})`, items.map((it, i) => {
+    const s = summarize(it);
+    return `${i + 1}. ${s.label || s.title} | ${s.resultType || "-"} | ${s.matchType || "-"} | score ${s.score != null ? s.score.toFixed(2) : "-"} | ${s.lat ?? "-"}, ${s.lng ?? "-"}`;
+  }).join("\n"));
+}
+async function runSearch() {
+  const q = $("#q").value.trim();
+  if (q.length < 2) return;
+  const [lat, lng] = $("#at").value.split(",").map((v) => Number(v.trim()));
+  const ok = Number.isFinite(lat) && Number.isFinite(lng);
+  const bias = ok ? { lat, lon: lng } : { lat: DEFAULT_LOCATION.lat, lon: DEFAULT_LOCATION.lng };
+  log("SEARCH", `Query: "${q}"  near ${bias.lat},${bias.lon}`);
+  $("#auto").textContent = "Searching…"; $("#geo").textContent = "Searching…";
+  const common = { countrySet: "ZA", limit: "8", language: "en-GB", ...bias };
+  const enc = encodeURIComponent(q);
+  const [a, g] = await Promise.allSettled([
+    ttFetch("FUZZY", `/search/2/search/${enc}.json`, { ...common, typeahead: "true" }),
+    ttFetch("GEOCODE", `/search/2/geocode/${enc}.json`, common),
+  ]);
+  renderSearch($("#auto"), a, "FUZZY");
+  renderSearch($("#geo"), g, "GEOCODE");
+}
+$("#goSearch").onclick = runSearch;
+let searchTimer;
+$("#q").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 700); });
+$("#q").addEventListener("keydown", (e) => { if (e.key === "Enter") { clearTimeout(searchTimer); runSearch(); } });
+
+/* ---------- reverse lookup + the app's decision rules ---------- */
+function pickAddress(cands, accuracy) {
+  if (!cands.length) return { text: "(nothing)", why: "TomTom returned no addresses", idx: -1 };
+  const loc = (c) => uniq([c.subdistrict, c.city, c.postalCode]).join(", ");
+  const poor = typeof accuracy === "number" && accuracy > POOR_FIX_M;
+  let idx = -1, best = Infinity;
+  cands.forEach((c, i) => {
+    if (c.street && c.distance != null && c.distance <= STREET_MAX_DISTANCE_M && c.distance < best) { best = c.distance; idx = i; }
+  });
+  if (idx < 0) return { text: loc(cands[0]) || cands[0].label, why: `No street within ${STREET_MAX_DISTANCE_M} m of the pin, so suburb/city only`, idx: -1 };
+  const c = cands[idx];
+  if (poor) return { text: loc(c), why: `GPS accuracy ±${Math.round(accuracy)} m is worse than ${POOR_FIX_M} m, so suburb/city only`, idx };
+  const trusted = c.houseNumber && accuracy === undefined && c.matchType === "AddressPoint" && c.distance <= 5;
+  return {
+    text: [[trusted ? c.houseNumber : null, c.street].filter(Boolean).join(" "), loc(c)].filter(Boolean).join(", "),
+    why: `Street "${c.street}" is ${c.distance} m from the pin. ${trusted ? "House number trusted (address point within 5 m)." : "House number deliberately not used."}`,
+    idx,
+  };
+}
+async function reverseAt(lat, lng, accuracy, target, tag) {
+  const el = $(target);
+  el.innerHTML = '<span class="mute">Looking up address…</span>';
+  log(tag, `Pin ${lat.toFixed(6)}, ${lng.toFixed(6)}` + (accuracy !== undefined ? `  GPS accuracy ±${Math.round(accuracy)} m` : "  (manual pin, no GPS accuracy)"));
+  let body;
+  try { body = await ttFetch(tag + " REVERSE", `/search/2/reverseGeocode/${lat},${lng}.json`, { radius: "100", language: "en-GB", returnMatchType: "true" }); }
+  catch (e) { el.innerHTML = `<p class="bad">Reverse lookup failed: ${esc(e.message)}. See the log.</p>`; return; }
+  const cands = (body.addresses || []).map((it) => {
+    const [pl, pn] = String(it.position || "").split(",").map(Number);
+    const s = summarize({ ...it, position: undefined });
+    s.matchType = it.address?.matchType || it.matchType;
+    s.distance = Number.isFinite(pl) && Number.isFinite(pn) ? hav(lat, lng, pl, pn) : undefined;
+    s.resultType = it.roadUse ? "road: " + it.roadUse.join("/") : "";
+    return s;
+  });
+  const pick = pickAddress(cands, accuracy);
+  el.innerHTML = `<div class="verdict"><b>${esc(pick.text) || "(no address)"}</b><br><span class="mute">${esc(pick.why)}</span></div>
+    <table><tr><th>#</th><th>Match</th><th>Dist (m)</th><th>House</th><th>Street</th><th>Suburb</th><th>City</th></tr>
+    ${cands.map((c, i) => `<tr class="${i === pick.idx ? "pick" : ""}"><td>${i + 1}</td><td>${esc(c.matchType || "-")}</td><td>${c.distance ?? "-"}</td><td>${esc(c.houseNumber || "-")}</td><td>${esc(c.street || "-")}</td><td>${esc(c.subdistrict || "-")}</td><td>${esc(c.city || "-")}</td></tr>`).join("")}</table>
+    <p class="mute">Green row is the street the app would use. Nothing is auto-filled as a house number from GPS.</p>`;
+  log(tag + " RESULT", `APP WOULD SHOW: ${pick.text}\nWhy: ${pick.why}\nTomTom candidates:\n` +
+    cands.map((c, i) => `${i + 1}. ${c.matchType || "-"} | ${c.distance ?? "-"} m | house ${c.houseNumber || "-"} | street ${c.street || "-"} | ${uniq([c.subdistrict, c.city, c.postalCode]).join(", ")}`).join("\n"));
+}
+
+/* ---------- 3. my location ---------- */
+let watchId = null, lockTimer = null, readings = 0, best = null, good = 0, marker = null, circle = null;
+function stopWatch() {
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null; clearTimeout(lockTimer);
+}
+function finishLocate(reason) {
+  stopWatch();
+  if (!best) return;
+  $("#locStatus").textContent = `Done (${reason}).`;
+  log("LOCATE", `FINAL: ${best.lat.toFixed(6)}, ${best.lng.toFixed(6)}  ±${Math.round(best.accuracy)} m  after ${readings} readings (${reason})`);
+  const m = ensureMap(2);
+  if (marker) m.map.removeLayer(marker);
+  if (circle) m.map.removeLayer(circle);
+  marker = L.marker([best.lat, best.lng]).addTo(m.map);
+  circle = L.circle([best.lat, best.lng], { radius: best.accuracy, color: "#1f6f54", weight: 1 }).addTo(m.map);
+  m.map.setView([best.lat, best.lng], 18);
+  $("#locResult").innerHTML = `<p><b>${best.lat.toFixed(6)}, ${best.lng.toFixed(6)}</b> · accuracy ±${Math.round(best.accuracy)} m ·
+    <a href="https://www.google.com/maps?q=${best.lat},${best.lng}" target="_blank" rel="noopener">compare in Google Maps</a></p><div id="locRev"></div>`;
+  reverseAt(best.lat, best.lng, best.accuracy, "#locRev", "MY LOCATION");
+}
+function startLocate() {
+  stopWatch();
+  ensureMap(2);
+  if (!navigator.geolocation) { log("LOCATE", "Geolocation is not supported in this browser"); return; }
+  log("LOCATE", `Starting. Secure context: ${window.isSecureContext}`);
+  navigator.permissions?.query({ name: "geolocation" }).then((p) => log("LOCATE", "Permission state: " + p.state)).catch(() => {});
+  readings = 0; best = null; good = 0;
+  $("#locStatus").textContent = "Waiting for GPS…";
+  const t0 = Date.now();
+  watchId = navigator.geolocation.watchPosition((pos) => {
+    const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+    readings++;
+    log("LOCATE", `Reading #${readings} at +${((Date.now() - t0) / 1000).toFixed(1)}s: ${lat.toFixed(6)}, ${lng.toFixed(6)}  ±${Math.round(accuracy)} m`);
+    if (!best || accuracy < best.accuracy) best = { lat, lng, accuracy };
+    if (accuracy <= 25) good++;
+    $("#locStatus").textContent = `${readings} readings, best ±${Math.round(best.accuracy)} m`;
+    if (good >= 3 || (good >= 2 && best.accuracy <= 10)) finishLocate("enough accurate readings");
+  }, (err) => {
+    log("LOCATE", `ERROR code ${err.code}: ${err.message}  (1 = permission denied, 2 = unavailable, 3 = timeout)`);
+    if (best) finishLocate("error after some readings");
+    else { stopWatch(); $("#locStatus").textContent = "Failed: " + err.message; }
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  lockTimer = setTimeout(() => {
+    if (best) finishLocate("10 second limit");
+    else { stopWatch(); log("LOCATE", "No location fix in 10 seconds"); $("#locStatus").textContent = "No fix in 10 seconds."; }
+  }, 10000);
+}
+$("#locGo").onclick = startLocate;
+$("#locStop").onclick = () => { stopWatch(); $("#locStatus").textContent = "Stopped."; log("LOCATE", "Stopped by user"); };
+</script>
+</body>
+</html>

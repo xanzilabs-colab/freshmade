@@ -12,7 +12,7 @@ on conflict (slug) do update
 set name = excluded.name,
     emoji = null,
     sort_order = excluded.sort_order,
-    is_active = true,bi
+    is_active = true,
     parent_id = excluded.parent_id,
     department = excluded.department;
 

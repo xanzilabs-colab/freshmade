@@ -119,7 +119,7 @@ async function requestModel(prompt: string): Promise<unknown> {
     } : null,
     geminiKey ? {
       kind: "gemini" as const,
-      endpoint: `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(geminiKey)}`,
+      endpoint: `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${encodeURIComponent(geminiKey)}`,
       title: "Gemini",
     } : null,
     groqKey ? {
@@ -198,28 +198,26 @@ type CatalogueAssignment = {
 };
 
 function classifyPrompt(hierarchy: HierarchyRow[], products: ProductRow[]) {
-  const taxonomy = hierarchy.map((department) => ({
-    department: department.name,
-    categories: department.categories.map((category) => ({
-      category: category.name,
-      subcategories: category.subcategories.map((subcategory) => subcategory.name),
-    })),
-  }));
+  const taxonomy = hierarchy.map((department) => [
+    department.name,
+    department.categories.map((category) => [
+      category.name,
+      category.subcategories.map((subcategory) => subcategory.name),
+    ]),
+  ]);
   return [
-    "Classify each South African shop catalogue product into the supplied hierarchy.",
-    "Choose the most accurate department, category, and subcategory for each product.",
-    "Use only names in the supplied hierarchy. Use null when the product does not clearly fit.",
-    "A subcategory must belong to the selected category.",
-    "Return only JSON:",
+    "Classify each item using the exact names in Tree. Choose the most accurate department, category, and subcategory.",
+    "Tree format: [department, [[category, [subcategories]]]]. Choose a subcategory only from its selected category; use null if no fit.",
+    "Items format: [index, name, brand, size, description]. Return only JSON:",
     '{"assignments":[{"product_index":0,"department_name":"exact name or null","category_name":"exact name or null","subcategory_name":"exact name or null","confidence":0-1,"reason":"short reason"}]}',
-    `Hierarchy: ${JSON.stringify(taxonomy)}`,
-    `Products: ${JSON.stringify(products.map((product, product_index) => ({
+    `Tree: ${JSON.stringify(taxonomy)}`,
+    `Items: ${JSON.stringify(products.map((product, product_index) => [
       product_index,
-      name: product.name,
-      description: product.description,
-      brand: product.brand,
-      size: product.size_label,
-    })))}`,
+      product.name,
+      product.brand,
+      product.size_label,
+      product.description?.slice(0, 160) ?? null,
+    ]))}`,
   ].join("\n");
 }
 

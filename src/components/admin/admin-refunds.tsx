@@ -6,7 +6,7 @@ import { formatOrderNumber } from "@/lib/order-number";
 
 type RefundMessage = { id: string; author_role: string; body: string; created_at: string; attachments: { id: string; file_name: string; url: string }[] };
 type RefundNotification = { id: string; reply_allowed: boolean; closed_at: string | null; messages: RefundMessage[] };
-type Refund = { id: string; order_id: string | null; customer_id: string | null; amount_cents: number; reason: string; provider_ref: string | null; status: string; method: string; created_at: string; notification: RefundNotification | null };
+type Refund = { id: string; order_id: string | null; merchant_subscription_id: string | null; customer_id: string | null; amount_cents: number; reason: string; provider_ref: string | null; status: string; method: string; created_at: string; notification: RefundNotification | null };
 type Order = { id: string; number: number; service_number?: string | null; total_cents: number; fulfilment: string; customer: { full_name: string | null; phone_e164: string | null } | null; checkout_groups: { payment_method: string; payment_option: string; payment_status: string; provider_reference: string | null }[] };
 
 export function AdminRefunds() {
@@ -119,9 +119,9 @@ export function AdminRefunds() {
     {error && <p role="alert" className="rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">{error}</p>}
     {message && <p role="status" className="rounded-xl bg-[var(--success-bg)] p-3 text-sm">{message}</p>}
     <div className="space-y-3">{refunds.map((refund) => <article className="card p-4" key={refund.id}>
-      <div className="flex items-start justify-between gap-4"><div><b>{refund.order_id ? `Order ${refund.order_id.slice(0, 8)}` : "Refund"}</b><p className="mt-1 text-sm text-[var(--text-2)]">{refund.reason}</p></div><strong>{zar(refund.amount_cents)}</strong></div>
+      <div className="flex items-start justify-between gap-4"><div><b>{refund.order_id ? `Order ${refund.order_id.slice(0, 8)}` : refund.merchant_subscription_id ? "Vendor subscription" : "Refund"}</b><p className="mt-1 text-sm text-[var(--text-2)]">{refund.reason}</p></div><strong>{zar(refund.amount_cents)}</strong></div>
       <p className="mt-2 text-xs capitalize text-[var(--text-2)]">{refund.status} · {refund.method}{refund.provider_ref ? ` · ${refund.provider_ref}` : ""}</p>
-      <button type="button" className="mt-3 text-sm font-bold underline" disabled={busy} onClick={() => void messageCustomer(refund)}>Message customer</button>
+      {refund.order_id && <button type="button" className="mt-3 text-sm font-bold underline" disabled={busy} onClick={() => void messageCustomer(refund)}>Message customer</button>}
       {refund.notification && <div className="mt-4 border-t border-[var(--border)] pt-4">
         <div className="mb-2 flex flex-wrap gap-3 text-xs font-bold">
           <button type="button" onClick={() => void manageThread(refund, "reply_allowed")}>{refund.notification.reply_allowed ? "Disable replies" : "Allow replies"}</button>

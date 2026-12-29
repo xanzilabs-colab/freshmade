@@ -346,7 +346,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     ? "Daily"
     : vendor.subscription_plan === "weekly"
       ? "Weekly"
-      : "Free Trial";
+      : "7-Day Free Trial";
 
   return <main className="vendor-page vendor-home">
     <h1>{greet()}, {first}</h1>

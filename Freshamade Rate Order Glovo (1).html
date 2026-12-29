@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Rate your order · Freshamade</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script>
+tailwind.config = { theme: { extend: {
+  fontFamily: { sans: ['Inter','system-ui','-apple-system','sans-serif'] },
+  colors: { ink:'#191919', g1:'#F5F5F5', g2:'#EBEBEB', g3:'#DEDEDE', g5:'#707070', yel:'#FFC244', yelD:'#F2B032', grn:'#00A082', grnD:'#007F67', danger:'#C62828' }
+}}}
+</script>
+<style>
+  *{-webkit-tap-highlight-color:transparent}
+  body{font-family:Inter,system-ui,sans-serif;background:#fff;color:#191919;letter-spacing:-.005em}
+  @media(min-width:520px){body{background:#F5F5F5}#app{border-left:1px solid #DEDEDE;border-right:1px solid #DEDEDE}}
+  textarea{outline:none}
+  .star{transition:transform .12s}.star:active{transform:scale(.9)}
+  .sheet{animation:up .24s cubic-bezier(.2,.8,.2,1)}
+  @keyframes up{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
+  .fade{animation:fade .25s ease}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+</style>
+</head>
+<body class="antialiased">
+<div id="app" class="relative mx-auto w-full max-w-[480px] min-h-screen bg-white flex flex-col">
+
+  <header class="sticky top-0 z-20 bg-white h-14 px-4 flex items-center justify-between border-b border-g2">
+    <button id="back" aria-label="Back" class="w-10 h-10 -ml-2 rounded-full hover:bg-g1 active:bg-g2 flex items-center justify-center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#191919" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <span class="text-[15px] font-semibold">Rate order</span>
+    <span class="w-10"></span>
+  </header>
+
+  <!-- FORM -->
+  <main id="form-view" class="flex-1 pb-28">
+    <section class="px-5 pt-6 pb-6">
+      <p class="text-[13px] font-medium text-g5">Order #58</p>
+      <h1 class="mt-1 text-[28px] leading-[1.15] font-bold tracking-tight">How was your order?</h1>
+      <div class="mt-5 flex items-center gap-3">
+        <div class="w-11 h-11 rounded-full bg-yel flex items-center justify-center text-[13px] font-bold">MD</div>
+        <div>
+          <p class="text-[15px] font-semibold leading-tight">Misho's Delights</p>
+          <p class="text-[13px] text-g5 leading-tight mt-1">Lebowakgomo · 1 item</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="h-2 bg-g1"></div>
+
+    <section id="shop-card" class="px-5 py-6">
+      <div class="flex items-baseline justify-between">
+        <h2 class="text-[18px] font-semibold tracking-tight">Rate the store</h2>
+        <span id="shop-label" class="text-[14px] font-medium text-g5"></span>
+      </div>
+      <div id="shop-stars" class="mt-4 flex gap-1" role="radiogroup" aria-label="Store rating"></div>
+      <p id="shop-error" class="hidden mt-3 text-[13px] font-medium text-danger">Select a star rating to continue.</p>
+
+      <p class="mt-7 text-[14px] font-semibold">What stood out?</p>
+      <div id="tags" class="mt-3 flex flex-wrap gap-2"></div>
+
+      <div class="mt-7">
+        <div class="flex items-center justify-between">
+          <label for="shop-text" class="text-[14px] font-semibold">Add a comment <span class="font-normal text-g5">· Optional</span></label>
+          <span id="shop-count" class="text-[12px] text-g5 tabular-nums">0/500</span>
+        </div>
+        <textarea id="shop-text" rows="3" maxlength="500" placeholder="What did you enjoy? What could be better?"
+          class="mt-2 w-full resize-none rounded-xl bg-g1 border border-transparent focus:border-ink focus:bg-white px-4 py-3 text-[15px] placeholder:text-g5 leading-snug transition-colors"></textarea>
+      </div>
+    </section>
+
+    <div class="h-2 bg-g1"></div>
+
+    <section class="px-5 py-6">
+      <div class="flex items-baseline justify-between">
+        <h2 class="text-[18px] font-semibold tracking-tight">Add photos</h2>
+        <span id="photo-count" class="text-[13px] text-g5">Optional · up to 3</span>
+      </div>
+      <input id="file" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden" />
+      <div id="photo-row" class="mt-4 flex gap-2.5">
+        <button id="add-photo" type="button" class="w-[88px] h-[88px] rounded-xl bg-g1 hover:bg-g2 flex flex-col items-center justify-center gap-1 text-[12px] font-medium">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#191919" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.2"/></svg>
+          Add
+        </button>
+      </div>
+      <p id="photo-error" class="hidden mt-3 text-[13px] font-medium text-danger"></p>
+      <p class="mt-3 text-[12px] text-g5">JPG, PNG or WEBP, up to 5 MB each.</p>
+    </section>
+
+    <div class="h-2 bg-g1"></div>
+
+    <section class="px-5 py-6">
+      <div class="flex items-baseline justify-between">
+        <h2 class="text-[18px] font-semibold tracking-tight">Rate your items</h2>
+        <span class="text-[13px] text-g5">Optional</span>
+      </div>
+      <div class="mt-5 flex items-center gap-3">
+        <div class="w-14 h-14 rounded-xl bg-g1 flex items-center justify-center shrink-0">
+          <svg width="30" height="30" viewBox="0 0 36 36" fill="none"><path d="M6 16a8 8 0 0 1 8-8h8a8 8 0 0 1 8 8v8a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" fill="#C8873A"/><rect x="11" y="12" width="3" height="9" rx="1.5" fill="#F4C95D"/><rect x="17" y="11" width="3" height="10" rx="1.5" fill="#F4C95D"/><rect x="23" y="12" width="3" height="9" rx="1.5" fill="#F4C95D"/></svg>
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="text-[15px] font-semibold leading-tight">Stance Kota</p>
+          <p class="text-[13px] text-g5 mt-1">Qty 1</p>
+        </div>
+        <span id="item-label" class="text-[13px] font-medium text-g5"></span>
+      </div>
+      <div id="item-stars" class="mt-4 flex gap-1" role="radiogroup" aria-label="Item rating"></div>
+
+      <div class="mt-5">
+        <div class="flex items-center justify-between">
+          <label for="item-text" class="text-[14px] font-semibold">Add a note <span class="font-normal text-g5">· Optional</span></label>
+          <span id="item-count" class="text-[12px] text-g5 tabular-nums">0/250</span>
+        </div>
+        <textarea id="item-text" rows="2" maxlength="250" placeholder="Freshness, spice level, portion size…"
+          class="mt-2 w-full resize-none rounded-xl bg-g1 border border-transparent focus:border-ink focus:bg-white px-4 py-3 text-[15px] placeholder:text-g5 leading-snug transition-colors"></textarea>
+      </div>
+      <p class="mt-4 text-[12px] text-g5 leading-relaxed">Item ratings and notes appear on the item page. Your first name is shown with public reviews. <button id="privacy" class="underline font-medium text-ink">Privacy</button></p>
+    </section>
+  </main>
+
+  <!-- CONFIRMATION -->
+  <main id="done-view" class="hidden flex-1 fade pb-28">
+    <section class="px-5 pt-8 pb-8">
+      <div class="w-12 h-12 rounded-full bg-grn flex items-center justify-center">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      </div>
+      <h2 class="mt-5 text-[28px] leading-[1.15] font-bold tracking-tight">Thanks for your review</h2>
+      <p class="mt-2 text-[15px] text-g5 leading-snug">It helps Misho's Delights and neighbours in Lebowakgomo order with confidence.</p>
+    </section>
+    <div class="h-2 bg-g1"></div>
+    <section id="summary" class="px-5 py-6 space-y-5"></section>
+    <div class="px-5 pb-6">
+      <button id="edit" class="w-full h-12 rounded-xl bg-g1 hover:bg-g2 text-[15px] font-semibold">Edit review</button>
+    </div>
+  </main>
+
+  <!-- Sticky CTA -->
+  <div class="fixed bottom-0 inset-x-0 z-30 pointer-events-none">
+    <div class="mx-auto max-w-[480px] bg-white border-t border-g2 px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] pointer-events-auto">
+      <button id="cta" class="w-full h-[52px] rounded-xl bg-yel hover:bg-yelD text-ink text-[16px] font-semibold active:scale-[.99] transition disabled:opacity-60">Submit review</button>
+    </div>
+  </div>
+
+  <div id="discard" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end justify-center">
+    <div class="sheet w-full max-w-[480px] bg-white rounded-t-2xl p-5 pb-6">
+      <h3 class="text-[20px] font-bold tracking-tight">Discard your review?</h3>
+      <p class="mt-1.5 text-[15px] text-g5">Your ratings, notes and photos won't be saved.</p>
+      <button id="keep" class="mt-5 w-full h-12 rounded-xl bg-yel hover:bg-yelD font-semibold">Keep editing</button>
+      <button id="leave" class="mt-2 w-full h-12 rounded-xl bg-g1 hover:bg-g2 font-semibold">Discard</button>
+    </div>
+  </div>
+
+  <div id="priv" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end justify-center">
+    <div class="sheet w-full max-w-[480px] bg-white rounded-t-2xl p-5 pb-6">
+      <h3 class="text-[20px] font-bold tracking-tight">Reviews and privacy</h3>
+      <p class="mt-2 text-[15px] text-g5 leading-relaxed">Your store rating, comment and photos are shown publicly under your first name on Misho's Delights. Item ratings and notes appear on the Stance Kota item page.</p>
+      <button id="priv-ok" class="mt-5 w-full h-12 rounded-xl bg-yel hover:bg-yelD font-semibold">Got it</button>
+    </div>
+  </div>
+
+  <div id="toast" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-200 fixed bottom-24 inset-x-4 z-[60] mx-auto max-w-[440px] bg-ink text-white text-[14px] font-medium px-4 py-3 rounded-lg text-center"></div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const S = { shop:0, item:0, tags:new Set(), photos:[], submitted:false };
+  const LABELS = {1:'Poor',2:'Fair',3:'Good',4:'Great',5:'Excellent'};
+  const TAGS = ['Fresh and hot','Fast prep','Generous portion','Great packaging','Friendly service'];
+
+  const starSvg = (on, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${on?'#FFB400':'none'}" stroke="${on?'#FFB400':'#B8B8B8'}" stroke-width="1.5" stroke-linejoin="round"><path d="M12 2.8l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.6l-5.8 3.1 1.1-6.5L2.6 9.6l6.5-.9z"/></svg>`;
+
+  function stars(el, val, size, set) {
+    el.innerHTML = '';
+    for (let i = 1; i <= 5; i++) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'star p-0.5';
+      b.setAttribute('role','radio'); b.setAttribute('aria-checked', i === val);
+      b.setAttribute('aria-label', `${i} star${i>1?'s':''}`);
+      b.innerHTML = starSvg(i <= val, size);
+      b.onclick = () => set(i);
+      el.appendChild(b);
+    }
+  }
+  const setShop = v => { S.shop = v; stars($('shop-stars'), v, 40, setShop); $('shop-label').textContent = LABELS[v]; $('shop-error').classList.add('hidden'); };
+  const setItem = v => { S.item = v; stars($('item-stars'), v, 30, setItem); $('item-label').textContent = LABELS[v]; };
+
+  function renderTags() {
+    $('tags').innerHTML = '';
+    TAGS.forEach(t => {
+      const on = S.tags.has(t), b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('aria-pressed', on);
+      b.className = `h-9 px-4 rounded-full text-[14px] font-medium border transition ${on ? 'bg-ink text-white border-ink' : 'bg-white border-g3 hover:bg-g1'}`;
+      b.textContent = t;
+      b.onclick = () => { on ? S.tags.delete(t) : S.tags.add(t); renderTags(); };
+      $('tags').appendChild(b);
+    });
+  }
+
+  function photoErr(m) { const e = $('photo-error'); e.textContent = m; e.classList.remove('hidden'); setTimeout(() => e.classList.add('hidden'), 3000); }
+  function renderPhotos() {
+    const row = $('photo-row');
+    row.querySelectorAll('.thumb').forEach(n => n.remove());
+    S.photos.forEach(p => {
+      const d = document.createElement('div');
+      d.className = 'thumb relative w-[88px] h-[88px] rounded-xl overflow-hidden bg-g2 shrink-0';
+      d.innerHTML = `<img src="${p.url}" alt="" class="w-full h-full object-cover"/><button type="button" aria-label="Remove photo" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-white shadow flex items-center justify-center"><svg width="12" height="12" viewBox="0 0 24 24" stroke="#191919" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+      d.querySelector('button').onclick = () => { S.photos = S.photos.filter(x => x.id !== p.id); renderPhotos(); };
+      row.insertBefore(d, $('add-photo'));
+    });
+    $('add-photo').classList.toggle('hidden', S.photos.length >= 3);
+    $('photo-count').textContent = S.photos.length ? `${S.photos.length} of 3` : 'Optional · up to 3';
+  }
+  $('add-photo').onclick = () => $('file').click();
+  $('file').onchange = e => {
+    for (const f of e.target.files) {
+      if (S.photos.length >= 3) { photoErr('You can add up to 3 photos.'); break; }
+      if (f.size > 5 * 1024 * 1024) { photoErr(`${f.name} is over 5 MB.`); continue; }
+      const r = new FileReader();
+      r.onload = ev => { if (S.photos.length < 3) { S.photos.push({ id: Date.now() + Math.random(), url: ev.target.result }); renderPhotos(); } };
+      r.readAsDataURL(f);
+    }
+    e.target.value = '';
+  };
+
+  $('shop-text').oninput = e => $('shop-count').textContent = `${e.target.value.length}/500`;
+  $('item-text').oninput = e => $('item-count').textContent = `${e.target.value.length}/250`;
+  const dirty = () => S.shop || S.item || S.tags.size || S.photos.length || $('shop-text').value.trim() || $('item-text').value.trim();
+  const syncCta = () => $('cta').textContent = S.submitted ? 'Back to orders' : 'Submit review';
+
+  let tt; const toast = m => { const t = $('toast'); t.textContent = m; t.classList.remove('opacity-0','translate-y-2'); clearTimeout(tt); tt = setTimeout(() => t.classList.add('opacity-0','translate-y-2'), 2200); };
+  const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const row = (n, size=18) => `<div class="flex gap-0.5">${[1,2,3,4,5].map(i => starSvg(i<=n, size)).join('')}</div>`;
+
+  function summary() {
+    const c = $('shop-text').value.trim(), ic = $('item-text').value.trim();
+    let h = `<div><p class="text-[13px] text-g5">Misho's Delights</p><div class="mt-1.5">${row(S.shop,22)}</div></div>`;
+    if (S.tags.size) h += `<div class="flex flex-wrap gap-2">${[...S.tags].map(t => `<span class="h-8 px-3.5 rounded-full bg-g1 text-[13px] font-medium inline-flex items-center">${t}</span>`).join('')}</div>`;
+    if (c) h += `<p class="text-[15px] leading-snug">${esc(c)}</p>`;
+    if (S.photos.length) h += `<div class="flex gap-2">${S.photos.map(p => `<img src="${p.url}" alt="" class="w-[88px] h-[88px] rounded-xl object-cover"/>`).join('')}</div>`;
+    if (S.item || ic) h += `<div class="pt-5 border-t border-g2"><p class="text-[13px] text-g5">Stance Kota</p><div class="mt-1.5">${row(S.item,18)}</div>${ic ? `<p class="mt-2 text-[15px] leading-snug">${esc(ic)}</p>` : ''}</div>`;
+    $('summary').innerHTML = h;
+  }
+
+  $('cta').onclick = () => {
+    if (S.submitted) return toast('Opening your orders');
+    if (!S.shop) { $('shop-error').classList.remove('hidden'); $('shop-card').scrollIntoView({ behavior:'smooth', block:'center' }); return; }
+    $('cta').disabled = true; $('cta').textContent = 'Submitting…';
+    setTimeout(() => {
+      S.submitted = true; $('cta').disabled = false;
+      summary(); $('form-view').classList.add('hidden'); $('done-view').classList.remove('hidden');
+      syncCta(); scrollTo({ top:0 });
+    }, 600);
+  };
+  $('edit').onclick = () => { S.submitted = false; $('done-view').classList.add('hidden'); $('form-view').classList.remove('hidden'); syncCta(); scrollTo({ top:0 }); };
+  $('back').onclick = () => (!S.submitted && dirty()) ? $('discard').classList.remove('hidden') : toast('Back to order details');
+  $('keep').onclick = () => $('discard').classList.add('hidden');
+  $('leave').onclick = () => {
+    S.shop = 0; S.item = 0; S.tags.clear(); S.photos = [];
+    $('shop-text').value = ''; $('item-text').value = ''; $('shop-count').textContent = '0/500'; $('item-count').textContent = '0/250';
+    $('shop-label').textContent = ''; $('item-label').textContent = '';
+    stars($('shop-stars'),0,40,setShop); stars($('item-stars'),0,30,setItem); renderTags(); renderPhotos();
+    $('discard').classList.add('hidden'); toast('Review discarded');
+  };
+  $('privacy').onclick = () => $('priv').classList.remove('hidden');
+  $('priv-ok').onclick = () => $('priv').classList.add('hidden');
+  [$('discard'), $('priv')].forEach(m => m.onclick = e => { if (e.target === m) m.classList.add('hidden'); });
+
+  stars($('shop-stars'),0,40,setShop); stars($('item-stars'),0,30,setItem); renderTags(); renderPhotos(); syncCta();
+})();
+</script>
+</body>
+</html>

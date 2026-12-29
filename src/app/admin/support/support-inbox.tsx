@@ -140,7 +140,7 @@ export function AdminSupportInbox() {
         {roles.map((item) => {
           const count = openCounts[item.value];
           return <button key={item.value} type="button" role="tab" aria-selected={role === item.value}
-            className={`rounded-xl border px-4 py-2 text-sm font-bold ${role === item.value ? "border-[#439891] bg-[#92DCCF] text-[#2D6762]" : "border-[var(--border)] bg-white text-[var(--text-2)]"}`}
+            className={`rounded-xl border px-4 py-2 text-sm font-bold ${role === item.value ? "border-[#006060] bg-[#A7E6E1] text-[#004F50]" : "border-[var(--border)] bg-white text-[var(--text-2)]"}`}
             onClick={() => { setRole(item.value); setCategory("all"); }}>
             {item.label}{typeof count === "number" ? <span className="ml-2 rounded-full bg-white px-2 py-0.5 text-xs">{count}</span> : null}
           </button>;
@@ -194,7 +194,7 @@ export function AdminSupportInbox() {
           className="card grid gap-3 p-4 transition hover:-translate-y-px hover:shadow-md sm:grid-cols-[1fr_auto] sm:items-center">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              {isUnread(ticket) && <span aria-label="Unread" title="Unread" className="h-2.5 w-2.5 rounded-full bg-[#439891]" />}
+              {isUnread(ticket) && <span aria-label="Unread" title="Unread" className="h-2.5 w-2.5 rounded-full bg-[#006060]" />}
               <h2 className={`truncate ${isUnread(ticket) ? "font-extrabold" : "font-bold"}`}>{ticket.subject || ticket.title || "Support request"}</h2>
               {ticket.status && <span className="rounded-full bg-[var(--bg)] px-2.5 py-1 text-xs font-bold">{label(ticket.status)}</span>}
               {ticket.priority && <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${ticket.priority === "urgent" || ticket.priority === "high" ? "bg-[#fff0ef] text-[#b5363a]" : "bg-[var(--bg)] text-[var(--text-2)]"}`}>{label(ticket.priority)}</span>}
@@ -206,7 +206,7 @@ export function AdminSupportInbox() {
             {preview(ticket) && <p className="mt-1 truncate text-sm">{preview(ticket)}</p>}
           </div>
           <div className="flex flex-wrap gap-2 text-xs font-bold sm:justify-end">
-            <span className={`rounded-lg px-2.5 py-1.5 ${overdue ? "bg-[#fff0ef] text-[#b5363a]" : aged ? "bg-[#fff7e6] text-[#91620a]" : "bg-[var(--bg)] text-[var(--text-2)]"}`}>
+            <span className={`rounded-lg px-2.5 py-1.5 ${overdue ? "bg-[#fff0ef] text-[#b5363a]" : aged ? "bg-[#F7F1E6] text-[#0F2D2D]" : "bg-[var(--bg)] text-[var(--text-2)]"}`}>
               {ticket.sla_due_at ? `SLA ${slaLabel(ticket.sla_due_at)}` : ageLabel(ticket.last_message_at ?? createdAt)}
             </span>
             {ticket.sla_due_at && !overdue && <span className="self-center text-[var(--muted)]">Due {displayDate(ticket.sla_due_at)}</span>}

@@ -1,0 +1,403 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Fetcha share cards</title>
+<meta name="claude:search" content="A gallery of seven restaurant share cards with QR codes, branded Fetcha, a food delivery app. Click a card to open it large and switch between 3:4 and 9:16 formats. Teal, black and white designs with burger, kota and chips photos. Similar to a social media post or poster template preview.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&family=Varela+Round&display=swap">
+<style>
+/* Layout: studio-style gallery of live HTML cards; one detail stage with a 3:4 / 9:16 switch.
+   Palette: Fetcha teal, bag yellow, ink, tinted neutrals. Type: Baloo 2 for display, Varela Round for light text, both close to the Fetcha wordmark. */
+:root{
+  --teal:#439891; --teal-deep:#2D6762; --yellow:#fdc04a; --ink:#101414;
+  --bg:#eef3f2; --panel:#ffffff; --fg:#101414; --muted:#5c6b69; --line:#d5e0de; --seg:#dfe9e7;
+  --font:'Varela Round',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --display:'Baloo 2','Varela Round',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d1413; --panel:#16201f; --fg:#eaf2f1; --muted:#90a3a0; --line:#27363a; --seg:#1f2c2b; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1413; --panel:#16201f; --fg:#eaf2f1; --muted:#90a3a0; --line:#27363a; --seg:#1f2c2b; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);
+  padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.wrap{max-width:1200px;margin:0 auto}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.bar h1,.dbar h2,.seg button,.btn,.thumb .cap b{font-family:var(--display)}
+.bar h1{font-size:clamp(24px,4.4vw,34px);letter-spacing:-.01em;line-height:1.05;margin:0;font-weight:800;text-wrap:balance}
+.bar .sub{color:var(--muted);font-size:14px;margin:2px 0 0}
+.grow{flex:1 1 220px;min-width:0}
+.seg{display:inline-flex;background:var(--seg);border-radius:99px;padding:4px;gap:2px}
+.seg button{border:0;background:transparent;padding:8px 16px;border-radius:99px;font-weight:700;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.seg button[aria-pressed="true"]{background:var(--teal);color:#fff}
+.btn{border:1px solid var(--line);background:var(--panel);padding:9px 16px;border-radius:99px;font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:var(--teal)}
+.btn[disabled]{opacity:.4;cursor:default}
+
+/* gallery */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:28px 22px;align-items:start}
+.thumb{all:unset;cursor:pointer;display:block;min-width:0}
+.thumb:focus-visible .card{outline:3px solid var(--teal);outline-offset:4px}
+.thumb .card{box-shadow:0 10px 28px -12px rgba(0,0,0,.35);transition:transform .2s,box-shadow .2s}
+.thumb:hover .card{transform:translateY(-4px);box-shadow:0 18px 34px -14px rgba(0,0,0,.45)}
+.thumb .cap{display:flex;justify-content:space-between;gap:8px;margin-top:12px;font-size:14px}
+.thumb .cap b{font-weight:700;line-height:1.25}.thumb .cap span{color:var(--muted);text-align:right}
+.thumb .card{pointer-events:none}
+
+/* detail */
+.stage{display:flex;justify-content:center;padding:6px 0}
+.stage .card{--h:calc(100dvh - 190px);width:min(100%,calc(var(--h)*.75));box-shadow:0 30px 60px -24px rgba(0,0,0,.5)}
+.stage .card.r916{width:min(100%,calc(var(--h)*.5625))}
+.dbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.dbar h2{margin:0;font-size:18px;letter-spacing:-.02em;font-weight:800}
+.dbar .meta{color:var(--muted);font-size:13px}
+.nav{display:flex;gap:8px;justify-content:center;margin-top:16px}
+
+/* ============ CARDS ============ */
+.card{position:relative;container-type:size;overflow:hidden;width:100%;aspect-ratio:3/4;border-radius:6%/4.5%;
+  font-family:var(--display);color:#111;background:#fff;isolation:isolate;--t:#439891}
+.card .tag,.card .sub,.card .share-sub,.card .scan span,.card .qrcard span,.card .band-in span,.card .foot span,.card .rating em,.card .scanrow p{font-family:'Varela Round',var(--font);font-weight:400}
+.card .scanrow p b{font-family:var(--display);font-weight:700}
+.card svg.shape{display:block;overflow:visible}
+.card.r916{aspect-ratio:9/16;border-radius:6%/3.4%}
+.card>*{position:absolute;margin:0}
+.card img{display:block}
+.chip{display:flex;align-items:center;gap:1.8cqw;background:#ececec;color:#111;border-radius:99cqw;padding:2.5cqw 4.6cqw;font-size:3.6cqw;font-weight:600;white-space:nowrap;z-index:5}
+.chip svg{width:4.6cqw;height:4.6cqw;fill:#111}
+.rating{display:flex;align-items:center;gap:2cqw;font-size:5cqw;font-weight:800;white-space:nowrap;z-index:5}
+.rating svg{width:4.8cqw;height:4.8cqw;fill:currentColor}
+.rating svg.y{fill:var(--yellow)}
+.rating s{display:block;width:.35cqw;height:4.6cqw;background:currentColor;opacity:.5}
+.rating em{font-style:normal;font-weight:500;opacity:.65;font-size:.9em}
+.qrbox{background:#fff;border-radius:5cqw;padding:3cqw;z-index:6;box-shadow:0 1cqw 3cqw -1cqw rgba(0,0,0,.18)}
+.qrbox img{width:100%}
+.name{font-weight:800;letter-spacing:-.02em;line-height:1;z-index:5}
+
+/* --- c1 : Burger Spot, split diagonal --- */
+.c1 .bg{left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%}
+.c1 .shade{inset:0;background:
+  linear-gradient(180deg,rgba(0,0,0,.62) 0%,rgba(0,0,0,.30) 20%,rgba(0,0,0,.38) 42%,rgba(0,0,0,.80) 62%,#111 78%),
+  linear-gradient(160deg,rgba(67,152,145,.28),transparent 55%)}
+.c1 .dark{inset:0;background:#111;clip-path:polygon(0 73%,100% 55%,100% 100%,0 100%)}
+.c1 .name{color:#fff;text-shadow:0 .6cqw 2.4cqw rgba(0,0,0,.45)}
+.c1 .rating{color:#fff;text-shadow:0 .4cqw 1.6cqw rgba(0,0,0,.45)}
+.c1 .tag{color:rgba(255,255,255,.88);text-shadow:0 .4cqw 1.6cqw rgba(0,0,0,.45)}
+.c1 .chip{background:rgba(0,0,0,.38);color:#fff;border:.3cqw solid rgba(255,255,255,.55);-webkit-backdrop-filter:blur(2cqw);backdrop-filter:blur(2cqw);box-shadow:0 1cqw 3cqw -1cqw rgba(0,0,0,.35)}
+.c1 .chip svg{fill:#fff}
+.c1 .name,.c1 .rating,.c1 .rating *,.c1 .tag,.c1 .scan,.c1 .scan *{color:#fff}
+.c1 .rating svg{fill:#fff}
+.c1 .rating em{opacity:.9}
+.card.c1 .tag{color:#fff;opacity:1;text-shadow:0 .4cqw 1.6cqw rgba(0,0,0,.55)}
+.card.c1 .name,.card.c1 .rating,.card.c1 .rating *,.card.c1 .scan,.card.c1 .scan *{color:#fff}
+.c1 .logo{left:8cqw;top:7cqw;width:27cqw}.c1 .chip{right:7cqw;top:5.5cqw}
+.c1 .name{left:0;right:0;top:24cqw;text-align:center;font-size:11.5cqw}
+.c1 .rating{left:0;right:0;top:41cqw;justify-content:center}
+.c1 .tag{left:0;right:0;top:50cqw;text-align:center;font-size:4.4cqw;color:#555}
+.c1 .qrbox{left:32cqw;width:36cqw;top:60cqw}
+.c1 .scan{left:0;right:0;top:101cqw;text-align:center;color:#fff;font-size:5.2cqw;line-height:1.25;font-weight:500}
+.c1 .foot{left:8cqw;right:8cqw;bottom:6cqw;display:flex;align-items:center;gap:4cqw}
+.c1 .foot i{flex:1;height:.3cqw;background:#fff;opacity:.55}.c1 .foot img{width:22cqw}
+.c1.r916 .dark{clip-path:polygon(0 70%,100% 56%,100% 100%,0 100%)}
+.c1.r916 .name{top:30cqw;font-size:12.5cqw}.c1.r916 .rating{top:50cqw}.c1.r916 .tag{top:59cqw}
+.c1.r916 .qrbox{top:72cqw;width:42cqw;left:29cqw}.c1.r916 .scan{top:128cqw;font-size:5.8cqw}.c1.r916 .foot{bottom:8cqw}
+
+/* --- c2 / c3 : Burger Spot, burger cropped at the right edge (shared bits) --- */
+.c2 .dark,.c3 .dark{left:0;width:100%}
+.c2 .chip,.c3 .chip{font-size:4.2cqw;padding:3cqw 5.4cqw;gap:2.4cqw;right:5cqw;top:5cqw}
+.c2 .chip svg,.c3 .chip svg{width:5.4cqw;height:5.4cqw}
+.c2 .logo,.c3 .logo{left:8cqw;top:6.5cqw;width:27cqw;z-index:5}
+.c2 .burger,.c3 .burger{filter:drop-shadow(0 2.5cqw 3cqw rgba(0,0,0,.28));z-index:3}
+.c2 .name,.c3 .name{left:8cqw;font-size:10cqw;line-height:.98;white-space:nowrap}
+.c2 .rating,.c3 .rating{left:8cqw;font-size:5cqw}
+.c2 .tag,.c3 .tag{left:8cqw;font-size:3.2cqw;white-space:nowrap;color:#444;z-index:5}
+.c2 .spark,.c3 .spark{width:8cqw;z-index:6}
+
+/* --- c2 : burger + sparks --- */
+.c2 .dark{top:76cqw;height:57cqw}
+.c2 .teal{right:0;bottom:0;width:42cqw;height:20cqw;z-index:1}
+.c2 .burger{right:-32cqw;top:17cqw;width:76cqw}
+.c2 .name{top:24cqw}.c2 .rating{top:48cqw}.c2 .tag{top:57cqw}
+.c2 .qrbox{left:31cqw;top:64cqw;width:37cqw}
+.c2 .spark{left:15cqw;top:78cqw}
+.c2 .scanrow{left:0;right:0;top:97cqw;display:flex;justify-content:center;align-items:center;gap:4cqw;color:#fff;z-index:5}
+.c2 .scanrow svg{width:9cqw;height:9cqw;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round}
+.c2 .scanrow i{width:.3cqw;height:9cqw;background:#fff;opacity:.5}
+.c2 .scanrow p{font-size:5cqw;line-height:1.2;font-weight:400}.c2 .scanrow p b{font-weight:700;display:block}
+.c2 .foot{left:8cqw;bottom:5.5cqw;display:flex;align-items:center;gap:5cqw;color:#fff;font-size:3.3cqw;line-height:1.25;white-space:nowrap;z-index:5}
+.c2 .foot img{width:22cqw}
+.c2.r916 .dark{top:88cqw;height:90cqw}.c2.r916 .teal{width:50cqw;height:27cqw}
+.c2.r916 .burger{top:23cqw;width:80cqw;right:-36cqw}
+.c2.r916 .name{top:32cqw;font-size:10cqw}.c2.r916 .rating{top:60cqw;font-size:5cqw}.c2.r916 .tag{top:69cqw;font-size:3.1cqw}
+.c2.r916 .qrbox{top:86cqw;width:40cqw;left:30cqw}.c2.r916 .spark{top:105cqw}
+.c2.r916 .scanrow{top:135cqw}.c2.r916 .foot{bottom:8cqw}
+
+/* --- c3 : burger on a teal leaf --- */
+.c3 .dark{top:73cqw;height:60cqw}
+.c3 .blob{left:55cqw;top:0;width:45cqw;height:75cqw}
+.c3 .burger{right:-22cqw;top:24cqw;width:60cqw}
+.c3 .name{top:28cqw}.c3 .rating{top:50cqw}.c3 .tag{top:59cqw}
+.c3 .qrbox{left:30cqw;top:68cqw;width:39.5cqw}
+.c3 .spark{left:18cqw;top:90cqw}
+.c3 .scan{left:0;right:0;top:110cqw;text-align:center;color:#fff;font-size:5.1cqw;line-height:1.25;z-index:5}
+.c3 .scan span{display:block;color:#cfd6d5;font-weight:400}.c3 .scan b{font-weight:700}.c3 .scan u{text-decoration:none;color:var(--t)}
+.c3.r916 .dark{top:102cqw;height:76cqw}.c3.r916 .blob{height:100cqw}
+.c3.r916 .burger{top:30cqw;width:66cqw;right:-28cqw}
+.c3.r916 .name{top:37cqw;font-size:11cqw}.c3.r916 .rating{top:65cqw;font-size:5.4cqw}.c3.r916 .tag{top:75cqw;font-size:3.3cqw}
+.c3.r916 .qrbox{top:94cqw;width:42cqw;left:29cqw}.c3.r916 .spark{top:116cqw}.c3.r916 .scan{top:147cqw;font-size:5.8cqw}
+
+/* --- c4 : Green Fork, dark photo --- */
+.c4{background:#0b0b0b}
+.c4 .bg{inset:0;width:100%;height:100%;object-fit:cover;object-position:0 100%}
+.c4 .shade{inset:0;background:linear-gradient(180deg,rgba(0,0,0,.78),rgba(0,0,0,.25) 38%,transparent 52%)}
+.c4 .logo{left:7cqw;top:6cqw;width:30cqw;z-index:3}
+.c4 .rating{right:7cqw;top:6cqw;color:#fff;font-size:4.4cqw}
+.c4 .name{left:7cqw;top:18cqw;width:70cqw;font-size:11.5cqw;color:#fff}
+.c4 .cuisine{left:7cqw;top:42cqw;font-size:3.2cqw;letter-spacing:.14em;color:#e8e8e8;font-weight:600;text-transform:uppercase;z-index:3}
+.c4 .rule{left:7cqw;top:48cqw;width:22cqw;height:.8cqw;background:var(--t);z-index:3}
+.c4 .headline{left:7cqw;top:68cqw;display:none}
+.c4 .qrcard{left:50cqw;top:67cqw;width:34cqw;background:#fff;border-radius:4cqw;padding:3.4cqw 3.4cqw 3.6cqw;text-align:center;z-index:4;box-shadow:0 2cqw 5cqw rgba(0,0,0,.5)}
+.c4 .qrcard img{width:100%}.c4 .qrcard b{display:block;font-size:4.4cqw;margin-top:2.2cqw;letter-spacing:-.02em}
+.c4 .qrcard span{display:block;font-size:3cqw;color:#666;margin-top:.5cqw}
+.c4 .band{left:0;right:0;bottom:0;height:17cqw;background:var(--t);clip-path:polygon(0 38%,100% 0,100% 100%,0 100%);z-index:2}
+.c4 .band-in{left:7cqw;right:7cqw;bottom:4.5cqw;display:flex;align-items:center;justify-content:space-between;gap:4cqw;z-index:3;color:#fff;font-size:3.2cqw;font-weight:500}
+.c4 .band-in img{width:22cqw}.c4 .band-in i{width:.3cqw;height:7cqw;background:#fff;opacity:.6}
+.c4.r916 .shade{background:linear-gradient(180deg,rgba(0,0,0,.8),rgba(0,0,0,.3) 40%,transparent 50%)}
+.c4.r916 .name{top:23cqw;font-size:13cqw}.c4.r916 .cuisine{top:56cqw}.c4.r916 .rule{top:63cqw}
+.c4.r916 .headline{display:block;top:67cqw;font-size:6.6cqw;color:#fff;line-height:1.1;width:50cqw;z-index:3;font-weight:500}
+.c4.r916 .qrcard{left:56cqw;top:92cqw;width:36cqw}.c4.r916 .band{height:20cqw}
+
+/* --- c5 : Green Fork, light editorial --- */
+.c5{background:#f4f2ee}
+.c5 .photo{left:0;top:0;width:100%;height:52cqw;object-fit:cover;object-position:50% 18%;clip-path:polygon(0 0,100% 0,100% 90%,0 100%)}
+.c5 .scrim{left:0;top:0;width:100%;height:22cqw;background:linear-gradient(180deg,rgba(0,0,0,.55),transparent)}
+.c5 .logo{left:7cqw;top:6cqw;width:28cqw;z-index:3}
+.c5 .name{left:7cqw;top:56cqw;font-size:9.6cqw}
+.c5 .cuisine{left:7cqw;top:68cqw;font-size:3.2cqw;letter-spacing:.14em;text-transform:uppercase;color:#6b6b66;font-weight:600}
+.c5 .rating{left:7cqw;top:74cqw;font-size:4.4cqw}
+.c5 .hr{left:7cqw;right:7cqw;top:83cqw;height:.3cqw;background:#d6d3cc}
+.c5 .headline{left:7cqw;top:86cqw;font-size:6.4cqw;font-weight:800;letter-spacing:-.015em;white-space:nowrap}
+.c5 .sub{left:7cqw;top:94cqw;font-size:3.9cqw;color:#444}
+.c5 .qrbox{left:7cqw;top:100cqw;width:19cqw;padding:2cqw;border-radius:3cqw;box-shadow:0 .5cqw 2cqw rgba(0,0,0,.12)}
+.c5 .scan{left:32cqw;top:102.5cqw;font-size:5.6cqw;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.c5 .scan span{display:block;font-size:3.5cqw;font-weight:500;color:#666;letter-spacing:0;margin-top:.8cqw}
+.c5 .vr{left:28.5cqw;top:101cqw;width:.3cqw;height:16cqw;background:#cfcbc3}
+.c5 .band{left:0;right:0;bottom:0;height:13cqw;background:var(--t);clip-path:polygon(0 30%,100% 0,100% 100%,0 100%)}
+.c5 .band-in{left:7cqw;right:7cqw;bottom:3.4cqw;display:flex;align-items:center;gap:4cqw;color:#fff;font-size:3.1cqw;font-weight:500}
+.c5 .band-in img{width:20cqw}.c5 .band-in i{width:.3cqw;height:6cqw;background:#fff;opacity:.6}
+.c5.r916 .photo{height:74cqw}.c5.r916 .scrim{height:26cqw}.c5.r916 .name{top:80cqw;font-size:10.5cqw}
+.c5.r916 .cuisine{top:94cqw}.c5.r916 .rating{top:101cqw;font-size:4.8cqw}.c5.r916 .hr{top:111cqw}
+.c5.r916 .headline{top:116cqw;font-size:7cqw}.c5.r916 .sub{top:126cqw;font-size:4.2cqw}
+.c5.r916 .qrbox{top:136cqw;width:24cqw;padding:2.4cqw}.c5.r916 .scan{left:37cqw;top:140cqw;font-size:6.4cqw}
+.c5.r916 .vr{left:33cqw;top:137cqw;height:22cqw}.c5.r916 .band{height:16cqw}.c5.r916 .band-in{bottom:4.4cqw}
+
+/* --- c6 : Burger House, teal header share --- */
+.c6 .head{left:0;top:0;width:100%;height:40cqw;background:#439891}
+.c6 .head2{left:0;top:0;width:100%;height:40cqw;background:#2D6762;clip-path:polygon(0 100%,0 40%,46% 100%)}
+.c6 .mascot{left:7cqw;top:8cqw;width:25cqw;z-index:2;filter:drop-shadow(0 .8cqw 2cqw rgba(0,0,0,.45))}
+.c6 .malana{left:0;top:0;width:100%;height:42cqw;object-fit:cover;object-position:50% 55%;z-index:1}
+.c6 .panel{left:0;right:0;top:35cqw;bottom:0;background:#fff;border-radius:7cqw 7cqw 0 0;z-index:3}
+.c6 .avatar{left:8cqw;top:40cqw;width:17cqw;height:17cqw;border-radius:50%;background:#111;display:grid;place-items:center;z-index:4}
+.c6 .avatar svg{width:9.5cqw;height:9.5cqw;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.c6 .name{left:29cqw;top:39.5cqw;font-size:7.4cqw;z-index:4}
+.c6 .rating{left:29cqw;top:50cqw;font-size:4.4cqw;z-index:4}
+.c6 .tag{left:29cqw;top:57cqw;font-size:3.6cqw;color:#666;z-index:4}
+.c6 .check{left:8cqw;top:70cqw;font-size:7.4cqw;font-weight:800;line-height:1.08;letter-spacing:-.02em;z-index:4}
+.c6 .sub{left:8cqw;top:88cqw;width:42cqw;font-size:3.7cqw;color:#666;line-height:1.3;z-index:4}
+.c6 .qr{right:7cqw;top:69cqw;width:27cqw;z-index:4}
+.c6 .btn2{left:7cqw;right:7cqw;bottom:6cqw;height:11cqw;border-radius:99cqw;background:#439891;display:flex;align-items:center;justify-content:center;gap:2.6cqw;font-size:5cqw;font-weight:800;z-index:4;color:#111}
+.c6 .btn2 svg{width:5.4cqw;height:5.4cqw;fill:none;stroke:#111;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.c6.r916 .head,.c6.r916 .head2{height:54cqw}.c6.r916 .mascot{top:12cqw;width:28cqw}
+.c6.r916 .malana{height:56cqw}.c6.r916 .panel{top:47cqw}
+.c6.r916 .avatar{top:55cqw;width:20cqw;height:20cqw}.c6.r916 .avatar svg{width:11cqw;height:11cqw}
+.c6.r916 .name{left:33cqw;top:55cqw;font-size:8cqw}.c6.r916 .rating{left:33cqw;top:67cqw;font-size:4.8cqw}
+.c6.r916 .tag{left:33cqw;top:75cqw;font-size:3.9cqw}
+.c6.r916 .check{top:100cqw;font-size:7cqw}.c6.r916 .sub{top:120cqw;font-size:4cqw;width:44cqw}
+.c6.r916 .qr{top:99cqw;width:28cqw}.c6.r916 .btn2{bottom:8cqw;height:12cqw;font-size:5.4cqw}
+
+/* --- c7 : Burger House, dark share --- */
+.c7{background:#0f1111;color:#fff}
+.c7 .photo{left:0;top:0;width:100%;height:46cqw;object-fit:cover;object-position:50% 70%}
+.c7 .fade{left:0;top:0;width:100%;height:47cqw;background:linear-gradient(180deg,rgba(15,17,17,.55),transparent 30%,transparent 55%,#0f1111)}
+.c7 .logo{left:7cqw;top:6cqw;width:28cqw;z-index:3}
+.c7 .name{left:7cqw;top:35.5cqw;font-size:8.4cqw;color:#fff}
+.c7 .rating{left:7cqw;top:47cqw;font-size:4.6cqw;color:#fff}
+.c7 .hr{left:7cqw;right:7cqw;top:55cqw;height:.3cqw;background:#fff;opacity:.35}
+.c7 .meta{left:7cqw;right:7cqw;top:58cqw;display:flex;align-items:center;justify-content:center;gap:6cqw;font-size:4cqw;font-weight:500}
+.c7 .meta div{display:flex;align-items:center;gap:2.4cqw}.c7 .meta img{width:7cqw}
+.c7 .meta svg{width:5.2cqw;height:5.2cqw;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
+.c7 .meta i{width:.3cqw;height:6cqw;background:#fff;opacity:.4}
+.c7 .qrbox{left:35.5cqw;top:68cqw;width:29cqw;padding:2.6cqw;border-radius:4cqw}
+.c7 .share{left:0;right:0;top:100cqw;text-align:center;font-size:5.4cqw;font-weight:800;letter-spacing:-.02em}
+.c7 .share-sub{left:12cqw;right:12cqw;top:107cqw;text-align:center;font-size:3.1cqw;color:#a7b3b1;line-height:1.35}
+.c7 .corner{right:0;bottom:0;width:60cqw;height:28cqw;background:var(--t);clip-path:polygon(100% 0,100% 100%,0 100%,22% 62%)}
+.c7 .order{left:12cqw;right:12cqw;bottom:6.5cqw;height:10.5cqw;border:.5cqw solid var(--t);border-radius:99cqw;display:flex;align-items:center;justify-content:center;gap:2cqw;font-size:4.2cqw;font-weight:600;background:#0f1111;z-index:5}
+.c7 .order img{position:static;width:15cqw}
+.c7.r916 .photo{height:70cqw;object-position:50% 66%}.c7.r916 .fade{height:71cqw}
+.c7.r916 .name{top:58cqw;font-size:9.6cqw}.c7.r916 .rating{top:71cqw;font-size:5cqw}
+.c7.r916 .hr{top:81cqw}.c7.r916 .meta{top:85cqw;font-size:4.4cqw}
+.c7.r916 .qrbox{top:99cqw;width:36cqw;left:32cqw}.c7.r916 .share{top:134cqw;font-size:6cqw}
+.c7.r916 .share-sub{top:143cqw;font-size:3.4cqw;left:4cqw;right:4cqw}.c7.r916 .corner{height:36cqw;width:70cqw}
+.c7.r916 .order{height:12cqw;bottom:7cqw;font-size:4.6cqw}.c7.r916 .order img{width:17cqw}
+
+/* --- shop logo badge (placeholder = Fetcha app icon). When the real shop logo is dropped in,
+   set --pad:0 on .shop so the logo fills the whole circle. --- */
+.shop{--pad:22%;display:grid;place-items:center;aspect-ratio:1;border-radius:50%;overflow:hidden;border:.9cqw solid #fff;box-shadow:0 1.2cqw 3.5cqw -.5cqw rgba(0,0,0,.4);z-index:6}
+.shop.t{background:#439891}.shop.w{background:#fff}
+.shop img{width:100%;height:100%;object-fit:contain;padding:var(--pad)}
+.c1 .shop{right:8cqw;top:62cqw;width:18cqw}.c1.r916 .shop{top:88cqw;width:19cqw}
+.c2 .shop{right:8cqw;top:80cqw;width:17cqw}.c2.r916 .shop{top:95cqw;width:18cqw}
+.c3 .shop{right:8cqw;top:83cqw;width:17cqw}.c3.r916 .shop{top:111cqw;width:18cqw}
+.c4 .shop{right:7cqw;top:16cqw;width:20cqw}.c4.r916 .shop{right:6cqw;top:25cqw;width:17cqw}
+.c5 .shop{right:7cqw;top:35cqw;width:20cqw}.c5.r916 .shop{top:56cqw;width:22cqw}
+.c6 .shop{left:8cqw;top:40cqw;width:17cqw}.c6.r916 .shop{top:55cqw;width:20cqw}
+.c7 .shop{right:7cqw;top:6cqw;width:18cqw}.c7.r916 .shop{top:10cqw;width:20cqw}
+
+@media (max-width:520px){.stage .card{--h:calc(100dvh - 230px)}}
+@media (prefers-reduced-motion:reduce){.thumb .card{transition:none}}
+</style>
+
+<div class="wrap">
+  <div id="galleryView">
+    <div class="bar">
+      <div class="grow">
+        <h1>Fetcha share cards</h1>
+        <p class="sub">Seven restaurant cards, rebranded. Click one to open it and switch formats.</p>
+      </div>
+      <div class="seg" role="group" aria-label="Format">
+        <button type="button" data-ratio="r34" aria-pressed="true">3:4</button>
+        <button type="button" data-ratio="r916" aria-pressed="false">9:16</button>
+      </div>
+    </div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div id="detailView" hidden>
+    <div class="dbar">
+      <button type="button" class="btn" id="back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Gallery</button>
+      <div class="grow"><h2 id="dtitle"></h2><div class="meta" id="dmeta"></div></div>
+      <div class="seg" role="group" aria-label="Format">
+        <button type="button" data-ratio="r34" aria-pressed="true">3:4</button>
+        <button type="button" data-ratio="r916" aria-pressed="false">9:16</button>
+      </div>
+    </div>
+    <div class="stage" id="stage"></div>
+    <div class="nav">
+      <button type="button" class="btn" id="prev">&larr; Previous</button>
+      <button type="button" class="btn" id="next">Next &rarr;</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const I = n => 'img/' + n;
+const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2l3 6.9 7.5.7-5.7 5 1.7 7.4L12 18l-6.5 4 1.7-7.4-5.7-5 7.5-.7z"/></svg>';
+const SHARE_NODES = '<svg viewBox="0 0 24 24"><path d="M18 16.1c-.8 0-1.5.3-2 .8l-7-4.1c.1-.3.1-.5.1-.8s0-.5-.1-.8l6.9-4.1c.5.5 1.3.9 2.1.9 1.7 0 3-1.3 3-3s-1.3-3-3-3-3 1.3-3 3c0 .2 0 .5.1.7L8.1 9.8C7.5 9.3 6.8 9 6 9c-1.7 0-3 1.3-3 3s1.3 3 3 3c.8 0 1.5-.3 2.1-.8l7.1 4.2c0 .2-.1.4-.1.6 0 1.6 1.3 2.9 2.9 2.9s2.9-1.3 2.9-2.9-1.2-2.9-2.9-2.9z"/></svg>';
+const SHARE_UP = '<svg viewBox="0 0 24 24"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg>';
+const SPARK = '<svg class="spark" viewBox="0 0 90 150" fill="none" stroke="#439891" stroke-width="15" stroke-linecap="round"><path d="M38 10 L82 42"/><path d="M8 78 L70 83"/><path d="M20 140 L72 114"/></svg>';
+const rating = (r, c, label, y) => `<div class="rating">${y ? STAR.replace('<svg','<svg class="y"') : STAR}<span>${r}</span><s></s><em>(${c} ${label})</em></div>`;
+const chipShare = '<div class="chip">' + SHARE_NODES + 'Share My Shop</div>';
+const qr = k => `<div class="qrbox"><img src="${I('qr-' + k + '.svg')}" alt="QR code"></div>`;
+
+const cards = [
+ { id:'spot-split', cls:'c1', name:'The Grill Spot', style:'Split diagonal', photo:'Grilled chicken',
+   html:`<img class="bg" src="${I('grilled-chicken.webp')}" alt="Grilled chicken"><div class="shade"></div><div class="dark"></div><img class="logo" src="${I('logo-teal.png')}" alt="Fetcha">${chipShare}
+   <div class="shop w"><img src="${I('logo-teal.webp')}" alt="Shop logo (placeholder)"></div><h3 class="name">The Grill Spot</h3>${rating('4.6','2.3k','ratings')}
+   <p class="tag">Flame-grilled. Good Vibes. Great Food.</p>${qr('spot')}
+   <p class="scan">Scan to order from<br>The Grill Spot on Fetcha</p>
+   <div class="foot"><i></i><img src="${I('logo-white.png')}" alt="Fetcha"><i></i></div>` },
+ { id:'spot-burger', cls:'c2', name:'The Burger Spot', style:'Burger and sparks', photo:'Burger',
+   html:`<svg class="dark shape" viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="#111" d="M0 38 C 8 30, 22 22, 42 14 C 66 7, 86 2, 100 0 L100 100 L0 100 Z"/></svg><svg class="teal shape" viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="#439891" d="M0 100 C 3 66, 22 28, 52 12 C 74 3, 90 1, 100 0 L100 100 Z"/></svg><img class="logo" src="${I('logo-teal.png')}" alt="Fetcha">${chipShare}
+   <img class="burger" src="${I('burger.webp')}" alt="Cheeseburger">
+   <div class="shop t"><img src="${I('logo-white.webp')}" alt="Shop logo (placeholder)"></div><h3 class="name">The Burger<br>Spot</h3>${rating('4.6','2.3k','ratings')}
+   <p class="tag">Burgers. Good Vibes. Great Food.</p>${qr('spot')}${SPARK}
+   <div class="scanrow"><svg viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 012-2h3M16 3h3a2 2 0 012 2v3M21 16v3a2 2 0 01-2 2h-3M8 21H5a2 2 0 01-2-2v-3"/></svg><i></i><p>Scan to order from<b>The Burger Spot</b></p></div>
+   <div class="foot"><img src="${I('logo-white.png')}" alt="Fetcha"><span>Great food.<br>Delivered.</span></div>` },
+ { id:'spot-kota', cls:'c3', name:'The Burger Spot', style:'Burger on teal leaf', photo:'Burger',
+   html:`<svg class="dark shape" viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="#111" d="M0 38 C 8 30, 22 22, 42 14 C 66 7, 86 2, 100 0 L100 100 L0 100 Z"/></svg><svg class="blob shape" viewBox="0 0 45 75" preserveAspectRatio="none"><path fill="#439891" d="M33.7 0 L45 0 L45 72 C 30 72, 14 68, 8 62 C 2.5 57, 1 50, 4 44 C 9 35, 14 29, 20 20 C 25 13, 30 6, 33.7 0 Z"/></svg>
+   <img class="burger" src="${I('burger.webp')}" alt="Cheeseburger">
+   <img class="logo" src="${I('logo-teal.png')}" alt="Fetcha">${chipShare}
+   <div class="shop t"><img src="${I('logo-white.webp')}" alt="Shop logo (placeholder)"></div><h3 class="name">The Burger<br>Spot</h3>${rating('4.6','2.3k','ratings')}
+   <p class="tag">Burgers. Good Vibes. Great Food.</p>${qr('spot')}${SPARK}
+   <p class="scan"><span>Scan to order from</span><b>The Burger Spot on <u>Fetcha</u></b></p>` },
+ { id:'fork-dark', cls:'c4', name:'The Green Fork', style:'Dark photo poster', photo:'Grilled chicken',
+   html:`<img class="bg" src="${I('kota-cola.webp')}" alt="Grilled chicken"><div class="shade"></div>
+   <img class="logo" src="${I('logo-teal.png')}" alt="Fetcha">${rating('4.8','1.2k+','')}
+   <div class="shop w"><img src="${I('logo-teal.webp')}" alt="Shop logo (placeholder)"></div><h3 class="name">The Green<br>Fork</h3>
+   <p class="cuisine">Grilled chicken &middot; Sides &middot; Good vibes</p><div class="rule"></div>
+   <p class="headline">Great food.<br>Delivered.</p>
+   <div class="qrcard"><img src="${I('qr-fork.svg')}" alt="QR code"><b>Scan to order</b><span>Find us on Fetcha</span></div>
+   <div class="band"></div><div class="band-in"><img src="${I('logo-white.png')}" alt="Fetcha"><i></i><span>Good food. Right around the corner.</span></div>` },
+ { id:'fork-light', cls:'c5', name:'The Kota Corner', style:'Light editorial', photo:'Kota',
+   html:`<img class="photo" src="${I('kota.webp')}" alt="Kota"><div class="scrim"></div>
+   <img class="logo" src="${I('logo-white.png')}" alt="Fetcha">
+   <div class="shop t"><img src="${I('logo-white.webp')}" alt="Shop logo (placeholder)"></div><h3 class="name">The Kota Corner</h3><p class="cuisine">Kota &middot; Chips &middot; Good vibes</p>
+   ${rating('4.7','1.2k','reviews',true)}<div class="hr"></div>
+   <p class="headline">Great food. Delivered.</p><p class="sub">Order now on Fetcha.</p>
+   ${qr('fork')}<div class="vr"></div><p class="scan">Scan to order<span>Find us on Fetcha</span></p>
+   <div class="band"></div><div class="band-in"><img src="${I('logo-white.png')}" alt="Fetcha"><i></i><span>Good food. Right around the corner.</span></div>` },
+ { id:'house-teal', cls:'c6', name:'Malana House', style:'Teal header share', photo:'Street braai malana',
+   html:`<div class="head"></div><div class="head2"></div><img class="mascot" src="${I('mascot-white.png')}" alt="Fetcha courier">
+   <img class="malana" src="${I('malana.webp')}" alt="South African street braai malana plate"><div class="panel"></div>
+   <div class="shop t"><img src="${I('logo-white.webp')}" alt="Shop logo (placeholder)"></div>
+   <h3 class="name">Malana House</h3>${rating('4.6','1.2k+','ratings',true)}
+   <p class="tag">Street braai malana. Delivered.</p>
+   <h4 class="check">Check out<br>our restaurant!</h4><p class="sub">Scan the QR code or share our shop.</p>
+   <img class="qr" src="${I('qr-house.svg')}" alt="QR code">
+   <div class="btn2">${SHARE_UP}Share My Shop</div>` },
+ { id:'house-dark', cls:'c7', name:'The Burger House', style:'Dark share card', photo:'Burger and fries',
+   html:`<img class="photo" src="${I('kota-fries.webp')}" alt="Burger and fries"><div class="fade"></div>
+   <img class="logo" src="${I('logo-white.png')}" alt="Fetcha">
+   <div class="shop w"><img src="${I('logo-teal.webp')}" alt="Shop logo (placeholder)"></div><h3 class="name">The Burger House</h3>${rating('4.6','1.2k+','ratings',true)}<div class="hr"></div>
+   <div class="meta"><div><img src="${I('mascot-teal.png')}" alt="">On Fetcha</div><i></i><div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>25&ndash;35 min</div></div>
+   ${qr('house')}
+   <p class="share">Share our restaurant</p>
+   <p class="share-sub">Scan the QR code or share this card<br>to support our store on Fetcha.</p>
+   <div class="corner"></div><div class="order">Order now on <img src="${I('logo-teal.png')}" alt="Fetcha"></div>` }
+];
+
+let ratio = 'r34', current = null;
+const $ = s => document.querySelector(s);
+const cardHTML = c => `<div class="card ${c.cls} ${ratio}">${c.html}</div>`;
+
+function renderGrid(){
+  $('#grid').innerHTML = cards.map(c => `<button type="button" class="thumb" data-id="${c.id}" aria-label="Open ${c.name}, ${c.style}">${cardHTML(c)}<div class="cap"><b>${c.name}</b><span>${c.style}</span></div></button>`).join('');
+}
+function renderDetail(){
+  const c = cards.find(x => x.id === current); if(!c) return;
+  const i = cards.indexOf(c);
+  $('#stage').innerHTML = cardHTML(c);
+  $('#dtitle').textContent = c.name;
+  $('#dmeta').textContent = c.style + ' · ' + c.photo + ' · ' + (ratio === 'r34' ? '3:4' : '9:16') + ' · ' + (i+1) + ' of ' + cards.length;
+}
+function syncSeg(){
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ratio === ratio)));
+}
+function route(){
+  const id = location.hash.slice(1);
+  const found = cards.some(c => c.id === id);
+  current = found ? id : null;
+  $('#galleryView').hidden = !!current;
+  $('#detailView').hidden = !current;
+  if(current){ renderDetail(); window.scrollTo(0,0); }
+}
+function setRatio(r){ ratio = r; syncSeg(); renderGrid(); if(current) renderDetail(); }
+function go(id){ if(id) location.hash = id; else { history.pushState('', '', location.pathname + location.search); route(); } }
+function step(d){ const i = cards.findIndex(c => c.id === current); go(cards[(i + d + cards.length) % cards.length].id); }
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('.thumb'); if(t){ go(t.dataset.id); return; }
+  const s = e.target.closest('.seg button'); if(s){ setRatio(s.dataset.ratio); }
+});
+$('#back').onclick = () => go('');
+$('#prev').onclick = () => step(-1);
+$('#next').onclick = () => step(1);
+addEventListener('hashchange', route);
+addEventListener('keydown', e => {
+  if(!current) return;
+  if(e.key === 'Escape') go('');
+  if(e.key === 'ArrowRight') step(1);
+  if(e.key === 'ArrowLeft') step(-1);
+});
+renderGrid(); syncSeg(); route();
+</script>
+
+</body></html>

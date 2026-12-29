@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { dispatchOutbox, dispatchShopListNotifications, processNewVendorOrder } from "@/lib/notify";
 import { encryptBankAccount } from "@/lib/crypto";
 import { saveReusableCard } from "@/lib/payments/saved-cards";
+import { refundLateVendorSubscriptionPayment } from "@/lib/payments/vendor-subscription-refunds";
 import { markParcelOnlinePaymentFailed, markParcelOnlinePaymentPaid } from "@/lib/payments/parcel";
 import { isSuccessfulCheckoutPayment } from "@/lib/checkout-order-policy";
 
@@ -23,7 +24,9 @@ export async function POST(request: Request) {
       admin.from("ad_campaigns").select("id,price,status,payment_status").eq("paystack_reference", event.reference).maybeSingle(),
       admin.from("shop_visibility_bookings").select("id,price_cents,status,payment_status").eq("paystack_reference", event.reference).maybeSingle(),
       admin.from("vendor_subscriptions").select("id,vendor_id,interval,amount_cents,status,provider_mode").eq("payment_reference", event.reference).maybeSingle(),
-      admin.from("merchant_subscriptions").select("id,merchant_id,plan,amount,period_end").eq("reference", event.reference).maybeSingle(),
+      admin.from("merchant_subscriptions")
+        .select("id,merchant_id,plan,amount,paystack_amount_cents,status,period_end")
+        .eq("reference", event.reference).maybeSingle(),
       admin.from("payment_transactions").select("id,customer_id,payment_type,shop_list_id,status,amount_cents,save_card,card_nickname,payment_method_id")
         .eq("reference", event.reference).maybeSingle(),
       admin.from("customer_wallet_transactions").select("customer_id,amount_cents,status,provider")
@@ -76,7 +79,7 @@ export async function POST(request: Request) {
       if (refundUpdateError) throw refundUpdateError;
     }
     const expectedAmount = group?.total_cents ?? campaign?.amount_cents ?? (adCampaign ? Math.round(adCampaign.price * 100) : undefined) ?? visibilityBooking?.price_cents ?? subscription?.amount_cents
-      ?? (merchantSubscription ? Math.round(merchantSubscription.amount * 100) : undefined) ?? parcel?.fare_cents ?? shopList?.total_cents ?? walletDeposit?.amount_cents;
+      ?? merchantSubscription?.paystack_amount_cents ?? parcel?.fare_cents ?? shopList?.total_cents ?? walletDeposit?.amount_cents;
     if (!refund && (event.amountCents !== expectedAmount || (event.currency && event.currency !== "ZAR"))) {
       console.error("Paystack payment amount mismatch; manual review required.", {
         eventId: event.eventId, reference: event.reference, expected: expectedAmount,
@@ -258,13 +261,23 @@ export async function POST(request: Request) {
           console.error("Paystack took the first subscription payment, but recurring activation failed.", { subscriptionId: subscription.id, error: reason });
         }
       }
-    } else if (merchantSubscription && event.status === "paid") {
-      const { error } = await admin.from("vendors").update({
-        subscription_plan: merchantSubscription.plan,
-        subscription_ends_at: merchantSubscription.period_end,
-        is_store_active: true,
-      }).eq("id", merchantSubscription.merchant_id);
+    } else if (merchantSubscription && (event.status === "paid" || event.status === "failed")) {
+      const { data: settlement, error } = await admin.rpc("settle_vendor_subscription_payment", {
+        p_reference: event.reference,
+        p_paid: event.status === "paid",
+        p_provider_reference: event.providerRef ?? event.reference,
+      });
       if (error) throw error;
+      const settlementStatus = typeof settlement === "object" && settlement !== null && "status" in settlement
+        ? settlement.status
+        : null;
+      if (event.status === "paid" && (settlementStatus === "expired" || settlementStatus === "failed")) {
+        await refundLateVendorSubscriptionPayment({
+          subscriptionId: merchantSubscription.id,
+          providerReference: event.providerRef ?? event.reference,
+          amountCents: merchantSubscription.paystack_amount_cents,
+        });
+      }
     } else if (group && event.status === "failed") {
       const { error } = await admin.rpc("fail_group_payment", {
         p_group: group.id, p_provider: paymentAccountingProvider(provider.name), p_reference: event.providerRef ?? event.eventId,

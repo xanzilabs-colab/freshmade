@@ -210,7 +210,7 @@ export function AdminSupportDetail({ ticketId }: { ticketId: string }) {
       </div>
       <div className="flex flex-wrap gap-2">
         {ticket.status && <span className="rounded-full bg-white px-3 py-1.5 text-sm font-bold shadow-sm">{label(ticket.status)}</span>}
-        {ticket.priority && <span className="rounded-full bg-[#92DCCF] px-3 py-1.5 text-sm font-bold text-[#2D6762]">{label(ticket.priority)} priority</span>}
+        {ticket.priority && <span className="rounded-full bg-[#A7E6E1] px-3 py-1.5 text-sm font-bold text-[#004F50]">{label(ticket.priority)} priority</span>}
       </div>
     </div>
 

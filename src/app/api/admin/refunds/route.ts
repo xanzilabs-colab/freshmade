@@ -16,7 +16,7 @@ export async function GET() {
     const admin = supabaseAdmin();
     const [{ data: refunds, error: refundsError }, { data: orders, error: ordersError }] = await Promise.all([
       admin.from("refunds")
-        .select("id,order_id,group_id,amount_cents,reason,provider_ref,status,method,created_at,updated_at")
+        .select("id,order_id,group_id,merchant_subscription_id,amount_cents,reason,provider_ref,status,method,created_at,updated_at")
         .order("created_at", { ascending: false }).limit(100),
       admin.from("orders")
         .select("id,number,service_number,total_cents,status,fulfilment,customer_id,checkout_groups(id,payment_method,payment_option,payment_status,provider_reference)")

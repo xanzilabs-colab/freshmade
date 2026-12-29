@@ -1,4 +1,4 @@
-const deliveryPaymentOptions = new Set(["cash_delivery", "card_delivery"]);
+const deliveryPaymentOptions = new Set(["cash_delivery"]);
 
 export function shouldCreateOrderAtCheckout(paymentOption: string, fulfilment: string) {
   return fulfilment === "delivery" && deliveryPaymentOptions.has(paymentOption);

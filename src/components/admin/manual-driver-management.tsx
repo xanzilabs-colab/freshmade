@@ -102,11 +102,26 @@ export function ManualDriverManagement() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
-      const body = await response.json() as { error?: string };
+      const body = await response.json() as {
+        error?: string;
+        whatsapp?: { codeSent: boolean; welcomeSent: boolean; issue: "code_delivery_failed" | "message_window_closed" | "welcome_delivery_failed" | null };
+      };
       if (!response.ok) throw new Error(body.error ?? "Could not create the driver account.");
       setForm(blankForm);
-      setMessage("Driver account created and marked as manually vetted.");
       await load();
+      if (body.whatsapp?.codeSent) {
+        setMessage(body.whatsapp.welcomeSent
+          ? "Driver account created. The WhatsApp sign-in code and personalized onboarding link were sent."
+          : "Driver account created. The WhatsApp sign-in code was sent.");
+        if (body.whatsapp.issue === "message_window_closed") {
+          setError("WhatsApp only allows the approved sign-in code template outside an open 24-hour conversation. The driver login link could not be sent in a personalized message.");
+        } else if (body.whatsapp.issue === "welcome_delivery_failed") {
+          setError("The WhatsApp sign-in code was sent, but the personalized onboarding message could not be delivered.");
+        }
+      } else {
+        setMessage("Driver account created and marked as manually vetted.");
+        setError("The WhatsApp sign-in code could not be sent. The driver can request a code from the driver sign-in page.");
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not create the driver account.");
     } finally { setBusy(false); }
@@ -177,7 +192,7 @@ export function ManualDriverManagement() {
     <article className="card manual-driver-create">
       <div>
         <h2 className="text-xl font-black">Add manually vetted driver</h2>
-        <p className="mt-1 text-sm text-[var(--text-2)]">Create a driver login. The password is sent securely to the account service and is never displayed or recorded in the audit history.</p>
+        <p className="mt-1 text-sm text-[var(--text-2)]">Create a driver login and send a WhatsApp sign-in code. Email and password are optional; drivers can add them after signing in with WhatsApp.</p>
       </div>
       <form className="manual-driver-form" onSubmit={(event) => void createDriver(event)}>
         <label>First name<input className="field" required autoComplete="given-name" maxLength={60} value={form.firstName} onChange={(event) => setForm({ ...form, firstName: event.target.value })} /></label>
@@ -185,9 +200,9 @@ export function ManualDriverManagement() {
         <label>Vehicle type<select className="field" value={form.vehicleType} onChange={(event) => setForm({ ...form, vehicleType: event.target.value as DriverForm["vehicleType"] })}><option value="car">Car</option><option value="motorcycle">Motorbike / Motorcycle</option><option value="bike">Bicycle</option></select></label>
         <label>WhatsApp number<input className="field" required type="tel" inputMode="tel" autoComplete="tel" maxLength={30} placeholder="082 123 4567" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label>
         <label className="manual-driver-wide">Residential address<input className="field" required autoComplete="street-address" minLength={5} maxLength={300} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label>
-        <label>Email address<input className="field" required type="email" autoComplete="email" maxLength={254} value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
-        <label>Initial password<input className="field" required type="password" autoComplete="new-password" minLength={10} maxLength={128} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /><small>At least 10 characters; the driver can change it after signing in.</small></label>
-        <button className="btn btn-primary manual-driver-wide" type="submit" aria-busy={busy} disabled={busy}>{busy ? "Creating account…" : "Create vetted driver account"}</button>
+        <label>Email address <span>(optional)</span><input className="field" required={Boolean(form.password)} type="email" autoComplete="email" maxLength={254} value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
+        <label>Initial password <span>(optional)</span><input className="field" required={Boolean(form.email)} type="password" autoComplete="new-password" minLength={10} maxLength={128} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /><small>Enter both email and password, or leave both blank for WhatsApp-code sign-in.</small></label>
+        <button className="btn btn-primary manual-driver-wide" type="submit" aria-busy={busy} disabled={busy}>{busy ? "Creating account…" : "Create driver and send WhatsApp code"}</button>
       </form>
     </article>
     {error && <p className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}

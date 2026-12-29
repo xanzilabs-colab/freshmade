@@ -12,7 +12,7 @@ import { paymentOptionRoute, type PaymentOption } from "@/lib/payments/options";
 import { markParcelOnlinePaymentFailed, markParcelOnlinePaymentPaid } from "@/lib/payments/parcel";
 
 const PaymentOptionSchema = z.enum([
-  "apple_pay", "google_pay", "card", "saved_card", "pay_online", "cash_delivery", "card_delivery",
+  "apple_pay", "google_pay", "card", "saved_card", "pay_online", "cash_delivery",
 ]);
 
 const Input = z.object({

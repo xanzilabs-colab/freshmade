@@ -28,7 +28,7 @@ import { isAlcoholicShopText } from "@/lib/shop/alcohol";
 
 const PaymentOptionSchema = z.enum([
   "apple_pay", "google_pay", "card", "saved_card", "pay_online",
-  "wallet", "cash_delivery", "card_delivery", "cash_collection", "card_collection",
+  "wallet", "cash_delivery",
 ]);
 
 const Body = z.object({

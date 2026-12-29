@@ -6,6 +6,7 @@ import { Loader } from "@/components/ui/loader";
 import { uploadDriverIdDocument } from "@/lib/driver-document-upload";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { BankAccountForm } from "@/components/payout/bank-account-form";
+import { DriverAccountSettings } from "@/components/driver/driver-account-settings";
 
 type Status = {
   manuallyOnboarded: boolean;
@@ -143,6 +144,8 @@ export function DriverOnboarding() {
       <p className="driver-eyebrow">Manually vetted driver</p>
       <h1 className="driver-h1">Finish setting up your account</h1>
       <p className="driver-sub">Complete the required steps below. Your driver tools will unlock when everything is ready.</p>
+      <p className="driver-sub">If you do not have an email and password yet, sign in with a WhatsApp code and add them here or later from Account.</p>
+      <DriverAccountSettings />
       <div className="driver-onboarding-list">
         <section className="driver-section driver-card driver-onboarding-step">
           <div className="driver-section-heading"><h2>1. Payout bank details</h2><OnboardingStatus done={Boolean(checklist?.bank)} /></div>

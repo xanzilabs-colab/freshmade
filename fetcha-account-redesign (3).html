@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fetcha · Account redesign</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0e1b1a;--ink2:#566462;--ink3:#8b9896;--line:#e4eae9;--soft:#f3f7f6;--teal:#03b5b0;--teal-d:#047a76;--teal-x:#023f3d;--tsoft:#dff6f4;--red:#d93025;--r:16px}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:Figtree,system-ui,sans-serif;color:var(--ink);background:#d3e1df;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;text-align:inherit}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+svg{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.switch{display:flex;gap:3px;background:#fff;padding:4px;border-radius:12px;flex-wrap:wrap;justify-content:center;max-width:440px}
+.switch button{padding:6px 10px;border-radius:8px;font-weight:600;font-size:12.5px;color:var(--ink2)}
+.switch button[aria-pressed=true]{background:var(--ink);color:#fff}
+.phone{width:390px;height:800px;max-height:calc(100vh - 100px);background:#fff;border-radius:32px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(4,60,58,.25);position:relative}
+.top{display:flex;align-items:center;gap:10px;padding:14px 16px 8px}
+.logo{font-weight:800;font-size:27px;letter-spacing:-.06em;color:var(--teal)}
+.loc{flex:1;display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;background:var(--soft);border-radius:99px;padding:9px 12px;min-width:0}
+.loc span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cart{width:38px;height:38px;border-radius:50%;background:var(--soft);display:grid;place-items:center;position:relative;flex:none}
+.cart i{position:absolute;top:-3px;right:-3px;background:var(--red);color:#fff;font:700 10px/16px Figtree;min-width:16px;height:16px;border-radius:8px;text-align:center;font-style:normal}
+.screens{flex:1;position:relative;overflow:hidden}
+.screen{position:absolute;inset:0;overflow-y:auto;display:none;padding:6px 16px 30px}
+.screen.on{display:block}
+h1{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.08}
+h2{font-size:13px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink3);margin:26px 4px 8px}
+.sub{font-size:14.5px;color:var(--ink2);line-height:1.45;margin-top:6px}
+.bk{width:40px;height:40px;border-radius:50%;background:var(--soft);display:grid;place-items:center;margin:4px 0 14px}
+.btn{background:var(--ink);color:#fff;font-weight:700;font-size:15.5px;padding:15px 22px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+.btn.full{width:100%}.btn.sm{padding:10px 14px;font-size:14px;border-radius:10px}
+.btn.soft{background:var(--soft);color:var(--ink)}.btn.teal{background:var(--teal)}.btn.red{background:#fdecea;color:var(--red)}
+.btn:disabled{background:#d6dedd;color:#98a5a3}
+.grp{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.row{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;min-height:62px}
+.row+.row{border-top:1px solid var(--line)}
+button.row:active{background:var(--soft)}
+.ic{width:38px;height:38px;border-radius:50%;background:var(--soft);display:grid;place-items:center;flex:none}
+.tx{flex:1;min-width:0}.tx b{display:block;font-size:15.5px;font-weight:600}.tx small{display:block;font-size:13px;color:var(--ink2);margin-top:1px;line-height:1.35}
+.ch{color:var(--ink3)}
+.pill{font-size:12px;font-weight:700;padding:4px 9px;border-radius:99px;background:var(--tsoft);color:var(--teal-d);flex:none}
+.pill.n{background:var(--soft);color:var(--ink2)}
+/* hub */
+.who{display:flex;align-items:center;gap:14px;margin:6px 0 18px}
+.av{width:64px;height:64px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:26px;font-weight:800;flex:none}
+.who b{font-size:24px;font-weight:800;letter-spacing:-.02em;display:block}.who span{font-size:14px;color:var(--ink2)}
+.wal{background:var(--teal);color:#fff;border-radius:20px;padding:18px;position:relative;overflow:hidden}
+.wal small{font-size:13px;font-weight:600;opacity:.9;display:flex;align-items:center;gap:6px}
+.wal .bal{font-size:40px;font-weight:800;letter-spacing:-.03em;margin:4px 0 14px;line-height:1}
+.wal .bt{display:flex;gap:8px;position:relative;z-index:1}
+.wal .btn{flex:1;padding:12px;font-size:14.5px}
+.wal .btn.w{background:#fff;color:var(--teal-d)}.wal .btn.g{background:rgba(255,255,255,.2);color:#fff}
+.shelf{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.sc{background:var(--soft);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:12px;min-height:96px;justify-content:space-between}
+.sc b{font-size:15.5px;display:block}.sc small{font-size:12.5px;color:var(--ink2)}
+.promo{margin-top:16px;border-radius:14px;background:var(--teal);color:#fff;padding:16px;display:flex;align-items:center;gap:12px}
+.promo b{font-size:16px;display:block}.promo span{font-size:13px;opacity:.92}
+.promo .btn{margin-left:auto;background:#fff;color:var(--teal-d)}
+.idc{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:12px}
+.idc small{display:block;font-size:12.5px;color:var(--ink2);font-weight:600}.idc b{font-size:17px;letter-spacing:.04em}
+.cpb{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);display:grid;place-items:center;color:var(--teal-d);flex:none}
+.dk{background:#112f2e;color:#fff;border-radius:20px;padding:20px;margin:16px 0 12px}
+.dk small{opacity:.8;font-weight:600;font-size:13px}.dk .bal{font-size:42px;font-weight:800;letter-spacing:-.03em;margin:4px 0 14px;line-height:1}
+.idr{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px}.idr span{opacity:.7;width:68px;flex:none}.idr b{letter-spacing:.04em;font-size:14px;flex:1;word-break:break-all}
+.cp{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.12);display:grid;place-items:center;color:#fff;flex:none}
+.amb{background:#fff6dc;color:#6b4e00;border:1px solid #f1dfa0;border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.45;margin:0 0 12px}
+.acts3{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px}.acts3 .btn{padding:13px 6px;font-size:14.5px}
+.demo{display:block;font-size:10.5px;font-weight:800;background:#fff0c2;color:#7a5a00;padding:2px 7px;border-radius:6px;margin-top:4px;letter-spacing:.03em;text-align:center}
+.fine{font-size:13px;color:var(--ink2);line-height:1.45;margin:14px 4px 0}
+.kv{display:flex;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}.kv span{color:var(--ink2)}.kv b{word-break:break-all;text-align:right}
+.out{display:block;width:100%;text-align:center;font-weight:700;color:var(--red);padding:22px 0 4px}
+.ver{font-size:12px;color:var(--ink3);text-align:center;margin-top:6px}
+/* forms */
+.fld{display:block;padding:11px 16px}.fld+.fld{border-top:1px solid var(--line)}
+.fld small{display:block;font-size:12px;font-weight:600;color:var(--ink3);margin-bottom:1px}
+.fld input,.fld textarea{width:100%;border:0;background:transparent;font-size:16px;font-weight:500;outline:0;padding:3px 0;resize:none}
+.fld input::placeholder,.fld textarea::placeholder{color:#a5b0ae;font-weight:400}
+.fld:focus-within{background:var(--soft)}
+.fld .ro{font-size:16px;font-weight:500;padding:3px 0;word-break:break-all;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.note{background:var(--tsoft);color:var(--teal-x);border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.45;display:flex;gap:10px;margin:12px 0}
+.avbig{display:flex;flex-direction:column;align-items:center;margin:2px 0 20px}
+.avbig .av{width:92px;height:92px;font-size:38px;position:relative}
+.avbig .cam{position:absolute;right:-2px;bottom:-2px;width:30px;height:30px;border-radius:50%;background:var(--teal);border:3px solid #fff;display:grid;place-items:center}
+.stick{position:sticky;bottom:-30px;background:linear-gradient(#fff0,#fff 25%);margin:18px -16px -30px;padding:22px 16px 18px}
+/* switch */
+.sw{width:50px;height:30px;border-radius:99px;background:#cfd8d6;position:relative;flex:none;transition:.15s}
+.sw:after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.15s}
+.sw[aria-checked=true]{background:var(--teal)}.sw[aria-checked=true]:after{left:23px}
+/* wallet */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.chip{padding:8px 15px;border-radius:99px;background:var(--soft);font-weight:700;font-size:14px;white-space:nowrap;flex:none}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 4px}
+.stat{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}.stat small{font-size:12.5px;color:var(--ink2);font-weight:600}.stat b{display:block;font-size:20px;font-weight:800;margin-top:2px}
+.day{font-size:13px;font-weight:700;color:var(--ink3);margin:18px 4px 4px}
+.tr{display:flex;align-items:center;gap:13px;padding:12px 4px}
+.tr+.tr{border-top:1px solid var(--line)}
+.tr .ic.p{background:var(--tsoft);color:var(--teal-d)}
+.amt{font-weight:800;font-size:15.5px;white-space:nowrap}.amt.p{color:var(--teal-d)}
+/* addr */
+.sbar{display:flex;align-items:center;gap:12px;background:var(--soft);border-radius:14px;padding:15px 16px;font-weight:700;width:100%;margin:16px 0 6px}
+.sbar svg{color:var(--teal-d)}
+.dots{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--ink2);flex:none}
+/* cards */
+.cc{border-radius:18px;background:linear-gradient(135deg,var(--ink),#23413f);color:#fff;padding:18px;min-height:150px;display:flex;flex-direction:column;justify-content:space-between;margin-top:10px}
+.cc .n{font-size:19px;letter-spacing:.14em;font-weight:600}
+.empty{text-align:center;padding:30px 18px;color:var(--ink2);font-size:14.5px;line-height:1.45}
+.empty .ic{margin:0 auto 10px;width:52px;height:52px}.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:3px}
+/* thread */
+.thread{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.msg{max-width:86%;padding:12px 14px;border-radius:18px 18px 4px 18px;background:var(--tsoft);align-self:flex-end;font-size:15px;line-height:1.4}
+.msg small{display:block;font-size:11.5px;color:var(--ink2);margin-top:6px;text-align:right}
+.msg.s{align-self:stretch;max-width:100%;background:var(--soft);border-radius:14px;color:var(--ink2);font-size:13.5px;text-align:center}
+.compose{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:99px;padding:6px 6px 6px 18px;margin-top:16px}
+.compose input{flex:1;border:0;outline:0;font-size:15px;min-width:0;background:none}
+.send{width:40px;height:40px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:12px;padding:4px;margin:16px 0}
+.seg button{padding:10px;border-radius:9px;font-weight:700;text-align:center;color:var(--ink2)}.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border:1.5px solid var(--ink);border-radius:12px;padding:14px;font-weight:700}
+/* chrome */
+.strip{margin:0 12px 8px;background:var(--teal-d);color:#fff;border-radius:16px;padding:10px 14px;display:flex;align-items:center;gap:12px}
+.strip b{display:block;font-size:14px}.strip span{opacity:.88;font-size:12.5px}
+nav{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);padding:8px 4px 12px}
+nav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--ink3);padding:4px 0;text-align:center}
+nav button.act{color:var(--ink)}nav button.act svg{stroke-width:2.3}
+nav .dot{position:relative}nav .dot:after{content:"";position:absolute;top:-1px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--teal);border:2px solid #fff}
+.toast{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:13.5px;font-weight:600;padding:10px 16px;border-radius:99px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;z-index:60}
+.toast.on{opacity:1}
+.ov{position:absolute;inset:0;background:rgba(0,20,19,.45);z-index:50;display:none;align-items:flex-end}
+.ov.on{display:flex}
+.sheet{background:#fff;width:100%;border-radius:24px 24px 0 0;padding:10px 18px 24px;max-height:88%;overflow-y:auto}
+.sheet:before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:#d2dcda;margin:0 auto 14px}
+.sheet h3{font-size:22px;font-weight:800;letter-spacing:-.02em;margin-bottom:4px}
+.amts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+.amts button{padding:13px 0;border-radius:12px;background:var(--soft);font-weight:800;text-align:center}
+.amts button[aria-pressed=true]{background:var(--ink);color:#fff}
+.big{display:flex;align-items:baseline;gap:6px;font-size:44px;font-weight:800;letter-spacing:-.03em;margin:14px 0 0}
+.big input{border:0;outline:0;font-size:44px;font-weight:800;width:100%;letter-spacing:-.03em;background:none;min-width:0}
+</style>
+</head>
+<body>
+<div class="switch" id="swt"></div>
+<div class="phone">
+  <div class="top"><span class="logo">fetcha</span><div class="loc"><span id="ico-pin"></span><span>Current location</span></div><div class="cart"><span id="ico-cart"></span><i>2</i></div></div>
+  <div class="screens" id="scr"></div>
+  <div class="strip"><span id="ico-bike"></span><div><b>2 active orders</b><span>Preparing · ready in about 1 min</span></div><span style="margin-left:auto" id="ico-chev1"></span></div>
+  <nav id="nav"></nav>
+  <div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+  <div class="toast" id="toast"></div>
+</div>
+<script>
+const P={back:'<path d="m15 6-6 6 6 6"/>',chev:'<path d="m9 6 6 6-6 6"/>',pin:'<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',heart:'<path d="M12 20s-8-4.8-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.2 12 20 12 20z"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6 8-6s7 1.5 8 6"/>',card:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18"/>',bell:'<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>',shield:'<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.1"/>',wallet:'<path d="M4 7a2 2 0 0 1 2-2h11v3"/><rect x="3" y="7" width="18" height="13" rx="3"/><circle cx="16.5" cy="13.5" r="1.2"/>',plus:'<path d="M12 5v14M5 12h14"/>',store:'<path d="M3 10h18l-1-5H4zM5 10v10h14V10M9 20v-5h6v5"/>',bike:'<circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-3-8H9M15 9h3l1 5"/>',down:'<path d="M12 4v12M6 11l6 6 6-6M5 20h14"/>',up:'<path d="M12 20V8M6 13l6-6 6 6"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',file:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',check:'<path d="m5 13 4 4L19 7"/>',camera:'<path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.5"/>',send:'<path d="M5 12h14M13 6l6 6-6 6"/>',gift:'<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18M12 9c-3 0-4-4-1.5-4S12 9 12 9zm0 0c3 0 4-4 1.500-4S12 9 12 9z"/>',box:'<path d="m12 3 8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10"/>',receipt:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',home:'<path d="m3 11 9-7 9 7v9H3z"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',cart:'<path d="M3 4h2l2.4 11h10.2L20 8H6"/><circle cx="9" cy="19.5" r="1.2"/><circle cx="17" cy="19.5" r="1.2"/>',out:'<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>',more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',refund:'<path d="M4 12a8 8 0 1 1 3 6.2M4 19v-5h5"/>',loc:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',mega:'<path d="M4 10v4h3l8 4V6L7 10zM18 9a4 4 0 0 1 0 6"/>'};
+const I=(n,s=20,x='')=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" ${x}>${P[n]}</svg>`;
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fm=n=>'R '+Math.abs(n).toFixed(2).replace('.',',');
+const BK=(to='account',t='Account')=>`<button class="bk" data-go="${to}" aria-label="Back to ${t}">${I('back',20)}</button>`;
+const row=(ic,t,s,go,right='')=>`<button class="row" data-go="${go}"><span class="ic">${I(ic,19)}</span><span class="tx"><b>${t}</b>${s?`<small>${s}</small>`:''}</span>${right||`<span class="ch">${I('chev',18)}</span>`}</button>`;
+const tog=(id,t,s,on)=>`<div class="row"><span class="tx"><b>${t}</b><small>${s}</small></span><button class="sw" role="switch" aria-label="${t}" aria-checked="${on}" data-tog></button></div>`;
+['pin','cart','bike','chev'].forEach(n=>{const e=$('#ico-'+(n==='chev'?'chev1':n));if(e)e.innerHTML=I(n,n==='pin'?16:n==='bike'?26:20)});
+
+/* state */
+let st={name:'Moreku',fid:'FT-710D52877A16',wid:'FW-83E2C205BD93',pin:'123456',addrs:[{id:1,label:'Home',text:'761 Seba',def:false},{id:2,label:'Recovered address',text:'Chicken Licken Lebowakgomo, Dihlabakela Street, Lebowakgomo, Lepelle-Nkumpi Ward 17, Limpopo, 0733',def:true}],
+fav:true,filter:'All',
+tx:[{d:'Today',t:'Deposit',s:'Wallet deposit · 00:05',a:150,k:'down'},{d:'Today',t:'Deposit',s:'Wallet deposit · 00:03',a:50,k:'down'},{d:'Yesterday',t:"Order #56 · Misho's Delights",s:'Fetcha wallet · 16:02',a:-85,k:'receipt'},{d:'Yesterday',t:'Refund · Order #56',s:'Partial · food quality',a:20,k:'refund'},{d:'09 Dec',t:'Deposit',s:'Wallet deposit · 08:15',a:100,k:'down'},{d:'09 Dec',t:'Parcel PCL-204 · Delivery',s:'Fetcha wallet',a:-35,k:'box'}],
+msgs:[],n:{on:true,ch:'wa',wa:{on:true,k:{o:1,p:1,w:1,h:1,f:0,v:1}},push:{on:false,k:{o:1,p:1,w:0,h:1,f:0,v:0}}}};
+const bal=()=>st.tx.reduce((a,x)=>a+x.a,0);
+
+/* screens */
+const S={
+account:()=>`<div class="who"><div class="av">${st.name[0].toUpperCase()}</div><div><b>${st.name}</b><span>+27730884239 · Verified WhatsApp</span></div></div>
+<div class="idc"><div><small>Your Fetcha ID</small><b>${st.fid}</b></div><button class="cpb" data-act="copy" data-v="${st.fid}" aria-label="Copy Fetcha ID">${I('copy',20)}</button></div>
+<div class="wal"><small>${I('wallet',15)} Fetcha wallet</small><div class="bal">${fm(bal())}</div><div class="bt"><button class="btn w" data-act="topup">${I('plus',17)} Add money</button><button class="btn g" data-go="wallet">Activity</button></div></div>
+<div class="shelf"><button class="sc" data-go="favs"><span style="color:var(--teal-d)">${I('heart',24)}</span><div><b>Favourites</b><small>${st.fav?1:0} saved shop${st.fav?'':'s'}</small></div></button><button class="sc" data-go="addr"><span style="color:var(--teal-d)">${I('pin',24)}</span><div><b>Addresses</b><small>${st.addrs.length} saved</small></div></button></div>
+<h2>Account</h2><div class="grp">${row('user','Profile','Name, WhatsApp, Google','profile')}${row('card','Payments','Saved cards and Fetcha wallet','pay')}${row('bell','Notifications and location','WhatsApp, push, location','notif')}</div>
+<h2>Support and privacy</h2><div class="grp">${row('help','Help and complaints','1 open request','help','<span class="pill">1 open</span>')}${row('shield','Privacy and data','Permissions, download or delete','priv')}${row('file','Terms and policies','','priv')}</div>
+<div class="promo"><div><b>Own a shop?</b><span>Sell on Fetcha in your town</span></div><button class="btn sm" data-go="vendor">Vendor portal</button></div>
+<div class="grp" style="margin-top:10px">${row('bike','Ride with Fetcha','Deliver in Lebowakgomo','vendor')}</div>
+<button class="out" data-toast="Signed out (preview)">Sign out</button><div class="ver">Fetcha · Lebowakgomo</div>`,
+
+wallet:()=>{const f=st.filter,L=st.tx.filter(x=>f==='All'||(f==='Added'&&x.a>0)||(f==='Spent'&&x.a<0));
+ const add=st.tx.filter(x=>x.a>0).reduce((a,x)=>a+x.a,0),sp=-st.tx.filter(x=>x.a<0).reduce((a,x)=>a+x.a,0);
+ let day='',h='';L.forEach(x=>{if(x.d!==day){day=x.d;h+=`<div class="day">${day}</div>`}h+=`<div class="tr"><span class="ic ${x.a>0?'p':''}">${I(x.k,18)}</span><span class="tx"><b>${x.t}</b><small>${x.s}</small></span><div style="text-align:right"><span class="amt ${x.a>0?'p':''}">${x.a>0?'+':'−'}${fm(x.a)}</span><span class="demo">DEMO / MOCK</span></div></div>`});
+ const idr=(l,v)=>`<div class="idr"><span>${l}</span><b>${v}</b><button class="cp" data-act="copy" data-v="${v}" aria-label="Copy ${l}">${I('copy',16)}</button></div>`;
+ return`${BK()}<div style="font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--teal-d)">YOUR FETCHA BALANCE</div><h1>Fetcha wallet</h1>
+<div class="dk"><small>Available balance</small><div class="bal">${fm(bal())}</div>${idr('Wallet ID',st.wid)}${idr('Fetcha ID',st.fid)}</div>
+<div class="amb">Paystack test mode is active. Test deposits and spending are marked as demo and are not real money.</div>
+<div class="acts3"><button class="btn" data-act="topup">${I('plus',17)} Add money</button><button class="btn soft" data-act="send">${I('up',17)} Send</button><button class="btn soft" data-act="pin">${I('lock',17)} PIN</button></div>
+<div class="stats"><div class="stat"><small>Added</small><b style="color:var(--teal-d)">${fm(add)}</b></div><div class="stat"><small>Spent</small><b>${fm(sp)}</b></div></div>
+<h2>Recent transactions</h2><div class="chips">${['All','Added','Spent'].map(c=>`<button class="chip" aria-pressed="${c===f}" data-filter="${c}">${c}</button>`).join('')}</div>${h||'<div class="empty">No transactions yet.</div>'}
+<p class="fine">Wallet funds are for Fetcha purchases and transfers only. Transfers cannot be reversed once completed. Keep your wallet PIN private. Demo and test-mode balances are not real funds.</p>`},
+
+profile:()=>`${BK()}<div class="avbig"><div class="av">${st.name[0].toUpperCase()}<span class="cam">${I('camera',14,'style="color:#fff"')}</span></div></div><h1 style="text-align:center">Profile</h1>
+<h2>Personal info</h2><div class="grp"><label class="fld"><small>Name</small><input id="pname" value="${st.name}" autocomplete="name"></label>
+<div class="fld"><small>WhatsApp</small><div class="ro">+27 73 088 4239<span class="pill">${I('check',11,'stroke-width="3"')} Verified</span></div></div>
+<div class="fld"><small>Email</small><div class="ro" style="color:var(--ink2)">c27730884239@customers.freshamade.co.za</div></div></div>
+<h2>Sign-in methods</h2><div class="grp"><div class="row"><span class="ic"><b style="font-size:17px;color:#4285F4">G</b></span><span class="tx"><b>Google</b><small>Keep this account and its order history when you connect Google.</small></span></div><div class="row"><button class="btn soft full sm" data-toast="Google connect coming soon">Save account with Google</button></div></div>
+<div class="stick"><button class="btn full" data-act="saveprof">Save profile</button><button class="out" data-go="vendor" style="padding:14px 0 0;color:var(--teal-d)">Sign in or recover your account</button></div>`,
+
+addr:()=>`${BK()}<h1>Saved addresses</h1><p class="sub">Choose where your orders go. Your default is used first at checkout.</p>
+<button class="sbar" data-act="addaddr">${I('plus',20)} Add a new address</button>
+<h2>${st.addrs.length} saved</h2><div class="grp">${st.addrs.map(a=>`<div class="row"><span class="ic">${I(a.label==='Home'?'home':'pin',18)}</span><span class="tx"><b>${a.label} ${a.def?'<span class="pill" style="margin-left:4px">Default</span>':''}</b><small>${a.text}</small></span><button class="dots" aria-label="Options" data-act="addrmenu" data-id="${a.id}">${I('more',20)}</button></div>`).join('')||'<div class="empty">No addresses yet.</div>'}</div>`,
+
+favs:()=>`${BK()}<h1>Favourites</h1><p class="sub">All the local places you love, together in one place.</p><div style="margin-top:18px">${st.fav?`<div class="grp"><div style="height:170px;background:linear-gradient(135deg,#b9ede9,var(--teal) 65%,var(--teal-d));position:relative;display:grid;place-items:center;color:#fff">${I('store',56,'stroke-width="1.2" style="opacity:.85"')}<button data-act="unfav" aria-label="Remove favourite" style="position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center;color:var(--teal)">${I('heart',20,'style="fill:var(--teal)"')}</button><span class="pill" style="position:absolute;left:12px;bottom:12px;background:#fff">Open now</span></div><div style="padding:14px 16px 16px"><b style="font-size:19px;font-weight:800">Misho's Delights</b><p class="sub" style="margin:3px 0 10px">Dessert cups (cake-in-a-cup, malva pudding) · Near Mall@Lebo entrance and taxi rank</p><div style="display:flex;gap:6px"><span class="pill n">Delivery</span><span class="pill n">Collection</span></div></div></div>`:`<div class="empty"><div class="ic">${I('heart',24)}</div><b>No favourites yet</b>Tap the heart on any shop to save it here.</div>`}</div>`,
+
+pay:()=>`${BK()}<h1>Payment methods</h1><p class="sub">Choose how you pay at checkout.</p>
+<h2>Wallet</h2><div class="grp"><button class="row" data-go="wallet"><span class="ic" style="background:var(--tsoft);color:var(--teal-d)">${I('wallet',19)}</span><span class="tx"><b>Fetcha wallet</b><small>Balance ${fm(bal())}</small></span><span class="ch">${I('chev',18)}</span></button></div>
+<h2>Cards</h2><div class="grp"><div class="empty" style="padding:26px 18px"><div class="ic">${I('card',24)}</div><b>No saved cards</b>Save a card after a successful online payment, or add one now.</div></div>
+<button class="btn full" style="margin-top:12px" data-act="addcard">${I('plus',18)} Add a card</button>
+<div class="note">${I('lock',18)}<span>Fetcha never stores your card number or CVV. Paystack keeps the reusable authorization for future payments.</span></div>`,
+
+notif:()=>{const n=st.n,c=n[n.ch],nm=n.ch==='wa'?'WhatsApp':'Push';
+ const k=(key,t,sub)=>`<div class="row"><span class="tx"><b>${t}</b><small>${sub}</small></span><button class="sw" role="switch" aria-label="${t}" aria-checked="${!!c.k[key]}" data-nk="${key}"></button></div>`;
+ return`${BK()}<h1>Notifications and location</h1><p class="sub">Control what Fetcha messages you about, and where.</p>
+<div class="wal" style="margin-top:16px;${n.on?'':'background:var(--ink)'}"><small>${I('bell',15)} Notifications</small><div class="bal" style="font-size:30px">${n.on?'Turned on':'Turned off'}</div><p style="font-size:13.5px;opacity:.9;margin-bottom:14px;line-height:1.4;position:relative;z-index:1">${n.on?'You will get the alerts you choose below.':'You will not get any order, parcel or wallet alerts.'}</p><div class="bt"><button class="btn w" data-nmaster>${n.on?'Turn off all notifications':'Turn on notifications'}</button></div></div>
+<div style="${n.on?'':'opacity:.4;pointer-events:none'}"><h2>Channel</h2><div class="seg" style="margin-top:0"><button class="${n.ch==='wa'?'on':''}" data-nch="wa">WhatsApp</button><button class="${n.ch==='push'?'on':''}" data-nch="push">Push</button></div>
+<div class="grp"><div class="row"><span class="ic" style="${c.on?'background:var(--tsoft);color:var(--teal-d)':''}">${I(n.ch==='wa'?'chat':'bell',18)}</span><span class="tx"><b>${nm} alerts</b><small>${c.on?'On':'Off'} · ${n.ch==='wa'?'+27 73 088 4239':'This device'}</small></span><button class="sw" role="switch" aria-label="${nm} alerts" aria-checked="${c.on}" data-nchon></button></div></div>
+<div style="${c.on?'':'opacity:.4;pointer-events:none'}"><h2>${nm}: what to send</h2><div class="grp">${k('o','Order updates','Accepted, on the way, delivered')}${k('p','Parcel tracking','Pickup, rider and delivery codes')}${k('w','Wallet activity','Top-ups, refunds and credits')}${k('h','Help replies','When support answers a request')}</div>
+<h2>Optional</h2><div class="grp">${k('f','Offers and promos','Deals from shops near you')}${k('v','Favourite shops','New items and when they open')}</div></div></div><h2>Location</h2><div class="grp">${tog(9,'Use my location','Find shops and riders near you',true)}</div>`},
+
+priv:()=>`${BK()}<h1>Privacy and data</h1><p class="sub">You are in control of what Fetcha knows and keeps.</p>
+<h2>Permissions</h2><div class="grp">${tog(2,'Camera and photos','Attach photos to help requests',true)}</div>
+<h2>Personalisation</h2><div class="grp">${tog(3,'Personalised offers','Use my orders to suggest shops',false)}${tog(4,'Usage analytics','Help us fix bugs and improve Fetcha',true)}</div>
+<h2>Your data</h2><div class="grp">${row('down','Download my data','Orders, addresses and profile','priv','<span class="ch" data-toast="Export requested. We will WhatsApp you.">'+I('chev',18)+'</span>')}${row('file','Privacy policy','How we use your information','priv')}${row('file','Terms of service','','priv')}</div>
+<h2>Danger zone</h2><button class="btn red full" data-act="delacc">${I('trash',18)} Delete my account</button>
+<p class="sub" style="font-size:13px;text-align:center;margin-top:10px">Deleting removes your profile, addresses and wallet balance after 30 days.</p>`,
+
+help:()=>`${BK()}<h1>Help and complaints</h1><p class="sub">We usually reply within 24 hours.</p>
+<button class="btn full" style="margin:16px 0 4px" data-act="newreq">${I('plus',18)} New request</button>
+<h2>Open</h2><div class="grp"><button class="row" data-go="thread"><span class="ic">${I('chat',18)}</span><span class="tx"><b>Food quality or freshness</b><small>T-1 · Order #56 · Misho's Delights</small></span><span class="pill">Received</span></button></div>
+<h2>Topics</h2><div class="grp">${[['receipt','Order issues'],['wallet','Wallet and payments'],['bike','Delivery and riders'],['box','Parcels'],['user','Account and sign-in']].map(a=>row(a[0],a[1],'','help')).join('')}</div>
+<h2>Past requests</h2><div class="grp"><div class="empty" style="padding:22px">Nothing here yet.</div></div>`,
+
+thread:()=>`${BK('help','Help')}<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div style="font-size:12px;font-weight:700;color:var(--teal-d)">T-1</div><h1 style="font-size:26px">Food quality or freshness</h1></div><span class="pill" style="margin-top:4px">Received</span></div>
+<div class="grp" style="margin-top:16px"><div class="row"><span class="ic">${I('receipt',18)}</span><span class="tx"><b>Order #56 · Misho's Delights</b><small>1× Stance Kota · Delivered · R 85,00</small></span></div></div>
+<div class="thread"><div class="msg">My egg was very under cooked. I enjoyed the Kota maara the egg please guys cook the egg well done<div style="margin-top:8px;height:120px;width:150px;border-radius:12px;background:linear-gradient(135deg,#f6d9a8,#e7a56a);display:grid;place-items:center;color:#fff">${I('camera',28)}</div><small>09 Dec, 16:08</small></div><div class="msg s">We received your request. Reference T-1. We usually reply within 24 hours.</div>${st.msgs.map(m=>`<div class="msg">${m}<small>Just now</small></div>`).join('')}</div>
+<div class="compose"><input id="min" placeholder="Type a message…" aria-label="Message"><button class="send" data-act="send" aria-label="Send">${I('send',18)}</button></div>`,
+
+vendor:()=>`${BK()}<div style="font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--teal-d)">VENDOR PORTAL</div><h1>Welcome back</h1><p class="sub">Sign in with the verified WhatsApp number linked to your business.</p>
+<div class="seg"><button class="on">Sign in</button><button>Create an account</button></div>
+<button class="gbtn" data-toast="Google sign-in coming soon"><b style="color:#4285F4;font-size:18px">G</b> Continue with Google</button>
+<div style="display:flex;align-items:center;gap:10px;margin:18px 0;color:var(--ink3);font-size:12px;font-weight:700;letter-spacing:.06em"><span style="flex:1;height:1px;background:var(--line)"></span>OR USE WHATSAPP<span style="flex:1;height:1px;background:var(--line)"></span></div>
+<div class="grp"><label class="fld"><small>WhatsApp number</small><input type="tel" placeholder="082 123 4567"></label></div><p class="sub" style="font-size:13px">If this number has a vendor account, a sign-in code is on its way.</p>
+<button class="btn full" style="margin-top:14px" data-toast="Code sent on WhatsApp">Send WhatsApp code</button>`};
+const NAV={account:'Profile'};
+const names={account:'Account',wallet:'Wallet',profile:'Profile',addr:'Addresses',favs:'Favourites',pay:'Payments',notif:'Alerts',priv:'Privacy',help:'Help',thread:'Request',vendor:'Vendor'};
+$('#swt').innerHTML=Object.entries(names).map(([k,v])=>`<button data-go="${k}">${v}</button>`).join('');
+$('#nav').innerHTML=[['home','Home'],['search','Browse'],['receipt','Orders'],['user','Profile'],['box','Parcel']].map((a,i)=>`<button class="${i===3?'act':''}" ${i===3?'data-go="account"':'data-toast="Not in this redesign"'}>${i===2?'<span class="dot">'+I(a[0],24)+'</span>':I(a[0],24)}${a[1]}</button>`).join('');
+let cur='account';
+function go(id){cur=id;const el=$('#scr');el.innerHTML=`<section class="screen on">${S[id]()}</section>`;$$('#swt button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.go===id))}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1800)}
+function sheet(h){$('#sheet').innerHTML=h;$('#ov').classList.add('on')}
+const close=()=>$('#ov').classList.remove('on');
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')close()});
+const addrForm=(a)=>`<h3>${a?'Edit address':'Add address'}</h3><div class="chips" style="margin:12px 0 6px">${['Home','Work','Other'].map(l=>`<button class="chip" data-lab="${l}" aria-pressed="${a&&a.label===l}">${l}</button>`).join('')}</div><div class="grp"><label class="fld"><small>Label</small><input id="al" value="${a?a.label:''}" placeholder="e.g. Home"></label><label class="fld"><small>Street, area, town</small><textarea id="at" rows="2" placeholder="Start typing your address">${a?a.text:''}</textarea></label><label class="fld"><small>Delivery note (optional)</small><input placeholder="Gate colour, landmark…"></label></div><button class="btn full" style="margin-top:16px" data-act="saveaddr" data-id="${a?a.id:''}">Save address</button>`;
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-go],[data-act],[data-toast],[data-filter],[data-lab],[data-tog],[data-seg],[data-amt],[data-nmaster],[data-nch],[data-nchon],[data-nk]');if(!t)return;const d=t.dataset;
+ if(d.go){close();go(d.go);return}
+ if(d.toast)toast(d.toast);
+ if(d.filter){st.filter=d.filter;go('wallet')}
+ if(d.tog!==undefined)t.setAttribute('aria-checked',t.getAttribute('aria-checked')!=='true');
+ if(d.seg!==undefined){t.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===t))}
+ if(d.lab){$('#al').value=d.lab;t.parentNode.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===t))}
+ if(d.amt){$('#amt').value=d.amt;t.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===t))}
+ if(d.nmaster!==undefined){st.n.on=!st.n.on;go('notif');toast(st.n.on?'Notifications turned on':'Notifications turned off')}
+ if(d.nch){st.n.ch=d.nch;go('notif')}
+ if(d.nchon!==undefined){const c=st.n[st.n.ch];c.on=!c.on;go('notif')}
+ if(d.nk){const c=st.n[st.n.ch];c.k[d.nk]=c.k[d.nk]?0:1;go('notif')}
+ const a=d.act;if(!a)return;
+ if(a==='copy'){try{navigator.clipboard.writeText(d.v)}catch(_){}toast('Copied '+d.v)}
+ if(a==='topup')sheet(`<h3>Add money</h3><p class="sub" style="margin:0">Choose an amount and complete secure checkout. Wallet funds cannot be withdrawn to a bank account.</p><div class="big">R<input id="amt" inputmode="decimal" value="50.00" aria-label="Deposit amount"></div><div class="amts">${[50,100,200,500].map(v=>`<button data-amt="${v}" aria-pressed="${v===50}">R${v}</button>`).join('')}</div><p class="sub" style="font-size:13px;margin:0 0 14px">Deposits are R10.00–R50,000.00 per transaction. Paystack may charge payment processing fees.</p><button class="btn full teal" data-act="dotop">Continue to secure payment</button>`);
+ if(a==='dotop'){const v=parseFloat($('#amt').value);if(!(v>=10&&v<=50000))return toast('Deposits are R10 to R50,000');st.tx.unshift({d:'Today',t:'Deposit',s:'Wallet deposit · Just now',a:v,k:'down'});close();go('wallet');toast(fm(v)+' added to your wallet')}
+ if(a==='send')sheet(`<h3>Transfer to a Fetcha wallet</h3><p class="sub" style="margin:0 0 12px">Transfers are final. Confirm the recipient's Wallet ID carefully before sending.</p><div class="grp"><label class="fld"><small>Recipient Wallet ID</small><input id="rw" placeholder="FW-XXXXXXXXXXXX" autocapitalize="characters"></label><label class="fld"><small>Amount (R)</small><input id="ra" inputmode="decimal" placeholder="25.00"></label><label class="fld"><small>Wallet PIN</small><input id="rp" type="password" inputmode="numeric" maxlength="6" placeholder="6 digits"></label></div><p class="fine">Transfers are R1.00–R5,000.00 each. A WhatsApp notice is sent to the recipient's verified number.</p><button class="btn full teal" style="margin-top:14px" data-act="sendrev">Review and send transfer</button>`);
+ if(a==='sendrev'){const w=$('#rw').value.trim().toUpperCase(),v=parseFloat($('#ra').value),pn=$('#rp').value;
+  if(!/^FW-[A-Z0-9]{12}$/.test(w))return toast('Enter a valid Wallet ID (FW- and 12 characters)');
+  if(w===st.wid)return toast('You cannot send to your own wallet');
+  if(!(v>=1&&v<=5000))return toast('Transfers are R1 to R5,000');
+  if(v>bal())return toast('Not enough in your Fetcha wallet');
+  if(pn!==st.pin)return toast('Wallet PIN is incorrect');
+  st.draft={w,v};sheet(`<h3>Review transfer</h3><div style="margin:10px 0 4px"><div class="kv"><span>To</span><b>${w}</b></div><div class="kv"><span>Amount</span><b>${fm(v)}</b></div><div class="kv"><span>Balance after</span><b>${fm(bal()-v)}</b></div></div><p class="fine">Transfers cannot be reversed once completed.</p><button class="btn full teal" style="margin-top:14px" data-act="dosend">Confirm and send ${fm(v)}</button><button class="btn soft full" style="margin-top:8px" data-act="send">Edit</button>`)}
+ if(a==='dosend'){const x=st.draft;st.tx.unshift({d:'Today',t:'Transfer to '+x.w,s:'Fetcha wallet · Just now',a:-x.v,k:'up'});close();go('wallet');toast(fm(x.v)+' sent')}
+ if(a==='pin')sheet(`<h3>Change wallet PIN</h3><p class="sub" style="margin:0 0 12px">Use a private six-digit PIN to confirm every wallet transfer. Fetcha staff will never ask you for it.</p><div class="grp"><label class="fld"><small>Current PIN</small><input id="p0" type="password" inputmode="numeric" maxlength="6"></label><label class="fld"><small>New six-digit PIN</small><input id="p1" type="password" inputmode="numeric" maxlength="6"></label><label class="fld"><small>Confirm new PIN</small><input id="p2" type="password" inputmode="numeric" maxlength="6"></label></div><button class="btn full teal" style="margin-top:16px" data-act="dopin">Change PIN</button>`);
+ if(a==='dopin'){const[a0,a1,a2]=['#p0','#p1','#p2'].map(i=>$(i).value);if(a0!==st.pin)return toast('Current PIN is incorrect');if(!/^\d{6}$/.test(a1))return toast('New PIN must be six digits');if(a1!==a2)return toast('New PINs do not match');st.pin=a1;close();toast('Wallet PIN changed')}
+ if(a==='saveprof'){st.name=$('#pname').value.trim()||'Customer';toast('Profile saved');go('profile')}
+ if(a==='addaddr')sheet(addrForm());
+ if(a==='addrmenu'){const x=st.addrs.find(z=>z.id==d.id);sheet(`<h3>${x.label}</h3><p class="sub" style="margin:0 0 14px">${x.text}</p><div class="grp">${x.def?'':`<button class="row" data-act="setdef" data-id="${x.id}"><span class="ic">${I('check',18)}</span><span class="tx"><b>Set as default</b></span></button>`}<button class="row" data-act="editaddr" data-id="${x.id}"><span class="ic">${I('edit',18)}</span><span class="tx"><b>Edit</b></span></button><button class="row" data-act="rmaddr" data-id="${x.id}" style="color:var(--red)"><span class="ic" style="background:#fdecea">${I('trash',18)}</span><span class="tx"><b>Remove</b></span></button></div>`)}
+ if(a==='setdef'){st.addrs.forEach(z=>z.def=z.id==d.id);close();go('addr');toast('Default address updated')}
+ if(a==='editaddr')sheet(addrForm(st.addrs.find(z=>z.id==d.id)));
+ if(a==='rmaddr'){st.addrs=st.addrs.filter(z=>z.id!=d.id);if(st.addrs.length&&!st.addrs.some(z=>z.def))st.addrs[0].def=true;close();go('addr');toast('Address removed')}
+ if(a==='saveaddr'){const l=$('#al').value.trim()||'Other',x=$('#at').value.trim();if(!x)return toast('Add an address');if(d.id){const z=st.addrs.find(z=>z.id==d.id);z.label=l;z.text=x}else st.addrs.push({id:Date.now(),label:l,text:x,def:!st.addrs.length});close();go('addr');toast('Address saved')}
+ if(a==='unfav'){st.fav=false;go('favs');toast('Removed from favourites')}
+ if(a==='addcard')sheet(`<h3>Add a card</h3><div class="note">${I('shield',18)}<span>A R5.00 Paystack verification charge confirms the card and is automatically refunded. It is not an order.</span></div><div class="grp"><label class="fld"><small>Email</small><input type="email" placeholder="you@example.com"></label><label class="fld"><small>Nickname (optional)</small><input placeholder="e.g. My FNB card"></label></div><button class="btn full" style="margin-top:16px" data-toast="Opening Paystack…">Continue to Paystack</button>`);
+ if(a==='delacc')sheet(`<h3>Delete your account?</h3><p class="sub">Your profile, addresses and any wallet balance (${fm(bal())}) will be removed after 30 days. This cannot be undone.</p><button class="btn red full" style="margin-top:16px" data-toast="Deletion requested (preview)">Yes, delete my account</button><button class="btn soft full" style="margin-top:8px" data-go="priv">Keep my account</button>`);
+ if(a==='newreq')sheet(`<h3>New request</h3><p class="sub" style="margin:0 0 12px">What do you need help with?</p><div class="grp">${['Order issue','Wallet or payment','Delivery or rider','Parcel','Something else'].map(x=>`<button class="row" data-go="thread"><span class="tx"><b>${x}</b></span><span class="ch">${I('chev',18)}</span></button>`).join('')}</div>`);
+ if(a==='send'){const i=$('#min'),v=i.value.trim();if(!v)return;st.msgs.push(v.replace(/</g,'&lt;'));go('thread');$('.screen').scrollTop=1e5}
+});
+go('account');
+</script>
+</body>
+</html>

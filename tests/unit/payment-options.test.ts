@@ -10,9 +10,8 @@ describe("payment option routing", () => {
     expect(paymentOptionRoute("wallet")).toEqual({ manual: false, online: false, wallet: true, paymentMethod: "card" });
   });
 
-  it("keeps handoff choices unpaid and matches their fulfilment method", () => {
+  it("keeps cash delivery unpaid and rejects cash handoff for collection", () => {
     expect(paymentOptionRoute("cash_delivery")).toEqual({ manual: true, online: false, wallet: false, paymentMethod: "cash" });
-    expect(paymentOptionRoute("card_collection")).toEqual({ manual: true, online: false, wallet: false, paymentMethod: "card" });
     expect(paymentOptionMatchesFulfilment("cash_delivery", "delivery")).toBe(true);
     expect(paymentOptionMatchesFulfilment("cash_delivery", "collection")).toBe(false);
   });

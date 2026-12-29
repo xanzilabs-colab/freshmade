@@ -6,6 +6,7 @@ import { supabaseAdmin } from "./supabase/admin";
 import { supabaseServer } from "./supabase/server";
 import { sendWa } from "./wa/send";
 import { requireWhatsAppAuth } from "./whatsapp-auth";
+import { manualDriverAuthEmail } from "./manual-driver-auth";
 
 type Purpose = "vendor" | "customer" | "driver";
 type CodePurpose = Purpose | "vendor_signup" | "driver_signup";
@@ -236,8 +237,10 @@ export async function verifyLoginCode(inputPhone: string, inputCode: string, pur
   const { data: account, error: accountError } = await admin.auth.admin.getUserById(userId);
   if (accountError) throw new HttpError(500, "Could not load sign-in identity.");
   let email = account.user?.email;
-  if (purpose === "customer" && !email) {
-    email = `c${phone.replace(/\D/g, "")}@customers.freshamade.co.za`;
+  if ((purpose === "customer" || purpose === "driver") && !email) {
+    email = purpose === "driver"
+      ? manualDriverAuthEmail(phone)
+      : `c${phone.replace(/\D/g, "")}@customers.freshamade.co.za`;
     const { error } = await admin.auth.admin.updateUserById(userId, { email, email_confirm: true });
     if (error) throw new HttpError(500, "Could not prepare customer sign-in.");
   }

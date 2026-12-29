@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#04bdb7">
+<title>Fetcha — Food, groceries, errands and parcels, delivered</title>
+<meta name="description" content="Fetcha brings you fast food, groceries, alcohol and more. Send a list and a rider will find it, buy it and deliver it. Send parcels too.">
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAMAAADVRocKAAAAkFBMVEUEvLf901EEvbYExsD9/v1txowwwKXKzmawzHFOw5mWyXvvyXKFyILY0GD95Jgiv6xEzcj96agAu8IzyshIxKfc0FwMwbv73XoEvbYExsAE0Mp9xX5ozaxx0bSp1Zun6erQzVzA7u3/yzH2zFPoxYD/0j762qgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACVSt00AAAAMHRSTlP+/6f+//////////////////////////9tp/////////////////8AAAAAAAAAAADCV5dkAAACkElEQVR42u2Y2ZajIBCGqbQUFNE2rVlm37pn3v8RR83EgAIDBOdiDnVnjvKRWv4qYGxTe9qxAiiAAiiAAiiA/xnQStoUQACAE0jILQAKRmsZ43A65ge0YlofBAqQG7iI4G60QQyUtr7YIMgSICdhDUDISrC4iGcl2IJsOglOmD1NhQFo8gPMMHi+xlpKISWPrmS9Etylhndf8jSp8H9d6++oWLHTwiCsMaCTmQo8EoD+vaGRaTRm9jGyH5BvZ3OpKBqc2TD2EeBbbEe7hsHmHpz9x7u+/wLw6XC4XC6f+8NgfXjLFI4EUlp+Haqqev7xUt3te0RPtrpfzx1k/bimvn5VnR9p+rhMzXO1sj4ZgNyi5F9XgEM4gORg4mpNA0ub3jm+TPY8269jOICDz675pX6av77uZSYA2oQXYL9fZHYqAK3tbwLUOQDoeuVtqe9JANE6mt/4BxajTgpAqz/YANCQcwIZACt9jAZwZ+fLARDc01pnQJ0GaCTHv25hv2pR4QAh6xUhK+DWwpx9/5ZEZheJzyI9DmoLwIAgb52Z02yaVNTMKXV5ADcv2AFNcEejWrgITesGQNDgdZvnSNkhp9uBEQ2j0UIAUqt45MoW6ofOyWikW0djnTnikAaQxiF2epJH3oTNuzHnA6U/0DKv2mSA0IpK83/dtTLWSVYAOQusM9WBEgGNs8DIlAeZBvBUsFjgMQngGYdo4UDVjaUYCahjFAi58IfCAhgWUuDr9+SU7yDAsDjrcC1AsrX7UGFcDPCP2nPPuCKcY0YAQM5qa1xMoe22RKbUAT/x1WF4uc8J3XB8QOzmmuacE1qkMPhWNenmt1bhNzzlcrwACqAACqAA/hXgaUs7f9ix3ab2/t1vX1ca6+rwVGIAAAAASUVORK5CYII=">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Lilita+One&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--t:#04bdb7;--t2:#2ccdc8;--td:#057a76;--ink:#08302f;--cream:#fff;--paper:#eff2f1;--grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .2 0 0 0 0 .2 0 0 0 .7 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.42'/%3E%3C/svg%3E");--sun:#ffc149;--sun2:#ffd352;--mint:#c8f0ed;--brown:#063b39;--line:rgba(8,48,47,.16);--wmt:url(data:image/png;base64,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);--wmw:url(data:image/png;base64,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);--rw:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAaQAAAFnCAMAAADe7s0dAAAAkFBMVEX/4WH576z/pxP/vkfownz/v0b/v0j/wEm/v7/u2Kz048cAAAD+/v7/wUn///7mxIX+/v7//v7//v7//v7////+/v7qwnj//wD/vz736c7w2a3/vkL/vT321ZT/0Xn947D/wEj/qlX/uEv/AAD88Nj/wEj/f3//xVD/vEfjv3r/wkj//3//fwD/wEjmxon/wEf6M0XAAAAAMHRSTlMJDwhh2IfWTATYSgD+/gT+L1DQr2+Q/gEK/f79/v77+tADDwH8kQIUJP43AgKy02Vwr4WwAAAVcUlEQVR42u2dCZfcJhLHsZPd7K66GSGkuXyNj9hxEjvf/9ttq9WXJEAcVQVI8F7y/Dw94xE/VdWfoihY5Tk4r2pZV7wqA30wf0Zit2s4L5SShcQr3u0OQxZKqUI6gOFydxydo8MrTIkgDa7uNFoXSj2iQokC0tnVnYawn/bDB0VbKOFDOqq63c6DEh/oikIJG1JvDLvJsBPi/Xc29h8vwxvSxNUNo+HL085vvpMXSoiQelfX7HYKSkui7WJGtlDL8IQ0UnWjIc3Smk8MUBYhjgVJ6ep2FsulkRkNUaxQQoGkc3WLyyU+g1tSfkiQVKrOSojPzagrIQkHksnVmYT43Ix6moURAqQFV6enNDcjyQsjFEiLrk6jrBVm1JbcHQ4kC1enXC7NzaipixmhQLJzdfPlksKMZFEMOJAsXd1suTQ3o+LqsCBZu7rxcklhRsXVIUFycXW3yyWFGZXFERKkw6y2O9dRq8zowK4wQoHk6uoulGZRrLg6JEgeru5MZIq2uDokSF6uThemCiMUSJ6uTrV2KnkgHEjerk6lyYsZoUCCc3VFMWBBupanQri6MsUIkIqrSx9ScXXpQ4JzdX2ytTBCgATo6golJEiAC9hdObyEAwnQ1RV1hwMJ1tUVShiQoF1doQQPCd7VFUrQkDiHd3XlCAUspIMK26GNQgnKklxKggqlaDGpQ6RUTlHAQOK8KZTSl+D1DnEUSjCLWcywVCgBpYVQw1KhBASJI61nCyU4SH3WARNSaYUCAQk7LBVKEJCww1KhBAIJOSwVSgCQcJN4zt3xylBCQg9LPaWCKRDSgVJbKCUPiVeyUEocEnKqtZR6gUDCTrUWShCQ8MNSoQQACT0sFUrBkAjCUikiCoZEEJZKCXIwJIKwVDJEwZAq9LBUGAFAwg1LpTIFAhJuWCqyAQYSZljqyllaIEh4O4A5Ju+4YiQBCSksZXbe2cCDDJaxSxdCWMqqMPxK4PCnuh+iH/0f+G0jU2xQ5n534DuAGTXsOk09r9tONsprVKTsWlGfW2VGgoQQlrpcGB1nnYtu2eM3su1BYWJaaO8JHpbyKHI43j0o7NfzTVdXiJLV3CgXISxlkGroEdWuPkQKvJ5xi92MBYK6Sx6R8EmKNQLL6S33Be/A9V3SEry3It+8paxxfN4iJPiwJBM2JR7YMhNHvS5fgwBfxp+seOgRBSbDUFLHzML+xTbEw1EvNBAPx8khYSTxUlzS9qob5EHh88fM6g2TqxcPAJ4ObyfG6pIr+DL+xDIPXHG7RkIJSrvr4uDDUlLiAczTIVFilk8BvgOYzpoW0tPhUGK2zyFXKh6APR0KJdsrTOHXtE0S2gHc02FQsr8MGDrVKhKAhOHpECjZX6sNG5aSKOqCWb3irzOYwxMBhqUUiro4R/J04KXUDpAAw1ICFyRwpK6zGKtB5uIcoMJSAtef43o64NUgc3qwdiXhCN3Twa4GmdvrBxCW4hcMIS2N8MSDGySAsBQ/HIXsvWo1gsTc4WSOz1eHuzoe3dMBC4ZG9EviFi8sMde3MCjVGl95I3g6eaq603iZOvytZM4P2WUcjjjCTQLyhEj3owEcnjOkgLAUW3njJIEu0oBrbCm8WIC5+4s603CEIRhGC1bd1AQrPObxrCLHcIS1NLrNE2umJjjxwHzeSI+Hja280ZZGo+WqZiEZqh18IHmEpcjhKEgwyK5tO2kHSV0NEqodmNdbWbuHo8hm5CsY+jr84Wdo6sPHj6bJnAU+P/N7aJGR8u4vwvM0o74Gv7oculT+lPFiVeNlJKeH5BaW4oajEN3dv10XgX3M+C1WAWje3zBT8oTkEJbihqOQLQkxebvUd1NOlkFq7SAjQLIv44+rvIN0t+LtUukPOYVUg5sS835DRfrhKEh3ny3k4Xbwh7mj55/57UdeKU2pq149WIzPoJDswlJUVxe2fNUnc7qlPLdQlxnSW5JNN/6oiaDAGoZrluDx0+PtYN9eT55bPn67/cgn9lplveI1e1wc3z7CQlou448ajgITdfLyer3+sZ+NL+MP79+Mv/yyv5+P6YdU42X/e/UXKKSlNW1M5R2cqDsr74fqk2o2xx9+N/v6m/nY241P1WdQSObClIjh6OjpghJ1l4CkhvT2/ejTH97uwcaf1UdYSIbClIiJIB6+JXFV1V+rP1RT+fb59uNPgJD+VT1CQ9KtaSMqb59GGfoNIA2k/Zunm49/gWO0fzkYLywkXViKF44MFSFeJY1aSHskSPtv1d/AkNRhKVo46vVC+K7Rba2cDtL+7bsbSG8AIf2m8Hcs+NWVqShvqJrH28WpRt2NHR6kcDiIcARI07AUKxxxqBKGUdGpHtJ+f6H0HtKSXh4ewCFNw1KkcMThqkwmWZ6HF+18niTeMyQjZVBiALG6jZ0I4hCSTl3b87H6oZ3Ot/t3Hz4838MyUq2UGMAUXcJSnHAEimhqSB+r3w0T+vYwgBntf5kHJQhI57AUpd83LKLZMYjH6pc97fgdxZLOYSmG8gZGNN+h+EgOSbGcZSBTVYkYiSAOjmi+zf21+kYMaf84o8QqIErk4UhfwAN5Mu9z9de/iSH9MduuYEAzRh2OXPsNe2/HMqNywBi/zYISg3yvSf0cb8HLhlVF24/VP8SQ/pnJO1ZlNwY/h1B8rzzg+lf1J7m8yx3SqfM9yj1pGunz9wstpB95Q+JoRmSoD3qkDko/sIQDCaAjoRbrbL/uFNFHan/3giTBaQAdCOFdB2loBPSJVoS/fJwWo7BcAHFMQjtTj0Rqf5coJK4fw9drmztyMERDDH+HCIkHDOPPrdsOv8WM8YT4w1daffdpGpSStKT6dDVbfwfYjmKYjx4Tr2dfHsksqb6O40V4oj2Orv/vOORxNNexizakOWHyt2EP3WZcy1jfmscJ0lccSLwSsScaOtMwnqR/9ft7LkXDt2Xg78/j+qf3799dx/OHYTwPH//1FY67I7jQPo5oGMarh1f9JD59eTqPLyi/yN1xvPsf/0+B5HwIj3OSx3u+7xndP882tQoki9Y/CK3rlYZ0hPT9afbabB5Sa8OIk/wqg7e7m4vNrUPqLHbCEO5TUY2nwdvdzdMfG4dk1bob4ZYvQ0j6MHfB24Zk1ccW4Z4Os7ebdfDYNCS76yQQbkTWe7sB0kQ6bBqSXRUa0cOdBbgiT7VlSJaVglQC/MaQJtJhw5CsGREL8PnKYLuQbPvXkoak++erpCmQ7HsMEwnwd4Nu+KL6/bYKyb4PNK8aem83rkrfKCQXRjyCtxuHzG1CcuinTpQTOgnwp1HCatOQXHreRxHgExW+RUhujEhyQnNvd6vCNwjJ6e4IIgE+93a3Knx7kNzu9yB6MoW3u2nMvzlIjnewUIaksbe7UeFbg1S7MqIU4E+Tvz5Lh21Bcj59TSrA76Z/3W4RkvsJeaKckNLbXfe7tgTJvWEL0aasxttdAuiGIHk01SEV4HeKX3lrkHya6lAK8Lm3u+iczUBqfboY0AjwpzuNtzsn8LYCSfgx4lG93VmFbwOSZ+MjIgF+3O9TeruTdNgEJN8+fKQC/EnnpbcBybstLKUAv9ttGpJ3W1hKAa7xdoNyWD2kgLawRMeSTN5uG5BC2sISCXCTtxuWsyuHFNIBm1KA67zdBiCFdcAmCklGb7d+SIEdsCkF+J32PVt57i602T9NVeST0dv1uxUrhiRDm/0ThaQh3fCk/XrvDdYKqQ3urkyUEzJ7uzVDgrgzg1CA328RUgvTpJwiJH0wh6RhR2mFkA7RCIARUenq8zYhtTBNypNYyq4UUp/x5jCPlAYksTpITQ12HUMKKfA1QmpaDncdAxGkpWXS2iB1oLeaUC6TTJDaNUHqatiLZwokHNkNevEMacmdAVK3FkjwiIgPJu1WDwkDUSIbFacNpewh4SAiPtBMBEnEQdTVWJegUVYYrxlSvy5Cu6eOcMvPCKnJGpIUiIhoWwMYIR1+k0whNb2fw7ztkfKw7P0qIZ2MCPNCTlJI70wfyRKSbHmFf2VqKvnVHCGdCaHfalsg+cYhQUSoou0NYIZUZwOpkW1NR4gY0vcVQGq6ARAdIbocynE76ftT1pBk1wp+BkR5uzpZfnVpz++465copEb25nPBYnNDY7751VwhHTAdhpS9KdVXWnSk0oHU5iIcmiMsfiVFAIkwCf5lFZCuGk/UNCGKtNH0bk2QRmocG1QqkLpsE6xyWNgiqnKa1N2qIQ0pIrz1LWnHSDMkmTUkzEwR7cVW64Z02beAzopTQro3Q2rWAKl32+D7S1SQvi9uJ60GEvxObTpJ8H5rdiWQdsA1DwUSqjlBnU5qU4G0Wxek3VAqCcGJ8v7fzUE6e71MIL1b3qlYJaSD1xPhZ8lIr6hYgFSvEVKPqQpuh1IgpY6JqH5145ACT1uQQrpbgCTWCymo6QbtLc27DUMa2tfw7CG164Y0hKZ0U3e7+wLp5PO87j9IZqdiC5D8WnYRPY8dpG4DkHyMqUCKYEyV81V+LRmkhe2kfmt2E5CcjSml/OpmIPWLDbd7mgukGMPp6hei1J0dpGY7kJya5xZIEfWDLSWiImNLSHxLkKxdHll+1WbPb7fbFiTb2ytIU3cFkiowZQep3hgku7tMqfKrBVKAfCCFdLcrkFS5sCWXR/U4lpAEECTOW5kNpUX5QATpCy2k4dFE16yDEmV+1QJSCwXpdKahFjIHUI2Z0lohXTnxOgPPZ5biRPlVVEgGdXQGlbznM1KihHS/DKljHkrOrI74xfMlDcpEiSq/+t1mz88H0uEts9CwA6i0PZ+e0iEmyetoJgPsF/hw9HbPi5+TzNnV1ZYbncl7PrsU0fjNG416MsR5tJPRncaV+/H/P3/9+fPnr/9d5N44Qxo8gd1GJ08blIHSCEaFPZbwM1dGtVvWP2nP19gmxdVTGTxsZ90ZUnPzGvLcxXnDK9IueraWNBnMkZG4zVS6VA2k6fkkca9Dv8Ecid/OsHOhVIJpCVllQIl5G5K9fkja83XVuiBNDOmsH7iHC07I87XpU3KCpMg7NsLLX6SUlhDJU2JOE6t8E30VUjKer06dkgskTdrR7whQQp4vESEOAUljSH76QSXOZURKaUs8FmxI563OkMc8fDPvisQLhmSuoGnqsLYJlWiKxIOAZHZHrb9jn5mRbMlDVNLigYEYUoh+OHxTPUXStJxYSyQdlhiQIXnrh8N3qKo+jof7KfNHssoekl0lmrt+6M1IasMcqThPOCzZQrI7C+Kaf+gVg0FzDWGO1zSc0g1LDNCQnDYDT8J7QY2cSpO4kFsOS8xuNu0PVdmLcRvhPfTa6n9e3aKbU7KrJTtIThWdlpuBluvXo7Q/csI3p1RTrczOkBy3Oy1OlyiEt9E0B3NCxpSow2PghmSlHw4Y7X/maZ18nMEaNXuUqA5n8Ia0rB8Mwtu8Tj5ikptzeDaQfCqjTfpBs361WidjY0rS4TELQ/I7m6jTD8vC22yaHDUdm6TDYziGpNcP5vWrVbkpd4poK3B4DMuQNPohYOPo5qf1ag9JQaS4pF2GFHIMZKof7IX3ggNF9HkJLmnZIqOg0/Jj/RDqpm7PuuJt5qaXw1uEFNplp70peA/WZaOSEd/olp92YFCZ1SX9wD2Et1E++OrEDLUDA8usmvTDgEmCOyMQ8OlrB4ZtSCf9UHGBETI4SoeZ1Pb/GLohDS+nxPJGKC4vMVNioJlVmjGjBK7yEpPhDDizSjLqCSX4dyktGc4wEkLUlOAtXuYCKVlDUlESqC41YUjJGtJcJYNTangWkAIyqwRjetYVnFJKpsRwMqv4YyrAoCmlZEoMKbNKLcThKSVkSixTQ1KsOIE1XkKmxHATQshhCXXtnY4pMeyEEKHDA9ajTfKQsughPXN4sK9WMqbE8jUkRYoN9v4CmTikNDOr88QD55geIJUMHsstIbSQrQZ9vWTSkDIxpENUUlCSmD8+GUjZGJJqDxX0l+8ShpRwZnUh0QrtBtIwJZZbZnU5tkM6vCUVTpOVYFkb0q5TVCNAZh2bhRM8sSwpI0Pqi8WQdY+pK/Xhf6LjcSBVMhsz0h2ugVuKd9p/oq9Sa2jWUiy7LYqbeKGbH8glrepFGM7vDt0lujiQ8ripynh6GtCUhELkj07CEwhAlmVmdakPAeBTyOnhnR7RbU8JwakhZZJZXewIBhhYJ0cEZgfgJbkl5XKJOeH9lu3o5Jqi4we+v2P5GZJVYxw4U2rO3Qmmfo7O37HsMqt2LaYATamuuNLP0fk7lllmtbHtfAjnE9rqsiiKlOBjeSWE7K9dgHMKTbXQI6ylhJS+ITk0EAXcSa8Xjvo2pJASNyS37qGE6S3s1BDLJyHUuvXh5VzQ/WaEkOQsSnMuEtHkzh2tD2ZH86t3NSdzd3NDaoYFQpuhGZF576Yl2KtgBkMSp8s+6uh7F163LBBkT6TgFHt/TP9Ip0Uaj3+TROe1EsH2d4MRcUpLmi/+6pt+MzF9XuN78w+qvjsZEWmNg9aQTl+N5/M672t/EPVdV0eocVBkVkeaJZrPawIu0IKtDI9jRCNIsyTKNG0Yx+eF3Z6FktOnNaIbSIqEUK2oOiT3eW0VtEyEF+FHsUDe1IZpDKnT1F9Q+jxZB76x0CJcCnIjukKyMiRynxdoRtCJLjrFrYE0cwudvlqK6IrEpg6fEMCVEtGyVQ9JUbOqd7vHFAS+z+tAdtKAVkpNBLEwg2RvSEQ+r7+FDGJKQJQDueJWQXIyJBKf13Gg1xZAOUQ2ogukmU9Y3h/B9HmNqKD2Z0KVQxPdiE6QVFsUFiVTaD5PcrgXNwxSCkZ0hjRTQK3lTWIoPg/OjMISQ3GWrRpIc7dt3VQHIQUha+hXt/EUC4kY0QnSzJDsG4Fw6PanbQVcLeClwSMuW3XuTnhEpFFo6tI1Ix8NLkU6fu5iSf6GBOzzwM3IA1KTjFgYQep8IxJw2rXjGHPjVseaoBENkKZHOTxaUwHIcVlXKLVrLpCSNKLzYnaEye+IAA+r/JICa3asUw4pKW6Vuhth8qyY1R7esbUipNmxhJSuEV1zd9eg4n/WxvPi66atMafHJuWQnOLW7Sedj9/UQRUFles98ui7NMuQom4UuUAaYv8BU+ChteHIoiWnphP4b/ACpKMdp45oVMF6CCrhpeenA6aiM4Jq5OGfqggitRFSqopbDwnsfeL8DKrtZKPg04n6elS4igWp6bIwogkkyFm7/CTO61qI9jiEEPX172mmRwcpGyOaQQKeHw0IzgknRw0pIyNChnQlMh6kj6dYJyW9bI0CKfaYQcrNiLYHKf1l60YhtVktW7cNKZNl60Yhdfkp7u1BklktW7cJiXdt1kZ0HP8H5DXnFQcbBpsAAAAASUVORK5CYII=);--r:14px;--sk:5vw;--f:Nunito,system-ui,sans-serif;--fd:"Lilita One",Nunito,system-ui,sans-serif;--fb:"Caveat Brush","Lilita One",cursive;--ease:cubic-bezier(.22,1,.36,1);
+--lift:0 .64px .64px -.94px rgba(0,0,0,.18),0 1.93px 1.93px -1.88px rgba(0,0,0,.17),0 5.1px 5.1px -2.8px rgba(0,0,0,.15),0 16px 16px -3.75px rgba(0,0,0,.06);
+--btn:0 2px 4px rgba(0,0,0,.1),0 1px 0 rgba(0,0,0,.05),0 0 0 1px rgba(255,255,255,.15),inset 0 1px 1px rgba(255,255,255,.32),inset 0 -8px 8px -4px rgba(0,0,0,.24)}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;font:500 17px/1.55 var(--f);font-synthesis:none;color:var(--ink);background:var(--grain),var(--paper);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}svg{display:block}img{display:block;width:100%;height:100%;object-fit:cover}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+footer :focus-visible{outline-color:var(--sun)}
+.w,.wrap{width:min(1200px,100% - 48px);margin:auto}
+.d{font-family:var(--fd);font-weight:400;letter-spacing:.005em;line-height:.95;margin:0}
+p{margin:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 30px;background:var(--ink);color:var(--cream);font:400 19px var(--fd);letter-spacing:.01em;border:1px solid rgba(0,0,0,.12);cursor:pointer;border-radius:var(--r);box-shadow:var(--btn);transition:background .25s,color .25s,transform .25s var(--ease)}
+.btn:hover{background:var(--sun2);color:var(--ink);transform:translateY(-2px)}.btn:active{transform:none}
+.btn.y{background:var(--sun);color:var(--ink)}.btn.y:hover{background:var(--cream)}
+.btn.o{background:transparent;color:var(--ink);border-color:transparent;box-shadow:inset 0 0 0 2px var(--ink)}.btn.o:hover{background:var(--ink);color:var(--cream);box-shadow:inset 0 0 0 2px var(--ink)}
+.hero .btn.o,.ap .btn.o{color:var(--cream);box-shadow:inset 0 0 0 2px var(--cream)}.hero .btn.o:hover,.ap .btn.o:hover{background:var(--ink);color:var(--cream);box-shadow:inset 0 0 0 2px var(--ink)}
+/* header */
+header{position:sticky;top:0;z-index:40;height:68px;background:#f8faf9;box-shadow:var(--lift)}
+header .w{height:100%;display:flex;align-items:center;justify-content:space-between;gap:24px}
+.wm{display:inline-block;vertical-align:top;height:32px;aspect-ratio:2314/584;background:var(--wmt) center/contain no-repeat}footer .wm{height:40px;background-image:var(--wmw)}
+#nav{display:flex;align-items:center;gap:30px;font:400 19px var(--fd);letter-spacing:.01em}
+#nav>a:not(.btn){padding:6px 0;background:linear-gradient(var(--t),var(--t)) 0 100%/0 3px no-repeat;transition:background-size .3s var(--ease)}#nav>a:not(.btn):hover{background-size:100% 3px}
+#nav .btn{min-height:42px;padding:0 22px;font-size:18px;background:var(--sun);color:var(--ink)}#nav .btn:hover{background:var(--ink);color:#fff}#nav .sub{display:none}
+.bg{display:none;width:46px;height:46px;border:1px solid rgba(0,0,0,.12);background:var(--ink);border-radius:var(--r);box-shadow:var(--btn);cursor:pointer;position:relative}.bg i{position:absolute;left:12px;right:12px;height:3px;background:var(--cream);border-radius:2px;transition:transform .35s var(--ease),top .35s var(--ease)}.bg i:nth-child(1){top:16px}.bg i:nth-child(2){top:25px}
+body.mo .bg i:nth-child(1){top:20px;transform:rotate(45deg)}body.mo .bg i:nth-child(2){top:20px;transform:rotate(-45deg)}
+/* hero */
+.hero{position:relative;z-index:3;background:var(--t);color:var(--ink);clip-path:polygon(0 0,100% 0,100% calc(100% - var(--sk)),0 100%);padding:clamp(40px,5vw,72px) 0 calc(var(--sk) + 48px);overflow:hidden}
+.hero .w{position:relative;display:grid;grid-template-columns:1.1fr .9fr;gap:28px 24px;align-items:center}
+.hero .w>*{position:relative;z-index:1}
+.hero .w>.ghost{position:absolute;z-index:0}
+.hero h1{color:#fff;font-family:var(--fd);font-size:clamp(44px,5.6vw,84px);line-height:.95;letter-spacing:.005em}
+.hero .sub{font-size:clamp(18px,1.6vw,21px);font-weight:600;max-width:26em;margin:20px 0 0}
+.ghost{position:absolute;width:62%;right:-14%;top:-18%;aspect-ratio:1134/968;background:var(--rw) center/contain no-repeat;opacity:.14}
+/* the run: rider sprints along the route to your door */
+.route{position:relative;height:130px;margin-top:26px;max-width:520px}
+.rl{position:absolute;left:0;right:0;bottom:16px;border-top:4px dashed rgba(255,255,255,.75)}
+.rider{position:absolute;left:0;bottom:16px;width:130px;aspect-ratio:1134/968;background:var(--rw) center/contain no-repeat}
+.route.on .rider{left:calc(100% - 190px);transition:left 1.8s cubic-bezier(.55,.05,.25,1)}
+.route.go .rider{animation:bob .3s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-7px)}}
+.pin{position:absolute;right:0;bottom:13px;width:64px;display:flex;flex-direction:column;align-items:center;color:var(--ink)}
+.pin span{font:400 24px/1 var(--fb);white-space:nowrap;margin-bottom:2px}.pin svg{width:40px;height:40px}
+/* the fetch slip */
+.slipw{justify-self:end;width:min(430px,100%);transform:rotate(2.2deg);filter:drop-shadow(0 18px 22px rgba(3,70,68,.35))}
+.slip{position:relative;background:var(--cream);color:var(--ink);border-radius:var(--r) var(--r) 0 0}
+.slip:after{content:"";position:absolute;left:0;right:0;top:calc(100% - 1px);height:16px;background:linear-gradient(-45deg,transparent 8px,var(--cream) 0),linear-gradient(45deg,transparent 8px,var(--cream) 0);background-size:16px 16px;background-repeat:repeat-x}
+.slip :focus-visible{outline-color:var(--ink)}
+.sh{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--ink);color:var(--cream);padding:13px 22px;border-radius:var(--r) var(--r) 0 0;font:400 25px/1 var(--fd);letter-spacing:.01em}
+.sh span{font:800 14px/1 var(--f);letter-spacing:0;background:var(--sun);color:var(--ink);padding:7px 13px;border-radius:99px;transform:rotate(-3deg)}
+.addr{--p:22px;padding:16px var(--p) 26px}
+.ln{display:block;border:0;padding:0;margin-top:16px}
+.ln.f{margin-top:0;padding-bottom:12px;border-bottom:2px dashed rgba(18,17,17,.3)}
+.k{display:block;width:auto;margin-bottom:2px;font:400 18px var(--fd);letter-spacing:.01em;color:var(--td)}
+.it{display:block;min-height:42px;font:400 34px/1.1 var(--fb)}
+.car{display:inline-block;width:3px;height:.85em;margin-left:3px;background:var(--t);vertical-align:-.08em;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.ln input{display:block;width:100%;min-height:56px;padding:0 14px 0 46px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23057a76'%3E%3Cpath d='M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E") 14px center/20px no-repeat;border:2px solid var(--ink);border-radius:12px;font:700 18px var(--f);color:var(--ink);outline:0;transition:box-shadow .2s}
+.ln input:focus{box-shadow:0 0 0 4px var(--sun)}
+.ln input::placeholder{color:rgba(18,17,17,.5)}
+.slip .btn{width:100%;margin-top:20px}
+.slip .go{background:var(--t);color:var(--cream)}.slip .go:hover{background:var(--sun2);color:var(--ink)}
+.slip .btn:disabled{opacity:.6;cursor:wait;transform:none}
+/* fetch it: chunky press-down button with a sun arrow */
+.slip .btn.go{justify-content:space-between;min-height:62px;margin-top:24px;padding:0 9px 0 26px;font-size:25px;background:var(--sun);color:var(--ink);border:0;border-radius:var(--r);box-shadow:0 5px 0 #c27f0a,0 12px 18px -4px rgba(120,70,0,.3),inset 0 1px 1px rgba(255,255,255,.3);transition:transform .15s,box-shadow .15s,background .2s}
+.slip .btn.go:after{content:"";flex:none;width:46px;height:46px;border-radius:50%;background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/22px no-repeat;box-shadow:inset 0 -3px 0 rgba(0,0,0,.14);transition:transform .35s var(--ease)}
+.slip .btn.go:hover{background:var(--sun2);color:var(--ink);transform:translateY(-1px)}
+.slip .btn.go:hover:after{transform:translateX(3px)}
+.slip .btn.go:active{transform:translateY(5px);box-shadow:0 0 0 #c27f0a,inset 0 2px 5px rgba(0,0,0,.28)}
+.slip .btn.go:disabled{transform:translateY(5px);box-shadow:0 0 0 #c27f0a,inset 0 2px 5px rgba(0,0,0,.28)}
+.slip .btn.go:disabled:after{animation:nudge .7s var(--ease) infinite alternate}
+@keyframes nudge{to{transform:translateX(5px)}}
+.stub{position:relative;margin:26px calc(var(--p)*-1) 0;padding:28px var(--p) 0;border-top:3px dashed rgba(18,17,17,.28)}
+.stub:before,.stub:after{content:"";position:absolute;top:-13px;width:24px;height:24px;border-radius:50%;background:var(--t)}
+.stub:before{left:-12px}.stub:after{right:-12px}
+.slip .stub .btn.go{margin-top:0}.stub .loc{margin-top:16px}
+.loc{display:block;margin:14px 0 0;background:none;border:0;border-bottom:3px solid var(--t);color:var(--td);font:400 18px var(--fd);letter-spacing:.01em;cursor:pointer;padding:2px 0}
+.loc:hover{color:var(--ink);border-color:var(--ink)}.loc:disabled{opacity:.5;cursor:wait}
+.msg{min-height:1.4em;margin:12px 0 0;font-size:15px;font-weight:700}.msg[data-bad="1"]{color:#b3261e}
+.res{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center;margin-top:18px;padding-top:18px;border-top:2px dashed rgba(18,17,17,.3)}
+.res[hidden]{display:none}
+.stamp{grid-row:span 2;font:400 46px/1 var(--fb);color:var(--td);border:4px solid var(--td);border-radius:10px;padding:2px 12px 4px;transform:rotate(-9deg);animation:stamp .4s var(--ease) both}
+@keyframes stamp{from{transform:rotate(-9deg) scale(2.4);opacity:0}}
+.res small{display:block;font-size:13px;font-weight:700;opacity:.7}.res strong{font-size:17px;font-weight:800;line-height:1.3}
+.res .btn{grid-column:1/-1;margin-top:10px;min-height:48px;font-size:18px}
+/* what we fetch */
+.sec{padding:clamp(56px,7vw,96px) 0}
+.fetch{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.t{padding:28px 24px 30px;border-radius:var(--r);box-shadow:var(--lift),0 0 0 1px rgba(0,0,0,.12);min-height:250px}
+.t .d{font-size:clamp(40px,4vw,56px)}.t p{font-size:17px;font-weight:700;margin-top:14px}
+.t.f{background:var(--sun)}.t.s{background:var(--ink);color:var(--cream)}.t.e{background:var(--mint)}.t.p{background:var(--t);color:var(--ink)}
+/* join */
+.row{display:grid;grid-template-columns:minmax(0,.7fr) 1.4fr auto;gap:32px;align-items:center;padding:22px 0;border-top:1px solid var(--line);transition:background .3s,padding .4s var(--ease),color .3s}.row:last-child{border-bottom:1px solid var(--line)}
+.row:hover,.row:focus-within{background:var(--t);color:var(--ink);border-color:transparent;border-radius:var(--r);padding-left:24px;padding-right:24px}
+.row .d{font-size:clamp(44px,6vw,80px)}.row p{font-size:19px;font-weight:600;max-width:24em}.row .go{font:400 20px var(--fd);letter-spacing:.01em;border-bottom:3px solid currentColor;padding-bottom:3px;white-space:nowrap}
+/* apps */
+.ap{background:var(--t);color:var(--ink)}.ap .w{display:grid;grid-template-columns:.8fr 1.2fr;gap:40px;align-items:center}
+.ap h2{color:#fff;font-size:clamp(54px,7vw,96px)}.lede{font-size:20px;font-weight:600;max-width:24em;margin:18px 0 0}
+.apps{border-top:1px solid rgba(8,48,47,.3)}.apps a{display:flex;justify-content:space-between;align-items:center;min-height:64px;border-bottom:1px solid rgba(8,48,47,.3);font:400 26px var(--fd);letter-spacing:.01em;transition:padding .35s var(--ease),background .25s,color .25s}.apps a:hover{background:var(--sun);color:var(--ink);padding:0 18px;border-radius:var(--r);border-color:transparent}.apps span{font:800 14px var(--f);letter-spacing:0;background:var(--ink);color:#fff;padding:6px 12px;border-radius:99px}.apps a.off{opacity:.65;pointer-events:none}
+.ap :focus-visible{outline-color:var(--ink)}
+/* faq */
+.fq .w{display:grid;grid-template-columns:.8fr 1.2fr;gap:56px}.fq h2{font-size:clamp(44px,5.4vw,72px)}
+details{border-top:1px solid var(--line)}details:last-child{border-bottom:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:20px;padding:20px 0;font:400 23px/1.2 var(--fd);letter-spacing:.005em}summary::-webkit-details-marker{display:none}
+summary:after{content:"";flex:none;width:22px;height:22px;margin-top:2px;background:linear-gradient(var(--t),var(--t)) center/100% 3px no-repeat,linear-gradient(var(--t),var(--t)) center/3px 100% no-repeat;transition:transform .35s var(--ease)}details[open] summary:after{transform:rotate(135deg)}
+details p{padding:0 40px 22px 0;max-width:36em;font-weight:600}
+/* footer */
+footer{background:var(--brown);color:var(--cream);padding:72px 0 32px}.ft{display:grid;grid-template-columns:1.4fr repeat(4,1fr);gap:32px}
+footer .tag{font:400 38px/1 var(--fd);max-width:9em;margin-top:20px}
+footer h4{margin:0 0 12px;font:400 20px var(--fd);letter-spacing:.01em;color:var(--sun)}footer .ft a:not(.logo){display:block;padding:5px 0;font-size:15px;font-weight:600;opacity:.9}footer a:hover{color:var(--sun)}
+.fb{margin-top:56px;padding-top:20px;border-top:1px solid rgba(233,233,221,.22);font-size:13px;font-weight:600;opacity:.78;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.mb{display:none}
+/* legal */
+.legal{padding:56px 0 96px}.doc{display:grid;grid-template-columns:230px minmax(0,1fr);gap:56px;align-items:start}
+.side{position:sticky;top:92px;border-top:1px solid var(--line);padding-top:8px}.side h4{margin:18px 0 4px;font:400 18px var(--fd);letter-spacing:.01em;color:var(--td)}.side a{display:block;padding:8px 10px;font-weight:600;font-size:15px;border-left:4px solid transparent;border-radius:0 8px 8px 0}.side a:hover{background:rgba(161,208,208,.4)}.side a.on{border-color:var(--t);background:rgba(161,208,208,.55);font-weight:800}
+.doc article{max-width:740px}.pill{display:inline-block;background:var(--sun);padding:5px 14px;font-weight:800;font-size:14px;border:1px solid rgba(0,0,0,.12);border-radius:99px}
+.doc h1{font:400 clamp(42px,5.4vw,70px)/1 var(--fd);letter-spacing:.005em;margin:18px 0 8px}.up{font-size:14px;font-weight:600;opacity:.7}.warn{margin:22px 0;padding:14px 18px 14px 24px;background:var(--sun);font-size:14.5px;font-weight:600;border-radius:var(--r);box-shadow:inset 6px 0 0 var(--t),0 0 0 1px rgba(0,0,0,.12)}
+.doc h3{font:400 27px var(--fd);letter-spacing:.005em;margin:34px 0 10px;padding-top:24px;border-top:1px solid var(--line)}.doc p,.doc li{line-height:1.75}.doc li{margin-bottom:6px}.doc article a{border-bottom:2px solid var(--t);font-weight:800}
+body.is-legal .mb{display:none}
+/* ===== tablet + shared small-screen (menu, footer, legal) ===== */
+@media(max-width:940px){
+:root{--sk:7vw}
+html{scroll-padding-top:76px}
+.bg{display:block}
+#nav{position:fixed;left:0;right:0;top:68px;bottom:0;background:var(--t);color:var(--ink);flex-direction:column;align-items:stretch;gap:0;padding:6px 22px calc(40px + env(safe-area-inset-bottom));overflow-y:auto;transform:translateX(105%);transition:transform .5s var(--ease)}
+body.mo #nav{transform:none}body.mo{overflow:hidden}
+#nav :focus-visible{outline-color:var(--ink)}
+#nav>a:not(.btn){font:400 40px/1 var(--fd);letter-spacing:.005em;padding:18px 0;border-bottom:1px solid rgba(8,48,47,.25);background:none}
+#nav .btn{margin-top:26px;min-height:60px;background:var(--sun);color:var(--ink);font-size:21px}
+#nav .sub{display:block;margin-top:28px;font:700 16px var(--f);letter-spacing:0}
+#nav .sub b{display:block;margin:16px 0 4px;font:400 20px var(--fd);color:#fff}
+#nav .sub a{display:inline-block;margin-right:20px;padding:8px 0}
+.hero .w,.ap .w,.fq .w{grid-template-columns:1fr}
+.hero .w{gap:24px}
+.slipw{justify-self:center;transform:none}
+.ghost{width:80%;top:30%;right:-26%}
+.fetch{grid-template-columns:1fr 1fr}.t{min-height:210px}
+.row{grid-template-columns:1fr;gap:10px}
+.row:hover,.row:focus-within{padding-left:0;padding-right:0;background:none;color:inherit;border-radius:0}
+.row .go{justify-self:start;margin-top:8px}
+.fq .w{gap:24px}
+.ft{grid-template-columns:1fr 1fr}.ft>div:first-child{grid-column:1/-1}
+.doc{grid-template-columns:1fr;gap:32px}.side{position:static;order:2}
+.mb{display:flex;position:fixed;z-index:30;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));min-height:60px;justify-content:space-between;align-items:center;padding:0 12px 0 22px;background:var(--ink);color:var(--cream);font:400 21px var(--fd);letter-spacing:.01em;border-radius:var(--r);box-shadow:var(--lift),0 10px 24px rgba(0,0,0,.28);transition:transform .4s var(--ease)}
+.mb span{font:800 13px var(--f);letter-spacing:0;background:var(--sun);color:var(--ink);padding:8px 14px;border-radius:99px}
+.mb.off,body.mo .mb{transform:translateY(170%)}
+}
+/* ===== phone: its own layout ===== */
+@media(max-width:640px){
+body{font-size:16px;-webkit-tap-highlight-color:transparent}
+a,button,summary{touch-action:manipulation}
+.w,.wrap{width:calc(100% - 32px)}
+.btn{width:100%}
+header{height:64px}.wm{height:28px}footer .wm{height:34px}
+#nav{top:64px}
+.bg{width:44px;height:44px}.bg i:nth-child(1){top:15px}.bg i:nth-child(2){top:24px}
+body.mo .bg i:nth-child(1),body.mo .bg i:nth-child(2){top:19.5px}
+/* hero: headline, then the slip right away, then the rider */
+.hero{padding:28px 0 calc(var(--sk) + 34px)}
+.hero .w{display:flex;flex-direction:column;gap:0}
+.hero .w>div:first-of-type{display:contents}
+.hero h1{order:1;font-size:clamp(46px,14.6vw,66px);line-height:.92}
+.hero .sub{order:2;font-size:17px;max-width:none;margin:14px 0 22px}
+.slipw{order:3;width:100%;filter:drop-shadow(0 12px 18px rgba(3,70,68,.32))}
+.route{order:4;height:84px;margin-top:20px;max-width:none}
+.rider{width:78px}.route.on .rider{left:calc(100% - 140px)}.pin{width:56px}.pin svg{width:34px;height:34px}
+.ghost{width:130%;right:-45%;top:auto;bottom:-4%;opacity:.8}
+.sh{padding:12px 18px;font-size:22px}
+.addr{--p:18px;padding:14px 18px 22px}
+.k{font-size:17px}.it{font-size:30px}
+.ln input{min-height:56px;font-size:17px}
+.slip .btn{min-height:58px;font-size:21px;margin-top:18px}
+.loc{font-size:18px;padding:10px 0 4px;margin-top:6px}
+.stamp{font-size:34px}
+/* what we fetch: swipeable strip */
+.sec{padding:48px 0}
+#what{padding:36px 0 12px}
+#what .w{width:100%}
+.fetch{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 16px 22px;scroll-padding:0 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.fetch::-webkit-scrollbar{display:none}.fetch:after{content:"";flex:none;width:4px}
+.t{flex:none;width:76vw;max-width:310px;min-height:230px;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:space-between;padding:22px 20px 24px}
+.t .d{font-size:62px}.t p{font-size:16px;margin-top:16px}
+/* sell / ride / order: big tap targets */
+#join{padding-bottom:40px}
+.row{padding:22px 0 20px;gap:6px}
+.row .d{font-size:58px}.row p{font-size:17px}
+.row .go{display:flex;align-items:center;justify-content:center;justify-self:stretch;min-height:54px;margin-top:12px;border:2px solid var(--ink);border-radius:var(--r);padding:0;font-size:19px;transition:background .2s,color .2s}
+.row .go:active{background:var(--ink);color:var(--cream)}
+/* apps */
+.ap .w{gap:22px}.ap h2{font-size:66px}.lede{font-size:18px;margin-top:10px}
+.apps a{min-height:70px;font-size:25px}
+.apps a:hover{background:none;color:inherit;padding:0;border-radius:0;border-color:rgba(8,48,47,.3)}
+.apps a:active{background:var(--sun);color:var(--ink)}
+
+/* faq */
+.fq h2{font-size:54px}
+summary{font-size:20px;padding:20px 0;min-height:64px;align-items:center}
+details p{padding:0 0 22px;font-size:16px}
+/* footer: room for the bottom bar */
+footer{padding:48px 0 calc(100px + env(safe-area-inset-bottom))}
+.ft{gap:30px 18px}
+footer .tag{font-size:34px}
+footer .ft a:not(.logo){padding:9px 0;font-size:16px}
+.fb{margin-top:36px;flex-direction:column;gap:6px}
+/* legal pages */
+.legal{padding:32px 0 56px}.doc h1{font-size:42px}.doc h3{font-size:24px;margin-top:28px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,:before,:after{animation:none!important;transition:none!important}}
+
+/* Finish only. Brand colours are exactly the originals: teal #04bdb7, yellow #ffc149, mint, deep teal ink/footer. */
+:root{--lift:0 1px 2px rgba(8,48,47,.06),0 12px 28px -12px rgba(8,48,47,.22);
+--btn:0 1px 2px rgba(8,48,47,.18),0 6px 14px -6px rgba(8,48,47,.35),inset 0 1px 0 rgba(255,255,255,.16)}
+header{background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 1px 0 var(--line)}
+#nav>a:not(.btn){background:linear-gradient(var(--t),var(--t)) 0 100%/0 2px no-repeat}
+#nav>a:not(.btn):hover{background-size:100% 2px}
+.btn{border:0;letter-spacing:.015em;box-shadow:var(--btn);transition:background .25s,color .25s,transform .2s var(--ease),box-shadow .25s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 2px 4px rgba(8,48,47,.18),0 12px 20px -8px rgba(8,48,47,.4),inset 0 1px 0 rgba(255,255,255,.16)}
+.btn:active{transform:translateY(0)}
+.btn.o,.hero .btn.o,.ap .btn.o{box-shadow:inset 0 0 0 1.5px currentColor}
+.ghost{opacity:.1}
+.rl{border-top:3px dashed rgba(255,255,255,.55)}
+.slipw{transform:rotate(1.2deg);filter:drop-shadow(0 26px 30px rgba(2,60,58,.34))}
+.sh span{transform:rotate(-2deg)}
+.ln.f{border-bottom:1.5px dashed rgba(8,48,47,.22)}
+.ln input{border:1.5px solid rgba(8,48,47,.28);box-shadow:inset 0 1px 2px rgba(8,48,47,.06)}
+.ln input:focus{border-color:var(--t);box-shadow:0 0 0 4px rgba(4,189,183,.28)}
+.stub{border-top:2px dashed rgba(8,48,47,.2)}
+.stamp{transform:rotate(-5deg);border-width:3px}
+.res{border-top:1.5px dashed rgba(8,48,47,.22)}
+/* Fetch it: brand yellow, flat premium press (no hard cartoon lip) */
+.slip .btn.go{box-shadow:0 1px 2px rgba(0,0,0,.2),0 12px 20px -10px rgba(120,70,0,.55),inset 0 1px 0 rgba(255,255,255,.35)}
+.slip .btn.go:hover{transform:translateY(-1px)}
+.slip .btn.go:active,.slip .btn.go:disabled{transform:translateY(1px);box-shadow:inset 0 2px 6px rgba(0,0,0,.25)}
+.t{box-shadow:0 0 0 1px rgba(8,48,47,.1),0 10px 24px -14px rgba(8,48,47,.3)}
+.row:hover,.row:focus-within{box-shadow:0 10px 24px -14px rgba(8,48,47,.3)}
+.apps a:hover{box-shadow:0 8px 18px -10px rgba(8,48,47,.4)}
+summary:after{background:linear-gradient(var(--ink),var(--ink)) center/100% 2px no-repeat,linear-gradient(var(--ink),var(--ink)) center/2px 100% no-repeat}
+.mb{box-shadow:0 2px 4px rgba(0,0,0,.2),0 14px 26px -8px rgba(0,0,0,.4)}
+.warn{box-shadow:inset 5px 0 0 var(--t),0 0 0 1px var(--line)}
+@media(max-width:940px){.slipw{transform:none}}
+</style>
+</head>
+<body>
+<header><div class="w"><a class="logo" href="#/" aria-label="Fetcha home"><i class="wm" aria-hidden="true"></i></a>
+<button class="bg" id="bg" aria-label="Menu" aria-expanded="false" aria-controls="nav"><i></i><i></i></button>
+<nav id="nav"><a href="#what">food &amp; shop</a><a href="#errands">errands</a><a href="#parcels">parcels</a><a href="#join">sell or ride</a><a class="btn" href="#apps">Get started</a>
+<div class="sub"><b>Support</b><a href="#/support/customers">Customers</a><a href="#/support/vendors">Vendors</a><a href="#/support/riders">Riders</a><b>Legal</b><a href="#/privacy/customers">Privacy</a><a href="#/terms">Terms</a><a href="#/data-rights">Your data rights</a><a href="#/compliance">Trust &amp; compliance</a></div></nav></div></header>
+<main id="app">
+<section class="hero"><div class="w"><i class="ghost" aria-hidden="true"></i>
+<div><h1 class="d">hungry?<br>we'll fetcha.</h1>
+<p class="sub">Food and groceries at your door, fast. Need something picked up or sent? We do that too. Enter your address to see what's near you.</p>
+<div class="route" id="route" aria-hidden="true"><i class="rl"></i><i class="rider"></i><div class="pin"><span>your door</span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></div></div></div>
+<div class="slipw"><div class="slip"><div class="sh" aria-hidden="true">fetch slip<span id="tg">Food</span></div>
+<form class="addr" id="addr" novalidate>
+<div class="ln f" aria-hidden="true"><span class="k">Fetch</span><span class="it"><span id="ty">kota and chips</span><i class="car"></i></span></div>
+<div class="ln"><label class="k" for="a">To</label><input id="a" name="address" type="text" autocomplete="street-address" placeholder="Enter your address" enterkeyhint="search"></div>
+<div class="stub"><button class="btn go" id="go" type="submit">Fetch it</button>
+<button class="loc" id="loc" type="button">Use my current location</button>
+<p class="msg" id="msg" role="status" aria-live="polite"></p>
+<div class="res" id="res" hidden><div class="stamp" aria-hidden="true">got it</div><div><small>Delivering to</small><strong id="ra"></strong></div><a class="btn" href="https://itsfreshmade.vercel.app/account" target="_blank" rel="noopener">Create your account to order</a></div></div>
+</form></div></div></div></section>
+<section class="sec" id="what"><div class="w"><div class="fetch">
+<div class="t f"><h2 class="d">food</h2><p>Kotas, burgers, chicken and pizza from places near you.</p></div>
+<div class="t s"><h2 class="d">shop</h2><p>Groceries, alcohol (18+ only) and household stuff.</p></div>
+<div class="t e" id="errands"><h2 class="d">errands</h2><p>Not on the app? Send a list. A rider finds it, buys it and delivers it.</p></div>
+<div class="t p" id="parcels"><h2 class="d">parcels</h2><p>Small R30, medium R45, large R70, plus a R6 service fee. Tracked live.</p></div>
+</div></div></section>
+<section class="sec" id="join" style="padding-top:0"><div class="w"><div class="row"><h2 class="d">order</h2><p>Food, groceries, errands and parcels. Create your account on the web in minutes, no download needed.</p><a class="go" href="https://itsfreshmade.vercel.app/account" target="_blank" rel="noopener">Sign up as a customer</a></div>
+<div class="row"><h2 class="d">sell</h2><p>Run your menu, orders and payouts. Register your shop on the web, no download needed.</p><a class="go" href="https://itsfreshmade.vercel.app/vendor" target="_blank" rel="noopener">Sign up as a vendor</a></div>
+<div class="row"><h2 class="d">ride</h2><p>Deliver on your schedule. See what a job pays before you accept.</p><a class="go" data-apk="r" href="#apps">Get the rider app</a></div></div></section>
+<section class="sec ap" id="apps"><div class="w"><div><h2 class="d">get fetcha.</h2><p class="lede">Create your account on the web, no download needed. Prefer an app? Android is ready now, iPhone coming soon.</p></div>
+<div class="apps"><a href="https://itsfreshmade.vercel.app/account" target="_blank" rel="noopener">Customer account<span>Sign up on web</span></a><a href="https://itsfreshmade.vercel.app/vendor" target="_blank" rel="noopener">Vendor account<span>Sign up on web</span></a><a data-apk="c" href="#apps" download>Customer app<span>Download</span></a><a data-apk="v" href="#apps" download>Vendor app<span>Download</span></a><a data-apk="r" href="#apps" download>Rider app<span>Download</span></a><a class="off" href="#apps">iPhone<span>Coming soon</span></a></div></div></section>
+<section class="sec fq" id="faq"><div class="w"><h2 class="d">questions?</h2><div>
+<details><summary>Do I need to download the app?</summary><p>No. Customers can create an account at <a href="https://itsfreshmade.vercel.app/account" target="_blank" rel="noopener"><b>our web account page</b></a> and vendors can register at <a href="https://itsfreshmade.vercel.app/vendor" target="_blank" rel="noopener"><b>our vendor page</b></a>. The Android apps are optional, and riders use the Rider app.</p></details>
+<details><summary>What can I order on Fetcha?</summary><p>Fast food and takeaways, groceries, alcohol (18+ only) and other things from local shops. You can also send an errand or a parcel.</p></details>
+<details><summary>What if it isn't on the app?</summary><p>Send an errand. Give us your list and a rider goes to find it, buys it and delivers it to you.</p></details>
+<details><summary>Which areas do you serve?</summary><p>We are growing area by area. Enter your address in the app to see what is available near you.</p></details>
+<details><summary>How can I pay?</summary><p>Pay online, or choose cash or pay-at-collection where the vendor offers it. Card details are handled by our payment provider.</p></details>
+</div></div></section>
+</main>
+<footer><div class="w"><div class="ft"><div><a class="logo" href="#/" aria-label="Fetcha home"><i class="wm" aria-hidden="true"></i></a><p class="tag">Whatever it is, we'll fetcha.</p></div>
+<div><h4>Get started</h4><a href="https://itsfreshmade.vercel.app/account" target="_blank" rel="noopener">Customer sign up (web)</a><a href="https://itsfreshmade.vercel.app/vendor" target="_blank" rel="noopener">Vendor sign up (web)</a><a data-apk="c" href="#apps" download>Customer app</a><a data-apk="v" href="#apps" download>Vendor app</a><a data-apk="r" href="#apps" download>Rider app</a><a href="#apps">iPhone, coming soon</a></div>
+<div><h4>Support</h4><a href="#/support/customers">Customers</a><a href="#/support/vendors">Vendors</a><a href="#/support/riders">Riders</a></div>
+<div><h4>Privacy</h4><a href="#/privacy/customers">Customers</a><a href="#/privacy/vendors">Vendors</a><a href="#/privacy/riders">Riders</a><a href="#/data-rights">Your data rights</a></div>
+<div><h4>Company</h4><a href="#/terms">Terms of service</a><a href="#/compliance">Trust &amp; compliance</a><a data-mail href="#">Contact us</a></div></div>
+<div class="fb"><span>© 2026 Fetcha (Pty) Ltd. Made in South Africa.</span><span>Registered in South Africa · Company no. [add registration number]</span></div></div></footer>
+<a class="mb" id="mb" href="#apps">Get started<span>Web or Android</span></a>
+<script>
+const $=(s,root=document)=>root.querySelector(s),$$=(s,root=document)=>[...root.querySelectorAll(s)];
+const C={email:'support@fetcha.app',privacy:'privacy@fetcha.app',wa:'https://wa.me/27000000000',
+apk:{c:'downloads/Fetcha.apk',v:'downloads/Fetcha-Vendor.apk',r:'downloads/Fetcha-Rider.apk'}};
+const R={c:{n:'Customers',t:'Fetcha',d:'Order food and groceries, or send an errand or parcel.'},
+v:{n:'Vendors',t:'Fetcha Vendor',d:'Run your restaurant or shop: take orders, manage your menu and get paid.'},
+r:{n:'Riders',t:'Fetcha Rider',d:'Deliver orders, errands and parcels on your own schedule and keep your earnings in one wallet.'}};
+const DATA={c:{who:'customer',col:['Your name, phone number and optional email','Delivery addresses and, with your permission, your device location','Your orders, errand lists, parcel details, notes, promo codes and payment status (card details are handled by our payment provider and never stored by us)','For parcels, the recipient’s name, phone number and address','Ratings, support messages and basic device and usage data'],sh:['The vendor you order from (your first name, order and, for delivery, your address)','The rider delivering your order, errand or parcel (first name, pickup and drop-off addresses, recipient contact details and handover code)','Payment, messaging and hosting providers who process data on our behalf']},
+v:{who:'vendor',col:['Owner and business name, phone number, email and shop description','Identity document and proof of banking, used to verify your business and pay you','Bank name, account holder and account details for payouts','Shop location, menu, photos, prices, promotions and opening hours','Orders, sales, wallet and payout history'],sh:['Customers see your shop name, area, menu and ratings','Riders see your pickup address and order details','Our payment and banking partners to process payouts','Authorities where the law requires it (for example tax requests)']},
+r:{who:'rider',col:['Name, phone number, identity document and vehicle details','Live location while you are online and on a delivery (never when you are offline)','Job history, earnings, wallet and payout bank details','Ratings, support messages and basic device data'],sh:['Customers see your first name, vehicle and live location during their delivery','Vendors see your first name and the handover code','Payment partners to process payouts and mapping providers to route deliveries']}};
+const priv=k=>{const d=DATA[k];return {t:`Privacy notice for ${R[k].n.toLowerCase()}`,s:[['Who we are',`Fetcha (Pty) Ltd (“Fetcha”, “we”) is the responsible party under the Protection of Personal Information Act 4 of 2013 (POPIA). This notice explains how we handle the personal information of ${d.who}s who use the ${R[k].t} app and website.`],['Information we collect',d.col],['Why we use it',['To create and secure your account and run the service','To process orders, errands, parcels and payments','To prevent fraud, verify identity and keep everyone safe','To send service messages by SMS, WhatsApp or in-app, and marketing only where you have opted in','To meet legal, tax and accounting obligations']],['Who we share it with',d.sh],['How long we keep it','Account details are kept while your account is active. Order and payment records are kept for five years for tax and consumer-protection purposes. Location pings are deleted after 90 days. You can ask us to delete your account at any time, subject to what the law requires us to keep.'],['Security','We use encryption in transit, access controls and monitoring. No system is perfectly secure, and we will notify you and the Information Regulator if a breach affects your information, as POPIA requires.'],['Your rights',['Ask what personal information we hold about you','Ask us to correct or delete it','Object to processing or withdraw consent','Complain to the Information Regulator'],'See the <a href="#/data-rights"><b>data rights page</b></a> for how to make a request.'],['Children','Fetcha is for people aged 18 and over. We do not knowingly collect information from children.'],['Cookies and local storage','Our website uses only essential storage and basic privacy-friendly analytics. The apps store settings on your device so they work properly.'],['Contact us',`Information Officer: <a href="mailto:${C.privacy}"><b>${C.privacy}</b></a>.`]]}};
+const PAGES={terms:{t:'Terms of service',s:[['1. About these terms','These terms govern your use of the Fetcha apps and website. By creating an account or placing, accepting or delivering an order, errand or parcel, you agree to them. Fetcha is a marketplace and delivery platform: we connect customers, vendors and riders but do not prepare food, sell the goods vendors list, or employ vendors or riders.'],['2. Accounts','You must be 18 or older and give accurate information. Keep your login and codes private. You are responsible for activity on your account.'],['3. Customers',['Orders are a contract between you and the vendor. Prices and availability are set by the vendor.','Pay online or by the method the vendor offers. Refunds follow the Consumer Protection Act 68 of 2008 and the vendor’s policy.','Tell the vendor about allergies in your order note. Vendors are responsible for allergen information.','Alcohol is sold to people aged 18 and over only. The rider may ask for ID at handover and will not hand over alcohol if you cannot show you are 18 or older, or if the recipient appears intoxicated.']],['4. Errands and parcels',['For an errand, you send a list and a rider buys the items and delivers them. You pay for the items and the delivery fee. Prices are shown or confirmed in the app before you accept.','For a parcel, the price depends on the size you choose and is shown in the app before you confirm. Choose the size that matches your parcel and give accurate pickup and drop-off details.','You must not send illegal items, weapons, explosives, hazardous or flammable goods, live animals, or cash and other high-value items. Riders may refuse any job that looks unsafe or unlawful.','Parcels are tracked in the app. Report damage or loss through support within 24 hours of delivery.']],['5. Vendors',['You must hold any registrations and certificates required to sell your goods in your municipality, including food-safety and liquor licences where they apply, and follow the law.','Keep your menu, prices, allergens and availability accurate and prepare orders in the time you set.','Fees are shown in the vendor app. Online sales are credited to your wallet and paid out to your verified bank account.','We may hold or reverse payouts for fraud, chargebacks or unresolved disputes.']],['6. Riders',['You act as an independent contractor, choose when to go online and which jobs to accept.','You must have the legal right to work, a valid driver’s licence where required, and a roadworthy vehicle.','Follow road laws and handle food and parcels with care. Confirm handovers with the code.']],['7. Not allowed','Fraud, harassment, illegal or unsafe goods, false listings, circumventing the platform to avoid fees, or abusing promotions.'],['8. Our liability','We provide the platform “as is”. To the extent the law allows, we are not liable for the acts of vendors or riders or for indirect losses. Nothing limits rights you have under the Consumer Protection Act.'],['9. Suspension','We may suspend or close accounts that break these terms or put others at risk. You may close your account at any time.'],['10. Changes and law','We may update these terms and will tell you about material changes. These terms are governed by the laws of the Republic of South Africa.'],['11. Contact',`Questions: <a href="mailto:${C.email}"><b>${C.email}</b></a>.`]]},
+'data-rights':{t:'Your data rights (POPIA)',s:[['Your rights','Under POPIA you can ask for access to your information, correction of mistakes, deletion of information we no longer need, and you can object to processing or withdraw consent.'],['How to make a request',`Email <a href="mailto:${C.privacy}"><b>${C.privacy}</b></a> from the address or phone number linked to your account, say which right you want to use, and tell us whether you are a customer, vendor or rider. You can also delete your account inside the app under More.`],['What happens next','We confirm your identity and respond within 30 days. Some records, such as tax and payment records, must be kept by law, and we will tell you if that applies.'],['Complaints',['Information Regulator (South Africa)','Enquiries: enquiries@inforegulator.org.za','Complaints: complaints.IR@inforegulator.org.za','Website: inforegulator.org.za']]]},
+compliance:{t:'Trust and compliance',s:[['Our commitments','Fetcha is built for South African law and South African communities. This page summarises the frameworks we work within.'],['Privacy (POPIA)','Separate privacy notices for customers, vendors and riders, a named Information Officer, breach notification and a simple process for data requests.'],['Consumer protection (CPA)','Clear pricing, accurate order information, fair cancellation and refund handling, and honest marketing.'],['Electronic transactions (ECTA)','Terms, receipts and order records are presented and kept electronically in line with the Electronic Communications and Transactions Act.'],['Payments and FICA-style checks','Card payments run through a certified payment provider and we never store full card numbers. Vendors and riders are verified with ID and proof of banking before payouts.'],['Food safety','Vendors must be registered to sell food and follow the Foodstuffs, Cosmetics and Disinfectants Act and municipal health requirements, including regulations on premises and hygiene. Vendors are responsible for allergen information.'],['Alcohol and age checks','Alcohol is for people aged 18 and over. Vendors that sell alcohol must hold the licences the law requires, and riders check age at handover where needed.'],['Rider safety and work','Riders are independent and must hold the right to work and valid licences. We encourage safe riding and provide support for incidents.'],['Report a concern',`Email <a href="mailto:${C.email}"><b>${C.email}</b></a> to report unsafe food, fraud or abuse.`]]}};
+const SUP={c:[['How do I track my order?','Open Orders in the app. You will see each stage, and the rider’s live location once your order is on the way.'],['My order is wrong or missing.','Contact us from the order screen within 24 hours with a photo if possible and we will work with the vendor on a fix or refund.'],['Can I cancel?','You can cancel before the vendor accepts your order. After that, contact the vendor or support.'],['How do errands and parcels work?','Send a list or choose a parcel size in the app. A rider picks it up, and you can follow the delivery live.'],['How do I delete my account?','Go to More, then Account, then Delete account, or email our Information Officer.']],
+v:[['How do I get verified?','Add your business details, identity document and proof of banking in More. Review takes about one business day.'],['When do I get paid?','Online sales go to your wallet when an order is completed. Request a payout and it is processed within 1 to 2 business days.'],['How do I pause orders?','Switch off the Open toggle at the top of the app. Customers cannot order while you are closed.'],['An order has a problem.','Decline it with a reason or contact support from the order screen.']],
+r:[['How do I start?','Complete verification in the app, then switch online. Jobs near you appear with pickup, drop-off and pay.'],['How do I confirm a handover?','Ask the vendor for the order and the customer for their code, then confirm in the app.'],['When do I get paid?','Earnings are added to your wallet after each delivery and can be paid out to your verified bank account.'],['I had an incident or an accident.','Make sure you are safe first, then contact support straight away from the app or the WhatsApp line.']]};
+const SLUG={customers:'c',vendors:'v',riders:'r'};
+function docHtml(p,key,kind){const lk=(l,h)=>`<a class="${'/'+h===key?'on':''}" href="#/${h}">${l}</a>`;
+return `<section class="legal"><div class="w doc"><aside class="side"><h4>Privacy</h4>${lk('Customers','privacy/customers')}${lk('Vendors','privacy/vendors')}${lk('Riders','privacy/riders')}<h4>Legal</h4>${lk('Terms of service','terms')}${lk('Your data rights','data-rights')}${lk('Trust &amp; compliance','compliance')}<h4>Support</h4>${lk('Customers','support/customers')}${lk('Vendors','support/vendors')}${lk('Riders','support/riders')}</aside><article><span class="pill">${kind}</span><h1>${p.t}</h1><p class="up">Last updated: 18 December 2026</p><div class="warn">Launch draft. Have a South African attorney review these documents and fill in company details before publishing.</div>${p.s.map(x=>`<h3>${x[0]}</h3>${Array.isArray(x[1])?`<ul>${x[1].map(i=>`<li>${i}</li>`).join('')}</ul>`:`<p>${x[1]}</p>`}${x[2]?`<p>${x[2]}</p>`:''}`).join('')}</article></div></section>`}
+function supportHtml(slug){const r=SLUG[slug];const d={t:`${R[r].n} support`,s:[['Contact us',`Email <a href="mailto:${C.email}"><b>${C.email}</b></a> or message us on <a href="${C.wa}"><b>WhatsApp</b></a>. We reply within one business day.`],...SUP[r].map(x=>[x[0],x[1]])]};return docHtml(d,'/support/'+slug,'Support')}
+const LANDING=/^#(what|errands|parcels|join|apps|faq)/;
+function renderRoute(){const hash=location.hash||'#/';
+if(document.body.classList.contains('is-legal')&&(hash==='#/'||hash==='#'||LANDING.test(hash))){location.reload();return}
+if(hash==='#/'||hash==='#'||LANDING.test(hash))return;
+const p=hash.replace(/^#\/?/,'').split('/');let html=null;
+if(p[0]==='privacy'&&SLUG[p[1]])html=docHtml(priv(SLUG[p[1]]),'/privacy/'+p[1],'Privacy');
+else if(p[0]==='support'&&SLUG[p[1]])html=supportHtml(p[1]);
+else if(PAGES[p[0]])html=docHtml(PAGES[p[0]],'/'+p[0],'Legal');
+if(!html)return;
+document.body.classList.add('is-legal');$('#app').innerHTML=html;scrollTo(0,0);
+document.title=$('#app h1').textContent+' — Fetcha'}
+addEventListener('hashchange',renderRoute);renderRoute();
+
+const apk=C.apk;$$('[data-apk]').forEach(a=>{a.dataset.h=apk[a.dataset.apk];if(a.hasAttribute('download'))a.href=a.dataset.h});
+$$('[data-mail]').forEach(a=>a.href='mailto:'+C.email);
+const B=document.body,bg=$('#bg'),tm=o=>{B.classList.toggle('mo',o);bg.setAttribute('aria-expanded',o)};
+bg.onclick=()=>tm(!B.classList.contains('mo'));$$('#nav a').forEach(a=>a.addEventListener('click',()=>tm(false)));addEventListener('keydown',e=>{if(e.key==='Escape')tm(false)});
+const io=new IntersectionObserver(es=>es.forEach(e=>$('#mb').classList.toggle('off',e.isIntersecting)),{threshold:.3});
+['#apps','footer'].forEach(s=>{const el=$(s);el&&io.observe(el)});
+</script>
+<script>
+/* hero: typed slip + address check + rider run (own script block so an error elsewhere can't stop it) */
+(()=>{
+const g=id=>document.getElementById(id),f=g('addr'),i=g('a'),m=g('msg'),r=g('res'),ra=g('ra'),go=g('go'),loc=g('loc'),rt=g('route'),ty=g('ty'),tg=g('tg');
+if(!f)return;
+const KEY='fetcha.address',NOM='https://nominatim.openstreetmap.org',calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const say=(t,bad)=>{m.textContent=t;m.dataset.bad=bad?'1':''};
+const short=s=>s.split(',').map(x=>x.trim()).slice(0,4).join(', ');
+const busy=b=>{go.disabled=b;loc.disabled=b};
+const get=async u=>{const x=await fetch(u,{headers:{Accept:'application/json'}});if(!x.ok)throw new Error(x.status);return x.json()};
+const reset=()=>{r.hidden=true;rt.classList.remove('on','go')};
+const run=()=>new Promise(ok=>{reset();if(calm){rt.classList.add('on');return ok()}void rt.offsetWidth;rt.classList.add('on','go');setTimeout(()=>{rt.classList.remove('go');ok()},1900)});
+const reveal=async a=>{say('');try{localStorage.setItem(KEY,a)}catch(e){}await run();ra.textContent=a;r.hidden=false;busy(false)};
+try{const s=localStorage.getItem(KEY);if(s)i.value=s}catch(e){}
+i.addEventListener('input',()=>{reset();say('')});
+f.addEventListener('submit',async e=>{
+ e.preventDefault();const q=i.value.trim();reset();
+ if(q.length<4){say('Enter your street, suburb or town.',1);i.focus();return}
+ say('Checking your address…');busy(true);let a=q;
+ try{const d=await get(NOM+'/search?format=jsonv2&limit=1&countrycodes=za&q='+encodeURIComponent(q));
+  if(!d.length){say("We couldn't find that address. Add your suburb or town and try again.",1);i.focus();busy(false);return}
+  a=short(d[0].display_name);i.value=a}catch(_){/* lookup unavailable: keep what they typed */}
+ reveal(a)});
+loc.addEventListener('click',()=>{
+ if(!navigator.geolocation){say("Your browser can't share your location. Type your address instead.",1);return}
+ if(!window.isSecureContext){say('Location only works on a secure (https) page. Open the live site, or type your address.',1);return}
+ say('Finding you…');busy(true);reset();
+ const fmt=d=>{const a=d.address||{};const st=[a.house_number,a.road].filter(Boolean).join(' ');
+  const ps=[st,a.suburb||a.neighbourhood||a.quarter||a.village,a.city||a.town||a.municipality,a.postcode].filter((x,k,r)=>x&&r.indexOf(x)===k);
+  return ps.length?ps.join(', '):short(d.display_name||'')};
+ const rev=async(la,lo)=>{
+  try{const d=await get(NOM+'/reverse?format=jsonv2&addressdetails=1&zoom=18&lat='+la+'&lon='+lo);if(d&&(d.address||d.display_name))return fmt(d)}catch(_){}
+  try{const d=await get('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=en&latitude='+la+'&longitude='+lo);
+   const p=[d.locality,d.city,d.postcode,d.principalSubdivision].filter((x,k,r)=>x&&r.indexOf(x)===k);if(p.length)return p.join(', ')}catch(_){}
+  return la.toFixed(5)+', '+lo.toFixed(5)};
+ let best=null,done=false,wid,tm;
+ const stop=()=>{done=true;clearTimeout(tm);if(wid!=null)navigator.geolocation.clearWatch(wid)};
+ /* last resort: the device refused to give a position, so use the approximate area from the internet connection */
+ const approx=async why=>{
+  try{const d=await get('https://ipwho.is/');
+   if(d&&d.success!==false&&d.latitude){const a=[d.city,d.region].filter(Boolean).join(', ');i.value=a;await reveal(a);
+    say('Your device would not share its exact location ('+why+'), so this is only your approximate area. Add your street to the address.',1);return}}catch(_){}
+  busy(false);say("We couldn't get your location ("+why+"). Type your address instead.",1)};
+ const fail=e=>{stop();if(e&&e.code===1){busy(false);say('Location is blocked. Click the lock icon next to the web address, allow Location, then try again. Or type your address.',1)}else approx((e&&e.message)||'no position')};
+ const finish=async()=>{if(done)return;stop();if(!best)return approx('no position');
+  const ac=Math.round(best.coords.accuracy);say('Found you (within about '+ac+' m). Getting the address…');
+  const a=await rev(best.coords.latitude,best.coords.longitude);i.value=a;await reveal(a);
+  if(ac>100)say('Your laptop only gave an approximate spot (about '+ac+' m). Check the address and edit it if it is off.',1)};
+ const take=p=>{if(done)return;if(!best||p.coords.accuracy<best.coords.accuracy)best=p;
+  say('Locating you… accuracy about '+Math.round(best.coords.accuracy)+' m');if(p.coords.accuracy<=30)finish()};
+ /* step 1: a normal fix (works on wifi/IP, no GPS needed). step 2: listen a few seconds for a better one */
+ navigator.geolocation.getCurrentPosition(p=>{best=p;
+  tm=setTimeout(finish,8000);
+  wid=navigator.geolocation.watchPosition(take,()=>{if(!done)finish()},{enableHighAccuracy:true,timeout:8000,maximumAge:0})},
+ e=>fail(e),{enableHighAccuracy:false,timeout:12000,maximumAge:600000})});
+/* the slip types out what Fetcha brings */
+if(!calm){const it=[['kota and chips','Food'],['2 L of milk and bread','Groceries'],['a burger meal for two','Food'],['ice and a case of cider','Alcohol, 18+'],['my charger from Thabo','Errand'],['a box to my sister','Parcel']];
+ let n=0,c=it[0][0].length,del=true;
+ const tick=()=>{const w=it[n][0];
+  if(!del){c++;ty.textContent=w.slice(0,c);if(c===w.length){del=true;return setTimeout(tick,1700)}return setTimeout(tick,60)}
+  c--;ty.textContent=w.slice(0,c);
+  if(c<=0){del=false;n=(n+1)%it.length;tg.textContent=it[n][1];return setTimeout(tick,350)}
+  setTimeout(tick,28)};
+ setTimeout(tick,2200)}
+})();
+</script>
+</body>
+</html>

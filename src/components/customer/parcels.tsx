@@ -61,7 +61,7 @@ type Parcel = {
   /** Optional. If GET /api/parcels returns pins, the "My parcels" cards show the handover code strip. */
   pins?: ParcelPins | null;
 };
-type PaymentOption = "apple_pay" | "google_pay" | "card" | "saved_card" | "pay_online" | "cash_delivery" | "card_delivery";
+type PaymentOption = "apple_pay" | "google_pay" | "card" | "saved_card" | "pay_online" | "cash_delivery";
 type SavedCard = { id: string; brand: string | null; last4: string; exp_month: string | null; exp_year: string | null; nickname: string; is_default: boolean };
 type ParcelPoint = { lat: number; lng: number };
 type ParcelLocation = { formattedAddress: string; landmarkNote: string; lat: number; lng: number; accuracy: number | null };
@@ -96,7 +96,6 @@ function parcelStepLine(parcel: Parcel) {
 function paymentNote(option: PaymentOption, wallet: string) {
   switch (option) {
     case "cash_delivery": return "Pay the full amount in cash to the rider. You choose who pays below.";
-    case "card_delivery": return "Pay the full amount by card using the rider’s card machine. You choose who pays below.";
     case "card":
     case "saved_card": return "You pay by card in the app when you request the rider.";
     case "pay_online": return "You choose an online payment method securely when you request the rider.";
@@ -222,7 +221,7 @@ export function ParcelRequest() {
     ? "apple_pay"
     : "google_pay";
   const walletName = walletOption === "apple_pay" ? "Apple Pay" : "Google Pay";
-  const onlinePayment = !["cash_delivery", "card_delivery"].includes(paymentOption);
+  const onlinePayment = paymentOption !== "cash_delivery";
   const uploadingImages = images.filter((image) => image.uploadStatus === "uploading").length;
   const failedImages = images.filter((image) => image.uploadStatus === "failed").length;
   const createdRecipientDigits = whatsappDigits(recipientPhone);
@@ -463,11 +462,11 @@ export function ParcelRequest() {
           <div className="fp-paycard">
             <h2>Payment method</h2>
             <div role="radiogroup" aria-label="Parcel payment method">
-              {[walletOption, "card", "pay_online", "cash_delivery", "card_delivery"].map((option) => {
+              {[walletOption, "card", "pay_online", "cash_delivery"].map((option) => {
                 const value = option as PaymentOption;
-                const title = value === "apple_pay" ? "Apple Pay" : value === "google_pay" ? "Google Pay" : value === "pay_online" ? "Pay online" : value === "cash_delivery" ? "Cash to driver" : value === "card_delivery" ? "Card to driver" : "Credit or debit card";
+                const title = value === "apple_pay" ? "Apple Pay" : value === "google_pay" ? "Google Pay" : value === "pay_online" ? "Pay online" : value === "cash_delivery" ? "Cash to driver" : "Credit or debit card";
                 const on = value === "card" ? paymentOption === "card" || paymentOption === "saved_card" : paymentOption === value;
-                const sub = value === "cash_delivery" ? "Pay cash to the driver at pickup or drop-off." : value === "card_delivery" ? "Pay by card using the driver’s card machine." : value === "pay_online" ? "Choose an online payment method securely." : "Pay securely through Paystack.";
+                const sub = value === "cash_delivery" ? "Pay cash to the driver at pickup or drop-off." : value === "pay_online" ? "Choose an online payment method securely." : "Pay securely through Paystack.";
                 return <button type="button" key={value} role="radio" aria-checked={on} onClick={() => setPaymentOption(value)} className={`fp-opt${on ? " is-on" : ""}`}>
                   <span className="fp-ic"><PayIcon option={value} /></span>
                   <span className="fp-tx"><b>{title}</b><span>{sub}</span></span>
@@ -495,8 +494,8 @@ export function ParcelRequest() {
             {!onlinePayment && <div>
               <h2>Who pays the rider?</h2>
               <div className="fp-seg" role="radiogroup" aria-label="Who pays the rider">
-                <button type="button" role="radio" aria-checked={payer === "sender"} className={payer === "sender" ? "is-on" : ""} onClick={() => setPayer("sender")}>I pay<small>{paymentOption === "card_delivery" ? "Card at pick-up" : "Cash at pick-up"}</small></button>
-                <button type="button" role="radio" aria-checked={payer === "recipient"} className={payer === "recipient" ? "is-on" : ""} onClick={() => setPayer("recipient")}>Receiver pays<small>{paymentOption === "card_delivery" ? "Card at drop-off" : "Cash at drop-off"}</small></button>
+                <button type="button" role="radio" aria-checked={payer === "sender"} className={payer === "sender" ? "is-on" : ""} onClick={() => setPayer("sender")}>I pay<small>Cash at pick-up</small></button>
+                <button type="button" role="radio" aria-checked={payer === "recipient"} className={payer === "recipient" ? "is-on" : ""} onClick={() => setPayer("recipient")}>Receiver pays<small>Cash at drop-off</small></button>
               </div>
             </div>}
 

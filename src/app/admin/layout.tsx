@@ -21,6 +21,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <Link href="/admin/customers">Customers</Link>
           <AdminPayoutLink />
           <Link href="/admin/finance">Finance</Link>
+          <Link href="/admin/sales">Sales</Link>
+          <Link href="/admin/revenue">Revenue</Link>
           <AdminAdCampaignLink />
           <Link href="/admin/campaign-settings">Campaign settings</Link>
           <Link href="/admin/orders">Orders</Link>

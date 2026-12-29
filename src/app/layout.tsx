@@ -3,9 +3,10 @@ import { CartProvider } from "@/components/customer/cart-store";
 import { CustomerChrome } from "@/components/customer/customer-chrome";
 import { TomTomProvider } from "@/components/maps/tomtom-provider";
 import { RouteLoadingIndicator } from "@/components/ui/route-loading-indicator";
+import { ServiceStatusBanner } from "@/components/customer/service-status-banner";
+import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
 import { AppLinkHandler } from "@/components/native/app-link-handler";
 import { AppDownloadPrompt } from "@/components/app-download-prompt";
-import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./globals.css";
 
@@ -35,5 +36,5 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" data-scroll-behavior="smooth"><body><AppLinkHandler /><ServiceWorkerRegistration /><TomTomProvider><CartProvider>{children}<RouteLoadingIndicator /><CustomerChrome /><AppDownloadPrompt /></CartProvider></TomTomProvider></body></html>;
+  return <html lang="en" data-scroll-behavior="smooth"><body><AppLinkHandler /><ServiceWorkerRegistration /><TomTomProvider><CartProvider><ServiceStatusBanner />{children}<RouteLoadingIndicator /><CustomerChrome /><AppDownloadPrompt /></CartProvider></TomTomProvider></body></html>;
 }

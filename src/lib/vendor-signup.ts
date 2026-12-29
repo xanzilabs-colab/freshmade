@@ -52,12 +52,20 @@ async function provisionVendor(userId: string, input: VendorProvisionInput) {
     throw new HttpError(400, "Choose at least one Electronics & Accessories category.");
   }
 
-  let existingVendor: { id: string; owner_id: string | null; business_name: string; email: string | null; category_id: string | null } | null = null;
+  let existingVendor: {
+    id: string;
+    owner_id: string | null;
+    business_name: string;
+    email: string | null;
+    category_id: string | null;
+    subscription_plan: "trial" | "daily" | "weekly";
+    status: string;
+  } | null = null;
   let existingProfile: { id: string } | null = null;
   let existingCategoryIds: string[] = [];
   if (input.phone) {
     const [{ data: vendor, error: vendorLookupError }, { data: profile, error: profileLookupError }] = await Promise.all([
-      admin.from("vendors").select("id,owner_id,business_name,email,category_id").eq("whatsapp_e164", input.phone).maybeSingle(),
+      admin.from("vendors").select("id,owner_id,business_name,email,category_id,subscription_plan,status").eq("whatsapp_e164", input.phone).maybeSingle(),
       admin.from("profiles").select("id").eq("phone_e164", input.phone).maybeSingle(),
     ]);
     if (vendorLookupError) throw vendorLookupError;
@@ -96,11 +104,21 @@ async function provisionVendor(userId: string, input: VendorProvisionInput) {
         if (contactError) throw contactError;
       }
 
+      const trialEnd = existingVendor.subscription_plan === "trial"
+        ? new Date(Date.now() + 7 * 24 * 60 * 60_000).toISOString()
+        : null;
       const { data: claimed, error: claimError } = await admin.from("vendors").update({
         owner_id: userId,
         business_name: input.businessName,
         email: input.email || existingVendor.email,
         category_id: mainCategory.id,
+        ...(trialEnd ? {
+          trial_ends_at: trialEnd,
+          subscription_ends_at: trialEnd,
+          ...(existingVendor.status === "active" || existingVendor.status === "proxy_approved"
+            ? { is_store_active: true }
+            : {}),
+        } : {}),
       }).eq("id", vendorId).is("owner_id", null).select("id").maybeSingle();
       if (claimError) throw claimError;
       if (!claimed) throw new HttpError(409, "This business was linked to another account. Sign in or contact support.");

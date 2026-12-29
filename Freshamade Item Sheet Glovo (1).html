@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Mulva Pudding Cup · Misho's Delights · Freshamade</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script>
+tailwind.config = { theme: { extend: {
+  fontFamily: { sans: ['Inter','system-ui','-apple-system','sans-serif'] },
+  colors: { ink:'#191919', g1:'#F5F5F5', g2:'#EBEBEB', g3:'#DEDEDE', g5:'#707070', yel:'#FFC244', yelD:'#F2B032', grn:'#00A082', grnD:'#007F67' }
+}}}
+</script>
+<style>
+  *{-webkit-tap-highlight-color:transparent}
+  body{font-family:Inter,system-ui,sans-serif;background:#fff;color:#191919;letter-spacing:-.005em}
+  @media(min-width:520px){body{background:#F5F5F5}#app{border-left:1px solid #DEDEDE;border-right:1px solid #DEDEDE}}
+  textarea{outline:none}
+  .sheet{animation:up .24s cubic-bezier(.2,.8,.2,1)}
+  @keyframes up{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
+  .fade{animation:fade .25s ease}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+</style>
+</head>
+<body class="antialiased">
+<div id="app" class="relative mx-auto w-full max-w-[480px] min-h-screen bg-white">
+
+  <main id="item-view" class="pb-32">
+    <!-- Hero. To use a real photo: replace the <svg> with <img src="..." class="w-full h-full object-cover" alt="Mulva Pudding Cup"> -->
+    <div class="relative w-full aspect-[4/3] bg-[#EFE6D8] overflow-hidden">
+      <svg viewBox="0 0 400 300" class="w-full h-full" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Mulva Pudding Cup">
+        <rect width="400" height="300" fill="#EFE6D8"/>
+        <ellipse cx="200" cy="270" rx="92" ry="9" fill="#000" opacity=".08"/>
+        <path d="M130 100h140l-22 166q-2 14-16 14h-64q-14 0-16-14z" fill="#E6DCCB"/>
+        <path d="M137 150h126l-6 44H143z" fill="#FFF6DA"/>
+        <path d="M143 194h114l-5 38H148z" fill="#5A2E15"/>
+        <path d="M148 232h104l-4 34q-1 6-8 6h-80q-7 0-8-6z" fill="#F6D98B"/>
+        <path d="M122 104q0-38 40-42 14-20 42-14 30 2 40 26 22 6 18 30z" fill="#FFFDF7"/>
+        <path d="M150 82q26-26 52 0t58-14" fill="none" stroke="#4A2410" stroke-width="9" stroke-linecap="round"/>
+        <rect x="118" y="98" width="164" height="9" rx="4.5" fill="#fff" opacity=".85"/>
+      </svg>
+      <button id="close" aria-label="Close" class="absolute top-4 left-4 w-10 h-10 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,.18)] flex items-center justify-center active:scale-95 transition">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#191919" stroke-width="2.2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+      </button>
+    </div>
+
+    <section class="px-5 pt-5 pb-5">
+      <h1 class="text-[26px] leading-[1.15] font-bold tracking-tight">Mulva Pudding Cup</h1>
+      <p class="mt-2 text-[16px] font-semibold">R 26,00 <span class="text-g5 font-normal">· 350 ml</span></p>
+      <p class="mt-3 text-[15px] leading-snug text-g5">Warm baked malva pudding layered with vanilla custard, chocolate drizzle and whipped cream.</p>
+
+      <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[14px]">
+        <button id="rating" class="inline-flex items-center gap-1.5 font-semibold text-grnD">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M2 21h4V9H2zm20-11a2 2 0 0 0-2-2h-6.3l1-4.6v-.3a1.5 1.5 0 0 0-.4-1L13.2 1 7.6 6.6A2 2 0 0 0 7 8v11a2 2 0 0 0 2 2h9a2 2 0 0 0 1.8-1.2l3-7A2 2 0 0 0 23 12z"/></svg>
+          100% <span class="font-normal text-g5" id="rev-count">(1)</span>
+        </button>
+        <span class="inline-flex items-center gap-1.5 text-g5">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          15–20 min
+        </span>
+        <span class="text-g5">R 12,00 delivery</span>
+      </div>
+
+      <button id="store" class="mt-5 w-full flex items-center gap-3 py-3 border-y border-g2 text-left hover:bg-g1/60 transition-colors">
+        <span class="w-9 h-9 rounded-full bg-yel flex items-center justify-center text-[12px] font-bold">MD</span>
+        <span class="flex-1 min-w-0">
+          <span class="block text-[14px] font-semibold leading-tight">Misho's Delights</span>
+          <span class="block text-[12px] text-g5 leading-tight mt-0.5">View store menu</span>
+        </span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#707070" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+
+      <p id="cart-note" class="mt-4 text-[13px] font-medium text-grnD">1 already in your cart</p>
+    </section>
+
+    <div class="h-2 bg-g1"></div>
+
+    <section class="px-5 py-5">
+      <div class="flex items-baseline justify-between">
+        <h2 class="text-[17px] font-semibold tracking-tight">Special instructions</h2>
+        <span class="text-[13px] text-g5">Optional</span>
+      </div>
+      <p class="mt-1 text-[13px] text-g5">The store will do its best, but may not be able to accommodate every request.</p>
+      <textarea id="note" rows="2" maxlength="160" placeholder="Add a note"
+        class="mt-3 w-full resize-none rounded-xl bg-g1 border border-transparent focus:border-ink focus:bg-white px-4 py-3 text-[15px] placeholder:text-g5 leading-snug transition-colors"></textarea>
+      <div class="mt-2 flex items-start justify-between gap-3">
+        <div class="flex flex-wrap gap-2">
+          <button class="preset h-8 px-3.5 rounded-full border border-g3 hover:bg-g1 text-[13px] font-medium" data-t="Extra custard">Extra custard</button>
+          <button class="preset h-8 px-3.5 rounded-full border border-g3 hover:bg-g1 text-[13px] font-medium" data-t="Include spoon">Include spoon</button>
+          <button class="preset h-8 px-3.5 rounded-full border border-g3 hover:bg-g1 text-[13px] font-medium" data-t="Serve warm">Serve warm</button>
+        </div>
+        <span id="note-count" class="text-[12px] text-g5 tabular-nums mt-2">0/160</span>
+      </div>
+    </section>
+
+    <div class="h-2 bg-g1"></div>
+
+    <section id="reviews" class="px-5 py-5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-[17px] font-semibold tracking-tight">Reviews</h2>
+        <span class="inline-flex items-center gap-1.5 text-[14px] font-semibold text-grnD">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M2 21h4V9H2zm20-11a2 2 0 0 0-2-2h-6.3l1-4.6v-.3a1.5 1.5 0 0 0-.4-1L13.2 1 7.6 6.6A2 2 0 0 0 7 8v11a2 2 0 0 0 2 2h9a2 2 0 0 0 1.8-1.2l3-7A2 2 0 0 0 23 12z"/></svg>100%
+        </span>
+      </div>
+      <article class="mt-4">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-full bg-g2 flex items-center justify-center text-[12px] font-semibold">T</span>
+          <div class="leading-tight">
+            <p class="text-[14px] font-semibold">Thabo M.</p>
+            <p class="text-[12px] text-g5 mt-0.5">9 Dec 2026 · Verified order</p>
+          </div>
+        </div>
+        <p class="mt-2.5 text-[15px] leading-snug">The flavours are out of this world 🫦</p>
+      </article>
+      <button id="all-reviews" class="mt-5 h-11 px-5 rounded-xl bg-g1 hover:bg-g2 text-[14px] font-semibold">See all reviews</button>
+    </section>
+  </main>
+
+  <main id="closed-view" class="hidden min-h-screen flex-col items-center justify-center px-8 text-center fade">
+    <p class="text-[22px] font-bold tracking-tight">Misho's Delights</p>
+    <p class="mt-1 text-[15px] text-g5">Mulva Pudding Cup was closed.</p>
+    <button id="reopen" class="mt-6 h-12 px-6 rounded-xl bg-yel hover:bg-yelD text-[15px] font-semibold">View item</button>
+  </main>
+
+  <div id="bar" class="fixed bottom-0 inset-x-0 z-30 pointer-events-none">
+    <div class="mx-auto max-w-[480px] bg-white border-t border-g2 px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] flex items-center gap-3 pointer-events-auto">
+      <div class="h-[52px] rounded-xl bg-g1 flex items-center shrink-0">
+        <button id="minus" aria-label="Decrease" disabled class="w-11 h-full flex items-center justify-center disabled:opacity-30">
+          <svg width="18" height="18" viewBox="0 0 24 24" stroke="#191919" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>
+        </button>
+        <span id="qty" class="w-5 text-center text-[16px] font-semibold tabular-nums">1</span>
+        <button id="plus" aria-label="Increase" class="w-11 h-full flex items-center justify-center">
+          <svg width="18" height="18" viewBox="0 0 24 24" stroke="#191919" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+      <button id="add" class="flex-1 h-[52px] px-5 rounded-xl bg-yel hover:bg-yelD text-ink text-[16px] font-semibold flex items-center justify-between active:scale-[.99] transition">
+        <span id="add-label">Add</span>
+        <span id="add-price" class="tabular-nums">R 26,00</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="drawer" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end justify-center">
+    <div class="sheet w-full max-w-[480px] max-h-[85vh] bg-white rounded-t-2xl flex flex-col">
+      <div class="px-5 pt-5 pb-3 flex items-start justify-between">
+        <div>
+          <h3 class="text-[20px] font-bold tracking-tight">Mulva Pudding Cup</h3>
+          <p class="text-[13px] text-g5 mt-0.5">Misho's Delights · Lebowakgomo</p>
+        </div>
+        <button id="drawer-close" aria-label="Close" class="w-10 h-10 -mr-2 -mt-1 rounded-full hover:bg-g1 flex items-center justify-center">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#191919" stroke-width="2.2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+        </button>
+      </div>
+      <div class="overflow-y-auto px-5 pb-8">
+        <div class="flex items-center gap-4 py-4 border-y border-g2">
+          <p class="text-[34px] leading-none font-bold tabular-nums text-grnD">100%</p>
+          <p class="text-[13px] text-g5 leading-snug">of customers liked this item<br/>Based on 1 verified order</p>
+        </div>
+        <article class="pt-5">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-full bg-g2 flex items-center justify-center text-[12px] font-semibold">T</span>
+            <div class="leading-tight">
+              <p class="text-[14px] font-semibold">Thabo M.</p>
+              <p class="text-[12px] text-g5 mt-0.5">9 Dec 2026 · Verified order</p>
+            </div>
+          </div>
+          <p class="mt-2.5 text-[15px] leading-snug">The flavours are out of this world 🫦</p>
+        </article>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-200 fixed bottom-24 inset-x-4 z-[60] mx-auto max-w-[440px] bg-ink text-white text-[14px] font-medium px-4 py-3 rounded-lg text-center"></div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const PRICE = 26, S = { qty:1, cart:1 };
+  const zar = n => 'R ' + n.toFixed(2).replace('.', ',');
+  let tt; const toast = m => { const t = $('toast'); t.textContent = m; t.classList.remove('opacity-0','translate-y-2'); clearTimeout(tt); tt = setTimeout(() => t.classList.add('opacity-0','translate-y-2'), 2200); };
+
+  function sync() {
+    $('qty').textContent = S.qty;
+    $('minus').disabled = S.qty <= 1;
+    $('add-label').textContent = S.qty === 1 ? 'Add to order' : `Add ${S.qty} to order`;
+    $('add-price').textContent = zar(PRICE * S.qty);
+    $('cart-note').textContent = `${S.cart} already in your cart`;
+  }
+  $('minus').onclick = () => { if (S.qty > 1) { S.qty--; sync(); } };
+  $('plus').onclick = () => { if (S.qty < 20) { S.qty++; sync(); } };
+
+  let rt;
+  $('add').onclick = () => {
+    const n = S.qty; S.cart += n; S.qty = 1; sync();
+    $('add-label').textContent = 'Added'; $('add-price').textContent = '✓';
+    clearTimeout(rt); rt = setTimeout(sync, 1100);
+    toast(n === 1 ? 'Added to your order' : `Added ${n} to your order`);
+  };
+
+  const note = $('note');
+  note.oninput = () => $('note-count').textContent = `${note.value.length}/160`;
+  document.querySelectorAll('.preset').forEach(b => b.onclick = () => {
+    const t = b.dataset.t, cur = note.value.trim();
+    if (!cur) note.value = t; else if (!cur.toLowerCase().includes(t.toLowerCase())) note.value = `${cur}, ${t}`;
+    note.dispatchEvent(new Event('input'));
+  });
+
+  $('rating').onclick = () => $('reviews').scrollIntoView({ behavior:'smooth', block:'start' });
+  $('all-reviews').onclick = () => $('drawer').classList.remove('hidden');
+  $('drawer-close').onclick = () => $('drawer').classList.add('hidden');
+  $('drawer').onclick = e => { if (e.target === $('drawer')) $('drawer').classList.add('hidden'); };
+  $('store').onclick = () => toast("Opening Misho's Delights");
+
+  $('close').onclick = () => { $('item-view').classList.add('hidden'); $('bar').classList.add('hidden'); $('closed-view').classList.remove('hidden'); $('closed-view').classList.add('flex'); };
+  $('reopen').onclick = () => { $('closed-view').classList.add('hidden'); $('closed-view').classList.remove('flex'); $('item-view').classList.remove('hidden'); $('bar').classList.remove('hidden'); scrollTo({ top:0 }); };
+
+  sync();
+})();
+</script>
+</body>
+</html>
