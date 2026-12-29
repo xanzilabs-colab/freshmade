@@ -14,6 +14,13 @@ import { HttpError } from "@/lib/errors";
 import { supportAdminMessage } from "@/lib/support";
 import { formatOrderNumber } from "@/lib/order-number";
 import { VENDOR_SHARE_CARD_IDS, type VendorShareImageFormat } from "@/lib/vendor-share-image";
+import { ensureWhatsAppCustomer, submitWhatsAppDriverApplication } from "./accounts";
+import { handleDriverMessage } from "./driver";
+import { createCustomerWalletDeposit } from "@/lib/customer-wallet-deposits";
+import { geocode, reverseGeocode } from "@/lib/maps/tomtom";
+import { parcelQuote } from "@/lib/parcel-pricing";
+import { createWhatsAppParcel, saveWhatsAppParcelPhoto } from "./customer-parcel";
+import { normalizePhone } from "@/lib/phone";
 
 type Session = { phone_e164: string; state: string; ctx: Record<string, unknown>; vendor_id: string | null };
 type Reply = (message: WaOut, idempotencyKey?: string) => Promise<void>;
@@ -630,6 +637,305 @@ async function linkCustomer(input: WaIn, code: string, reply: Reply) {
   return reply({ type: "text", body: `Thanks ${group.contact_name}. Your WhatsApp number is verified and we'll send your order updates here.` });
 }
 
+async function showFirstContactMenu(reply: Reply) {
+  return reply(buttons(
+    "Welcome to Fetcha. Choose what you want to do:",
+    [
+      { id: "role:customer", title: "Customer sign-up" },
+      { id: "role:driver", title: "Driver sign-up" },
+      { id: "role:business", title: "Register a business" },
+    ],
+  ));
+}
+
+async function showCustomerMenu(reply: Reply) {
+  return reply({
+    type: "list",
+    body: `Fetcha customer account${hint}`,
+    button: "Customer menu",
+    sections: [
+      { title: "Account", rows: [
+        { id: "c:account", title: "Account information" },
+        { id: "c:wallet", title: "Wallet balance" },
+        { id: "c:fund", title: "Fund wallet" },
+      ] },
+      { title: "Orders and delivery", rows: [
+        { id: "c:orders", title: "Completed orders" },
+        { id: "c:parcel", title: "Send a parcel" },
+      ] },
+      { title: "Help", rows: [{ id: "c:help", title: "How it works" }] },
+    ],
+  });
+}
+
+function objectValue(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+async function handleCustomerParcelMessage(input: WaIn, customerId: string, session: Session, reply: Reply) {
+  const action = input.replyId ?? "";
+  const text = (input.text ?? input.caption ?? "").trim();
+  const command = text.toLowerCase();
+  const savedDraft = objectValue(session.ctx.draft);
+  const keepDraft = (values: Record<string, unknown>) => ({ draft: { ...savedDraft, ...values } });
+  const startAddress = async (state: "pickup" | "dropoff") => {
+    await setState(session, state === "pickup" ? "wa_parcel_pickup_address" : "wa_parcel_dropoff_address", { draft: savedDraft });
+    const label = state === "pickup" ? "pickup" : "delivery";
+    return reply({ type: "text", body: `Type the ${label} street address, or share the location pin using WhatsApp's attachment menu. I'll look up and show the formatted address for you to confirm.${hint}` });
+  };
+  const showSummary = async (draft: Record<string, unknown>) => {
+    const option = draft.paymentOption;
+    const size = draft.parcelSize;
+    if (size !== "small" && size !== "medium" && size !== "large") {
+      throw new Error("Parcel draft is missing its size.");
+    }
+    const optionLabel = option === "wallet" ? "Fetcha wallet"
+      : option === "cash_delivery" ? "Cash on delivery"
+        : "Pay online by card";
+    const quote = parcelQuote(size);
+    await setState(session, "wa_parcel_confirm", { draft });
+    return reply(buttons(
+      `Review your parcel request:\n${String(draft.parcelSize).toUpperCase()} · R${(quote.totalCents / 100).toFixed(2)}\nFrom: ${String(draft.pickupAddress)}\nTo: ${String(draft.dropoffAddress)}\nRecipient: ${String(draft.recipientName)} · ${String(draft.recipientPhone)}\nPayment: ${optionLabel}\nPhotos: ${Array.isArray(draft.imagePaths) ? draft.imagePaths.length : 0}\n\nSubmit this parcel?`,
+      [{ id: "parcel:submit", title: "Submit parcel" }, { id: "parcel:cancel", title: "Cancel" }],
+    ));
+  };
+
+  if (command === "exit" || action === "parcel:cancel") {
+    await setState(session, "wa_customer_menu", {});
+    return reply({ type: "text", body: `Parcel request cancelled. Send MENU to return to your account.${hint}` });
+  }
+  if (session.state === "wa_parcel_pickup_address" || session.state === "wa_parcel_dropoff_address") {
+    const place = session.state === "wa_parcel_pickup_address" ? "pickup" : "dropoff";
+    let result;
+    if (input.kind === "location" && input.location
+      && Number.isFinite(input.location.lat) && Number.isFinite(input.location.lng)) {
+      result = await reverseGeocode(input.location.lat, input.location.lng);
+      if (!result && input.location.address?.trim()) {
+        result = { formattedAddress: input.location.address.trim(), lat: input.location.lat, lng: input.location.lng };
+      }
+    } else if (text.length >= 5 && text.length <= 240) {
+      result = await geocode(text);
+    }
+    if (!result) {
+      return reply({ type: "text", body: `I couldn't verify that ${place} location. Type a full street address or share your WhatsApp location pin, then I'll show the address for confirmation.${hint}` });
+    }
+    const addressFields = place === "pickup"
+      ? { pickupAddress: result.formattedAddress, pickupLat: result.lat, pickupLng: result.lng }
+      : { dropoffAddress: result.formattedAddress, dropoffLat: result.lat, dropoffLng: result.lng };
+    await setState(session, place === "pickup" ? "wa_parcel_pickup_confirm" : "wa_parcel_dropoff_confirm", keepDraft(addressFields));
+    return reply(buttons(
+      `I found this ${place} address:\n${result.formattedAddress}\n\nIs it correct?`,
+      [{ id: `parcel:${place}:yes`, title: "Yes, correct" }, { id: `parcel:${place}:no`, title: "Change address" }],
+    ));
+  }
+  if (session.state === "wa_parcel_pickup_confirm") {
+    if (action !== "parcel:pickup:yes") return startAddress("pickup");
+    return startAddress("dropoff");
+  }
+  if (session.state === "wa_parcel_dropoff_confirm") {
+    if (action !== "parcel:dropoff:yes") return startAddress("dropoff");
+    await setState(session, "wa_parcel_recipient_name", { draft: savedDraft });
+    return reply({ type: "text", body: `What is the recipient's full name?${hint}` });
+  }
+  if (session.state === "wa_parcel_recipient_name") {
+    if (text.length < 2 || text.length > 100) return reply({ type: "text", body: `Enter the recipient's name (2–100 characters).${hint}` });
+    await setState(session, "wa_parcel_recipient_phone", keepDraft({ recipientName: text }));
+    return reply({ type: "text", body: `What is the recipient's South African WhatsApp number? Include the country code, for example +27821234567.${hint}` });
+  }
+  if (session.state === "wa_parcel_recipient_phone") {
+    if (!normalizePhone(text)) return reply({ type: "text", body: `That number doesn't look valid. Enter a South African number with its country code, for example +27821234567.${hint}` });
+    await setState(session, "wa_parcel_size", keepDraft({ recipientPhone: text }));
+    return reply(buttons("Choose the parcel size:", [
+      { id: "parcel:size:small", title: "Small" },
+      { id: "parcel:size:medium", title: "Medium" },
+      { id: "parcel:size:large", title: "Large" },
+    ]));
+  }
+  if (session.state === "wa_parcel_size") {
+    const size = action.replace("parcel:size:", "");
+    if (!["small", "medium", "large"].includes(size)) return reply({ type: "text", body: `Choose Small, Medium or Large using the buttons above.${hint}` });
+    await setState(session, "wa_parcel_photos", keepDraft({ parcelSize: size, imagePaths: [] }));
+    return reply({ type: "text", body: `Send at least one clear photo of the parcel. When you're finished, type DONE.${hint}` });
+  }
+  if (session.state === "wa_parcel_photos") {
+    const photos = Array.isArray(savedDraft.imagePaths) ? savedDraft.imagePaths.filter((path): path is string => typeof path === "string") : [];
+    if (input.kind === "image" && input.mediaUrl) {
+      if (photos.length >= 5) return reply({ type: "text", body: `You can attach up to five parcel photos. Type DONE to continue.${hint}` });
+      try {
+        const path = await saveWhatsAppParcelPhoto(input, customerId);
+        await setState(session, "wa_parcel_photos", keepDraft({ imagePaths: [...photos, path] }));
+        return reply({ type: "text", body: `Photo ${photos.length + 1} saved. Send another photo or type DONE.${hint}` });
+      } catch (error) {
+        if (error instanceof HttpError) return reply({ type: "text", body: `${error.message}${hint}` });
+        throw error;
+      }
+    }
+    if (command !== "done") return reply({ type: "text", body: `Send a parcel photo, or type DONE after you've attached at least one.${hint}` });
+    if (photos.length === 0) return reply({ type: "text", body: `Please send at least one parcel photo before continuing.${hint}` });
+    await setState(session, "wa_parcel_description", { draft: savedDraft });
+    return reply({ type: "text", body: `Describe the parcel contents (3–240 characters). Do not send prohibited items.${hint}` });
+  }
+  if (session.state === "wa_parcel_description") {
+    if (text.length < 3 || text.length > 240) return reply({ type: "text", body: `Enter a short description (3–240 characters).${hint}` });
+    await setState(session, "wa_parcel_consent", keepDraft({ description: text }));
+    return reply(buttons(
+      "Confirm that your parcel contains no weapons, illegal drugs, cash, hazardous materials, or other prohibited goods. You also agree that Fetcha may send parcel status updates to you and the recipient on WhatsApp.",
+      [{ id: "parcel:consent:yes", title: "I agree and continue" }, { id: "parcel:consent:no", title: "Cancel" }],
+    ));
+  }
+  if (session.state === "wa_parcel_consent") {
+    if (action !== "parcel:consent:yes") {
+      await setState(session, "wa_customer_menu", {});
+      return reply({ type: "text", body: `Parcel request cancelled. Send MENU to return to your account.${hint}` });
+    }
+    await setState(session, "wa_parcel_payment", { draft: savedDraft });
+    return reply(buttons("Choose how to pay the parcel delivery fee:", [
+      { id: "parcel:payment:cash", title: "Cash on delivery" },
+      { id: "parcel:payment:wallet", title: "Fetcha wallet" },
+      { id: "parcel:payment:online", title: "Pay online" },
+    ]));
+  }
+  if (session.state === "wa_parcel_payment") {
+    if (action === "parcel:payment:cash") return showSummary({ ...savedDraft, paymentOption: "cash_delivery" });
+    if (action === "parcel:payment:wallet") return showSummary({ ...savedDraft, paymentOption: "wallet" });
+    if (action === "parcel:payment:online") {
+      await setState(session, "wa_parcel_email", { draft: { ...savedDraft, paymentOption: "card" } });
+      return reply({ type: "text", body: `Enter an email address for your Paystack payment receipt and link.${hint}` });
+    }
+    return reply({ type: "text", body: `Choose Cash on delivery, Fetcha wallet or Pay online.${hint}` });
+  }
+  if (session.state === "wa_parcel_email") {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return reply({ type: "text", body: `That email address doesn't look valid. Enter it again to continue.${hint}` });
+    return showSummary({ ...savedDraft, email: text });
+  }
+  if (session.state === "wa_parcel_confirm") {
+    if (action !== "parcel:submit") return reply({ type: "text", body: `Choose Submit parcel or Cancel.${hint}` });
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+    if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required for WhatsApp parcel creation.");
+    try {
+      const result = await createWhatsAppParcel(customerId, appUrl, savedDraft);
+      await setState(session, "wa_customer_menu", {});
+      if (result.redirectUrl) {
+        return reply({ type: "text", body: `Parcel ${result.parcel.service_number} is created. Complete payment securely here:\n${result.redirectUrl}\n\nTrack it: ${result.trackingUrl}${hint}` });
+      }
+      return reply({
+        type: "text",
+        body: `Parcel ${result.parcel.service_number} is requested. Give pickup PIN ${result.pickupPin} to the driver when they collect it.\nTrack it: ${result.trackingUrl}\n\nWe'll send parcel updates here and to the recipient.${result.notificationWarning ? `\n\n${result.notificationWarning}` : ""}${hint}`,
+      });
+    } catch (error) {
+      if (error instanceof HttpError) {
+        if (error.status === 409 && savedDraft.paymentOption === "wallet") {
+          await setState(session, "wa_parcel_payment", { draft: savedDraft });
+          return reply(buttons(`${error.message}\nChoose another way to pay:`, [
+            { id: "parcel:payment:cash", title: "Cash on delivery" },
+            { id: "parcel:payment:wallet", title: "Try wallet again" },
+            { id: "parcel:payment:online", title: "Pay online" },
+          ]));
+        }
+        return reply({ type: "text", body: `${error.message}${hint}` });
+      }
+      throw error;
+    }
+  }
+  if (action === "c:parcel" || command === "parcel") return startAddress("pickup");
+  return showCustomerMenu(reply);
+}
+
+async function handleCustomerMessage(input: WaIn, customerId: string, session: Session, reply: Reply) {
+  const admin = supabaseAdmin();
+  const action = input.replyId ?? "";
+  const text = (input.text ?? input.caption ?? "").trim();
+  const command = text.toLowerCase();
+  if (session.state.startsWith("wa_parcel_")) return handleCustomerParcelMessage(input, customerId, session, reply);
+  if (session.state === "wa_customer_fund_amount") {
+    const match = text.match(/^(?:R|r)?\s*(\d{1,5})(?:[.,](\d{1,2}))?$/);
+    const amountCents = match ? Math.round(Number(`${match[1]}.${(match[2] ?? "0").padEnd(2, "0")}`) * 100) : 0;
+    if (amountCents < 1_000 || amountCents > 5_000_000) {
+      return reply({ type: "text", body: `Enter a wallet deposit between R10 and R50,000, for example 250 or 250.50.${hint}` });
+    }
+    await setState(session, "wa_customer_fund_email", { amountCents });
+    return reply({ type: "text", body: `Enter an email address for your Paystack receipt and payment link.${hint}` });
+  }
+  if (session.state === "wa_customer_fund_email") {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) {
+      return reply({ type: "text", body: `That email address does not look valid. Enter it again to continue to Paystack.${hint}` });
+    }
+    const amountCents = session.ctx.amountCents;
+    if (typeof amountCents !== "number") throw new Error("Wallet funding session is missing its amount.");
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+    if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required to send the Paystack payment link.");
+    const payment = await createCustomerWalletDeposit({ customerId, amountCents, email: text, appUrl });
+    await setState(session, "wa_customer_menu", {});
+    return reply({ type: "text", body: `Pay your Fetcha wallet deposit of R${(amountCents / 100).toFixed(2)} securely with Paystack:\n${payment.redirectUrl}\n\nYour wallet will update after Paystack confirms payment.${hint}` });
+  }
+  if (action === "c:menu" || command === "menu") return showCustomerMenu(reply);
+  if (action === "c:help" || command === "help") {
+    return reply({ type: "text", body: `Use MENU to open your customer account. You can view your wallet, past completed orders and parcel options there.${hint}` });
+  }
+  if (action === "c:account" || command === "account") {
+    const [{ data: profile, error: profileError }, { data: wallet, error: walletError }] = await Promise.all([
+      admin.from("profiles").select("full_name,phone_e164,fetcha_id").eq("id", customerId).single(),
+      admin.from("customer_wallets").select("wallet_id,balance_cents").eq("customer_id", customerId).maybeSingle(),
+    ]);
+    if (profileError) throw profileError;
+    if (walletError) throw walletError;
+    return reply({
+      type: "text",
+      body: `Fetcha customer account\nName: ${profile.full_name ?? "Not set"}\nWhatsApp: ${profile.phone_e164 ?? input.from}\nFetcha ID: ${profile.fetcha_id ?? "Not assigned"}\nWallet: R${((wallet?.balance_cents ?? 0) / 100).toFixed(2)}${hint}`,
+    });
+  }
+  if (action === "c:wallet" || command === "wallet" || command === "balance") {
+    const { data: wallet, error } = await admin.from("customer_wallets")
+      .select("wallet_id,balance_cents").eq("customer_id", customerId).maybeSingle();
+    if (error) throw error;
+    if (!wallet) return reply({ type: "text", body: `Your Fetcha wallet is not available. Contact support.${hint}` });
+    return reply({ type: "text", body: `Wallet ${wallet.wallet_id}\nAvailable balance: R${(wallet.balance_cents / 100).toFixed(2)}${hint}` });
+  }
+  if (action === "c:fund" || command === "fund") {
+    await setState(session, "wa_customer_fund_amount", {});
+    return reply({ type: "text", body: `How much would you like to add? Enter an amount from R10 to R50,000.${hint}` });
+  }
+  if (action === "c:orders" || command === "orders") {
+    const { data: orders, error } = await admin.from("orders")
+      .select("id,number,service_number,status,created_at,total_cents")
+      .eq("customer_id", customerId).in("status", ["delivered", "collected"])
+      .order("created_at", { ascending: false }).limit(10);
+    if (error) throw error;
+    if (!orders?.length) return reply({ type: "text", body: `You have no completed orders yet.${hint}` });
+    return reply({
+      type: "list",
+      body: `Your latest completed orders. Choose one to open its order page and reorder.${hint}`,
+      button: "Completed orders",
+      sections: [{
+        title: "Completed",
+        rows: orders.map((order) => ({
+          id: `c:order:${order.id}`,
+          title: `Order #${formatOrderNumber(order)}`,
+          description: `R${(order.total_cents / 100).toFixed(2)} · ${new Date(order.created_at).toLocaleDateString("en-ZA")}`,
+        })),
+      }],
+    });
+  }
+  if (action.startsWith("c:order:")) {
+    const orderId = action.slice("c:order:".length);
+    const { data: order, error } = await admin.from("orders").select("id,number,service_number,status")
+      .eq("id", orderId).eq("customer_id", customerId).in("status", ["delivered", "collected"]).maybeSingle();
+    if (error) throw error;
+    if (!order) return reply({ type: "text", body: `That completed order was not found.${hint}` });
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+    if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required to send the order link.");
+    return reply({
+      type: "text",
+      body: `Order #${formatOrderNumber(order)} is ready to reorder. Open it and choose Reorder:\n${new URL(`/orders/${order.id}`, appUrl).toString()}${hint}`,
+    });
+  }
+  if (action === "c:parcel" || command === "parcel") {
+    await setState(session, "wa_parcel_pickup_address", { draft: {} });
+    return reply({ type: "text", body: `Type the pickup street address, or share the location pin using WhatsApp's attachment menu. I'll look up and show the formatted address for you to confirm.${hint}` });
+  }
+  return showCustomerMenu(reply);
+}
+
 async function sendVendorShareCards(
   input: WaIn,
   reply: Reply,
@@ -802,25 +1108,138 @@ async function processInbound(input: WaIn) {
     if (error) throw error;
     return reply({ type: "text", body: isOpen ? "You are open for orders." : "Your shop is closed for today." });
   }
+  const { data: identity, error: identityError } = await admin.from("profiles")
+    .select("id,role,phone_verified,full_name").eq("phone_e164", input.from).maybeSingle();
+  if (identityError) throw identityError;
+  if (identity?.phone_verified) {
+    const { error: contactError } = await admin.from("wa_contacts").upsert(
+      { phone_e164: input.from, user_id: identity.id, ...(input.conversationId ? { conversation_id: input.conversationId } : {}) },
+      { onConflict: "phone_e164" },
+    );
+    if (contactError) throw contactError;
+    if (identity.role === "admin") return handleAdminMessage(input, reply, identity.id);
+  }
   const { data: sessionData, error: sessionError } = await admin.from("wa_sessions").select("*").eq("phone_e164", input.from).maybeSingle();
   if (sessionError) throw sessionError;
   const session: Session = sessionData ?? { phone_e164: input.from, state: vendor ? "idle" : "ob_welcome", ctx: {}, vendor_id: vendor?.id ?? null };
   if (!sessionData) await setState(session, session.state);
-  if (session.state.startsWith("ob_") && session.state !== "ob_welcome") return handleOnboarding(input, session, reply);
+  if (session.state.startsWith("ob_") && session.state !== "ob_welcome" && vendor) return handleOnboarding(input, session, reply);
+  const sessionAction = input.replyId ?? "";
+  const sessionText = (input.text ?? input.caption ?? "").trim();
+  if (session.state === "wa_customer_name") {
+    if (sessionText.length < 2 || sessionText.length > 80) {
+      return reply({ type: "text", body: `Please type your full name (2–80 characters).${hint}` });
+    }
+    const userId = await ensureWhatsAppCustomer(input.from, sessionText);
+    await setState(session, "wa_customer_menu", {});
+    await reply({ type: "text", body: `Welcome to Fetcha, ${sessionText}. Your customer account is ready and this WhatsApp number is linked.${hint}` });
+    return handleCustomerMessage(input, userId, session, reply);
+  }
+  if (session.state === "wa_driver_name") {
+    if (sessionText.length < 2 || sessionText.length > 80) {
+      return reply({ type: "text", body: `Please type your full name (2–80 characters).${hint}` });
+    }
+    await setState(session, "wa_driver_vehicle", { fullName: sessionText });
+    return reply(buttons("What vehicle will you use for deliveries?", [
+      { id: "reg:driver:vehicle:car", title: "Car" },
+      { id: "reg:driver:vehicle:motorcycle", title: "Motorcycle" },
+      { id: "reg:driver:vehicle:bike", title: "Bicycle" },
+    ]));
+  }
+  if (session.state === "wa_driver_vehicle") {
+    const vehicleType = sessionAction.replace("reg:driver:vehicle:", "");
+    if (!["car", "motorcycle", "bike"].includes(vehicleType)) {
+      return reply({ type: "text", body: `Choose Car, Motorcycle or Bicycle using the buttons above.${hint}` });
+    }
+    const fullName = session.ctx.fullName;
+    if (typeof fullName !== "string") throw new Error("Driver application is missing the applicant name.");
+    await setState(session, "wa_driver_consent", { fullName, vehicleType });
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+    if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required for driver application terms.");
+    return reply(buttons(
+      `Before applying, review the Driver Terms (${new URL("/terms", appUrl).toString()}) and Privacy Policy (${new URL("/privacy", appUrl).toString()}). By tapping Agree, you consent to these terms and opt in to WhatsApp delivery alerts. Fetcha must approve your application before you can accept deliveries.`,
+      [{ id: "reg:driver:agree", title: "Agree and apply" }, { id: "reg:driver:cancel", title: "Cancel" }],
+    ));
+  }
+  if (session.state === "wa_driver_consent") {
+    if (sessionAction === "reg:driver:cancel") {
+      await setState(session, "ob_welcome", {});
+      return showFirstContactMenu(reply);
+    }
+    if (sessionAction !== "reg:driver:agree") {
+      return reply({ type: "text", body: `Review the driver terms and privacy policy, then choose Agree and apply or Cancel.${hint}` });
+    }
+    const fullName = session.ctx.fullName;
+    const vehicleType = session.ctx.vehicleType;
+    if (typeof fullName !== "string" || (vehicleType !== "car" && vehicleType !== "motorcycle" && vehicleType !== "bike")) {
+      throw new Error("Driver application is missing applicant details.");
+    }
+    const status = await submitWhatsAppDriverApplication(input.from, fullName, vehicleType);
+    await setState(session, "wa_driver_pending", {});
+    return reply({
+      type: "text",
+      body: status === "approved"
+        ? "Your driver application is already approved. Sign in to the Fetcha Driver app with this WhatsApp number."
+        : "Your driver application was submitted for Fetcha review. We’ll message this WhatsApp number when it is reviewed. You can message DRIVER to check your application or MENU for customer options.",
+    });
+  }
+  if (identity?.phone_verified && identity.role === "customer") {
+    if (command === "driver" || command === "driver sign-up" || command === "driver status") {
+      const { data: application, error } = await admin.from("driver_applications")
+        .select("status,admin_note").eq("user_id", identity.id).maybeSingle();
+      if (error) throw error;
+      if (application?.status === "pending") {
+        return reply({ type: "text", body: `Your driver application is being reviewed.${hint}` });
+      }
+      if (application?.status === "approved") {
+        return reply({ type: "text", body: `Your driver application is approved. Sign in to the Fetcha Driver app with this WhatsApp number.${hint}` });
+      }
+      await setState(session, "wa_driver_name", {});
+      return reply({ type: "text", body: `Let’s start your driver application. Driver accounts are reviewed before they can accept deliveries. What is your full name?${hint}` });
+    }
+    if (session.state.startsWith("ob_")) await setState(session, "wa_customer_menu", {});
+    return handleCustomerMessage(input, identity.id, session, reply);
+  }
+  if (identity?.phone_verified && identity.role === "driver") {
+    return handleDriverMessage(input, identity.id, session, reply, setState);
+  }
   if (!vendor) {
+    if (sessionAction === "role:customer" || command === "customer" || command === "customer sign-up") {
+      await setState(session, "wa_customer_name", {});
+      return reply({ type: "text", body: `Let’s create your Fetcha customer account. What is your full name? We’ll use this WhatsApp number for your account.${hint}` });
+    }
+    if (sessionAction === "role:driver" || command === "driver" || command === "driver sign-up") {
+      await setState(session, "wa_driver_name", {});
+      return reply({ type: "text", body: `Let’s start your driver application. Driver accounts are reviewed before they can accept deliveries. What is your full name?${hint}` });
+    }
+    if (sessionAction === "role:business" || command === "business" || command === "vendor") {
+      await setState(session, "ob_welcome", {});
+      return reply(buttons(
+        "I’ll guide you through your business name, shop categories, selling area, hours, menu, contact details, and optional verification uploads.",
+        [{ id: "ob:start", title: "Register my business" }, { id: "ob:help", title: "How it works" }],
+      ));
+    }
     if (command === "register" || (input.replyId ?? "") === "ob:start") {
       await setState(session, "ob_name", {});
       return reply({ type: "text", body: `Welcome to Fetcha. What is the name of your business?${hint}` });
     }
-    if (command === "help" || command === "menu" || (input.replyId ?? "") === "ob:help") {
+    if (session.state === "wa_driver_pending" || command === "driver") {
+      const { data: profile, error: profileError } = await admin.from("profiles")
+        .select("id").eq("phone_e164", input.from).maybeSingle();
+      if (profileError) throw profileError;
+      if (profile) {
+        const { data: application, error } = await admin.from("driver_applications")
+          .select("status,admin_note").eq("user_id", profile.id).maybeSingle();
+        if (error) throw error;
+        if (application) return reply({ type: "text", body: `Driver application status: ${application.status}.${application.admin_note ? ` Review note: ${application.admin_note}` : ""}${hint}` });
+      }
+    }
+    if (command === "help" || command === "menu" || command === "register" || (input.replyId ?? "") === "ob:help") {
       await setState(session, "ob_welcome", {});
-      return reply(buttons(
-        "I’ll guide you through your business name, shop categories, selling area, hours, menu, contact details, and optional verification uploads. At the end, I’ll send a private link to claim your vendor account in the app.",
-        [{ id: "ob:start", title: "Register my business" }],
-      ));
+      return showFirstContactMenu(reply);
     }
     await setState(session, "ob_welcome", {});
-    return reply(buttons("Welcome to Fetcha! Register your local food business or type HELP to learn more.", [{ id: "ob:start", title: "Register my business" }, { id: "ob:help", title: "How it works" }]));
+    return showFirstContactMenu(reply);
   }
   if ((command === "login" || command === "code") && vendor?.owner_id) {
     const { sendLoginCode } = await import("@/lib/otp");

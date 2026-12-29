@@ -179,6 +179,48 @@ describe("WhatsApp vendor interactive order actions", () => {
     );
   });
 
+  it("offers customer, driver, and business paths to an unrecognized first-time number", async () => {
+    mocks.maybeSingle.mockImplementation(async () => ({
+      data: null,
+      error: null,
+    }));
+
+    await handleInbound({ ...inbound, kind: "text", text: "Hello" });
+
+    expect(mocks.send).toHaveBeenLastCalledWith(
+      inbound.from,
+      expect.objectContaining({
+        type: "buttons",
+        buttons: [
+          expect.objectContaining({ id: "role:customer", title: "Customer sign-up" }),
+          expect.objectContaining({ id: "role:driver", title: "Driver sign-up" }),
+          expect.objectContaining({ id: "role:business", title: "Register a business" }),
+        ],
+      }),
+      inbound.messageId,
+    );
+  });
+
+  it("starts customer registration from the first-contact role button", async () => {
+    mocks.maybeSingle.mockImplementation(async () => ({ data: null, error: null }));
+
+    await handleInbound({
+      ...inbound,
+      kind: "button",
+      text: "Customer sign-up",
+      replyId: "role:customer",
+    });
+
+    expect(mocks.send).toHaveBeenLastCalledWith(
+      inbound.from,
+      expect.objectContaining({
+        type: "text",
+        body: expect.stringContaining("What is your full name?"),
+      }),
+      inbound.messageId,
+    );
+  });
+
   it("processes Accept by button ID even when Zernio also provides the button label as text", async () => {
     await handleInbound({
       ...inbound,
