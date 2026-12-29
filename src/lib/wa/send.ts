@@ -41,8 +41,11 @@ export async function sendWa(
         idempotencyKey,
       );
     } catch (templateError) {
+      if (templateUnavailable(templateError) && (!windowOpen || !contact?.conversation_id)) {
+        throw new HttpError(503, `The approved WhatsApp template "${template.name}" is unavailable.`, "whatsapp_template_unavailable");
+      }
       if (!windowOpen || !contact?.conversation_id) {
-        throw new HttpError(409, "The WhatsApp code template could not be sent. Message Fetcha on WhatsApp, then request a new code.", "whatsapp_window_closed");
+        throw templateError;
       }
       try {
         return await zernioProvider.send(

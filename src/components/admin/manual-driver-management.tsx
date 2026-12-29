@@ -73,6 +73,7 @@ export function ManualDriverManagement() {
   const [editForm, setEditForm] = useState<EditForm | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [resendingDriver, setResendingDriver] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -104,7 +105,7 @@ export function ManualDriverManagement() {
       });
       const body = await response.json() as {
         error?: string;
-        whatsapp?: { codeSent: boolean; welcomeSent: boolean; issue: "code_delivery_failed" | "message_window_closed" | "welcome_delivery_failed" | null };
+        whatsapp?: { codeSent: boolean; welcomeSent: boolean; issue: "code_delivery_failed" | "message_window_closed" | "welcome_template_unavailable" | "welcome_delivery_failed" | null };
       };
       if (!response.ok) throw new Error(body.error ?? "Could not create the driver account.");
       setForm(blankForm);
@@ -115,8 +116,10 @@ export function ManualDriverManagement() {
           : "Driver account created. The WhatsApp sign-in code was sent.");
         if (body.whatsapp.issue === "message_window_closed") {
           setError("WhatsApp only allows the approved sign-in code template outside an open 24-hour conversation. The driver login link could not be sent in a personalized message.");
+        } else if (body.whatsapp.issue === "welcome_template_unavailable") {
+          setError("The sign-in code was sent, but the configured driver onboarding WhatsApp template is unavailable. Approve it with the driver name and login link parameters, then resend onboarding below.");
         } else if (body.whatsapp.issue === "welcome_delivery_failed") {
-          setError("The WhatsApp sign-in code was sent, but the personalized onboarding message could not be delivered.");
+          setError("The WhatsApp sign-in code was sent, but the onboarding message could not be delivered. You can retry it below.");
         }
       } else {
         setMessage("Driver account created and marked as manually vetted.");
@@ -125,6 +128,20 @@ export function ManualDriverManagement() {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not create the driver account.");
     } finally { setBusy(false); }
+  }
+
+  async function resendOnboarding(driver: Driver) {
+    setResendingDriver(driver.user_id);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`/api/admin/drivers/${driver.user_id}/onboarding`, { method: "POST" });
+      const body = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not resend the onboarding message.");
+      setMessage(`The WhatsApp onboarding link was sent to ${driver.display_name}.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not resend the onboarding message.");
+    } finally { setResendingDriver(""); }
   }
 
   async function toggleHistory(driverId: string) {
@@ -192,7 +209,7 @@ export function ManualDriverManagement() {
     <article className="card manual-driver-create">
       <div>
         <h2 className="text-xl font-black">Add manually vetted driver</h2>
-        <p className="mt-1 text-sm text-[var(--text-2)]">Create a driver login and send a WhatsApp sign-in code. Email and password are optional; drivers can add them after signing in with WhatsApp.</p>
+        <p className="mt-1 text-sm text-[var(--text-2)]">Create a driver login and send a WhatsApp sign-in code and onboarding link. Email and password are optional; drivers can add them after signing in with WhatsApp.</p>
       </div>
       <form className="manual-driver-form" onSubmit={(event) => void createDriver(event)}>
         <label>First name<input className="field" required autoComplete="given-name" maxLength={60} value={form.firstName} onChange={(event) => setForm({ ...form, firstName: event.target.value })} /></label>
@@ -202,7 +219,7 @@ export function ManualDriverManagement() {
         <label className="manual-driver-wide">Residential address<input className="field" required autoComplete="street-address" minLength={5} maxLength={300} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label>
         <label>Email address <span>(optional)</span><input className="field" required={Boolean(form.password)} type="email" autoComplete="email" maxLength={254} value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
         <label>Initial password <span>(optional)</span><input className="field" required={Boolean(form.email)} type="password" autoComplete="new-password" minLength={10} maxLength={128} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /><small>Enter both email and password, or leave both blank for WhatsApp-code sign-in.</small></label>
-        <button className="btn btn-primary manual-driver-wide" type="submit" aria-busy={busy} disabled={busy}>{busy ? "Creating account…" : "Create driver and send WhatsApp code"}</button>
+        <button className="btn btn-primary manual-driver-wide" type="submit" aria-busy={busy} disabled={busy}>{busy ? "Creating account…" : "Create driver and send WhatsApp onboarding"}</button>
       </form>
     </article>
     {error && <p className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}
@@ -230,6 +247,9 @@ export function ManualDriverManagement() {
               <span className={driver.checklist.agreements ? "complete" : ""}>Agreements</span>
               <span className={driver.checklist.selfie ? "complete" : ""}>Selfie</span>
             </div>
+            <button type="button" className="manual-driver-history-toggle" onClick={() => void resendOnboarding(driver)} disabled={busy || Boolean(resendingDriver) || !driver.phone}>
+              {resendingDriver === driver.user_id ? "Sending onboarding…" : "Resend WhatsApp onboarding link"}
+            </button>
             <button type="button" className="manual-driver-history-toggle" onClick={() => startEdit(driver)} aria-expanded={editingDriver === driver.user_id}>
               {editingDriver === driver.user_id ? "Cancel profile edit" : "Edit driver details"}
             </button>

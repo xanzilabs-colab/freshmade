@@ -4,8 +4,8 @@ import { normalizePhone } from "@/lib/phone";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { DRIVER_PRIVACY_VERSION, DRIVER_TERMS_VERSION } from "@/lib/driver-onboarding";
 import { sendLoginCode } from "@/lib/otp";
-import { manualDriverAuthEmail, isManualDriverAuthEmail, manualDriverInputSchema, manualDriverWelcomeMessage } from "@/lib/manual-driver-auth";
-import { sendWa } from "@/lib/wa/send";
+import { manualDriverAuthEmail, isManualDriverAuthEmail, manualDriverInputSchema } from "@/lib/manual-driver-auth";
+import { sendManualDriverOnboarding } from "@/lib/manual-driver-onboarding";
 
 export async function GET() {
   try {
@@ -106,7 +106,7 @@ export async function POST(request: Request) {
     const whatsapp = {
       codeSent: false,
       welcomeSent: false,
-      issue: null as "code_delivery_failed" | "message_window_closed" | "welcome_delivery_failed" | null,
+      issue: null as "code_delivery_failed" | "message_window_closed" | "welcome_template_unavailable" | "welcome_delivery_failed" | null,
     };
     try {
       await sendLoginCode(phone, "driver");
@@ -120,17 +120,13 @@ export async function POST(request: Request) {
     }
     if (whatsapp.codeSent) {
       try {
-        const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-        if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required to send the driver login link.");
-        const loginUrl = new URL("/driver/login", appUrl).toString();
-        await sendWa(phone, {
-          type: "text",
-          body: manualDriverWelcomeMessage(fullName, loginUrl),
-        });
+        await sendManualDriverOnboarding(phone, fullName);
         whatsapp.welcomeSent = true;
       } catch (sendError) {
         if (sendError instanceof HttpError && sendError.code === "whatsapp_window_closed") {
           whatsapp.issue = "message_window_closed";
+        } else if (sendError instanceof HttpError && sendError.code === "whatsapp_template_unavailable") {
+          whatsapp.issue = "welcome_template_unavailable";
         } else {
           whatsapp.issue = "welcome_delivery_failed";
           console.error("Manual driver WhatsApp onboarding message could not be delivered.", {

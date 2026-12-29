@@ -77,6 +77,43 @@ describe("WhatsApp conversation window", () => {
     expect(mocks.send).not.toHaveBeenCalled();
   });
 
+  it("starts onboarding in a fresh conversation through its approved template", async () => {
+    mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
+
+    await expect(sendWa(
+      "+27815918802",
+      { type: "text", body: "Welcome. Finish setup: https://getfetcha.co.za/driver/login" },
+      { name: "manual_driver_onboarding", vars: ["Amahle Mokoena", "https://getfetcha.co.za/driver/login"] },
+      undefined,
+      { templateFirst: true },
+    )).resolves.toEqual({ id: "template-message-1" });
+
+    expect(mocks.sendTemplate).toHaveBeenCalledWith(
+      "+27815918802",
+      {
+        name: "manual_driver_onboarding",
+        lang: "en",
+        vars: ["Amahle Mokoena", "https://getfetcha.co.za/driver/login"],
+      },
+      undefined,
+    );
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it("reports an unavailable onboarding template instead of claiming the messaging window is closed", async () => {
+    mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
+    mocks.sendTemplate.mockRejectedValue(new Error('Approved WhatsApp template "manual_driver_onboarding" was not found.'));
+
+    await expect(sendWa(
+      "+27815918802",
+      { type: "text", body: "Welcome. Finish setup: https://getfetcha.co.za/driver/login" },
+      { name: "manual_driver_onboarding", vars: ["Amahle Mokoena", "https://getfetcha.co.za/driver/login"] },
+      undefined,
+      { templateFirst: true },
+    )).rejects.toMatchObject({ status: 503, code: "whatsapp_template_unavailable" });
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
   it("falls back to an in-window text message immediately when the OTP template fails", async () => {
     const message = { type: "text" as const, body: "Your Fetcha sign-in code is 123456." };
     mocks.sendTemplate.mockRejectedValue(new Error("Zernio could not send the template."));
@@ -92,7 +129,7 @@ describe("WhatsApp conversation window", () => {
     expect(mocks.send).toHaveBeenCalledWith("+27815918802", message, "otp-2:window-fallback");
   });
 
-  it("returns the existing WhatsApp window fallback if the template fails and no window is open", async () => {
+  it("surfaces the template failure instead of misreporting a closed WhatsApp window", async () => {
     mocks.maybeSingle.mockResolvedValue({
       data: { last_inbound_at: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(), conversation_id: "conversation-1" },
       error: null,
@@ -105,7 +142,7 @@ describe("WhatsApp conversation window", () => {
       { name: "login_code", vars: ["123456"] },
       undefined,
       { templateFirst: true },
-    )).rejects.toMatchObject({ status: 409, code: "whatsapp_window_closed" });
+    )).rejects.toThrow("Zernio could not send the template.");
 
     expect(mocks.send).not.toHaveBeenCalled();
   });
