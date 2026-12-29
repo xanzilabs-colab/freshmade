@@ -29,7 +29,7 @@ describe("manual driver WhatsApp onboarding", () => {
         type: "text",
         body: "Hi Amahle Mokoena, Fetcha has invited you to complete your driver profile. Use the page at https://getfetcha.co.za/driver/account to continue. Contact Fetcha support if you need help.",
       },
-      { name: "manual_driver_onboarding_v2", vars: ["Amahle Mokoena", "https://getfetcha.co.za/driver/account"] },
+      { name: "manual_driver_onboarding_v3", vars: ["Amahle Mokoena", "https://getfetcha.co.za/driver/account"] },
       undefined,
       { templateFirst: true },
     );
@@ -44,7 +44,7 @@ describe("manual driver WhatsApp onboarding", () => {
     expect(mocks.sendWa).toHaveBeenCalledWith(
       "+27821234567",
       expect.objectContaining({ type: "text", body: expect.not.stringMatching(/login|code|password|welcome/i) }),
-      { name: "manual_driver_onboarding_v2", vars: ["Amahle Mokoena", "https://getfetcha.co.za/driver/account"] },
+      { name: "manual_driver_onboarding_v3", vars: ["Amahle Mokoena", "https://getfetcha.co.za/driver/account"] },
       undefined,
       { templateFirst: true },
     );

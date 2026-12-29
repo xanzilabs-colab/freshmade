@@ -83,7 +83,7 @@ describe("WhatsApp conversation window", () => {
     await expect(sendWa(
       "+27815918802",
       { type: "text", body: "Hi Amahle Mokoena, Fetcha has invited you to complete your driver profile. Use the page at https://getfetcha.co.za/driver/account to continue. Contact Fetcha support if you need help." },
-      { name: "manual_driver_onboarding_v2", vars: ["Amahle Mokoena", "https://getfetcha.co.za/driver/account"] },
+      { name: "manual_driver_onboarding_v3", vars: ["Amahle Mokoena", "https://getfetcha.co.za/driver/account"] },
       undefined,
       { templateFirst: true },
     )).resolves.toEqual({ id: "template-message-1" });
@@ -91,7 +91,7 @@ describe("WhatsApp conversation window", () => {
     expect(mocks.sendTemplate).toHaveBeenCalledWith(
       "+27815918802",
       {
-        name: "manual_driver_onboarding_v2",
+        name: "manual_driver_onboarding_v3",
         lang: "en",
         vars: ["Amahle Mokoena", "https://getfetcha.co.za/driver/account"],
       },
@@ -102,12 +102,12 @@ describe("WhatsApp conversation window", () => {
 
   it("reports an unavailable onboarding template instead of claiming the messaging window is closed", async () => {
     mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
-    mocks.sendTemplate.mockRejectedValue(new Error('Approved WhatsApp template "manual_driver_onboarding_v2" was not found.'));
+    mocks.sendTemplate.mockRejectedValue(new Error('Approved WhatsApp template "manual_driver_onboarding_v3" was not found.'));
 
     await expect(sendWa(
       "+27815918802",
       { type: "text", body: "Hi Amahle Mokoena, Fetcha has invited you to complete your driver profile. Use the page at https://getfetcha.co.za/driver/account to continue. Contact Fetcha support if you need help." },
-      { name: "manual_driver_onboarding_v2", vars: ["Amahle Mokoena", "https://getfetcha.co.za/driver/account"] },
+      { name: "manual_driver_onboarding_v3", vars: ["Amahle Mokoena", "https://getfetcha.co.za/driver/account"] },
       undefined,
       { templateFirst: true },
     )).rejects.toMatchObject({ status: 503, code: "whatsapp_template_unavailable" });
