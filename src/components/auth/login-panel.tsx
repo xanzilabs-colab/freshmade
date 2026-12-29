@@ -136,8 +136,8 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
               setCode("");
               throw sessionError;
             }
-            router.replace("/vendor");
-            router.refresh();
+            window.location.replace("/vendor");
+            return;
           } else if (result.created) {
             router.push("/vendor");
             router.refresh();
