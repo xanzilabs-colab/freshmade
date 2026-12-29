@@ -1,22 +1,32 @@
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "@/lib/errors";
-import { sendDriverSignupCode, sendLoginCode, sendVendorPhoneLinkCode } from "@/lib/otp";
+import { sendDriverSignupCode, sendLoginCode, sendVendorPhoneLinkCode, verifyVendorCode } from "@/lib/otp";
 
 const mocks = vi.hoisted(() => ({
   supabaseAdmin: vi.fn(),
+  supabaseServer: vi.fn(),
   from: vi.fn(),
   select: vi.fn(),
   eq: vi.fn(),
   not: vi.fn(),
   gte: vi.fn(),
   insert: vi.fn(),
+  update: vi.fn(),
   delete: vi.fn(),
+  is: vi.fn(),
+  gt: vi.fn(),
+  order: vi.fn(),
+  limit: vi.fn(),
   maybeSingle: vi.fn(),
+  getUserById: vi.fn(),
+  generateLink: vi.fn(),
   sendWa: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ supabaseAdmin: mocks.supabaseAdmin }));
+vi.mock("@/lib/supabase/server", () => ({ supabaseServer: mocks.supabaseServer }));
 vi.mock("@/lib/wa/send", () => ({ sendWa: mocks.sendWa }));
 
 const previousCronSecret = process.env.CRON_SECRET;
@@ -31,18 +41,33 @@ beforeEach(() => {
     not: mocks.not,
     gte: mocks.gte,
     insert: mocks.insert,
+    update: mocks.update,
     delete: mocks.delete,
+    is: mocks.is,
+    gt: mocks.gt,
+    order: mocks.order,
+    limit: mocks.limit,
     maybeSingle: mocks.maybeSingle,
   };
   mocks.select.mockReturnValue(query);
   mocks.eq.mockReturnValue(query);
   mocks.not.mockReturnValue(query);
   mocks.gte.mockReturnValue(query);
+  mocks.update.mockReturnValue(query);
   mocks.delete.mockReturnValue(query);
+  mocks.is.mockReturnValue(query);
+  mocks.gt.mockReturnValue(query);
+  mocks.order.mockReturnValue(query);
+  mocks.limit.mockReturnValue(query);
   mocks.insert.mockResolvedValue({ error: null });
   mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
   mocks.from.mockReturnValue(query);
-  mocks.supabaseAdmin.mockReturnValue({ from: mocks.from });
+  mocks.supabaseAdmin.mockReturnValue({
+    from: mocks.from,
+    auth: { admin: { getUserById: mocks.getUserById, generateLink: mocks.generateLink } },
+  });
+  mocks.getUserById.mockResolvedValue({ data: { user: { email: "vendor@example.com" } }, error: null });
+  mocks.generateLink.mockResolvedValue({ data: { properties: { hashed_token: "browser-session-token" } }, error: null });
   mocks.sendWa.mockResolvedValue({ id: "message-1" });
 });
 
@@ -122,6 +147,27 @@ describe("vendor WhatsApp code requests", () => {
     );
     const template = mocks.sendWa.mock.calls[0]?.[2];
     expect(template.vars[0]).toBe(template.vars[1]);
+  });
+
+  it("returns a one-time session token for the browser to establish the vendor login", async () => {
+    const phone = "+27815918802";
+    const code = "123456";
+    const codeHash = createHash("sha256")
+      .update(`${phone}:${code}:${process.env.CRON_SECRET}`)
+      .digest("hex");
+    mocks.maybeSingle
+      .mockResolvedValueOnce({ data: { id: "code-1", code_hash: codeHash, attempts: 0 }, error: null })
+      .mockResolvedValueOnce({ data: { owner_id: "vendor-user" }, error: null })
+      .mockResolvedValueOnce({ data: { id: "code-1" }, error: null });
+
+    await expect(verifyVendorCode(phone, code)).resolves.toEqual({
+      phone,
+      sessionTokenHash: "browser-session-token",
+    });
+
+    expect(mocks.generateLink).toHaveBeenCalledWith({ type: "magiclink", email: "vendor@example.com" });
+    expect(mocks.update).toHaveBeenCalledWith({ consumed_at: expect.any(String) });
+    expect(mocks.supabaseServer).not.toHaveBeenCalled();
   });
 
   it("uses a verified vendor profile phone when the shop WhatsApp field is not linked", async () => {

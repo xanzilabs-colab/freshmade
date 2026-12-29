@@ -98,7 +98,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
           });
-          const result = await response.json() as { error?: string; code?: string; whatsappUrl?: string; verified?: boolean; created?: boolean; needsSignup?: boolean };
+          const result = await response.json() as { error?: string; code?: string; whatsappUrl?: string; verified?: boolean; created?: boolean; needsSignup?: boolean; sessionTokenHash?: string };
           if (!response.ok) {
             if (!sent && (result.code === "whatsapp_window_closed" || result.code === "whatsapp_window_closed_signup") && result.whatsappUrl) {
               const isSignupFallback = result.code === "whatsapp_window_closed_signup";
@@ -120,7 +120,24 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             }
             setSent(true);
             if (signingUp) setSignupNotice("A verification code has been sent. Enter your details below to create your vendor account.");
-          } else if (result.verified || result.created) {
+          } else if (result.verified && !signingUp) {
+            if (!result.sessionTokenHash) {
+              setSent(false);
+              setCode("");
+              throw new Error("Could not establish your vendor session. Request a new WhatsApp code.");
+            }
+            const { error: sessionError } = await supabase.auth.verifyOtp({
+              token_hash: result.sessionTokenHash,
+              type: "magiclink",
+            });
+            if (sessionError) {
+              setSent(false);
+              setCode("");
+              throw sessionError;
+            }
+            router.replace("/vendor");
+            router.refresh();
+          } else if (result.created) {
             router.push("/vendor");
             router.refresh();
           }
