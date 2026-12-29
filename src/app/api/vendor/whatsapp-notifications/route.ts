@@ -15,7 +15,8 @@ async function getVerifiedVendorPhone(userId: string, vendor: { id: string; what
   if (error) throw error;
   return {
     phone: vendor.whatsapp_e164,
-    phoneVerified: Boolean(vendor.whatsapp_e164 && profile.phone_e164 === vendor.whatsapp_e164 && profile.phone_verified),
+    phoneVerified: Boolean(vendor.whatsapp_e164 && profile.phone_verified
+      && (!profile.phone_e164 || profile.phone_e164 === vendor.whatsapp_e164)),
   };
 }
 

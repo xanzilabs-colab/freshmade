@@ -4,13 +4,16 @@ import { HttpError } from "./errors";
 import { supabaseAdmin } from "./supabase/admin";
 import { supabaseServer } from "./supabase/server";
 import { oneRelation } from "./supabase/relations";
+import appConfig from "../../config/fetcha-apps.json";
 
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
 export async function createClaimLink(vendorId: string, phone: string) {
+  const vendorHost = appConfig.portalHosts.find(({ role }) => role === "vendor")?.host;
+  if (!vendorHost) throw new Error("Vendor portal host is not configured.");
   const token = randomBytes(32).toString("base64url");
   const { error } = await supabaseAdmin().from("vendor_claim_tokens").insert({ token_hash: digest(token), vendor_id: vendorId, phone_e164: phone, purpose: "claim", expires_at: new Date(Date.now() + 24 * 60 * 60_000).toISOString() });
   if (error) throw error;
-  return `${process.env.NEXT_PUBLIC_APP_URL}/vendor/claim/${token}`;
+  return `https://${vendorHost}/vendor/claim/${token}`;
 }
 
 export async function completeClaim(token: string, password?: string) {
@@ -23,11 +26,24 @@ export async function completeClaim(token: string, password?: string) {
   const vendor = oneRelation(claim.vendors);
   if (!vendor) throw new HttpError(404, "Business profile not found.");
   if (vendor.owner_id) throw new HttpError(409, "This business is already claimed.");
+  const { data: existingProfile, error: existingProfileError } = await admin.from("profiles")
+    .select("id").eq("phone_e164", claim.phone_e164).maybeSingle();
+  if (existingProfileError) throw existingProfileError;
   const email = vendor.email ?? `v${claim.phone_e164.replace(/\D/g, "")}@vendors.freshamade.co.za`;
   const { data: created, error: createError } = await admin.auth.admin.createUser({ email, password: password ?? randomBytes(32).toString("base64url"), email_confirm: true });
   if (createError || !created.user) throw new HttpError(500, "Could not create your vendor account.");
-  const { error: profileError } = await admin.from("profiles").update({ role: "vendor", phone_e164: claim.phone_e164, phone_verified: true, full_name: vendor.business_name, is_guest: false }).eq("id", created.user.id);
-  if (profileError) throw profileError;
+  const { error: profileError } = await admin.from("profiles").update({
+    role: "vendor",
+    phone_e164: existingProfile ? null : claim.phone_e164,
+    phone_verified: true,
+    full_name: vendor.business_name,
+    is_guest: false,
+  }).eq("id", created.user.id);
+  if (profileError) {
+    const { error: deleteError } = await admin.auth.admin.deleteUser(created.user.id);
+    if (deleteError) console.error("Could not remove vendor account after claim profile update failed.", deleteError);
+    throw profileError;
+  }
   const { data: claimedVendor, error: vendorError } = await admin.from("vendors").update({ owner_id: created.user.id }).eq("id", vendor.id).is("owner_id", null).select("id").maybeSingle();
   if (vendorError) {
     await admin.auth.admin.deleteUser(created.user.id);

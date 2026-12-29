@@ -15,7 +15,8 @@ export async function GET() {
     if (error) throw error;
     return Response.json({
       phone: vendor.whatsapp_e164,
-      verified: Boolean(vendor.whatsapp_e164 && profile.phone_e164 === vendor.whatsapp_e164 && profile.phone_verified),
+      verified: Boolean(vendor.whatsapp_e164 && profile.phone_verified
+        && (!profile.phone_e164 || profile.phone_e164 === vendor.whatsapp_e164)),
     });
   } catch (error) {
     return toResponse(error);
