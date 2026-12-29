@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isManualDriverAuthEmail, manualDriverAuthEmail, manualDriverInputSchema, manualDriverWelcomeMessage } from "@/lib/manual-driver-auth";
+import { isManualDriverAuthEmail, manualDriverAuthEmail, manualDriverInputSchema, manualDriverOnboardingMessage } from "@/lib/manual-driver-auth";
 
 describe("manual driver WhatsApp sign-in", () => {
   it("creates a private auth email alias from a normalized phone number", () => {
@@ -12,11 +12,10 @@ describe("manual driver WhatsApp sign-in", () => {
     expect(() => manualDriverAuthEmail("082 123 4567")).toThrow("normalized South African phone number");
   });
 
-  it("formats a personalized welcome with the driver login link", () => {
-    const message = manualDriverWelcomeMessage("Amahle Mokoena", "https://getfetcha.co.za/driver/login");
-    expect(message).toContain("Hello Amahle Mokoena, welcome to Fetcha!");
-    expect(message).toContain("https://getfetcha.co.za/driver/login");
-    expect(message).toContain("WhatsApp code sent to you");
+  it("formats a plain Utility invite with the driver profile URL and no authentication wording", () => {
+    const message = manualDriverOnboardingMessage("Amahle Mokoena", "https://getfetcha.co.za/driver/account");
+    expect(message).toBe("Hi Amahle Mokoena, you've been invited to drive for Fetcha. Finish your driver profile here: https://getfetcha.co.za/driver/account");
+    expect(message).not.toMatch(/login|code|password|welcome/i);
   });
 
   it("allows WhatsApp-only driver creation but requires email and password together when provided", () => {

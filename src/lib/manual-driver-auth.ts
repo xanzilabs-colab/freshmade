@@ -33,6 +33,6 @@ export function isManualDriverAuthEmail(email: string | null | undefined): email
   return typeof email === "string" && DRIVER_AUTH_EMAIL_PATTERN.test(email);
 }
 
-export function manualDriverWelcomeMessage(fullName: string, loginUrl: string) {
-  return `Hello ${fullName}, welcome to Fetcha!\n\nComplete your driver setup and sign in here: ${loginUrl}\n\nUse the WhatsApp code sent to you, or your email and password if those were set up. Never share your sign-in code.`;
+export function manualDriverOnboardingMessage(fullName: string, profileUrl: string) {
+  return `Hi ${fullName}, you've been invited to drive for Fetcha. Finish your driver profile here: ${profileUrl}`;
 }

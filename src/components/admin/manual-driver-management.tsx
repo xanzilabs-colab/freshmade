@@ -112,12 +112,12 @@ export function ManualDriverManagement() {
       await load();
       if (body.whatsapp?.codeSent) {
         setMessage(body.whatsapp.welcomeSent
-          ? "Driver account created. The WhatsApp sign-in code and personalized onboarding link were sent."
+          ? "Driver account created. The WhatsApp sign-in code and driver profile link were sent."
           : "Driver account created. The WhatsApp sign-in code was sent.");
         if (body.whatsapp.issue === "message_window_closed") {
-          setError("WhatsApp only allows the approved sign-in code template outside an open 24-hour conversation. The driver login link could not be sent in a personalized message.");
+          setError("The driver profile invite could not be delivered. Check that the approved Utility template is available, then resend the onboarding message.");
         } else if (body.whatsapp.issue === "welcome_template_unavailable") {
-          setError("The sign-in code was sent, but the configured driver onboarding WhatsApp template is unavailable. Approve it with the driver name and login link parameters, then resend onboarding below.");
+          setError("The sign-in code was sent, but the driver onboarding Utility template is unavailable. Approve manual_driver_onboarding_v2 with the driver name and profile URL parameters, then resend onboarding below.");
         } else if (body.whatsapp.issue === "welcome_delivery_failed") {
           setError("The WhatsApp sign-in code was sent, but the onboarding message could not be delivered. You can retry it below.");
         }
