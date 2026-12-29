@@ -8,6 +8,8 @@ type DriverWalletEntry = {
   id: string;
   order_id: string | null;
   parcel_id: string | null;
+  shop_run_id: string | null;
+  entry_type: string;
   order_number: string | null;
   amount_cents: number;
   status: string;
@@ -21,7 +23,7 @@ export async function getDriverWallet(userId: string, isDemo: boolean): Promise<
   if (!isDemo) {
     const [{ data: entries, error }, { data: totals, error: totalsError }] = await Promise.all([
       supabaseAdmin().from("driver_ledger_entries")
-        .select("id,order_id,parcel_id,amount_cents,available_at,memo,created_at")
+        .select("id,order_id,parcel_id,shop_run_id,entry_type,amount_cents,available_at,memo,created_at")
         .eq("driver_id", userId).is("voided_at", null).order("created_at", { ascending: false }).limit(100),
       supabaseAdmin().rpc("driver_wallet_totals", { p_driver: userId }).single(),
     ]);
@@ -63,7 +65,14 @@ export async function getDriverWallet(userId: string, isDemo: boolean): Promise<
     : { data: [], error: null };
   if (ordersError) throw ordersError;
   const orderNumbers = new Map((orders ?? []).map((order) => [order.id, order.service_number ?? String(order.number)]));
-  const activity: DriverWalletEntry[] = entries.map((entry) => ({ ...entry, id: entry.order_id, parcel_id: null, order_number: orderNumbers.get(entry.order_id) ?? null }));
+  const activity: DriverWalletEntry[] = entries.map((entry) => ({
+    ...entry,
+    id: entry.order_id,
+    parcel_id: null,
+    shop_run_id: null,
+    entry_type: "earning",
+    order_number: orderNumbers.get(entry.order_id) ?? null,
+  }));
   return {
     available_cents: entries.filter((entry) => entry.status === "available").reduce((total, entry) => total + entry.amount_cents, 0),
     pending_cents: entries.filter((entry) => entry.status === "pending").reduce((total, entry) => total + entry.amount_cents, 0),

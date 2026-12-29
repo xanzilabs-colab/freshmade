@@ -18,7 +18,7 @@ type DriverProfile = {
   manually_onboarded: boolean;
   onboarding_complete: boolean;
 };
-type WalletEntry = { order_id: string | null; parcel_id: string | null; order_number: string | null; amount_cents: number; status: string; memo: string; created_at: string };
+type WalletEntry = { order_id: string | null; parcel_id: string | null; shop_run_id: string | null; entry_type: string; order_number: string | null; amount_cents: number; status: string; memo: string; created_at: string };
 type DriverWallet = { available_cents: number; pending_cents: number; entries: WalletEntry[] };
 type DriverPortalContextValue = {
   profile: DriverProfile | null;

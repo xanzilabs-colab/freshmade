@@ -17,6 +17,8 @@ import { isTomTomAvailable, route as tomTomRoute, type MapBounds, type MapPoint,
 import { OpenStreetMapCanvas } from "@/components/maps/openstreetmap-canvas";
 import { usePolling } from "@/lib/polling/usePolling";
 import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
+import { DEFAULT_DRIVER_TIP_RAND, wholeRandTipCents, type DriverTipSelection } from "@/lib/driver-tips";
+import { DriverTipSelector } from "./driver-tip-selector";
 
 const DeliveryLocationPicker = dynamic(() => import("@/components/DeliveryLocationPicker"), { ssr: false });
 const PARCEL_TRACKING_REFRESH_MS = 3_000;
@@ -42,6 +44,7 @@ type Parcel = {
   payment_collected_at?: string | null;
   parcel_price_cents?: number;
   service_fee_cents?: number;
+  tip_amount?: number;
   fare_cents: number;
   cash_collected_at?: string | null;
   driver_arrived_at?: string | null;
@@ -202,6 +205,11 @@ export function ParcelRequest() {
   const [description, setDescription] = useState("");
   const [payer, setPayer] = useState<"sender" | "recipient">("sender");
   const [paymentOption, setPaymentOption] = useState<PaymentOption>("card");
+  const [tipSelection, setTipSelection] = useState<DriverTipSelection>({
+    amountCents: wholeRandTipCents(DEFAULT_DRIVER_TIP_RAND),
+    custom: false,
+  });
+  const [tipValid, setTipValid] = useState(true);
   const [savedCards, setSavedCards] = useState<SavedCard[]>([]);
   const [savedPaymentMethodId, setSavedPaymentMethodId] = useState("");
   const [saveCard, setSaveCard] = useState(false);
@@ -232,6 +240,7 @@ export function ParcelRequest() {
     ? `https://wa.me/${createdRecipientDigits}?text=${encodeURIComponent(createdShareText)}`
     : null;
   const quote = parcelQuote(size);
+  const payableTotalCents = quote.totalCents + tipSelection.amountCents;
 
   useEffect(() => {
     try {
@@ -303,6 +312,7 @@ export function ParcelRequest() {
           pickupLat: pickupPoint?.lat, pickupLng: pickupPoint?.lng,
           dropoffAddress, dropoffLandmark, dropoffLat: dropoffPoint?.lat, dropoffLng: dropoffPoint?.lng,
           recipientName, recipientPhone, payer, whatsappUpdatesEnabled, paymentOption,
+          tipAmount: tipSelection.amountCents / 100,
           ...(paymentOption === "saved_card" ? { savedPaymentMethodId } : {}),
           saveCard: paymentOption === "card" && saveCard,
           cardNickname: paymentOption === "card" ? cardNickname : undefined,
@@ -460,6 +470,13 @@ export function ParcelRequest() {
 
           {/* PAYMENT + CONFIRMATION */}
           <div className="fp-paycard">
+            <DriverTipSelector value={tipSelection} onChange={setTipSelection} onValidityChange={setTipValid} />
+            <div className="fp-fare-summary" aria-label="Parcel total breakdown">
+              <div><span>Parcel fare</span><span>{money(quote.parcelPriceCents)}</span></div>
+              <div><span>Service fee</span><span>{money(quote.serviceFeeCents)}</span></div>
+              <div><span>Driver tip</span><span>{money(tipSelection.amountCents)}</span></div>
+              <div className="is-total"><span>Total to pay</span><strong>{money(payableTotalCents)}</strong></div>
+            </div>
             <h2>Payment method</h2>
             <div role="radiogroup" aria-label="Parcel payment method">
               {[walletOption, "card", "pay_online", "cash_delivery"].map((option) => {
@@ -508,8 +525,8 @@ export function ParcelRequest() {
 
           {/* STICKY REQUEST BAR */}
           <div className="fp-submit">
-            <div className="fp-sum"><small>{PARCEL_SIZES[size].label} · includes {money(PARCEL_SERVICE_FEE_CENTS)} service fee</small><b>{money(quote.totalCents)}</b></div>
-            <button className="fp-btn" type="submit" disabled={busy || !confirmed || Boolean(created) || uploadingImages > 0 || failedImages > 0}>{busy ? "Requesting rider…" : uploadingImages > 0 ? "Uploading photos…" : failedImages > 0 ? "Retry photos first" : "Request rider"}</button>
+            <div className="fp-sum"><small>{PARCEL_SIZES[size].label} · includes {money(PARCEL_SERVICE_FEE_CENTS)} service fee and {money(tipSelection.amountCents)} tip</small><b>{money(payableTotalCents)}</b></div>
+            <button className="fp-btn" type="submit" disabled={busy || !confirmed || !tipValid || Boolean(created) || uploadingImages > 0 || failedImages > 0}>{busy ? "Requesting rider…" : uploadingImages > 0 ? "Uploading photos…" : failedImages > 0 ? "Retry photos first" : "Request rider"}</button>
           </div>
         </form>
       </div>
@@ -705,6 +722,7 @@ export function ParcelTracking({ id }: { id: string }) {
                   : `Fare is due from the ${parcel.payer} to the driver.`}</div>
             <div className="fp-kv"><span>Parcel fare</span><span>{money(parcel.parcel_price_cents ?? parcel.fare_cents)}</span></div>
             <div className="fp-kv"><span>Service fee</span><span>{money(parcel.service_fee_cents ?? PARCEL_SERVICE_FEE_CENTS)}</span></div>
+            {parcel.tip_amount ? <div className="fp-kv"><span>Driver tip</span><span>{money(Math.round(parcel.tip_amount * 100))}</span></div> : null}
             <div className="fp-kv is-t"><span>Total</span><span>{money(parcel.fare_cents)}</span></div>
 
             <h2>Handover codes</h2>

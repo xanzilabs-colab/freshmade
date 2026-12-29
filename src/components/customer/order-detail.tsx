@@ -35,6 +35,7 @@ type Order = {
   subtotal_cents: number;
   discount_cents: number;
   delivery_fee_cents: number;
+  tip_amount?: number | null;
   delivery_landmark: string | null;
   delivery_note: string | null;
   contact_name: string;
@@ -327,6 +328,7 @@ export function OrderDetail({ id }: { id: string }) {
         {order.discount_cents > 0 && <div className="cm-summary-row cm-summary-row--saving"><span>Promo</span><strong>−{zar(order.discount_cents)}</strong></div>}
         <div className="cm-summary-row"><span>{collection ? "Collection" : "Delivery fee"}</span><strong>{order.delivery_fee_cents ? zar(order.delivery_fee_cents) : "Free"}</strong></div>
         <div className="cm-summary-row"><span>Service fee</span><strong>{zar(serviceFee)}</strong></div>
+        {order.tip_amount ? <div className="cm-summary-row"><span>Driver tip</span><strong>{zar(Math.round(order.tip_amount * 100))}</strong></div> : null}
         <div className="cm-summary-row cm-summary-total"><span>Total</span><strong>{zar(total)}</strong></div>
       </section>
 

@@ -7,10 +7,12 @@ import { assertPaymentProviderReady, getPayments } from "@/lib/payments";
 import { dispatchShopListNotifications } from "@/lib/notify";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { publicAppUrl } from "@/lib/public-app-url";
+import { MAX_DRIVER_TIP_RAND } from "@/lib/driver-tips";
 
 const Input = z.object({
   paymentOption: z.enum(["wallet", "card", "pay_online"]).default("wallet"),
   idempotencyKey: z.string().uuid(),
+  tipAmount: z.number().int().min(0).max(MAX_DRIVER_TIP_RAND).default(0),
 });
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -21,7 +23,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const input = Input.parse(await request.json());
     const admin = supabaseAdmin();
     const { data: list, error: listError } = await admin.from("shop_lists")
-      .select("id,owner_id,name,status,payment_status,total_cents,delivery_lat,delivery_lng,delivery_address_text")
+      .select("id,owner_id,name,status,payment_status,total_cents,tip_amount,delivery_lat,delivery_lng,delivery_address_text")
       .eq("id", id).eq("owner_id", user.id).maybeSingle();
     if (listError) throw listError;
     if (!list) throw new HttpError(404, "Shop List not found.");
@@ -63,7 +65,29 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       || !run.claim_expires_at || Date.parse(run.claim_expires_at) <= Date.now()) {
       throw new HttpError(409, "This shopper's 15-minute payment window has expired. Wait for another shopper to accept the request.");
     }
-    const submitted = { total_cents: list.total_cents };
+    const { data: priorAttempt, error: priorError } = await admin.from("shop_list_payment_attempts")
+      .select("payment_transaction_id,status,redirect_url").eq("idempotency_key", input.idempotencyKey).maybeSingle();
+    if (priorError) throw priorError;
+    if (priorAttempt) {
+      if (priorAttempt.redirect_url) return Response.json({ status: priorAttempt.status, redirectUrl: priorAttempt.redirect_url });
+      if (priorAttempt.status === "paid") return Response.json({ status: "paid", listId: id });
+      throw new HttpError(409, "This payment is still processing. Refresh your Shop List shortly.");
+    }
+
+    const { data: pricedList, error: tipError } = await admin.rpc("set_shop_list_tip", {
+      p_list_id: id,
+      p_customer_id: user.id,
+      p_tip_amount: input.tipAmount,
+    });
+    if (tipError) {
+      const messages: Record<string, string> = {
+        shop_list_not_payable: "This Shop List is no longer payable.",
+        shop_list_total_exceeds_payment_limit: "This Shop List total is too high to pay.",
+      };
+      throw new HttpError(409, messages[tipError.message] ?? "Could not save the driver tip.");
+    }
+    if (!pricedList) throw new Error("The Shop List total could not be recalculated.");
+    const submitted = { total_cents: pricedList.total_cents };
 
     if (input.paymentOption === "wallet") {
       const { data: existingWallet, error: walletReadError } = await admin.from("customer_wallets")
@@ -77,7 +101,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const { data: wallet, error: walletError } = await admin.from("customer_wallets")
         .select("balance_cents").eq("customer_id", user.id).single();
       if (walletError) throw walletError;
-      if (wallet.balance_cents < list.total_cents) {
+      if (wallet.balance_cents < submitted.total_cents) {
         throw new HttpError(
           409,
           "Your wallet balance changed before payment. Add funds or choose another payment method.",
@@ -101,16 +125,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         throw new HttpError(409, "Your Fetcha wallet balance is too low. Add funds or choose another payment method.", "wallet_insufficient");
       }
       if (payment?.status === "paid") await dispatchShopListNotifications(id);
-      return Response.json({ status: payment?.status ?? "paid", listId: id });
-    }
-
-    const { data: priorAttempt, error: priorError } = await admin.from("shop_list_payment_attempts")
-      .select("payment_transaction_id,status,redirect_url").eq("idempotency_key", input.idempotencyKey).maybeSingle();
-    if (priorError) throw priorError;
-    if (priorAttempt) {
-      if (priorAttempt.redirect_url) return Response.json({ status: priorAttempt.status, redirectUrl: priorAttempt.redirect_url });
-      if (priorAttempt.status === "paid") return Response.json({ status: "paid", listId: id });
-      throw new HttpError(409, "This payment is still processing. Refresh your Shop List shortly.");
+      return Response.json({
+        status: payment?.status ?? "paid",
+        listId: id,
+        totalCents: submitted.total_cents,
+        tipAmount: input.tipAmount,
+      });
     }
 
     const email = user.email;

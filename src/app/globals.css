@@ -5953,6 +5953,23 @@ body.is-landing .m-sign{border-radius:0!important}
 .cm-shoplist-sumline.is-total span{color:var(--sl-ink);font-size:20px;font-weight:800}
 .cm-shoplist-sumline.is-total strong{font-size:20px}
 .cm-shoplist-fine{margin:10px 0 0;color:var(--sl-faint);font-size:12.5px;line-height:1.4}
+.cm-driver-tip{display:grid;gap:10px;margin:0 0 16px;padding:16px;border:1px solid var(--fm-line);border-radius:16px;background:#fff}
+.cm-driver-tip-heading h2{margin:0;font-size:18px;font-weight:800}
+.cm-driver-tip-heading p{margin:3px 0 0;color:var(--fm-mute);font-size:13px}
+.cm-driver-tip-options{display:flex;flex-wrap:wrap;gap:8px}
+.cm-driver-tip-pill{min-width:58px;padding:9px 13px;border:1px solid var(--fm-line);border-radius:999px;background:#fff;color:var(--fm-ink);font-size:14px;font-weight:700}
+.cm-driver-tip-pill.is-selected{border-color:var(--fm-teal);background:var(--fm-teal);color:#fff}
+.cm-driver-tip-pill:focus-visible{outline:3px solid rgba(0,96,96,.22);outline-offset:2px}
+.cm-driver-tip-custom{display:grid;gap:6px;color:var(--fm-ink);font-size:13px;font-weight:700}
+.cm-driver-tip-input{display:flex;align-items:center;gap:8px;max-width:220px;padding:0 12px;border:1px solid var(--fm-line);border-radius:10px;background:#fff}
+.cm-driver-tip-input>span{color:var(--fm-mute)}
+.cm-driver-tip-input input{width:100%;min-width:0;padding:10px 0;border:0;background:transparent;color:var(--fm-ink);font:inherit}
+.cm-driver-tip-input input:focus{outline:0}
+.cm-driver-tip-error{color:#84271f;font-size:12px;font-weight:500}
+.fp-fare-summary{display:grid;gap:10px;margin:8px 0 18px;padding:14px;border:1px solid var(--fp-line);border-radius:14px;background:#f8faf8}
+.fp-fare-summary>div{display:flex;justify-content:space-between;gap:12px;color:var(--fp-ink2);font-size:14px}
+.fp-fare-summary .is-total{padding-top:10px;border-top:1px solid var(--fp-line);color:var(--fp-ink);font-weight:800}
+.fp-fare-summary .is-total strong{font-size:18px}
 .cm-shoplist-payment{display:grid;gap:14px;margin-top:28px}
 .cm-shoplist-payment>h1{margin:0}
 .cm-shoplist-payment>h2{margin:8px 0 0;font-size:20px}

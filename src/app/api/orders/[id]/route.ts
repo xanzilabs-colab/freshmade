@@ -41,7 +41,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const admin = supabaseAdmin();
     const orderQuery = await admin.from("orders")
-      .select("id,number,service_number,status,fulfilment,is_demo,is_immediate,prep_minutes,total_cents,subtotal_cents,discount_cents,delivery_fee_cents,payment_method,payment_option,payment_status,amount_received,created_at,ready_eta,ready_at,scheduled_release_at,scheduled_delivery_at,driver_id,driver_arrived_at,cancel_reason,vendor_id,group_id,vendors(business_name,slug,department,default_prep_minutes),order_items(product_id,name_snapshot,quantity,unit_price_cents,line_total_cents,options_snapshot,fulfillment_status,found_qty,checked_at)")
+      .select("id,number,service_number,status,fulfilment,is_demo,is_immediate,prep_minutes,total_cents,subtotal_cents,discount_cents,delivery_fee_cents,tip_amount,payment_method,payment_option,payment_status,amount_received,created_at,ready_eta,ready_at,scheduled_release_at,scheduled_delivery_at,driver_id,driver_arrived_at,cancel_reason,vendor_id,group_id,vendors(business_name,slug,department,default_prep_minutes),order_items(product_id,name_snapshot,quantity,unit_price_cents,line_total_cents,options_snapshot,fulfillment_status,found_qty,checked_at)")
       .eq("id", id).eq("customer_id", user.id).maybeSingle();
     let order = orderQuery.data;
     if (orderQuery.error) {
@@ -171,6 +171,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         subtotalCents: order.subtotal_cents,
         deliveryFeeCents: order.delivery_fee_cents,
         serviceFeeCents: group?.service_fee_cents,
+        tipAmountCents: Math.round(Number(order.tip_amount ?? 0) * 100),
         discountCents: order.discount_cents,
         timeline: Object.fromEntries(statusEvents.map((event) => [event.to_status, event.created_at])),
       },

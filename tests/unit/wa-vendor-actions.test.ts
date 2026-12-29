@@ -6,8 +6,12 @@ const mocks = vi.hoisted(() => ({
   select: vi.fn(),
   eq: vi.fn(),
   maybeSingle: vi.fn(),
+  single: vi.fn(),
   insert: vi.fn(),
+  update: vi.fn(),
   upsert: vi.fn(),
+  is: vi.fn(),
+  orderBy: vi.fn(),
   send: vi.fn(),
   vendorAccept: vi.fn(),
   transitionOrder: vi.fn(),
@@ -26,6 +30,7 @@ vi.mock("@/lib/orders", () => ({
   vendorAccept: mocks.vendorAccept,
   transitionOrder: mocks.transitionOrder,
 }));
+vi.mock("@/lib/slug", () => ({ uniqueVendorSlug: vi.fn(async () => "new-business") }));
 
 const vendor = {
   id: "vendor-1",
@@ -50,8 +55,16 @@ beforeEach(() => {
     select: mocks.select,
     eq: mocks.eq,
     maybeSingle: mocks.maybeSingle,
+    single: mocks.single,
     insert: mocks.insert,
+    update: mocks.update,
     upsert: mocks.upsert,
+    is: mocks.is,
+    order: mocks.orderBy,
+    then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve({
+      data: mocks.currentTable === "categories" ? [{ id: "category-1", name: "Food", emoji: null }] : null,
+      error: null,
+    }).then(resolve, reject),
   };
   mocks.from.mockImplementation((table: string) => {
     mocks.currentTable = table;
@@ -59,8 +72,12 @@ beforeEach(() => {
   });
   mocks.select.mockReturnValue(query);
   mocks.eq.mockReturnValue(query);
+  mocks.is.mockReturnValue(query);
+  mocks.orderBy.mockReturnValue(query);
   mocks.insert.mockResolvedValue({ error: null });
+  mocks.update.mockReturnValue(query);
   mocks.upsert.mockResolvedValue({ error: null });
+  mocks.single.mockResolvedValue({ data: { id: "new-vendor" }, error: null });
   mocks.maybeSingle.mockImplementation(async () => ({
     data: mocks.currentTable === "vendors" ? vendor : mocks.currentTable === "wa_sessions" ? null : mocks.order,
     error: null,
@@ -218,6 +235,33 @@ describe("WhatsApp vendor interactive order actions", () => {
         body: expect.stringContaining("What is your full name?"),
       }),
       inbound.messageId,
+    );
+  });
+
+  it("continues business registration after the business name instead of returning to the first-contact menu", async () => {
+    mocks.insert.mockImplementation(() => mocks.currentTable === "vendors"
+      ? { select: mocks.select }
+      : Promise.resolve({ error: null }));
+    mocks.maybeSingle.mockImplementation(async () => ({
+      data: mocks.currentTable === "wa_sessions"
+        ? { phone_e164: inbound.from, state: "ob_name", ctx: {}, vendor_id: null }
+        : null,
+      error: null,
+    }));
+
+    await handleInbound({ ...inbound, kind: "text", text: "Tumis Kitchen" });
+
+    expect(mocks.send).toHaveBeenLastCalledWith(
+      inbound.from,
+      expect.objectContaining({
+        type: "list",
+        body: expect.stringContaining("Choose your main category"),
+      }),
+      inbound.messageId,
+    );
+    expect(mocks.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ state: "ob_category", vendor_id: "new-vendor" }),
+      { onConflict: "phone_e164" },
     );
   });
 

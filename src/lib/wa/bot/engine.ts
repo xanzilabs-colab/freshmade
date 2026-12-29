@@ -1015,6 +1015,14 @@ async function processInbound(input: WaIn) {
   if (orderCode) return linkCustomer(input, orderCode, reply);
   const { data: vendor, error: vendorError } = await admin.from("vendors").select("id,owner_id,slug,status,is_checked_in,business_name,compliance_documents_due_at,proxy_approved_at,default_prep_minutes").eq("whatsapp_e164", input.from).maybeSingle();
   if (vendorError) throw vendorError;
+  if (!vendor || !vendor.owner_id) {
+    const { data: onboardingSession, error: onboardingSessionError } = await admin.from("wa_sessions")
+      .select("*").eq("phone_e164", input.from).maybeSingle();
+    if (onboardingSessionError) throw onboardingSessionError;
+    if (onboardingSession?.state?.startsWith("ob_") && onboardingSession.state !== "ob_welcome") {
+      return handleOnboarding(input, onboardingSession, reply);
+    }
+  }
   if (vendor && !vendor.owner_id) {
     if ((input.replyId ?? "") === "v:claim" || command === "claim" || command === "login" || command === "code") {
       const link = await createClaimLink(vendor.id, input.from);

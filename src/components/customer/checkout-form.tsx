@@ -17,6 +17,8 @@ import { canPayWithWallet } from "@/lib/customer-wallet";
 import { isScheduledShopCart, isUnifiedShopCart } from "@/lib/shop-cart";
 import { isAlcoholicShopText } from "@/lib/shop/alcohol";
 import { publicAppUrl } from "@/lib/public-app-url";
+import { DEFAULT_DRIVER_TIP_RAND, wholeRandTipCents, type DriverTipSelection } from "@/lib/driver-tips";
+import { DriverTipSelector } from "./driver-tip-selector";
 
 const DeliveryLocationPicker = dynamic(() => import("@/components/DeliveryLocationPicker"), { ssr: false });
 
@@ -126,6 +128,11 @@ export function CheckoutForm() {
   const [error, setError] = useState("");
   const [quoteError, setQuoteError] = useState("");
   const [quote, setQuote] = useState<{ subtotalCents: number; discountCents: number; deliveryFeeCents: number; serviceFeeCents: number; totalCents: number; minimumOrderViolations: MinimumOrderViolation[]; scheduledReleaseAt: string | null; scheduledDeliveryAt: string | null } | null>(null);
+  const [tipSelection, setTipSelection] = useState<DriverTipSelection>({
+    amountCents: wholeRandTipCents(DEFAULT_DRIVER_TIP_RAND),
+    custom: false,
+  });
+  const [tipValid, setTipValid] = useState(true);
   const [promoCode, setPromoCode] = useState("");
   const [location, setLocation] = useState<{ lat: number; lng: number; label?: string; accuracy?: number } | null>(null);
   const [pinConfirmed, setPinConfirmed] = useState(false);
@@ -151,6 +158,8 @@ export function CheckoutForm() {
     }
   }, [paymentOption, scheduledShop]);
   const subtotalCents = cart.lines.reduce((sum, line) => sum + line.qty * line.priceCents, 0);
+  const tipAmountCents = fulfilment === "delivery" ? tipSelection.amountCents : 0;
+  const payableTotalCents = quote ? quote.totalCents + tipAmountCents : null;
   const itemCount = cart.lines.reduce((sum, line) => sum + line.qty, 0);
   const orderSourceLabel = cart.lines[0]?.vendorName ?? "the shop";
 
@@ -468,6 +477,7 @@ export function CheckoutForm() {
           deliveryAccuracyM: fulfilment === "delivery" && location?.accuracy !== undefined ? Math.ceil(location.accuracy) : undefined,
           pinConfirmed: fulfilment === "delivery" ? pinConfirmed : undefined,
           note: orderNote,
+          tipAmount: tipAmountCents / 100,
           consent,
           ageConfirmed,
           scheduledShop,
@@ -511,9 +521,10 @@ export function CheckoutForm() {
   const blocked = busy || !consent || (requiresAgeConfirmation && !ageConfirmed) || !quote || quote.minimumOrderViolations.length > 0 || Boolean(quoteError)
     || (hasClosedShopProducts && !scheduledShop)
     || (paymentOption === "saved_card" && !savedPaymentMethodId)
-    || (paymentOption === "wallet" && (walletLoading || !checkoutWallet || !quote || checkoutWallet.balanceCents < quote.totalCents))
+    || (paymentOption === "wallet" && (walletLoading || !checkoutWallet || payableTotalCents === null || checkoutWallet.balanceCents < payableTotalCents))
+    || (fulfilment === "delivery" && !tipValid)
     || (fulfilment === "delivery" && (!location || !pinConfirmed));
-  const total = quote ? zar(quote.totalCents) : null;
+  const total = payableTotalCents !== null ? zar(payableTotalCents) : null;
   const online = paymentOption !== "wallet" && paymentOption !== "cash_delivery";
   const walletLabel = paymentOption === "apple_pay" ? "Apple Pay" : paymentOption === "google_pay" ? "Google Pay" : null;
   const modeIndex = fulfilment === "collection" ? 1 : 0;
@@ -633,7 +644,7 @@ export function CheckoutForm() {
             <h2>Payment</h2>
             <div className="cm-pay-card" role="radiogroup" aria-label="Payment method">
               {paymentOptions.map((value) => {
-                const walletInsufficient = value === "wallet" && !canPayWithWallet(checkoutWallet?.balanceCents, quote?.totalCents);
+                const walletInsufficient = value === "wallet" && !canPayWithWallet(checkoutWallet?.balanceCents, payableTotalCents ?? undefined);
                 const title = value === "apple_pay"
                   ? "Apple Pay"
                   : value === "google_pay"
@@ -667,7 +678,7 @@ export function CheckoutForm() {
               })}
             </div>
             {walletLoadError && <p className="cm-cart-warning" role="alert">{walletLoadError} Wallet payments are unavailable right now.</p>}
-            {paymentOption === "wallet" && checkoutWallet && quote && checkoutWallet.balanceCents < quote.totalCents
+            {paymentOption === "wallet" && checkoutWallet && payableTotalCents !== null && checkoutWallet.balanceCents < payableTotalCents
               && <Link className="cm-settings-inline mt-3 inline-flex" href="/account/wallet">Add funds to your Fetcha wallet</Link>}
             {(paymentOption === "card" || paymentOption === "saved_card") && <div className="cm-pay-panel">
               {savedCards.length > 0 && <div className="cm-saved-cards">
@@ -692,6 +703,7 @@ export function CheckoutForm() {
         {/* Summary */}
         <aside className="cm-checkout-summary cm-co-summary">
           <h2>Summary</h2>
+          {fulfilment === "delivery" && <DriverTipSelector value={tipSelection} onChange={setTipSelection} onValidityChange={setTipValid} />}
           <div className="cm-co-sum">
             <div><span>Products</span><span>{zar(subtotalCents)}</span></div>
             {quote && quote.discountCents > 0 && <div className="is-saving"><span>Promotions</span><span>−{zar(quote.discountCents)}</span></div>}
@@ -699,8 +711,9 @@ export function CheckoutForm() {
             <div className="cm-co-rule" />
             {quote && <div><span>{fulfilment === "delivery" ? "Delivery" : "Collection"}</span><span>{fulfilment === "collection" || !quote.deliveryFeeCents ? "Free" : zar(quote.deliveryFeeCents)}</span></div>}
             {quote && <div><span>Service fee</span><span>{zar(quote.serviceFeeCents)}</span></div>}
+            {quote && fulfilment === "delivery" && <div><span>Driver tip</span><span>{zar(tipAmountCents)}</span></div>}
             {quote && <div className="cm-co-rule" />}
-            {quote && <div className="is-total"><span>Total to pay</span><span>{zar(quote.totalCents)}</span></div>}
+            {quote && <div className="is-total"><span>Total to pay</span><span>{zar(payableTotalCents!)}</span></div>}
           </div>
           {quote && quote.discountCents > 0 && <div className="cm-co-savebar"><i>{Icon.check}</i><span>You&apos;re saving <b>{zar(quote.discountCents)}</b> on this order</span></div>}
           {quoteError && <p className="cm-cart-warning" role="status">{quoteError}</p>}

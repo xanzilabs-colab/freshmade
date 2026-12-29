@@ -11,6 +11,7 @@ import { assertPaymentProviderReady, getPayments, paymentAccountingProvider } fr
 import { paymentOptionRoute, type PaymentOption } from "@/lib/payments/options";
 import { markParcelOnlinePaymentFailed, markParcelOnlinePaymentPaid } from "@/lib/payments/parcel";
 import { publicAppUrl } from "@/lib/public-app-url";
+import { MAX_DRIVER_TIP_RAND, wholeRandTipCents } from "@/lib/driver-tips";
 
 const PaymentOptionSchema = z.enum([
   "apple_pay", "google_pay", "card", "saved_card", "pay_online", "cash_delivery",
@@ -32,6 +33,7 @@ const Input = z.object({
   recipientName: z.string().trim().min(2).max(100),
   recipientPhone: z.string().trim().min(7).max(32),
   payer: z.enum(["sender", "recipient"]),
+  tipAmount: z.number().int().min(0).max(MAX_DRIVER_TIP_RAND).default(0),
   paymentOption: PaymentOptionSchema.default("card"),
   savedPaymentMethodId: z.string().uuid().optional(),
   saveCard: z.boolean().default(false),
@@ -51,7 +53,7 @@ export async function GET() {
   try {
     const user = await requireCustomer();
     const { data, error } = await supabaseAdmin().from("parcel_deliveries")
-      .select("id,service_number,status,parcel_size,description,pickup_address,pickup_landmark,dropoff_address,dropoff_landmark,recipient_name,payer,fare_cents,payment_option,payment_status,requested_at,assigned_at,picked_up_at,out_for_delivery_at,driver_arrived_at,delivered_at")
+      .select("id,service_number,status,parcel_size,description,pickup_address,pickup_landmark,dropoff_address,dropoff_landmark,recipient_name,payer,fare_cents,tip_amount,payment_option,payment_status,requested_at,assigned_at,picked_up_at,out_for_delivery_at,driver_arrived_at,delivered_at")
       .eq("customer_id", user.id)
       .order("requested_at", { ascending: false });
     if (error) throw error;
@@ -73,6 +75,9 @@ export async function POST(request: Request) {
     const paymentOption = input.paymentOption as PaymentOption;
     const paymentRoute = paymentOptionRoute(paymentOption);
     const quote = parcelQuote(input.parcelSize);
+    const tipAmountCents = wholeRandTipCents(input.tipAmount);
+    const totalCents = quote.totalCents + tipAmountCents;
+    if (totalCents > 2_147_483_647) throw new HttpError(400, "This parcel total exceeds the supported payment limit.");
     const admin = supabaseAdmin();
     const paymentProvider = paymentRoute.online ? getPayments() : null;
     const customerEmail = input.email ?? user.email;
@@ -87,7 +92,7 @@ export async function POST(request: Request) {
       const { data: profile, error: profileError } = await admin.from("profiles").select("phone_verified").eq("id", user.id).single();
       if (profileError) throw profileError;
       if (!profile.phone_verified) throw new HttpError(409, "Verify your phone number before choosing cash payment.", "cod_phone_unverified");
-      if (quote.totalCents > 25_000) throw new HttpError(400, "Cash payments are limited to R250.00.", "cod_limit_exceeded");
+      if (totalCents > 25_000) throw new HttpError(400, "Cash payments are limited to R250.00.", "cod_limit_exceeded");
     }
 
     let savedAuthorizationCode: string | undefined;
@@ -137,8 +142,9 @@ export async function POST(request: Request) {
       whatsapp_updates_enabled: input.whatsappUpdatesEnabled,
       whatsapp_updates_consented_at: input.whatsappUpdatesEnabled ? new Date().toISOString() : null,
       parcel_price_cents: quote.parcelPriceCents,
-      fare_cents: quote.totalCents,
+      fare_cents: totalCents,
       service_fee_cents: quote.serviceFeeCents,
+      tip_amount: input.tipAmount,
       pickup_pin_hash: pinHash(pickupPin),
       pickup_pin_encrypted: encryptParcelPickupPin(pickupPin),
       dropoff_pin_hash: pinHash(dropoffPin),
@@ -149,7 +155,7 @@ export async function POST(request: Request) {
       payment_method: paymentRoute.paymentMethod,
       payment_status: paymentStatus,
       payment_provider: providerName,
-    }).select("id,service_number,status,parcel_size,description,pickup_address,pickup_landmark,dropoff_address,dropoff_landmark,recipient_name,payer,fare_cents,payment_status,requested_at").single();
+    }).select("id,service_number,status,parcel_size,description,pickup_address,pickup_landmark,dropoff_address,dropoff_landmark,recipient_name,payer,fare_cents,tip_amount,payment_status,requested_at").single();
     if (error) throw error;
     const appUrl = process.env.NODE_ENV !== "production" && paymentProvider?.name === "mock"
       ? new URL(request.url).origin
@@ -171,7 +177,7 @@ export async function POST(request: Request) {
       reference: data.id,
       customer_id: user.id,
       payment_type: "parcel",
-      amount_cents: quote.totalCents,
+      amount_cents: totalCents,
       provider: "paystack",
       channel: paymentOption,
       save_card: paymentOption === "card" && input.saveCard,
@@ -190,7 +196,7 @@ export async function POST(request: Request) {
       const checkoutInput = {
         groupId: data.id,
         reference: data.id,
-        amountCents: quote.totalCents,
+        amountCents: totalCents,
         paymentMethod: paymentRoute.paymentMethod as "card" | "eft",
         paymentOption: paymentOption as "apple_pay" | "google_pay" | "card" | "saved_card" | "pay_online",
         savedAuthorizationCode,
@@ -234,7 +240,7 @@ export async function POST(request: Request) {
       return Response.json({ parcel: data, trackingUrl, paymentPending: true }, { status: 201, headers: { "Cache-Control": "no-store" } });
     }
     const event = await paymentProvider.verifyTransaction(data.id);
-    if (event.reference !== data.id || event.amountCents !== quote.totalCents || (event.currency && event.currency !== "ZAR")) {
+    if (event.reference !== data.id || event.amountCents !== totalCents || (event.currency && event.currency !== "ZAR")) {
       throw new HttpError(409, "We could not verify this parcel payment. Its status will update when the provider confirms it.");
     }
     if (event.status === "paid") {

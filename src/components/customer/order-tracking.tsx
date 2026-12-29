@@ -30,7 +30,7 @@ export type TrackingDetails = {
   shop?: Point | null; home?: Point | null; driver?: Point | null; driverPhone?: string | null;
   routeEtaMinutes?: number | null; address?: string | null; driverNote?: string | null;
   paymentMethod?: string | null; paymentStatus?: string | null;
-  subtotalCents?: number | null; deliveryFeeCents?: number | null; serviceFeeCents?: number | null; discountCents?: number | null;
+  subtotalCents?: number | null; deliveryFeeCents?: number | null; serviceFeeCents?: number | null; tipAmountCents?: number | null; discountCents?: number | null;
   timeline?: Record<string, string | null>;
 };
 
@@ -825,7 +825,7 @@ export function OrderTracking({ orderId, children }: { orderId: string; children
               </div>)}
         </section>
         <section className="otk-bill">
-          {([["Subtotal", info.subtotalCents], ["Delivery fee", info.deliveryFeeCents], ["Service fee", info.serviceFeeCents], ["Discount", info.discountCents ? -info.discountCents : null]] as const).map(([label, cents]) => cents != null && <p key={label}><span>{label}</span><b>{zar(cents)}</b></p>)}
+          {([["Subtotal", info.subtotalCents], ["Delivery fee", info.deliveryFeeCents], ["Service fee", info.serviceFeeCents], ["Driver tip", info.tipAmountCents ? info.tipAmountCents : null], ["Discount", info.discountCents ? -info.discountCents : null]] as const).map(([label, cents]) => cents != null && <p key={label}><span>{label}</span><b>{zar(cents)}</b></p>)}
           <p className="otk-total"><span>Total</span><b>{zar(order.total_cents)}</b></p>
         </section>
         <section>

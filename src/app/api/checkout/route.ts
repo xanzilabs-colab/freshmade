@@ -26,6 +26,7 @@ import { enforce } from "@/lib/limits/rateLimit";
 import { shouldCreateOrderAtCheckout } from "@/lib/checkout-order-policy";
 import { isAlcoholicShopText } from "@/lib/shop/alcohol";
 import { publicAppUrl } from "@/lib/public-app-url";
+import { MAX_DRIVER_TIP_RAND, wholeRandTipCents } from "@/lib/driver-tips";
 
 const PaymentOptionSchema = z.enum([
   "apple_pay", "google_pay", "card", "saved_card", "pay_online",
@@ -43,6 +44,7 @@ const Body = z.object({
   fulfilment: z.enum(["delivery", "collection"]),
   paymentMethod: z.enum(["card", "eft", "cash"]),
   paymentOption: PaymentOptionSchema.default("card"),
+  tipAmount: z.number().int().min(0).max(MAX_DRIVER_TIP_RAND).default(0),
   savedPaymentMethodId: z.string().uuid().optional(),
   saveCard: z.boolean().default(false),
   cardNickname: z.string().trim().max(40).optional(),
@@ -80,6 +82,10 @@ export async function POST(request: Request) {
     if (blocked) return blocked;
     if (user.is_anonymous) throw new HttpError(401, "Sign in or save your customer account before placing an order.", "customer_account_required");
     const body = Body.parse(await request.json());
+    if (body.fulfilment !== "delivery" && body.tipAmount > 0) {
+      throw new HttpError(400, "A driver tip can only be added to a delivery order.");
+    }
+    const tipAmountCents = wholeRandTipCents(body.tipAmount);
     const headerKey = request.headers.get("Idempotency-Key");
     if (!headerKey || headerKey !== body.idempotencyKey) {
       throw new HttpError(400, "A valid payment request key is required. Try again.");
@@ -310,7 +316,10 @@ export async function POST(request: Request) {
     const itemsSubtotal = priceList.reduce((total, line) => total + line.unitPrice * line.qty - line.discount, 0);
     const calculatedServiceFeeCents = serviceFeeCents(itemsSubtotal);
     const calculatedDeliveryFeeCents = Object.values(deliveryFeeByVendor).reduce((sum, fee) => sum + fee, 0);
-    const totalCustomerPayable = itemsSubtotal + calculatedServiceFeeCents + calculatedDeliveryFeeCents;
+    const totalCustomerPayable = itemsSubtotal + calculatedServiceFeeCents + calculatedDeliveryFeeCents + tipAmountCents;
+    if (totalCustomerPayable > 2_147_483_647) {
+      throw new HttpError(400, "This order total exceeds the supported payment limit.");
+    }
 
     if (walletPayment) {
       const { data: wallet, error: walletError } = await admin.from("customer_wallets")
@@ -411,6 +420,20 @@ export async function POST(request: Request) {
         hint: checkoutError.hint,
       });
       throw new HttpError(500, "We couldn't create your order. Please try again. If this keeps happening, contact support.", "checkout_failed");
+    }
+
+    const { error: tipError } = await admin.rpc("set_checkout_tip", {
+      p_group_id: result.group_id,
+      p_customer_id: user.id,
+      p_tip_amount: body.tipAmount,
+    });
+    if (tipError) {
+      console.error("Could not apply the selected driver tip to checkout.", {
+        groupId: result.group_id,
+        code: tipError.code,
+        message: tipError.message,
+      });
+      throw new HttpError(500, "We couldn't apply your driver tip. Please try checkout again.", "tip_application_failed");
     }
 
     if (walletPayment) {

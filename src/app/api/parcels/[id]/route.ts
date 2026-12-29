@@ -30,7 +30,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     if (!Id.safeParse(id).success) throw new HttpError(404, "Parcel not found.");
     const { data, error } = await supabaseAdmin().from("parcel_deliveries")
-      .select("id,service_number,status,parcel_size,description,pickup_address,pickup_landmark,pickup_lat,pickup_lng,sender_name,sender_phone_e164,dropoff_address,dropoff_landmark,dropoff_lat,dropoff_lng,recipient_name,recipient_phone_e164,payer,parcel_price_cents,service_fee_cents,fare_cents,cash_collected_at,payment_status,payment_option,payment_method,payment_received_method,payment_collected_at,pickup_pin_encrypted,dropoff_pin_encrypted,image_paths,pickup_image_paths,driver_id,requested_at,assigned_at,picked_up_at,out_for_delivery_at,driver_arrived_at,delivered_at,tracking_token")
+      .select("id,service_number,status,parcel_size,description,pickup_address,pickup_landmark,pickup_lat,pickup_lng,sender_name,sender_phone_e164,dropoff_address,dropoff_landmark,dropoff_lat,dropoff_lng,recipient_name,recipient_phone_e164,payer,parcel_price_cents,service_fee_cents,tip_amount,fare_cents,cash_collected_at,payment_status,payment_option,payment_method,payment_received_method,payment_collected_at,pickup_pin_encrypted,dropoff_pin_encrypted,image_paths,pickup_image_paths,driver_id,requested_at,assigned_at,picked_up_at,out_for_delivery_at,driver_arrived_at,delivered_at,tracking_token")
       .eq("id", id).eq("customer_id", user.id).maybeSingle();
     if (error) throw error;
     if (!data) throw new HttpError(404, "Parcel not found.");

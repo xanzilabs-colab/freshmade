@@ -11,6 +11,13 @@ import { ShopListStepper } from "./shop-list-stepper";
 import { usePolling } from "@/lib/polling/usePolling";
 import { useRealtimeRow } from "@/lib/realtime/useRealtimeRow";
 import { shopListTracking } from "@/lib/shop-list-tracking";
+import {
+  DEFAULT_DRIVER_TIP_RAND,
+  DRIVER_TIP_PRESET_RAND,
+  wholeRandTipCents,
+  type DriverTipSelection,
+} from "@/lib/driver-tips";
+import { DriverTipSelector } from "./driver-tip-selector";
 
 type Item = {
   id: string;
@@ -41,6 +48,7 @@ type List = {
   subtotal_cents: number;
   fee_cents: number;
   total_cents: number;
+  tip_amount: number;
   refunded_cents: number;
   delivery_address_text: string | null;
   payment_status: string;
@@ -88,10 +96,16 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
   const [submitError, setSubmitError] = useState("");
   const [notice, setNotice] = useState(initialWarning || paymentMessage);
   const [paymentOption, setPaymentOption] = useState<"wallet" | "card" | "pay_online">("wallet");
+  const [tipSelection, setTipSelection] = useState<DriverTipSelection>({
+    amountCents: wholeRandTipCents(DEFAULT_DRIVER_TIP_RAND),
+    custom: false,
+  });
+  const [tipValid, setTipValid] = useState(true);
   const [busy, setBusy] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
   const idempotencyKey = useRef<string | null>(null);
   const loadVersion = useRef(0);
+  const tipInitialized = useRef(false);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     const requestVersion = ++loadVersion.current;
@@ -100,8 +114,21 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
     if (!response.ok || !body.list) throw new Error(body.error ?? "Could not load this Shop List.");
     if (signal?.aborted || requestVersion !== loadVersion.current) return;
     const loadedList = body.list;
+    if (!tipInitialized.current) {
+      const storedTipCents = Math.round(Number(loadedList.tip_amount ?? 0) * 100);
+      if (storedTipCents > 0) {
+        setTipSelection({
+          amountCents: storedTipCents,
+          custom: !DRIVER_TIP_PRESET_RAND.some((amount) => wholeRandTipCents(amount) === storedTipCents),
+        });
+      }
+      tipInitialized.current = true;
+    }
     setList(loadedList);
-    setPaymentOption((current) => current === "wallet" && loadedList.wallet_balance_cents < loadedList.total_cents ? "card" : current);
+    const storedTipCents = Math.round(Number(loadedList.tip_amount ?? 0) * 100);
+    const checkoutTipCents = storedTipCents || wholeRandTipCents(DEFAULT_DRIVER_TIP_RAND);
+    const checkoutTotalCents = loadedList.total_cents - storedTipCents + checkoutTipCents;
+    setPaymentOption((current) => current === "wallet" && loadedList.wallet_balance_cents < checkoutTotalCents ? "card" : current);
   }, [listId]);
 
   const canEditList = list?.status === "draft";
@@ -290,10 +317,14 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
       const response = await fetch(`/api/shop-lists/${listId}/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paymentOption, idempotencyKey: idempotencyKey.current }),
+        body: JSON.stringify({
+          paymentOption,
+          idempotencyKey: idempotencyKey.current,
+          tipAmount: tipSelection.amountCents / 100,
+        }),
       });
       shouldResetKey = !response.ok;
-      const body = await response.json() as { error?: string; redirectUrl?: string; status?: string; code?: string };
+      const body = await response.json() as { error?: string; redirectUrl?: string; status?: string; code?: string; totalCents?: number; tipAmount?: number };
       if (body.code === "wallet_insufficient") setPaymentOption("card");
       if (!response.ok) throw new Error(body.error ?? "Could not start payment.");
       if (body.redirectUrl) {
@@ -306,6 +337,8 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
           payment_status: "paid",
           payment_option: paymentOption,
           paid_at: current.paid_at ?? new Date().toISOString(),
+          total_cents: body.totalCents ?? current.total_cents,
+          tip_amount: body.tipAmount ?? current.tip_amount,
         } : current);
         setNotice("Payment received. Your shopper can now start.");
         idempotencyKey.current = null;
@@ -361,7 +394,9 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
     runStatus: activeRun?.status,
     claimExpiresAt: claimExpiry,
   }) : null;
-  const walletCanPay = Boolean(list && list.wallet_balance_cents >= list.total_cents);
+  const basePayableCents = list ? list.total_cents - Math.round(Number(list.tip_amount ?? 0) * 100) : 0;
+  const payableTotalCents = list ? basePayableCents + tipSelection.amountCents : 0;
+  const walletCanPay = Boolean(list && list.wallet_balance_cents >= payableTotalCents);
   const currentStep = tracking?.step ?? 0;
   const trackingSteps = ["List", "Submitted", "Shopper accepted", "Payment", "Shopping", "Delivery"];
   const budgetEstimate = (list?.subtotal_cents ?? 0) + (list?.fee_cents ?? 0);
@@ -506,20 +541,23 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
               </label>
             </div>
             {!walletCanPay && <p className="cm-shoplist-wallet-note" role="status">
-              Your wallet has {zar(list.wallet_balance_cents)}; this request costs {zar(list.total_cents)}. <Link href="/account/wallet">Add funds</Link> or choose another payment method.
+              Your wallet has {zar(list.wallet_balance_cents)}; this request costs {zar(payableTotalCents)}. <Link href="/account/wallet">Add funds</Link> or choose another payment method.
             </p>}
+            <DriverTipSelector value={tipSelection} onChange={setTipSelection} onValidityChange={setTipValid} />
             <h2>Summary</h2>
             <div className="cm-shoplist-summary">
               <div className="cm-shoplist-sumline"><span>Items</span><strong>{zar(list.subtotal_cents)}</strong></div>
               <div className="cm-shoplist-sumline"><span>Holding amount</span><strong>{zar(list.holding_cents)}</strong></div>
               <div className="cm-shoplist-sumline"><span>Delivery &amp; service fees</span><strong>{zar(list.fee_cents)}</strong></div>
-              <div className="cm-shoplist-sumline is-total"><span>Total</span><strong>{zar(list.total_cents)}</strong></div>
+              <div className="cm-shoplist-sumline"><span>Driver tip</span><strong>{zar(tipSelection.amountCents)}</strong></div>
+              <div className="cm-shoplist-sumline is-total"><span>Total</span><strong>{zar(payableTotalCents)}</strong></div>
               <p className="cm-shoplist-fine">The holding amount is released after your shopper confirms final prices.</p>
             </div>
           </section>}
           {list.status !== "draft" && !(tracking?.status === "claimed" && list.payment_status !== "paid" && !tracking.claimExpired) && <section className="cm-shoplist-summary">
             <div className="cm-shoplist-sumline"><span>Items</span><strong>{zar(list.subtotal_cents)}</strong></div>
             <div className="cm-shoplist-sumline"><span>Fees</span><strong>{zar(list.fee_cents)}</strong></div>
+            {list.tip_amount > 0 && <div className="cm-shoplist-sumline"><span>Driver tip</span><strong>{zar(Math.round(list.tip_amount * 100))}</strong></div>}
             <div className="cm-shoplist-sumline is-total"><span>Total</span><strong>{zar(list.total_cents)}</strong></div>
             {list.refunded_cents > 0 && <div className="cm-shoplist-sumline"><span>Wallet refunds</span><strong>{zar(list.refunded_cents)}</strong></div>}
           </section>}
@@ -542,8 +580,8 @@ export function ShopListDetail({ listId, initialWarning = "", paymentMessage = "
             <Link href="/shop-lists" className="cm-button cm-button--block">View my lists</Link>
           </div>}
           {tracking?.status === "claimed" && list.payment_status !== "paid" && !tracking.claimExpired && <div className="cm-shoplist-cta">
-            <div><span>Total</span><span>{zar(list.total_cents)}</span></div>
-            <button type="button" className="cm-button cm-button--block" disabled={busy || (paymentOption === "wallet" && !walletCanPay)} onClick={() => void payAfterClaim()}>
+            <div><span>Total</span><span>{zar(payableTotalCents)}</span></div>
+            <button type="button" className="cm-button cm-button--block" disabled={busy || !tipValid || (paymentOption === "wallet" && !walletCanPay)} onClick={() => void payAfterClaim()}>
               {busy ? "Preparing payment…" : "Pay and start shopping"}
             </button>
           </div>}
