@@ -301,7 +301,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             {busy ? "Please wait…" : "Continue with Google"}
           </button>
           <p className={isDriver ? "mt-3 text-center text-xs text-[var(--muted)]" : "mt-3 text-center text-xs text-[var(--muted)]"}>OR USE YOUR EXISTING SIGN-IN</p>
-          {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
+          {error && role !== "vendor" && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
         </div>}
         <form className={isDriver ? "driver-login-form" : "mt-6 space-y-4"} onSubmit={submit}>
           {role === "vendor" ? <>
@@ -339,6 +339,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
               {vendorMethod === "email_code" && sent && <button type="button" className="vendor-auth-change" disabled={busy} onClick={() => { setSent(false); setCode(""); }}>Change email or send another code</button>}
             </>}
             {signupNotice && <p role="status" className="rounded-xl bg-[var(--primary-50)] p-3 text-sm text-[var(--primary-800)]">{signupNotice}</p>}
+            {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
           </> : isDriver && driverMethod === "whatsapp" ? <>
             <label>WhatsApp number<input className="driver-field" required readOnly={sent} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
             {sent && <label>6-digit WhatsApp code<input className="driver-field text-center text-xl tracking-[.3em]" required autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}

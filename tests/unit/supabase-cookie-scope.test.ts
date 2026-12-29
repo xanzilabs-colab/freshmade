@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { middleware } from "@/middleware";
 import { isSupabaseSessionCookie, supabaseCookieOptions } from "@/lib/supabase/cookie-options";
@@ -31,6 +31,24 @@ describe("Supabase cookie scope", () => {
     expect(setCookie).toContain("sb-project-auth-token.0=;");
     expect(setCookie).toContain("Domain=.getfetcha.co.za");
     expect(setCookie).not.toContain("auth-token-code-verifier");
+  });
+
+  it("logs when vendor middleware redirects a protected route without a session cookie", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const request = new NextRequest("https://vendor.getfetcha.co.za/vendor");
+
+    try {
+      const response = await middleware(request);
+
+      expect(response.status).toBe(307);
+      expect(response.headers.get("location")).toBe("https://vendor.getfetcha.co.za/vendor/login");
+      expect(warn).toHaveBeenCalledWith(
+        "Vendor middleware redirected because no Supabase session cookie was present.",
+        expect.objectContaining({ host: "vendor.getfetcha.co.za", path: "/vendor" }),
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("routes root-level Supabase callback codes to the initiating app", async () => {

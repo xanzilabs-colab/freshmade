@@ -111,7 +111,16 @@ export async function middleware(request: NextRequest) {
     || (app === "driver" && path === "/driver/apply");
   if (isPublic) return clearLegacySharedCookies(request, rewriteUrl ? NextResponse.rewrite(rewriteUrl, { request }) : NextResponse.next({ request }));
 
-  if (!hasSessionCookie(request)) return clearLegacySharedCookies(request, NextResponse.redirect(new URL(`/${app}/login`, request.url)));
+  if (!hasSessionCookie(request)) {
+    if (app === "vendor") {
+      console.warn("Vendor middleware redirected because no Supabase session cookie was present.", {
+        host,
+        path,
+        vercelId: request.headers.get("x-vercel-id"),
+      });
+    }
+    return clearLegacySharedCookies(request, NextResponse.redirect(new URL(`/${app}/login`, request.url)));
+  }
   return clearLegacySharedCookies(request, rewriteUrl ? NextResponse.rewrite(rewriteUrl, { request }) : NextResponse.next({ request }));
 }
 
