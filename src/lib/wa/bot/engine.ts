@@ -292,7 +292,7 @@ async function finishOnboarding(session: Session, reply: Reply) {
   if (!vendor.whatsapp_e164) throw new HttpError(409, "Link a WhatsApp number to this shop before claiming it.");
   const link = await createClaimLink(session.vendor_id!, vendor.whatsapp_e164);
   await setState(session, "idle", {});
-  return reply({ type: "text", body: `Your business profile is saved. Claim it with this private link (valid for 24 hours):\n${link}\n\nThen use your vendor app to upload any documents you skipped, add bank details and proof of account, confirm your location, and submit for approval. Your shop cannot become active until your ID, front-facing selfie, and proof of account are on file. Type *menu* for vendor commands.` });
+  return reply({ type: "text", body: `Your business profile is saved. Claim it with this private link (valid for 24 hours):\n${link}\n\nIf you lose the link, type *CLAIM* here to get a fresh one. Then use your vendor app to upload any documents you skipped, add bank details and proof of account, confirm your location, and submit for approval. Your shop cannot become active until your ID, front-facing selfie, and proof of account are on file. Type *menu* for vendor commands.` });
 }
 
 async function handleOnboarding(input: WaIn, session: Session, reply: Reply) {
@@ -705,7 +705,7 @@ async function processInbound(input: WaIn) {
   }
   const orderCode = text.match(/\bFM-[A-Z0-9]{6}\b/i)?.[0].toUpperCase();
   if (orderCode) return linkCustomer(input, orderCode, reply);
-  const { data: vendor, error: vendorError } = await admin.from("vendors").select("id,slug,status,is_checked_in,business_name,compliance_documents_due_at,proxy_approved_at,default_prep_minutes").eq("whatsapp_e164", input.from).maybeSingle();
+  const { data: vendor, error: vendorError } = await admin.from("vendors").select("id,owner_id,slug,status,is_checked_in,business_name,compliance_documents_due_at,proxy_approved_at,default_prep_minutes").eq("whatsapp_e164", input.from).maybeSingle();
   if (vendorError) throw vendorError;
   if (vendor && (input.replyId ?? "").startsWith("ord:")) return handleOrderButton(input, reply, vendor);
   const vendorOrderCommand = parseVendorOrderCommand(text);
@@ -812,7 +812,12 @@ async function processInbound(input: WaIn) {
     await setState(session, "ob_welcome", {});
     return reply(buttons("Welcome to Fetcha! Register your local food business or type HELP to learn more.", [{ id: "ob:start", title: "Register my business" }, { id: "ob:help", title: "How it works" }]));
   }
-  if ((command === "login" || command === "code") && vendor) {
+  if ((command === "claim" || ((command === "login" || command === "code") && vendor && !vendor.owner_id)) && vendor) {
+    if (vendor.owner_id) return reply({ type: "text", body: "Your vendor account is already claimed. Type *LOGIN* to receive a sign-in code." });
+    const link = await createClaimLink(vendor.id, input.from);
+    return reply({ type: "text", body: `Your business is onboarded, but the vendor account has not been claimed yet. Open this fresh private claim link (valid for 24 hours):\n${link}` });
+  }
+  if ((command === "login" || command === "code") && vendor?.owner_id) {
     const { sendLoginCode } = await import("@/lib/otp");
     await sendLoginCode(input.from, "vendor");
     return reply({ type: "text", body: "If this number is linked to a vendor account, a sign-in code has been sent to this chat." });

@@ -29,6 +29,7 @@ vi.mock("@/lib/orders", () => ({
 
 const vendor = {
   id: "vendor-1",
+  owner_id: "vendor-user",
   slug: "test-kitchen",
   status: "active",
   is_checked_in: true,
@@ -61,7 +62,7 @@ beforeEach(() => {
   mocks.insert.mockResolvedValue({ error: null });
   mocks.upsert.mockResolvedValue({ error: null });
   mocks.maybeSingle.mockImplementation(async () => ({
-    data: mocks.currentTable === "vendors" ? vendor : mocks.order,
+    data: mocks.currentTable === "vendors" ? vendor : mocks.currentTable === "wa_sessions" ? null : mocks.order,
     error: null,
   }));
   mocks.send.mockResolvedValue({ id: "reply-message-1" });
@@ -120,6 +121,25 @@ describe("WhatsApp vendor interactive order actions", () => {
     const rows = sentMenu.sections.flatMap((section) => section.rows);
     expect(rows).toEqual(expect.arrayContaining([expect.objectContaining({ id: "m:share" }), expect.objectContaining({ id: "m:catalogue" })]));
     expect(rows.length).toBeLessThanOrEqual(10);
+  });
+
+  it("reissues a vendor-host claim link when an unclaimed WhatsApp shop asks to log in", async () => {
+    mocks.maybeSingle.mockImplementation(async () => ({
+      data: mocks.currentTable === "vendors" ? { ...vendor, owner_id: null } : mocks.currentTable === "wa_sessions" ? null : mocks.order,
+      error: null,
+    }));
+
+    await handleInbound({ ...inbound, kind: "text", text: "LOGIN" });
+
+    expect(mocks.from).toHaveBeenCalledWith("vendor_claim_tokens");
+    expect(mocks.send).toHaveBeenLastCalledWith(
+      inbound.from,
+      expect.objectContaining({
+        type: "text",
+        body: expect.stringMatching(/https:\/\/vendor\.getfetcha\.co\.za\/vendor\/claim\/[A-Za-z0-9_-]+/),
+      }),
+      inbound.messageId,
+    );
   });
 
   it("processes Accept by button ID even when Zernio also provides the button label as text", async () => {
