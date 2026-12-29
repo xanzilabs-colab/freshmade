@@ -14,7 +14,12 @@ import { HttpError } from "@/lib/errors";
 import { supportAdminMessage } from "@/lib/support";
 import { formatOrderNumber } from "@/lib/order-number";
 import { VENDOR_SHARE_CARD_IDS, type VendorShareImageFormat } from "@/lib/vendor-share-image";
-import { ensureWhatsAppCustomer, submitWhatsAppDriverApplication } from "./accounts";
+import {
+  ensureWhatsAppCustomer,
+  removeWhatsAppDriverDocuments,
+  saveWhatsAppDriverDocument,
+  submitWhatsAppDriverApplication,
+} from "./accounts";
 import { handleDriverMessage } from "./driver";
 import { createCustomerWalletDeposit } from "@/lib/customer-wallet-deposits";
 import { geocode, reverseGeocode } from "@/lib/maps/tomtom";
@@ -1174,21 +1179,103 @@ async function processInbound(input: WaIn) {
     if (typeof fullName !== "string" || (vehicleType !== "car" && vehicleType !== "motorcycle" && vehicleType !== "bike")) {
       throw new Error("Driver application is missing applicant details.");
     }
-    const status = await submitWhatsAppDriverApplication(input.from, fullName, vehicleType);
-    await setState(session, "wa_driver_pending", {});
-    return reply({
-      type: "text",
-      body: status === "approved"
-        ? "Your driver application is already approved. Sign in to the Fetcha Driver app with this WhatsApp number."
-        : "Your driver application was submitted for Fetcha review. We’ll message this WhatsApp number when it is reviewed. You can message DRIVER to check your application or MENU for customer options.",
+    const userId = await ensureWhatsAppCustomer(input.from, fullName);
+    await setState(session, "wa_driver_id_document", { userId, fullName, vehicleType });
+    return reply({ type: "text", body: `Upload a clear photo or PDF of your South African ID document. Send it as an image or document attachment. It will be stored privately for Fetcha's application review.${hint}` });
+  }
+  if (session.state === "wa_driver_id_document" || session.state === "wa_driver_license_document") {
+    const userId = session.ctx.userId;
+    const fullName = session.ctx.fullName;
+    const vehicleType = session.ctx.vehicleType;
+    const idDocumentPath = session.ctx.idDocumentPath;
+    const driverLicensePath = session.ctx.driverLicensePath;
+    if (typeof userId !== "string" || typeof fullName !== "string"
+      || (vehicleType !== "car" && vehicleType !== "motorcycle" && vehicleType !== "bike")) {
+      throw new Error("Driver document session is missing applicant details.");
+    }
+    if (command === "exit" || command === "cancel") {
+      await removeWhatsAppDriverDocuments(userId, [
+        ...(typeof idDocumentPath === "string" ? [idDocumentPath] : []),
+        ...(typeof driverLicensePath === "string" ? [driverLicensePath] : []),
+      ]);
+      await setState(session, "ob_welcome", {});
+      return showFirstContactMenu(reply);
+    }
+    if (session.state === "wa_driver_id_document") {
+      if ((input.kind !== "image" && input.kind !== "document") || !input.mediaUrl) {
+        return reply({ type: "text", body: `Send your South African ID as a clear image or PDF attachment.${hint}` });
+      }
+      try {
+        const path = await saveWhatsAppDriverDocument(userId, "id_document", input);
+        await setState(session, "wa_driver_license_document", { userId, fullName, vehicleType, idDocumentPath: path });
+        return reply({ type: "text", body: `ID document saved securely. Now send a clear photo or PDF of your valid driver's licence.${hint}` });
+      } catch (error) {
+        if (error instanceof HttpError) return reply({ type: "text", body: `${error.message}${hint}` });
+        console.error("Could not save WhatsApp driver identity document.", { userId, error: String(error) });
+        return reply({ type: "text", body: `I couldn't retrieve that ID file. Please resend it as an image or PDF (maximum 8 MB).${hint}` });
+      }
+    }
+    if (typeof driverLicensePath !== "string" && ((input.kind !== "image" && input.kind !== "document") || !input.mediaUrl)) {
+      return reply({ type: "text", body: `Send your valid driver's licence as a clear image or PDF attachment. Type EXIT to cancel.${hint}` });
+    }
+    let savedLicensePath = driverLicensePath;
+    if ((input.kind === "image" || input.kind === "document") && input.mediaUrl) {
+      try {
+        savedLicensePath = await saveWhatsAppDriverDocument(userId, "driver_license", input);
+      } catch (error) {
+        if (error instanceof HttpError) return reply({ type: "text", body: `${error.message}${hint}` });
+        console.error("Could not save WhatsApp driver licence.", { userId, error: String(error) });
+        return reply({ type: "text", body: `I couldn't retrieve that licence file. Please resend it as an image or PDF (maximum 8 MB).${hint}` });
+      }
+    }
+    if (typeof idDocumentPath !== "string" || typeof savedLicensePath !== "string") {
+      return reply({ type: "text", body: `Both your South African ID and driver's licence are required. Send the licence file to continue.${hint}` });
+    }
+    if (typeof driverLicensePath === "string" && savedLicensePath !== driverLicensePath) {
+      await removeWhatsAppDriverDocuments(userId, [driverLicensePath]);
+    }
+    await setState(session, "wa_driver_license_document", {
+      userId, fullName, vehicleType, idDocumentPath, driverLicensePath: savedLicensePath,
     });
+    try {
+      const status = await submitWhatsAppDriverApplication(
+        input.from, fullName, vehicleType, userId, idDocumentPath, savedLicensePath,
+      );
+      await setState(session, status === "approved" ? "wa_customer_menu" : "wa_driver_pending", {});
+      return reply({
+        type: "text",
+        body: status === "approved"
+          ? "Your driver application is already approved. Sign in to the Fetcha Driver app with this WhatsApp number."
+          : `Your driver application and both required documents were submitted for review. We’ll message this WhatsApp number when a decision is made.${hint}`,
+      });
+    } catch (error) {
+      if (error instanceof HttpError) return reply({ type: "text", body: `${error.message}\nYour documents are saved. Type DONE to retry submission.${hint}` });
+      throw error;
+    }
   }
   if (identity?.phone_verified && identity.role === "customer") {
     if (command === "driver" || command === "driver sign-up" || command === "driver status") {
       const { data: application, error } = await admin.from("driver_applications")
-        .select("status,admin_note").eq("user_id", identity.id).maybeSingle();
+        .select("status,admin_note,full_name,vehicle_type,application_source,id_document_path,driver_license_path")
+        .eq("user_id", identity.id).maybeSingle();
       if (error) throw error;
       if (application?.status === "pending") {
+        if (application.application_source === "whatsapp"
+          && (!application.id_document_path || !application.driver_license_path)) {
+          const context = {
+            userId: identity.id,
+            fullName: application.full_name,
+            vehicleType: application.vehicle_type,
+            ...(application.id_document_path ? { idDocumentPath: application.id_document_path } : {}),
+            ...(application.driver_license_path ? { driverLicensePath: application.driver_license_path } : {}),
+          };
+          if (!application.id_document_path) {
+            await setState(session, "wa_driver_id_document", context);
+            return reply({ type: "text", body: `Your application needs a clear image or PDF of your South African ID. Send it here to continue.${hint}` });
+          }
+          await setState(session, "wa_driver_license_document", context);
+          return reply({ type: "text", body: `Your application needs a clear image or PDF of your valid driver's licence. Send it here to continue.${hint}` });
+        }
         return reply({ type: "text", body: `Your driver application is being reviewed.${hint}` });
       }
       if (application?.status === "approved") {

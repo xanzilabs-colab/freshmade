@@ -1,7 +1,11 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { HttpError } from "@/lib/errors";
+import { validateVendorPrivateDocument } from "@/lib/vendor-private-documents";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { setWhatsAppNotificationPreference } from "@/lib/whatsapp-notification-preferences";
+import { zernioProvider } from "../zernio";
+import type { WaIn } from "../types";
 
 function customerAuthEmail(phone: string) {
   return `c${phone.replace(/\D/g, "")}@customers.freshamade.co.za`;
@@ -71,8 +75,14 @@ export async function submitWhatsAppDriverApplication(
   phone: string,
   fullName: string,
   vehicleType: "car" | "motorcycle" | "bike",
+  userId: string,
+  idDocumentPath: string,
+  driverLicensePath: string,
 ) {
-  const userId = await ensureWhatsAppCustomer(phone, fullName);
+  if (!idDocumentPath.startsWith(`${userId}/driver-applications/id/`)
+    || !driverLicensePath.startsWith(`${userId}/driver-applications/license/`)) {
+    throw new HttpError(400, "Upload both your identity document and driver's licence to continue.");
+  }
   await setWhatsAppNotificationPreference({
     userId,
     phone,
@@ -81,17 +91,19 @@ export async function submitWhatsAppDriverApplication(
   });
   const admin = supabaseAdmin();
   const { data: existing, error: existingError } = await admin.from("driver_applications")
-    .select("id,status").eq("user_id", userId).maybeSingle();
+    .select("id,status,id_document_path,driver_license_path").eq("user_id", userId).maybeSingle();
   if (existingError) throw existingError;
-  if (existing?.status === "pending") return "pending" as const;
   if (existing?.status === "approved") return "approved" as const;
 
   const application = {
     user_id: userId,
+    application_source: "whatsapp",
     full_name: fullName,
     email: customerAuthEmail(phone),
     phone_e164: phone,
     vehicle_type: vehicleType,
+    id_document_path: idDocumentPath,
+    driver_license_path: driverLicensePath,
     consent_accepted_at: new Date().toISOString(),
     status: "pending",
     admin_note: null,
@@ -103,5 +115,42 @@ export async function submitWhatsAppDriverApplication(
     : await admin.from("driver_applications").insert(application);
   if (result.error?.code === "23505") throw new HttpError(409, "A Fetcha account or driver application already uses this WhatsApp number.");
   if (result.error) throw result.error;
+  const replacedPaths = [
+    existing?.id_document_path && existing.id_document_path !== idDocumentPath ? existing.id_document_path : null,
+    existing?.driver_license_path && existing.driver_license_path !== driverLicensePath ? existing.driver_license_path : null,
+  ].filter((path): path is string => Boolean(path));
+  if (replacedPaths.length) {
+    const { error: removeError } = await admin.storage.from("vendor-private").remove(replacedPaths);
+    if (removeError) console.error("Could not remove replaced WhatsApp driver application documents.", { userId, error: removeError });
+  }
   return "pending" as const;
+}
+
+export async function saveWhatsAppDriverDocument(
+  userId: string,
+  kind: "id_document" | "driver_license",
+  input: WaIn,
+) {
+  if ((input.kind !== "image" && input.kind !== "document") || !input.mediaUrl) {
+    throw new HttpError(400, "Send the document as a photo or PDF attachment.");
+  }
+  const { buffer, mime: receivedMime } = await zernioProvider.downloadMedia(input);
+  const mime = receivedMime.split(";")[0].trim().toLowerCase();
+  const extension = validateVendorPrivateDocument("id_document", buffer, mime);
+  const path = `${userId}/driver-applications/${kind === "id_document" ? "id" : "license"}/${randomUUID()}.${extension}`;
+  const { error } = await supabaseAdmin().storage.from("vendor-private").upload(path, buffer, {
+    contentType: mime,
+    upsert: false,
+  });
+  if (error) throw error;
+  return path;
+}
+
+export async function removeWhatsAppDriverDocuments(userId: string, paths: string[]) {
+  const safePaths = paths.filter((path) =>
+    path.startsWith(`${userId}/driver-applications/id/`) || path.startsWith(`${userId}/driver-applications/license/`),
+  );
+  if (!safePaths.length) return;
+  const { error } = await supabaseAdmin().storage.from("vendor-private").remove(safePaths);
+  if (error) throw error;
 }

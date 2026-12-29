@@ -49,6 +49,7 @@ export async function POST(request: Request) {
 
     const application = {
       user_id: user.id,
+      application_source: "web",
       full_name: input.fullName,
       email: user.email,
       phone_e164: phone,
