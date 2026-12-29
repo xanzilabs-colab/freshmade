@@ -1,11 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { middleware } from "@/middleware";
-import { isSupabaseSessionCookie, supabaseCookieOptions } from "@/lib/supabase/cookie-options";
+import { isSupabaseSessionCookie, supabaseCookieOptions, supabaseCookieOptionsForHost } from "@/lib/supabase/cookie-options";
 
 describe("Supabase cookie scope", () => {
   it("keeps browser auth cookies scoped to the current hostname", () => {
     expect(supabaseCookieOptions).not.toHaveProperty("domain");
+  });
+
+  it("uses an isolated auth cookie name on the vendor host", () => {
+    expect(supabaseCookieOptionsForHost("vendor.getfetcha.co.za").name).toBe("sb-vendor-auth-token");
+    expect(supabaseCookieOptionsForHost("vendor.getfetcha.co.za:443").name).toBe("sb-vendor-auth-token");
+    expect(supabaseCookieOptionsForHost("getfetcha.co.za")).not.toHaveProperty("name");
   });
 
   it("recognizes auth-token chunks without matching OAuth verifier cookies", () => {
