@@ -70,7 +70,7 @@ export function DriverShell({ children, initialOnboardingRequired = false }: { c
       if (current && body.profile) {
         setProfile(body.profile);
         setWallet(body.wallet ?? null);
-        setApiOnboardingRequired(Boolean(body.profile.manually_onboarded && !body.profile.onboarding_complete));
+        setApiOnboardingRequired(Boolean(!body.profile.is_demo && !body.profile.onboarding_complete));
       }
     }).catch(() => {
       if (current) {

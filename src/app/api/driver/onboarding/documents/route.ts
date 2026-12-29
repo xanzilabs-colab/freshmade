@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
-import { HttpError, toResponse } from "@/lib/errors";
+import { toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { randomUUID } from "node:crypto";
+import { requireDriverOnboardingAccount } from "@/lib/driver-onboarding";
 
 const Input = z.object({
   kind: z.enum(["id_document", "driver_license"]),
@@ -13,7 +14,7 @@ const Input = z.object({
 export async function POST(request: Request) {
   try {
     const user = await requireRole("driver");
-    await requireManualDriver(user.id);
+    await requireDriverOnboardingAccount(user.id);
     const input = Input.parse(await request.json());
     const documentType = input.kind === "id_document" ? "id" : "license";
     const path = `${user.id}/driver-onboarding/${documentType}/${randomUUID()}.${input.mime === "application/pdf" ? "pdf" : input.mime === "image/jpeg" ? "jpg" : input.mime === "image/png" ? "png" : "webp"}`;
@@ -21,11 +22,4 @@ export async function POST(request: Request) {
     if (error) throw error;
     return Response.json({ path: data.path, token: data.token, kind: input.kind });
   } catch (error) { return toResponse(error); }
-}
-
-async function requireManualDriver(driverId: string) {
-  const status = await supabaseAdmin().from("driver_profiles")
-    .select("manually_onboarded").eq("user_id", driverId).single();
-  if (status.error) throw status.error;
-  if (!status.data.manually_onboarded) throw new HttpError(403, "This account does not use manual driver onboarding.");
 }

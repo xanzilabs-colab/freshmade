@@ -14,7 +14,7 @@ export async function GET() {
       .eq("user_id", user.id).single();
     if (error) throw error;
     const wallet = await getDriverWallet(user.id, data.is_demo);
-    const onboarding = data.manually_onboarded ? await getDriverOnboardingStatus(user.id) : null;
+    const onboarding = await getDriverOnboardingStatus(user.id);
     return Response.json({ profile: { ...data, onboarding_complete: onboarding?.complete ?? true }, wallet });
   } catch (error) { return toResponse(error); }
 }

@@ -4,10 +4,12 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { DRIVER_PRIVACY_VERSION, DRIVER_TERMS_VERSION } from "@/lib/driver-onboarding";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { validateVendorPrivateDocument } from "@/lib/vendor-private-documents";
+import { requireDriverOnboardingAccount } from "@/lib/driver-onboarding";
 
 export async function POST(request: Request) {
   try {
     const user = await requireRole("driver");
+    const onboarding = await requireDriverOnboardingAccount(user.id);
     const contentLength = Number(request.headers.get("content-length"));
     if (Number.isFinite(contentLength) && contentLength > 6 * 1024 * 1024) {
       throw new HttpError(413, "The selfie upload is too large.");
@@ -24,11 +26,6 @@ export async function POST(request: Request) {
     const buffer = Buffer.from(await selfie.arrayBuffer());
     const extension = validateVendorPrivateDocument("selfie", buffer, selfie.type);
     const admin = supabaseAdmin();
-    const { data: driver, error: driverError } = await admin.from("driver_profiles")
-      .select("manually_onboarded").eq("user_id", user.id).single();
-    if (driverError) throw driverError;
-    if (!driver.manually_onboarded) throw new HttpError(403, "This account does not use manual driver onboarding.");
-
     const { data: previous, error: previousError } = await admin.from("driver_legal_acceptances")
       .select("selfie_path").eq("driver_id", user.id).eq("terms_version", DRIVER_TERMS_VERSION)
       .eq("privacy_version", DRIVER_PRIVACY_VERSION).maybeSingle();
@@ -52,13 +49,15 @@ export async function POST(request: Request) {
       if (cleanupError) console.error("Could not remove an unreferenced driver agreement selfie.", cleanupError);
       throw saveError;
     }
-    const { error: auditError } = await admin.from("manual_driver_audit").insert({
-      driver_id: user.id,
-      actor_id: user.id,
-      event: "driver_agreements_accepted",
-      details: { termsVersion: DRIVER_TERMS_VERSION, privacyVersion: DRIVER_PRIVACY_VERSION },
-    });
-    if (auditError) throw auditError;
+    if (onboarding.manuallyOnboarded) {
+      const { error: auditError } = await admin.from("manual_driver_audit").insert({
+        driver_id: user.id,
+        actor_id: user.id,
+        event: "driver_agreements_accepted",
+        details: { termsVersion: DRIVER_TERMS_VERSION, privacyVersion: DRIVER_PRIVACY_VERSION },
+      });
+      if (auditError) throw auditError;
+    }
     if (previous?.selfie_path && previous.selfie_path !== path) {
       const { error: removeError } = await admin.storage.from("vendor-private").remove([previous.selfie_path]);
       if (removeError) console.error("Could not remove a replaced driver agreement selfie.", removeError);
