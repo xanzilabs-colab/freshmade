@@ -27,7 +27,7 @@ describe("manual driver WhatsApp onboarding", () => {
       "+27821234567",
       {
         type: "text",
-        body: "Hi Amahle Mokoena, you've been invited to drive for Fetcha. Finish your driver profile here: https://getfetcha.co.za/driver/account",
+        body: "Hi Amahle Mokoena, Fetcha has invited you to complete your driver profile. Use the page at https://getfetcha.co.za/driver/account to continue. Contact Fetcha support if you need help.",
       },
       { name: "manual_driver_onboarding_v2", vars: ["Amahle Mokoena", "https://getfetcha.co.za/driver/account"] },
       undefined,

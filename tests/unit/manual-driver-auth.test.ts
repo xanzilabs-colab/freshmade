@@ -14,7 +14,7 @@ describe("manual driver WhatsApp sign-in", () => {
 
   it("formats a plain Utility invite with the driver profile URL and no authentication wording", () => {
     const message = manualDriverOnboardingMessage("Amahle Mokoena", "https://getfetcha.co.za/driver/account");
-    expect(message).toBe("Hi Amahle Mokoena, you've been invited to drive for Fetcha. Finish your driver profile here: https://getfetcha.co.za/driver/account");
+    expect(message).toBe("Hi Amahle Mokoena, Fetcha has invited you to complete your driver profile. Use the page at https://getfetcha.co.za/driver/account to continue. Contact Fetcha support if you need help.");
     expect(message).not.toMatch(/login|code|password|welcome/i);
   });
 

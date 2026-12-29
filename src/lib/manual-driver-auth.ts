@@ -34,5 +34,5 @@ export function isManualDriverAuthEmail(email: string | null | undefined): email
 }
 
 export function manualDriverOnboardingMessage(fullName: string, profileUrl: string) {
-  return `Hi ${fullName}, you've been invited to drive for Fetcha. Finish your driver profile here: ${profileUrl}`;
+  return `Hi ${fullName}, Fetcha has invited you to complete your driver profile. Use the page at ${profileUrl} to continue. Contact Fetcha support if you need help.`;
 }
