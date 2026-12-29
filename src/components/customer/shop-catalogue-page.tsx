@@ -398,7 +398,7 @@ export function ShopCataloguePage({
   const renderDepartmentTile = (tile: (typeof departmentTiles)[number]) => (
     <button key={tile.id} type="button" className="cm-shop-department-tile" onClick={() => chooseDepartment(tile)}>
       <MarketCategoryIllustration name={tile.name} />
-      <strong>{tile.name}</strong>
+      <strong>{tile.name === "Electronics & Accessories" ? "Electronics" : tile.name}</strong>
     </button>
   );
   const popular = useMemo(() => visibleProducts.slice().sort((a, b) =>
@@ -870,10 +870,10 @@ export function ShopCataloguePage({
       setElectronicsSelectedBrands([]);
       setElectronicsPriceRange(null);
     };
-    return <section className="cm-electronics-view" aria-label="Electronics & Accessories">
+    return <section className="cm-electronics-view" aria-label="Electronics">
       <header className="cm-electronics-header">
         <button type="button" onClick={() => onBackToBrowse?.()} aria-label="Back to Shop">←</button>
-        <div><h1>Electronics &amp; Accessories</h1><p>Browse tech essentials from local shops.</p></div>
+        <div><h1>Electronics</h1><p>Browse tech essentials from local shops.</p></div>
         <button type="button" className="cm-electronics-filter-button" onClick={() => setElectronicsFilterOpen(true)}>Filter</button>
       </header>
       <div className="cm-electronics-content">

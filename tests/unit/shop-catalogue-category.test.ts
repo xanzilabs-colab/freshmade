@@ -111,6 +111,22 @@ describe("matchesShopCatalogueCategory", () => {
     expect(matchesShopCatalogueCategory(maize, "Bakery")).toBe(false);
   });
 
+  it("only includes explicitly live-stock products and excludes butcher poultry", () => {
+    const liveChicken = {
+      name: "Live chicken",
+      departmentName: "Live Poultry",
+      categoryName: "Live Chickens",
+    };
+    const butcherPoultry = {
+      name: "Whole chicken",
+      departmentName: "Meat & Poultry",
+      categoryName: "Poultry",
+    };
+
+    expect(matchesShopCatalogueCategory(liveChicken, "Live Stock")).toBe(true);
+    expect(matchesShopCatalogueCategory(butcherPoultry, "Live Stock")).toBe(false);
+  });
+
   it("does not mistake actual bread for maize", () => {
     const bread = {
       name: "White bread loaf",

@@ -20,7 +20,7 @@ import { HighVolumeNotice } from "./high-volume-notice";
 import { StockCount } from "./stock-count";
 import { usePolling } from "@/lib/polling/usePolling";
 import { ensureCustomerSession } from "@/lib/customer-session";
-import { matchesShopCatalogueCategory } from "@/lib/shop-catalogue-category";
+import { isLiveStockClassification, matchesShopCatalogueCategory } from "@/lib/shop-catalogue-category";
 import { GROUP_ORDER } from "@/lib/shop/taxonomy";
 import type { GroupKey } from "@/lib/shop/types";
 import { insertSponsored } from "@/lib/marketplace-sponsored";
@@ -220,7 +220,7 @@ const SHOP_SERVICE_TABS: { group: GroupKey; label: string; filter: string; image
   { group: "livestock", label: "Live Stock", filter: "Live Stock", category: "livestock", image: "Live chickens" },
   { group: "markets", label: "Markets", filter: "Fresh from local markets", category: "garden", image: "Garden" },
   { group: "motor-care", label: "Motor Care", filter: "Motor Care", image: "Motor Care" },
-  { group: "electronics", label: "Electronics & Accessories", filter: "Electronics & Accessories", image: "Electronics" },
+  { group: "electronics", label: "Electronics", filter: "Electronics & Accessories", image: "Electronics" },
 ] as const;
 
 const SHORT_BROWSE_LABELS: Record<string, string> = {
@@ -299,6 +299,7 @@ function ProductCard({
   const stockCount = product.track_stock
     ? product.nearby_stock_count ?? product.stock_count
     : null;
+  const shopLocation = vendor.public_area_label?.trim() || vendor.business_name;
   const content = <>
     <div className="cm-dish-image">
       {product.image
@@ -309,7 +310,11 @@ function ProductCard({
       {!vendor.is_open && <span className="cm-dish-closed-overlay">{closedStatusLabel(vendor)}</span>}
     </div>
     <strong className="cm-dish-name">{displayProductName(product.name)}</strong>
-    <span className="cm-dish-meta"><b>{zar(product.price_cents)}</b> · {vendor.business_name}</span>
+    <span className="cm-dish-meta">
+      <b>{zar(product.price_cents)}</b>
+      <span aria-hidden="true">·</span>
+      <span className="cm-dish-meta-location" title={shopLocation}>{shopLocation}</span>
+    </span>
     {stockCount !== null && <StockCount count={stockCount} nearby={product.nearby_stock_count !== null} />}
     {vendor.high_volume && <HighVolumeNotice />}
   </>;
@@ -1596,7 +1601,7 @@ export function MarketHome({
     }
     if (/liquor|alcohol|beer|wine|spirits/.test(assignedText)) return "liquor";
     if (/hubbly|shisha|hookah/.test(assignedText)) return "hubbly";
-    if (/live chicken|livestock|poultry/.test(assignedText)) return "chicks";
+    if (isLiveStockClassification(assignedText)) return "chicks";
     if (/grocer|spaza|pantry/.test(assignedText)) return "spaza";
     return "food";
   }, [categories]);
@@ -1607,6 +1612,8 @@ export function MarketHome({
     const catalogueCategory = normalizeText(product.catalogue_category_name);
     const catalogueSubcategory = normalizeText(product.catalogue_subcategory_name);
     if (isHubblyBrowseProduct(product)) return "hubbly";
+    if (product.livestock_category_id || product.livestock_category_slug
+      || isLiveStockClassification(catalogueDepartment, catalogueCategory, catalogueSubcategory)) return "chicks";
     if (/liquor|alcohol|beer|cider|wine|spirits/.test(`${catalogueDepartment} ${catalogueCategory} ${catalogueSubcategory}`)
       || isAlcoholicProduct(product.menu_category, product.name)) return "liquor";
     if (/fresh produce|garden|plant|nursery/.test(`${catalogueDepartment} ${catalogueCategory} ${catalogueSubcategory}`)) return "gardens";
@@ -2051,7 +2058,7 @@ export function MarketHome({
     if (sectionId === "service_cards") return <section className="cm-section" aria-label="More services">
       <div className="cm-section-heading"><h2>More services</h2></div>
       <div className="cm-vendor-rail">
-        <Link className="cm-service-tile cm-service-tile--chicks cm-service-tile--more-service" href="/browse?category=livestock&service=food">
+        <Link className="cm-service-tile cm-service-tile--chicks cm-service-tile--more-service" href="/browse?category=livestock&service=chicks">
           <span className="cm-service-copy"><strong>Live Stock</strong><small>Shop live chickens, goats, and sheep</small></span>
           <MarketCategoryIllustration name="Live chickens" className="cm-service-art cm-service-art--chicks" />
         </Link>

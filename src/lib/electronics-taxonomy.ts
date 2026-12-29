@@ -4,7 +4,7 @@ export const ELECTRONICS_ACCESSORY_GROUPS = [
     name: "Charging & Power",
     productTypes: [
       "Wall Adapter", "USB-C Cable", "Lightning Cable", "Micro-USB Cable",
-      "Power Bank", "Car Charger", "Extension Cord", "Multi-Plug",
+      "Multi-Connector USB Cable", "Power Bank", "Car Charger", "Extension Cord", "Multi-Plug",
     ],
   },
   {
@@ -12,7 +12,7 @@ export const ELECTRONICS_ACCESSORY_GROUPS = [
     name: "Audio & Speakers",
     productTypes: [
       "Bluetooth Speaker", "Wired Earphones", "Wireless Earbuds",
-      "Over-Ear Headphones", "AUX Cable",
+      "Over-Ear Headphones", "AUX Cable", "AUX Adapter",
     ],
   },
   {

@@ -12,6 +12,11 @@ const nonAlcoholProductTerms = /\b(glass(?:es)?|goblets?|openers?|corkscrews?|ra
 const groceryDepartmentTerms = /\b(grocer(?:y|ies)|spaza|pantry|bakery|beverages?|drinks?|coffee|tea|deli|cold cuts|fish|seafood|frozen|fresh produce|dairy|eggs|meat|poultry|snacks?|sweets|health|pharmacy|cleaning|household|pet supplies|baby|mom|prepared meals|desserts?|personal care)\b/;
 const nonGroceryDepartmentTerms = /\b(home appliances|beauty|fragrance|outdoors|braai|hardware|electrical|vapes?|nicotine|tech|gadgets|garden|pool|kitchen|homeware|bags?|luggage|car care|party|gifting|sport|leisure|stationery|crafts|toys|wine|beer|spirits|liquor|alcohol|hubbly|shisha|butchery)\b/;
 const drinkDepartmentTerms = /\b(beverages?|drinks?|juices?|cordials?|coffee|tea|hot drinks?)\b/;
+const liveStockTerms = /\b(live stock|livestock|live poultry|live chickens?|live goats?|live sheep)\b/;
+
+export function isLiveStockClassification(...values: Array<string | null | undefined>) {
+  return liveStockTerms.test(normalize(values.filter(Boolean).join(" ")));
+}
 
 function isLiquorProduct(product: ShopCatalogueCategoryProduct) {
   const department = normalize(product.departmentName ?? "");
@@ -54,8 +59,8 @@ export function matchesShopCatalogueCategory(
   if (/^(garden|gardens and local market|fresh from local markets|fresh produce|plants)$/.test(label)) {
     return /fresh produce|garden|plant/.test(assignedText);
   }
-  if (/^(live chickens|live poultry|livestock|poultry)$/.test(label)) {
-    return /live poultry|chicken|poultry/.test(assignedText);
+  if (/^(live stock|live chickens?|live poultry|livestock|poultry)$/.test(label)) {
+    return isLiveStockClassification(product.departmentName, product.categoryName, product.subcategoryName);
   }
   if (label === "motor care") return department === label;
 
