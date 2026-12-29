@@ -8,12 +8,16 @@ export async function POST(request: Request) {
   try {
     const { phone, code } = Input.parse(await request.json());
     stage = "verify code and establish session";
-    await verifyVendorCode(phone, code);
+    const { session } = await verifyVendorCode(phone, code);
     console.info("Vendor WhatsApp sign-in verification completed.", {
       stage,
+      sessionEstablished: true,
       vercelId: request.headers.get("x-vercel-id"),
     });
-    return Response.json({ verified: true }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({
+      verified: true,
+      session: { access_token: session.access_token, refresh_token: session.refresh_token },
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Vendor WhatsApp sign-in verification failed.", {
       stage,

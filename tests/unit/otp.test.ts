@@ -69,7 +69,13 @@ beforeEach(() => {
   });
   mocks.getUserById.mockResolvedValue({ data: { user: { email: "vendor@example.com" } }, error: null });
   mocks.generateLink.mockResolvedValue({ data: { properties: { hashed_token: "browser-session-token" } }, error: null });
-  mocks.verifyOtp.mockResolvedValue({ error: null });
+  mocks.verifyOtp.mockResolvedValue({
+    data: {
+      user: { id: "vendor-user" },
+      session: { access_token: "vendor-access-token", refresh_token: "vendor-refresh-token" },
+    },
+    error: null,
+  });
   mocks.supabaseServer.mockResolvedValue({ auth: { verifyOtp: mocks.verifyOtp } });
   mocks.sendWa.mockResolvedValue({ id: "message-1" });
 });
@@ -152,7 +158,7 @@ describe("vendor WhatsApp code requests", () => {
     expect(template.vars[0]).toBe(template.vars[1]);
   });
 
-  it("establishes the vendor session on the verification response", async () => {
+  it("returns the verified vendor session for browser persistence", async () => {
     const phone = "+27815918802";
     const code = "123456";
     const codeHash = createHash("sha256")
@@ -163,7 +169,13 @@ describe("vendor WhatsApp code requests", () => {
       .mockResolvedValueOnce({ data: { owner_id: "vendor-user" }, error: null })
       .mockResolvedValueOnce({ data: { id: "code-1" }, error: null });
 
-    await expect(verifyVendorCode(phone, code)).resolves.toEqual({ phone });
+    await expect(verifyVendorCode(phone, code)).resolves.toMatchObject({
+      phone,
+      session: {
+        access_token: "vendor-access-token",
+        refresh_token: "vendor-refresh-token",
+      },
+    });
 
     expect(mocks.generateLink).toHaveBeenCalledWith({ type: "magiclink", email: "vendor@example.com" });
     expect(mocks.verifyOtp).toHaveBeenCalledWith({
@@ -172,6 +184,27 @@ describe("vendor WhatsApp code requests", () => {
     });
     expect(mocks.update).toHaveBeenCalledWith({ consumed_at: expect.any(String) });
     expect(mocks.supabaseServer).toHaveBeenCalled();
+  });
+
+  it("rejects a vendor magic link that does not establish the expected session", async () => {
+    const phone = "+27815918802";
+    const code = "123456";
+    const codeHash = createHash("sha256")
+      .update(`${phone}:${code}:${process.env.CRON_SECRET}`)
+      .digest("hex");
+    mocks.maybeSingle
+      .mockResolvedValueOnce({ data: { id: "code-1", code_hash: codeHash, attempts: 0 }, error: null })
+      .mockResolvedValueOnce({ data: { owner_id: "vendor-user" }, error: null });
+    mocks.verifyOtp.mockResolvedValueOnce({
+      data: { user: { id: "unexpected-user" }, session: null },
+      error: null,
+    });
+
+    await expect(verifyVendorCode(phone, code)).rejects.toMatchObject({
+      status: 500,
+      message: "Could not establish a sign-in session.",
+    });
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   it("uses a verified vendor profile phone when the shop WhatsApp field is not linked", async () => {

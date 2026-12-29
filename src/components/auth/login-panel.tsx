@@ -99,7 +99,15 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
           });
-          const result = await response.json() as { error?: string; code?: string; whatsappUrl?: string; verified?: boolean; created?: boolean; needsSignup?: boolean };
+          const result = await response.json() as {
+            error?: string;
+            code?: string;
+            whatsappUrl?: string;
+            verified?: boolean;
+            created?: boolean;
+            needsSignup?: boolean;
+            session?: { access_token: string; refresh_token: string };
+          };
           if (!response.ok) {
             if (!sent && (result.code === "whatsapp_window_closed" || result.code === "whatsapp_window_closed_signup") && result.whatsappUrl) {
               const isSignupFallback = result.code === "whatsapp_window_closed_signup";
@@ -122,6 +130,11 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
             setSent(true);
             if (signingUp) setSignupNotice("A verification code has been sent. Enter your details below to create your vendor account.");
           } else if (result.verified && !signingUp) {
+            if (!result.session) throw new Error("Sign-in succeeded, but no session was returned. Request a new code.");
+            const { error: sessionError } = await supabase.auth.setSession(result.session);
+            if (sessionError) throw new Error("Could not establish your sign-in session. Request a new code.");
+            const { data: { user }, error: userError } = await supabase.auth.getUser();
+            if (userError || !user) throw new Error("Could not verify your sign-in session. Please try again.");
             window.location.replace("/vendor");
             return;
           } else if (result.created) {

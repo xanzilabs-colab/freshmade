@@ -248,8 +248,9 @@ export async function verifyLoginCode(inputPhone: string, inputCode: string, pur
   const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type: "magiclink", email });
   if (linkError || !link.properties?.hashed_token) throw new HttpError(500, "Could not sign in.");
   const supabase = await supabaseServer();
-  const { error: signInError } = await supabase.auth.verifyOtp({ token_hash: link.properties.hashed_token, type: "magiclink" });
+  const { data: signIn, error: signInError } = await supabase.auth.verifyOtp({ token_hash: link.properties.hashed_token, type: "magiclink" });
   if (signInError) throw new HttpError(500, "Could not sign in.");
+  if (!signIn.session || signIn.user?.id !== userId) throw new HttpError(500, "Could not establish a sign-in session.");
   if (purpose === "customer") {
     const { error: contactError } = await admin.from("wa_contacts").upsert({
       phone_e164: phone,
@@ -259,7 +260,7 @@ export async function verifyLoginCode(inputPhone: string, inputCode: string, pur
   }
 
   await consumeCode(admin, row.id);
-  return { phone };
+  return { phone, session: signIn.session };
 }
 
 export async function verifyDriverPhoneLinkCode(inputPhone: string, inputCode: string, userId: string) {
