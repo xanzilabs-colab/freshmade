@@ -707,6 +707,16 @@ async function processInbound(input: WaIn) {
   if (orderCode) return linkCustomer(input, orderCode, reply);
   const { data: vendor, error: vendorError } = await admin.from("vendors").select("id,owner_id,slug,status,is_checked_in,business_name,compliance_documents_due_at,proxy_approved_at,default_prep_minutes").eq("whatsapp_e164", input.from).maybeSingle();
   if (vendorError) throw vendorError;
+  if (vendor && !vendor.owner_id) {
+    if ((input.replyId ?? "") === "v:claim" || command === "claim" || command === "login" || command === "code") {
+      const link = await createClaimLink(vendor.id, input.from);
+      return reply({ type: "text", body: `Your business is onboarded, but the vendor account has not been claimed yet. Open this fresh private claim link (valid for 24 hours):\n${link}` });
+    }
+    return reply(buttons(
+      `${vendor.business_name} is already onboarded. Claim this business to create your vendor account.`,
+      [{ id: "v:claim", title: "Claim this business" }],
+    ));
+  }
   if (vendor && (input.replyId ?? "").startsWith("ord:")) return handleOrderButton(input, reply, vendor);
   const vendorOrderCommand = parseVendorOrderCommand(text);
   if (vendor && vendorOrderCommand) return handleVendorOrderCommand(vendorOrderCommand, reply, vendor);
@@ -811,11 +821,6 @@ async function processInbound(input: WaIn) {
     }
     await setState(session, "ob_welcome", {});
     return reply(buttons("Welcome to Fetcha! Register your local food business or type HELP to learn more.", [{ id: "ob:start", title: "Register my business" }, { id: "ob:help", title: "How it works" }]));
-  }
-  if ((command === "claim" || ((command === "login" || command === "code") && vendor && !vendor.owner_id)) && vendor) {
-    if (vendor.owner_id) return reply({ type: "text", body: "Your vendor account is already claimed. Type *LOGIN* to receive a sign-in code." });
-    const link = await createClaimLink(vendor.id, input.from);
-    return reply({ type: "text", body: `Your business is onboarded, but the vendor account has not been claimed yet. Open this fresh private claim link (valid for 24 hours):\n${link}` });
   }
   if ((command === "login" || command === "code") && vendor?.owner_id) {
     const { sendLoginCode } = await import("@/lib/otp");

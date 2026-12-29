@@ -120,7 +120,44 @@ describe("WhatsApp vendor interactive order actions", () => {
     expect(sentMenu.type).toBe("list");
     const rows = sentMenu.sections.flatMap((section) => section.rows);
     expect(rows).toEqual(expect.arrayContaining([expect.objectContaining({ id: "m:share" }), expect.objectContaining({ id: "m:catalogue" })]));
+    expect(rows).not.toContainEqual(expect.objectContaining({ id: "v:claim" }));
     expect(rows.length).toBeLessThanOrEqual(10);
+  });
+
+  it("automatically offers a claim action for an unclaimed WhatsApp vendor", async () => {
+    mocks.maybeSingle.mockImplementation(async () => ({
+      data: mocks.currentTable === "vendors" ? { ...vendor, owner_id: null } : mocks.currentTable === "wa_sessions" ? null : mocks.order,
+      error: null,
+    }));
+
+    await handleInbound({ ...inbound, kind: "text", text: "Hello" });
+
+    expect(mocks.send).toHaveBeenLastCalledWith(
+      inbound.from,
+      expect.objectContaining({
+        type: "buttons",
+        buttons: [expect.objectContaining({ id: "v:claim", title: "Claim this business" })],
+      }),
+      inbound.messageId,
+    );
+
+    await handleInbound({
+      ...inbound,
+      messageId: "claim-button-message",
+      kind: "button",
+      text: "Claim this business",
+      replyId: "v:claim",
+    });
+
+    expect(mocks.from).toHaveBeenCalledWith("vendor_claim_tokens");
+    expect(mocks.send).toHaveBeenLastCalledWith(
+      inbound.from,
+      expect.objectContaining({
+        type: "text",
+        body: expect.stringMatching(/https:\/\/vendor\.getfetcha\.co\.za\/vendor\/claim\/[A-Za-z0-9_-]+/),
+      }),
+      "claim-button-message",
+    );
   });
 
   it("reissues a vendor-host claim link when an unclaimed WhatsApp shop asks to log in", async () => {
