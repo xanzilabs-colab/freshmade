@@ -53,6 +53,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       if (legacyError) throw legacyError;
       order = legacyOrder ? {
         ...legacyOrder,
+        tip_amount: 0,
         scheduled_release_at: null,
         scheduled_delivery_at: null,
         order_items: legacyOrder.order_items.map((item) => ({
