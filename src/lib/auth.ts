@@ -1,6 +1,8 @@
 import "server-only";
+import { cookies } from "next/headers";
 import { HttpError } from "./errors";
 import { supabaseAdmin } from "./supabase/admin";
+import { isSupabaseSessionCookie } from "./supabase/cookie-options";
 import { supabaseServer } from "./supabase/server";
 
 export type Role = "customer" | "vendor" | "driver" | "admin";
@@ -8,7 +10,19 @@ export type Role = "customer" | "vendor" | "driver" | "admin";
 export async function currentUser() {
   const supabase = await supabaseServer();
   const { data: { user }, error } = await supabase.auth.getUser();
-  if (error) throw new HttpError(401, "Please sign in.");
+  if (error || !user) {
+    const cookieNames = (await cookies()).getAll()
+      .filter(({ name }) => isSupabaseSessionCookie(name))
+      .map(({ name }) => name);
+    console.warn("Supabase rejected the request session.", {
+      errorName: error?.name ?? null,
+      errorCode: error?.code ?? null,
+      errorStatus: error?.status ?? null,
+      errorMessage: error?.message ?? null,
+      cookieNames,
+    });
+    throw new HttpError(401, "Please sign in.");
+  }
   return user;
 }
 

@@ -14,6 +14,10 @@ describe("Supabase cookie scope", () => {
     expect(supabaseCookieOptionsForHost("getfetcha.co.za")).not.toHaveProperty("name");
   });
 
+  it("keeps the vendor cookie name when the host header is unavailable", () => {
+    expect(supabaseCookieOptionsForHost(null, ["sb-vendor-auth-token.0"]).name).toBe("sb-vendor-auth-token");
+  });
+
   it("recognizes auth-token chunks without matching OAuth verifier cookies", () => {
     expect(isSupabaseSessionCookie("sb-project-auth-token")).toBe(true);
     expect(isSupabaseSessionCookie("sb-project-auth-token.0")).toBe(true);

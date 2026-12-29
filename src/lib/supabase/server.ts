@@ -12,6 +12,7 @@ export async function supabaseServer() {
   return createServerClient(url, key, {
     cookieOptions: supabaseCookieOptionsForHost(
       requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host"),
+      cookieStore.getAll().map(({ name }) => name),
     ),
     global: { fetch: fetchWithTimeout },
     cookies: {

@@ -7,15 +7,20 @@ export const supabaseCookieOptions: CookieOptions = {
   secure: process.env.NODE_ENV === "production",
 };
 
+export const vendorSupabaseCookieName = "sb-vendor-auth-token";
+
 const vendorHosts = new Set([
   ...appConfig.portalHosts.filter(({ role }) => role === "vendor").map(({ host }) => host),
   ...appConfig.androidApps.filter(({ role }) => role === "vendor").map(({ host }) => host),
 ]);
 
-export function supabaseCookieOptionsForHost(host: string | null): CookieOptionsWithName {
+export function supabaseCookieOptionsForHost(host: string | null, cookieNames: readonly string[] = []): CookieOptionsWithName {
+  if (cookieNames.some((name) => name === vendorSupabaseCookieName || name.startsWith(`${vendorSupabaseCookieName}.`))) {
+    return { ...supabaseCookieOptions, name: vendorSupabaseCookieName };
+  }
   const hostname = host?.split(",")[0].trim().replace(/:\d+$/, "").toLowerCase();
   return hostname && vendorHosts.has(hostname)
-    ? { ...supabaseCookieOptions, name: "sb-vendor-auth-token" }
+    ? { ...supabaseCookieOptions, name: vendorSupabaseCookieName }
     : supabaseCookieOptions;
 }
 
