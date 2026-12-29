@@ -16,6 +16,7 @@ import { useAccurateLocation } from "@/hooks/useAccurateLocation";
 import { canPayWithWallet } from "@/lib/customer-wallet";
 import { isScheduledShopCart, isUnifiedShopCart } from "@/lib/shop-cart";
 import { isAlcoholicShopText } from "@/lib/shop/alcohol";
+import { publicAppUrl } from "@/lib/public-app-url";
 
 const DeliveryLocationPicker = dynamic(() => import("@/components/DeliveryLocationPicker"), { ssr: false });
 
@@ -711,7 +712,7 @@ export function CheckoutForm() {
             <input required type="checkbox" checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} />
             <span>I confirm I am 18 years old or older and may legally purchase the alcohol in this order.</span>
           </label>}
-          <label className="cm-consent"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and consent to using my details, including WhatsApp order updates to the number above, to fulfil this order.</span></label>
+          <label className="cm-consent"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the <Link href={publicAppUrl("/#/privacy/customers")}>customer privacy notice</Link> and consent to using my details, including WhatsApp order updates to the number above, to fulfil this order.</span></label>
           {error && <p role="alert" className="cm-form-error cm-checkout-desktop-error">{error}</p>}
           <button aria-busy={busy} disabled={blocked} className="cm-button cm-checkout-button cm-checkout-desktop-submit">
             {busy ? "Processing…" : walletLabel

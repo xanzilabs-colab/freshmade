@@ -2,6 +2,7 @@ import "server-only";
 import QRCode from "qrcode";
 import { demoVendorsEnabled } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { publicAppUrl } from "@/lib/public-app-url";
 
 export async function renderVendorPoster(slug: string, format: "portrait" | "landscape") {
   const { data: vendor, error } = await supabaseAdmin().from("vendors")
@@ -13,13 +14,12 @@ export async function renderVendorPoster(slug: string, format: "portrait" | "lan
   const businessName = typeof vendor.business_name === "string" ? vendor.business_name.trim() : "";
   if (!businessName) throw new Error("Vendor business name is required to create a poster.");
 
-  const base = process.env.NEXT_PUBLIC_APP_URL;
-  if (!base) throw new Error("NEXT_PUBLIC_APP_URL is required to create a vendor poster.");
-  const url = `${base}/v/${vendor.slug}?ref=poster`;
+  const url = publicAppUrl(`/v/${vendor.slug}?ref=poster`);
   const isLandscape = format === "landscape";
   const width = isLandscape ? 1200 : 1080;
   const height = isLandscape ? 630 : 1350;
   const qrBox = isLandscape ? 260 : 320;
+  const base = new URL(url).host;
   const qr = await QRCode.toString(url, {
     type: "svg",
     width: qrBox,

@@ -37,7 +37,6 @@ Google OAuth is handled by Supabase. In Google Cloud, add the Supabase callback 
 In Supabase **Authentication → Sign In / Providers → Google**, enable the provider and enter the Google OAuth client ID and client secret. In **Authentication → URL Configuration**, set the Site URL to the customer app origin and add these **Redirect URLs**:
 
 - `http://localhost:3000/auth/callback`
-- `https://itsfreshmade.vercel.app/auth/callback`
 - `https://app.getfetcha.co.za/auth/callback`
 - `https://vendor.getfetcha.co.za/auth/callback`
 - `https://driver.getfetcha.co.za/auth/callback`

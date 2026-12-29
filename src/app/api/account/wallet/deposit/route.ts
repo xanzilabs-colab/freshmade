@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { createCustomerWalletDeposit } from "@/lib/customer-wallet-deposits";
+import { publicAppUrl } from "@/lib/public-app-url";
 
 const Input = z.object({
   amountCents: z.number().int().min(1000).max(5_000_000),
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
     const origin = new URL(request.url).origin;
     const appUrl = (process.env.PAYMENT_PROVIDER ?? "mock") === "mock" && process.env.NODE_ENV !== "production"
       ? origin
-      : process.env.NEXT_PUBLIC_APP_URL ?? origin;
+      : publicAppUrl("/");
     const deposit = await createCustomerWalletDeposit({
       customerId: user.id,
       amountCents: input.amountCents,

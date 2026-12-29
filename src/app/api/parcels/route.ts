@@ -10,6 +10,7 @@ import { decryptBankAccount, encryptParcelDropoffPin, encryptParcelPickupPin } f
 import { assertPaymentProviderReady, getPayments, paymentAccountingProvider } from "@/lib/payments";
 import { paymentOptionRoute, type PaymentOption } from "@/lib/payments/options";
 import { markParcelOnlinePaymentFailed, markParcelOnlinePaymentPaid } from "@/lib/payments/parcel";
+import { publicAppUrl } from "@/lib/public-app-url";
 
 const PaymentOptionSchema = z.enum([
   "apple_pay", "google_pay", "card", "saved_card", "pay_online", "cash_delivery",
@@ -152,7 +153,7 @@ export async function POST(request: Request) {
     if (error) throw error;
     const appUrl = process.env.NODE_ENV !== "production" && paymentProvider?.name === "mock"
       ? new URL(request.url).origin
-      : process.env.NEXT_PUBLIC_APP_URL ?? new URL(request.url).origin;
+      : publicAppUrl("/");
     const trackingUrl = new URL(`/parcels/track/${trackingToken}`, appUrl).toString();
     let notificationWarning: string | undefined;
 

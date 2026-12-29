@@ -82,8 +82,8 @@ describe("WhatsApp conversation window", () => {
 
     await expect(sendWa(
       "+27815918802",
-      { type: "text", body: "Hi Amahle Mokoena, Fetcha has invited you to complete your driver profile. Use the page at https://getfetcha.co.za/driver/account to continue. Contact Fetcha support if you need help." },
-      { name: "manual_driver_onboarding_v3", vars: ["Amahle Mokoena", "https://getfetcha.co.za/driver/account"] },
+      { type: "text", body: "Hi Amahle Mokoena, Fetcha has invited you to complete your driver profile. Use the page at https://driver.getfetcha.co.za/driver/account to continue. Contact Fetcha support if you need help." },
+      { name: "manual_driver_onboarding_v3", vars: ["Amahle Mokoena", "https://driver.getfetcha.co.za/driver/account"] },
       undefined,
       { templateFirst: true },
     )).resolves.toEqual({ id: "template-message-1" });
@@ -93,7 +93,7 @@ describe("WhatsApp conversation window", () => {
       {
         name: "manual_driver_onboarding_v3",
         lang: "en",
-        vars: ["Amahle Mokoena", "https://getfetcha.co.za/driver/account"],
+        vars: ["Amahle Mokoena", "https://driver.getfetcha.co.za/driver/account"],
       },
       undefined,
     );
@@ -106,8 +106,8 @@ describe("WhatsApp conversation window", () => {
 
     await expect(sendWa(
       "+27815918802",
-      { type: "text", body: "Hi Amahle Mokoena, Fetcha has invited you to complete your driver profile. Use the page at https://getfetcha.co.za/driver/account to continue. Contact Fetcha support if you need help." },
-      { name: "manual_driver_onboarding_v3", vars: ["Amahle Mokoena", "https://getfetcha.co.za/driver/account"] },
+      { type: "text", body: "Hi Amahle Mokoena, Fetcha has invited you to complete your driver profile. Use the page at https://driver.getfetcha.co.za/driver/account to continue. Contact Fetcha support if you need help." },
+      { name: "manual_driver_onboarding_v3", vars: ["Amahle Mokoena", "https://driver.getfetcha.co.za/driver/account"] },
       undefined,
       { templateFirst: true },
     )).rejects.toMatchObject({ status: 503, code: "whatsapp_template_unavailable" });

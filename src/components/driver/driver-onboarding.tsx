@@ -7,6 +7,7 @@ import { uploadDriverIdDocument } from "@/lib/driver-document-upload";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { BankAccountForm } from "@/components/payout/bank-account-form";
 import { DriverAccountSettings } from "@/components/driver/driver-account-settings";
+import { publicAppUrl } from "@/lib/public-app-url";
 
 type Status = {
   manuallyOnboarded: boolean;
@@ -164,7 +165,7 @@ export function DriverOnboarding() {
         <section className="driver-section driver-card driver-onboarding-step">
           <div className="driver-section-heading"><h2>3. Agreements and selfie</h2><OnboardingStatus done={Boolean(checklist?.agreements && checklist.selfie)} /></div>
           {checklist?.agreements ? <p className="driver-sub">Your current terms acceptance and selfie are on file.</p> : <>
-            <p className="driver-sub">Review the current <Link href={status.termsUrl ?? "/terms"} target="_blank" rel="noreferrer">terms of service</Link> and <Link href={status.privacyUrl ?? "/privacy"} target="_blank" rel="noreferrer">privacy notice</Link> before accepting. A fresh selfie is recorded with your acceptance.</p>
+            <p className="driver-sub">Review the current <Link href={status.termsUrl ?? publicAppUrl("/#/terms")} target="_blank" rel="noreferrer">terms of service</Link> and <Link href={status.privacyUrl ?? publicAppUrl("/#/privacy/riders")} target="_blank" rel="noreferrer">privacy notice</Link> before accepting. A fresh selfie is recorded with your acceptance.</p>
             <label className="driver-onboarding-check"><input type="checkbox" checked={agreedToTerms} disabled={Boolean(busy)} onChange={(event) => setAgreedToTerms(event.target.checked)} />I agree to the current terms of service.</label>
             <label className="driver-onboarding-check"><input type="checkbox" checked={agreedToPrivacy} disabled={Boolean(busy)} onChange={(event) => setAgreedToPrivacy(event.target.checked)} />I have read the driver privacy notice.</label>
             <label className="driver-onboarding-check"><input type="checkbox" checked={selfieConsent} disabled={Boolean(busy)} onChange={(event) => setSelfieConsent(event.target.checked)} />I consent to Fetcha capturing and storing a selfie with this agreement record.</label>

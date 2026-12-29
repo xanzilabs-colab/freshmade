@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import sharp from "sharp";
 import { demoVendorsEnabled } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { publicAppUrl } from "@/lib/public-app-url";
 
 export const VENDOR_SHARE_CARD_IDS = [
   "spot-split",
@@ -72,15 +73,14 @@ export async function renderVendorShareImage(
   if (!vendor || !["active", "proxy_approved", "pending_review", "draft"].includes(vendor.status)) return null;
   if (vendor.is_demo && !demoVendorsEnabled()) return null;
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-  if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required to create vendor share cards.");
   const width = 1080;
   const height = format === "r34" ? 1440 : 1920;
   const art = CARD_ART[cardId];
+  const storeUrl = new URL(publicAppUrl(`/v/${vendor.slug}`)).hostname;
   const [photo, logo, qr] = await Promise.all([
     readFile(join(ASSET_DIR, art.photo)),
     readFile(join(ASSET_DIR, "logo-white.png")),
-    QRCode.toBuffer(new URL(`/v/${vendor.slug}?ref=poster`, appUrl).toString(), {
+    QRCode.toBuffer(publicAppUrl(`/v/${vendor.slug}?ref=poster`), {
       type: "png",
       width: 300,
       margin: 1,
@@ -110,7 +110,6 @@ export async function renderVendorShareImage(
     ? `<rect x="0" y="${photoHeight}" width="${width}" height="${height - photoHeight}" fill="${art.background}"/>`
     : "";
   const qrMarkup = `<rect x="${(width - qrSize - 44) / 2}" y="${qrTop - 22}" width="${qrSize + 44}" height="${qrSize + 112}" rx="28" fill="#ffffff"/><image href="${qrUrl}" x="${(width - qrSize) / 2}" y="${qrTop}" width="${qrSize}" height="${qrSize}"/>`;
-  const storeUrl = new URL(`/v/${vendor.slug}`, appUrl).hostname;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
     <rect width="100%" height="100%" fill="${art.background}"/>
     ${topPhoto}${lowerPanel}${overlay}

@@ -8,6 +8,7 @@ import { DAILY_STOCK_RESET_TIME } from "@/lib/daily-stock";
 import { vendorMenuSetupStep } from "@/lib/vendor-menu-policy";
 import { Loader } from "@/components/ui/loader";
 import { VendorOrdersBoard, type VendorDemoOrder } from "./orders-board";
+import { publicAppUrl } from "@/lib/public-app-url";
 
 type Vendor = {
   business_name: string;
@@ -410,7 +411,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
         <p>Read each full document before accepting. We record the document versions and acceptance time. Your agreement is not saved until you capture a fresh selfie.</p>
         <AgreementText document={vendorTerms} />
         <AgreementCheckbox id="vendor-terms-consent" checked={agreementDraft.agreedToVendorTerms} disabled={savingAgreement || showSelfieCamera} onChange={(checked) => void updateAgreement("agreedToVendorTerms", checked)}>
-          I agree to the Vendor Terms of Use and Platform Service Agreement. <a href="/vendor-terms" target="_blank" rel="noreferrer">Open the Vendor Terms of Use page</a>.
+          I agree to the Vendor Terms of Use and Platform Service Agreement. <a href={publicAppUrl("/#/terms")} target="_blank" rel="noreferrer">Open the Vendor Terms of Use page</a>.
         </AgreementCheckbox>
         <AgreementText document={foodSafetyPolicy} />
         <AgreementCheckbox id="food-safety-consent" checked={agreementDraft.agreedToFoodSafety} disabled={savingAgreement || showSelfieCamera} onChange={(checked) => void updateAgreement("agreedToFoodSafety", checked)}>
@@ -427,7 +428,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
       <p>Read each full document before accepting. We record the document versions and acceptance time. Your agreement is not saved until you capture a fresh selfie.</p>
       <AgreementText document={vendorTerms} />
       <AgreementCheckbox id="vendor-terms-consent-active" checked={agreementDraft.agreedToVendorTerms} disabled={savingAgreement || showSelfieCamera} onChange={(checked) => void updateAgreement("agreedToVendorTerms", checked)}>
-        I agree to the Vendor Terms of Use and Platform Service Agreement. <a href="/vendor-terms" target="_blank" rel="noreferrer">Open the Vendor Terms of Use page</a>.
+        I agree to the Vendor Terms of Use and Platform Service Agreement. <a href={publicAppUrl("/#/terms")} target="_blank" rel="noreferrer">Open the Vendor Terms of Use page</a>.
       </AgreementCheckbox>
       <AgreementText document={foodSafetyPolicy} />
       <AgreementCheckbox id="food-safety-consent-active" checked={agreementDraft.agreedToFoodSafety} disabled={savingAgreement || showSelfieCamera} onChange={(checked) => void updateAgreement("agreedToFoodSafety", checked)}>
@@ -451,7 +452,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
         <p>The camera is used only for this photo. It is stored privately for authorized Fetcha reviewers alongside the server-recorded time and exact versions of the agreements. Your agreements will not be recorded unless the photo is captured and uploaded.</p>
         <label className="vendor-selfie-consent">
           <input type="checkbox" required checked={selfieConsent} disabled={savingAgreement} onChange={(event) => { setError(""); setSelfieConsent(event.target.checked); }} />
-          <span>I consent to Fetcha capturing and storing this selfie with my agreement record for vendor verification. See the <Link href="/privacy" target="_blank" rel="noreferrer">privacy notice</Link>.</span>
+          <span>I consent to Fetcha capturing and storing this selfie with my agreement record for vendor verification. See the <Link href={publicAppUrl("/#/privacy/vendors")} target="_blank" rel="noreferrer">vendor privacy notice</Link>.</span>
         </label>
         {selfieConsent && !cameraReady && <Loader size={28} label="Waiting for camera permission and preview…" className="vendor-legal-saving" />}
         {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}

@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/auth";
 import { toResponse } from "@/lib/errors";
 import { getDriverOnboardingStatus } from "@/lib/driver-onboarding";
+import { publicAppUrl } from "@/lib/public-app-url";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export async function GET() {
@@ -15,8 +16,8 @@ export async function GET() {
       ...status,
       phone: profile.phone_e164,
       email: user.email ?? null,
-      termsUrl: "/terms",
-      privacyUrl: "/privacy",
+      termsUrl: publicAppUrl("/#/terms"),
+      privacyUrl: publicAppUrl("/#/privacy/riders"),
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return toResponse(error); }
 }

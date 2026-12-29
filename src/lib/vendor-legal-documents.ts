@@ -28,10 +28,12 @@ export const vendorTerms: VendorLegalDocument = {
       ],
     },
     {
-      heading: "4. Platform fees and payouts",
+      heading: "4. Free trial, subscriptions, fees, and payouts",
       paragraphs: [
-        "Applicable commissions, service charges, delivery charges, promotions, and other fees are those shown to you in the vendor dashboard or agreed separately in writing before they apply. Fetcha does not set a fee amount through this document. Review the fee information in your account and contact support if it is unclear.",
-        "Payouts are made to the verified account details on your vendor profile, subject to the payout schedule and any disclosed processing times. You are responsible for keeping those details correct. Refunds, chargebacks, adjustments, lawful deductions, and amounts owed may affect a payout; Fetcha will provide the available transaction detail in your account or through support.",
+        "Every new vendor account receives a seven-day free trial starting on the date the account is registered. When the trial ends, a paid subscription is required to keep the store live: R35 buys 24 hours of access, and R180 buys seven days. Both plans have 0% commission and no in-store price markup.",
+        "The subscription price is taken from available earnings-wallet funds first. If the wallet balance is insufficient, the remaining amount must be paid online through Paystack. A store is paused when its trial or paid subscription expires without renewal. Choose or renew a plan in the vendor subscription page; charges are not taken without that plan selection.",
+        "Any other applicable service charges, delivery charges, promotions, and adjustments are shown in the vendor dashboard before they apply. Review the fee information in your account and contact support if it is unclear.",
+        "Payouts are made to the verified account details on your vendor profile, subject to the payout schedule and any disclosed processing times. You are responsible for keeping those details correct. Refunds, chargebacks, adjustments, lawful deductions, subscriptions, and amounts owed may affect a payout; Fetcha will provide the available transaction detail in your account or through support.",
         "You remain responsible for your taxes, records, and any reporting or invoices required for your business. Do not submit another person's banking details unless you are authorised to do so.",
       ],
     },

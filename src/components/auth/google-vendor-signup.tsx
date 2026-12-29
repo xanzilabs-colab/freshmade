@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { VendorSignupCategoryFields } from "./vendor-signup-category-fields";
+import { publicAppUrl } from "@/lib/public-app-url";
 
 export function GoogleVendorSignup() {
   const router = useRouter();
@@ -87,7 +88,7 @@ export function GoogleVendorSignup() {
           setMainCategoryId(categoryId);
           setCategoryIds([]);
         }} categoryIds={categoryIds} onCategoryIdsChange={setCategoryIds} />
-        <label className="vendor-consent"><input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and consent to using these details to set up my shop.</span></label>
+        <label className="vendor-consent"><input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /><span>I agree to the <Link href={publicAppUrl("/#/privacy/vendors")}>vendor privacy notice</Link> and consent to using these details to set up my shop.</span></label>
         {error && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
         <button aria-busy={busy} disabled={busy || !ready || !privacyAccepted || !mainCategoryId} className="btn btn-primary w-full">{busy ? "Please wait…" : "Finish vendor setup"}</button>
       </form>

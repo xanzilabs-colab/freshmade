@@ -26,6 +26,7 @@ import { geocode, reverseGeocode } from "@/lib/maps/tomtom";
 import { parcelQuote } from "@/lib/parcel-pricing";
 import { createWhatsAppParcel, saveWhatsAppParcelPhoto } from "./customer-parcel";
 import { normalizePhone } from "@/lib/phone";
+import { publicAdminUrl, publicAppUrl } from "@/lib/public-app-url";
 
 type Session = { phone_e164: string; state: string; ctx: Record<string, unknown>; vendor_id: string | null };
 type Reply = (message: WaOut, idempotencyKey?: string) => Promise<void>;
@@ -51,7 +52,7 @@ function buttons(body: string, list: { id: string; title: string }[]): WaOut {
 }
 
 function adminPageUrl(path: string) {
-  return `${process.env.NEXT_PUBLIC_APP_URL ?? ""}${path}`;
+  return publicAdminUrl(path);
 }
 
 async function showAdminTicket(number: number, reply: Reply) {
@@ -815,8 +816,7 @@ async function handleCustomerParcelMessage(input: WaIn, customerId: string, sess
   }
   if (session.state === "wa_parcel_confirm") {
     if (action !== "parcel:submit") return reply({ type: "text", body: `Choose Submit parcel or Cancel.${hint}` });
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-    if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required for WhatsApp parcel creation.");
+    const appUrl = publicAppUrl("/");
     try {
       const result = await createWhatsAppParcel(customerId, appUrl, savedDraft);
       await setState(session, "wa_customer_menu", {});
@@ -867,8 +867,7 @@ async function handleCustomerMessage(input: WaIn, customerId: string, session: S
     }
     const amountCents = session.ctx.amountCents;
     if (typeof amountCents !== "number") throw new Error("Wallet funding session is missing its amount.");
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-    if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required to send the Paystack payment link.");
+    const appUrl = publicAppUrl("/");
     const payment = await createCustomerWalletDeposit({ customerId, amountCents, email: text, appUrl });
     await setState(session, "wa_customer_menu", {});
     return reply({ type: "text", body: `Pay your Fetcha wallet deposit of R${(amountCents / 100).toFixed(2)} securely with Paystack:\n${payment.redirectUrl}\n\nYour wallet will update after Paystack confirms payment.${hint}` });
@@ -927,8 +926,7 @@ async function handleCustomerMessage(input: WaIn, customerId: string, session: S
       .eq("id", orderId).eq("customer_id", customerId).in("status", ["delivered", "collected"]).maybeSingle();
     if (error) throw error;
     if (!order) return reply({ type: "text", body: `That completed order was not found.${hint}` });
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-    if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required to send the order link.");
+    const appUrl = publicAppUrl("/");
     return reply({
       type: "text",
       body: `Order #${formatOrderNumber(order)} is ready to reorder. Open it and choose Reorder:\n${new URL(`/orders/${order.id}`, appUrl).toString()}${hint}`,
@@ -946,8 +944,7 @@ async function sendVendorShareCards(
   reply: Reply,
   vendor: { slug: string; business_name: string },
 ) {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-  if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required to send vendor share cards.");
+  const appUrl = publicAppUrl("/");
   const endpoint = new URL(`/api/vendors/${encodeURIComponent(vendor.slug)}/share-card`, appUrl);
   let sent = 0;
   try {
@@ -1159,10 +1156,8 @@ async function processInbound(input: WaIn) {
     const fullName = session.ctx.fullName;
     if (typeof fullName !== "string") throw new Error("Driver application is missing the applicant name.");
     await setState(session, "wa_driver_consent", { fullName, vehicleType });
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-    if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required for driver application terms.");
     return reply(buttons(
-      `Before applying, review the Driver Terms (${new URL("/terms", appUrl).toString()}) and Privacy Policy (${new URL("/privacy", appUrl).toString()}). By tapping Agree, you consent to these terms and opt in to WhatsApp delivery alerts. Fetcha must approve your application before you can accept deliveries.`,
+      `Before applying, review the Driver Terms (${publicAppUrl("/#/terms")}) and Driver Privacy Notice (${publicAppUrl("/#/privacy/riders")}). By tapping Agree, you consent to these terms and opt in to WhatsApp delivery alerts. Fetcha must approve your application before you can accept deliveries.`,
       [{ id: "reg:driver:agree", title: "Agree and apply" }, { id: "reg:driver:cancel", title: "Cancel" }],
     ));
   }

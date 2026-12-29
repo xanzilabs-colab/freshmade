@@ -3,6 +3,7 @@ import { requireCustomer } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { decryptParcelDropoffPin, decryptParcelPickupPin } from "@/lib/crypto";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { publicAppUrl } from "@/lib/public-app-url";
 
 const Id = z.string().uuid();
 
@@ -34,8 +35,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     if (error) throw error;
     if (!data) throw new HttpError(404, "Parcel not found.");
     const { tracking_token, pickup_pin_encrypted, dropoff_pin_encrypted, image_paths, pickup_image_paths, ...parcel } = data;
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? new URL(_request.url).origin;
-    const trackingUrl = new URL(`/parcels/track/${tracking_token}`, appUrl).toString();
+    const trackingUrl = publicAppUrl(`/parcels/track/${tracking_token}`);
     const senderImagePaths = image_paths ?? [];
     const pickupImagePaths = pickup_image_paths ?? [];
     const allImagePaths = [...senderImagePaths, ...pickupImagePaths];

@@ -6,6 +6,7 @@ import { normalizePhone } from "@/lib/phone";
 import { assertPaymentProviderReady, getPayments } from "@/lib/payments";
 import { dispatchShopListNotifications } from "@/lib/notify";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { publicAppUrl } from "@/lib/public-app-url";
 
 const Input = z.object({
   paymentOption: z.enum(["wallet", "card", "pay_online"]).default("wallet"),
@@ -149,7 +150,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const origin = new URL(request.url).origin;
     const appUrl = provider.name === "mock" && process.env.NODE_ENV !== "production"
       ? origin
-      : process.env.NEXT_PUBLIC_APP_URL ?? origin;
+      : publicAppUrl("/");
     try {
       const payment = await provider.createCheckout({
         groupId: id,

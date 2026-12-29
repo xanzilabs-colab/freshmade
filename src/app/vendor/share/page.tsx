@@ -5,6 +5,7 @@ import { catalogImageUrl } from "@/lib/catalog-images";
 import { getReviewStats } from "@/lib/reviews";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import "@/components/vendor/vendor-share-cards.css";
+import { publicAppUrl } from "@/lib/public-app-url";
 
 export const dynamic = "force-dynamic";
 
@@ -53,9 +54,7 @@ async function loadVendorLogo(logoPath: string | null): Promise<string | null> {
 
 export default async function VendorSharePage() {
   const { vendor } = await requireVendor();
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-  if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required to create vendor share cards.");
-  const storeUrl = new URL(`/v/${vendor.slug}?ref=poster`, appUrl).toString();
+  const storeUrl = new URL(`/v/${vendor.slug}?ref=poster`, publicAppUrl("/")).toString();
   const [logoSrc, reviewStats] = await Promise.all([
     loadVendorLogo(vendor.logo_path),
     getReviewStats(supabaseAdmin(), "shop", vendor.id).catch((error: unknown) => {

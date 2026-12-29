@@ -13,6 +13,7 @@ import { decryptParcelDropoffPin, decryptParcelPickupPin } from "./crypto";
 import { orderNotificationContent } from "./role-notification-content";
 import { formatOrderNumber } from "./order-number";
 import { sendPush } from "./send-push";
+import { publicAppUrl } from "./public-app-url";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -304,9 +305,7 @@ export async function notifyParcelEvent(
     .eq("id", parcelId).single();
   if (error || !parcel) throw error ?? new Error("Parcel notification target was not found.");
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-  if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required to send parcel tracking links.");
-  const trackingUrl = new URL(`/parcels/track/${parcel.tracking_token}`, appUrl).toString();
+  const trackingUrl = publicAppUrl(`/parcels/track/${parcel.tracking_token}`);
   const eventPins = { ...pins, dropoffPin: event === "requested" ? undefined : pins.dropoffPin };
   if (event === "assigned" && parcel.driver_id) {
     await enqueueAppNotification({
@@ -654,10 +653,8 @@ export async function dispatchOutbox(limit = 50, options: { channel?: "push" | "
           let text = payload.text ?? "Fetcha has an update for your order.";
           if (message.event === "shop_list_claimed") {
             if (!payload.shopListId) throw new Error("Shop List acceptance notification is missing its list ID.");
-            const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-            if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required to send Shop List payment links.");
             const path = `/shop-lists/${payload.shopListId}`;
-            const link = new URL(path, appUrl).toString();
+            const link = publicAppUrl(path);
             text = text.includes(path)
               ? text.replace(path, link)
               : `${text}\nOpen your Shop List: ${link}`;

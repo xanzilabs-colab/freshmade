@@ -71,7 +71,8 @@ const privacyDetails: Record<Audience, { who: string; collected: string[]; share
   riders: {
     who: "driver",
     collected: [
-      "Name, WhatsApp number, identity document and vehicle details",
+      "Name, WhatsApp number, South African identity document, driver’s licence and vehicle details",
+      "Driver application documents and review outcome",
       "Live location while you are online and on a delivery (never when you are offline)",
       "Job history, earnings, wallet and payout bank details",
       "Ratings, support messages and basic device data",
@@ -108,8 +109,9 @@ const commonPrivacySections = (audience: Audience): DocumentSection[] => {
     {
       heading: "How long we keep it",
       paragraphs: [
-        "Account details are kept while your account is active. Order and payment records are kept for five years for tax and consumer-protection purposes. Location pings are deleted after 90 days. You can ask us to delete your account at any time, subject to what the law requires us to keep.",
-        ...(audience === "vendors" ? ["Vendor agreement selfies and acceptance records are stored privately and accessible to the vendor and authorized Fetcha reviewers. They are kept while the vendor account is active and as long as needed for legal, safety, and dispute-resolution obligations; you may make a data request using the contact details below."] : []),
+        "We keep personal information only for as long as it is needed to provide the service, resolve disputes, protect users, and meet legal, tax, and accounting obligations. You can ask us to delete your account; information we are legally required to retain may be kept for the required period.",
+        ...(audience === "vendors" ? ["Vendor documents, agreement selfies and acceptance records are stored privately and accessible only to the account holder and authorized Fetcha reviewers. They are retained only as long as needed for verification, safety, dispute resolution and legal obligations; you may make a data request using the contact details below."] : []),
+        ...(audience === "riders" ? ["Driver identity and licence documents are stored privately and accessible only to authorized Fetcha reviewers for application and driver verification. They are retained only as long as needed for those purposes and any related legal or safety obligations."] : []),
       ],
     },
     {
@@ -180,7 +182,10 @@ const termsPage: DocumentPage = {
       list: [
         "You must hold any registrations and certificates required to sell food in your municipality and follow food-safety law.",
         "Keep your menu, prices, allergens and availability accurate and prepare orders in the time you set.",
-        "Fees are shown in the vendor app. Online sales are credited to your wallet and paid out to your verified bank account.",
+        "Every new vendor account receives a seven-day free trial beginning on the date the account is registered.",
+        "After the trial, an active subscription is required to keep the store live: R35 for 24 hours or R180 for seven days. Both plans include 0% commission and no in-store price markup.",
+        "Subscription charges are taken from available vendor earnings-wallet funds first. If the wallet does not cover the full price, the remaining amount is paid online through Paystack. A store is paused when its trial or paid subscription expires without renewal.",
+        "Online sales are credited to your wallet and paid out to your verified bank account. Any other charges or adjustments are shown in the vendor app before they apply.",
         "We may hold or reverse payouts for fraud, chargebacks or unresolved disputes.",
       ],
     },
@@ -188,8 +193,11 @@ const termsPage: DocumentPage = {
       heading: "5. Drivers",
       list: [
         "You act as an independent contractor, choose when to go online and which jobs to accept.",
-        "You must have the legal right to work, a valid driver’s licence where required, and a roadworthy vehicle.",
+        "You must have the legal right to work, a valid South African identity document, a valid driver’s licence where required, and a roadworthy vehicle.",
         "Follow road laws and handle food hygienically. Confirm handovers with the code.",
+        "Driver earnings are the delivery fee shown for each completed delivery. For parcels, the driver amount is the displayed parcel delivery price and excludes the separate Fetcha service fee. Drivers do not earn the vendor’s product price or the customer service fee.",
+        "Customers may give drivers tips directly. Fetcha does not currently collect or process in-app tips. Drivers are independent contractors, not salaried or hourly employees; jobs and earnings are not guaranteed.",
+        "Completed delivery earnings are recorded in the driver wallet and can be requested for payout to the driver’s verified bank account. Cash collected on Fetcha’s behalf may be reconciled against amounts owed before payout.",
       ],
     },
     {
@@ -279,7 +287,7 @@ const compliancePage: DocumentPage = {
     },
     {
       heading: "Payments and FICA-style checks",
-      paragraphs: ["Card payments run through a certified payment provider and we never store full card numbers. Vendors and drivers are verified with ID and proof of banking before payouts."],
+      paragraphs: ["Card payments run through our payment provider and Fetcha does not store full card numbers. Vendors and drivers are verified using identity and banking documents before payouts; drivers must also provide a valid driver’s licence where required."],
     },
     {
       heading: "Food safety",
@@ -311,6 +319,7 @@ const supportQuestions: Record<Audience, [string, string][]> = {
   ],
   vendors: [
     ["How do I get verified?", "Add your business details, identity document and proof of banking in More. Review takes about one business day."],
+    ["What does a subscription cost?", "New vendor accounts receive a seven-day free trial from registration. After that, choose R35 for 24 hours or R180 for seven days. Both plans have 0% commission and no in-store price markup. Your earnings wallet is charged first; Paystack covers any shortfall. Your store pauses if the trial or subscription expires without renewal."],
     ["When do I get paid?", "Online sales go to your wallet when an order is completed. Request a payout and it is processed within 1 to 2 business days."],
     ["How do I pause orders?", "Switch off the Open toggle at the top of the app. Customers cannot order while you are closed."],
     ["An order has a problem.", "Decline it with a reason or contact support from the order screen."],
@@ -318,7 +327,8 @@ const supportQuestions: Record<Audience, [string, string][]> = {
   riders: [
     ["How do I start?", "Complete verification in the app, then switch online. Jobs near you appear with pickup, drop-off and pay."],
     ["How do I confirm a handover?", "Ask the vendor for the order and the customer for their code, then confirm in the app."],
-    ["When do I get paid?", "Earnings are added to your wallet after each delivery and can be paid out to your verified bank account."],
+    ["What do I earn?", "You earn the delivery fee shown for each completed delivery; parcel earnings exclude Fetcha’s separate service fee. Customers may tip you directly. Fetcha does not currently process in-app tips. There is no hourly wage or salary, and jobs are not guaranteed."],
+    ["When do I get paid?", "Completed delivery fees are recorded in your wallet and can be requested for payout to your verified bank account. Cash collected for Fetcha may be reconciled against amounts owed."],
     ["I had an incident or an accident.", "Make sure you are safe first, then contact support straight away from the app or the WhatsApp line."],
   ],
 };
@@ -424,10 +434,7 @@ export function LandingDocument({ route }: { route: LandingRoute | null }) {
         <article>
           <span className="pill">{page.category}</span>
           <h1>{page.title}</h1>
-          <p className="up">Last updated: 6 December 2026</p>
-          <div className="warn">
-            Launch draft. Have a South African attorney review these documents and fill in company details before publishing.
-          </div>
+          <p className="up">Last updated: 29 December 2026</p>
           {page.sections.map((section) => (
             <section key={section.heading}>
               <h3>{section.heading}</h3>

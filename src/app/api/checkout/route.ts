@@ -25,6 +25,7 @@ import { isSingleVendorEatsOrderAllowed } from "@/lib/order-vendor-rules";
 import { enforce } from "@/lib/limits/rateLimit";
 import { shouldCreateOrderAtCheckout } from "@/lib/checkout-order-policy";
 import { isAlcoholicShopText } from "@/lib/shop/alcohol";
+import { publicAppUrl } from "@/lib/public-app-url";
 
 const PaymentOptionSchema = z.enum([
   "apple_pay", "google_pay", "card", "saved_card", "pay_online",
@@ -457,7 +458,7 @@ export async function POST(request: Request) {
     const requestOrigin = new URL(request.url).origin;
     const appUrl = process.env.NODE_ENV !== "production" && process.env.PAYMENT_PROVIDER === "mock"
       ? requestOrigin
-      : process.env.NEXT_PUBLIC_APP_URL ?? requestOrigin;
+      : publicAppUrl("/");
     const { data: group, error: groupError } = await admin.from("checkout_groups")
       .select("total_cents").eq("id", result.group_id).single();
     if (groupError) throw groupError;

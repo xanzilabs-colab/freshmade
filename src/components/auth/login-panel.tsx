@@ -9,6 +9,7 @@ import { startGoogleAuth } from "@/lib/supabase/google";
 import { appAuthCallbackUrl } from "@/lib/supabase/auth-callback-url";
 import { googleSignInEnabled } from "@/lib/google-sign-in";
 import { whatsappAuthEnabled } from "@/lib/whatsapp-auth";
+import { publicAppUrl } from "@/lib/public-app-url";
 import { PasswordInput } from "./password-input";
 import { VendorSignupCategoryFields } from "./vendor-signup-category-fields";
 
@@ -331,7 +332,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
               <label className="block text-sm font-semibold">WhatsApp number<input className="field mt-1" required readOnly={sent} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="082 123 4567" /></label>
               {sent && <label className="block text-sm font-semibold">6-digit WhatsApp code<input className="field mt-1 text-center text-xl tracking-[.3em]" required autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
               {!sent && <p className="text-xs text-[var(--muted)]">{vendorMode === "sign_up" ? "We’ll send a one-time verification code to this WhatsApp number." : "If this number has a vendor account, a sign-in code is on its way."}</p>}
-              {vendorMode === "sign_up" && <label className="vendor-consent"><input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and understand this verified number will identify my Fetcha vendor and WhatsApp conversations.</span></label>}
+              {vendorMode === "sign_up" && <label className="vendor-consent"><input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /><span>I agree to the <Link href={publicAppUrl("/#/privacy/vendors")} target="_blank">vendor privacy notice</Link> and understand this verified number will identify my Fetcha vendor and WhatsApp conversations.</span></label>}
               {sent && <button type="button" className="vendor-auth-change" disabled={busy} onClick={() => { setSent(false); setCode(""); }}>Change number or resend code</button>}
               {whatsappFallbackUrl && <a className="vendor-auth-change" href={whatsappFallbackUrl} target="_blank" rel="noopener noreferrer">
                 {whatsappSignupFallback ? "Open WhatsApp to register" : "Open WhatsApp to get your sign-in code"}
@@ -348,7 +349,7 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
               <label className="block text-sm font-semibold">Email<input className="field mt-1" required type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => { setEmail(event.target.value); setEmailSignupPending(false); }} /></label>
               {useEmailPassword && <label className="block text-sm font-semibold">Password<PasswordInput className="field" wrapperClassName="mt-1" required minLength={8} autoComplete={vendorMode === "sign_up" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} /></label>}
               {vendorMethod === "email_code" && sent && <label className="block text-sm font-semibold">6-digit email code<input className="field mt-1 text-center text-xl tracking-[.3em]" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
-              {vendorMode === "sign_up" && (useEmailPassword || vendorMethod === "email_code") && <label className="vendor-consent"><input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /><span>I agree to the <Link href="/privacy">privacy notice</Link> and consent to using these details to set up my shop.</span></label>}
+              {vendorMode === "sign_up" && (useEmailPassword || vendorMethod === "email_code") && <label className="vendor-consent"><input type="checkbox" required checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} /><span>I agree to the <Link href={publicAppUrl("/#/privacy/vendors")} target="_blank">vendor privacy notice</Link> and consent to using these details to set up my shop.</span></label>}
               {vendorMethod === "email_code" && sent && <button type="button" className="vendor-auth-change" disabled={busy} onClick={() => { setSent(false); setCode(""); }}>Change email or send another code</button>}
             </>}
             {signupNotice && <p role="status" className="rounded-xl bg-[var(--primary-50)] p-3 text-sm text-[var(--primary-800)]">{signupNotice}</p>}

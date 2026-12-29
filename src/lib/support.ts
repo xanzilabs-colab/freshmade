@@ -8,6 +8,7 @@ import { oneRelation } from "@/lib/supabase/relations";
 import { enqueueAppNotification } from "@/lib/notify";
 import { supportNotificationContent } from "@/lib/role-notification-content";
 import { formatOrderNumber } from "@/lib/order-number";
+import { publicAdminUrl } from "@/lib/public-app-url";
 
 export const SupportRoleSchema = z.enum(["customer", "vendor", "driver"]);
 export type SupportRole = z.infer<typeof SupportRoleSchema>;
@@ -178,7 +179,7 @@ async function notifyAdmins(ticketId: string, number: number, role: SupportRole,
   const { data: contacts, error: contactError } = await admin.from("wa_contacts")
     .select("user_id,phone_e164").in("user_id", adminIds).eq("opted_in", true);
   if (contactError) throw contactError;
-  const text = `${urgent ? "URGENT · " : ""}Fetcha support: ${role} request T-${number} · ${category}.\nOpen: ${process.env.NEXT_PUBLIC_APP_URL ?? ""}/admin/support/${ticketId}`;
+  const text = `${urgent ? "URGENT · " : ""}Fetcha support: ${role} request T-${number} · ${category}.\nOpen: ${publicAdminUrl(`/admin/support/${ticketId}`)}`;
   for (const contact of contacts ?? []) {
     await enqueueWhatsApp(contact.phone_e164, event, text, number, `support:${ticketId}:${event}:${contact.user_id}:whatsapp`);
   }

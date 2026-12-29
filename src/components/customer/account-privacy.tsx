@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ensureCustomerSession } from "@/lib/customer-session";
 import { CustomerHeader } from "./customer-header";
 import { AccountBack, Icon, NavRow, Sheet, Switch } from "./account-ui";
+import { publicAppUrl } from "@/lib/public-app-url";
 
 function ToggleRow({ label, description, checked, onChange }: { label: string; description: string; checked: boolean; onChange: () => void }) {
   return <div className="ar-row">
@@ -61,8 +62,8 @@ export function AccountPrivacy() {
           <span className="ar-tx"><b>Download my data</b><small>Orders, addresses and profile</small></span>
           <span className="ar-ch"><Icon name="chev" size={18} /></span>
         </a>
-        <NavRow href="/privacy" icon="file" title="Privacy policy" sub="How we use your information" />
-        <NavRow href="/#/terms" icon="file" title="Terms of service" />
+        <NavRow href={publicAppUrl("/#/privacy/customers")} icon="file" title="Privacy policy" sub="How we use your information" />
+        <NavRow href={publicAppUrl("/#/terms")} icon="file" title="Terms of service" />
       </div>
 
       <h2>Danger zone</h2>

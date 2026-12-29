@@ -8,6 +8,7 @@ import { transitionOrder } from "@/lib/orders";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getDriverOnboardingStatus, requireDriverOnboardingComplete } from "@/lib/driver-onboarding";
 import { setWhatsAppNotificationPreference } from "@/lib/whatsapp-notification-preferences";
+import { publicDriverUrl } from "@/lib/public-app-url";
 import { zernioProvider } from "../zernio";
 import type { WaIn, WaOut } from "../types";
 
@@ -371,8 +372,7 @@ export async function handleDriverMessage(
   const action = input.replyId ?? "";
   const onboarding = await getDriverOnboardingStatus(driverId);
   if (onboarding && !onboarding.complete) {
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-    const link = appUrl ? new URL("/driver/account", appUrl).toString() : "the Fetcha Driver app";
+    const link = publicDriverUrl("/driver/account");
     return reply({ type: "text", body: `Complete your driver checklist before accepting deliveries. Open ${link}.${hint}` });
   }
 
