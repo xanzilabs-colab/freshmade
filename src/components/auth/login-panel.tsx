@@ -114,12 +114,12 @@ export function LoginPanel({ role, title }: { role: "vendor" | "driver" | "admin
           if (!sent) {
             setWhatsappFallbackUrl("");
             setWhatsappSignupFallback(false);
-            setSent(true);
             if (!signingUp && result.needsSignup) {
-              setVendorMode("sign_up");
-              setPrivacyAccepted(false);
-              setSignupNotice("This number is not linked to an existing vendor. Enter your details below to start onboarding; the verification code has been sent.");
+              setSignupNotice("There isn’t a vendor account linked to this WhatsApp number yet. Choose “Create an account” above to sign up.");
+              return;
             }
+            setSent(true);
+            if (signingUp) setSignupNotice("A verification code has been sent. Enter your details below to create your vendor account.");
           } else if (result.verified || result.created) {
             router.push("/vendor");
             router.refresh();

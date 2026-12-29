@@ -81,7 +81,6 @@ export async function sendLoginCode(inputPhone: string, purpose: Purpose) {
   }
   const needsSignup = purpose === "vendor" && !hasIdentity;
   if (hasIdentity) await createCode(phone, purpose);
-  else if (needsSignup) await createCode(phone, "vendor_signup");
   return {
     phone,
     needsSignup,

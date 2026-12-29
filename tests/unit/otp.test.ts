@@ -170,20 +170,14 @@ describe("vendor WhatsApp code requests", () => {
     expect(mocks.delete).toHaveBeenCalled();
   });
 
-  it("sends a signup code and marks an unrecognized vendor number for onboarding", async () => {
+  it("does not send a signup code from the vendor sign-in flow for an unrecognized number", async () => {
     mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
 
     const result = await sendLoginCode("+27815918802", "vendor");
 
     expect(result).toEqual({ phone: "+27815918802", needsSignup: true });
-    expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ purpose: "vendor_signup" }));
-    expect(mocks.sendWa).toHaveBeenCalledWith(
-      "+27815918802",
-      expect.objectContaining({ type: "text" }),
-      { name: "login_code", vars: [expect.stringMatching(/^\d{6}$/), expect.stringMatching(/^\d{6}$/)] },
-      undefined,
-      { templateFirst: true },
-    );
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.sendWa).not.toHaveBeenCalled();
   });
 });
 
