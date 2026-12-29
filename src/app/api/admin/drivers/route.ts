@@ -24,7 +24,7 @@ export async function GET() {
       { data: acceptances, error: acceptancesError },
     ] = await Promise.all([
       admin.from("profiles").select("id,phone_e164").in("id", ids),
-      admin.from("driver_onboarding_documents").select("driver_id,id_doc_path").in("driver_id", ids),
+      admin.from("driver_onboarding_documents").select("driver_id,id_doc_path,driver_license_path").in("driver_id", ids),
       admin.from("driver_private").select("driver_id,bank_name").in("driver_id", ids),
       admin.from("driver_legal_acceptances").select("driver_id,terms_version,privacy_version,accepted_at,selfie_path")
         .in("driver_id", ids).eq("terms_version", DRIVER_TERMS_VERSION)
@@ -50,6 +50,7 @@ export async function GET() {
         checklist: {
           bank: Boolean(privateById.get(driver.user_id)?.bank_name),
           idDocument: Boolean(documentById.get(driver.user_id)?.id_doc_path),
+          driverLicense: Boolean(documentById.get(driver.user_id)?.driver_license_path),
           agreements: Boolean(acceptance),
           selfie: Boolean(acceptance?.selfie_path),
         },

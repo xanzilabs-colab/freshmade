@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Loader } from "@/components/ui/loader";
-import { uploadDriverIdDocument } from "@/lib/driver-document-upload";
+import { uploadDriverIdDocument, uploadDriverLicenseDocument } from "@/lib/driver-document-upload";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { BankAccountForm } from "@/components/payout/bank-account-form";
 import { DriverAccountSettings } from "@/components/driver/driver-account-settings";
@@ -12,7 +12,7 @@ import { publicAppUrl } from "@/lib/public-app-url";
 type Status = {
   manuallyOnboarded: boolean;
   complete: boolean;
-  checklist: { bank: boolean; idDocument: boolean; agreements: boolean; selfie: boolean } | null;
+  checklist: { bank: boolean; idDocument: boolean; driverLicense: boolean; agreements: boolean; selfie: boolean } | null;
   termsUrl?: string;
   privacyUrl?: string;
 };
@@ -66,6 +66,19 @@ export function DriverOnboarding() {
       await load();
       setMessage("Identity document uploaded.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not upload your ID."); }
+    finally { setBusy(""); }
+  }
+
+  async function uploadLicense(file?: File) {
+    if (!file) return;
+    setBusy("license");
+    setError("");
+    setMessage("");
+    try {
+      await uploadDriverLicenseDocument(file);
+      await load();
+      setMessage("Driver’s licence uploaded.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not upload your driver’s licence."); }
     finally { setBusy(""); }
   }
 
@@ -142,9 +155,9 @@ export function DriverOnboarding() {
   const checklist = status.checklist;
   return <main className="driver-main driver-manual-onboarding">
     <div className="driver-page">
-      <p className="driver-eyebrow">Manually vetted driver</p>
+      <p className="driver-eyebrow">Driver compliance checklist</p>
       <h1 className="driver-h1">Finish setting up your account</h1>
-      <p className="driver-sub">Complete the required steps below. Your driver tools will unlock when everything is ready.</p>
+      <p className="driver-sub">Complete your payout, identity, and agreement steps. Your driver tools unlock when everything is ready.</p>
       <p className="driver-sub">If you do not have an email and password yet, sign in with a WhatsApp code and add them here or later from Account.</p>
       <DriverAccountSettings />
       <div className="driver-onboarding-list">
@@ -163,7 +176,14 @@ export function DriverOnboarding() {
         </section>
 
         <section className="driver-section driver-card driver-onboarding-step">
-          <div className="driver-section-heading"><h2>3. Agreements and selfie</h2><OnboardingStatus done={Boolean(checklist?.agreements && checklist.selfie)} /></div>
+          <div className="driver-section-heading"><h2>3. Driver’s licence</h2><OnboardingStatus done={Boolean(checklist?.driverLicense)} /></div>
+          <p className="driver-sub">Upload a clear photo or PDF of your valid driver’s licence. It is stored privately for Fetcha’s driver compliance records.</p>
+          {!checklist?.driverLicense && <label className="driver-onboarding-upload">Choose driver’s licence<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={Boolean(busy)} onChange={(event) => { void uploadLicense(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>}
+          {busy === "license" && <Loader size={28} label="Uploading driver’s licence…" />}
+        </section>
+
+        <section className="driver-section driver-card driver-onboarding-step">
+          <div className="driver-section-heading"><h2>4. Agreements and selfie</h2><OnboardingStatus done={Boolean(checklist?.agreements && checklist.selfie)} /></div>
           {checklist?.agreements ? <p className="driver-sub">Your current terms acceptance and selfie are on file.</p> : <>
             <p className="driver-sub">Review the current <Link href={status.termsUrl ?? publicAppUrl("/#/terms")} target="_blank" rel="noreferrer">terms of service</Link> and <Link href={status.privacyUrl ?? publicAppUrl("/#/privacy/riders")} target="_blank" rel="noreferrer">privacy notice</Link> before accepting. A fresh selfie is recorded with your acceptance.</p>
             <label className="driver-onboarding-check"><input type="checkbox" checked={agreedToTerms} disabled={Boolean(busy)} onChange={(event) => setAgreedToTerms(event.target.checked)} />I agree to the current terms of service.</label>

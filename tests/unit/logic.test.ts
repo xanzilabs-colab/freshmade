@@ -198,6 +198,7 @@ describe("menu category grouping", () => {
   describe("private vendor document validation", () => {
     it("accepts PDF evidence and image selfies only", () => {
       expect(validateVendorPrivateDocument("id_document", Buffer.from("%PDF-1.7"), "application/pdf")).toBe("pdf");
+      expect(validateVendorPrivateDocument("driver_license", Buffer.from("%PDF-1.7"), "application/pdf")).toBe("pdf");
       expect(validateVendorPrivateDocument("bank_proof", Buffer.from("%PDF-1.7"), "application/pdf")).toBe("pdf");
       expect(validateVendorPrivateDocument("selfie", Buffer.from([0xff, 0xd8, 0xff]), "image/jpeg")).toBe("jpg");
       expect(() => validateVendorPrivateDocument("selfie", Buffer.from("%PDF-1.7"), "application/pdf")).toThrow("selfie as a JPEG");

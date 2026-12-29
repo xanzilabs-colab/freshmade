@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-type Checklist = { bank: boolean; idDocument: boolean; agreements: boolean; selfie: boolean };
+type Checklist = { bank: boolean; idDocument: boolean; driverLicense: boolean; agreements: boolean; selfie: boolean };
 type Driver = {
   user_id: string;
   display_name: string;
@@ -46,6 +46,7 @@ const labels: Record<string, string> = {
   whatsapp_changed: "Verified WhatsApp number changed",
   password_updated: "Password updated",
   id_document_uploaded: "Identity document uploaded",
+  driver_license_uploaded: "Driver’s licence uploaded",
   driver_agreements_accepted: "Driver terms accepted and selfie recorded",
   driver_bank_details_updated: "Payout bank details updated",
   manual_driver_details_updated: "Driver profile details updated",
@@ -244,6 +245,7 @@ export function ManualDriverManagement() {
             <div className="manual-driver-checklist" aria-label="Onboarding progress">
               <span className={driver.checklist.bank ? "complete" : ""}>Bank</span>
               <span className={driver.checklist.idDocument ? "complete" : ""}>ID</span>
+              <span className={driver.checklist.driverLicense ? "complete" : ""}>Licence</span>
               <span className={driver.checklist.agreements ? "complete" : ""}>Agreements</span>
               <span className={driver.checklist.selfie ? "complete" : ""}>Selfie</span>
             </div>

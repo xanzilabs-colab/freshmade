@@ -3,6 +3,7 @@ import { HttpError } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export type VendorDocumentKind = "id_document" | "selfie" | "bank_proof";
+type PrivateDocumentKind = VendorDocumentKind | "driver_license";
 
 const MAX_FILE_SIZE = 8 * 1024 * 1024;
 const MIME_EXTENSIONS: Record<string, string> = {
@@ -25,14 +26,14 @@ function hasExpectedSignature(buffer: Buffer, mime: string) {
   return false;
 }
 
-export function validateVendorPrivateDocument(kind: VendorDocumentKind, buffer: Buffer, mime: string) {
+export function validateVendorPrivateDocument(kind: PrivateDocumentKind, buffer: Buffer, mime: string) {
   const extension = vendorDocumentExtension(kind, mime);
   if (!buffer.length || buffer.length > MAX_FILE_SIZE) throw new HttpError(400, "The file must be smaller than 8 MB.");
   if (!hasExpectedSignature(buffer, mime)) throw new HttpError(400, "The file contents do not match the selected file type.");
   return extension;
 }
 
-function vendorDocumentExtension(kind: VendorDocumentKind, mime: string) {
+function vendorDocumentExtension(kind: PrivateDocumentKind, mime: string) {
   const extension = MIME_EXTENSIONS[mime];
   if (!extension || (kind === "selfie" && mime === "application/pdf")) {
     throw new HttpError(400, kind === "selfie" ? "Upload a selfie as a JPEG, PNG, or WebP image." : "Upload a PDF, JPEG, PNG, or WebP file.");
