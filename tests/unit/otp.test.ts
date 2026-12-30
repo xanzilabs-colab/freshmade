@@ -158,7 +158,7 @@ describe("vendor WhatsApp code requests", () => {
     expect(template.vars[0]).toBe(template.vars[1]);
   });
 
-  it("returns the verified vendor session for browser persistence", async () => {
+  it("returns a one-time magic-link token for the vendor response to exchange", async () => {
     const phone = "+27815918802";
     const code = "123456";
     const codeHash = createHash("sha256")
@@ -171,40 +171,14 @@ describe("vendor WhatsApp code requests", () => {
 
     await expect(verifyVendorCode(phone, code)).resolves.toMatchObject({
       phone,
-      session: {
-        access_token: "vendor-access-token",
-        refresh_token: "vendor-refresh-token",
-      },
+      tokenHash: "browser-session-token",
+      userId: "vendor-user",
     });
 
     expect(mocks.generateLink).toHaveBeenCalledWith({ type: "magiclink", email: "vendor@example.com" });
-    expect(mocks.verifyOtp).toHaveBeenCalledWith({
-      token_hash: "browser-session-token",
-      type: "magiclink",
-    });
+    expect(mocks.verifyOtp).not.toHaveBeenCalled();
     expect(mocks.update).toHaveBeenCalledWith({ consumed_at: expect.any(String) });
-    expect(mocks.supabaseServer).toHaveBeenCalled();
-  });
-
-  it("rejects a vendor magic link that does not establish the expected session", async () => {
-    const phone = "+27815918802";
-    const code = "123456";
-    const codeHash = createHash("sha256")
-      .update(`${phone}:${code}:${process.env.CRON_SECRET}`)
-      .digest("hex");
-    mocks.maybeSingle
-      .mockResolvedValueOnce({ data: { id: "code-1", code_hash: codeHash, attempts: 0 }, error: null })
-      .mockResolvedValueOnce({ data: { owner_id: "vendor-user" }, error: null });
-    mocks.verifyOtp.mockResolvedValueOnce({
-      data: { user: { id: "unexpected-user" }, session: null },
-      error: null,
-    });
-
-    await expect(verifyVendorCode(phone, code)).rejects.toMatchObject({
-      status: 500,
-      message: "Could not establish a sign-in session.",
-    });
-    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.supabaseServer).not.toHaveBeenCalled();
   });
 
   it("uses a verified vendor profile phone when the shop WhatsApp field is not linked", async () => {

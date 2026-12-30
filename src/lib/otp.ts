@@ -169,8 +169,14 @@ export async function sendDriverSignupCode(inputPhone: string) {
   return { phone };
 }
 
-export async function verifyVendorCode(inputPhone: string, inputCode: string) {
-  return verifyLoginCode(inputPhone, inputCode, "vendor");
+export async function verifyVendorCode(inputPhone: string, inputCode: string): Promise<{
+  phone: string;
+  tokenHash: string;
+  userId: string;
+}> {
+  const result = await verifyLoginCode(inputPhone, inputCode, "vendor");
+  if (!("tokenHash" in result)) throw new HttpError(500, "Could not create a vendor sign-in session.");
+  return result;
 }
 
 async function readValidCode(inputPhone: string, inputCode: string, purpose: CodePurpose) {
@@ -247,6 +253,10 @@ export async function verifyLoginCode(inputPhone: string, inputCode: string, pur
   if (!email) throw new HttpError(500, `${purpose === "vendor" ? "Vendor" : purpose === "driver" ? "Driver" : "Customer"} sign-in identity is unavailable.`);
   const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type: "magiclink", email });
   if (linkError || !link.properties?.hashed_token) throw new HttpError(500, "Could not sign in.");
+  if (purpose === "vendor") {
+    await consumeCode(admin, row.id);
+    return { phone, tokenHash: link.properties.hashed_token, userId };
+  }
   const supabase = await supabaseServer();
   const { data: signIn, error: signInError } = await supabase.auth.verifyOtp({ token_hash: link.properties.hashed_token, type: "magiclink" });
   if (signInError) throw new HttpError(500, "Could not sign in.");
