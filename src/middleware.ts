@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import appConfig from "../config/fetcha-apps.json";
-import { isSupabaseSessionCookie } from "./lib/supabase/cookie-options";
+import { isLegacySharedDomainSessionCookie, isSupabaseSessionCookie } from "./lib/supabase/cookie-options";
 import { getNativeAppForRequest } from "./lib/native-app-routing";
 
 const protectedApps = ["vendor", "driver", "admin"] as const;
@@ -22,7 +22,7 @@ function clearLegacySharedCookies(request: NextRequest, response: NextResponse) 
   if (host !== appConfig.apexHost && !host.endsWith(`.${appConfig.apexHost}`)) return response;
 
   for (const cookie of request.cookies.getAll()) {
-    if (!isSupabaseSessionCookie(cookie.name)) continue;
+    if (!isLegacySharedDomainSessionCookie(cookie.name)) continue;
     response.cookies.set(cookie.name, "", {
       domain: `.${appConfig.apexHost}`,
       path: "/",

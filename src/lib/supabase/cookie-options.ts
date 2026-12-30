@@ -7,7 +7,7 @@ export const supabaseCookieOptions: CookieOptions = {
   secure: process.env.NODE_ENV === "production",
 };
 
-export const vendorSupabaseCookieName = "sb-vendor-auth-token";
+export const vendorSupabaseCookieName = "fetcha-vendor-auth-token";
 
 const vendorHosts = new Set([
   ...appConfig.portalHosts.filter(({ role }) => role === "vendor").map(({ host }) => host),
@@ -25,6 +25,11 @@ export function supabaseCookieOptionsForHost(host: string | null, cookieNames: r
 }
 
 export function isSupabaseSessionCookie(name: string) {
-  return name.startsWith("sb-")
-    && (name.endsWith("-auth-token") || /-auth-token\.\d+$/.test(name));
+  return name === vendorSupabaseCookieName
+    || (name.startsWith("sb-")
+      && (name.endsWith("-auth-token") || /-auth-token\.\d+$/.test(name)));
+}
+
+export function isLegacySharedDomainSessionCookie(name: string) {
+  return name !== vendorSupabaseCookieName && isSupabaseSessionCookie(name);
 }

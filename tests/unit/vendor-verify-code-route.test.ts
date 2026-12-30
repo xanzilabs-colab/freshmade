@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/vendor/auth/verify-code/route";
+import { vendorSupabaseCookieName } from "@/lib/supabase/cookie-options";
 
 const mocks = vi.hoisted(() => ({
   createServerClient: vi.fn(),
@@ -52,13 +53,13 @@ describe("vendor WhatsApp verification response", () => {
     const response = await POST(request);
 
     expect(response.status).toBe(200);
-    expect(response.headers.get("set-cookie")).toContain("sb-vendor-auth-token=session-cookie");
+    expect(response.headers.get("set-cookie")).toContain(`${vendorSupabaseCookieName}=session-cookie`);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(mocks.createServerClient).toHaveBeenCalledWith(
       "https://project.supabase.co",
       "test-anon-key",
       expect.objectContaining({
-        cookieOptions: expect.objectContaining({ name: "sb-vendor-auth-token" }),
+        cookieOptions: expect.objectContaining({ name: vendorSupabaseCookieName }),
       }),
     );
   });
