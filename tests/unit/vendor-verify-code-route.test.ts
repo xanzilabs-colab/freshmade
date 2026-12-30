@@ -52,7 +52,7 @@ describe("vendor WhatsApp verification response", () => {
     const response = await POST(request);
 
     expect(response.status).toBe(200);
-    expect(response.cookies.get("sb-vendor-auth-token")?.value).toBe("session-cookie");
+    expect(response.headers.get("set-cookie")).toContain("sb-vendor-auth-token=session-cookie");
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(mocks.createServerClient).toHaveBeenCalledWith(
       "https://project.supabase.co",

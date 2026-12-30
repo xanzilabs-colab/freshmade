@@ -175,8 +175,10 @@ export async function verifyVendorCode(inputPhone: string, inputCode: string): P
   userId: string;
 }> {
   const result = await verifyLoginCode(inputPhone, inputCode, "vendor");
-  if (!("tokenHash" in result)) throw new HttpError(500, "Could not create a vendor sign-in session.");
-  return result;
+  if (!("tokenHash" in result) || typeof result.tokenHash !== "string" || typeof result.userId !== "string") {
+    throw new HttpError(500, "Could not create a vendor sign-in session.");
+  }
+  return { phone: result.phone, tokenHash: result.tokenHash, userId: result.userId };
 }
 
 async function readValidCode(inputPhone: string, inputCode: string, purpose: CodePurpose) {
