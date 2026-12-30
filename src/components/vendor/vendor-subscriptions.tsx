@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Loader } from "@/components/ui/loader";
+import { vendorSubscriptionState } from "@/lib/vendor-subscription-status";
 
 type Subscription = {
   subscription_plan: "trial" | "daily" | "weekly";
@@ -9,6 +10,7 @@ type Subscription = {
   subscription_ends_at: string;
   is_store_active: boolean;
   created_at: string;
+  status: string;
 };
 
 type Wallet = {
@@ -98,9 +100,15 @@ export function VendorSubscriptions() {
 
   const status = useMemo(() => {
     if (!subscription) return "Trial";
-    if (!subscription.is_store_active || new Date(subscription.subscription_ends_at).getTime() <= Date.now()) return "Expired";
-    return subscription.subscription_plan === "trial" ? "Trial" : "Active";
+    const state = vendorSubscriptionState(subscription.subscription_plan, subscription.subscription_ends_at, subscription.is_store_active);
+    return state === "expired" ? "Expired" : state === "trial" ? "Trial" : state === "paused" ? "Paused" : "Active";
   }, [subscription]);
+  const storeStatus = subscription?.is_store_active
+    ? "Store Live"
+    : subscription && ["draft", "pending_review"].includes(subscription.status)
+      ? "Store not live yet"
+      : status === "Expired" ? "Store Paused - Subscription Expired" : "Store Paused";
+  const periodLabel = subscription?.subscription_plan === "trial" ? "Trial ends" : "Expires";
 
   async function selectPlan(plan: "daily" | "weekly") {
     setBusyPlan(plan);
@@ -142,11 +150,11 @@ export function VendorSubscriptions() {
         <div>
           <p className="text-sm font-bold text-[var(--text-2)]">Current subscription</p>
           <h2 className="mt-1 text-2xl font-black">{planLabel(subscription.subscription_plan)}</h2>
-          <p className="mt-2 text-sm">{subscription.is_store_active ? "Store Live" : "Store Paused - Payment Required"}</p>
+          <p className="mt-2 text-sm">{storeStatus}</p>
         </div>
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${status === "Active" ? "bg-[#E8F6F3] text-[#004F50]" : "bg-[#F7F1E6] text-[#0F2D2D]"}`}>{status}</span>
       </div>
-      <p className="mt-4 text-sm text-[var(--text-2)]">Expires {dateLabel(subscription.subscription_ends_at)}</p>
+      <p className="mt-4 text-sm text-[var(--text-2)]">{periodLabel} {dateLabel(subscription.subscription_ends_at)}</p>
     </article>}
 
     {wallet && <p className="mb-4 rounded-xl bg-[var(--bg)] p-4 text-sm">

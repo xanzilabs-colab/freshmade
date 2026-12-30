@@ -22,4 +22,17 @@ describe("fetchWithTimeout", () => {
     await expect(request).rejects.toThrow("operation deadline reached");
     expect(fetchMock).toHaveBeenCalledOnce();
   });
+
+  it("allows signed storage uploads more time than ordinary API requests", async () => {
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("ok")));
+
+    await fetchWithTimeout("https://supabase.test/storage/v1/object/upload/sign/vendor-private/document.pdf", {
+      method: "PUT",
+      body: new Blob(["proof"]),
+    });
+
+    expect(timeoutSpy).toHaveBeenCalledWith(120_000);
+    timeoutSpy.mockRestore();
+  });
 });

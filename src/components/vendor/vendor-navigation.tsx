@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AppPermissionPrompt } from "@/components/permissions/app-permissions";
 import { RoleNotificationBell } from "@/components/notifications/role-notification-bell";
+import { vendorSubscriptionState } from "@/lib/vendor-subscription-status";
 
 const I = (d: string) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
@@ -41,7 +42,7 @@ export function VendorNavigation() {
   const [more, setMore] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationError, setNotificationError] = useState("");
-  const [subscriptionStatus, setSubscriptionStatus] = useState<"Trial" | "Active" | "Expired" | null>(null);
+  const [subscriptionStatus, setSubscriptionStatus] = useState<"Trial" | "Active" | "Expired" | "Paused" | null>(null);
   const [canManageAdCampaigns, setCanManageAdCampaigns] = useState<boolean | null>(null);
   const [capabilityError, setCapabilityError] = useState("");
 
@@ -98,8 +99,8 @@ export function VendorNavigation() {
         const response = await fetch("/api/vendor/subscriptions", { cache: "no-store" });
         const body = await response.json() as { subscription?: { subscription_plan: string; subscription_ends_at: string; is_store_active: boolean } };
         if (!response.ok || !active || !body.subscription) return;
-        const expired = !body.subscription.is_store_active || new Date(body.subscription.subscription_ends_at).getTime() <= Date.now();
-        setSubscriptionStatus(expired ? "Expired" : body.subscription.subscription_plan === "trial" ? "Trial" : "Active");
+        const state = vendorSubscriptionState(body.subscription.subscription_plan, body.subscription.subscription_ends_at, body.subscription.is_store_active);
+        setSubscriptionStatus(state === "expired" ? "Expired" : state === "trial" ? "Trial" : state === "paused" ? "Paused" : "Active");
       } catch {
         if (active) setSubscriptionStatus(null);
       }

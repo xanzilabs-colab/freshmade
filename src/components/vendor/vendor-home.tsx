@@ -9,6 +9,7 @@ import { vendorMenuSetupStep } from "@/lib/vendor-menu-policy";
 import { Loader } from "@/components/ui/loader";
 import { VendorOrdersBoard, type VendorDemoOrder } from "./orders-board";
 import { publicAppUrl } from "@/lib/public-app-url";
+import { vendorSubscriptionState } from "@/lib/vendor-subscription-status";
 
 type Vendor = {
   business_name: string;
@@ -96,12 +97,23 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
   useEffect(() => {
     if (readOnly) return;
     let active = true;
-    const refresh = () => fetch("/api/vendor/dashboard", { cache: "no-store" }).then((r) => r.json()).then((body: { completeness?: Checklist; vendor?: Vendor; orderLoad?: OrderLoad; dailyStockStatus?: DailyStockStatus }) => {
-      if (!active) return;
-      if (body.vendor) setVendor(body.vendor);
-      if (body.orderLoad) setOrderLoad(body.orderLoad);
-      if (body.dailyStockStatus) setDailyStockStatus(body.dailyStockStatus);
-      if (body.completeness) {
+    const refresh = async () => {
+      try {
+        const response = await fetch("/api/vendor/dashboard", { cache: "no-store" });
+        const body = await response.json().catch(() => null) as {
+          error?: string;
+          completeness?: Checklist;
+          vendor?: Vendor;
+          orderLoad?: OrderLoad;
+          dailyStockStatus?: DailyStockStatus;
+        } | null;
+        if (!response.ok) throw new Error(body?.error ?? `Could not load shop status (HTTP ${response.status}).`);
+        if (!body?.vendor || !body.completeness) throw new Error("The shop-status response was incomplete.");
+        if (!active) return;
+        setError("");
+        setVendor(body.vendor);
+        if (body.orderLoad) setOrderLoad(body.orderLoad);
+        if (body.dailyStockStatus) setDailyStockStatus(body.dailyStockStatus);
         setChecklist(body.completeness);
         if (!showSelfieCamera) {
           setAgreementDraft({
@@ -109,8 +121,10 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
             agreedToFoodSafety: body.completeness.agreedToFoodSafety,
           });
         }
+      } catch (reason) {
+        if (active) setError(reason instanceof Error ? reason.message : "Could not load shop status.");
       }
-    }).catch(() => { if (active) setError("Could not load shop status."); });
+    };
     void refresh();
     const timer = window.setInterval(() => void refresh(), 15000);
     return () => { active = false; window.clearInterval(timer); };
@@ -342,7 +356,18 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     dailyStockStatus?.requiresDailyStock && !dailyStockStatus.stockConfirmedForCurrentCycle,
   );
   const first = vendor.business_name.split(" ")[0].replace(/['’]s$/, "");
-  const subscriptionExpired = !vendor.is_store_active || Boolean(vendor.subscription_ends_at && Date.parse(vendor.subscription_ends_at) <= Date.now());
+  const subscriptionState = vendorSubscriptionState(vendor.subscription_plan, vendor.subscription_ends_at, Boolean(vendor.is_store_active));
+  const subscriptionExpired = subscriptionState === "expired";
+  const subscriptionStatusLabel = subscriptionState === "expired"
+    ? "Past Due"
+    : subscriptionState === "trial"
+      ? "Trial"
+      : subscriptionState === "paused"
+        ? "Paused"
+        : "Active";
+  const subscriptionDateLabel = subscriptionState === "expired"
+    ? "Ended"
+    : vendor.subscription_plan === "trial" ? "Trial ends" : "Renews";
   const subscriptionPlan = vendor.subscription_plan === "daily"
     ? "Daily"
     : vendor.subscription_plan === "weekly"
@@ -357,7 +382,7 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
 
     <section className="card vendor-subscription-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><small className="vendor-page-kicker">Subscription &amp; Billing</small><h2 className="mt-1 text-xl font-black">{subscriptionPlan}</h2><p className="mt-1 text-sm text-[var(--text-2)]">{subscriptionExpired ? "Past Due" : "Active"} · {vendor.subscription_ends_at ? `Renews ${new Date(vendor.subscription_ends_at).toLocaleDateString("en-ZA")}` : "No renewal date"}</p></div>
+        <div><small className="vendor-page-kicker">Subscription &amp; Billing</small><h2 className="mt-1 text-xl font-black">{subscriptionPlan}</h2><p className="mt-1 text-sm text-[var(--text-2)]">{subscriptionStatusLabel} · {vendor.subscription_ends_at ? `${subscriptionDateLabel} ${new Date(vendor.subscription_ends_at).toLocaleDateString("en-ZA")}` : "No renewal date"}</p></div>
         <Link className="btn btn-primary" href="/vendor/subscriptions">Manage plan</Link>
       </div>
     </section>

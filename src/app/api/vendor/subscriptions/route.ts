@@ -20,7 +20,7 @@ export async function GET() {
     const admin = supabaseAdmin();
     const [{ data: current, error: currentError }, { data: history, error: historyError }, { data: wallet, error: walletError }] = await Promise.all([
       admin.from("vendors")
-        .select("subscription_plan,trial_ends_at,subscription_ends_at,is_store_active,created_at")
+        .select("subscription_plan,trial_ends_at,subscription_ends_at,is_store_active,created_at,status")
         .eq("id", vendor.id).single(),
       admin.from("merchant_subscriptions")
         .select("id,plan,amount,payment_method,reference,period_start,period_end,created_at,status,wallet_contribution_cents,paystack_amount_cents")
