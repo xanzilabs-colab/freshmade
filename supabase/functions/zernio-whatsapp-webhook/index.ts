@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { hmacSha256Hex, matchWhatsAppLoginCode, normalizeSouthAfricanWhatsAppNumber, verifyZernioWebhookSignature } from "../../../src/lib/whatsapp-login.ts";
+import { hmacSha256Hex, isWhatsAppBotCommand, matchWhatsAppLoginCode, normalizeSouthAfricanWhatsAppNumber, verifyZernioWebhookSignature } from "../../../src/lib/whatsapp-login.ts";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -265,7 +265,16 @@ async function forwardToApp(raw: string, signature: string) {
     body: raw,
   });
   if (!response.ok) throw new Error(`Fetcha WhatsApp handler returned ${response.status}.`);
+  console.info("Forwarded Zernio WhatsApp webhook to the app.", { status: response.status });
   return new Response("ok", { status: 200 });
+}
+
+async function forwardBotCommand(raw: string, signature: string) {
+  try { return await forwardToApp(raw, signature); }
+  catch (error) {
+    console.error("Could not forward a WhatsApp bot command.", error);
+    return new Response("webhook forwarding failed", { status: 502 });
+  }
 }
 
 Deno.serve(async (request) => {
@@ -306,6 +315,9 @@ Deno.serve(async (request) => {
       return new Response("webhook forwarding failed", { status: 502 });
     }
   }
+  if (isWhatsAppBotCommand(text) && typeof sender.phoneNumber === "string" && sender.phoneNumber.trim()) {
+    return forwardBotCommand(raw, signature);
+  }
 
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -336,6 +348,7 @@ Deno.serve(async (request) => {
       return new Response("webhook forwarding failed", { status: 502 });
     }
   }
+  if (isWhatsAppBotCommand(text)) return forwardBotCommand(raw, signature);
   const { data: priorEvent, error: priorError } = await admin.from("whatsapp_login_events")
     .select("provider_message_id").eq("provider_message_id", messageId).maybeSingle();
   if (priorError) {

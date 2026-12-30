@@ -15,6 +15,7 @@ export async function POST(request: Request) {
     console.error("Could not parse Zernio webhook.", error);
     return new Response("invalid payload", { status: 400 });
   }
+  console.info("Accepted Zernio WhatsApp webhook.", { messageCount: messages.length });
   after(async () => {
     for (const message of messages) {
       try {

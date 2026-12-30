@@ -85,7 +85,7 @@ Update provider dashboards to the production endpoints:
 
 | Provider | Endpoint |
 | --- | --- |
-| Zernio WhatsApp inbound webhook | `https://app.getfetcha.co.za/api/webhooks/whatsapp` |
+| Zernio WhatsApp inbound webhook | `https://<supabase-project-ref>.supabase.co/functions/v1/zernio-whatsapp-webhook` |
 | Paystack webhook | `https://app.getfetcha.co.za/api/webhooks/payments` |
 
 Keep the current `ZERNIO_WEBHOOK_SECRET` and `PAYMENT_WEBHOOK_SECRET` values synchronized with their respective providers. The app constructs Paystack transaction return URLs under `/api/payments/return` (and wallet returns under `/api/account/wallet/deposit/return`); vendor payment flows may return to the vendor hostname. Allow the relevant Fetcha production hosts in the payment provider's callback/return URL controls. The webhook endpoints must remain publicly reachable over HTTPS.

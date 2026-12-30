@@ -35,6 +35,27 @@ export function matchWhatsAppLoginCode(text: string) {
   return text.trim().match(/^(?:login\s+code\s*:\s*)?(\d{8})$/i)?.[1] ?? null;
 }
 
+export function isWhatsAppBotCommand(text: string) {
+  const command = text.trim().toLowerCase().replace(/[.!?]+$/, "");
+  return [
+    "hello",
+    "hi",
+    "hey",
+    "menu",
+    "help",
+    "register",
+    "login",
+    "orders",
+    "waiting",
+    "open",
+    "closed",
+    "more",
+    "share",
+    "stop",
+    "exit",
+  ].includes(command) || /^(?:accept|decline|ready|collected)\s+\S+/i.test(command);
+}
+
 export function normalizeSouthAfricanWhatsAppNumber(value: string) {
   const raw = value.trim().replace(/[^\d+]/g, "");
   const digits = raw.startsWith("+") ? raw.slice(1) : raw;

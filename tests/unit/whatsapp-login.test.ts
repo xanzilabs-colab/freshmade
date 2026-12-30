@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   hmacSha256Hex,
+  isWhatsAppBotCommand,
   matchWhatsAppLoginCode,
   normalizeSouthAfricanWhatsAppNumber,
   pendingLoginCodeState,
@@ -40,5 +41,13 @@ describe("WhatsApp guest login", () => {
     expect(normalizeSouthAfricanWhatsAppNumber("+27 82 000 0000")).toBe("+27820000000");
     expect(normalizeSouthAfricanWhatsAppNumber("27820000000")).toBe("+27820000000");
     expect(normalizeSouthAfricanWhatsAppNumber("123")).toBeNull();
+  });
+
+  it("routes bot commands instead of treating them as login names", () => {
+    expect(isWhatsAppBotCommand("hello")).toBe(true);
+    expect(isWhatsAppBotCommand("Menu!")).toBe(true);
+    expect(isWhatsAppBotCommand("LOGIN")).toBe(true);
+    expect(isWhatsAppBotCommand("ACCEPT FM-123456")).toBe(true);
+    expect(isWhatsAppBotCommand("Jane Doe")).toBe(false);
   });
 });
