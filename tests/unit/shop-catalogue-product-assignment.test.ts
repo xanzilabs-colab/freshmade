@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   },
   productQuery: {
     insert: vi.fn(),
+    select: vi.fn(),
+    maybeSingle: vi.fn(),
   },
 }));
 
@@ -61,7 +63,12 @@ describe("admin catalogue product hierarchy assignment", () => {
       data: { category_id: categoryId },
       error: null,
     });
-    mocks.productQuery.insert.mockResolvedValue({ error: null });
+    mocks.productQuery.insert.mockReturnValue(mocks.productQuery);
+    mocks.productQuery.select.mockReturnValue(mocks.productQuery);
+    mocks.productQuery.maybeSingle.mockResolvedValue({
+      data: { id: "00000000-0000-4000-8000-000000000010" },
+      error: null,
+    });
     mocks.supabaseAdmin.mockReturnValue({
       from: (table: string) => {
         if (table === "shop_catalogue_categories") return mocks.categoryQuery;

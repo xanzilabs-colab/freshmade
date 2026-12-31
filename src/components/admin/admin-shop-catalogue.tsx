@@ -93,6 +93,10 @@ export function AdminShopCatalogue() {
   const [fillingReviewId, setFillingReviewId] = useState("");
   const [categoryBrands, setCategoryBrands] = useState<string[]>([]);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [bulkDepartmentId, setBulkDepartmentId] = useState("");
+  const [bulkCategoryId, setBulkCategoryId] = useState("");
+  const [bulkSubcategoryId, setBulkSubcategoryId] = useState("");
   const [loadingBrands, setLoadingBrands] = useState(false);
   const [busy, setBusy] = useState(false);
   const [removingProductId, setRemovingProductId] = useState("");
@@ -254,6 +258,42 @@ export function AdminShopCatalogue() {
       setMessage(`${result.imported ?? 0} unique products imported or updated.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not import this catalogue.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function applyBulkCatalogueClassification() {
+    if (busy || selectedProductIds.length === 0) return;
+    if (!bulkDepartmentId || !bulkCategoryId) {
+      setError("Choose a department and category for the selected products.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/shop-catalogue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "bulkEditCatalogue",
+          productIds: selectedProductIds,
+          departmentId: bulkDepartmentId,
+          categoryId: bulkCategoryId,
+          subcategoryId: bulkSubcategoryId || null,
+        }),
+      });
+      const result = await response.json() as { updated?: number; error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not update the selected catalogue products.");
+      await load();
+      setSelectedProductIds([]);
+      setBulkDepartmentId("");
+      setBulkCategoryId("");
+      setBulkSubcategoryId("");
+      setMessage(`${result.updated ?? 0} catalogue products updated for every linked vendor menu.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not update the selected catalogue products.");
     } finally {
       setBusy(false);
     }
@@ -1183,6 +1223,54 @@ export function AdminShopCatalogue() {
           Keep selected / remove unselected
         </button>
       </div>}
+      <div className="grid gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn btn-secondary" disabled={visibleProducts.length === 0}
+            onClick={() => setSelectedProductIds((current) => {
+              const next = new Set(current);
+              visibleProducts.forEach((item) => next.add(item.id));
+              return [...next];
+            })}>Select all visible</button>
+          {subcategoryFilter && <button type="button" className="btn btn-secondary"
+            onClick={() => setSelectedProductIds((current) => {
+              const next = new Set(current);
+              data?.products.filter((item) => item.subcategory_id === subcategoryFilter).forEach((item) => next.add(item.id));
+              return [...next];
+            })}>Select all in this subcategory</button>}
+          <button type="button" className="btn btn-secondary" disabled={selectedProductIds.length === 0}
+            onClick={() => setSelectedProductIds([])}>Clear selection</button>
+          <strong className="text-sm">{selectedProductIds.length} selected</strong>
+        </div>
+        {selectedProductIds.length > 0 && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="grid gap-1 text-sm font-semibold">Department
+            <select value={bulkDepartmentId} onChange={(event) => {
+              setBulkDepartmentId(event.target.value);
+              setBulkCategoryId("");
+              setBulkSubcategoryId("");
+            }}>
+              <option value="">Choose department</option>
+              {activeDepartments.map((item) => <option value={item.id} key={item.id}>{shopCatalogueDepartmentLabel(item.name)}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">Category
+            <select value={bulkCategoryId} disabled={!bulkDepartmentId} onChange={(event) => {
+              setBulkCategoryId(event.target.value);
+              setBulkSubcategoryId("");
+            }}>
+              <option value="">Choose category</option>
+              {activeCategoriesForDepartment(bulkDepartmentId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">Subcategory
+            <select value={bulkSubcategoryId} disabled={!bulkCategoryId} onChange={(event) => setBulkSubcategoryId(event.target.value)}>
+              <option value="">Choose subcategory</option>
+              {activeSubcategoriesForCategory(bulkCategoryId).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+          <button type="button" className="btn btn-primary self-end" disabled={busy || !bulkDepartmentId || !bulkCategoryId}
+            onClick={() => void applyBulkCatalogueClassification()}>{busy ? "Updating…" : "Apply to selected"}</button>
+        </div>}
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
@@ -1198,6 +1286,11 @@ export function AdminShopCatalogue() {
       <div className="admin-shopcatalogue-products">{visibleProducts.length === 0
         ? <p className="admin-shopcatalogue-empty">No products match these filters. Try changing or clearing them.</p>
         : visibleProducts.map((item) => <article key={item.id}>
+        <label className="admin-shopcatalogue-product-select" title="Select for bulk editing">
+          <input type="checkbox" checked={selectedProductIds.includes(item.id)} onChange={(event) => setSelectedProductIds((current) => event.target.checked
+            ? [...current, item.id]
+            : current.filter((id) => id !== item.id))} />
+        </label>
         <div className="admin-shopcatalogue-product-image">
           {item.image_path
             ? <img src={item.image_path} alt="" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = "none"; }} />

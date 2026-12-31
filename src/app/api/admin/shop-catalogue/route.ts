@@ -59,6 +59,14 @@ const BulkRemoveByBrand = z.object({
   mode: z.enum(["selected", "unselected"]),
 });
 
+const BulkEditCatalogue = z.object({
+  action: z.literal("bulkEditCatalogue"),
+  productIds: z.array(z.string().uuid()).min(1).max(5000),
+  departmentId: z.string().uuid().nullable(),
+  categoryId: z.string().uuid().nullable(),
+  subcategoryId: z.string().uuid().nullable(),
+});
+
 const ProductEnrichment = z.object({
   id: z.string().uuid(),
   brand: z.string().trim().min(1).max(100).optional(),
@@ -82,6 +90,7 @@ const Action = z.discriminatedUnion("action", [
       }
     }),
   BulkRemoveByBrand,
+  BulkEditCatalogue,
 ]);
 
 async function getActiveProductsInCategory(admin: ReturnType<typeof supabaseAdmin>, categoryId: string) {
@@ -439,6 +448,73 @@ export async function POST(request: Request) {
         if (error) throw error;
       }
       return Response.json({ removed: productIds.length });
+    }
+    if (input.action === "bulkEditCatalogue") {
+      if (input.subcategoryId && !input.categoryId) {
+        throw new HttpError(400, "Choose a category before choosing a subcategory.");
+      }
+      const [departmentResult, categoryResult, subcategoryResult, productResult] = await Promise.all([
+        input.departmentId
+          ? admin.from("shop_catalogue_departments").select("id,name").eq("id", input.departmentId).eq("is_active", true).maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+        input.categoryId
+          ? admin.from("shop_catalogue_categories").select("id,name,department_id").eq("id", input.categoryId).eq("is_active", true).maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+        input.subcategoryId
+          ? admin.from("shop_catalogue_subcategories").select("id,name,category_id").eq("id", input.subcategoryId).eq("is_active", true).maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+        admin.from("shop_catalogue_products").select("id").in("id", input.productIds),
+      ]);
+      if (departmentResult.error) throw departmentResult.error;
+      if (categoryResult.error) throw categoryResult.error;
+      if (subcategoryResult.error) throw subcategoryResult.error;
+      if (productResult.error) throw productResult.error;
+      if (input.departmentId && !departmentResult.data) throw new HttpError(400, "Choose a valid active department.");
+      if (input.categoryId && !categoryResult.data) throw new HttpError(400, "Choose a valid active category.");
+      if (input.subcategoryId && !subcategoryResult.data) throw new HttpError(400, "Choose a valid active subcategory.");
+      if (categoryResult.data && categoryResult.data.department_id !== input.departmentId) {
+        throw new HttpError(400, "The selected category must belong to the selected department.");
+      }
+      if (subcategoryResult.data && subcategoryResult.data.category_id !== input.categoryId) {
+        throw new HttpError(400, "The selected subcategory must belong to the selected category.");
+      }
+      if ((productResult.data ?? []).length !== input.productIds.length) {
+        throw new HttpError(404, "One or more catalogue products no longer exist.");
+      }
+
+      const values = {
+        department_id: input.departmentId,
+        category_id: input.categoryId,
+        subcategory_id: input.subcategoryId,
+      };
+      for (let offset = 0; offset < input.productIds.length; offset += 500) {
+        const batch = input.productIds.slice(offset, offset + 500);
+        const { error } = await admin.from("shop_catalogue_products").update(values).in("id", batch);
+        if (error) throw error;
+
+        const { data: linkedProducts, error: linkedError } = await admin.from("products")
+          .select("id")
+          .in("catalogue_product_id", batch)
+          .is("deleted_at", null);
+        if (linkedError) throw linkedError;
+        const linkedIds = (linkedProducts ?? []).map((product) => ({ id: product.id }));
+        if (linkedIds.length) {
+          const menuCategory = categoryResult.data?.name
+            ?? departmentResult.data?.name
+            ?? "Other";
+          const linkedValues = {
+            department_id: input.departmentId,
+            category_id: input.categoryId,
+            subcategory_id: input.subcategoryId,
+            menu_category: menuCategory,
+          };
+          const { error: linkedUpdateError } = await admin.from("products")
+            .update(linkedValues)
+            .in("id", linkedIds.map((product) => product.id));
+          if (linkedUpdateError) throw linkedUpdateError;
+        }
+      }
+      return Response.json({ updated: input.productIds.length });
     }
     const rows = normalizeCatalogueImport(input.data);
     for (const row of rows) await upsertImportedProduct(admin, row);
