@@ -1190,8 +1190,9 @@ export function AdminShopCatalogue() {
           disabled={busy || fillingFields || visibleProducts.length === 0}
           aria-busy={fillingCatalogueFields}
           onClick={() => void fillVisibleCatalogueFields()}
-        >{fillingCatalogueFields ? "AI filling this batch…" : hasRunCatalogueBatch ? "AI fill next batch" : "AI fill first batch"}</button>
-        <p className="text-sm text-[var(--text-2)]">Each click fills up to 16 products with missing, relevant fields from the current filtered and sorted list. Wait for this batch to finish, then click AI fill next batch to continue; complete or irrelevant products are skipped.</p>
+        >{hasRunCatalogueBatch || fillingCatalogueFields ? "AI fill next batch" : "AI fill first batch"}</button>
+        {fillingCatalogueFields && <p className="text-sm font-semibold text-[var(--text-2)]" role="status">AI filling the current batch. The next-batch button will be available when it finishes.</p>}
+        <p className="text-sm text-[var(--text-2)]">Each click fills up to 16 products with missing, relevant fields from the current filtered and sorted list. Complete or irrelevant products are skipped to fill the batch.</p>
         {catalogueFillProgress && <p className="w-full text-sm text-[var(--text-2)]" role="status" aria-live="polite">{catalogueFillProgress}</p>}
       </div>
       <div className="admin-shopcatalogue-products">{visibleProducts.length === 0
