@@ -48,7 +48,8 @@ export function BarcodeScannerModal({
       image.src = imageUrl;
       await image.decode();
       const result = await createBarcodeReader().decodeFromImageElement(image);
-      const barcode = normalizeBarcode(result.getText());
+      const decodedBarcode = result.getText();
+      const barcode = normalizeBarcode(decodedBarcode);
       if (!supportedBarcodeFormats.includes(result.getBarcodeFormat()) || !isSupportedBarcode(barcode)) {
         setMessage("The image did not contain a valid EAN/UPC barcode. Printed text is ignored.");
         return;
@@ -56,7 +57,7 @@ export function BarcodeScannerModal({
       if (handledRef.current) return;
       handledRef.current = true;
       controlsRef.current?.stop();
-      onDetected(barcode);
+      onDetected(decodedBarcode);
     } catch (reason) {
       if (!handledRef.current) {
         setMessage(reason instanceof Error && reason.name !== "NotFoundException"
@@ -81,12 +82,13 @@ export function BarcodeScannerModal({
       (result, error) => {
         if (!active || handledRef.current || imageScanBusyRef.current) return;
         if (result) {
-          const barcode = normalizeBarcode(result.getText());
+          const decodedBarcode = result.getText();
+          const barcode = normalizeBarcode(decodedBarcode);
           if (!supportedBarcodeFormats.includes(result.getBarcodeFormat()) || !isSupportedBarcode(barcode)) return;
           handledRef.current = true;
           stopWhenReady = true;
           controlsRef.current?.stop();
-          onDetected(barcode);
+          onDetected(decodedBarcode);
           return;
         }
         if (error && error.name !== "NotFoundException") {

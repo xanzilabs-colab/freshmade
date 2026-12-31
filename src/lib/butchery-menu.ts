@@ -1,5 +1,6 @@
 import { HttpError } from "@/lib/errors";
 import { BUTCHERY_FILTERS, canListButcheryDepartment } from "@/lib/shop/taxonomy";
+import type { BarcodeLookupSource } from "@/lib/barcode-lookup";
 import type { ButcheryMenuSchema } from "@/lib/vendor-menu-schema";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { z } from "zod";
@@ -58,12 +59,17 @@ export async function saveButcheryProductClassification(
   classification: Awaited<ReturnType<typeof resolveButcheryProductClassification>>,
   subcategoryId: string | null,
   sellingUnit: "pack" | "kg",
+  barcodeSource?: BarcodeLookupSource | null,
 ) {
   const { error } = await admin.from("products").update({
     department_id: classification.department.id,
     category_id: classification.category.id,
     subcategory_id: subcategoryId,
-    attributes: { ...classification.attributes, selling_unit: sellingUnit },
+    attributes: {
+      ...classification.attributes,
+      selling_unit: sellingUnit,
+      ...(barcodeSource ? { barcodeSource } : {}),
+    },
   }).eq("id", productId).eq("vendor_id", vendorId).is("deleted_at", null);
   if (error) {
     const { error: cleanupError } = await admin.from("products")

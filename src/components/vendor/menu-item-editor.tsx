@@ -18,6 +18,7 @@ import type { LivestockColor } from "@/lib/livestock-listings";
 import { BUTCHERY_FILTERS } from "@/lib/shop/taxonomy";
 import { ELECTRONICS_ACCESSORY_GROUPS } from "@/lib/electronics-taxonomy";
 import { BarcodeScannerModal } from "@/components/vendor/barcode-scanner-modal";
+import { barcodeLookupSourceLabel, normalizeBarcode, type BarcodeLookupSource } from "@/lib/barcode-lookup";
 
 type EditorOption = VendorOptionGroupInput["options"][number] & { key: string };
 type EditorOptionGroup = Omit<VendorOptionGroupInput, "options"> & { key: string; options: EditorOption[] };
@@ -26,6 +27,13 @@ type LivestockCategory = { id: string; slug: string; name: string };
 type CatalogueDepartment = { id: string; name: string; sort_order: number };
 type CatalogueCategory = { id: string; department_id: string; slug: string; name: string; sort_order: number };
 type CatalogueSubcategory = { id: string; category_id: string; name: string; sort_order: number };
+type BarcodeLookupFeedback = {
+  status: "loading" | "found" | "not-found" | "error";
+  scannedBarcode: string;
+  searchedBarcode: string;
+  text: string;
+  source?: BarcodeLookupSource;
+};
 
 type Product = {
   id: string;
@@ -125,9 +133,11 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   const [electronicsBrand, setElectronicsBrand] = useState("");
   const [electronicsModelName, setElectronicsModelName] = useState("");
   const [barcode, setBarcode] = useState("");
-  const [barcodeSource, setBarcodeSource] = useState("");
+  const [barcodeSource, setBarcodeSource] = useState<BarcodeLookupSource | "">("");
   const [barcodeScannerOpen, setBarcodeScannerOpen] = useState(false);
   const [barcodeLookupBusy, setBarcodeLookupBusy] = useState(false);
+  const [barcodeLookupAvailable, setBarcodeLookupAvailable] = useState(false);
+  const [barcodeLookupFeedback, setBarcodeLookupFeedback] = useState<BarcodeLookupFeedback | null>(null);
   const [butcherySellingUnit, setButcherySellingUnit] = useState<"pack" | "kg">("pack");
   const [butcheryAttributes, setButcheryAttributes] = useState<Record<string, string>>({});
   const [localMarketCategories, setLocalMarketCategories] = useState<LocalMarketCategory[]>([]);
@@ -182,6 +192,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         menuCategories?: string[];
         defaultPrepMinutes?: number;
         canManageManualMenu?: boolean;
+        barcodeLookupAvailable?: boolean;
         localMarketMode?: boolean;
         localMarketCategories?: LocalMarketCategory[];
         livestockMode?: boolean;
@@ -202,6 +213,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         setMenuCategories(body.menuCategories ?? []);
         setDefaultPrepMinutes(body.defaultPrepMinutes ?? 20);
         setManualMenuAllowed(body.canManageManualMenu);
+        setBarcodeLookupAvailable(body.barcodeLookupAvailable === true);
         setLocalMarketMode(body.localMarketMode === true);
         setButcheryMode(body.butcheryMode === true);
         setAllowedButcheryDepartmentNames(body.allowedButcheryDepartmentNames ?? []);
@@ -263,7 +275,10 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       setElectronicsProductTypeId(row.subcategory_id ?? "");
       setElectronicsBrand(row.attributes?.brand ?? "");
       setElectronicsModelName(row.attributes?.modelName ?? "");
-      setBarcodeSource(row.attributes?.barcodeSource ?? "");
+      const savedBarcodeSource = row.attributes?.barcodeSource;
+      setBarcodeSource(savedBarcodeSource === "upcitemdb"
+        || savedBarcodeSource === "open-products-facts"
+        || savedBarcodeSource === "open-food-facts" ? savedBarcodeSource : "");
       setBarcode(row.barcode ?? "");
       setButcherySellingUnit(row.attributes?.selling_unit === "kg" ? "kg" : "pack");
       setButcheryAttributes(Object.fromEntries(
@@ -343,48 +358,80 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
   }
 
   const handleBarcodeDetected = useCallback(async (value: string) => {
-    setBarcode(value);
+    const normalizedBarcode = normalizeBarcode(value);
+    setBarcode(normalizedBarcode);
     setBarcodeSource("");
     setBarcodeLookupBusy(true);
     setError("");
     setMessage("");
+    setBarcodeLookupFeedback({
+      status: "loading",
+      scannedBarcode: value,
+      searchedBarcode: normalizedBarcode,
+      text: "Looking up this barcode…",
+    });
     try {
       const response = await fetch(`/api/barcode-lookup?barcode=${encodeURIComponent(value)}`, { cache: "no-store" });
       const result = await response.json() as {
         found?: boolean;
-        product?: { title: string; brand: string | null; description: string | null; imageUrl: string | null; source: "upcitemdb" | "open-products-facts" };
+        barcode?: string;
+        product?: { barcode: string; title: string; brand: string | null; description: string | null; imageUrl: string | null; source: BarcodeLookupSource };
         error?: string;
       };
       setBarcodeScannerOpen(false);
       setElectronicsEntryMode("manual");
+      const searchedBarcode = result.barcode ?? result.product?.barcode ?? value.trim();
       if (!response.ok) {
-        setMessage(`${result.error ?? "Barcode lookup is unavailable."} Enter product details manually.`);
+        setBarcodeLookupFeedback({
+          status: "error",
+          scannedBarcode: value,
+          searchedBarcode,
+          text: `${result.error ?? "Barcode lookup is unavailable."} Enter product details manually.`,
+        });
         return;
       }
       if (!result.found || !result.product) {
-        setMessage("Barcode not found — please enter product details manually");
+        setBarcodeLookupFeedback({
+          status: "not-found",
+          scannedBarcode: value,
+          searchedBarcode,
+          text: "No product matched this barcode. Enter product details manually; the scanned barcode is kept in the form.",
+        });
         return;
       }
-      const foundBrand = result.product.brand ?? "";
       const title = result.product.title.trim();
-      const model = foundBrand && title.toLocaleLowerCase().startsWith(foundBrand.toLocaleLowerCase())
-        ? title.slice(foundBrand.length).trim()
-        : title;
-      setElectronicsBrand(foundBrand);
-      setElectronicsModelName(model);
-      setDescription(result.product.description ?? "");
+      if (electronicsListingMode) {
+        const foundBrand = result.product.brand ?? "";
+        const model = foundBrand && title.toLocaleLowerCase().startsWith(foundBrand.toLocaleLowerCase())
+          ? title.slice(foundBrand.length).trim()
+          : title;
+        setElectronicsBrand(foundBrand);
+        setElectronicsModelName(model);
+      } else {
+        setName(title);
+      }
+      if (result.product.description) setDescription(result.product.description);
       setBarcodeSource(result.product.source);
-      setMessage(`Product found via ${result.product.source}. Verify the details and add a product photo you own.`);
+      setBarcodeLookupFeedback({
+        status: "found",
+        scannedBarcode: value,
+        searchedBarcode,
+        source: result.product.source,
+        text: `Product found via ${barcodeLookupSourceLabel(result.product.source)}. Verify the details before saving.`,
+      });
     } catch (reason) {
       setBarcodeScannerOpen(false);
       setElectronicsEntryMode("manual");
-      setMessage(reason instanceof Error
-        ? `${reason.message} Enter product details manually.`
-        : "Barcode lookup failed. Enter product details manually.");
+      setBarcodeLookupFeedback({
+        status: "error",
+        scannedBarcode: value,
+        searchedBarcode: normalizedBarcode,
+        text: `${reason instanceof Error ? reason.message : "Barcode lookup failed."} Enter product details manually.`,
+      });
     } finally {
       setBarcodeLookupBusy(false);
     }
-  }, []);
+  }, [electronicsListingMode]);
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -436,6 +483,8 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
           isAvailable: available,
           availableForDelivery,
           availableForCollection,
+          barcode: barcode || null,
+          barcodeSource: barcodeSource || null,
           attributes: butcheryAttributes,
           optionGroups: optionGroups.map((group) => ({
             name: group.name,
@@ -526,6 +575,8 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
             trackStock,
             stockCount: trackStock ? stockCount : null,
             lowStockThreshold: trackStock ? lowStock : null,
+            barcode: barcode || null,
+            barcodeSource: barcodeSource || null,
             optionGroups: optionGroups.map((group) => ({
               name: group.name,
               selectionType: group.selectionType,
@@ -548,6 +599,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
             body: JSON.stringify({
               name, description, menuCategory: payload.menuCategory, subcategoryId, priceCents, readyNow, prepMinutes,
               availableForDelivery, availableForCollection, trackStock,
+              barcode: barcode || null, barcodeSource: barcodeSource || null,
               stockCount: trackStock ? stockCount : null,
               lowStockThreshold: trackStock ? lowStock : null,
               isAvailable: available,
@@ -659,6 +711,34 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       : isNew ? "Add menu item" : "Edit menu item"}</h1>
     {error && <p className="mb-4 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}
     {message && <p className="mb-4 rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]" role="status">{message}</p>}
+    {barcodeLookupFeedback && <div
+      className={`mb-4 rounded-xl p-3 text-sm ${
+        barcodeLookupFeedback.status === "error"
+          ? "bg-[var(--danger-bg)] text-[var(--danger)]"
+          : barcodeLookupFeedback.status === "found"
+          ? "bg-[var(--success-bg)] text-[var(--success)]"
+          : "border border-[var(--line)] bg-[var(--surface)] text-[var(--text)]"
+      }`}
+      role={barcodeLookupFeedback.status === "error" ? "alert" : "status"}
+      aria-live={barcodeLookupFeedback.status === "error" ? "assertive" : "polite"}
+    >
+      <p><strong>Scanned barcode:</strong> <code className="break-all">{barcodeLookupFeedback.scannedBarcode}</code></p>
+      {barcodeLookupFeedback.scannedBarcode !== barcodeLookupFeedback.searchedBarcode
+        && <p className="mt-1"><strong>Barcode sent to lookup:</strong> <code className="break-all">{barcodeLookupFeedback.searchedBarcode}</code></p>}
+      <p className="mt-1">{barcodeLookupFeedback.text}</p>
+      {barcodeLookupFeedback.source === "open-food-facts" && <a
+        className="mt-2 inline-block underline"
+        href={`https://world.openfoodfacts.org/product/${encodeURIComponent(barcodeLookupFeedback.searchedBarcode)}`}
+        target="_blank"
+        rel="noreferrer"
+      >Product data: Open Food Facts (ODbL)</a>}
+      {barcodeLookupFeedback.source === "open-products-facts" && <a
+        className="mt-2 inline-block underline"
+        href={`https://world.openproductsfacts.org/product/${encodeURIComponent(barcodeLookupFeedback.searchedBarcode)}`}
+        target="_blank"
+        rel="noreferrer"
+      >Product data: Open Products Facts (ODbL)</a>}
+    </div>}
     <form className="space-y-4" onSubmit={(event) => void save(event)}>
       {!isNew && !product?.catalogue_product_id && <section className="card p-4">
         <h2 className="mb-3 font-bold">Photos <span className="text-sm font-normal text-[var(--muted)]">(first photo is the cover)</span></h2>
@@ -676,7 +756,27 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         <label className="block text-sm font-semibold">Product image<input className="field mt-2" type="file" accept="image/jpeg,image/png,image/webp" multiple required={electronicsListingMode} onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 8))} /></label>
         <p className="mt-2 text-xs text-[var(--muted)]">Images are compressed to WebP and 1200 px before upload. Up to eight photos.</p>
         {files.length > 0 && <p className="mt-2 text-sm">{files.length} photo(s) selected</p>}
-        {barcodeSource && <p className="mt-2 text-xs text-[var(--muted)]">Product details were looked up via {barcodeSource}. Verify the information before publishing; upload your own product photo.</p>}
+        {barcodeSource && <p className="mt-2 text-xs text-[var(--muted)]">Product details were looked up via {barcodeLookupSourceLabel(barcodeSource)}. Verify the information before publishing; upload your own product photo.</p>}
+      </section>}
+      {barcodeLookupAvailable && !electronicsListingMode && !localMarketMode && !livestockListingMode && !product?.catalogue_product_id && <section className="card space-y-3 p-4">
+        <button
+          className="btn btn-light w-full"
+          type="button"
+          disabled={barcodeLookupBusy}
+          onClick={() => setBarcodeScannerOpen(true)}
+        >{barcodeLookupBusy ? "Looking up barcode…" : "Scan Barcode"}</button>
+        <label className="block text-sm font-semibold">Barcode
+          <input
+            className="field mt-1"
+            inputMode="numeric"
+            maxLength={14}
+            value={barcode}
+            onChange={(event) => {
+              setBarcode(event.target.value.replace(/\D/g, ""));
+              setBarcodeSource("");
+            }}
+          />
+        </label>
       </section>}
       {electronicsListingMode ? <section className="card space-y-4 p-4">
         <div className="grid grid-cols-2 gap-3">

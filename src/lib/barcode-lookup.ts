@@ -1,4 +1,4 @@
-export type BarcodeLookupSource = "upcitemdb" | "open-products-facts";
+export type BarcodeLookupSource = "upcitemdb" | "open-products-facts" | "open-food-facts";
 
 export type BarcodeLookupProduct = {
   barcode: string;
@@ -41,9 +41,44 @@ export function isSupportedBarcode(value: string) {
   return /^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/.test(barcode);
 }
 
+function barcodeMatches(candidate: unknown, barcode: string) {
+  if (typeof candidate !== "string") return false;
+  const value = normalizeBarcode(candidate);
+  return value === barcode
+    || (barcode.length === 12 && value === `0${barcode}`)
+    || (value.length === 12 && barcode === `0${value}`);
+}
+
+export function isValidBarcodeProviderResponse(source: BarcodeLookupSource, payload: unknown, barcode: string) {
+  if (!isRecord(payload)) return false;
+  if (source === "upcitemdb") {
+    if (!Array.isArray(payload.items) || (payload.code !== undefined && payload.code !== "OK")) return false;
+    const items = payload.items.filter(isRecord);
+    const hasMatchingItem = items.some((item) =>
+      barcodeMatches(item.upc, barcode) || barcodeMatches(item.ean, barcode));
+    return payload.items.length === 0 || (items.length === payload.items.length && hasMatchingItem);
+  }
+  if (source === "open-products-facts") {
+    return payload.status === 0
+      || (payload.status === 1 && isRecord(payload.product) && barcodeMatches(payload.product.code, barcode));
+  }
+  return (payload.status === "success" && isRecord(payload.product)
+      && barcodeMatches(payload.product.code, barcode))
+    || (payload.status === "failure" && isRecord(payload.result) && payload.result.id === "product_not_found");
+}
+
+export function barcodeProviderHasProduct(source: BarcodeLookupSource, payload: unknown) {
+  if (!isRecord(payload)) return false;
+  if (source === "upcitemdb") return Array.isArray(payload.items) && payload.items.some(isRecord);
+  return source === "open-products-facts"
+    ? payload.status === 1
+    : payload.status === "success";
+}
+
 export function parseUpcItemDbResponse(payload: unknown, barcode: string): BarcodeLookupProduct | null {
   if (!isRecord(payload) || !Array.isArray(payload.items)) return null;
-  const item = payload.items.find(isRecord);
+  const item = payload.items.filter(isRecord).find((value) =>
+    barcodeMatches(value.upc, barcode) || barcodeMatches(value.ean, barcode));
   if (!item) return null;
   const title = cleanText(item.title, 200);
   if (!title) return null;
@@ -61,6 +96,7 @@ export function parseUpcItemDbResponse(payload: unknown, barcode: string): Barco
 export function parseOpenProductsFactsResponse(payload: unknown, barcode: string): BarcodeLookupProduct | null {
   if (!isRecord(payload) || payload.status !== 1 || !isRecord(payload.product)) return null;
   const product = payload.product;
+  if (!barcodeMatches(product.code, barcode)) return null;
   const title = cleanText(product.product_name, 200) ?? cleanText(product.product_name_en, 200);
   if (!title) return null;
   return {
@@ -71,4 +107,28 @@ export function parseOpenProductsFactsResponse(payload: unknown, barcode: string
     imageUrl: cleanImageUrl(product.image_front_url),
     source: "open-products-facts",
   };
+}
+
+export function parseOpenFoodFactsResponse(payload: unknown, barcode: string): BarcodeLookupProduct | null {
+  if (!isRecord(payload) || payload.status !== "success" || !isRecord(payload.product)) return null;
+  const product = payload.product;
+  if (!barcodeMatches(product.code, barcode)) return null;
+  const title = cleanText(product.product_name, 200) ?? cleanText(product.product_name_en, 200);
+  if (!title) return null;
+  return {
+    barcode,
+    title,
+    brand: cleanText(product.brands, 100),
+    description: cleanText(product.generic_name, 1000),
+    imageUrl: cleanImageUrl(product.image_front_url),
+    source: "open-food-facts",
+  };
+}
+
+export function barcodeLookupSourceLabel(source: BarcodeLookupSource) {
+  switch (source) {
+    case "upcitemdb": return "UPCitemdb";
+    case "open-products-facts": return "Open Products Facts";
+    case "open-food-facts": return "Open Food Facts";
+  }
 }

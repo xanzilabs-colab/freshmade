@@ -788,9 +788,13 @@ export function ShopCataloguePage({
         <strong title={productName}>{productName}</strong>
         <small>{product.sizeLabel ?? "Standard"}</small>
         <b>{zar(product.priceCents)}</b>
-        {variant === "electronics" && product.attributes?.barcodeSource === "open-products-facts" && product.barcode
+        {product.barcode && product.attributes?.barcodeSource === "open-products-facts"
           && <a className="cm-electronics-attribution" href={`https://world.openproductsfacts.org/product/${encodeURIComponent(product.barcode)}`} target="_blank" rel="noreferrer">
             Product data: Open Products Facts (ODbL)
+          </a>}
+        {product.barcode && product.attributes?.barcodeSource === "open-food-facts"
+          && <a className="cm-electronics-attribution" href={`https://world.openfoodfacts.org/product/${encodeURIComponent(product.barcode)}`} target="_blank" rel="noreferrer">
+            Product data: Open Food Facts (ODbL)
           </a>}
         {product.vendorName && variant === "electronics" && <span className="cm-electronics-seller-badge">{product.vendorName}</span>}
         {product.stockTracked !== false && stock > 0 && <span className={stock <= 10 ? "cm-shop-redesign-stock is-low" : "cm-shop-redesign-stock"}>

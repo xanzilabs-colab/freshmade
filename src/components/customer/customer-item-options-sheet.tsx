@@ -21,6 +21,8 @@ type ItemDetails = {
     id: string;
     name: string;
     description: string | null;
+    barcode: string | null;
+    barcodeSource: "upcitemdb" | "open-products-facts" | "open-food-facts" | null;
     menuCategory: string | null;
     sizeLabel: string | null;
     isAlcohol: boolean;
@@ -502,6 +504,18 @@ export function CustomerItemOptionsSheet({
                   <h2>About this item</h2>
                   <p className="cm-item-sheet-description">{details.product.description}</p>
                 </section>}
+                {details.product.barcode && details.product.barcodeSource === "open-food-facts" && <a
+                  className="cm-item-sheet-description inline-block underline"
+                  href={`https://world.openfoodfacts.org/product/${encodeURIComponent(details.product.barcode)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >Product data: Open Food Facts (ODbL)</a>}
+                {details.product.barcode && details.product.barcodeSource === "open-products-facts" && <a
+                  className="cm-item-sheet-description inline-block underline"
+                  href={`https://world.openproductsfacts.org/product/${encodeURIComponent(details.product.barcode)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >Product data: Open Products Facts (ODbL)</a>}
                 <div className="cm-item-sheet-vendor">
                   <ShopFallbackImage src={details.vendor.logo} fallbackSrc={SHOP_LOGO_PLACEHOLDER} alt="" width={22} height={22} unoptimized />
                   <span>From <b>{details.vendor.businessName}</b></span>

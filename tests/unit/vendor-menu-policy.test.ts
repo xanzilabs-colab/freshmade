@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canLookupProductBarcodes,
   canManageAdCampaigns,
   canManageLivestockMenu,
   canManageManualMenu,
@@ -29,6 +30,15 @@ const departments = [
 ];
 
 describe("vendor menu policy", () => {
+  it("enables barcode lookup for electronics and manual food listing categories", () => {
+    expect(canLookupProductBarcodes(["electronics-accessories"])).toBe(true);
+    expect(canLookupProductBarcodes(["bakeries-cafes"])).toBe(true);
+    expect(canLookupProductBarcodes(["butcheries"])).toBe(true);
+    expect(canLookupProductBarcodes(["groceries-fresh-produce"])).toBe(false);
+    expect(canLookupProductBarcodes(["local-markets"])).toBe(false);
+    expect(canLookupProductBarcodes(["livestock"])).toBe(false);
+  });
+
   it("allows manual menus for the selected food vendor categories only", () => {
     const manualCategories = [
       "shisanyama-braai",

@@ -30,6 +30,8 @@ const Update = z.object({
   trackStock: z.boolean(),
   stockCount: z.number().int().min(0).max(10000).nullable(),
   lowStockThreshold: z.number().int().min(0).max(10000).nullable(),
+  barcode: z.string().regex(/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/).nullable().optional(),
+  barcodeSource: z.enum(["upcitemdb", "open-products-facts", "open-food-facts"]).nullable().optional(),
   optionGroups: VendorOptionGroupsSchema,
 }).refine((value) => value.availableForDelivery || value.availableForCollection, {
   message: "Choose delivery, collection, or both for this item.",
@@ -160,13 +162,14 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
           track_stock: true,
           stock_count: input.stockCount,
           low_stock_threshold: input.lowStockThreshold,
+          barcode: input.barcode,
         },
         p_groups: optionGroupsForRpc(input.optionGroups),
       });
       if (error?.message.includes("product_not_found")) throw new HttpError(404, "Menu item not found.");
       if (error) throw error;
       await saveButcheryProductClassification(
-        admin, vendor.id, id, classification, input.subcategoryId, input.sellingUnit,
+        admin, vendor.id, id, classification, input.subcategoryId, input.sellingUnit, input.barcodeSource,
       );
       return Response.json({ saved: true });
     }
@@ -312,6 +315,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         track_stock: catalogueVendor || input.trackStock,
         stock_count: catalogueVendor ? existingProduct.stock_count ?? 0 : input.trackStock ? input.stockCount : null,
         low_stock_threshold: catalogueVendor ? 5 : input.trackStock ? input.lowStockThreshold : null,
+        ...(input.barcode !== undefined ? { barcode: input.barcode } : {}),
+        ...(input.barcodeSource !== undefined ? { attributes: { barcodeSource: input.barcodeSource } } : {}),
       },
       p_groups: optionGroupsForRpc(input.optionGroups),
     });

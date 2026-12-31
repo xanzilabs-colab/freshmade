@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { optionGroupsForRpc } from "@/lib/vendor-menu-options";
 import { groupByMenuCategory } from "@/lib/menu-categories";
-import { canManageLivestockMenu, canManageManualMenu } from "@/lib/vendor-menu-policy";
+import { canLookupProductBarcodes, canManageLivestockMenu, canManageManualMenu } from "@/lib/vendor-menu-policy";
 import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
 import { localMarketProductCategories } from "@/lib/local-markets-server";
 import { localMarketOrderName } from "@/lib/local-markets";
@@ -161,6 +161,7 @@ export async function GET() {
       menuCategories: groupByMenuCategory(products).map((group) => group.category),
       defaultPrepMinutes: vendor.default_prep_minutes,
       canManageManualMenu: canManageManualMenu(categorySlugs),
+      barcodeLookupAvailable: canLookupProductBarcodes(categorySlugs),
       localMarketMode,
       localMarketCategories,
       livestockMode,
@@ -247,13 +248,14 @@ export async function POST(request: Request) {
           track_stock: true,
           stock_count: input.stockCount,
           low_stock_threshold: input.lowStockThreshold,
+          barcode: input.barcode,
         },
         p_groups: optionGroupsForRpc(input.optionGroups),
       });
       if (error) throw error;
       if (!productId) throw new HttpError(500, "The Butchery item could not be saved.");
       await saveButcheryProductClassification(
-        admin, vendor.id, productId, classification, input.subcategoryId, input.sellingUnit,
+        admin, vendor.id, productId, classification, input.subcategoryId, input.sellingUnit, input.barcodeSource,
       );
       return Response.json({ productId }, { status: 201 });
     }
@@ -328,6 +330,8 @@ export async function POST(request: Request) {
         track_stock: input.trackStock,
         stock_count: input.trackStock ? input.stockCount : null,
         low_stock_threshold: input.trackStock ? input.lowStockThreshold : null,
+        barcode: input.barcode,
+        attributes: { barcodeSource: input.barcodeSource },
       },
       p_groups: optionGroupsForRpc(input.optionGroups),
     });

@@ -13,6 +13,25 @@ export const MANUAL_MENU_CATEGORY_SLUGS = [
   "electronics-accessories",
 ] as const;
 
+const FOOD_BARCODE_LOOKUP_CATEGORY_SLUGS = new Set([
+  "shisanyama-braai",
+  "street-food-kotas",
+  "traditional-plates",
+  "wings",
+  "offal-walkaways",
+  "bakeries-cafes",
+  "desserts-ice-cream",
+  "restaurants-fast-food",
+  "butcheries",
+  "butchery",
+]);
+
+export function canLookupProductBarcodes(categorySlugs: Iterable<string>): boolean {
+  const slugs = new Set(categorySlugs);
+  return slugs.has("electronics-accessories")
+    || [...FOOD_BARCODE_LOOKUP_CATEGORY_SLUGS].some((slug) => slugs.has(slug));
+}
+
 const departmentPriorities: { categorySlugs: string[]; departments: string[] }[] = [
   { categorySlugs: ["livestock"], departments: ["Meat & Poultry", "Dairy & Eggs", "Fish & Seafood"] },
   { categorySlugs: ["hubbly-products"], departments: ["Vapes & Nicotine (18+)", "Wine, Beer & Spirits (18+)"] },

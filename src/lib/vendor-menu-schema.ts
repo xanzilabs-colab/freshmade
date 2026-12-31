@@ -1,9 +1,16 @@
 import { z } from "zod";
 import { VendorOptionGroupsSchema } from "@/lib/vendor-menu-options";
 
+const BarcodeSchema = z.string().regex(/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/).nullable().default(null);
+const BarcodeSourceSchema = z.enum(["upcitemdb", "open-products-facts", "open-food-facts"]).nullable().default(null);
+const OptionalBarcodeSchema = z.string().regex(/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/).nullable().optional();
+const OptionalBarcodeSourceSchema = z.enum(["upcitemdb", "open-products-facts", "open-food-facts"]).nullable().optional();
+
 export const VendorMenuCreateSchema = z.object({
   name: z.string().trim().min(2).max(80),
   description: z.string().trim().max(500).default(""),
+  barcode: BarcodeSchema,
+  barcodeSource: BarcodeSourceSchema,
   menuCategory: z.string().trim().min(1).max(40).default("Other"),
   subcategoryId: z.string().uuid(),
   priceCents: z.number().int().min(1).max(1_000_000),
@@ -81,6 +88,8 @@ export const ButcheryMenuSchema = z.object({
   isAvailable: z.boolean().default(true),
   availableForDelivery: z.boolean().default(true),
   availableForCollection: z.boolean().default(true),
+  barcode: OptionalBarcodeSchema,
+  barcodeSource: OptionalBarcodeSourceSchema,
   attributes: z.record(z.string(), z.string().trim().max(100)).default({}),
   optionGroups: VendorOptionGroupsSchema.default([]),
 }).refine((value) => value.availableForDelivery || value.availableForCollection, {
@@ -93,8 +102,8 @@ export const ElectronicsMenuSchema = z.object({
   brand: z.string().trim().min(1).max(100),
   modelName: z.string().trim().max(80).default(""),
   description: z.string().trim().max(500).default(""),
-  barcode: z.string().trim().regex(/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/).nullable().default(null),
-  barcodeSource: z.enum(["upcitemdb", "open-products-facts"]).nullable().default(null),
+  barcode: BarcodeSchema,
+  barcodeSource: BarcodeSourceSchema,
   priceCents: z.number().int().min(1).max(1_000_000),
   isAvailable: z.boolean().default(true),
   availableForDelivery: z.boolean().default(true),
