@@ -13,6 +13,8 @@ type Profile = { businessName: string; description: string; mainCategoryId: stri
 type VendorMedia = { logoUrl: string | null; coverUrl: string | null };
 type VendorDocuments = { idDocumentOnFile: boolean; selfieOnFile: boolean; idDocumentUrl: string | null; selfieUrl: string | null };
 type Fulfilment = { acceptsDelivery: boolean; acceptsCollection: boolean; defaultPrepMinutes: number; minimumOrderCents: number; minimumOrderFloorCents: number; autoAccept: boolean; autoAcceptVolumeLimit: number; maxActiveOrders: number | null; ordersPaused?: boolean; livestock?: boolean };
+type StoreDriver = { driverId: string; status: "pending" | "approved"; name: string; createdAt: string };
+type StoreDelivery = { storeCode: string; usesOwnDrivers: boolean; approvedCount: number; drivers: StoreDriver[] };
 
 export function VendorProfileSettings() {
   const [profile, setProfile] = useState<Profile>({ businessName: "", description: "", mainCategoryId: "", categoryIds: [], email: "", shapId: "" });
@@ -24,6 +26,7 @@ export function VendorProfileSettings() {
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState("");
   const [uploadingMedia, setUploadingMedia] = useState<"logo" | "cover" | "">("");
+  const [storeDelivery, setStoreDelivery] = useState<StoreDelivery | null>(null);
   const mainCategories = categories.filter((category) => category.parent_id === null);
   const subcategories = categories.filter((category) => category.parent_id === profile.mainCategoryId);
   const selectedCategories = categories.filter((category) => profile.categoryIds.includes(category.id));
@@ -46,8 +49,69 @@ export function VendorProfileSettings() {
         if (!response.ok) throw new Error(body.error ?? "Could not load shop images.");
         setMedia({ logoUrl: body.logoUrl, coverUrl: body.coverUrl });
       }),
+      fetch("/api/vendor/store", { cache: "no-store" }).then(async (response) => {
+        const body = await response.json() as StoreDelivery & { error?: string };
+        if (!response.ok) throw new Error(body.error ?? "Could not load delivery drivers.");
+        setStoreDelivery(body);
+      }),
     ]).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load profile."));
   }, []);
+
+  async function toggleOwnDrivers() {
+    if (!storeDelivery) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const next = !storeDelivery.usesOwnDrivers;
+      const response = await fetch("/api/vendor/store", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "toggle", usesOwnDrivers: next }),
+      });
+      const body = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not update delivery settings.");
+      setStoreDelivery((current) => current ? { ...current, usesOwnDrivers: next } : current);
+      setMessage(next ? "Own-driver delivery enabled." : "Own-driver delivery disabled.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not update delivery settings.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reviewStoreDriver(driverId: string, approve: boolean) {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/vendor/store", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "review", driverId, approve }),
+      });
+      const body = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not update the driver.");
+      const refresh = await fetch("/api/vendor/store", { cache: "no-store" });
+      const refreshed = await refresh.json() as StoreDelivery & { error?: string };
+      if (refresh.ok) setStoreDelivery(refreshed);
+      setMessage(approve ? "Driver approved." : "Driver removed.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not update the driver.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyStoreCode() {
+    if (!storeDelivery?.storeCode) return;
+    try {
+      await navigator.clipboard.writeText(storeDelivery.storeCode);
+      setMessage("Copied.");
+    } catch {
+      setError("Could not copy the Store ID.");
+    }
+  }
 
   async function uploadMedia(kind: "logo" | "cover", file?: File) {
     if (!file) return;
@@ -130,6 +194,31 @@ export function VendorProfileSettings() {
         <input className="field mt-1" maxLength={80} value={profile.shapId ?? ""} onChange={(event) => setProfile((current) => ({ ...current, shapId: event.target.value }))} placeholder="Your phone number or ShapID" />
         <span className="mt-1 block text-xs font-normal text-[var(--muted)]">Required in PayShap-only mode. Customers pay this ID directly.</span>
       </label>
+      {storeDelivery && <section className="space-y-4 rounded-xl border border-[var(--line)] p-4">
+        <div>
+          <h2 className="font-bold">Delivery</h2>
+          <p className="mt-1 text-sm text-[var(--text-2)]">Use your own approved delivery drivers instead of the platform driver pool.</p>
+        </div>
+        <label className="flex items-center justify-between gap-3 rounded-lg border border-[var(--line)] p-3">
+          <span><strong>Use my own drivers</strong><small className="block text-[var(--text-2)]">{storeDelivery.usesOwnDrivers ? "Own-drivers delivery is enabled" : "Platform delivery is enabled"}</small></span>
+          <input type="checkbox" checked={storeDelivery.usesOwnDrivers} disabled={busy} onChange={() => void toggleOwnDrivers()} />
+        </label>
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-[var(--bg)] p-3">
+          <span><small className="block text-[var(--text-2)]">Store ID</small><strong>{storeDelivery.storeCode}</strong></span>
+          <button type="button" className="btn btn-secondary" onClick={() => void copyStoreCode()}>Copy</button>
+        </div>
+        {storeDelivery.usesOwnDrivers && storeDelivery.approvedCount === 0 && <p className="rounded-xl bg-[var(--warning-bg)] p-3 text-sm">No approved drivers yet. Orders will remain on the platform until a driver is approved.</p>}
+        <div className="grid gap-2">
+          {storeDelivery.drivers.map((driver) => <article key={driver.driverId} className="flex items-center justify-between gap-3 rounded-lg border border-[var(--line)] p-3">
+            <span><strong>{driver.name}</strong><small className="block text-[var(--text-2)]">{driver.status === "approved" ? "Approved" : "Pending"}</small></span>
+            <span className="flex gap-2">
+              {driver.status === "pending" && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void reviewStoreDriver(driver.driverId, true)}>Approve</button>}
+              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void reviewStoreDriver(driver.driverId, false)}>{driver.status === "approved" ? "Remove" : "Reject"}</button>
+            </span>
+          </article>)}
+          {storeDelivery.drivers.length === 0 && <p className="text-sm text-[var(--text-2)]">No drivers have requested to join this store.</p>}
+        </div>
+      </section>}
       <section className="space-y-4 rounded-xl border border-[var(--line)] p-4">
         <div><h2 className="font-bold">Shop images</h2><p className="mt-1 text-sm text-[var(--text-2)]">Your cover appears on the marketplace and storefront. Your logo helps customers recognize your shop. Use a JPEG, PNG or WebP image up to 5 MB.</p></div>
         <div className="grid gap-4 sm:grid-cols-2">

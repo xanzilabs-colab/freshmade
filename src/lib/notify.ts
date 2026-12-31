@@ -113,7 +113,7 @@ export async function enqueueAppNotification(input: {
 
 export async function notifyOrderEvent(orderId: string, event: string, options: { dispatch?: boolean } = {}) {
   const { data: order, error } = await supabaseAdmin().from("orders")
-    .select("id,number,service_number,status,fulfilment,total_cents,customer_id,vendor_id,driver_id,is_demo,group_id,prep_minutes,vendors(business_name,whatsapp_e164,owner_id,platform_managed),checkout_groups(contact_name,contact_phone_e164,public_code,service_number),order_items(name_snapshot,quantity)")
+    .select("id,number,service_number,status,fulfilment,total_cents,customer_id,vendor_id,driver_id,is_demo,delivery_mode,group_id,prep_minutes,vendors(business_name,whatsapp_e164,owner_id,platform_managed),checkout_groups(contact_name,contact_phone_e164,public_code,service_number),order_items(name_snapshot,quantity)")
     .eq("id", orderId).single();
   if (error || !order) throw error ?? new Error("Order notification target was not found.");
   const vendor = oneRelation(order.vendors);
@@ -154,7 +154,23 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
       const { data: drivers, error: driversError } = await supabaseAdmin().from("driver_profiles")
         .select("user_id").eq("is_on_duty", true).eq("is_demo", order.is_demo);
       if (driversError) throw driversError;
-      const driverIds = (drivers ?? []).map((driver) => driver.user_id);
+      let eligibleDrivers = drivers ?? [];
+      if (order.delivery_mode === "own") {
+        const { data: memberships, error: membershipsError } = await supabaseAdmin().from("store_drivers")
+          .select("driver_id")
+          .eq("vendor_id", order.vendor_id)
+          .eq("status", "approved");
+        if (membershipsError) throw membershipsError;
+        const approvedIds = new Set((memberships ?? []).map((membership) => membership.driver_id));
+        eligibleDrivers = eligibleDrivers.filter((driver) => approvedIds.has(driver.user_id));
+      } else {
+        const { data: approved, error: approvedError } = await supabaseAdmin().from("store_drivers")
+          .select("driver_id").eq("status", "approved");
+        if (approvedError) throw approvedError;
+        const approvedIds = new Set((approved ?? []).map((membership) => membership.driver_id));
+        eligibleDrivers = eligibleDrivers.filter((driver) => !approvedIds.has(driver.user_id));
+      }
+      const driverIds = eligibleDrivers.map((driver) => driver.user_id);
       const [profilesResult, contactsResult] = driverIds.length
         ? await Promise.all([
             supabaseAdmin().from("profiles").select("id,phone_e164,phone_verified").in("id", driverIds),
@@ -165,7 +181,7 @@ export async function notifyOrderEvent(orderId: string, event: string, options: 
       if (contactsResult.error) throw contactsResult.error;
       const driverProfiles = new Map((profilesResult.data ?? []).map((profile) => [profile.id, profile]));
       const whatsappPreferences = new Map((contactsResult.data ?? []).map((contact) => [contact.user_id, contact.opted_in]));
-      for (const driver of drivers ?? []) {
+      for (const driver of eligibleDrivers) {
         await enqueuePush(driver.user_id, "delivery_available", {
           title: "Delivery available",
           body: `Order #${orderNumber} from ${vendor.business_name} is ready for a driver.`,

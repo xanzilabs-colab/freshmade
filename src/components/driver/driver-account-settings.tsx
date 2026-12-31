@@ -17,6 +17,13 @@ export function DriverAccountSettings() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [storeMembership, setStoreMembership] = useState<{
+    status: "pending" | "approved";
+    storeName: string;
+    storeCode: string | null;
+  } | null | undefined>(undefined);
+  const [storeToggle, setStoreToggle] = useState(false);
+  const [storeCode, setStoreCode] = useState("");
 
   async function loadIdentity() {
     const response = await fetch("/api/driver/account/identity", { cache: "no-store" });
@@ -28,6 +35,14 @@ export function DriverAccountSettings() {
 
   useEffect(() => {
     void loadIdentity().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load your sign-in details."));
+    void fetch("/api/driver/store", { cache: "no-store" })
+      .then(async (response) => {
+        const body = await response.json() as { membership?: { status: "pending" | "approved"; storeName: string; storeCode: string | null } | null; error?: string };
+        if (!response.ok) throw new Error(body.error ?? "Could not load store membership.");
+        setStoreMembership(body.membership ?? null);
+        setStoreToggle(Boolean(body.membership));
+      })
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load store membership."));
   }, []);
 
   async function changeEmail(event: React.FormEvent<HTMLFormElement>) {
@@ -91,6 +106,32 @@ export function DriverAccountSettings() {
     finally { setBusy(""); }
   }
 
+  async function saveStoreMembership(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy("store");
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/driver/store", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: storeMembership ? "leave" : "join", storeCode }),
+      });
+      const body = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not update store membership.");
+      setStoreCode("");
+      const refresh = await fetch("/api/driver/store", { cache: "no-store" });
+      const refreshed = await refresh.json() as { membership?: { status: "pending" | "approved"; storeName: string; storeCode: string | null } | null };
+      setStoreMembership(refreshed.membership ?? null);
+      setStoreToggle(Boolean(refreshed.membership));
+      setMessage(storeMembership ? "You left the store." : "Join request sent.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not update store membership.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function verifyPhoneCode(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy("phone");
@@ -129,6 +170,23 @@ export function DriverAccountSettings() {
         {sent && <label>6-digit verification code<input className="driver-field" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
         <button className="driver-button" type="submit" disabled={Boolean(busy) || !whatsappAuthEnabled}>{busy === "phone" ? "Please wait…" : sent ? "Verify WhatsApp number" : "Send verification code"}</button>
         {!whatsappAuthEnabled && <p className="driver-sub">WhatsApp verification is unavailable in this deployment.</p>}
+      </form>
+
+      <form className="driver-account-settings-form" onSubmit={(event) => void saveStoreMembership(event)}>
+        <h3>Work for a store</h3>
+        <label className="flex items-center justify-between gap-3">
+          <span>Join a store</span>
+          <input type="checkbox" checked={storeToggle} onChange={(event) => setStoreToggle(event.target.checked)} />
+        </label>
+        {storeMembership ? <p>
+          Store: <strong>{storeMembership.storeName}</strong><br />
+          Status: <strong>{storeMembership.status === "approved" ? "Approved" : "Pending"}</strong>
+        </p> : storeToggle ? <label>Store ID
+          <input className="driver-field" required minLength={3} maxLength={20} value={storeCode} onChange={(event) => setStoreCode(event.target.value.toUpperCase())} placeholder="FX-..." />
+        </label> : null}
+        <button className="driver-button" type="submit" disabled={Boolean(busy) || (!storeMembership && (!storeToggle || !storeCode.trim()))}>
+          {busy === "store" ? "Saving…" : storeMembership ? "Leave store" : "Save"}
+        </button>
       </form>
 
       <form className="driver-account-settings-form" onSubmit={(event) => void changePassword(event)}>

@@ -23,12 +23,16 @@ export async function GET() {
     const { data: driverProfile, error: profileError } = await admin.from("driver_profiles")
       .select("is_demo,is_livestock_courier,vehicle_type,is_cod_enabled,unremitted_cash_debt").eq("user_id", user.id).single();
     if (profileError) throw profileError;
+    const { data: storeMemberships, error: storeMembershipError } = await admin.from("store_drivers")
+      .select("vendor_id,status").eq("driver_id", user.id).eq("status", "approved");
+    if (storeMembershipError) throw storeMembershipError;
+    const ownStoreIds = new Set((storeMemberships ?? []).map((membership) => membership.vendor_id));
     const isDemo = driverProfile.is_demo;
-    const availableQuery = admin.from("orders").select("id,number,service_number,status,fulfilment,is_livestock_order,total_cents,amount_received,delivery_fee_cents,driver_payout,distance_km,payment_option,payment_status,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
+    const availableQuery = admin.from("orders").select("id,number,service_number,status,fulfilment,is_livestock_order,total_cents,amount_received,delivery_fee_cents,driver_payout,distance_km,payment_option,payment_status,delivery_mode,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
       .is("driver_id", null).eq("is_demo", isDemo).eq("is_livestock_order", false).eq("fulfilment", "delivery").in("status", ["preparing", "ready"]).order("ready_eta", { ascending: true }).limit(50);
     const [{ data: board, error }, { data: active, error: activeError }, { data: parcelBoard, error: parcelBoardError }, { data: parcelActive, error: parcelActiveError }] = await Promise.all([
       availableQuery,
-      admin.from("orders").select("id,number,service_number,status,fulfilment,is_livestock_order,total_cents,amount_received,delivery_fee_cents,driver_payout,distance_km,payment_option,payment_status,ready_eta,driver_arrived_at,vendor_id,group_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
+      admin.from("orders").select("id,number,service_number,status,fulfilment,is_livestock_order,total_cents,amount_received,delivery_fee_cents,driver_payout,distance_km,payment_option,payment_status,delivery_mode,ready_eta,driver_arrived_at,vendor_id,group_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
         .eq("driver_id", user.id).eq("is_demo", isDemo).in("status", ["preparing", "ready", "picked_up", "out_for_delivery"]).order("driver_claimed_at", { ascending: true }),
       isDemo ? Promise.resolve({ data: [], error: null }) : admin.from("parcel_deliveries")
         .select("id,service_number,status,parcel_size,description,pickup_address,pickup_landmark,pickup_lat,pickup_lng,dropoff_address,dropoff_landmark,dropoff_lat,dropoff_lng,sender_name,sender_phone_e164,recipient_name,recipient_phone_e164,payer,parcel_price_cents,fare_cents,service_fee_cents,payment_option,payment_status,payment_collected_at,payment_received_method,cash_collected_at,image_paths,pickup_image_paths,driver_arrived_at,requested_at")
@@ -44,7 +48,7 @@ export async function GET() {
     let livestockBoard = [] as NonNullable<typeof board>;
     if (driverProfile.is_livestock_courier && driverProfile.vehicle_type === "van") {
       const { data, error: livestockError } = await admin.from("orders")
-        .select("id,number,service_number,status,fulfilment,is_livestock_order,total_cents,amount_received,delivery_fee_cents,driver_payout,distance_km,payment_option,payment_status,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
+        .select("id,number,service_number,status,fulfilment,is_livestock_order,total_cents,amount_received,delivery_fee_cents,driver_payout,distance_km,payment_option,payment_status,delivery_mode,created_at,ready_eta,vendor_id,vendors(business_name,whatsapp_e164),order_items(name_snapshot,quantity,options_snapshot)")
         .is("driver_id", null).eq("is_demo", isDemo).eq("is_livestock_order", true).eq("fulfilment", "delivery")
         .in("status", ["preparing", "ready"]).order("ready_eta", { ascending: true }).limit(50);
       if (livestockError) throw livestockError;
@@ -52,6 +56,9 @@ export async function GET() {
     }
     const availableOrders = [...(board ?? []), ...livestockBoard]
       .filter((order) => order.payment_option !== "cash_delivery" || (driverProfile.is_cod_enabled && driverProfile.unremitted_cash_debt < 500))
+      .filter((order) => order.delivery_mode === "own"
+        ? ownStoreIds.has(order.vendor_id)
+        : ownStoreIds.size === 0)
       .sort((a, b) => (a.ready_eta ?? "").localeCompare(b.ready_eta ?? ""));
     const vendorIds = [...new Set([...availableOrders, ...(active ?? [])].map((order) => order.vendor_id))];
     const { data: pins, error: pinError } = await admin.from("vendor_pin_v").select("vendor_id,lat,lng,landmark_note,entrance_photo_path").in("vendor_id", vendorIds);
@@ -148,7 +155,9 @@ export async function GET() {
     return Response.json({
       isDemo,
       board: [...availableOrders.map((order) => ({ ...order, pickup: byVendor.get(order.vendor_id) ?? null })), ...availableParcels.map((parcel) => parcelOrder(parcel, false, imageUrlsByParcel.get(parcel.id)?.imageUrls ?? []))],
-      active: [...(active ?? []).map((order) => ({
+      active: [...(active ?? []).filter((order) => order.delivery_mode === "own"
+        ? ownStoreIds.has(order.vendor_id)
+        : ownStoreIds.size === 0).map((order) => ({
         ...order,
         pickup: byVendor.get(order.vendor_id) ?? null,
         dropoff: isDemo ? DEMO_DROPOFF : byGroup.get(order.group_id) ?? null,
@@ -183,6 +192,12 @@ export async function POST(request: Request) {
     }
     if (error?.message.includes("livestock_direct_delivery_only")) {
       throw new HttpError(409, "Complete your current delivery before claiming a Live Stock delivery. Live birds must travel directly to the customer.");
+    }
+    if (error?.message.includes("own_delivery_store_mismatch")) {
+      throw new HttpError(403, "This own-delivery order belongs to a different store.");
+    }
+    if (error?.message.includes("platform_order_store_driver")) {
+      throw new HttpError(403, "Approved store drivers cannot claim platform-delivery orders.");
     }
     if (error?.message.includes("cod_unavailable")) {
       throw new HttpError(409, "Cash on Delivery is paused until your unremitted cash debt drops below R500.");
