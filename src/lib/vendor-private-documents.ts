@@ -33,6 +33,13 @@ export function validateVendorPrivateDocument(kind: PrivateDocumentKind, buffer:
   return extension;
 }
 
+export function validateRestrictedCategoryDocument(buffer: Buffer, mime: string) {
+  const extension = vendorDocumentExtension("id_document", mime);
+  if (!buffer.length || buffer.length > MAX_FILE_SIZE) throw new HttpError(400, "The file must be smaller than 8 MB.");
+  if (!hasExpectedSignature(buffer, mime)) throw new HttpError(400, "The file contents do not match the selected file type.");
+  return extension;
+}
+
 function vendorDocumentExtension(kind: PrivateDocumentKind, mime: string) {
   const extension = MIME_EXTENSIONS[mime];
   if (!extension || (kind === "selfie" && mime === "application/pdf")) {

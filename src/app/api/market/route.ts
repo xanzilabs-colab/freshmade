@@ -104,9 +104,9 @@ export async function GET(request: Request) {
   const hasLocation = Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
   const demoEnabled = demoVendorsEnabled();
   let { data: categories, error: categoryError } = await admin.from("categories")
-    .select("id,slug,name,emoji,parent_id").eq("is_active", true).order("sort_order");
+    .select("id,slug,name,emoji,parent_id,is_restricted").eq("is_active", true).order("sort_order");
   if (categoryError && missingParentColumn(categoryError)) {
-    const legacyCategories = await admin.from("categories").select("id,slug,name,emoji")
+    const legacyCategories = await admin.from("categories").select("id,slug,name,emoji,is_restricted")
       .eq("is_active", true).order("sort_order");
     categories = legacyCategories.data?.map((category) => ({ ...category, parent_id: null })) ?? null;
     categoryError = legacyCategories.error;
@@ -144,14 +144,14 @@ export async function GET(request: Request) {
   const livestockFieldsAvailable = await livestockListingSchemaInstalled(admin);
   const vendorQuery = livestockFieldsAvailable
     ? admin.from("vendors")
-      .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,is_checked_in,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,zone_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,catalogue_product_id,local_market_category_id,market_bundle_type,market_bundle_value,market_bundle_unit,livestock_category_id,livestock_color,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
+      .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,is_checked_in,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,zone_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,catalogue_product_id,vendor_business_category_id,local_market_category_id,market_bundle_type,market_bundle_value,market_bundle_unit,livestock_category_id,livestock_color,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
       .in("status", ["active", "proxy_approved"])
       .eq("is_store_active", true)
       .is("products.deleted_at", null)
       .order("sort_order", { referencedTable: "products", ascending: true })
       .order("business_name")
     : admin.from("vendors")
-      .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,is_checked_in,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,zone_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,catalogue_product_id,local_market_category_id,market_bundle_type,market_bundle_value,market_bundle_unit,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
+      .select("id,slug,business_name,description,public_area_label,logo_path,cover_path,is_demo,is_checked_in,accepts_delivery,accepts_collection,default_prep_minutes,minimum_order_cents,compliance_documents_due_at,category_id,zone_id,auto_accept_volume_limit,max_active_orders,orders_paused,categories!vendors_category_id_fkey(id,name,emoji),products(id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,catalogue_product_id,vendor_business_category_id,local_market_category_id,market_bundle_type,market_bundle_value,market_bundle_unit,livestock_category_id,livestock_color,ready_now,prep_minutes,deleted_at,product_images(path,sort_order))")
       .in("status", ["active", "proxy_approved"])
       .eq("is_store_active", true)
       .is("products.deleted_at", null)
@@ -160,10 +160,28 @@ export async function GET(request: Request) {
   const query = !demoEnabled ? vendorQuery.eq("is_demo", false) : vendorQuery;
   const { data, error } = await query;
   if (error) return Response.json({ error: "Could not load vendors." }, { status: 500 });
-  const catalogueProductIds = (data ?? []).flatMap((vendor) => (
+  const initialVendorIds = (data ?? []).map((vendor) => vendor.id);
+  const { data: activeMemberships, error: membershipsError } = initialVendorIds.length
+    ? await admin.from("vendor_category_memberships").select("vendor_id,category_id")
+      .in("vendor_id", initialVendorIds).eq("status", "active")
+    : { data: [], error: null };
+  if (membershipsError) return Response.json({ error: "Could not load approved vendor categories." }, { status: 500 });
+  const activeCategoryIdsByVendor = new Map<string, Set<string>>();
+  for (const membership of activeMemberships ?? []) {
+    const active = activeCategoryIdsByVendor.get(membership.vendor_id) ?? new Set<string>();
+    active.add(membership.category_id);
+    activeCategoryIdsByVendor.set(membership.vendor_id, active);
+  }
+  const vendorRows = (data ?? []).map((vendor) => ({
+    ...vendor,
+    products: (vendor.products ?? [])
+      .filter((product) => Boolean(product.vendor_business_category_id
+        && activeCategoryIdsByVendor.get(vendor.id)?.has(product.vendor_business_category_id))),
+  })).filter((vendor) => (activeCategoryIdsByVendor.get(vendor.id)?.size ?? 0) > 0);
+  const catalogueProductIds = vendorRows.flatMap((vendor) => (
     (vendor.products as { catalogue_product_id: string | null }[] | null) ?? []
   ).flatMap((product) => product.catalogue_product_id ? [product.catalogue_product_id] : []));
-  const menuProductIds = (data ?? []).flatMap((vendor) => (
+  const menuProductIds = vendorRows.flatMap((vendor) => (
     (vendor.products as { id: string }[] | null) ?? []
   ).map((product) => product.id));
   let catalogueProducts: CatalogueProductRow[];
@@ -177,7 +195,7 @@ export async function GET(request: Request) {
     console.error("Could not load Browse product taxonomy.", error);
     return Response.json({ error: "Could not load Browse product categories." }, { status: 500 });
   }
-  const visibleVendorIds = (data ?? []).map((vendor) => vendor.id);
+  const visibleVendorIds = vendorRows.map((vendor) => vendor.id);
   const { data: assignments, error: assignmentError } = visibleVendorIds.length
     ? await admin.from("vendor_category_assignments")
       .select("vendor_id,category_id,categories!vendor_category_assignments_category_id_fkey(id,name,emoji,parent_id)")
@@ -188,10 +206,22 @@ export async function GET(request: Request) {
   for (const assignment of assignments ?? []) {
     const category = oneRelation(assignment.categories);
     if (!category) continue;
+    const rootId = category.parent_id ?? category.id;
+    if (!activeCategoryIdsByVendor.get(assignment.vendor_id)?.has(rootId)) continue;
     categoriesByVendor.set(assignment.vendor_id, [
       ...(categoriesByVendor.get(assignment.vendor_id) ?? []),
       { id: category.id, name: category.name, parent_id: category.parent_id },
     ]);
+  }
+  for (const membership of activeMemberships ?? []) {
+    const category = categoriesById.get(membership.category_id);
+    if (!category) continue;
+    const current = categoriesByVendor.get(membership.vendor_id) ?? [];
+    if (!current.some((item) => item.id === category.id)) {
+      categoriesByVendor.set(membership.vendor_id, [...current, {
+        id: category.id, name: category.name, parent_id: category.parent_id,
+      }]);
+    }
   }
   const now = Date.now();
   const visibilityTimestamp = new Date(now).toISOString();
@@ -216,7 +246,7 @@ export async function GET(request: Request) {
   const paidVisibilityVendorIds = new Set((activeVisibilityBookings ?? [])
     .filter((booking) => (visibilityPlacements ?? []).some((placement) => placement.placement_type === booking.type))
     .map((booking) => booking.vendor_id));
-  let visibleRows = (data ?? []).filter((vendor) => !vendor.compliance_documents_due_at || Date.parse(vendor.compliance_documents_due_at) > now);
+  let visibleRows = vendorRows.filter((vendor) => !vendor.compliance_documents_due_at || Date.parse(vendor.compliance_documents_due_at) > now);
   const [statuses, { data: activeOrders, error: activeOrdersError }] = await Promise.all([
     Promise.all(visibleRows.map((vendor) => admin.rpc("vendor_is_open_now", { p_vendor: vendor.id }))),
     visibleRows.length
@@ -428,6 +458,7 @@ export async function GET(request: Request) {
       cover: catalogImageUrl(coverPath, (path) => admin.storage.from("vendor-media").getPublicUrl(path).data.publicUrl),
       categories: categoriesByVendor.get(vendor.id) ?? [],
       category: (() => {
+        if (!vendor.category_id || !activeCategoryIdsByVendor.get(vendor.id)?.has(vendor.category_id)) return null;
         const category = oneRelation(vendor.categories);
         return category ? { ...category, parent_id: categories?.find((row) => row.id === vendor.category_id)?.parent_id ?? null } : null;
       })(),
@@ -456,6 +487,7 @@ export async function GET(request: Request) {
         track_stock: boolean;
         stock_count: number | null;
         catalogue_product_id: string | null;
+        vendor_business_category_id: string | null;
         local_market_category_id: string | null;
         market_bundle_type: string | null;
         market_bundle_value: number | string | null;
@@ -531,6 +563,7 @@ export async function GET(request: Request) {
           prep_minutes: product.prep_minutes ?? vendor.default_prep_minutes,
           ready_now: product.ready_now,
           is_available: product.is_available,
+          isRestricted: categoriesById.get(product.vendor_business_category_id ?? "")?.is_restricted === true,
           order_count: popularity.get(product.id) ?? 0,
           ranking_score: productRankingScores.get(product.id) ?? null,
           ranking_rank: productRankingRanks.get(product.id) ?? null,

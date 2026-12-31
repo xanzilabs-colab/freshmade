@@ -7,6 +7,7 @@ import { uploadVendorDocument } from "@/lib/vendor-document-upload";
 import { CategoryIcon } from "@/components/category-icon";
 import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
+import { VendorCategoryManager } from "@/components/vendor/vendor-category-manager";
 
 type Category = { id: string; name: string; parent_id: string | null; is_active: boolean };
 type Profile = { businessName: string; description: string; mainCategoryId: string; categoryIds: string[]; email: string; shapId?: string };
@@ -169,7 +170,7 @@ export function VendorProfileSettings() {
     <form className="card space-y-4 p-5" onSubmit={(event) => void save(event)}>
       <label className="block text-sm font-semibold">Business name<input className="field mt-1" required minLength={2} maxLength={60} value={profile.businessName} onChange={(event) => setProfile((current) => ({ ...current, businessName: event.target.value }))} /></label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm font-semibold">Main category<select className="field mt-1" required value={profile.mainCategoryId} onChange={(event) => setProfile((current) => ({ ...current, mainCategoryId: event.target.value, categoryIds: [] }))}><option value="">Choose main category</option>{mainCategories.map((category) => <option key={category.id} value={category.id} disabled={!category.is_active}>{category.name}</option>)}</select></label>
+        <label className="block text-sm font-semibold">Main category<select className="field mt-1" required disabled value={profile.mainCategoryId}><option value="">Choose main category</option>{mainCategories.map((category) => <option key={category.id} value={category.id} disabled={!category.is_active}>{category.name}</option>)}</select><span className="mt-1 block text-xs font-normal text-[var(--muted)]">Your main category cannot be changed here. Contact admin to request a change.</span></label>
         <fieldset className="block text-sm font-semibold" disabled={!profile.mainCategoryId || subcategories.length === 0}>
           <legend>Subcategories <span className="font-normal text-[var(--muted)]">(choose one or more)</span></legend>
           <div className="mt-2 grid max-h-44 gap-2 overflow-y-auto rounded-lg border border-[var(--line)] p-3">
@@ -253,6 +254,7 @@ export function VendorProfileSettings() {
       {message && <p className="text-sm text-[var(--success)]" role="status">{message}</p>}
       <button aria-busy={busy} className="btn btn-primary w-full" disabled={busy}>{busy ? "Saving..." : "Save profile"}</button>
     </form>
+    <VendorCategoryManager />
   </SettingsShell>;
 }
 

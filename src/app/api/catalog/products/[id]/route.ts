@@ -15,10 +15,20 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const id = Id.parse((await context.params).id);
     const admin = supabaseAdmin();
     const { data: product, error: productError } = await admin.from("products")
-      .select("id,vendor_id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,prep_minutes,available_for_delivery,available_for_collection,barcode,attributes,deleted_at,product_images(path,sort_order),shop_catalogue_products(size_label)")
+      .select("id,vendor_id,vendor_business_category_id,name,description,menu_category,price_cents,is_available,track_stock,stock_count,ready_now,prep_minutes,available_for_delivery,available_for_collection,barcode,attributes,deleted_at,product_images(path,sort_order),shop_catalogue_products(size_label)")
       .eq("id", id).is("deleted_at", null).single();
     if (productError && productError.code !== "PGRST116") throw productError;
     if (!product) throw new HttpError(404, "This menu item is no longer available.");
+    const [{ data: membership, error: membershipError }, { data: businessCategory, error: businessCategoryError }] = product.vendor_business_category_id
+      ? await Promise.all([
+        admin.from("vendor_category_memberships").select("id").eq("vendor_id", product.vendor_id)
+          .eq("category_id", product.vendor_business_category_id).eq("status", "active").maybeSingle(),
+        admin.from("categories").select("is_restricted").eq("id", product.vendor_business_category_id).maybeSingle(),
+      ])
+      : [{ data: { id: "legacy-main-category" }, error: null }, { data: null, error: null }];
+    if (membershipError) throw membershipError;
+    if (businessCategoryError) throw businessCategoryError;
+    if (!membership) throw new HttpError(404, "This menu item is no longer available.");
 
     let vendorQuery = admin.from("vendors")
       .select("id,slug,business_name,logo_path,status,is_demo,is_checked_in,compliance_documents_due_at,default_prep_minutes,accepts_delivery,accepts_collection,orders_paused,auto_accept_volume_limit,max_active_orders")
@@ -128,6 +138,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         menuCategory: product.menu_category,
         sizeLabel: product.shop_catalogue_products?.[0]?.size_label ?? null,
         isAlcohol: isAlcoholicProduct(product.menu_category, product.name),
+        isRestricted: businessCategory?.is_restricted === true || isAlcoholicProduct(product.menu_category, product.name),
         priceCents: product.price_cents,
         isAvailable: product.is_available,
         trackStock: product.track_stock,

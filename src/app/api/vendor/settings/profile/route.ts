@@ -65,18 +65,28 @@ export async function POST(request: Request) {
     if (selectedCategories?.length !== input.categoryIds.length || selectedCategories.some((category) => category.parent_id !== input.mainCategoryId)) {
       throw new HttpError(400, "Choose only active subcategories within the selected main category.");
     }
-    const primaryCategoryId = input.categoryIds[0] ?? input.mainCategoryId;
+    const { data: currentCategory, error: currentCategoryError } = await admin.from("categories")
+      .select("id,parent_id").eq("id", vendor.category_id).maybeSingle();
+    if (currentCategoryError) throw currentCategoryError;
+    const currentMainCategoryId = currentCategory?.parent_id ?? currentCategory?.id;
+    if (!currentMainCategoryId || input.mainCategoryId !== currentMainCategoryId) {
+      throw new HttpError(409, "Your main category cannot be changed here. Contact admin to request a change.");
+    }
+    const { data: currentChildren, error: childrenError } = await admin.from("categories")
+      .select("id").eq("parent_id", currentMainCategoryId);
+    if (childrenError) throw childrenError;
     const { error } = await admin.from("vendors").update({
       business_name: input.businessName,
       description: input.description || null,
-      category_id: primaryCategoryId,
       email: input.email || null,
       ...(input.shapId !== undefined ? { shap_id: input.shapId.trim() || null } : {}),
     }).eq("id", vendor.id);
     if (error) throw error;
-    const { error: deleteError } = await admin.from("vendor_category_assignments").delete().eq("vendor_id", vendor.id);
+    const mainAssignmentIds = [currentMainCategoryId, ...(currentChildren ?? []).map((category) => category.id)];
+    const { error: deleteError } = await admin.from("vendor_category_assignments")
+      .delete().eq("vendor_id", vendor.id).in("category_id", mainAssignmentIds);
     if (deleteError) throw deleteError;
-    const assignments = [input.mainCategoryId, ...input.categoryIds].map((categoryId) => ({
+    const assignments = [currentMainCategoryId, ...input.categoryIds].map((categoryId) => ({
       vendor_id: vendor.id,
       category_id: categoryId,
     }));

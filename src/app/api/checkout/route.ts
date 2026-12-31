@@ -164,7 +164,7 @@ export async function POST(request: Request) {
     const quantities = new Map<string, number>();
     body.lines.forEach((line) => quantities.set(line.productId, (quantities.get(line.productId) ?? 0) + line.qty));
     if ([...quantities.values()].some((quantity) => quantity > 50)) throw new HttpError(400, "You can order up to 50 of each item.");
-    const { data: products, error: productError } = await admin.from("products").select("id,vendor_id,name,catalogue_product_id,local_market_listing_id,menu_category,price_cents,is_available,available_for_delivery,available_for_collection,deleted_at").in("id", ids);
+    const { data: products, error: productError } = await admin.from("products").select("id,vendor_id,vendor_business_category_id,name,catalogue_product_id,local_market_listing_id,menu_category,price_cents,is_available,available_for_delivery,available_for_collection,deleted_at").in("id", ids);
     if (productError) throw productError;
     if (!products || products.length !== ids.length || products.some((product) => product.deleted_at || !product.is_available)) {
       throw new HttpError(409, "An item is no longer available.", "unavailable");
@@ -212,19 +212,33 @@ export async function POST(request: Request) {
       admin.from("vendors")
         .select("id,business_name,minimum_order_cents,status,is_checked_in,is_demo,department,default_prep_minutes,accepts_delivery,accepts_collection,category_id,compliance_documents_due_at,orders_paused,is_store_active,auto_accept_volume_limit,max_active_orders,products!inner(id)")
         .in("id", vendorIds),
-      admin.from("categories").select("id,slug,parent_id"),
+      admin.from("categories").select("id,slug,parent_id,is_restricted"),
     ]);
     if (vendorError) throw vendorError;
     if (categoryError) throw categoryError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A shop is no longer accepting orders.", "vendor_closed");
+    const assignedCategoryIds = [...new Set(products.flatMap((product) => product.vendor_business_category_id ? [product.vendor_business_category_id] : []))];
+    if (assignedCategoryIds.length) {
+      const { data: memberships, error: membershipsError } = await admin.from("vendor_category_memberships")
+        .select("vendor_id,category_id,status").in("vendor_id", vendorIds).in("category_id", assignedCategoryIds);
+      if (membershipsError) throw membershipsError;
+      const activeMemberships = new Set((memberships ?? [])
+        .filter((membership) => membership.status === "active")
+        .map((membership) => `${membership.vendor_id}:${membership.category_id}`));
+      if (products.some((product) => product.vendor_business_category_id
+        && !activeMemberships.has(`${product.vendor_id}:${product.vendor_business_category_id}`))) {
+        throw new HttpError(409, "A restricted or inactive category item is no longer available.", "unavailable");
+      }
+    }
     const categoriesById = new Map((categories ?? []).map((category) => [category.id, category]));
     const liquorVendorCategoryIds = new Set((categories ?? [])
       .filter((category) => /liquor|alcohol/.test(category.slug))
       .map((category) => category.id));
-    const hasAlcohol = products.some((product) => isAlcoholicShopText(`${product.name} ${product.menu_category ?? ""}`))
+    const hasAlcohol = products.some((product) => isAlcoholicShopText(`${product.name} ${product.menu_category ?? ""}`)
+      || (product.vendor_business_category_id && categoriesById.get(product.vendor_business_category_id)?.is_restricted === true))
       || vendors.some((vendor) => liquorVendorCategoryIds.has(vendor.category_id));
     if (hasAlcohol && !body.ageConfirmed) {
-      throw new HttpError(400, "Confirm that you are 18 or older to place an order containing alcohol.", "age_confirmation_required");
+      throw new HttpError(400, "Confirm that you are 18 or older to order restricted items. ID will be checked on delivery.", "age_confirmation_required");
     }
     const butcheryVendorIds = new Set(vendors.filter((vendor) =>
       ["butcheries", "butchery"].includes(vendor.category_id

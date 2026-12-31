@@ -21,6 +21,10 @@ export async function POST(request: Request) {
   if (expiredVendorSubscriptionsError) throw expiredVendorSubscriptionsError;
   summary.vendorSubscriptionCheckoutsExpired = Number(expiredVendorSubscriptions ?? 0);
 
+  const { data: lockedVendorCategories, error: lockedVendorCategoriesError } = await admin.rpc("lock_expired_vendor_categories");
+  if (lockedVendorCategoriesError) throw lockedVendorCategoriesError;
+  summary.vendorCategoriesLocked = Number(lockedVendorCategories ?? 0);
+
   const { data: closedDailyStockShops, error: dailyStockError } = await admin.rpc("close_stale_daily_stock_vendors");
   if (dailyStockError) throw dailyStockError;
   summary.dailyStockShopsClosed = Number(closedDailyStockShops ?? 0);

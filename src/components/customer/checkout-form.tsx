@@ -103,7 +103,7 @@ export function CheckoutForm() {
   const unifiedShopOrder = isUnifiedShopCart(cart.lines);
   const scheduledShop = isScheduledShopCart(cart.lines);
   const requiresAgeConfirmation = cart.lines.some((line) =>
-    line.isAlcoholic === true || isAlcoholicShopText(line.name));
+    line.isAlcoholic === true || line.isRestricted === true || isAlcoholicShopText(line.name));
   const [fulfilment, setFulfilment] = useState<"delivery" | "collection">("delivery");
   const [fulfilmentOptions, setFulfilmentOptions] = useState<{ delivery: boolean; collection: boolean } | null>(null);
   const [fulfilmentOptionsError, setFulfilmentOptionsError] = useState("");
@@ -799,7 +799,7 @@ export function CheckoutForm() {
           {!quoteError && !quote && <p className="cm-summary-note">Checking prices, stock{fulfilment === "delivery" ? " and delivery fees" : ""}…</p>}
           {requiresAgeConfirmation && <label className="cm-consent cm-age-confirmation">
             <input required type="checkbox" checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} />
-            <span>I confirm I am 18 years old or older and may legally purchase the alcohol in this order.</span>
+            <span>I confirm I am 18 or older. My ID will be checked on delivery for restricted items.</span>
           </label>}
           <label className="cm-consent"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>I agree to the <Link href={publicAppUrl("/#/privacy/customers")}>customer privacy notice</Link> and consent to using my details, including WhatsApp order updates to the number above, to fulfil this order.</span></label>
           {error && <p role="alert" className="cm-form-error cm-checkout-desktop-error">{error}</p>}

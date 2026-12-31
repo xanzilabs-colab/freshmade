@@ -26,6 +26,7 @@ type ItemDetails = {
     menuCategory: string | null;
     sizeLabel: string | null;
     isAlcohol: boolean;
+    isRestricted: boolean;
     priceCents: number;
     isAvailable: boolean;
     trackStock: boolean;
@@ -369,6 +370,7 @@ export function CustomerItemOptionsSheet({
       qty: quantity,
       optionIds: [...selectedIds].sort(),
       optionSnapshot: selection.snapshot,
+      isRestricted: details.product.isRestricted,
     };
     if (editingLine) replace(editingLine.lineKey, line);
     else {
@@ -475,7 +477,7 @@ export function CustomerItemOptionsSheet({
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5" /></svg>
                   </button>
                 </div>
-                {details.product.isAlcohol && <span className="cm-item-age-badge" aria-label="Alcohol product: 18 and over only"><strong>18+</strong><span>ONLY</span></span>}
+                {details.product.isRestricted && <span className="cm-item-age-badge" aria-label="Restricted product: 18 and over only"><strong>18+</strong><span>ONLY</span></span>}
                 <span className="cm-item-sheet-prep">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
                   {details.product.readyNow || details.product.prepMinutes === 0 ? "Ready now" : `${details.product.prepMinutes} min prep`}

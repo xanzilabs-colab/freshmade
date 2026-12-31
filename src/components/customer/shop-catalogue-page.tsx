@@ -50,6 +50,7 @@ type ShopProduct = {
   featured?: boolean;
   isButchery?: boolean;
   isAlcoholic?: boolean;
+  isRestricted?: boolean;
   attributes?: Record<string, string | string[] | undefined>;
 };
 
@@ -642,6 +643,7 @@ export function ShopCataloguePage({
       isButchery: product.isButchery,
       isAlcoholic: product.isAlcoholic === true
         || isAlcoholicShopText(`${product.name} ${product.departmentName ?? ""} ${product.categoryName ?? ""}`),
+      isRestricted: product.isRestricted === true,
       scheduleWhenClosed: !product.businessOpenNow,
       scheduledReleaseAt: product.scheduledReleaseAt,
       estimatedDeliveryAt: product.estimatedDeliveryAt,

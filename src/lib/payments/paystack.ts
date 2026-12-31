@@ -25,7 +25,7 @@ type PaystackTransaction = {
     signature?: string;
   };
 };
-type PaystackWebhook = { event: string; data: PaystackTransaction };
+type PaystackWebhook = { event: string; data: PaystackTransaction & Record<string, unknown> };
 type PaystackRefundWebhook = {
   event: string;
   data: {
@@ -178,6 +178,26 @@ export const paystackProvider: PaymentProvider = {
       return null;
     }
     if (!payload?.data || !payload.event) return null;
+    if (payload.event.startsWith("invoice.")) {
+      const data = payload.data as Record<string, unknown>;
+      const subscription = data.subscription && typeof data.subscription === "object"
+        ? data.subscription as Record<string, unknown>
+        : null;
+      const subscriptionCode = String(subscription?.subscription_code ?? data.subscription_code ?? "");
+      if (!subscriptionCode) return null;
+      const amount = Number(data.amount ?? data.amount_cents ?? 0);
+      const periodEndValue = data.period_end ?? data.next_payment_date;
+      return {
+        eventId: `${payload.event}:${String(data.id ?? subscriptionCode)}`,
+        reference: subscriptionCode,
+        subscriptionCode,
+        status: payload.event === "invoice.payment_success" ? "paid" : "failed",
+        amountCents: Number.isSafeInteger(amount) && amount >= 0 ? amount : 0,
+        currency: typeof data.currency === "string" ? data.currency : undefined,
+        eventType: payload.event,
+        periodEnd: typeof periodEndValue === "string" ? periodEndValue : undefined,
+      };
+    }
     if (payload.event === "refund.processed" || payload.event === "refund.failed") {
       const refund = payload as PaystackRefundWebhook;
       const reference = refund.data.transaction?.reference ?? refund.data.transaction_reference ?? refund.data.reference;
@@ -197,11 +217,11 @@ export const paystackProvider: PaymentProvider = {
       const verified = await verifyTransaction(charge.data.reference);
       if (verified.status !== "paid") return null;
       if (charge.data.amount !== verified.amountCents || charge.data.currency !== verified.currency) return null;
-      return { ...verified, eventId: `${charge.event}:${charge.data.id}` };
+      return { ...verified, eventType: charge.event, eventId: `${charge.event}:${charge.data.id}` };
     }
     if (payload.event === "charge.failed") {
       const charge = payload as PaystackWebhook;
-      return { ...toPaymentEvent({ ...charge.data, status: "failed" }), eventId: `${charge.event}:${charge.data.id}` };
+      return { ...toPaymentEvent({ ...charge.data, status: "failed" }), eventType: charge.event, eventId: `${charge.event}:${charge.data.id}` };
     }
     return null;
   },
@@ -284,7 +304,7 @@ export const paystackProvider: PaymentProvider = {
     return { planCode: data.plan_code };
   },
   async createSubscription(input) {
-    const data = await request<{ subscription_code: string }>("/subscription", {
+    const data = await request<{ subscription_code: string; email_token?: string; next_payment_date?: string }>("/subscription", {
       method: "POST",
       body: JSON.stringify({
         customer: input.customerCode,
@@ -293,7 +313,17 @@ export const paystackProvider: PaymentProvider = {
       }),
     });
     if (!data.subscription_code) throw new HttpError(502, "Paystack did not return a subscription.");
-    return { subscriptionCode: data.subscription_code };
+    return {
+      subscriptionCode: data.subscription_code,
+      emailToken: data.email_token,
+      nextPaymentDate: data.next_payment_date,
+    };
+  },
+  async cancelSubscription(input) {
+    await request<Record<string, never>>("/subscription/disable", {
+      method: "POST",
+      body: JSON.stringify({ code: input.subscriptionCode, token: input.emailToken }),
+    });
   },
 };
 

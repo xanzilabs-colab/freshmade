@@ -7,6 +7,7 @@ import { saveReusableCard } from "@/lib/payments/saved-cards";
 import { refundLateVendorSubscriptionPayment } from "@/lib/payments/vendor-subscription-refunds";
 import { markParcelOnlinePaymentFailed, markParcelOnlinePaymentPaid } from "@/lib/payments/parcel";
 import { isSuccessfulCheckoutPayment } from "@/lib/checkout-order-policy";
+import { activateVendorCategorySubscription, settleVendorCategoryRenewal } from "@/lib/vendor-category-billing";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
     const event = await provider.parseWebhook(raw, request.headers);
     if (!event) return new Response("invalid payment webhook", { status: 400 });
     const admin = supabaseAdmin();
-    const [{ data: group, error: groupError }, { data: campaign, error: campaignError }, { data: adCampaign, error: adCampaignError }, { data: visibilityBooking, error: visibilityBookingError }, { data: subscription, error: subscriptionError }, { data: merchantSubscription, error: merchantSubscriptionError }, { data: transaction, error: transactionError }, { data: walletDeposit, error: walletDepositError }, { data: refund, error: refundError }] = await Promise.all([
+    const [{ data: group, error: groupError }, { data: campaign, error: campaignError }, { data: adCampaign, error: adCampaignError }, { data: visibilityBooking, error: visibilityBookingError }, { data: subscription, error: subscriptionError }, { data: merchantSubscription, error: merchantSubscriptionError }, { data: categorySubscription, error: categorySubscriptionError }, { data: transaction, error: transactionError }, { data: walletDeposit, error: walletDepositError }, { data: refund, error: refundError }] = await Promise.all([
       admin.from("checkout_groups").select("id,total_cents,payment_status").eq("id", event.reference).maybeSingle(),
       admin.from("vendor_campaigns").select("id,amount_cents,status,duration_hours").eq("payment_reference", event.reference).maybeSingle(),
       admin.from("ad_campaigns").select("id,price,status,payment_status").eq("paystack_reference", event.reference).maybeSingle(),
@@ -27,6 +28,13 @@ export async function POST(request: Request) {
       admin.from("merchant_subscriptions")
         .select("id,merchant_id,plan,amount,paystack_amount_cents,status,period_end")
         .eq("reference", event.reference).maybeSingle(),
+      event.subscriptionCode
+        ? admin.from("vendor_category_subscriptions")
+          .select("id,vendor_id,category_id,reference,amount_cents,status,subscription_code")
+          .eq("subscription_code", event.subscriptionCode).maybeSingle()
+        : admin.from("vendor_category_subscriptions")
+          .select("id,vendor_id,category_id,reference,amount_cents,status,subscription_code")
+          .eq("reference", event.reference).maybeSingle(),
       admin.from("payment_transactions").select("id,customer_id,payment_type,shop_list_id,status,amount_cents,save_card,card_nickname,payment_method_id")
         .eq("reference", event.reference).maybeSingle(),
       admin.from("customer_wallet_transactions").select("customer_id,amount_cents,status,provider")
@@ -40,6 +48,7 @@ export async function POST(request: Request) {
     if (visibilityBookingError) throw visibilityBookingError;
     if (subscriptionError) throw subscriptionError;
     if (merchantSubscriptionError) throw merchantSubscriptionError;
+    if (categorySubscriptionError) throw categorySubscriptionError;
     if (transactionError) throw transactionError;
     if (walletDepositError) throw walletDepositError;
     if (refundError) throw refundError;
@@ -66,7 +75,7 @@ export async function POST(request: Request) {
       if (priorEvent?.processed_at) return new Response("duplicate", { status: 200 });
     } else if (insertError) throw insertError;
 
-    if (!group && !campaign && !adCampaign && !visibilityBooking && !subscription && !merchantSubscription && !transaction && !walletDeposit && !refund) return new Response("unknown payment reference", { status: 200 });
+    if (!group && !campaign && !adCampaign && !visibilityBooking && !subscription && !merchantSubscription && !categorySubscription && !transaction && !walletDeposit && !refund) return new Response("unknown payment reference", { status: 200 });
     if (transaction?.payment_type === "parcel" && !parcel) return new Response("unknown parcel payment reference", { status: 200 });
     if (transaction?.payment_type === "shop_list" && !shopList) return new Response("unknown Shop List payment reference", { status: 200 });
     if (refund) {
@@ -79,7 +88,7 @@ export async function POST(request: Request) {
       if (refundUpdateError) throw refundUpdateError;
     }
     const expectedAmount = group?.total_cents ?? campaign?.amount_cents ?? (adCampaign ? Math.round(adCampaign.price * 100) : undefined) ?? visibilityBooking?.price_cents ?? subscription?.amount_cents
-      ?? merchantSubscription?.paystack_amount_cents ?? parcel?.fare_cents ?? shopList?.total_cents ?? walletDeposit?.amount_cents;
+      ?? merchantSubscription?.paystack_amount_cents ?? categorySubscription?.amount_cents ?? parcel?.fare_cents ?? shopList?.total_cents ?? walletDeposit?.amount_cents;
     if (!refund && (event.amountCents !== expectedAmount || (event.currency && event.currency !== "ZAR"))) {
       console.error("Paystack payment amount mismatch; manual review required.", {
         eventId: event.eventId, reference: event.reference, expected: expectedAmount,
@@ -278,6 +287,15 @@ export async function POST(request: Request) {
           amountCents: merchantSubscription.paystack_amount_cents,
         });
       }
+    } else if (categorySubscription && event.subscriptionCode) {
+      await settleVendorCategoryRenewal(admin, categorySubscription, event);
+    } else if (categorySubscription && event.status === "paid") {
+      await activateVendorCategorySubscription(admin, provider, event.reference, event);
+    } else if (categorySubscription && event.status === "failed") {
+      const { error: categoryPaymentError } = await admin.from("vendor_category_subscriptions")
+        .update({ status: "cancelled", updated_at: new Date().toISOString() })
+        .eq("id", categorySubscription.id).eq("status", "pending_payment");
+      if (categoryPaymentError) throw categoryPaymentError;
     } else if (group && event.status === "failed") {
       const { error } = await admin.rpc("fail_group_payment", {
         p_group: group.id, p_provider: paymentAccountingProvider(provider.name), p_reference: event.providerRef ?? event.eventId,

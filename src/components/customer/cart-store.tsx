@@ -32,6 +32,7 @@ export type CartLine = {
   optionSnapshot: OptionSnapshot[];
   isButchery?: boolean;
   isAlcoholic?: boolean;
+  isRestricted?: boolean;
   noteToButcher?: string;
 };
 export type AddCartLine = Omit<CartLine, "lineKey" | "qty"> & { qty?: number };
@@ -100,6 +101,7 @@ function storedCartLines(): CartLine[] {
         ...(line.department === "shop" ? { department: "shop" } : {}),
         ...(line.isButchery === true ? { isButchery: true } : {}),
         ...(line.isAlcoholic === true || isAlcoholicShopText(line.name) ? { isAlcoholic: true } : {}),
+        ...(line.isRestricted === true ? { isRestricted: true } : {}),
         ...(typeof line.noteToButcher === "string" ? { noteToButcher: line.noteToButcher.slice(0, 240) } : {}),
         ...(line.isFreshMarketListing === true ? { isFreshMarketListing: true } : {}),
         ...(typeof line.freshMarketAmount === "string" ? { freshMarketAmount: line.freshMarketAmount } : {}),
@@ -168,6 +170,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           estimatedDeliveryAt: currentLine.estimatedDeliveryAt,
           isButchery: currentLine.isButchery,
           isAlcoholic: currentLine.isAlcoholic,
+          isRestricted: currentLine.isRestricted,
           noteToButcher: currentLine.noteToButcher,
         }
         : line;

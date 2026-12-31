@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     const ids = [...new Set(input.lines.map((line) => line.productId))];
     const lineKeys = input.lines.map((line) => cartLineKey(line.productId, line.optionIds));
     if (new Set(lineKeys).size !== lineKeys.length) throw new HttpError(400, "Remove duplicate cart items.");
-    const { data: products, error } = await admin.from("products").select("id,vendor_id,local_market_listing_id,name,menu_category,price_cents,is_available,track_stock,stock_count,available_for_delivery,available_for_collection,deleted_at").in("id", ids);
+    const { data: products, error } = await admin.from("products").select("id,vendor_id,vendor_business_category_id,local_market_listing_id,name,menu_category,price_cents,is_available,track_stock,stock_count,available_for_delivery,available_for_collection,deleted_at").in("id", ids);
     if (error) throw error;
     if (!products || products.length !== ids.length || products.some((product) => product.deleted_at || !product.is_available)) throw new HttpError(409, "An item is unavailable.", "unavailable");
     const qty = new Map<string, number>();
@@ -89,11 +89,24 @@ export async function POST(request: Request) {
     const [{ data: vendors, error: vendorError }, { data: categories, error: categoryError }] = await Promise.all([
       admin.from("vendors")
         .select("id,business_name,minimum_order_cents,category_id,status,is_demo,department,accepts_delivery,accepts_collection,compliance_documents_due_at,orders_paused,is_store_active,auto_accept_volume_limit,max_active_orders").in("id", vendorIds),
-      admin.from("categories").select("id,slug,parent_id"),
+      admin.from("categories").select("id,slug,parent_id,is_restricted"),
     ]);
     if (vendorError) throw vendorError;
     if (categoryError) throw categoryError;
     if (!vendors || vendors.length !== vendorIds.length) throw new HttpError(409, "A vendor is no longer available.", "vendor_closed");
+    const assignedCategoryIds = [...new Set(products.flatMap((product) => product.vendor_business_category_id ? [product.vendor_business_category_id] : []))];
+    if (assignedCategoryIds.length) {
+      const { data: memberships, error: membershipsError } = await admin.from("vendor_category_memberships")
+        .select("vendor_id,category_id,status").in("vendor_id", vendorIds).in("category_id", assignedCategoryIds);
+      if (membershipsError) throw membershipsError;
+      const activeMemberships = new Set((memberships ?? [])
+        .filter((membership) => membership.status === "active")
+        .map((membership) => `${membership.vendor_id}:${membership.category_id}`));
+      if (products.some((product) => product.vendor_business_category_id
+        && !activeMemberships.has(`${product.vendor_id}:${product.vendor_business_category_id}`))) {
+        throw new HttpError(409, "A restricted or inactive category item is no longer available.", "unavailable");
+      }
+    }
     if (!isSingleVendorEatsOrderAllowed(vendors)) {
       throw new HttpError(409, "Place an Eats order from one shop at a time. Remove items from other shops to continue.", "single_eats_vendor_required");
     }

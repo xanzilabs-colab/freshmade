@@ -44,6 +44,7 @@ type VendorCatalogueProduct = {
   vendor_id: string;
   catalogue_product_id: string;
   stock_count: number;
+  vendor_business_category_id: string | null;
 };
 
 type ElectronicsProduct = {
@@ -56,6 +57,7 @@ type ElectronicsProduct = {
   department_id: string | null;
   category_id: string | null;
   subcategory_id: string | null;
+  vendor_business_category_id: string | null;
   attributes: Record<string, unknown> | null;
   track_stock: boolean;
   stock_count: number | null;
@@ -117,7 +119,7 @@ async function fetchAvailableVendorCatalogueProducts(
   const rows: VendorCatalogueProduct[] = [];
   for (let page = 0; page < 50; page++) {
     const { data, error } = await admin.from("products")
-      .select("id,vendor_id,catalogue_product_id,stock_count")
+      .select("id,vendor_id,catalogue_product_id,stock_count,vendor_business_category_id")
       .not("catalogue_product_id", "is", null)
       .eq("is_available", true)
       .eq("track_stock", true)
@@ -170,7 +172,7 @@ export async function GET(request: Request) {
   let electronicsProducts: ElectronicsProduct[] = [];
   if (electronicsDepartment) {
     const { data, error } = await fetchAllPages((from, to) => admin.from("products")
-      .select("id,vendor_id,name,description,barcode,price_cents,department_id,category_id,subcategory_id,attributes,track_stock,stock_count,product_images(path,sort_order)")
+      .select("id,vendor_id,name,description,barcode,price_cents,department_id,category_id,subcategory_id,vendor_business_category_id,attributes,track_stock,stock_count,product_images(path,sort_order)")
       .eq("department_id", electronicsDepartment.id)
       .is("catalogue_product_id", null)
       .is("local_market_listing_id", null)
@@ -186,6 +188,36 @@ export async function GET(request: Request) {
     electronicsProducts = ((data ?? []) as ElectronicsProduct[])
       .filter((product) => !product.track_stock || (product.stock_count ?? 0) > 0);
   }
+  const candidateVendorIds = [...new Set([
+    ...menuProducts.map((product) => product.vendor_id),
+    ...electronicsProducts.map((product) => product.vendor_id),
+  ])];
+  const { data: activeMemberships, error: membershipError } = candidateVendorIds.length
+    ? await admin.from("vendor_category_memberships").select("vendor_id,category_id")
+      .in("vendor_id", candidateVendorIds).eq("status", "active")
+    : { data: [], error: null };
+  if (membershipError) {
+    console.error("Could not load active vendor categories for Shop products.", membershipError);
+    return NextResponse.json({ error: "Could not load shop category access." }, { status: 500 });
+  }
+  const { data: businessCategories, error: businessCategoriesError } = await admin.from("categories")
+    .select("id,is_restricted");
+  if (businessCategoriesError) {
+    console.error("Could not load restricted category flags for Shop products.", businessCategoriesError);
+    return NextResponse.json({ error: "Could not load shop category access." }, { status: 500 });
+  }
+  const restrictedCategoryIds = new Set((businessCategories ?? [])
+    .filter((category) => category.is_restricted).map((category) => category.id));
+  const activeCategoryIdsByVendor = new Map<string, Set<string>>();
+  for (const membership of activeMemberships ?? []) {
+    const active = activeCategoryIdsByVendor.get(membership.vendor_id) ?? new Set<string>();
+    active.add(membership.category_id);
+    activeCategoryIdsByVendor.set(membership.vendor_id, active);
+  }
+  menuProducts = menuProducts.filter((product) => Boolean(product.vendor_business_category_id
+    && activeCategoryIdsByVendor.get(product.vendor_id)?.has(product.vendor_business_category_id)));
+  electronicsProducts = electronicsProducts.filter((product) => Boolean(product.vendor_business_category_id
+    && activeCategoryIdsByVendor.get(product.vendor_id)?.has(product.vendor_business_category_id)));
   const vendorIds = [...new Set([
     ...menuProducts.map((product) => product.vendor_id),
     ...electronicsProducts.map((product) => product.vendor_id),
@@ -347,6 +379,7 @@ export async function GET(request: Request) {
   const departmentsById = new Map((departments ?? []).map((department) => [department.id, department]));
   const categoriesById = new Map((categories ?? []).map((category) => [category.id, category]));
   const subcategoriesById = new Map((subcategories ?? []).map((subcategory) => [subcategory.id, subcategory]));
+  const menuProductById = new Map(menuProducts.map((menuProduct) => [menuProduct.id, menuProduct]));
   const stockEntries: ShopCatalogueStockEntry[] = sortedMenuProducts.flatMap((menuProduct) => {
     const catalogueProduct = catalogueById.get(menuProduct.catalogue_product_id);
     const vendor = vendorsById.get(menuProduct.vendor_id);
@@ -387,6 +420,7 @@ export async function GET(request: Request) {
         ...(product.size_label ? { size: product.size_label } : {}),
       },
       isAlcoholic: isAlcoholicShopText(`${product.name} ${department?.name ?? ""} ${category?.name ?? ""}`),
+      isRestricted: restrictedCategoryIds.has(menuProductById.get(aggregate.menuProductId)?.vendor_business_category_id ?? ""),
       combinedStock: aggregate.combinedStock,
       orderCount: aggregate.orderCount,
       partnerCount: aggregate.partnerCount,
@@ -445,6 +479,7 @@ export async function GET(request: Request) {
       scheduledReleaseAt: availability?.scheduledReleaseAt ?? null,
       estimatedDeliveryAt: availability?.estimatedDeliveryAt ?? null,
       vendorId: vendor.id,
+      isRestricted: restrictedCategoryIds.has(product.vendor_business_category_id ?? ""),
       vendorSlug: vendor.slug,
       vendorName: vendor.business_name,
       menuProductId: product.id,
