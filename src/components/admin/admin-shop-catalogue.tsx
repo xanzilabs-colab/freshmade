@@ -90,6 +90,7 @@ export function AdminShopCatalogue() {
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [loadingBrands, setLoadingBrands] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [removingProductId, setRemovingProductId] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -165,7 +166,7 @@ export function AdminShopCatalogue() {
     return () => { cancelled = true; };
   }, [categoryFilter]);
 
-  async function save(action: "department" | "category" | "subcategory" | "product", body: unknown) {
+  async function save(action: "department" | "category" | "subcategory" | "product", body: unknown): Promise<boolean> {
     setBusy(true);
     setError("");
     setMessage("");
@@ -173,15 +174,60 @@ export function AdminShopCatalogue() {
       const response = await fetch("/api/admin/shop-catalogue", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, [action]: body }),
       });
-      const result = await response.json() as { error?: string };
+      const result = await response.json() as { error?: string; product?: Product };
       if (!response.ok) throw new Error(result.error ?? "Could not save the catalogue.");
-      await load();
-      setMessage("Catalogue updated.");
+      if (action === "product") {
+        if (!result.product) throw new Error("The product was saved, but its updated catalogue data was not returned.");
+        if (data) {
+          const savedProduct = result.product;
+          setData((current) => current ? {
+            ...current,
+            products: current.products.some((item) => item.id === savedProduct.id)
+              ? current.products.map((item) => item.id === savedProduct.id ? savedProduct : item)
+              : [...current.products, savedProduct],
+          } : current);
+        } else {
+          await load();
+        }
+        setMessage("Catalogue product saved.");
+      } else {
+        await load();
+        setMessage("Catalogue updated.");
+      }
+      return true;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save the catalogue.");
+      return false;
     } finally {
       setBusy(false);
     }
+  }
+
+  async function removeCatalogueProduct(item: Product) {
+    setRemovingProductId(item.id);
+    setData((current) => current ? {
+      ...current,
+      products: current.products.map((product) => product.id === item.id ? { ...product, is_active: false } : product),
+    } : current);
+    const saved = await save("product", {
+      id: item.id, name: item.name, description: item.description, brand: item.brand, sizeLabel: item.size_label,
+      barcode: item.barcode, externalId: item.external_id, sourceUrl: item.source_url, priceCents: item.price_cents,
+      imagePath: item.image_path, departmentId: item.department_id, categoryId: item.category_id,
+      subcategoryId: item.subcategory_id ?? null, attributes: item.attributes ?? {}, isActive: false,
+    });
+    if (!saved) {
+      try {
+        await load();
+      } catch (reason) {
+        const refreshError = reason instanceof Error ? reason.message : "Could not refresh the product after removal failed.";
+        setData((current) => current ? {
+          ...current,
+          products: current.products.map((product) => product.id === item.id ? item : product),
+        } : current);
+        setError((current) => `${current} ${refreshError}`.trim());
+      }
+    }
+    setRemovingProductId("");
   }
 
   async function importJson(data: unknown) {
@@ -210,6 +256,8 @@ export function AdminShopCatalogue() {
 
   async function removeByBrandSelection(mode: "selected" | "unselected") {
     if (!categoryFilter || selectedBrands.length === 0 || busy) return;
+    const targetCategoryId = categoryFilter;
+    const targetBrands = [...selectedBrands];
     setBusy(true);
     setError("");
     setMessage("");
@@ -217,12 +265,24 @@ export function AdminShopCatalogue() {
       const response = await fetch("/api/admin/shop-catalogue", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "bulkRemoveByBrand", categoryId: categoryFilter, brands: selectedBrands, mode }),
+        body: JSON.stringify({ action: "bulkRemoveByBrand", categoryId: targetCategoryId, brands: targetBrands, mode }),
       });
       const result = await response.json() as { removed?: number; error?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not remove catalogue products by brand.");
-      await load();
-      const selected = new Set(selectedBrands);
+      const selected = new Set(targetBrands);
+      if (data) {
+        setData((current) => current ? {
+          ...current,
+          products: current.products.map((item) => {
+            if (!item.is_active || item.category_id !== targetCategoryId) return item;
+            const isSelected = selected.has(item.brand?.trim() ?? "");
+            const shouldRemove = mode === "selected" ? isSelected : !isSelected;
+            return shouldRemove ? { ...item, is_active: false } : item;
+          }),
+        } : current);
+      } else {
+        await load();
+      }
       setCategoryBrands((brands) => brands.filter((brand) => mode === "selected" ? !selected.has(brand) : selected.has(brand)));
       setSelectedBrands([]);
       setMessage(`${result.removed ?? 0} product${result.removed === 1 ? "" : "s"} removed from the active catalogue.`);
@@ -1119,11 +1179,13 @@ export function AdminShopCatalogue() {
         </div>
         <div className="admin-shopcatalogue-product-actions">
           <button className="btn btn-secondary" type="button" onClick={() => editProduct(item)}>Edit</button>
-          {item.is_active && <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => void save("product", {
-            id: item.id, name: item.name, description: item.description, brand: item.brand, sizeLabel: item.size_label,
-            barcode: item.barcode, externalId: item.external_id, sourceUrl: item.source_url, priceCents: item.price_cents,
-            imagePath: item.image_path, departmentId: item.department_id, categoryId: item.category_id, subcategoryId: item.subcategory_id ?? null, isActive: false,
-          })}>Remove</button>}
+          {item.is_active && <button
+            className="btn btn-secondary"
+            type="button"
+            disabled={busy}
+            aria-busy={removingProductId === item.id}
+            onClick={() => void removeCatalogueProduct(item)}
+          >{removingProductId === item.id ? "Removing…" : "Remove"}</button>}
         </div>
       </article>)}</div>
     </section>

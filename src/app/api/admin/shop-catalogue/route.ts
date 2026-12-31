@@ -289,25 +289,25 @@ export async function POST(request: Request) {
       return Response.json({ saved: true });
     }
     if (input.action === "product") {
-      if (input.product.categoryId) {
-        const { data: selectedCategory, error } = await admin.from("shop_catalogue_categories")
-          .select("department_id").eq("id", input.product.categoryId).maybeSingle();
-        if (error) throw error;
-        if (!selectedCategory) throw new HttpError(400, "Choose a valid category.");
-        if (selectedCategory.department_id !== input.product.departmentId) {
-          throw new HttpError(400, "The selected category must belong to the selected department.");
-        }
-      } else if (input.product.subcategoryId) {
+      if (input.product.subcategoryId && !input.product.categoryId) {
         throw new HttpError(400, "Choose a category before choosing a subcategory.");
       }
-      if (input.product.subcategoryId) {
-        const { data: selectedSubcategory, error } = await admin.from("shop_catalogue_subcategories")
-          .select("category_id").eq("id", input.product.subcategoryId).maybeSingle();
-        if (error) throw error;
-        if (!selectedSubcategory) throw new HttpError(400, "Choose a valid subcategory.");
-        if (selectedSubcategory.category_id !== input.product.categoryId) {
-          throw new HttpError(400, "The selected subcategory must belong to the selected category.");
-        }
+      const categoryCheck = input.product.categoryId
+        ? admin.from("shop_catalogue_categories").select("department_id").eq("id", input.product.categoryId).maybeSingle()
+        : Promise.resolve({ data: null, error: null });
+      const subcategoryCheck = input.product.subcategoryId
+        ? admin.from("shop_catalogue_subcategories").select("category_id").eq("id", input.product.subcategoryId).maybeSingle()
+        : Promise.resolve({ data: null, error: null });
+      const [categoryResult, subcategoryResult] = await Promise.all([categoryCheck, subcategoryCheck]);
+      if (categoryResult.error) throw categoryResult.error;
+      if (subcategoryResult.error) throw subcategoryResult.error;
+      if (input.product.categoryId && !categoryResult.data) throw new HttpError(400, "Choose a valid category.");
+      if (categoryResult.data && categoryResult.data.department_id !== input.product.departmentId) {
+        throw new HttpError(400, "The selected category must belong to the selected department.");
+      }
+      if (input.product.subcategoryId && !subcategoryResult.data) throw new HttpError(400, "Choose a valid subcategory.");
+      if (subcategoryResult.data && subcategoryResult.data.category_id !== input.product.categoryId) {
+        throw new HttpError(400, "The selected subcategory must belong to the selected category.");
       }
       const values = {
         name: input.product.name,
@@ -328,10 +328,13 @@ export async function POST(request: Request) {
       const query = input.product.id
         ? admin.from("shop_catalogue_products").update(values).eq("id", input.product.id)
         : admin.from("shop_catalogue_products").insert(values);
-      const { error } = await query;
+      const { data: savedProduct, error } = await query
+        .select("id,name,description,brand,size_label,barcode,external_id,source_url,price_cents,image_path,department_id,category_id,subcategory_id,attributes,is_active")
+        .maybeSingle();
       if (error?.code === "23505") throw new HttpError(409, "That barcode or external ID is already assigned.");
       if (error) throw error;
-      return Response.json({ saved: true });
+      if (!savedProduct) throw new HttpError(404, "The catalogue product could not be found after saving.");
+      return Response.json({ saved: true, product: savedProduct });
     }
     if (input.action === "bulkEnrich") {
       const ids = input.products.map((product) => product.id);
