@@ -1,11 +1,17 @@
 import { supabaseBrowser } from "@/lib/supabase/browser";
-import { isCatalogueValueMissing, type CatalogueFieldSuggestion, type CatalogueFieldValues } from "@/lib/shop-catalogue-enrichment";
+import {
+  CATALOGUE_ENRICHMENT_BATCH_SIZE,
+  hasMissingCatalogueFields,
+  isCatalogueValueMissing,
+  type CatalogueFieldSuggestion,
+  type CatalogueFieldValues,
+} from "@/lib/shop-catalogue-enrichment";
 
 type CatalogueCategoryOption = { department: string; name: string };
 type CatalogueSubcategoryOption = { department: string; category: string; name: string };
 type EdgeFunctionError = { message?: string; context?: unknown };
 export type CatalogueSuggestionResult = { suggestions: CatalogueFieldSuggestion[]; provider: string };
-const MAX_PRODUCTS_PER_REQUEST = 16;
+const MAX_PRODUCTS_PER_REQUEST = CATALOGUE_ENRICHMENT_BATCH_SIZE;
 const EDGE_REQUEST_TIMEOUT_MS = 15_000;
 const FALLBACK_REQUEST_TIMEOUT_MS = 55_000;
 
@@ -129,10 +135,7 @@ export async function suggestCatalogueFields(
     const attributeFields = (product.attributeFields ?? []).filter((field) => (
       isCatalogueValueMissing(product.attributes?.[field.key])
     ));
-    const hasMissingCoreField = isCatalogueValueMissing(product.brand) || isCatalogueValueMissing(product.sizeLabel)
-      || isCatalogueValueMissing(product.department) || isCatalogueValueMissing(product.category)
-      || (product.subcategory !== undefined && isCatalogueValueMissing(product.subcategory));
-    if (!hasMissingCoreField && attributeFields.length === 0) return [];
+    if (!hasMissingCatalogueFields({ ...product, attributeFields })) return [];
     return [{
       index,
       name: product.name,

@@ -18,8 +18,30 @@ export type CatalogueFieldSuggestion = Pick<CatalogueFieldValues, "brand" | "siz
   attributes?: Record<string, string | null>;
 };
 
+export const CATALOGUE_ENRICHMENT_BATCH_SIZE = 16;
+
 export function isCatalogueValueMissing(value: string | null | undefined) {
   return !value?.trim() || value.trim().toLowerCase() === "not specified";
+}
+
+export function hasMissingCatalogueFields(product: CatalogueFieldValues) {
+  return isCatalogueValueMissing(product.brand)
+    || isCatalogueValueMissing(product.sizeLabel)
+    || isCatalogueValueMissing(product.department)
+    || isCatalogueValueMissing(product.category)
+    || (product.subcategory !== undefined && isCatalogueValueMissing(product.subcategory))
+    || (product.attributeFields ?? []).some((field) => isCatalogueValueMissing(product.attributes?.[field.key]));
+}
+
+export function selectCatalogueEnrichmentBatch<T extends CatalogueFieldValues>(products: Iterable<T>) {
+  const rows: T[] = [];
+  let checked = 0;
+  for (const product of products) {
+    checked += 1;
+    if (hasMissingCatalogueFields(product)) rows.push(product);
+    if (rows.length === CATALOGUE_ENRICHMENT_BATCH_SIZE) break;
+  }
+  return { rows, checked };
 }
 
 export function applyCatalogueFieldSuggestions<T extends CatalogueFieldValues>(

@@ -5,7 +5,11 @@ import { Loader } from "@/components/ui/loader";
 import { displayProductName } from "@/lib/product-display";
 import { filterExistingCatalogueRows, normalizeCatalogueImport, parseCatalogueJson, type CatalogueImportRow } from "@/lib/shop-catalogue-import";
 import { filterShopCatalogueProducts, sortShopCatalogueProducts, type ShopCatalogueSort } from "@/lib/shop-catalogue-filter";
-import { applyCatalogueFieldSuggestions, isCatalogueValueMissing } from "@/lib/shop-catalogue-enrichment";
+import {
+  applyCatalogueFieldSuggestions,
+  isCatalogueValueMissing,
+  selectCatalogueEnrichmentBatch,
+} from "@/lib/shop-catalogue-enrichment";
 import { suggestCatalogueFields } from "@/lib/shop-catalogue-gemini";
 import { prioritizeShopCatalogueDepartments, shopCatalogueDepartmentLabel } from "@/lib/shop-catalogue-labels";
 import { FILTERS } from "@/lib/shop/filters";
@@ -557,9 +561,10 @@ export function AdminShopCatalogue() {
 
   async function fillVisibleCatalogueFields() {
     if (!data || busy || fillingCatalogueFields || visibleProducts.length === 0) return;
+    const catalogueData = data;
     const productsToCheck = [...visibleProducts];
-    const batchSize = 16;
     let checked = 0;
+    let selected = 0;
     let updated = 0;
     let skipped = 0;
     let fieldsFilled = 0;
@@ -571,18 +576,17 @@ export function AdminShopCatalogue() {
     setError("");
     setMessage("");
     try {
-      const taxonomy = activeTaxonomy();
-      for (let offset = 0; offset < productsToCheck.length; offset += batchSize) {
-        const batch = productsToCheck.slice(offset, offset + batchSize);
-        const rows = batch.map((item) => {
-          const category = data.categories.find((candidate) => candidate.id === item.category_id);
+      function* catalogueCandidates() {
+        for (const item of productsToCheck) {
+          const category = catalogueData.categories.find((candidate) => candidate.id === item.category_id);
           const departmentId = item.department_id ?? category?.department_id ?? null;
-          const department = data.departments.find((candidate) => candidate.id === departmentId);
-          const subcategory = data.subcategories.find((candidate) => candidate.id === item.subcategory_id);
+          const department = catalogueData.departments.find((candidate) => candidate.id === departmentId);
+          const subcategory = catalogueData.subcategories.find((candidate) => candidate.id === item.subcategory_id);
           const attributeFields = (department ? getCatalogueAttributeFields(department.name) : [])
             .filter((field) => isCatalogueValueMissing(item.attributes?.[field.key]))
             .map(({ key, label, options }) => ({ key, label, ...(options ? { options } : {}) }));
-          return {
+          yield {
+            catalogueProduct: item,
             name: item.name,
             description: item.description,
             brand: item.brand,
@@ -593,9 +597,26 @@ export function AdminShopCatalogue() {
             attributes: item.attributes ?? {},
             attributeFields,
           };
-        });
-        const end = Math.min(offset + batch.length, productsToCheck.length);
-        setCatalogueFillProgress(`Checking products ${offset + 1}-${end} of ${productsToCheck.length} in batches of 16…`);
+        }
+      }
+      const selection = selectCatalogueEnrichmentBatch(catalogueCandidates());
+      checked = selection.checked;
+      selected = selection.rows.length;
+      const batch = selection.rows.map((candidate) => candidate.catalogueProduct);
+      const rows = selection.rows.map((candidate) => ({
+        name: candidate.name,
+        description: candidate.description,
+        brand: candidate.brand,
+        sizeLabel: candidate.sizeLabel,
+        department: candidate.department,
+        category: candidate.category,
+        subcategory: candidate.subcategory,
+        attributes: candidate.attributes,
+        attributeFields: candidate.attributeFields,
+      }));
+      setCatalogueFillProgress(`Scanned ${checked} visible products; selected ${selected} needing fields (maximum 16).`);
+      if (rows.length > 0) {
+        const taxonomy = activeTaxonomy();
         const { suggestions, provider } = await suggestCatalogueFields(rows, ...taxonomy);
         if (suggestions.length) providers.add(provider);
         let enrichedRows = applyCatalogueFieldSuggestions(rows, suggestions);
@@ -616,7 +637,6 @@ export function AdminShopCatalogue() {
           ...row,
           attributeFields: [...rows[index].attributeFields, ...(row.attributeFields ?? [])],
         }));
-        checked += batch.length;
         const updates: Array<{
           id: string;
           brand?: string;
@@ -629,13 +649,13 @@ export function AdminShopCatalogue() {
 
         batch.forEach((item, index) => {
           const enriched = enrichedRows[index];
-          const category = data.categories.find((candidate) => candidate.id === item.category_id);
+          const category = catalogueData.categories.find((candidate) => candidate.id === item.category_id);
           const departmentId = item.department_id ?? category?.department_id
-            ?? data.departments.find((candidate) => candidate.is_active && candidate.name === enriched.department)?.id;
-          const categoryId = item.category_id ?? data.categories.find((candidate) => (
+            ?? catalogueData.departments.find((candidate) => candidate.is_active && candidate.name === enriched.department)?.id;
+          const categoryId = item.category_id ?? catalogueData.categories.find((candidate) => (
             candidate.is_active && candidate.department_id === departmentId && candidate.name === enriched.category
           ))?.id;
-          const subcategoryId = item.subcategory_id ?? data.subcategories.find((candidate) => (
+          const subcategoryId = item.subcategory_id ?? catalogueData.subcategories.find((candidate) => (
             candidate.is_active && candidate.category_id === categoryId && candidate.name === enriched.subcategory
           ))?.id;
           const brand = enriched.brand?.trim();
@@ -659,7 +679,7 @@ export function AdminShopCatalogue() {
         });
 
         if (updates.length) {
-          setCatalogueFillProgress(`Saving AI-filled fields for ${updates.length} of ${batch.length} products in this batch…`);
+          setCatalogueFillProgress(`Saving AI-filled fields for ${updates.length} of ${batch.length} selected products…`);
           refreshAfterFailure = true;
           const response = await fetch("/api/admin/shop-catalogue", {
             method: "POST",
@@ -689,12 +709,14 @@ export function AdminShopCatalogue() {
       }
     }
     if (failure) {
-      setCatalogueFillProgress(`Stopped after checking ${checked} of ${productsToCheck.length}. Any saved changes were refreshed.`);
+      setCatalogueFillProgress(`Stopped after scanning ${checked} visible products. Any saved changes were refreshed.`);
       setError(failure);
     } else {
       const provider = providers.size ? ` using ${[...providers].join(" + ")}` : "";
       setCatalogueFillProgress("");
-      setMessage(`Checked ${checked} visible products${provider}; filled ${fieldsFilled} fields across ${updated} products and skipped ${skipped}.`);
+      setMessage(selected === 0
+        ? `Checked ${checked} visible products; no missing relevant fields were found.`
+        : `Scanned ${checked} visible products; checked ${selected} needing fields${provider}; filled ${fieldsFilled} fields across ${updated} products and skipped ${skipped}.`);
     }
     setBusy(false);
     setFillingCatalogueFields(false);
@@ -1163,7 +1185,7 @@ export function AdminShopCatalogue() {
           aria-busy={fillingCatalogueFields}
           onClick={() => void fillVisibleCatalogueFields()}
         >{fillingCatalogueFields ? "AI filling missing fields…" : "AI fill missing fields"}</button>
-        <p className="text-sm text-[var(--text-2)]">Uses the current filtered and sorted list, 16 products at a time. Only missing, relevant fields are filled.</p>
+        <p className="text-sm text-[var(--text-2)]">Each click fills up to 16 products with missing, relevant fields from the current filtered and sorted list. Complete or irrelevant products are skipped to fill the batch.</p>
         {catalogueFillProgress && <p className="w-full text-sm text-[var(--text-2)]" role="status" aria-live="polite">{catalogueFillProgress}</p>}
       </div>
       <div className="admin-shopcatalogue-products">{visibleProducts.length === 0
