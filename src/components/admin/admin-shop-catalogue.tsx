@@ -570,6 +570,7 @@ export function AdminShopCatalogue() {
     let fieldsFilled = 0;
     let failure = "";
     let refreshAfterFailure = false;
+    let scanSummary = "";
     const providers = new Set<string>();
     setBusy(true);
     setFillingCatalogueFields(true);
@@ -614,7 +615,7 @@ export function AdminShopCatalogue() {
         attributes: candidate.attributes,
         attributeFields: candidate.attributeFields,
       }));
-      const scanSummary = checked < productsToCheck.length
+      scanSummary = checked < productsToCheck.length
         ? `Scanned ${checked} of ${productsToCheck.length} matching products; selected ${selected} needing fields. The rest are untouched until the next click.`
         : `Scanned all ${checked} matching products; selected ${selected} needing fields.`;
       setCatalogueFillProgress(scanSummary);
