@@ -614,7 +614,10 @@ export function AdminShopCatalogue() {
         attributes: candidate.attributes,
         attributeFields: candidate.attributeFields,
       }));
-      setCatalogueFillProgress(`Scanned ${checked} visible products; selected ${selected} needing fields (maximum 16).`);
+      const scanSummary = checked < productsToCheck.length
+        ? `Scanned ${checked} of ${productsToCheck.length} matching products; selected ${selected} needing fields. The rest are untouched until the next click.`
+        : `Scanned all ${checked} matching products; selected ${selected} needing fields.`;
+      setCatalogueFillProgress(scanSummary);
       if (rows.length > 0) {
         const taxonomy = activeTaxonomy();
         const { suggestions, provider } = await suggestCatalogueFields(rows, ...taxonomy);
@@ -715,8 +718,8 @@ export function AdminShopCatalogue() {
       const provider = providers.size ? ` using ${[...providers].join(" + ")}` : "";
       setCatalogueFillProgress("");
       setMessage(selected === 0
-        ? `Checked ${checked} visible products; no missing relevant fields were found.`
-        : `Scanned ${checked} visible products; checked ${selected} needing fields${provider}; filled ${fieldsFilled} fields across ${updated} products and skipped ${skipped}.`);
+        ? `Scanned all ${checked} matching products; no missing relevant fields were found.`
+        : `${scanSummary}${provider}; filled ${fieldsFilled} fields across ${updated} products and skipped ${skipped}.`);
     }
     setBusy(false);
     setFillingCatalogueFields(false);
