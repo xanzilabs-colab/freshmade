@@ -2,8 +2,10 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import appConfig from "../../config/fetcha-apps.json";
 import { isIosDevice, isStandaloneWebApp } from "@/lib/device-platform";
+import { isAuthenticationRoute } from "@/lib/customer-chrome-routing";
 
 type AppDownload = (typeof appConfig.androidApps)[number];
 
@@ -20,12 +22,15 @@ const APP_ICONS: Record<AppDownload["role"], string> = {
 };
 
 export function AppDownloadPrompt() {
+  const pathname = usePathname();
   const [details, setDetails] = useState<PromptDetails | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const [showIosInstructions, setShowIosInstructions] = useState(false);
 
   useEffect(() => {
-    if (window.location.pathname === "/auth" || window.location.pathname.startsWith("/auth/")) return;
+    setDetails(null);
+    const currentPath = pathname ?? window.location.pathname;
+    if (isAuthenticationRoute(currentPath)) return;
 
     const userAgent = navigator.userAgent;
     if (isStandaloneWebApp() || appConfig.androidApps.some((app) => userAgent.includes(app.userAgent))) return;
@@ -34,7 +39,7 @@ export function AppDownloadPrompt() {
     if (!app) return;
 
     setDetails({ app, icon: APP_ICONS[app.role], isIos: isIosDevice() });
-  }, []);
+  }, [pathname]);
 
   if (!details || dismissed) return null;
 

@@ -21,7 +21,12 @@ export async function GET() {
     if (profile?.role !== "customer") throw new HttpError(409, "This account cannot submit a driver application.");
     const { data, error } = await admin.from("driver_applications").select("status").eq("user_id", user.id).maybeSingle();
     if (error) throw error;
-    return Response.json({ status: data?.status ?? null }, { headers: { "Cache-Control": "private, no-store" } });
+    const fullName = user.user_metadata?.full_name;
+    return Response.json({
+      status: data?.status ?? null,
+      fullName: typeof fullName === "string" ? fullName : "",
+      email: user.email ?? "",
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return toResponse(error);
   }

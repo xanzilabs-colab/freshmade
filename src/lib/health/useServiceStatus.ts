@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import { usePolling } from "@/lib/polling/usePolling";
 
-export function useServiceStatus() {
+export function useServiceStatus(enabled = true) {
   const [status, setStatus] = useState<"ok" | "slow" | "degraded">("ok");
 
   const check = useCallback(async (signal: AbortSignal) => {
@@ -16,6 +16,6 @@ export function useServiceStatus() {
     }
   }, []);
 
-  usePolling(check, 60_000);
+  usePolling(check, 60_000, enabled);
   return status;
 }

@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { supabaseBrowser } from "@/lib/supabase/browser";
 import { whatsappAuthEnabled } from "@/lib/whatsapp-auth";
 
 export function DriverGoogleApplication() {
@@ -20,23 +19,27 @@ export function DriverGoogleApplication() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    void supabaseBrowser().auth.getUser().then(async ({ data, error: userError }) => {
-      if (userError) {
-        setError("Could not verify the Google session. Sign in again.");
-        return;
+    let active = true;
+    async function loadApplication() {
+      try {
+        const response = await fetch("/api/driver/apply", { cache: "no-store" });
+        const result = await response.json() as { status?: string; fullName?: string; email?: string; error?: string };
+        if (!response.ok) {
+          throw new Error(response.status === 401
+            ? "Your Google session has expired. Return to Driver sign in and choose Google again."
+            : result.error ?? "Could not load your application status.");
+        }
+        if (!active) return;
+        setFullName(result.fullName ?? "");
+        setEmail(result.email ?? "");
+        if (result.status === "pending") setSubmitted(true);
+        if (result.status === "rejected") setWasRejected(true);
+      } catch (reason) {
+        if (active) setError(reason instanceof Error ? reason.message : "Could not load your application. Try again.");
       }
-      if (!data.user) {
-        setError("Sign in with Google before applying.");
-        return;
-      }
-      setFullName(String(data.user.user_metadata.full_name ?? ""));
-      setEmail(data.user.email ?? "");
-      const response = await fetch("/api/driver/apply", { cache: "no-store" });
-      const result = await response.json() as { status?: string; error?: string };
-      if (!response.ok) throw new Error(result.error ?? "Could not load your application status.");
-      if (result.status === "pending") setSubmitted(true);
-      if (result.status === "rejected") setWasRejected(true);
-    }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not verify the Google session."));
+    }
+    void loadApplication();
+    return () => { active = false; };
   }, []);
 
   async function submit(event: React.FormEvent) {
