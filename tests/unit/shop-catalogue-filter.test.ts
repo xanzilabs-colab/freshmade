@@ -3,6 +3,7 @@ import {
   filterShopCatalogueProducts,
   getCatalogueProductIdsForBrandRemoval,
   getUniqueCatalogueBrands,
+  sortShopCatalogueProducts,
 } from "@/lib/shop-catalogue-filter";
 
 const departments = [
@@ -12,6 +13,10 @@ const departments = [
 const categories = [
   { id: "bread", department_id: "bakery", name: "Bread, Rolls & Wraps" },
   { id: "juice", department_id: "drinks", name: "Fresh Juice" },
+];
+const subcategories = [
+  { id: "brown-bread", category_id: "bread", name: "Brown Bread" },
+  { id: "orange-juice", category_id: "juice", name: "Orange Juice" },
 ];
 const products = [
   {
@@ -36,6 +41,32 @@ describe("shop catalogue product filters", () => {
     expect(filterShopCatalogueProducts(products, "bread", "drinks", "", departments, categories)).toEqual([]);
     expect(filterShopCatalogueProducts(products, "", "bakery", "bread", departments, categories).map((product) => product.id))
       .toEqual(["1"]);
+  });
+
+  it("filters products using category hierarchy when department is missing and searches subcategory names", () => {
+    const productWithoutDepartment = { ...products[0], department_id: null, subcategory_id: "brown-bread" };
+    expect(filterShopCatalogueProducts(
+      [productWithoutDepartment],
+      "brown bread",
+      "bakery",
+      "",
+      departments,
+      categories,
+      subcategories,
+    ).map((product) => product.id)).toEqual(["1"]);
+  });
+
+  it("sorts products by price and name without mutating the input", () => {
+    const sortableProducts = [
+      { ...products[0], price_cents: 2200 },
+      { ...products[1], price_cents: 1500 },
+    ];
+
+    expect(sortShopCatalogueProducts(sortableProducts, "price-asc", departments, categories).map((product) => product.id))
+      .toEqual(["2", "1"]);
+    expect(sortShopCatalogueProducts(sortableProducts, "name-desc", departments, categories).map((product) => product.id))
+      .toEqual(["2", "1"]);
+    expect(sortableProducts.map((product) => product.id)).toEqual(["1", "2"]);
   });
 
   it("lists unique non-empty brands and removes products according to the selected brand mode", () => {

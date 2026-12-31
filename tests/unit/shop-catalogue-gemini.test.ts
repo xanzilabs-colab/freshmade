@@ -131,4 +131,99 @@ describe("catalogue enrichment failover", () => {
     expect(result.suggestions).toHaveLength(35);
     expect(result.suggestions.map((suggestion) => suggestion.index)).toEqual(Array.from({ length: 35 }, (_, index) => index));
   });
+
+  it("requests only missing relevant attributes and accepts exact option values", async () => {
+    const productWithAttributes = {
+      ...product,
+      brand: "Example",
+      sizeLabel: "750ml",
+      department: "Liquor",
+      category: "Wine",
+      subcategory: "Sparkling",
+      attributes: { pack: "6 pack" },
+      attributeFields: [
+        { key: "packaging", label: "Packaging", options: ["Bottle", "Can", "Box"] },
+        { key: "pack", label: "Pack", options: ["Single", "6 pack", "Case"] },
+        { key: "sweetness", label: "Sweetness", options: ["Dry", "Semi-sweet", "Sweet"] },
+      ],
+    };
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      suggestions: [{
+        index: 0,
+        brand: "Example",
+        sizeLabel: "750ml",
+        department: "Liquor",
+        category: "Wine",
+        subcategory: "Sparkling",
+        attributes: { packaging: "Bottle", sweetness: null },
+      }],
+      provider: "Groq",
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await suggestCatalogueFields([productWithAttributes], departments, categories, subcategories);
+
+    expect(result.suggestions[0].attributes).toEqual({ packaging: "Bottle", sweetness: null });
+    const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)) as {
+      products: Array<{ attributeFields: Array<{ key: string }> }>;
+    };
+    expect(request.products[0].attributeFields.map((field) => field.key)).toEqual(["packaging", "sweetness"]);
+  });
+
+  it("does not call AI for products whose core fields and relevant attributes are already specified", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchMock);
+    const completeProduct = {
+      ...product,
+      brand: "Example",
+      sizeLabel: "750ml",
+      department: "Liquor",
+      category: "Wine",
+      subcategory: "Sparkling",
+      attributes: { packaging: "Bottle" },
+      attributeFields: [{ key: "packaging", label: "Packaging", options: ["Bottle", "Can", "Box"] }],
+    };
+
+    await expect(suggestCatalogueFields([completeProduct], departments, categories, subcategories)).resolves.toEqual({
+      suggestions: [],
+      provider: "Gemini",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
+  it("sends empty and not-specified core fields to AI as missing", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      suggestions: [{
+        index: 0,
+        brand: "White Star",
+        sizeLabel: "1kg",
+        department: "Maize",
+        category: "White",
+        subcategory: "Maize Meal",
+      }],
+      provider: "Groq",
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await suggestCatalogueFields([{
+      ...product,
+      brand: "",
+      sizeLabel: "Not specified",
+      department: "",
+      category: "",
+      subcategory: "",
+    }], departments, categories, subcategories);
+
+    const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)) as {
+      products: Array<Record<string, unknown>>;
+    };
+    expect(request.products[0]).toMatchObject({
+      brand: null,
+      sizeLabel: null,
+      department: null,
+      category: null,
+      subcategory: null,
+    });
+  });
 });

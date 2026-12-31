@@ -1,5 +1,5 @@
 import { supabaseBrowser } from "@/lib/supabase/browser";
-import type { CatalogueFieldSuggestion, CatalogueFieldValues } from "@/lib/shop-catalogue-enrichment";
+import { isCatalogueValueMissing, type CatalogueFieldSuggestion, type CatalogueFieldValues } from "@/lib/shop-catalogue-enrichment";
 
 type CatalogueCategoryOption = { department: string; name: string };
 type CatalogueSubcategoryOption = { department: string; category: string; name: string };
@@ -31,30 +31,53 @@ function withoutTrailingPunctuation(value: string): string {
   return value.replace(/[.!?]+$/, "");
 }
 
-function parseSuggestions(value: unknown, expectedIndexes: Set<number>): CatalogueFieldSuggestion[] {
-  if (!Array.isArray(value) || value.length !== expectedIndexes.size) {
+function parseSuggestions(
+  value: unknown,
+  expectedProducts: Array<CatalogueFieldValues & { index: number }>,
+): CatalogueFieldSuggestion[] {
+  if (!Array.isArray(value) || value.length !== expectedProducts.length) {
     throw new Error("Gemini returned an incomplete set of catalogue suggestions.");
   }
+  const expectedProductsByIndex = new Map(expectedProducts.map((product) => [product.index, product]));
   const seen = new Set<number>();
   const suggestions = value.map((entry) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
       throw new Error("Gemini returned an invalid catalogue suggestion.");
     }
     const row = entry as Record<string, unknown>;
-    if (typeof row.index !== "number" || !expectedIndexes.has(row.index) || seen.has(row.index)
+    const product = typeof row.index === "number" ? expectedProductsByIndex.get(row.index) : undefined;
+    const expectedAttributeFields = product?.attributeFields ?? [];
+    const rawAttributes = row.attributes === undefined && expectedAttributeFields.length === 0 ? {} : row.attributes;
+    if (!product || seen.has(product.index)
       || !isNullableText(row.brand) || !isNullableText(row.sizeLabel)
       || !isNullableText(row.department) || !isNullableText(row.category)
-      || !isNullableText(row.subcategory)) {
+      || !isNullableText(row.subcategory)
+      || !rawAttributes || typeof rawAttributes !== "object" || Array.isArray(rawAttributes)) {
       throw new Error("Gemini returned catalogue suggestions in an unexpected format.");
     }
-    seen.add(row.index);
+    seen.add(product.index);
+    const returnedAttributes = rawAttributes as Record<string, unknown>;
+    const expectedAttributeKeys = new Set(expectedAttributeFields.map((field) => field.key));
+    if (Object.keys(returnedAttributes).some((key) => !expectedAttributeKeys.has(key))
+      || expectedAttributeFields.some((field) => !isNullableText(returnedAttributes[field.key]))) {
+      throw new Error("Gemini returned catalogue attributes in an unexpected format.");
+    }
+    const attributes: Record<string, string | null> = {};
+    for (const field of expectedAttributeFields) {
+      const value = returnedAttributes[field.key] as string | null;
+      if (value !== null && (value.length > 100 || (field.options && !field.options.includes(value)))) {
+        throw new Error(`Gemini returned an invalid value for ${field.label}.`);
+      }
+      attributes[field.key] = value;
+    }
     return {
-      index: row.index,
+      index: product.index,
       brand: row.brand,
       sizeLabel: row.sizeLabel,
       department: row.department,
       category: row.category,
       subcategory: row.subcategory,
+      ...(expectedAttributeFields.length ? { attributes } : {}),
     };
   });
   return suggestions;
@@ -67,7 +90,6 @@ async function requestFallback(
     categories: CatalogueCategoryOption[];
     subcategories: CatalogueSubcategoryOption[];
   },
-  expectedIndexes: Set<number>,
   edgeFailure?: string,
 ): Promise<{ suggestions: CatalogueFieldSuggestion[]; provider: string }> {
   let response: Response;
@@ -94,7 +116,7 @@ async function requestFallback(
   if (typeof result.provider !== "string" || !result.provider) {
     throw new Error("The fallback AI response did not identify its provider.");
   }
-  return { suggestions: parseSuggestions(result.suggestions, expectedIndexes), provider: result.provider };
+  return { suggestions: parseSuggestions(result.suggestions, body.products), provider: result.provider };
 }
 
 export async function suggestCatalogueFields(
@@ -103,12 +125,26 @@ export async function suggestCatalogueFields(
   categories: CatalogueCategoryOption[],
   subcategories: CatalogueSubcategoryOption[] = [],
 ): Promise<CatalogueSuggestionResult> {
-  const requests = products.flatMap((product, index) => (
-    !product.brand?.trim() || !product.sizeLabel?.trim() || !product.department?.trim() || !product.category?.trim()
-      || (product.subcategory !== undefined && !product.subcategory?.trim())
-      ? [{ index, ...product, subcategory: product.subcategory ?? null }]
-      : []
-  ));
+  const requests = products.flatMap((product, index) => {
+    const attributeFields = (product.attributeFields ?? []).filter((field) => (
+      isCatalogueValueMissing(product.attributes?.[field.key])
+    ));
+    const hasMissingCoreField = isCatalogueValueMissing(product.brand) || isCatalogueValueMissing(product.sizeLabel)
+      || isCatalogueValueMissing(product.department) || isCatalogueValueMissing(product.category)
+      || (product.subcategory !== undefined && isCatalogueValueMissing(product.subcategory));
+    if (!hasMissingCoreField && attributeFields.length === 0) return [];
+    return [{
+      index,
+      name: product.name,
+      description: product.description,
+      brand: isCatalogueValueMissing(product.brand) ? null : product.brand,
+      sizeLabel: isCatalogueValueMissing(product.sizeLabel) ? null : product.sizeLabel,
+      department: isCatalogueValueMissing(product.department) ? null : product.department,
+      category: isCatalogueValueMissing(product.category) ? null : product.category,
+      subcategory: isCatalogueValueMissing(product.subcategory) ? null : product.subcategory,
+      attributeFields,
+    }];
+  });
   if (!requests.length) return { suggestions: [], provider: "Gemini" };
   const allSuggestions: CatalogueFieldSuggestion[] = [];
   const providers = new Set<string>();
@@ -116,10 +152,9 @@ export async function suggestCatalogueFields(
   for (let offset = 0; offset < requests.length; offset += MAX_PRODUCTS_PER_REQUEST) {
     const batch = requests.slice(offset, offset + MAX_PRODUCTS_PER_REQUEST);
     const body = { products: batch, departments, categories, subcategories };
-    const expectedIndexes = new Set(batch.map((product) => product.index));
     let fallbackFailure: unknown;
     try {
-      const fallback = await requestFallback(body, expectedIndexes);
+      const fallback = await requestFallback(body);
       allSuggestions.push(...fallback.suggestions);
       providers.add(fallback.provider);
       continue;
@@ -156,7 +191,7 @@ export async function suggestCatalogueFields(
         throw new Error("Gemini returned an invalid catalogue response.");
       }
       const result = data as Record<string, unknown>;
-      allSuggestions.push(...parseSuggestions(result.suggestions, expectedIndexes));
+      allSuggestions.push(...parseSuggestions(result.suggestions, batch));
       providers.add("Gemini");
     } catch (error) {
       const edgeFailureMessage = error instanceof Error ? error.message : "Gemini returned an invalid catalogue response.";

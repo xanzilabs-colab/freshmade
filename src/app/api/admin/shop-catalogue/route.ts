@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { normalizeCatalogueImport } from "@/lib/shop-catalogue-import";
 import { getCatalogueProductIdsForBrandRemoval, getUniqueCatalogueBrands } from "@/lib/shop-catalogue-filter";
+import { isCatalogueValueMissing } from "@/lib/shop-catalogue-enrichment";
 import {
   isMissingShopCatalogueProductAttributesColumn,
   isMissingShopCatalogueProductSubcategoryColumn,
@@ -58,12 +59,28 @@ const BulkRemoveByBrand = z.object({
   mode: z.enum(["selected", "unselected"]),
 });
 
+const ProductEnrichment = z.object({
+  id: z.string().uuid(),
+  brand: z.string().trim().min(1).max(100).optional(),
+  sizeLabel: z.string().trim().min(1).max(80).optional(),
+  departmentId: z.string().uuid().optional(),
+  categoryId: z.string().uuid().optional(),
+  subcategoryId: z.string().uuid().optional(),
+  attributes: z.record(z.string().trim().min(1).max(50), z.string().trim().min(1).max(100)).optional(),
+});
+
 const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("department"), department: Department }),
   z.object({ action: z.literal("category"), category: Category }),
   z.object({ action: z.literal("subcategory"), subcategory: Subcategory }),
   z.object({ action: z.literal("product"), product: Product }),
   z.object({ action: z.literal("import"), data: z.unknown() }),
+  z.object({ action: z.literal("bulkEnrich"), products: z.array(ProductEnrichment).min(1).max(16) })
+    .superRefine((input, context) => {
+      if (new Set(input.products.map((product) => product.id)).size !== input.products.length) {
+        context.addIssue({ code: "custom", path: ["products"], message: "Product IDs must be unique." });
+      }
+    }),
   BulkRemoveByBrand,
 ]);
 
@@ -315,6 +332,97 @@ export async function POST(request: Request) {
       if (error?.code === "23505") throw new HttpError(409, "That barcode or external ID is already assigned.");
       if (error) throw error;
       return Response.json({ saved: true });
+    }
+    if (input.action === "bulkEnrich") {
+      const ids = input.products.map((product) => product.id);
+      const { data: existingProducts, error: productsError } = await admin.from("shop_catalogue_products")
+        .select("id,brand,size_label,department_id,category_id,subcategory_id,attributes")
+        .in("id", ids);
+      if (productsError) throw productsError;
+      if ((existingProducts ?? []).length !== ids.length) throw new HttpError(404, "One or more catalogue products no longer exist.");
+
+      const categoryIds = [...new Set([
+        ...existingProducts.map((product) => product.category_id),
+        ...input.products.map((product) => product.categoryId ?? null),
+      ].filter((id): id is string => Boolean(id)))];
+      const subcategoryIds = [...new Set([
+        ...existingProducts.map((product) => product.subcategory_id),
+        ...input.products.map((product) => product.subcategoryId ?? null),
+      ].filter((id): id is string => Boolean(id)))];
+      const departmentIds = [...new Set(input.products.flatMap((product) => product.departmentId ? [product.departmentId] : []))];
+
+      const categoryRows = categoryIds.length
+        ? await admin.from("shop_catalogue_categories").select("id,department_id").in("id", categoryIds).eq("is_active", true)
+        : { data: [], error: null };
+      if (categoryRows.error) throw categoryRows.error;
+      const subcategoryRows = subcategoryIds.length
+        ? await admin.from("shop_catalogue_subcategories").select("id,category_id").in("id", subcategoryIds).eq("is_active", true)
+        : { data: [], error: null };
+      if (subcategoryRows.error) throw subcategoryRows.error;
+      const departmentRows = departmentIds.length
+        ? await admin.from("shop_catalogue_departments").select("id").in("id", departmentIds).eq("is_active", true)
+        : { data: [], error: null };
+      if (departmentRows.error) throw departmentRows.error;
+
+      const currentById = new Map(existingProducts.map((product) => [product.id, product]));
+      const categoriesById = new Map((categoryRows.data ?? []).map((category) => [category.id, category]));
+      const subcategoriesById = new Map((subcategoryRows.data ?? []).map((subcategory) => [subcategory.id, subcategory]));
+      const activeDepartmentIds = new Set((departmentRows.data ?? []).map((department) => department.id));
+      let updated = 0;
+      let fieldsFilled = 0;
+      for (const product of input.products) {
+        const current = currentById.get(product.id);
+        if (!current) throw new HttpError(404, "A catalogue product no longer exists.");
+        const values: {
+          brand?: string;
+          size_label?: string;
+          department_id?: string;
+          category_id?: string;
+          subcategory_id?: string;
+          attributes?: Record<string, string>;
+        } = {};
+        if (isCatalogueValueMissing(current.brand) && product.brand) values.brand = product.brand;
+        if (isCatalogueValueMissing(current.size_label) && product.sizeLabel) values.size_label = product.sizeLabel;
+
+        const categoryId = current.category_id ?? product.categoryId ?? null;
+        const category = categoryId ? categoriesById.get(categoryId) : undefined;
+        let departmentId = current.department_id ?? product.departmentId ?? null;
+        if (!departmentId && category) departmentId = category.department_id;
+        const validDepartment = !product.departmentId || current.department_id || activeDepartmentIds.has(product.departmentId);
+        const validCategory = !categoryId || Boolean(category && category.department_id === departmentId);
+        if (validDepartment && validCategory) {
+          if (!current.department_id && departmentId
+            && (category ? category.department_id === departmentId : activeDepartmentIds.has(departmentId))) {
+            values.department_id = departmentId;
+          }
+          if (!current.category_id && product.categoryId && category?.department_id === departmentId) {
+            values.category_id = product.categoryId;
+          }
+          const finalCategoryId = current.category_id ?? values.category_id ?? null;
+          const subcategoryId = current.subcategory_id ?? product.subcategoryId ?? null;
+          const subcategory = subcategoryId ? subcategoriesById.get(subcategoryId) : undefined;
+          if (!current.subcategory_id && product.subcategoryId && subcategory?.category_id === finalCategoryId) {
+            values.subcategory_id = product.subcategoryId;
+          }
+        }
+
+        const attributes = { ...(current.attributes ?? {}) };
+        let attributesChanged = false;
+        for (const [key, value] of Object.entries(product.attributes ?? {})) {
+          if (isCatalogueValueMissing(attributes[key])) {
+            attributes[key] = value;
+            attributesChanged = true;
+          }
+        }
+        if (attributesChanged) values.attributes = attributes;
+        if (Object.keys(values).length === 0) continue;
+        const { error } = await admin.from("shop_catalogue_products").update(values).eq("id", product.id);
+        if (error) throw error;
+        updated += 1;
+        fieldsFilled += Object.keys(values).filter((key) => key !== "attributes").length
+          + Object.keys(product.attributes ?? {}).filter((key) => attributes[key] !== current.attributes?.[key]).length;
+      }
+      return Response.json({ updated, fieldsFilled });
     }
     if (input.action === "bulkRemoveByBrand") {
       const products = await getActiveProductsInCategory(admin, input.categoryId);

@@ -173,6 +173,47 @@ describe("Shop catalogue AI fallbacks", () => {
     );
   });
 
+  it("validates generated values against the requested attribute options", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            suggestions: [{
+              index: 0,
+              brand: "Example",
+              sizeLabel: "750ml",
+              department: "Liquor",
+              category: "Wine",
+              subcategory: "Sparkling",
+              attributes: { packaging: "Bottle" },
+            }],
+          }),
+        },
+      }],
+    }), { status: 200 }));
+
+    const result = await suggestCatalogueFieldsWithFallback({
+      products: [{
+        index: 0,
+        name: "Example Sparkling Wine 750ml",
+        brand: "Example",
+        sizeLabel: "750ml",
+        department: "Liquor",
+        category: "Wine",
+        subcategory: "Sparkling",
+        attributeFields: [{ key: "packaging", label: "Packaging", options: ["Bottle", "Can", "Box"] }],
+      }],
+      departments: ["Liquor"],
+      categories: [{ department: "Liquor", name: "Wine" }],
+      subcategories: [{ department: "Liquor", category: "Wine", name: "Sparkling" }],
+    }, { groq: "test-groq-key" }, fetchMock);
+
+    expect(result.suggestions[0].attributes).toEqual({ packaging: "Bottle" });
+    const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)) as { messages: Array<{ content: string }> };
+    expect(request.messages[0].content).toContain("attributeFields");
+    expect(request.messages[0].content).toContain("Never guess dietary, packaging, sweetness");
+  });
+
   it("keeps the complete 1,260-subcategory hierarchy compact enough for provider requests", async () => {
     const departments = Array.from({ length: 33 }, (_, index) => `Department ${index}`);
     const categories = Array.from({ length: 323 }, (_, index) => ({

@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Loader } from "@/components/ui/loader";
 import { displayProductName } from "@/lib/product-display";
 import { filterExistingCatalogueRows, normalizeCatalogueImport, parseCatalogueJson, type CatalogueImportRow } from "@/lib/shop-catalogue-import";
-import { filterShopCatalogueProducts } from "@/lib/shop-catalogue-filter";
-import { applyCatalogueFieldSuggestions } from "@/lib/shop-catalogue-enrichment";
+import { filterShopCatalogueProducts, sortShopCatalogueProducts, type ShopCatalogueSort } from "@/lib/shop-catalogue-filter";
+import { applyCatalogueFieldSuggestions, isCatalogueValueMissing } from "@/lib/shop-catalogue-enrichment";
 import { suggestCatalogueFields } from "@/lib/shop-catalogue-gemini";
 import { prioritizeShopCatalogueDepartments, shopCatalogueDepartmentLabel } from "@/lib/shop-catalogue-labels";
 import { FILTERS } from "@/lib/shop/filters";
@@ -35,6 +35,29 @@ const emptyProduct = {
   sourceUrl: "", price: "", imagePath: "", departmentId: "", categoryId: "", subcategoryId: "", isActive: true,
   attributes: {} as Record<string, string>,
 };
+const productSortOptions: { value: ShopCatalogueSort; label: string }[] = [
+  { value: "name-asc", label: "Name (A-Z)" },
+  { value: "name-desc", label: "Name (Z-A)" },
+  { value: "price-asc", label: "Price (low to high)" },
+  { value: "price-desc", label: "Price (high to low)" },
+  { value: "brand-asc", label: "Brand (A-Z)" },
+  { value: "department-asc", label: "Department (A-Z)" },
+  { value: "category-asc", label: "Category (A-Z)" },
+];
+
+function getCatalogueAttributeGroup(departmentName: string | null | undefined): GroupKey {
+  const normalizedDepartment = departmentName?.toLocaleLowerCase() ?? "";
+  return /butchery/.test(normalizedDepartment) ? "butchery"
+    : /liquor|wine|beer|alcohol/.test(normalizedDepartment) ? "liquor"
+      : /hubbly|vape|nicotine/.test(normalizedDepartment) ? "hubbly"
+        : /drink|beverage/.test(normalizedDepartment) ? "drinks"
+          : /live|poultry/.test(normalizedDepartment) ? "livestock"
+            : /grocery|groceries|food|bakery|dairy|maize|snack|pantry/.test(normalizedDepartment) ? "groceries" : "all";
+}
+
+function getCatalogueAttributeFields(departmentName: string | null | undefined) {
+  return FILTERS[getCatalogueAttributeGroup(departmentName)].filter((field) => field.key !== "brand" && field.key !== "size");
+}
 
 export function AdminShopCatalogue() {
   const fileInput = useRef<HTMLInputElement>(null);
@@ -56,9 +79,12 @@ export function AdminShopCatalogue() {
   const [departmentFilter, setDepartmentFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [subcategoryFilter, setSubcategoryFilter] = useState("");
+  const [productSort, setProductSort] = useState<ShopCatalogueSort>("name-asc");
   const [reviews, setReviews] = useState<CatalogueReview[]>([]);
   const [reviewSubcategory, setReviewSubcategory] = useState<Record<string, string>>({});
   const [fillingFields, setFillingFields] = useState(false);
+  const [fillingCatalogueFields, setFillingCatalogueFields] = useState(false);
+  const [catalogueFillProgress, setCatalogueFillProgress] = useState("");
   const [fillingReviewId, setFillingReviewId] = useState("");
   const [categoryBrands, setCategoryBrands] = useState<string[]>([]);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
@@ -452,21 +478,167 @@ export function AdminShopCatalogue() {
   const taxonomyDepartments = prioritizeShopCatalogueDepartments(data?.departments ?? []);
   const taxonomyDepartment = taxonomyDepartments.find((item) => item.id === taxonomyDepartmentId) ?? taxonomyDepartments[0] ?? null;
   const taxonomyCategories = taxonomyDepartment ? categoriesForDepartment(taxonomyDepartment.id) : [];
-  const visibleProducts = filterShopCatalogueProducts(
-    data?.products ?? [],
-    filter,
-    departmentFilter,
-    categoryFilter,
+  const visibleProducts = sortShopCatalogueProducts(
+    filterShopCatalogueProducts(
+      data?.products ?? [],
+      filter,
+      departmentFilter,
+      categoryFilter,
+      data?.departments ?? [],
+      data?.categories ?? [],
+      data?.subcategories ?? [],
+    ).filter((item) => !subcategoryFilter || item.subcategory_id === subcategoryFilter),
+    productSort,
     data?.departments ?? [],
     data?.categories ?? [],
-  ).filter((item) => !subcategoryFilter || item.subcategory_id === subcategoryFilter);
+  );
   const selectedProductDepartment = data?.departments.find((item) => item.id === product.departmentId)?.name.toLocaleLowerCase() ?? "";
-  const productAttributeGroup: GroupKey = /butchery/.test(selectedProductDepartment) ? "butchery"
-    : /liquor|wine|beer|alcohol/.test(selectedProductDepartment) ? "liquor"
-      : /hubbly|vape|nicotine/.test(selectedProductDepartment) ? "hubbly"
-        : /drink|beverage/.test(selectedProductDepartment) ? "drinks"
-          : /live|poultry/.test(selectedProductDepartment) ? "livestock" : "groceries";
-  const productAttributeFields = FILTERS[productAttributeGroup].filter((field) => field.key !== "brand" && field.key !== "size");
+  const productAttributeFields = getCatalogueAttributeFields(selectedProductDepartment);
+
+  async function fillVisibleCatalogueFields() {
+    if (!data || busy || fillingCatalogueFields || visibleProducts.length === 0) return;
+    const productsToCheck = [...visibleProducts];
+    const batchSize = 16;
+    let checked = 0;
+    let updated = 0;
+    let skipped = 0;
+    let fieldsFilled = 0;
+    let failure = "";
+    let refreshAfterFailure = false;
+    const providers = new Set<string>();
+    setBusy(true);
+    setFillingCatalogueFields(true);
+    setError("");
+    setMessage("");
+    try {
+      const taxonomy = activeTaxonomy();
+      for (let offset = 0; offset < productsToCheck.length; offset += batchSize) {
+        const batch = productsToCheck.slice(offset, offset + batchSize);
+        const rows = batch.map((item) => {
+          const category = data.categories.find((candidate) => candidate.id === item.category_id);
+          const departmentId = item.department_id ?? category?.department_id ?? null;
+          const department = data.departments.find((candidate) => candidate.id === departmentId);
+          const subcategory = data.subcategories.find((candidate) => candidate.id === item.subcategory_id);
+          const attributeFields = (department ? getCatalogueAttributeFields(department.name) : [])
+            .filter((field) => isCatalogueValueMissing(item.attributes?.[field.key]))
+            .map(({ key, label, options }) => ({ key, label, ...(options ? { options } : {}) }));
+          return {
+            name: item.name,
+            description: item.description,
+            brand: item.brand,
+            sizeLabel: item.size_label,
+            department: department?.name ?? null,
+            category: category?.name ?? null,
+            subcategory: subcategory?.name ?? null,
+            attributes: item.attributes ?? {},
+            attributeFields,
+          };
+        });
+        const end = Math.min(offset + batch.length, productsToCheck.length);
+        setCatalogueFillProgress(`Checking products ${offset + 1}-${end} of ${productsToCheck.length} in batches of 16…`);
+        const { suggestions, provider } = await suggestCatalogueFields(rows, ...taxonomy);
+        if (suggestions.length) providers.add(provider);
+        let enrichedRows = applyCatalogueFieldSuggestions(rows, suggestions);
+        const newlyApplicableRows = enrichedRows.map((row, index) => ({
+          ...row,
+          attributeFields: rows[index].attributeFields.length || isCatalogueValueMissing(row.department)
+            ? []
+            : getCatalogueAttributeFields(row.department)
+              .filter((field) => isCatalogueValueMissing(row.attributes?.[field.key]))
+              .map(({ key, label, options }) => ({ key, label, ...(options ? { options } : {}) })),
+        }));
+        if (newlyApplicableRows.some((row) => row.attributeFields.length > 0)) {
+          const attributeSuggestions = await suggestCatalogueFields(newlyApplicableRows, ...taxonomy);
+          if (attributeSuggestions.suggestions.length) providers.add(attributeSuggestions.provider);
+          enrichedRows = applyCatalogueFieldSuggestions(newlyApplicableRows, attributeSuggestions.suggestions);
+        }
+        enrichedRows = enrichedRows.map((row, index) => ({
+          ...row,
+          attributeFields: [...rows[index].attributeFields, ...(row.attributeFields ?? [])],
+        }));
+        checked += batch.length;
+        const updates: Array<{
+          id: string;
+          brand?: string;
+          sizeLabel?: string;
+          departmentId?: string;
+          categoryId?: string;
+          subcategoryId?: string;
+          attributes?: Record<string, string>;
+        }> = [];
+
+        batch.forEach((item, index) => {
+          const enriched = enrichedRows[index];
+          const category = data.categories.find((candidate) => candidate.id === item.category_id);
+          const departmentId = item.department_id ?? category?.department_id
+            ?? data.departments.find((candidate) => candidate.is_active && candidate.name === enriched.department)?.id;
+          const categoryId = item.category_id ?? data.categories.find((candidate) => (
+            candidate.is_active && candidate.department_id === departmentId && candidate.name === enriched.category
+          ))?.id;
+          const subcategoryId = item.subcategory_id ?? data.subcategories.find((candidate) => (
+            candidate.is_active && candidate.category_id === categoryId && candidate.name === enriched.subcategory
+          ))?.id;
+          const brand = enriched.brand?.trim();
+          const sizeLabel = enriched.sizeLabel?.trim();
+          const attributes = Object.fromEntries((enriched.attributeFields ?? []).flatMap((field) => {
+            const value = enriched.attributes?.[field.key];
+            return isCatalogueValueMissing(item.attributes?.[field.key]) && !isCatalogueValueMissing(value)
+              ? [[field.key, value.trim()]]
+              : [];
+          }));
+          const update = {
+            id: item.id,
+            ...(isCatalogueValueMissing(item.brand) && brand ? { brand } : {}),
+            ...(isCatalogueValueMissing(item.size_label) && sizeLabel ? { sizeLabel } : {}),
+            ...(!item.department_id && departmentId ? { departmentId } : {}),
+            ...(!item.category_id && categoryId ? { categoryId } : {}),
+            ...(!item.subcategory_id && subcategoryId ? { subcategoryId } : {}),
+            ...(Object.keys(attributes).length ? { attributes } : {}),
+          };
+          if (Object.keys(update).length > 1) updates.push(update);
+        });
+
+        if (updates.length) {
+          setCatalogueFillProgress(`Saving AI-filled fields for ${updates.length} of ${batch.length} products in this batch…`);
+          refreshAfterFailure = true;
+          const response = await fetch("/api/admin/shop-catalogue", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "bulkEnrich", products: updates }),
+          });
+          const result = await response.json() as { updated?: number; fieldsFilled?: number; error?: string };
+          if (!response.ok) throw new Error(result.error ?? "Could not save the AI-filled catalogue fields.");
+          const batchUpdated = result.updated ?? 0;
+          updated += batchUpdated;
+          fieldsFilled += result.fieldsFilled ?? 0;
+          skipped += batch.length - batchUpdated;
+        } else {
+          skipped += batch.length;
+        }
+      }
+    } catch (reason) {
+      failure = reason instanceof Error ? reason.message : "AI could not fill the visible catalogue products.";
+    }
+
+    if (updated > 0 || refreshAfterFailure) {
+      try {
+        await load();
+      } catch (reason) {
+        const refreshError = reason instanceof Error ? reason.message : "Could not reload the updated catalogue.";
+        failure = failure ? `${failure} Catalogue refresh also failed: ${refreshError}` : `Catalogue fields were saved, but refresh failed: ${refreshError}`;
+      }
+    }
+    if (failure) {
+      setCatalogueFillProgress(`Stopped after checking ${checked} of ${productsToCheck.length}. Any saved changes were refreshed.`);
+      setError(failure);
+    } else {
+      const provider = providers.size ? ` using ${[...providers].join(" + ")}` : "";
+      setCatalogueFillProgress("");
+      setMessage(`Checked ${checked} visible products${provider}; filled ${fieldsFilled} fields across ${updated} products and skipped ${skipped}.`);
+    }
+    setBusy(false);
+    setFillingCatalogueFields(false);
+  }
 
   return <main className="admin-main">
     <div className="admin-page-heading">
@@ -677,12 +849,18 @@ export function AdminShopCatalogue() {
             key={item.id}
             className={taxonomyDepartment?.id === item.id ? "is-selected" : ""}
             aria-pressed={taxonomyDepartment?.id === item.id}
-            onClick={() => setTaxonomyDepartmentId(item.id)}
+            onClick={() => {
+              setTaxonomyDepartmentId(item.id);
+              setDepartmentFilter(item.id);
+              setCategoryFilter("");
+              setSubcategoryFilter("");
+            }}
           >
             <span>{shopCatalogueDepartmentLabel(item.name)}</span>
             <small>{categoriesForDepartment(item.id).length} categories</small>
           </button>)}
         </nav>
+        <p className="text-sm text-[var(--text-2)]">Select a department to filter its products below. Use the product filters to narrow by category or subcategory.</p>
         <section className="admin-shopcatalogue-category-panel" aria-live="polite">
           <header className="admin-shopcatalogue-category-heading">
             <div>
@@ -820,6 +998,7 @@ export function AdminShopCatalogue() {
           <select value={departmentFilter} onChange={(event) => {
             const nextDepartmentId = event.target.value;
             setDepartmentFilter(nextDepartmentId);
+            if (nextDepartmentId) setTaxonomyDepartmentId(nextDepartmentId);
             if (categoryFilter && nextDepartmentId && !categoriesForDepartment(nextDepartmentId).some((item) => item.id === categoryFilter)) {
               setCategoryFilter("");
               setSubcategoryFilter("");
@@ -830,13 +1009,36 @@ export function AdminShopCatalogue() {
           </select>
         </label>
         <label className="grid gap-1 text-sm font-semibold">Category
-          <select value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setSubcategoryFilter(""); }}>
+          <select value={categoryFilter} onChange={(event) => {
+            const nextCategoryId = event.target.value;
+            setCategoryFilter(nextCategoryId);
+            setSubcategoryFilter("");
+            const nextCategory = data?.categories.find((item) => item.id === nextCategoryId);
+            if (nextCategory) {
+              setDepartmentFilter(nextCategory.department_id);
+              setTaxonomyDepartmentId(nextCategory.department_id);
+            }
+          }}>
             <option value="">All categories</option>
-            {filterCategories.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+            {filterCategories.map((item) => {
+              const department = data?.departments.find((candidate) => candidate.id === item.department_id);
+              const label = departmentFilter ? item.name : `${department ? shopCatalogueDepartmentLabel(department.name) : "Department"} / ${item.name}`;
+              return <option value={item.id} key={item.id}>{label}</option>;
+            })}
           </select>
         </label>
         <label className="grid gap-1 text-sm font-semibold">Subcategory
-          <select value={subcategoryFilter} onChange={(event) => setSubcategoryFilter(event.target.value)}>
+          <select value={subcategoryFilter} onChange={(event) => {
+            const nextSubcategoryId = event.target.value;
+            setSubcategoryFilter(nextSubcategoryId);
+            const nextSubcategory = data?.subcategories.find((item) => item.id === nextSubcategoryId);
+            const nextCategory = nextSubcategory && data?.categories.find((item) => item.id === nextSubcategory.category_id);
+            if (nextCategory) {
+              setCategoryFilter(nextCategory.id);
+              setDepartmentFilter(nextCategory.department_id);
+              setTaxonomyDepartmentId(nextCategory.department_id);
+            }
+          }}>
             <option value="">All subcategories</option>
             {filterSubcategories.map((item) => {
               const category = data?.categories.find((candidate) => candidate.id === item.category_id);
@@ -849,7 +1051,15 @@ export function AdminShopCatalogue() {
           </select>
         </label>
         <label className="grid gap-1 text-sm font-semibold">Search catalogue
-          <input placeholder="Name, brand, department, category…" value={filter} onChange={(event) => setFilter(event.target.value)} />
+          <input placeholder="Name, brand, department, category, subcategory…" value={filter} onChange={(event) => setFilter(event.target.value)} />
+        </label>
+        <label className="grid gap-1 text-sm font-semibold">Sort by
+          <select value={productSort} onChange={(event) => {
+            const nextSort = productSortOptions.find((option) => option.value === event.target.value)?.value;
+            if (nextSort) setProductSort(nextSort);
+          }}>
+            {productSortOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
+          </select>
         </label>
       </div>
       {(filter || departmentFilter || categoryFilter || subcategoryFilter) && <button type="button" className="btn btn-secondary w-fit" onClick={() => {
@@ -885,7 +1095,20 @@ export function AdminShopCatalogue() {
           Keep selected / remove unselected
         </button>
       </div>}
-      <div className="admin-shopcatalogue-products">{visibleProducts.map((item) => <article key={item.id}>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className="btn btn-primary w-fit"
+          disabled={busy || fillingFields || visibleProducts.length === 0}
+          aria-busy={fillingCatalogueFields}
+          onClick={() => void fillVisibleCatalogueFields()}
+        >{fillingCatalogueFields ? "AI filling missing fields…" : "AI fill missing fields"}</button>
+        <p className="text-sm text-[var(--text-2)]">Uses the current filtered and sorted list, 16 products at a time. Only missing, relevant fields are filled.</p>
+        {catalogueFillProgress && <p className="w-full text-sm text-[var(--text-2)]" role="status" aria-live="polite">{catalogueFillProgress}</p>}
+      </div>
+      <div className="admin-shopcatalogue-products">{visibleProducts.length === 0
+        ? <p className="admin-shopcatalogue-empty">No products match these filters. Try changing or clearing them.</p>
+        : visibleProducts.map((item) => <article key={item.id}>
         <div className="admin-shopcatalogue-product-image">
           {item.image_path
             ? <img src={item.image_path} alt="" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = "none"; }} />

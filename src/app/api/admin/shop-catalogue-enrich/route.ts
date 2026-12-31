@@ -9,11 +9,17 @@ const Input = z.object({
   products: z.array(z.object({
     index: z.number().int(),
     name: z.string().trim().min(1).max(160),
+    description: z.string().max(1_000).nullable().optional(),
     brand: z.string().max(100).nullable(),
     sizeLabel: z.string().max(80).nullable(),
     department: z.string().max(120).nullable(),
     category: z.string().max(120).nullable(),
     subcategory: z.string().max(160).nullable(),
+    attributeFields: z.array(z.object({
+      key: z.string().trim().min(1).max(50),
+      label: z.string().trim().min(1).max(80),
+      options: z.array(z.string().max(100)).max(100).optional(),
+    })).max(30).default([]),
   })).min(1).max(200),
   departments: z.array(z.string().max(120)).max(200),
   categories: z.array(z.object({

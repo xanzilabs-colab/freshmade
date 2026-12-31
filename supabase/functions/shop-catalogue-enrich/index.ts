@@ -4,15 +4,20 @@ import { preflight, respond, serviceClient } from "../_shared/http.ts";
 type ProductInput = {
   index: number;
   name: string;
+  description?: string | null;
   brand: string | null;
   sizeLabel: string | null;
   department: string | null;
   category: string | null;
   subcategory: string | null;
+  attributeFields: ProductAttributeField[];
 };
+type ProductAttributeField = { key: string; label: string; options?: string[] };
 type CategoryInput = { department: string; name: string };
 type SubcategoryInput = { department: string; category: string; name: string };
-type Suggestion = Omit<ProductInput, "name">;
+type Suggestion = Omit<ProductInput, "name" | "description" | "attributeFields"> & {
+  attributes?: Record<string, string | null>;
+};
 
 class HttpError extends Error {
   constructor(readonly status: number, message: string) {
@@ -66,14 +71,40 @@ function validateInput(value: unknown): {
       || typeof row.name !== "string" || row.name.trim().length < 1 || row.name.length > 160) {
       throw new HttpError(400, "Each product needs a valid index and name.");
     }
+    const attributeFields = row.attributeFields === undefined ? [] : row.attributeFields;
+    if (!Array.isArray(attributeFields) || attributeFields.length > 30) {
+      throw new HttpError(400, "The product attribute field list is invalid.");
+    }
+    const validatedAttributeFields = attributeFields.map((entry) => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+        throw new HttpError(400, "The product attribute field list is invalid.");
+      }
+      const field = entry as Record<string, unknown>;
+      if (typeof field.key !== "string" || !field.key.trim() || field.key.length > 50
+        || typeof field.label !== "string" || !field.label.trim() || field.label.length > 80
+        || (field.options !== undefined && (!Array.isArray(field.options) || field.options.length > 100
+          || field.options.some((option) => typeof option !== "string" || option.length > 100)))) {
+        throw new HttpError(400, "The product attribute field list is invalid.");
+      }
+      return {
+        key: field.key.trim(),
+        label: field.label.trim(),
+        ...(field.options ? { options: field.options as string[] } : {}),
+      };
+    });
+    if (new Set(validatedAttributeFields.map((field) => field.key)).size !== validatedAttributeFields.length) {
+      throw new HttpError(400, "Product attribute field keys must be unique.");
+    }
     return {
       index: row.index,
       name: row.name.trim(),
+      ...(row.description === undefined ? {} : { description: nullableText(row.description, "description") }),
       brand: nullableText(row.brand, "brand"),
       sizeLabel: nullableText(row.sizeLabel, "size"),
       department: nullableText(row.department, "department"),
       category: nullableText(row.category, "category"),
       subcategory: nullableText(row.subcategory, "subcategory"),
+      attributeFields: validatedAttributeFields,
     };
   });
   if (new Set(products.map((product) => product.index)).size !== products.length) {
@@ -103,6 +134,24 @@ function validateSuggestions(
     const departmentSuggestion = nullableText(row.department, "department", 500);
     const categorySuggestion = nullableText(row.category, "category", 500);
     const subcategorySuggestion = nullableText(row.subcategory, "subcategory", 500);
+    const attributeFields = product.attributeFields ?? [];
+    const rawAttributes = row.attributes === undefined && attributeFields.length === 0 ? {} : row.attributes;
+    if (!rawAttributes || typeof rawAttributes !== "object" || Array.isArray(rawAttributes)) {
+      throw new Error("Gemini returned invalid product attributes.");
+    }
+    const returnedAttributes = rawAttributes as Record<string, unknown>;
+    const expectedAttributeKeys = new Set(attributeFields.map((field) => field.key));
+    if (Object.keys(returnedAttributes).some((key) => !expectedAttributeKeys.has(key))) {
+      throw new Error("Gemini returned unexpected product attributes.");
+    }
+    const attributes: Record<string, string | null> = {};
+    for (const field of attributeFields) {
+      const attribute = nullableText(returnedAttributes[field.key], field.label, 500);
+      if (attribute !== null && (attribute.length > 100 || (field.options && !field.options.includes(attribute)))) {
+        throw new Error(`Gemini returned an invalid value for ${field.label}.`);
+      }
+      attributes[field.key] = attribute;
+    }
     const department = product.department ?? departmentSuggestion;
     const category = product.category ?? categorySuggestion;
     const subcategory = product.subcategory ?? subcategorySuggestion;
@@ -132,6 +181,7 @@ function validateSuggestions(
       department,
       category,
       subcategory,
+      ...(attributeFields.length ? { attributes } : {}),
     };
   });
 }
@@ -175,11 +225,12 @@ Deno.serve(async (request) => {
       const batch = input.products.slice(offset, offset + 25);
       const prompt = [
         "Fill only missing product details for the shop catalogue using the product name and any existing details.",
-        "Return a JSON array, one object per input, with exactly these keys: index, brand, sizeLabel, department, category, subcategory.",
+        "Return a JSON array, one object per input, with exactly these keys: index, brand, sizeLabel, department, category, subcategory, attributes.",
         "Copy all non-null existing fields exactly. Never overwrite or guess a value that is already present.",
         "Infer brand from the leading brand phrase when clear. Example: White Star Super Maize Meal 1kg has brand White Star Super and sizeLabel 1kg. Extract package quantity or size from the name (examples: 700g, 2L, 6 x 330ml); otherwise return null.",
         "For department choose an exact name from the supplied department list, or null if none fits.",
         "Choose exact names only from the supplied hierarchy; return null when no suitable value exists.",
+        "For each product, attributes must contain exactly the keys listed in its attributeFields. Use an exact listed option when options are provided. Only fill a value when clearly supported by the product name, description, or supplied details; return null if irrelevant, unclear, or not specified. Never guess dietary, packaging, sweetness, or other product facts.",
         "Do not invent departments, categories, brands, sizes, or product facts.",
         `Hierarchy as [department, [[category, [subcategories]]]]: ${JSON.stringify(compactHierarchy(input))}`,
         `Products: ${JSON.stringify(batch)}`,

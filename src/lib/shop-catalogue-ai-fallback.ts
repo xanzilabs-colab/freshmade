@@ -56,6 +56,24 @@ function validateSuggestions(value: unknown, input: CatalogueFallbackInput, prod
     const departmentSuggestion = nullableText(row.department, "department");
     const categorySuggestion = nullableText(row.category, "category");
     const subcategorySuggestion = nullableText(row.subcategory, "subcategory");
+    const attributeFields = product.attributeFields ?? [];
+    const rawAttributes = row.attributes === undefined && attributeFields.length === 0 ? {} : row.attributes;
+    if (!rawAttributes || typeof rawAttributes !== "object" || Array.isArray(rawAttributes)) {
+      throw new Error("The fallback model returned invalid product attributes.");
+    }
+    const returnedAttributes = rawAttributes as Record<string, unknown>;
+    const expectedAttributeKeys = new Set(attributeFields.map((field) => field.key));
+    if (Object.keys(returnedAttributes).some((key) => !expectedAttributeKeys.has(key))) {
+      throw new Error("The fallback model returned unexpected product attributes.");
+    }
+    const attributes: Record<string, string | null> = {};
+    for (const field of attributeFields) {
+      const value = nullableText(returnedAttributes[field.key], field.label);
+      if (value !== null && (value.length > 100 || (field.options && !field.options.includes(value)))) {
+        throw new Error(`The fallback model returned an invalid value for ${field.label}.`);
+      }
+      attributes[field.key] = value;
+    }
     const department = product.department ?? departmentSuggestion;
     const category = product.category ?? categorySuggestion;
     const subcategory = product.subcategory ?? subcategorySuggestion;
@@ -85,6 +103,7 @@ function validateSuggestions(value: unknown, input: CatalogueFallbackInput, prod
       department,
       category,
       subcategory,
+      ...(attributeFields.length ? { attributes } : {}),
     };
   });
 }
@@ -107,12 +126,13 @@ function promptFor(input: CatalogueFallbackInput, products: CatalogueFallbackInp
   return [
     "Fill only missing product details for the shop catalogue using each product name and any existing details.",
     "Return only a JSON object with one property named suggestions, containing one result per input product.",
-    "Each result must have exactly these keys: index, brand, sizeLabel, department, category, subcategory. Use null when a field cannot be determined.",
+    "Each result must have exactly these keys: index, brand, sizeLabel, department, category, subcategory, attributes. Use null when a field cannot be determined.",
     "Copy all non-null existing fields exactly. Never overwrite them.",
     "Infer brand from the leading brand phrase when clear. Example: White Star Super Maize Meal 1kg has brand White Star Super and sizeLabel 1kg.",
     "Extract package quantity or size from the name (examples: 700g, 2L, 6 x 330ml); otherwise use null.",
     "For department choose an exact name from the supplied department list, or null if none fits.",
     "Choose exact names only from the supplied hierarchy; return null when no suitable value exists.",
+    "For each product, attributes must contain exactly the keys listed in its attributeFields. Use an exact listed option when options are provided. Only fill a value when it is clearly supported by the product name, description, or supplied details; return null if it is irrelevant, unclear, or not specified. Never guess dietary, packaging, sweetness, or other product facts.",
     "Do not invent departments, categories, brands, sizes, or product facts.",
     `Hierarchy as [department, [[category, [subcategories]]]]: ${JSON.stringify(compactHierarchy(input))}`,
     `Products: ${JSON.stringify(products)}`,
