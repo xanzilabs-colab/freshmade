@@ -15,17 +15,17 @@ import { Loader } from "@/components/ui/loader";
 
 type CheckoutGroup = { contact_name: string; payment_method: string; payment_status: string };
 type Dropoff = { lat: number; lng: number; delivery_landmark: string | null; delivery_note: string | null };
-export type VendorDemoOrder = { id: string; number: number; service_number?: string | null; status: string; fulfilment: string; total_cents: number; payment_method?: string; payment_option?: string; payment_status?: string; amount_received?: number; created_at: string; delivered_at?: string | null; ready_eta: string | null; ready_at: string | null; prep_minutes: number; is_immediate: boolean; is_shop_order?: boolean; handoverPin?: string | null; dropoff?: Dropoff | null; checkout_groups?: CheckoutGroup | CheckoutGroup[] | null; order_items: { id?: string; name_snapshot: string; quantity: number; line_total_cents: number; options_snapshot?: OptionSnapshot[] | null; fulfillment_status?: "pending" | "found" | "not_found"; found_qty?: number | null; checked_at?: string | null; image_url?: string | null }[] };
+export type VendorDemoOrder = { id: string; number: number; service_number?: string | null; status: string; fulfilment: string; total_cents: number; payment_method?: string; payment_option?: string; payment_status?: string; amount_received?: number; payshap_reference?: string | null; payshap_recipient_name?: string | null; payshap_recipient_shap_id?: string | null; payshap_expires_at?: string | null; created_at: string; delivered_at?: string | null; ready_eta: string | null; ready_at: string | null; prep_minutes: number; is_immediate: boolean; is_shop_order?: boolean; handoverPin?: string | null; dropoff?: Dropoff | null; checkout_groups?: CheckoutGroup | CheckoutGroup[] | null; order_items: { id?: string; name_snapshot: string; quantity: number; line_total_cents: number; options_snapshot?: OptionSnapshot[] | null; fulfillment_status?: "pending" | "found" | "not_found"; found_qty?: number | null; checked_at?: string | null; image_url?: string | null }[] };
 
 const tabs = [
-  ["new", "New", ["confirmed", "awaiting_vendor"]],
+  ["new", "New", ["confirmed", "awaiting_payment_confirmation", "awaiting_vendor"]],
   ["preparing", "Preparing", ["preparing"]],
   ["ready", "Ready", ["ready"]],
   ["in_delivery", "With driver", ["picked_up", "out_for_delivery"]],
   ["completed", "Completed today", ["delivered", "collected"]],
   ["history", "History", ["delivered", "collected", "declined", "cancelled", "expired", "no_show"]],
 ] as const;
-const LABEL: Record<string, string> = { confirmed: "Confirmed · payment at delivery", awaiting_vendor: "New order", preparing: "Preparing", ready: "Ready", picked_up: "Picked up", out_for_delivery: "Out for delivery", delivered: "Completed", collected: "Completed", declined: "Declined", cancelled: "Cancelled", expired: "Expired", no_show: "No-show" };
+const LABEL: Record<string, string> = { confirmed: "Confirmed · payment at delivery", awaiting_payment_confirmation: "Awaiting PayShap confirmation", awaiting_vendor: "New order", preparing: "Preparing", ready: "Ready", picked_up: "Picked up", out_for_delivery: "Out for delivery", delivered: "Completed", collected: "Completed", declined: "Declined", cancelled: "Cancelled", expired: "Expired", no_show: "No-show" };
 const EMPTY: Record<string, [string, string]> = {
   new: ["No new orders", "New orders appear here. Keep the app open while you are trading."],
   preparing: ["Nothing being prepared", "Accepted orders show here until you mark them ready."],
@@ -68,6 +68,30 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [], vendor
       const message = reason instanceof Error ? reason.message : "Could not update order.";
       await reload();
       setError(message);
+    } finally {
+      setBusyOrders((current) => {
+        const next = { ...current };
+        delete next[orderId];
+        return next;
+      });
+    }
+  }
+
+  async function confirmPayShap(orderId: string, action: "confirm" | "not_received") {
+    if (readOnly || busyOrders[orderId]) return;
+    setBusyOrders((current) => ({ ...current, [orderId]: action }));
+    setError("");
+    try {
+      const response = await fetch("/api/vendor/payshap/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId, action }),
+      });
+      const body = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not update PayShap payment.");
+      await reload();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not update PayShap payment.");
     } finally {
       setBusyOrders((current) => {
         const next = { ...current };
@@ -168,6 +192,15 @@ export function VendorOrdersBoard({ readOnly = false, initialOrders = [], vendor
         <div className="oc-h"><span className="oc-id">Order #{formatOrderNumber(order)}</span><span className="oc-st">{LABEL[order.status] ?? order.status}</span></div>
         <div className="oc-sub">{g?.contact_name} · {ago(order.created_at)}</div>
         <div className="oc-meta"><span>{order.fulfilment === "delivery" ? "Delivery" : "Collection"}</span>{manual ? <span className={order.payment_status === "paid" ? "ok" : "due"}>{order.payment_status === "paid" ? "Paid at handoff" : order.payment_status?.replaceAll("_", " ")}</span> : <span className="ok">{g?.payment_status === "paid" ? "Paid online" : g?.payment_status}</span>}</div>
+        {order.status === "awaiting_payment_confirmation" && order.payment_option === "payshap" && <div className="oc-sub" style={{ marginTop: 10 }}>
+          <strong>Verify payment of {zar(order.total_cents)}</strong>
+          <br />Reference: <b>{order.payshap_reference}</b>
+          <br /><small>Check your banking app. Never accept screenshots.</small>
+          <div className="acts one" style={{ marginTop: 10 }}>
+            <button className="btn green" disabled={Boolean(busyOrders[order.id])} onClick={() => void confirmPayShap(order.id, "confirm")}>Payment confirmed</button>
+            <button className="btn btn-secondary" style={{ marginTop: 10 }} disabled={Boolean(busyOrders[order.id])} onClick={() => void confirmPayShap(order.id, "not_received")}>Not received</button>
+          </div>
+        </div>}
         {order.fulfilment === "delivery" && order.dropoff && <div className="oc-sub">
           <strong>Delivery:</strong> {order.dropoff.delivery_landmark || "Customer pin"}
           {order.dropoff.delivery_note && <><br />{order.dropoff.delivery_note}</>}

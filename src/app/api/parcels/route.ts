@@ -12,9 +12,11 @@ import { paymentOptionRoute, type PaymentOption } from "@/lib/payments/options";
 import { markParcelOnlinePaymentFailed, markParcelOnlinePaymentPaid } from "@/lib/payments/parcel";
 import { publicAppUrl } from "@/lib/public-app-url";
 import { MAX_DRIVER_TIP_RAND, wholeRandTipCents } from "@/lib/driver-tips";
+import { onlyPayShapEnabled } from "@/lib/env";
 
 const PaymentOptionSchema = z.enum([
   "apple_pay", "google_pay", "card", "saved_card", "pay_online", "cash_delivery",
+  "payshap",
 ]);
 
 const Input = z.object({
@@ -74,6 +76,9 @@ export async function POST(request: Request) {
 
     const paymentOption = input.paymentOption as PaymentOption;
     const paymentRoute = paymentOptionRoute(paymentOption);
+    if (onlyPayShapEnabled() && paymentOption !== "payshap") {
+      throw new HttpError(400, "Only PayShap is available for payment.", "payshap_only");
+    }
     const quote = parcelQuote(input.parcelSize);
     const tipAmountCents = wholeRandTipCents(input.tipAmount);
     const totalCents = quote.totalCents + tipAmountCents;
@@ -122,6 +127,22 @@ export async function POST(request: Request) {
     const trackingToken = randomBytes(32).toString("hex");
     const paymentStatus = paymentRoute.online ? "pending" : "unpaid";
     const providerName = paymentProvider ? paymentAccountingProvider(paymentProvider.name) : null;
+    let payshapRecipientName: string | null = null;
+    let payshapRecipientShapId: string | null = null;
+    let payshapReference: string | null = null;
+    let payshapExpiresAt: string | null = null;
+    if (onlyPayShapEnabled()) {
+      const { data: setting, error: settingError } = await admin.from("payshap_settings")
+        .select("recipient_name,shap_id").eq("id", true).maybeSingle();
+      if (settingError) throw settingError;
+      if (!setting?.recipient_name || !setting.shap_id) {
+        throw new HttpError(409, "PayShap is not configured. The parcel cannot be submitted.", "payshap_not_configured");
+      }
+      payshapRecipientName = setting.recipient_name;
+      payshapRecipientShapId = setting.shap_id;
+      payshapReference = `PS-${randomBytes(4).toString("hex").toUpperCase()}`;
+      payshapExpiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+    }
     const { data, error } = await admin.from("parcel_deliveries").insert({
       customer_id: user.id,
       parcel_size: input.parcelSize,
@@ -155,6 +176,12 @@ export async function POST(request: Request) {
       payment_method: paymentRoute.paymentMethod,
       payment_status: paymentStatus,
       payment_provider: providerName,
+      ...(onlyPayShapEnabled() ? {
+        payshap_recipient_name: payshapRecipientName,
+        payshap_recipient_shap_id: payshapRecipientShapId,
+        payshap_reference: payshapReference,
+        payshap_expires_at: payshapExpiresAt,
+      } : {}),
     }).select("id,service_number,status,parcel_size,description,pickup_address,pickup_landmark,dropoff_address,dropoff_landmark,recipient_name,payer,fare_cents,tip_amount,payment_status,requested_at").single();
     if (error) throw error;
     const appUrl = process.env.NODE_ENV !== "production" && paymentProvider?.name === "mock"
@@ -170,7 +197,21 @@ export async function POST(request: Request) {
         console.error("Parcel status notifications could not be queued.", { parcelId: data.id, error: String(reason) });
         notificationWarning = "Parcel created, but WhatsApp updates could not be queued. You can still share tracking details from the tracking page.";
       }
-      return Response.json({ parcel: data, pickupPin, trackingUrl, notificationWarning }, { status: 201, headers: { "Cache-Control": "no-store" } });
+      return Response.json({
+        parcel: data,
+        pickupPin,
+        trackingUrl,
+        notificationWarning,
+        ...(onlyPayShapEnabled() ? {
+          payshap: {
+            recipientName: payshapRecipientName,
+            shapId: payshapRecipientShapId,
+            amountCents: totalCents,
+            reference: payshapReference,
+            expiresAt: payshapExpiresAt,
+          },
+        } : {}),
+      }, { status: 201, headers: { "Cache-Control": "no-store" } });
     }
 
     const { data: transaction, error: transactionError } = await admin.from("payment_transactions").insert({

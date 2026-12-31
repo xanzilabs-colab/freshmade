@@ -27,10 +27,11 @@ import { shouldCreateOrderAtCheckout } from "@/lib/checkout-order-policy";
 import { isAlcoholicShopText } from "@/lib/shop/alcohol";
 import { publicAppUrl } from "@/lib/public-app-url";
 import { MAX_DRIVER_TIP_RAND, wholeRandTipCents } from "@/lib/driver-tips";
+import { onlyPayShapEnabled } from "@/lib/env";
 
 const PaymentOptionSchema = z.enum([
   "apple_pay", "google_pay", "card", "saved_card", "pay_online",
-  "wallet", "cash_delivery",
+  "wallet", "cash_delivery", "payshap",
 ]);
 
 const Body = z.object({
@@ -82,6 +83,11 @@ export async function POST(request: Request) {
     if (blocked) return blocked;
     if (user.is_anonymous) throw new HttpError(401, "Sign in or save your customer account before placing an order.", "customer_account_required");
     const body = Body.parse(await request.json());
+    if (onlyPayShapEnabled()) {
+      if (body.paymentOption !== "payshap" || body.paymentMethod !== "eft") {
+        throw new HttpError(400, "Only PayShap is available for payment.", "payshap_only");
+      }
+    }
     if (body.fulfilment !== "delivery" && body.tipAmount > 0) {
       throw new HttpError(400, "A driver tip can only be added to a delivery order.");
     }
@@ -434,6 +440,44 @@ export async function POST(request: Request) {
         message: tipError.message,
       });
       throw new HttpError(500, "We couldn't apply your driver tip. Please try checkout again.", "tip_application_failed");
+    }
+
+    if (onlyPayShapEnabled()) {
+      const { data: payShapCreated, error: payShapError } = await admin.rpc("create_payshap_checkout_orders", {
+        p_group: result.group_id,
+      });
+      if (payShapError) {
+        const message = payShapError.message === "vendor_shapid_missing"
+          ? "A shop in this order has not set a PayShap ID."
+          : "Could not prepare PayShap payment.";
+        throw new HttpError(409, message, payShapError.message);
+      }
+      const orderIds = (payShapCreated?.order_ids ?? []) as string[];
+      const { data: payShapOrders, error: payShapOrdersError } = orderIds.length
+        ? await admin.from("orders")
+          .select("id,total_cents,payshap_recipient_name,payshap_recipient_shap_id,payshap_reference,payshap_expires_at")
+          .in("id", orderIds)
+        : { data: [], error: null };
+      if (payShapOrdersError) throw payShapOrdersError;
+      const recipients = (payShapOrders ?? []).map((order) => ({
+        orderId: order.id,
+        recipientName: order.payshap_recipient_name,
+        shapId: order.payshap_recipient_shap_id,
+        amountCents: order.total_cents,
+        reference: order.payshap_reference,
+        expiresAt: order.payshap_expires_at,
+      }));
+      await dispatchOutbox(5, { channel: "whatsapp", vendorOrdersOnly: true });
+      return Response.json({
+        groupId: result.group_id,
+        orderIds,
+        publicCode: result.code,
+        payshap: {
+          recipients,
+          reference: payShapCreated?.reference ?? recipients[0]?.reference ?? null,
+          expiresAt: payShapCreated?.expires_at ?? recipients[0]?.expiresAt ?? null,
+        },
+      });
     }
 
     if (walletPayment) {

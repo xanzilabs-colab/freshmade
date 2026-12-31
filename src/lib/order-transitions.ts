@@ -3,6 +3,7 @@ export type OrderActorRole = "vendor" | "driver" | "customer" | "admin" | "syste
 const transitions: Record<string, Record<string, OrderActorRole[]>> = {
   confirmed: { preparing: ["vendor", "admin"], ready: ["vendor", "admin"], declined: ["vendor", "admin"], cancelled: ["customer", "admin"], expired: ["system"] },
   pending_payment: { awaiting_vendor: ["system"], cancelled: ["customer", "admin"], expired: ["system"] },
+  awaiting_payment_confirmation: { awaiting_vendor: ["system", "vendor", "admin"], cancelled: ["customer", "admin", "system"], expired: ["system"] },
   scheduled: { awaiting_vendor: ["system"], cancelled: ["customer", "admin"] },
   awaiting_vendor: { preparing: ["vendor", "admin"], ready: ["vendor", "admin"], declined: ["vendor", "admin"], cancelled: ["customer", "admin"], expired: ["system"] },
   preparing: { ready: ["vendor", "admin"], cancelled: ["vendor", "admin"] },

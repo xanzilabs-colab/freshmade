@@ -6,6 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { southAfricanDayBounds } from "@/lib/south-africa-date";
 import { catalogImageUrl } from "@/lib/catalog-images";
 import { isMissingOrderItemChecklistSchema } from "@/lib/order-item-checklist";
+import { onlyPayShapEnabled } from "@/lib/env";
 
 const Action = z.object({
   orderId: z.string().uuid(),
@@ -22,7 +23,7 @@ export async function GET() {
     const admin = supabaseAdmin();
     const { start, end } = southAfricanDayBounds();
     const loadModernOrders = () => Promise.all([
-      admin.from("orders").select("id,number,service_number,status,fulfilment,total_cents,group_id,payment_method,payment_option,payment_status,amount_received,created_at,delivered_at,ready_eta,ready_at,prep_minutes,is_immediate,checkout_groups(contact_name,payment_method,payment_status,service_number),order_items(id,product_id,name_snapshot,quantity,line_total_cents,options_snapshot,fulfillment_status,found_qty,checked_at)").eq("vendor_id", vendor.id).order("created_at", { ascending: false }).limit(100),
+      admin.from("orders").select("id,number,service_number,status,fulfilment,total_cents,group_id,payment_method,payment_option,payment_status,amount_received,payshap_reference,payshap_recipient_name,payshap_recipient_shap_id,payshap_expires_at,created_at,delivered_at,ready_eta,ready_at,prep_minutes,is_immediate,checkout_groups(contact_name,payment_method,payment_status,service_number),order_items(id,product_id,name_snapshot,quantity,line_total_cents,options_snapshot,fulfillment_status,found_qty,checked_at)").eq("vendor_id", vendor.id).order("created_at", { ascending: false }).limit(100),
       admin.from("orders").select("id,number,service_number,status,fulfilment,total_cents,group_id,payment_method,payment_option,payment_status,amount_received,created_at,delivered_at,ready_eta,ready_at,prep_minutes,is_immediate,checkout_groups(contact_name,payment_method,payment_status,service_number),order_items(id,product_id,name_snapshot,quantity,line_total_cents,options_snapshot,fulfillment_status,found_qty,checked_at)").eq("vendor_id", vendor.id).in("status", ["picked_up", "out_for_delivery"])
         .order("created_at", { ascending: false }).limit(1000),
       admin.from("orders").select("id,number,service_number,status,fulfilment,total_cents,group_id,payment_method,payment_option,payment_status,amount_received,created_at,delivered_at,ready_eta,ready_at,prep_minutes,is_immediate,checkout_groups(contact_name,payment_method,payment_status,service_number),order_items(id,product_id,name_snapshot,quantity,line_total_cents,options_snapshot,fulfillment_status,found_qty,checked_at)").eq("vendor_id", vendor.id).in("status", ["delivered", "collected"])
@@ -98,8 +99,11 @@ export async function POST(request: Request) {
     const { vendor } = await requireVendor();
     const input = Action.parse(await request.json());
     const admin = supabaseAdmin();
-    const { data: current, error } = await admin.from("orders").select("id,status,fulfilment,service_number").eq("id", input.orderId).eq("vendor_id", vendor.id).single();
+    const { data: current, error } = await admin.from("orders").select("id,status,fulfilment,service_number,payment_option,payment_status").eq("id", input.orderId).eq("vendor_id", vendor.id).single();
     if (error || !current) throw new HttpError(404, "Order not found.");
+    if (onlyPayShapEnabled() && (current.status === "awaiting_payment_confirmation" || (current.payment_option === "payshap" && current.payment_status !== "paid"))) {
+      throw new HttpError(409, "Confirm or verify this PayShap payment before accepting the order.", "payshap_confirmation_required");
+    }
     const isShopOrder = vendor.department === "shop" || current.service_number?.startsWith("FS") === true;
     if (input.action === "item") {
       if (!input.itemId || !input.operation) throw new HttpError(400, "Choose a checklist item and its result.");

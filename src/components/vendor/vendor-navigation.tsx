@@ -45,8 +45,19 @@ export function VendorNavigation() {
   const [subscriptionStatus, setSubscriptionStatus] = useState<"Trial" | "Active" | "Expired" | "Paused" | null>(null);
   const [canManageAdCampaigns, setCanManageAdCampaigns] = useState<boolean | null>(null);
   const [capabilityError, setCapabilityError] = useState("");
+  const [onlyPayShap, setOnlyPayShap] = useState(false);
 
   useEffect(() => { setMore(false); }, [pathname]);
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/payments/config", { cache: "no-store" })
+      .then(async (response) => {
+        const body = await response.json() as { onlyPayShap?: boolean };
+        if (response.ok && active) setOnlyPayShap(body.onlyPayShap === true);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
   useEffect(() => {
     if (skipCampaignCapabilityLookup) {
       setCanManageAdCampaigns(null);
@@ -127,6 +138,7 @@ export function VendorNavigation() {
   }
 
   const moreActive = !tabs.some((t) => isActive(pathname, t.href));
+  const visibleTabs = tabs.filter((tab) => !(onlyPayShap && tab.href === "/vendor/wallet"));
 
   return (
     <>
@@ -138,7 +150,7 @@ export function VendorNavigation() {
         </div>
       </header>
       <nav className="vendor-tabbar" aria-label="Primary">
-        {tabs.map((t) => (
+        {visibleTabs.map((t) => (
           <Link key={t.href} href={t.href} className={`vendor-tab ${isActive(pathname, t.href) ? "on" : ""}`} aria-current={isActive(pathname, t.href) ? "page" : undefined}>
             {I(t.icon)}{t.label}
           </Link>
@@ -158,7 +170,8 @@ export function VendorNavigation() {
             {moreGroups.map((g) => (
               <div key={g.title}>
                 <div className="vendor-grp">{g.title}</div>
-                {g.links.filter(([href]) => href !== "/vendor/promotions" || canManageAdCampaigns !== null).map(([href, defaultLabel]) => {
+                {g.links.filter(([href]) => (href !== "/vendor/promotions" || canManageAdCampaigns !== null)
+                  && !(onlyPayShap && (href === "/vendor/wallet" || href === "/vendor/settings/bank"))).map(([href, defaultLabel]) => {
                   const label = href === "/vendor/promotions" && canManageAdCampaigns === false
                     ? "Shop visibility"
                     : defaultLabel;

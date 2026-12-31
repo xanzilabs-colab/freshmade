@@ -12,6 +12,7 @@ const schema = z.object({
   ZERNIO_API_KEY: z.string().optional(),
   ZERNIO_WEBHOOK_SECRET: z.string().optional(),
   PAYMENT_PROVIDER: z.string().default("mock"),
+  ONLY_PAYSHARP: z.enum(["true", "false"]).default("false"),
 });
 
 export type AppEnv = z.infer<typeof schema>;
@@ -35,4 +36,8 @@ export function demoVendorsEnabled(value = process.env.DEMO_VENDORS) {
 
 export function orderAppEnabled(value = process.env.ORDER_APP_ENABLED) {
   return value !== "false";
+}
+
+export function onlyPayShapEnabled(value = process.env.ONLY_PAYSHARP) {
+  return value?.trim().toLowerCase() === "true";
 }

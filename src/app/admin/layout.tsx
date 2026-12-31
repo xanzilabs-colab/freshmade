@@ -3,10 +3,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { AdminPayoutLink } from "@/components/admin/admin-payout-link";
 import { AdminAdCampaignLink } from "@/components/admin/admin-ad-campaign-link";
+import { onlyPayShapEnabled } from "@/lib/env";
 import "./admin.css";
 
 export const metadata: Metadata = { title: "Admin | Fetcha", robots: { index: false, follow: false } };
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  const onlyPayShap = onlyPayShapEnabled();
   return <div className="admin-shell">
     <header className="admin-header">
       <div className="admin-header-inner">
@@ -19,7 +21,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <Link href="/admin/vendors">Vendors</Link>
           <Link href="/admin/drivers">Drivers</Link>
           <Link href="/admin/customers">Customers</Link>
-          <AdminPayoutLink />
+          <Link href="/admin/payments">Payments</Link>
+          {!onlyPayShap && <AdminPayoutLink />}
           <Link href="/admin/finance">Finance</Link>
           <Link href="/admin/sales">Sales</Link>
           <Link href="/admin/revenue">Revenue</Link>

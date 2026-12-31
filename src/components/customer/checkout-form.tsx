@@ -34,7 +34,7 @@ function scheduleTime(value: string) {
 }
 
 type MinimumOrderViolation = { vendorId: string; businessName: string; subtotalCents: number; minimumOrderCents: number; shortfallCents: number };
-type PaymentOption = "apple_pay" | "google_pay" | "card" | "saved_card" | "pay_online" | "wallet" | "cash_delivery";
+type PaymentOption = "apple_pay" | "google_pay" | "card" | "saved_card" | "pay_online" | "wallet" | "cash_delivery" | "payshap";
 type SavedCard = { id: string; brand: string | null; last4: string; exp_month: string | null; exp_year: string | null; bank: string | null; nickname: string; is_default: boolean };
 type CheckoutWallet = { walletId: string; balanceCents: number };
 
@@ -108,6 +108,14 @@ export function CheckoutForm() {
   const [fulfilmentOptions, setFulfilmentOptions] = useState<{ delivery: boolean; collection: boolean } | null>(null);
   const [fulfilmentOptionsError, setFulfilmentOptionsError] = useState("");
   const [paymentOption, setPaymentOption] = useState<PaymentOption>("card");
+  const [onlyPayShap, setOnlyPayShap] = useState(false);
+  const [payShapWaiting, setPayShapWaiting] = useState<{
+    recipients: { recipientName: string | null; shapId: string | null; amountCents: number; reference: string | null; expiresAt: string | null }[];
+    reference: string | null;
+    expiresAt: string | null;
+  } | null>(null);
+  const [payShapOrderIds, setPayShapOrderIds] = useState<string[]>([]);
+  const [payShapRemaining, setPayShapRemaining] = useState(15 * 60);
   const [savedCards, setSavedCards] = useState<SavedCard[]>([]);
   const [checkoutWallet, setCheckoutWallet] = useState<CheckoutWallet | null>(null);
   const [walletLoading, setWalletLoading] = useState(true);
@@ -143,7 +151,9 @@ export function CheckoutForm() {
   const walletOption: "apple_pay" | "google_pay" = typeof navigator !== "undefined" && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && /Safari/.test(navigator.userAgent)
     ? "apple_pay"
     : "google_pay";
-  const paymentOptions: PaymentOption[] = scheduledShop
+  const paymentOptions: PaymentOption[] = onlyPayShap
+    ? ["payshap"]
+    : scheduledShop
     ? [walletOption, "wallet", "card", "pay_online"]
     : [
       walletOption,
@@ -152,6 +162,29 @@ export function CheckoutForm() {
       "pay_online",
       ...(fulfilment === "delivery" ? ["cash_delivery"] as const : []),
     ];
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/payments/config", { cache: "no-store" })
+      .then(async (response) => {
+        const body = await response.json() as { onlyPayShap?: boolean };
+        if (response.ok && active) {
+          const enabled = body.onlyPayShap === true;
+          setOnlyPayShap(enabled);
+          if (enabled) setPaymentOption("payshap");
+        }
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (!payShapWaiting?.expiresAt) return;
+    const expires = Date.parse(payShapWaiting.expiresAt);
+    if (!Number.isFinite(expires)) return;
+    const update = () => setPayShapRemaining(Math.max(0, Math.ceil((expires - Date.now()) / 1000)));
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [payShapWaiting]);
   useEffect(() => {
     if (scheduledShop && (paymentOption.includes("cash") || paymentOption.includes("_delivery") || paymentOption.includes("_collection"))) {
       setPaymentOption("card");
@@ -464,7 +497,7 @@ export function CheckoutForm() {
             productId, qty, optionIds, ...(noteToButcher?.trim() ? { noteToButcher: noteToButcher.trim() } : {}),
           })),
           fulfilment,
-          paymentMethod: paymentOption === "pay_online" ? "eft" : paymentOption.includes("cash") ? "cash" : "card",
+          paymentMethod: paymentOption === "payshap" || paymentOption === "pay_online" ? "eft" : paymentOption.includes("cash") ? "cash" : "card",
           paymentOption,
           ...(paymentOption === "saved_card" ? { savedPaymentMethodId } : {}),
           ...(promoCode ? { promoCode } : {}),
@@ -485,8 +518,23 @@ export function CheckoutForm() {
           ref: typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("ref") : null,
         }),
       });
-      const body = await response.json() as { error?: string; orderIds?: string[]; groupId?: string; redirectUrl?: string };
+      const body = await response.json() as {
+        error?: string;
+        orderIds?: string[];
+        groupId?: string;
+        redirectUrl?: string;
+        payshap?: {
+          recipients: { recipientName: string | null; shapId: string | null; amountCents: number; reference: string | null; expiresAt: string | null }[];
+          reference: string | null;
+          expiresAt: string | null;
+        };
+      };
       if (!response.ok) throw new Error(body.error ?? "Could not place your order.");
+      if (body.payshap) {
+        setPayShapWaiting(body.payshap);
+        setPayShapOrderIds(body.orderIds ?? []);
+        return;
+      }
       if (body.redirectUrl) {
         window.location.assign(body.redirectUrl);
         return;
@@ -501,6 +549,30 @@ export function CheckoutForm() {
     }
   }
 
+  if (payShapWaiting) {
+    const minutes = Math.floor(payShapRemaining / 60);
+    const seconds = payShapRemaining % 60;
+    const copyText = async (value: string) => navigator.clipboard.writeText(value);
+    return <section className="cm-settings-card cm-settings-form" aria-live="polite">
+      <h2>Waiting for PayShap payment</h2>
+      <p className="cm-settings-note">Pay in your banking app using the exact amount and reference below, then tap &ldquo;Payment made&rdquo;.</p>
+      {payShapWaiting.recipients.map((recipient, index) => <article className="card mt-4 p-4" key={`${recipient.reference}-${index}`}>
+        <div className="grid gap-2">
+          <span><strong>Recipient</strong><br />{recipient.recipientName ?? "Fetcha"}</span>
+          <span><strong>ShapID</strong><br />{recipient.shapId ?? "Not configured"} {recipient.shapId && <button type="button" className="cm-link-button" onClick={() => void copyText(recipient.shapId!)}>Copy</button>}</span>
+          <span><strong>Exact amount</strong><br />{zar(recipient.amountCents)} {<button type="button" className="cm-link-button" onClick={() => void copyText((recipient.amountCents / 100).toFixed(2))}>Copy</button>}</span>
+          <span><strong>Payment reference</strong><br />{recipient.reference ?? "Unavailable"} {recipient.reference && <button type="button" className="cm-link-button" onClick={() => void copyText(recipient.reference!)}>Copy</button>}</span>
+        </div>
+      </article>)}
+      <p className="mt-4 text-center text-2xl font-black" role="timer">{String(minutes).padStart(2, "0")}:{String(seconds).padStart(2, "0")}</p>
+      {payShapRemaining === 0 && <p role="alert" className="cm-cart-warning">This waiting window has expired. If you already paid, contact the recipient for a refund and keep the payment reference.</p>}
+      <button type="button" className="btn btn-primary mt-4 w-full" disabled={payShapRemaining === 0} onClick={() => {
+        cart.clear();
+        if (payShapOrderIds[0]) router.push(`/orders/${payShapOrderIds[0]}`);
+        else if (typeof window !== "undefined") window.location.assign("/orders");
+      }}>Payment made</button>
+    </section>;
+  }
   if (!cart.lines.length) return <section className="card p-8 text-center"><h2 className="text-xl font-bold">Your cart is empty</h2><Link className="btn btn-primary mt-4 w-full" href="/order">Find local food</Link></section>;
   if (accountStatus !== "saved") return <section className="cm-settings-card cm-settings-form" aria-live="polite">
     {accountStatus === "checking" ? <>
@@ -525,7 +597,7 @@ export function CheckoutForm() {
     || (fulfilment === "delivery" && !tipValid)
     || (fulfilment === "delivery" && (!location || !pinConfirmed));
   const total = payableTotalCents !== null ? zar(payableTotalCents) : null;
-  const online = paymentOption !== "wallet" && paymentOption !== "cash_delivery";
+  const online = paymentOption !== "wallet" && paymentOption !== "cash_delivery" && paymentOption !== "payshap";
   const walletLabel = paymentOption === "apple_pay" ? "Apple Pay" : paymentOption === "google_pay" ? "Google Pay" : null;
   const modeIndex = fulfilment === "collection" ? 1 : 0;
 
@@ -647,6 +719,8 @@ export function CheckoutForm() {
                 const walletInsufficient = value === "wallet" && !canPayWithWallet(checkoutWallet?.balanceCents, payableTotalCents ?? undefined);
                 const title = value === "apple_pay"
                   ? "Apple Pay"
+                  : value === "payshap"
+                    ? "PayShap"
                   : value === "google_pay"
                     ? "Google Pay"
                     : value === "pay_online"
@@ -658,6 +732,8 @@ export function CheckoutForm() {
                         : "Credit or debit card";
                 const description = value === "apple_pay" || value === "google_pay"
                   ? "Fastest checkout with the wallet on this device."
+                  : value === "payshap"
+                    ? "Pay the displayed ShapID in your banking app using the payment reference."
                   : value === "pay_online"
                     ? "Opens Paystack to show all available payment options."
                     : value === "wallet"

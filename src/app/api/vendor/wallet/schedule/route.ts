@@ -3,6 +3,7 @@ import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { vendorPayoutScheduleEligibility } from "@/lib/vendor-payout-schedule";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { onlyPayShapEnabled } from "@/lib/env";
 
 const ScheduleInput = z.discriminatedUnion("frequency", [
   z.object({
@@ -20,6 +21,9 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const { vendor } = await requireVendor();
+    if (onlyPayShapEnabled()) {
+      return Response.json({ payoutsDisabled: true, schedule: null, bankDetailsSaved: false, eligible: false });
+    }
     const admin = supabaseAdmin();
     const [{ data: profile, error: profileError }, { data: schedule, error: scheduleError }, { data: bank, error: bankError }] = await Promise.all([
       admin.from("vendors")
@@ -55,6 +59,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const { vendor } = await requireVendor();
+    if (onlyPayShapEnabled()) throw new HttpError(409, "Vendor payouts are disabled in PayShap-only mode.");
     const input = ScheduleInput.parse(await request.json());
     const admin = supabaseAdmin();
     const [{ data: profile, error: profileError }, { data: bank, error: bankError }] = await Promise.all([
@@ -104,6 +109,7 @@ export async function POST(request: Request) {
 export async function DELETE() {
   try {
     const { vendor } = await requireVendor();
+    if (onlyPayShapEnabled()) return Response.json({ payoutsDisabled: true, schedule: null });
     const { data, error } = await supabaseAdmin().from("vendor_payout_schedules")
       .update({ enabled: false })
       .eq("vendor_id", vendor.id)

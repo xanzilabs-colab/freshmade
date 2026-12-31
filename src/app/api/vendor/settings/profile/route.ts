@@ -8,6 +8,7 @@ const Input = VendorCategorySelectionSchema.extend({
   businessName: z.string().trim().min(2).max(60),
   description: z.string().trim().max(500),
   email: z.string().trim().email().max(254).or(z.literal("")),
+  shapId: z.string().trim().max(80).optional(),
 });
 
 export async function GET() {
@@ -36,6 +37,7 @@ export async function GET() {
           .filter((id) => (categories ?? []).find((entry) => entry.id === id)?.parent_id === (category?.parent_id ?? category?.id)),
         mainCategoryId: category?.parent_id ?? category?.id ?? "",
         email: vendor.email ?? "",
+        shapId: vendor.shap_id ?? "",
         idDocumentOnFile: Boolean(privateDetails?.id_doc_path),
       },
       categories: selectableCategories,
@@ -69,6 +71,7 @@ export async function POST(request: Request) {
       description: input.description || null,
       category_id: primaryCategoryId,
       email: input.email || null,
+      ...(input.shapId !== undefined ? { shap_id: input.shapId.trim() || null } : {}),
     }).eq("id", vendor.id);
     if (error) throw error;
     const { error: deleteError } = await admin.from("vendor_category_assignments").delete().eq("vendor_id", vendor.id);

@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { dispatchOutbox, notifyOrderEvent, processNewVendorOrder, recoverVendorOrderNotifications } from "@/lib/notify";
 import { transitionOrder } from "@/lib/orders";
 import { isMissingScheduledShopSchema } from "@/lib/shop-scheduling";
+import { onlyPayShapEnabled } from "@/lib/env";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -27,6 +28,10 @@ export async function POST(request: Request) {
   const { data: expired, error: expireError } = await admin.rpc("expire_unpaid_orders");
   if (expireError) throw expireError;
   summary.expiredUnpaid = Number(expired ?? 0);
+
+  const { data: expiredPayShap, error: expiredPayShapError } = await admin.rpc("cancel_expired_payshap_orders");
+  if (expiredPayShapError) throw expiredPayShapError;
+  summary.expiredPayShap = Number(expiredPayShap ?? 0);
 
   const { data: expiredProxyApprovals, error: proxyApprovalError } = await admin.rpc("expire_proxy_approved_vendors");
   if (proxyApprovalError) throw proxyApprovalError;
@@ -133,8 +138,12 @@ export async function POST(request: Request) {
   summary.scheduledShopOrdersReleased = scheduledShopOrdersReleased;
 
   await dispatchOutbox(50);
-  const { data: scheduledPayoutRequests, error: payoutScheduleError } = await admin.rpc("process_due_vendor_payouts");
-  if (payoutScheduleError) throw payoutScheduleError;
-  summary.scheduledVendorPayoutRequests = Number(scheduledPayoutRequests ?? 0);
+  if (!onlyPayShapEnabled()) {
+    const { data: scheduledPayoutRequests, error: payoutScheduleError } = await admin.rpc("process_due_vendor_payouts");
+    if (payoutScheduleError) throw payoutScheduleError;
+    summary.scheduledVendorPayoutRequests = Number(scheduledPayoutRequests ?? 0);
+  } else {
+    summary.scheduledVendorPayoutRequests = 0;
+  }
   return Response.json(summary);
 }

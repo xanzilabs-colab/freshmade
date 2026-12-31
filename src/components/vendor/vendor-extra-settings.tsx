@@ -9,13 +9,13 @@ import { Loader } from "@/components/ui/loader";
 import { zar } from "@/lib/money";
 
 type Category = { id: string; name: string; parent_id: string | null; is_active: boolean };
-type Profile = { businessName: string; description: string; mainCategoryId: string; categoryIds: string[]; email: string };
+type Profile = { businessName: string; description: string; mainCategoryId: string; categoryIds: string[]; email: string; shapId?: string };
 type VendorMedia = { logoUrl: string | null; coverUrl: string | null };
 type VendorDocuments = { idDocumentOnFile: boolean; selfieOnFile: boolean; idDocumentUrl: string | null; selfieUrl: string | null };
 type Fulfilment = { acceptsDelivery: boolean; acceptsCollection: boolean; defaultPrepMinutes: number; minimumOrderCents: number; minimumOrderFloorCents: number; autoAccept: boolean; autoAcceptVolumeLimit: number; maxActiveOrders: number | null; ordersPaused?: boolean; livestock?: boolean };
 
 export function VendorProfileSettings() {
-  const [profile, setProfile] = useState<Profile>({ businessName: "", description: "", mainCategoryId: "", categoryIds: [], email: "" });
+  const [profile, setProfile] = useState<Profile>({ businessName: "", description: "", mainCategoryId: "", categoryIds: [], email: "", shapId: "" });
   const [media, setMedia] = useState<VendorMedia>({ logoUrl: null, coverUrl: null });
   const [documents, setDocuments] = useState<VendorDocuments>({ idDocumentOnFile: false, selfieOnFile: false, idDocumentUrl: null, selfieUrl: null });
   const [categories, setCategories] = useState<Category[]>([]);
@@ -126,6 +126,10 @@ export function VendorProfileSettings() {
       <div className="flex items-center gap-2 text-sm text-[var(--muted)]"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[var(--bg)] text-[var(--primary-700)]"><CategoryIcon name={selectedCategories[0]?.name ?? mainCategories.find((category) => category.id === profile.mainCategoryId)?.name} className="h-5 w-5" /></span>{selectedCategories.map((category) => category.name).join(", ") || mainCategories.find((category) => category.id === profile.mainCategoryId)?.name || "Select your shop category"}</div>
       <label className="block text-sm font-semibold">Description<textarea className="field mt-1" rows={4} maxLength={500} value={profile.description} onChange={(event) => setProfile((current) => ({ ...current, description: event.target.value }))} /></label>
       <label className="block text-sm font-semibold">Email (optional, for statements only)<input className="field mt-1" type="email" maxLength={254} value={profile.email} onChange={(event) => setProfile((current) => ({ ...current, email: event.target.value }))} /></label>
+      <label className="block text-sm font-semibold">PayShap ID
+        <input className="field mt-1" maxLength={80} value={profile.shapId ?? ""} onChange={(event) => setProfile((current) => ({ ...current, shapId: event.target.value }))} placeholder="Your phone number or ShapID" />
+        <span className="mt-1 block text-xs font-normal text-[var(--muted)]">Required in PayShap-only mode. Customers pay this ID directly.</span>
+      </label>
       <section className="space-y-4 rounded-xl border border-[var(--line)] p-4">
         <div><h2 className="font-bold">Shop images</h2><p className="mt-1 text-sm text-[var(--text-2)]">Your cover appears on the marketplace and storefront. Your logo helps customers recognize your shop. Use a JPEG, PNG or WebP image up to 5 MB.</p></div>
         <div className="grid gap-4 sm:grid-cols-2">

@@ -4,6 +4,7 @@ import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { enqueueAppNotification } from "@/lib/notify";
 import { payoutNotificationContent } from "@/lib/role-notification-content";
+import { onlyPayShapEnabled } from "@/lib/env";
 
 const Action = z.object({
   payoutId: z.string().uuid(),
@@ -20,7 +21,8 @@ export async function GET() {
       .order("created_at", { ascending: false })
       .limit(500);
     if (error) throw error;
-    const rows = data ?? [];
+    let rows = data ?? [];
+    if (onlyPayShapEnabled()) rows = rows.filter((row) => row.user_role !== "vendor");
     const userIds = [...new Set(rows.map((row) => row.user_id))];
     const [{ data: profiles, error: profileError }, { data: vendors, error: vendorError }, { data: drivers, error: driverError }] = await Promise.all([
       userIds.length
@@ -63,6 +65,9 @@ export async function POST(request: Request) {
       .eq("id", input.payoutId).maybeSingle();
     if (currentError) throw currentError;
     if (!current) throw new HttpError(404, "Payout request not found.");
+    if (onlyPayShapEnabled() && current.user_role === "vendor") {
+      throw new HttpError(409, "Vendor payouts are disabled in PayShap-only mode.");
+    }
     if (input.status === "approved" && current.status === "completed") {
       throw new HttpError(409, "A completed payout cannot be moved back to approved.");
     }

@@ -4,7 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { toResponse } from "@/lib/errors";
 
 const Status = z.enum([
-  "pending_payment", "confirmed", "awaiting_vendor", "preparing", "ready", "picked_up",
+  "pending_payment", "awaiting_payment_confirmation", "confirmed", "awaiting_vendor", "preparing", "ready", "picked_up",
   "out_for_delivery", "delivered", "collected", "declined", "cancelled",
   "expired", "refunded", "no_show",
 ]);

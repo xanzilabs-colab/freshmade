@@ -41,16 +41,20 @@ export function PayoutRequest({ audience = "vendor" }: { audience?: "vendor" | "
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [onlyPayShap, setOnlyPayShap] = useState(false);
+  const [payshapFeesOwedCents, setPayshapFeesOwedCents] = useState(0);
 
   const load = useCallback(async () => {
     try {
       const endpoint = audience === "driver" ? "/api/driver/wallet" : "/api/vendor/wallet";
       const response = await fetch(endpoint, { cache: "no-store" });
-      const body = await response.json() as { wallet?: Wallet; payouts?: Payout[]; bankDetailsSaved?: boolean; error?: string };
+      const body = await response.json() as { wallet?: Wallet; payouts?: Payout[]; bankDetailsSaved?: boolean; onlyPayShap?: boolean; payshapFeesOwedCents?: number; error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not load payout details.");
       setWallet(body.wallet ?? null);
       setPayouts(body.payouts ?? []);
       setBankDetailsSaved(Boolean(body.bankDetailsSaved));
+      setOnlyPayShap(audience === "vendor" && body.onlyPayShap === true);
+      setPayshapFeesOwedCents(Number(body.payshapFeesOwedCents ?? 0));
       setError("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load payout details.");
@@ -119,7 +123,9 @@ export function PayoutRequest({ audience = "vendor" }: { audience?: "vendor" | "
         <p className="text-sm text-[var(--text-2)]">Total earned to date <b className="block text-base text-[var(--text)]">{zar(Math.round(Number(wallet?.total_earned ?? 0) * 100))}</b></p>
         <p className="text-sm text-[var(--text-2)]">Total paid out <b className="block text-base text-[var(--text)]">{zar(Math.round(Number(wallet?.total_paid_out ?? 0) * 100))}</b></p>
       </div>
-      <button type="button" className="btn btn-primary mt-5 w-full" disabled={loading || available <= 0 || !bankDetailsSaved} onClick={openRequest}>
+      {onlyPayShap && <p className="mt-3 rounded-xl bg-[var(--warning-bg)] p-3 text-sm">PayShap fees owed to Fetcha: <b>{zar(payshapFeesOwedCents)}</b></p>}
+      {onlyPayShap && <p className="mt-4 rounded-xl bg-[var(--warning-bg)] p-3 text-sm">Vendor payouts are disabled in PayShap-only mode. Earnings remain in this wallet.</p>}
+      <button type="button" className="btn btn-primary mt-5 w-full" disabled={onlyPayShap || loading || available <= 0 || !bankDetailsSaved} onClick={openRequest}>
         {available <= 0 ? "No balance available" : "Request Payout"}
       </button>
       {!bankDetailsSaved && !loading && <p className="mt-3 text-sm text-[var(--danger)]">

@@ -8,9 +8,10 @@ import { dispatchShopListNotifications } from "@/lib/notify";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { publicAppUrl } from "@/lib/public-app-url";
 import { MAX_DRIVER_TIP_RAND } from "@/lib/driver-tips";
+import { onlyPayShapEnabled } from "@/lib/env";
 
 const Input = z.object({
-  paymentOption: z.enum(["wallet", "card", "pay_online"]).default("wallet"),
+  paymentOption: z.enum(["wallet", "card", "pay_online", "payshap"]).default("wallet"),
   idempotencyKey: z.string().uuid(),
   tipAmount: z.number().int().min(0).max(MAX_DRIVER_TIP_RAND).default(0),
 });
@@ -21,6 +22,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (user.is_anonymous) throw new HttpError(401, "Save your customer account before paying for a Shop List.");
     const { id } = await params;
     const input = Input.parse(await request.json());
+    if (onlyPayShapEnabled() && input.paymentOption !== "payshap") {
+      throw new HttpError(400, "Only PayShap is available for payment.", "payshap_only");
+    }
     const admin = supabaseAdmin();
     const { data: list, error: listError } = await admin.from("shop_lists")
       .select("id,owner_id,name,status,payment_status,total_cents,tip_amount,delivery_lat,delivery_lng,delivery_address_text")
@@ -88,6 +92,37 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
     if (!pricedList) throw new Error("The Shop List total could not be recalculated.");
     const submitted = { total_cents: pricedList.total_cents };
+
+    if (onlyPayShapEnabled()) {
+      const { data: setting, error: settingError } = await admin.from("payshap_settings")
+        .select("recipient_name,shap_id").eq("id", true).maybeSingle();
+      if (settingError) throw settingError;
+      if (!setting?.recipient_name || !setting.shap_id) {
+        throw new HttpError(409, "PayShap is not configured. Payment cannot begin.", "payshap_not_configured");
+      }
+      const reference = `PS-${randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+      const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+      const { error: updateError } = await admin.from("shop_lists").update({
+        payment_option: "payshap",
+        payment_status: "unpaid",
+        payshap_recipient_name: setting.recipient_name,
+        payshap_recipient_shap_id: setting.shap_id,
+        payshap_reference: reference,
+        payshap_expires_at: expiresAt,
+      }).eq("id", id).eq("owner_id", user.id).eq("status", "claimed");
+      if (updateError) throw updateError;
+      return Response.json({
+        status: "awaiting_payment_confirmation",
+        listId: id,
+        payshap: {
+          recipientName: setting.recipient_name,
+          shapId: setting.shap_id,
+          amountCents: submitted.total_cents,
+          reference,
+          expiresAt,
+        },
+      });
+    }
 
     if (input.paymentOption === "wallet") {
       const { data: existingWallet, error: walletReadError } = await admin.from("customer_wallets")
@@ -177,7 +212,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         reference,
         amountCents: submitted.total_cents,
         paymentMethod: input.paymentOption === "pay_online" ? "eft" : "card",
-        paymentOption: input.paymentOption,
+        paymentOption: input.paymentOption === "payshap" ? "pay_online" : input.paymentOption,
         customer: { name: profile.full_name ?? "Fetcha customer", phone, email },
         metadata: { transaction_id: transaction.id, transaction_type: "shop_list", customer_id: user.id },
         returnUrl: `${appUrl}/api/payments/return?reference=${reference}`,
