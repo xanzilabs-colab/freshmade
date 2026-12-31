@@ -106,8 +106,30 @@ export async function POST(request: Request) {
     if (priorAttemptError) throw priorAttemptError;
     if (priorAttempt) {
       const { data: priorOrders, error: priorOrdersError } = await admin
-        .from("orders").select("id").eq("group_id", priorAttempt.id);
+        .from("orders")
+        .select("id,total_cents,payshap_recipient_name,payshap_recipient_shap_id,payshap_reference,payshap_expires_at")
+        .eq("group_id", priorAttempt.id);
       if (priorOrdersError) throw priorOrdersError;
+      if (onlyPayShapEnabled()) {
+        const recipients = (priorOrders ?? []).map((order) => ({
+          orderId: order.id,
+          recipientName: order.payshap_recipient_name,
+          shapId: order.payshap_recipient_shap_id,
+          amountCents: order.total_cents,
+          reference: order.payshap_reference,
+          expiresAt: order.payshap_expires_at,
+        }));
+        return Response.json({
+          groupId: priorAttempt.id,
+          orderIds: (priorOrders ?? []).map((order) => order.id),
+          alreadyProcessed: true,
+          payshap: {
+            recipients,
+            reference: recipients[0]?.reference ?? null,
+            expiresAt: recipients[0]?.expiresAt ?? null,
+          },
+        });
+      }
       return Response.json({
         groupId: priorAttempt.id,
         orderIds: (priorOrders ?? []).map((order) => order.id),
