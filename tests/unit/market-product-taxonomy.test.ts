@@ -61,6 +61,7 @@ describe("Browse product taxonomy filters", () => {
 
   it("recognizes the Hubbly and smoking accessory subcategory names in browse filters", () => {
     for (const subcategoryName of [
+      "Hubbly",
       "Coals",
       "Flavours",
       "Strings",

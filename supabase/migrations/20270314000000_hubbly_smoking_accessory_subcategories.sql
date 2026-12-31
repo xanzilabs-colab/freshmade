@@ -32,6 +32,7 @@ with hubbly_taxonomy as (
 ),
 subcategory_rows(name, slug, sort_order) as (
   values
+    ('Hubbly', 'hubbly', 5),
     ('Coals', 'coals', 10),
     ('Flavours', 'flavours', 20),
     ('Strings', 'strings', 30),
@@ -67,6 +68,7 @@ set is_active = false,
 from hubbly_taxonomy
 where subcategory.category_id = hubbly_taxonomy.category_id
   and subcategory.slug not in (
+    'hubbly',
     'coals',
     'flavours',
     'strings',
