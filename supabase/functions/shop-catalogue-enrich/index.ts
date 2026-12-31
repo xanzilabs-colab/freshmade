@@ -152,22 +152,19 @@ function validateSuggestions(
       }
       attributes[field.key] = attribute;
     }
-    const department = product.department ?? departmentSuggestion;
-    const category = product.category ?? categorySuggestion;
-    const subcategory = product.subcategory ?? subcategorySuggestion;
-    if (!product.department && department !== null && !departments.includes(department)) {
-      throw new Error("Gemini chose a department outside the active catalogue.");
-    }
-    if (!product.category && category !== null && !categories.some((candidate) => (
-      candidate.name === category && candidate.department === department
-    ))) {
-      throw new Error("Gemini chose a category outside the selected department.");
-    }
-    if (!product.subcategory && subcategory !== null && !subcategories.some((candidate) => (
-      candidate.name === subcategory && candidate.department === department && candidate.category === category
-    ))) {
-      throw new Error("Gemini chose a subcategory outside the selected category.");
-    }
+    const department = product.department ?? (
+      departmentSuggestion !== null && departments.includes(departmentSuggestion) ? departmentSuggestion : null
+    );
+    const category = product.category ?? (
+      categorySuggestion !== null && categories.some((candidate) => (
+        candidate.name === categorySuggestion && candidate.department === department
+      )) ? categorySuggestion : null
+    );
+    const subcategory = product.subcategory ?? (
+      subcategorySuggestion !== null && subcategories.some((candidate) => (
+        candidate.name === subcategorySuggestion && candidate.department === department && candidate.category === category
+      )) ? subcategorySuggestion : null
+    );
 
     const brand = product.brand ?? brandSuggestion;
     const sizeLabel = product.sizeLabel ?? sizeSuggestion;

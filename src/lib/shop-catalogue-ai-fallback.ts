@@ -74,22 +74,19 @@ function validateSuggestions(value: unknown, input: CatalogueFallbackInput, prod
       }
       attributes[field.key] = value;
     }
-    const department = product.department ?? departmentSuggestion;
-    const category = product.category ?? categorySuggestion;
-    const subcategory = product.subcategory ?? subcategorySuggestion;
-    if (!product.department && department !== null && !input.departments.includes(department)) {
-      throw new Error("The fallback model chose a department outside the active catalogue.");
-    }
-    if (!product.category && category !== null && !input.categories.some((candidate) => (
-      candidate.name === category && candidate.department === department
-    ))) {
-      throw new Error("The fallback model chose a category outside the selected department.");
-    }
-    if (!product.subcategory && subcategory !== null && !input.subcategories.some((candidate) => (
-      candidate.name === subcategory && candidate.department === department && candidate.category === category
-    ))) {
-      throw new Error("The fallback model chose a subcategory outside the selected category.");
-    }
+    const department = product.department ?? (
+      departmentSuggestion !== null && input.departments.includes(departmentSuggestion) ? departmentSuggestion : null
+    );
+    const category = product.category ?? (
+      categorySuggestion !== null && input.categories.some((candidate) => (
+        candidate.name === categorySuggestion && candidate.department === department
+      )) ? categorySuggestion : null
+    );
+    const subcategory = product.subcategory ?? (
+      subcategorySuggestion !== null && input.subcategories.some((candidate) => (
+        candidate.name === subcategorySuggestion && candidate.department === department && candidate.category === category
+      )) ? subcategorySuggestion : null
+    );
 
     const brand = product.brand ?? brandSuggestion;
     const sizeLabel = product.sizeLabel ?? sizeSuggestion;
@@ -187,7 +184,7 @@ async function requestProvider(
         model: provider.model,
         messages: [{ role: "user", content: prompt }],
         temperature: 0,
-        max_tokens: 1_024,
+        max_tokens: 4_096,
         response_format: { type: "json_object" },
       }),
       signal: AbortSignal.timeout(30_000),

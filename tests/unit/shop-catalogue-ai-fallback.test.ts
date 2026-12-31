@@ -93,7 +93,7 @@ describe("Shop catalogue AI fallbacks", () => {
     expect(String(fetchMock.mock.calls[0][0])).toBe("https://openrouter.ai/api/v1/chat/completions");
     expect(String(fetchMock.mock.calls[1][0])).toBe("https://openrouter.ai/api/v1/chat/completions");
     expect(String(fetchMock.mock.calls[2][0])).toBe("https://api.groq.com/openai/v1/chat/completions");
-    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({ max_tokens: 1024 });
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({ max_tokens: 4096 });
   });
 
   it("retries Groq after a short token-rate cooldown", async () => {
@@ -137,7 +137,7 @@ describe("Shop catalogue AI fallbacks", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("rejects AI subcategories outside the exact active hierarchy", async () => {
+  it("ignores AI subcategories outside the exact active hierarchy", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
       choices: [{
         message: {
@@ -155,7 +155,7 @@ describe("Shop catalogue AI fallbacks", () => {
       }],
     }), { status: 200 }));
 
-    await expect(suggestCatalogueFieldsWithFallback({
+    const result = await suggestCatalogueFieldsWithFallback({
       products: [{
         index: 0,
         name: "Maize Meal",
@@ -168,9 +168,72 @@ describe("Shop catalogue AI fallbacks", () => {
       departments: ["Maize"],
       categories: [{ department: "Maize", name: "White" }],
       subcategories: [{ department: "Maize", category: "White", name: "Maize Meal" }],
-    }, { groq: "test-groq-key" }, fetchMock)).rejects.toThrow(
-      "The fallback model chose a subcategory outside the selected category.",
-    );
+    }, { groq: "test-groq-key" }, fetchMock);
+
+    expect(result.suggestions[0].subcategory).toBeNull();
+  });
+
+  it("keeps valid batch suggestions when another product has an invalid subcategory", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            suggestions: [
+              {
+                index: 0,
+                brand: "Example",
+                sizeLabel: "750ml",
+                department: "Liquor",
+                category: "Wine",
+                subcategory: "Not in catalogue",
+              },
+              {
+                index: 1,
+                brand: "Example",
+                sizeLabel: "700ml",
+                department: "Liquor",
+                category: "Spirits",
+                subcategory: "Whisky",
+              },
+            ],
+          }),
+        },
+      }],
+    }), { status: 200 }));
+
+    const result = await suggestCatalogueFieldsWithFallback({
+      products: [
+        {
+          index: 0,
+          name: "Example Wine 750ml",
+          brand: "Example",
+          sizeLabel: "750ml",
+          department: "Liquor",
+          category: "Wine",
+          subcategory: null,
+        },
+        {
+          index: 1,
+          name: "Example Whisky 700ml",
+          brand: "Example",
+          sizeLabel: "700ml",
+          department: "Liquor",
+          category: "Spirits",
+          subcategory: null,
+        },
+      ],
+      departments: ["Liquor"],
+      categories: [
+        { department: "Liquor", name: "Wine" },
+        { department: "Liquor", name: "Spirits" },
+      ],
+      subcategories: [
+        { department: "Liquor", category: "Wine", name: "White Wine" },
+        { department: "Liquor", category: "Spirits", name: "Whisky" },
+      ],
+    }, { groq: "test-groq-key" }, fetchMock);
+
+    expect(result.suggestions.map((suggestion) => suggestion.subcategory)).toEqual([null, "Whisky"]);
   });
 
   it("validates generated values against the requested attribute options", async () => {
