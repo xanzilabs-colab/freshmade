@@ -9,7 +9,6 @@ import {
   isSupportedBarcode,
   isValidBarcodeProviderResponse,
   normalizeBarcode,
-  parseOpenFactsSisterResponse,
   parseOpenFoodFactsResponse,
   parseOpenProductsFactsResponse,
   parseUpcItemDbResponse,
@@ -190,19 +189,9 @@ export async function GET(request: NextRequest) {
         parse: parseOpenFoodFactsResponse,
       },
       {
-        name: "open-beauty-facts",
-        url: `https://world.openbeautyfacts.org/api/v3/product/${encodeURIComponent(barcode)}?product_type=all&fields=code,product_name,product_name_en,brands,categories,generic_name,image_front_url,product_type`,
-        parse: (payload: unknown, code: string) => parseOpenFactsSisterResponse(payload, code, "open-beauty-facts"),
-      },
-      {
         name: "open-products-facts",
         url: `https://world.openproductsfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json`,
         parse: parseOpenProductsFactsResponse,
-      },
-      {
-        name: "open-pet-food-facts",
-        url: `https://world.openpetfoodfacts.org/api/v3/product/${encodeURIComponent(barcode)}?product_type=all&fields=code,product_name,product_name_en,brands,categories,generic_name,image_front_url,product_type`,
-        parse: (payload: unknown, code: string) => parseOpenFactsSisterResponse(payload, code, "open-pet-food-facts"),
       },
       {
         name: "upcitemdb",

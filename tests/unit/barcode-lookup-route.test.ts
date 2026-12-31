@@ -63,15 +63,7 @@ describe("barcode lookup route", () => {
         { status: 404, headers: { "Content-Type": "application/json" } },
       ))
       .mockResolvedValueOnce(new Response(
-        '{"status":"failure","result":{"id":"product_not_found"}}',
-        { status: 404, headers: { "Content-Type": "application/json" } },
-      ))
-      .mockResolvedValueOnce(new Response(
         '{"status":0,"status_verbose":"product not found"}',
-        { status: 404, headers: { "Content-Type": "application/json" } },
-      ))
-      .mockResolvedValueOnce(new Response(
-        '{"status":"failure","result":{"id":"product_not_found"}}',
         { status: 404, headers: { "Content-Type": "application/json" } },
       ))
       .mockResolvedValueOnce(Response.json({ code: "OK", total: 0, items: [] }));
@@ -80,15 +72,13 @@ describe("barcode lookup route", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ found: false, barcode });
-    expect(mocks.fetch).toHaveBeenCalledTimes(5);
+    expect(mocks.fetch).toHaveBeenCalledTimes(3);
   });
 
   it("returns a distinct API error and logs each raw provider response with its status", async () => {
     mocks.fetch
       .mockResolvedValueOnce(new Response('{"status":"failure","result":{"id":"product_not_found"}}', { status: 404 }))
-      .mockResolvedValueOnce(new Response('{"status":"failure","result":{"id":"product_not_found"}}', { status: 404 }))
       .mockResolvedValueOnce(new Response('{"status":0}', { status: 404 }))
-      .mockResolvedValueOnce(new Response('{"status":"failure","result":{"id":"product_not_found"}}', { status: 404 }))
       .mockResolvedValueOnce(new Response('{"code":"TOO_FAST","message":"Please slow down!"}', { status: 429 }));
 
     const response = await GET(new NextRequest(`https://vendor.example/api/barcode-lookup?barcode=${barcode}`));
