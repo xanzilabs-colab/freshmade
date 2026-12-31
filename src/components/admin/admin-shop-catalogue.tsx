@@ -88,6 +88,7 @@ export function AdminShopCatalogue() {
   const [reviewSubcategory, setReviewSubcategory] = useState<Record<string, string>>({});
   const [fillingFields, setFillingFields] = useState(false);
   const [fillingCatalogueFields, setFillingCatalogueFields] = useState(false);
+  const [hasRunCatalogueBatch, setHasRunCatalogueBatch] = useState(false);
   const [catalogueFillProgress, setCatalogueFillProgress] = useState("");
   const [fillingReviewId, setFillingReviewId] = useState("");
   const [categoryBrands, setCategoryBrands] = useState<string[]>([]);
@@ -712,6 +713,7 @@ export function AdminShopCatalogue() {
         failure = failure ? `${failure} Catalogue refresh also failed: ${refreshError}` : `Catalogue fields were saved, but refresh failed: ${refreshError}`;
       }
     }
+    if (!failure && selected > 0) setHasRunCatalogueBatch(true);
     if (failure) {
       setCatalogueFillProgress(`Stopped after scanning ${checked} visible products. Any saved changes were refreshed.`);
       setError(failure);
@@ -720,7 +722,7 @@ export function AdminShopCatalogue() {
       setCatalogueFillProgress("");
       setMessage(selected === 0
         ? `Scanned all ${checked} matching products; no missing relevant fields were found.`
-        : `${scanSummary}${provider}; filled ${fieldsFilled} fields across ${updated} products and skipped ${skipped}.`);
+        : `${scanSummary}${provider}; filled ${fieldsFilled} fields across ${updated} products and skipped ${skipped}.${checked < productsToCheck.length ? " Click AI fill next batch to continue." : ""}`);
     }
     setBusy(false);
     setFillingCatalogueFields(false);
@@ -1188,8 +1190,8 @@ export function AdminShopCatalogue() {
           disabled={busy || fillingFields || visibleProducts.length === 0}
           aria-busy={fillingCatalogueFields}
           onClick={() => void fillVisibleCatalogueFields()}
-        >{fillingCatalogueFields ? "AI filling missing fields…" : "AI fill missing fields"}</button>
-        <p className="text-sm text-[var(--text-2)]">Each click fills up to 16 products with missing, relevant fields from the current filtered and sorted list. Complete or irrelevant products are skipped to fill the batch.</p>
+        >{fillingCatalogueFields ? "AI filling this batch…" : hasRunCatalogueBatch ? "AI fill next batch" : "AI fill first batch"}</button>
+        <p className="text-sm text-[var(--text-2)]">Each click fills up to 16 products with missing, relevant fields from the current filtered and sorted list. Wait for this batch to finish, then click AI fill next batch to continue; complete or irrelevant products are skipped.</p>
         {catalogueFillProgress && <p className="w-full text-sm text-[var(--text-2)]" role="status" aria-live="polite">{catalogueFillProgress}</p>}
       </div>
       <div className="admin-shopcatalogue-products">{visibleProducts.length === 0
