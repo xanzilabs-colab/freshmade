@@ -58,4 +58,27 @@ describe("Browse product taxonomy filters", () => {
       name: "Wine & Spirits",
     })).toBe(false);
   });
+
+  it("recognizes the Hubbly and smoking accessory subcategory names in browse filters", () => {
+    for (const subcategoryName of [
+      "Coals",
+      "Flavours",
+      "Strings",
+      "Heat Management",
+      "Bowls",
+      "Tongs",
+      "Vases",
+      "Foils",
+      "Starter Devices",
+    ]) {
+      const hubblyProduct = {
+        ...product,
+        name: "Hubbly accessory",
+        catalogue_department_name: "Vapes & Nicotine (18+)",
+        catalogue_category_name: "Hubbly & Smoking Accessories",
+        catalogue_subcategory_name: subcategoryName,
+      };
+      expect(isHubblyBrowseProduct(hubblyProduct)).toBe(true);
+    }
+  });
 });

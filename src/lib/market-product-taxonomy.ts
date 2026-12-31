@@ -19,7 +19,7 @@ type BrowseProduct = {
 const normalizeText = (value: string | null | undefined) =>
   (value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const spiritsWords = /\b(spirits?|vodka|whisk(?:e)?y|gin|rum|brandy|tequila|liqueurs?|cognac)\b/;
-const hubblyWords = /\b(hubbly|shisha|hookah|vapes?|nicotine)\b/;
+const hubblyWords = /\b(hubbly|shisha|hookah|vapes?|nicotine|coals?|flavours?|strings?|heat\s*management|bowls?|tongs?|vases?|foils?|starter\s*devices?)\b/;
 
 export function isHubblyBrowseProduct(product: BrowseProduct) {
   return hubblyWords.test(normalizeText([
