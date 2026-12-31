@@ -1127,7 +1127,6 @@ export function MarketHome({
   const [activeBrowseService, setActiveBrowseService] = useState(initialService);
   const [activeBrowseDepartment, setActiveBrowseDepartment] = useState<{ id: string; slug: string; name: string; parent_id: string | null } | null>(null);
   const [catalogueCategory, setCatalogueCategory] = useState("All items");
-  const [availableShopGroups, setAvailableShopGroups] = useState<string[] | null>(null);
   const [shopDepartmentSelected, setShopDepartmentSelected] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [headerScrolled, setHeaderScrolled] = useState(false);
@@ -2143,8 +2142,7 @@ export function MarketHome({
         </div>
         <nav className="cm-browse-service-nav" aria-label={catalogueMode ? "Shop product groups" : "Shop services"}>
           {catalogueMode
-            ? SHOP_SERVICE_TABS.filter((tab) => ["all", "butchery", "markets", "motor-care", "electronics"].includes(tab.group)
-              || !availableShopGroups || availableShopGroups.includes(tab.group))
+            ? SHOP_SERVICE_TABS
               .sort((left, right) => GROUP_ORDER.indexOf(left.group) - GROUP_ORDER.indexOf(right.group))
               .map((tab) => <button
                 key={tab.filter}
@@ -2335,7 +2333,6 @@ export function MarketHome({
             <LiveStockProductCard key={product.id} product={product} vendor={vendor} />
           ))}
           onDepartmentSelected={setShopDepartmentSelected}
-          onAvailableGroups={setAvailableShopGroups}
           onBackToBrowse={() => {
             setCatalogueCategory("All items");
             setActiveBrowseCategory(undefined);

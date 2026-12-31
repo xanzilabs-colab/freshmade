@@ -111,7 +111,6 @@ export function ShopCataloguePage({
   localMarketProductCards = [],
   poultryProductCards = [],
   onDepartmentSelected,
-  onAvailableGroups,
   onBackToBrowse,
 }: {
   selectedCategory: string;
@@ -119,7 +118,6 @@ export function ShopCataloguePage({
   localMarketProductCards?: ReactNode[];
   poultryProductCards?: ReactNode[];
   onDepartmentSelected?: (selected: boolean) => void;
-  onAvailableGroups?: (groups: string[]) => void;
   onBackToBrowse?: () => void;
 }) {
   const cart = useCart();
@@ -405,27 +403,6 @@ export function ShopCataloguePage({
     b.orderCount - a.orderCount || b.combinedStock - a.combinedStock || a.name.localeCompare(b.name),
   ).slice(0, maxCarouselItems), [visibleProducts]);
   const hasPopularityData = popular.some((product) => product.orderCount > 0);
-  const availableGroups = useMemo(() => {
-    const groups = new Set<string>();
-    if (products.some((product) => product.combinedStock > 0) || freshListings.some((listing) => listing.stockQty > 0)
-      || localMarketProductCards.length || poultryProductCards.length) groups.add("all");
-    const definitions: [string, string][] = [
-      ["groceries", "Groceries"], ["butchery", "Butchery"], ["drinks", "Drinks"],
-      ["liquor", "Liquor (18+)"], ["hubbly", "Hubbly"], ["livestock", "Live Stock"],
-      ["motor-care", "Motor Care"], ["electronics", "Electronics & Accessories"],
-    ];
-    for (const [key, label] of definitions) {
-      if (products.some((product) => product.combinedStock > 0 && matchesShopCatalogueCategory(product, label))) groups.add(key);
-    }
-    if (products.some((product) => matchesShopCatalogueCategory(product, "Live Stock")) || poultryProductCards.length) groups.add("livestock");
-    if (freshListings.some((listing) => listing.stockQty > 0) || localMarketProductCards.length) groups.add("markets");
-    return [...groups];
-  }, [freshListings, localMarketProductCards.length, products, poultryProductCards.length]);
-
-  useEffect(() => {
-    if (!loading) onAvailableGroups?.(availableGroups);
-  }, [availableGroups, loading, onAvailableGroups]);
-
   const sections = useMemo<Section[]>(() => {
     if (selectedCategory !== "All items" || search) return [];
     const departmentSections = departments.flatMap((department) => {
