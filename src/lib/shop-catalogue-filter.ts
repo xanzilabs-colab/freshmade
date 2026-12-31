@@ -90,6 +90,12 @@ export function sortShopCatalogueProducts<T extends SortableProduct>(
   const direction = sort === "name-desc" || sort === "price-desc" ? -1 : 1;
 
   return [...products].sort((left, right) => {
+    const leftMissingSubcategory = !left.subcategory_id;
+    const rightMissingSubcategory = !right.subcategory_id;
+    if (leftMissingSubcategory !== rightMissingSubcategory) {
+      return leftMissingSubcategory ? -1 : 1;
+    }
+
     let comparison = 0;
     if (sort === "price-asc" || sort === "price-desc") {
       comparison = left.price_cents - right.price_cents;

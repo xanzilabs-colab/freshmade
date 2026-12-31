@@ -69,6 +69,18 @@ describe("shop catalogue product filters", () => {
     expect(sortableProducts.map((product) => product.id)).toEqual(["1", "2"]);
   });
 
+  it("puts products missing subcategories first while preserving the selected sort within each group", () => {
+    const sortableProducts = [
+      { ...products[0], id: "assigned-pricy", subcategory_id: "brown-bread", price_cents: 3000 },
+      { ...products[1], id: "missing-cheap", subcategory_id: null, price_cents: 500 },
+      { ...products[1], id: "assigned-cheap", subcategory_id: "orange-juice", price_cents: 1000 },
+      { ...products[0], id: "missing-pricy", subcategory_id: undefined, price_cents: 2000 },
+    ];
+
+    expect(sortShopCatalogueProducts(sortableProducts, "price-asc", departments, categories).map((product) => product.id))
+      .toEqual(["missing-cheap", "missing-pricy", "assigned-cheap", "assigned-pricy"]);
+  });
+
   it("lists unique non-empty brands and removes products according to the selected brand mode", () => {
     const products = [
       { id: "1", brand: "Albany" },
