@@ -1,14 +1,13 @@
 import { z } from "zod";
 import { toResponse } from "@/lib/errors";
 import { completeGoogleVendorSignup } from "@/lib/vendor-signup";
+import { VendorCategorySelectionSchema } from "@/lib/vendor-category-selection-schema";
 
-const Input = z.object({
+const Input = VendorCategorySelectionSchema.extend({
   phone: z.string().min(5).max(30),
   code: z.string().regex(/^\d{6}$/),
   fullName: z.string().trim().min(2).max(80),
   businessName: z.string().trim().min(2).max(60),
-  mainCategoryId: z.string().uuid(),
-  categoryIds: z.array(z.string().uuid()).max(4).default([]),
   email: z.string().trim().email().max(254).or(z.literal("")).optional(),
   privacyAccepted: z.literal(true),
 });

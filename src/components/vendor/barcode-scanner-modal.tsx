@@ -3,6 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import { BarcodeFormat, DecodeHintType } from "@zxing/library";
 import { BrowserMultiFormatReader } from "@zxing/browser";
+import { isSupportedBarcode, normalizeBarcode } from "@/lib/barcode-lookup";
+
+const supportedBarcodeFormats: BarcodeFormat[] = [
+  BarcodeFormat.EAN_13,
+  BarcodeFormat.EAN_8,
+  BarcodeFormat.UPC_A,
+  BarcodeFormat.UPC_E,
+];
+
+function createBarcodeReader() {
+  const hints = new Map<DecodeHintType, unknown>();
+  hints.set(DecodeHintType.POSSIBLE_FORMATS, supportedBarcodeFormats);
+  hints.set(DecodeHintType.TRY_HARDER, true);
+  return new BrowserMultiFormatReader(hints);
+}
 
 export function BarcodeScannerModal({
   onDetected,
@@ -14,30 +29,64 @@ export function BarcodeScannerModal({
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<{ stop: () => void } | null>(null);
   const handledRef = useRef(false);
+  const imageScanBusyRef = useRef(false);
   const [message, setMessage] = useState("");
+  const [imageScanBusy, setImageScanBusy] = useState(false);
+
+  async function scanBarcodeImage(file?: File) {
+    if (!file) return;
+    if (file.size > 12 * 1024 * 1024) {
+      setMessage("Choose a barcode image smaller than 12 MB.");
+      return;
+    }
+    imageScanBusyRef.current = true;
+    setImageScanBusy(true);
+    setMessage("Scanning image for an EAN/UPC barcode…");
+    const imageUrl = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = imageUrl;
+      await image.decode();
+      const result = await createBarcodeReader().decodeFromImageElement(image);
+      const barcode = normalizeBarcode(result.getText());
+      if (!supportedBarcodeFormats.includes(result.getBarcodeFormat()) || !isSupportedBarcode(barcode)) {
+        setMessage("The image did not contain a valid EAN/UPC barcode. Printed text is ignored.");
+        return;
+      }
+      if (handledRef.current) return;
+      handledRef.current = true;
+      controlsRef.current?.stop();
+      onDetected(barcode);
+    } catch (reason) {
+      if (!handledRef.current) {
+        setMessage(reason instanceof Error && reason.name !== "NotFoundException"
+          ? `Could not decode this image: ${reason.message}`
+          : "No EAN/UPC barcode was detected. Try a clear, close-up barcode image; printed text is ignored.");
+      }
+    } finally {
+      URL.revokeObjectURL(imageUrl);
+      imageScanBusyRef.current = false;
+      setImageScanBusy(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
     let stopWhenReady = false;
-    const hints = new Map<DecodeHintType, unknown>();
-    hints.set(DecodeHintType.POSSIBLE_FORMATS, [
-      BarcodeFormat.EAN_13,
-      BarcodeFormat.EAN_8,
-      BarcodeFormat.UPC_A,
-      BarcodeFormat.UPC_E,
-    ]);
-    const reader = new BrowserMultiFormatReader(hints);
+    const reader = createBarcodeReader();
 
     void reader.decodeFromConstraints(
       { audio: false, video: { facingMode: { ideal: "environment" } } },
       videoRef.current ?? undefined,
       (result, error) => {
-        if (!active || handledRef.current) return;
+        if (!active || handledRef.current || imageScanBusyRef.current) return;
         if (result) {
+          const barcode = normalizeBarcode(result.getText());
+          if (!supportedBarcodeFormats.includes(result.getBarcodeFormat()) || !isSupportedBarcode(barcode)) return;
           handledRef.current = true;
           stopWhenReady = true;
           controlsRef.current?.stop();
-          onDetected(result.getText());
+          onDetected(barcode);
           return;
         }
         if (error && error.name !== "NotFoundException") {
@@ -70,8 +119,23 @@ export function BarcodeScannerModal({
         <button type="button" onClick={onClose} aria-label="Close barcode scanner">×</button>
       </header>
       <video ref={videoRef} autoPlay muted playsInline aria-label="Rear camera barcode preview" />
-      <p className="cm-electronics-scanner-help">Hold an EAN-13, EAN-8, UPC-A, or UPC-E barcode inside the camera view.</p>
+      <p className="cm-electronics-scanner-help">Only EAN-13, EAN-8, UPC-A, and UPC-E barcode patterns are read. Printed text is ignored.</p>
       {message && <p className="cm-electronics-scanner-error" role="alert">{message}</p>}
+      <label className="cm-button cm-button--secondary w-full">
+        {imageScanBusy ? "Scanning barcode image…" : "Scan barcode from image"}
+        <input
+          className="sr-only"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          disabled={imageScanBusy}
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            void scanBarcodeImage(file);
+          }}
+        />
+      </label>
       <button type="button" className="cm-button cm-button--secondary w-full" onClick={onClose}>Enter barcode manually</button>
     </section>
   </div>;

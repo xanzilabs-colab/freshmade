@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { canManageManualMenu } from "@/lib/vendor-menu-policy";
 import { BUTCHERY_VENDOR_SUBCATEGORIES } from "@/lib/shop/taxonomy";
 import { ELECTRONICS_ACCESSORY_GROUPS } from "@/lib/electronics-taxonomy";
+import { MAX_VENDOR_SUBCATEGORY_SELECTIONS } from "@/lib/vendor-category-selection";
 
 type Category = { id: string; slug: string; name: string; parent_id: string | null };
 
@@ -21,6 +22,11 @@ export function VendorSignupCategoryFields({
   const [categories, setCategories] = useState<Category[]>([]);
   const [subcategories, setSubcategories] = useState<Category[]>([]);
   const [error, setError] = useState("");
+  const [selectionError, setSelectionError] = useState("");
+
+  useEffect(() => {
+    setSelectionError("");
+  }, [value]);
 
   useEffect(() => {
     let active = true;
@@ -53,9 +59,17 @@ export function VendorSignupCategoryFields({
     : [];
   const toggleSubcategory = (categoryId: string) => {
     if (!onCategoryIdsChange) return;
-    onCategoryIdsChange(categoryIds.includes(categoryId)
-      ? categoryIds.filter((id) => id !== categoryId)
-      : [...categoryIds, categoryId]);
+    if (categoryIds.includes(categoryId)) {
+      setSelectionError("");
+      onCategoryIdsChange(categoryIds.filter((id) => id !== categoryId));
+      return;
+    }
+    if (categoryIds.length >= MAX_VENDOR_SUBCATEGORY_SELECTIONS) {
+      setSelectionError(`Choose no more than ${MAX_VENDOR_SUBCATEGORY_SELECTIONS} subcategories.`);
+      return;
+    }
+    setSelectionError("");
+    onCategoryIdsChange([...categoryIds, categoryId]);
   };
 
   return <>
@@ -67,7 +81,7 @@ export function VendorSignupCategoryFields({
     </label>
     {isButchery && <fieldset className="vendor-butchery-subcategories">
       <legend>What will you sell?</legend>
-      <p>Choose all that apply.</p>
+      <p>Choose all that apply (up to {MAX_VENDOR_SUBCATEGORY_SELECTIONS}).</p>
       {butcherySubcategories.map((category) => {
         const copy = BUTCHERY_VENDOR_SUBCATEGORIES.find((item) => item.slug === category.slug);
         const checked = categoryIds.includes(category.id);
@@ -84,7 +98,7 @@ export function VendorSignupCategoryFields({
     </fieldset>}
     {isElectronics && <fieldset className="vendor-butchery-subcategories">
       <legend>Electronics &amp; Accessories categories</legend>
-      <p>Choose all product groups your shop will sell.</p>
+      <p>Choose all product groups your shop will sell (up to {MAX_VENDOR_SUBCATEGORY_SELECTIONS}).</p>
       {electronicsSubcategories.map((category) => {
         const group = ELECTRONICS_ACCESSORY_GROUPS.find((item) => item.slug === category.slug);
         const checked = categoryIds.includes(category.id);
@@ -100,6 +114,7 @@ export function VendorSignupCategoryFields({
       })}
     </fieldset>}
     {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
+    {selectionError && <p role="alert" className="text-sm text-[var(--danger)]">{selectionError}</p>}
     {manualMenuAllowed === false && <p role="status" className="text-sm text-[var(--text-2)]">
       You will add products from the shop catalogue.
     </p>}

@@ -2,12 +2,11 @@ import { z } from "zod";
 import { requireVendor } from "@/lib/auth";
 import { HttpError, toResponse } from "@/lib/errors";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { VendorCategorySelectionSchema } from "@/lib/vendor-category-selection-schema";
 
-const Input = z.object({
+const Input = VendorCategorySelectionSchema.extend({
   businessName: z.string().trim().min(2).max(60),
   description: z.string().trim().max(500),
-  mainCategoryId: z.string().uuid(),
-  categoryIds: z.array(z.string().uuid()).max(20).default([]),
   email: z.string().trim().email().max(254).or(z.literal("")),
 });
 

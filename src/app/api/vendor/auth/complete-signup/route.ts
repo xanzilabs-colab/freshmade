@@ -1,12 +1,11 @@
 import { z } from "zod";
 import { toResponse } from "@/lib/errors";
 import { completeVendorAccountSignup } from "@/lib/vendor-signup";
+import { VendorCategorySelectionSchema } from "@/lib/vendor-category-selection-schema";
 
-const Input = z.object({
+const Input = VendorCategorySelectionSchema.extend({
   fullName: z.string().trim().min(2).max(80),
   businessName: z.string().trim().min(2).max(60),
-  mainCategoryId: z.string().uuid(),
-  categoryIds: z.array(z.string().uuid()).max(4).default([]),
   privacyAccepted: z.literal(true),
 });
 
