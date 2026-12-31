@@ -18,6 +18,7 @@ type Schedule = {
 type ScheduleResponse = {
   schedule: Schedule | null;
   bankDetailsSaved: boolean;
+  payoutsDisabled?: boolean;
   eligible: boolean;
   eligibleAt: string | null;
   reason: string | null;
@@ -63,6 +64,7 @@ export function VendorPayoutSchedule() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [payoutsDisabled, setPayoutsDisabled] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -75,6 +77,7 @@ export function VendorPayoutSchedule() {
       setEligibleAt(body.eligibleAt);
       setBankDetailsSaved(body.bankDetailsSaved);
       setReason(body.reason ?? "");
+      setPayoutsDisabled(body.payoutsDisabled === true);
       if (body.schedule) {
         setFrequency(body.schedule.frequency);
         if (body.schedule.weekly_day) setWeeklyDay(body.schedule.weekly_day);
@@ -131,6 +134,7 @@ export function VendorPayoutSchedule() {
 
   return <section className="card mt-6 p-4 sm:p-5" aria-labelledby="vendor-payout-schedule-heading">
     <h2 id="vendor-payout-schedule-heading" className="text-xl font-extrabold">Scheduled payouts</h2>
+    {payoutsDisabled && <p className="mt-3 rounded-xl bg-[var(--warning-bg)] p-3 text-sm">Scheduled vendor payouts are disabled in PayShap-only mode.</p>}
     <p className="mt-1 text-sm text-[var(--text-2)]">Choose when Fetcha should create a request for your available earnings. Every request still needs admin approval; this does not transfer money automatically.</p>
     {error && <p className="mt-3 rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}
     {message && <p className="mt-3 rounded-xl bg-[var(--success-bg)] p-3 text-sm text-[var(--success)]" role="status">{message}</p>}
@@ -143,7 +147,7 @@ export function VendorPayoutSchedule() {
         Next request: <b>{dateLabel(schedule.next_run_at)}</b>
         {schedule.last_attempt_at && schedule.last_result && <span className="mt-1 block text-[var(--text-2)]">{lastResultText[schedule.last_result]}</span>}
       </p>}
-      <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={(event) => void save(event)}>
+      {!payoutsDisabled && <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={(event) => void save(event)}>
         <label className="text-sm font-bold">Frequency
           <select className="field mt-1" value={frequency} onChange={(event) => setFrequency(event.target.value as Frequency)} disabled={!eligible || saving}>
             <option value="weekly">Every week</option>
@@ -167,7 +171,7 @@ export function VendorPayoutSchedule() {
           {schedule?.enabled && <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => void disable()}>Pause schedule</button>}
           <a className="self-center text-sm font-bold text-[var(--primary-700)] underline" href="/vendor/settings/bank">Payout bank details</a>
         </div>
-      </form>
+      </form>}
     </>}
   </section>;
 }

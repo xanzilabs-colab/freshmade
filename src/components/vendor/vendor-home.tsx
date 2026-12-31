@@ -34,6 +34,7 @@ type Checklist = {
   idDocument: boolean;
   selfie: boolean;
   bankProof: boolean;
+  onlyPayShap?: boolean;
   complianceDueAt: string | null;
   agreedToVendorTerms: boolean;
   agreedToFoodSafety: boolean;
@@ -327,10 +328,12 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     [menuSetupStep.label, checklist.items, menuSetupStep.href],
     ["Opening hours", checklist.hours, "/vendor/settings/hours"],
     ["Confirmed location pin", checklist.location, "/vendor/settings/location"],
-    ["Bank details", checklist.bank, "/vendor/settings/bank"],
+    ...(checklist.onlyPayShap ? [] : [
+      ["Bank details", checklist.bank, "/vendor/settings/bank"] as [string, boolean, string],
+      ["Proof of account", checklist.bankProof, "/vendor/settings/bank"] as [string, boolean, string],
+    ]),
     ["Government ID", checklist.idDocument, "/vendor/settings/profile"],
     ["Front-facing selfie", checklist.selfie, "/vendor/settings/profile"],
-    ["Proof of account", checklist.bankProof, "/vendor/settings/bank"],
     ["Legal Agreements & Accountability", legalAgreementsComplete, "#vendor-legal-agreements"],
   ] : [];
   const doneCount = steps.filter((s) => s[1]).length;
@@ -423,7 +426,16 @@ export function VendorHome({ vendor: initial, wallet, readOnly = false, initialO
     {vendor.status === "proxy_approved" && !readOnly && !proxyApprovalExpired && <p className="vendor-note" role="status">Your shop has temporary approval while the Fetcha team reviews your documents and business details. You can open your shop during this period. Please check your Account page; this temporary approval ends {proxyReviewDeadline?.toLocaleString()}. Orders pause automatically if review is still pending then.</p>}
     {vendor.status === "proxy_approved" && !readOnly && proxyApprovalExpired && <p className="vendor-note" role="status">Your 7-day temporary approval period has ended, so your shop is paused while the Fetcha team reviews your account, shop details, and documents. You do not need to submit again; check your Account page for updates.</p>}
     {vendor.status === "pending_review" && !readOnly && <p className="vendor-note" role="status">{vendor.proxy_approved_at ? "Your temporary approval period has ended and your shop is paused while the Fetcha team reviews your account, shop details, and documents. You do not need to submit again; check your Account page for updates." : "Your shop is pending review. You can complete any outstanding approval checklist items below while it is reviewed."}</p>}
-    {vendor.status === "active" && checklist?.complianceDueAt && <p className="vendor-note">{complianceExpired ? "New orders are paused until you upload your ID, front-facing selfie, and proof of account." : `Upload your ID, front-facing selfie, and proof of account by ${new Date(checklist.complianceDueAt).toLocaleDateString()} to keep accepting new orders.`} <Link href="/vendor/settings/profile">Upload identity documents</Link> · <Link href="/vendor/settings/bank">Upload bank proof</Link></p>}
+    {vendor.status === "active" && checklist?.complianceDueAt && <p className="vendor-note">{checklist.onlyPayShap
+      ? complianceExpired
+        ? "New orders are paused until you upload your ID and front-facing selfie."
+        : `Upload your ID and front-facing selfie by ${new Date(checklist.complianceDueAt).toLocaleDateString()} to keep accepting new orders.`
+      : complianceExpired
+        ? "New orders are paused until you upload your ID, front-facing selfie, and proof of account."
+        : `Upload your ID, front-facing selfie, and proof of account by ${new Date(checklist.complianceDueAt).toLocaleDateString()} to keep accepting new orders.`}
+      {" "}<Link href="/vendor/settings/profile">Upload identity documents</Link>
+      {!checklist.onlyPayShap && <> · <Link href="/vendor/settings/bank">Upload bank proof</Link></>}
+    </p>}
     {error && !showSelfieCamera && <p role="alert" className="fm-snackbar fm-snackbar--error">{error}</p>}
     {message && <p role="status" className="fm-snackbar fm-snackbar--success">{message}</p>}
 

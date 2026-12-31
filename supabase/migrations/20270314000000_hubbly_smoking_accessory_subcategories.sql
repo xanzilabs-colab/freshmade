@@ -41,6 +41,7 @@ subcategory_rows(name, slug, sort_order) as (
     ('Tongs', 'tongs', 60),
     ('Vases', 'vases', 70),
     ('Foils', 'foils', 80),
+    ('Mouth Pieces', 'mouth-pieces', 55),
     ('Starter Devices', 'starter-devices', 90)
 )
 insert into public.shop_catalogue_subcategories (category_id, name, slug, sort_order, is_active)
@@ -77,6 +78,7 @@ where subcategory.category_id = hubbly_taxonomy.category_id
     'tongs',
     'vases',
     'foils',
+    'mouth-pieces',
     'starter-devices'
   );
 

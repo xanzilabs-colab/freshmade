@@ -64,6 +64,7 @@ describe("Browse product taxonomy filters", () => {
       "Hubbly",
       "Coals",
       "Flavours",
+      "Mouth Pieces",
       "Strings",
       "Heat Management",
       "Bowls",
@@ -81,5 +82,19 @@ describe("Browse product taxonomy filters", () => {
       };
       expect(isHubblyBrowseProduct(hubblyProduct)).toBe(true);
     }
+  });
+
+  it("keeps Radler in the Beer subcategory taxonomy", () => {
+    const radlerProduct = {
+      ...product,
+      name: "Flying Fish Citrus Radler",
+      catalogue_department_name: "Wine, Beer & Spirits (18+)",
+      catalogue_category_name: "Beer",
+      catalogue_subcategory_name: "Radler",
+    };
+    expect(productMatchesBrowseDepartment(radlerProduct, {
+      id: "radler-subcategory",
+      name: "Radler",
+    })).toBe(true);
   });
 });

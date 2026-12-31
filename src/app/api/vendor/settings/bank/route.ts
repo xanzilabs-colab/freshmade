@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { requireVendor } from "@/lib/auth";
 import { decryptBankAccount, encryptBankAccount } from "@/lib/crypto";
-import { toResponse } from "@/lib/errors";
+import { HttpError, toResponse } from "@/lib/errors";
 import { signedVendorPrivateDocument } from "@/lib/vendor-private-documents";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { SOUTH_AFRICAN_ACCOUNT_TYPES } from "@/lib/vendor-banking";
+import { onlyPayShapEnabled } from "@/lib/env";
 
 const Bank = z.object({
   bankName: z.string().trim().min(2).max(100),
@@ -17,6 +18,9 @@ const Bank = z.object({
 
 export async function GET() {
   try {
+    if (onlyPayShapEnabled()) {
+      throw new HttpError(409, "Payout bank details are disabled in PayShap-only mode.");
+    }
     const { vendor } = await requireVendor();
     const { data, error } = await supabaseAdmin().from("vendor_private").select("bank_name,bank_code,account_type,account_holder,account_number_enc,branch_code,bank_proof_path").eq("vendor_id", vendor.id).maybeSingle();
     if (error) throw error;
@@ -28,6 +32,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    if (onlyPayShapEnabled()) {
+      throw new HttpError(409, "Payout bank details are disabled in PayShap-only mode.");
+    }
     const { vendor } = await requireVendor();
     const input = Bank.parse(await request.json());
     const admin = supabaseAdmin();

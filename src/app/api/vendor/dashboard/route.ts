@@ -11,6 +11,7 @@ import { canManageLivestockMenu, canManageManualMenu, requiresDailyStockTracking
 import { vendorCategorySlugs } from "@/lib/vendor-menu-access";
 import { isDailyStockConfirmationCurrent } from "@/lib/daily-stock";
 import { livestockListingSchemaInstalled } from "@/lib/livestock-server";
+import { onlyPayShapEnabled } from "@/lib/env";
 
 const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("checkin"), open: z.boolean() }),
@@ -62,7 +63,11 @@ export async function GET() {
         legalAcceptanceSelfieCapturedAt = acceptance.selfie_captured_at;
       }
     }
-    const bank = Boolean(pin?.bank_name && pin.account_type && pin.account_holder && pin.account_number_enc && pin.branch_code);
+    const onlyPayShap = onlyPayShapEnabled();
+    const bank = onlyPayShap
+      ? true
+      : Boolean(pin?.bank_name && pin.account_type && pin.account_holder && pin.account_number_enc && pin.branch_code);
+    const bankProof = onlyPayShap ? true : Boolean(pin?.bank_proof_path);
     return Response.json({
       vendor,
       dailyStockStatus: {
@@ -80,9 +85,10 @@ export async function GET() {
         hours: (hours ?? 0) > 0,
         location: Boolean(pin?.location_confirmed_at),
         bank,
+        onlyPayShap,
         idDocument: Boolean(pin?.id_doc_path),
         selfie: Boolean(pin?.selfie_path),
-        bankProof: Boolean(pin?.bank_proof_path),
+        bankProof,
         complianceDueAt: vendor.compliance_documents_due_at ?? null,
         agreedToVendorTerms: Boolean(vendor.agreed_to_vendor_terms),
         agreedToFoodSafety: Boolean(vendor.agreed_to_food_safety),
@@ -117,7 +123,11 @@ export async function POST(request: Request) {
       : await request.json());
     const admin = supabaseAdmin();
     if (input.action === "submit") {
-      const { error } = await admin.rpc("submit_vendor_for_review", { p_vendor: vendor.id, p_actor: user.id });
+      const onlyPayShap = onlyPayShapEnabled();
+      const { error } = await admin.rpc(
+        onlyPayShap ? "submit_vendor_for_review_payshap" : "submit_vendor_for_review",
+        { p_vendor: vendor.id, p_actor: user.id },
+      );
       if (error?.message.includes("vendor_legal_agreements_required")) throw new HttpError(409, "Accept both legal agreements before submitting your shop for review.");
       if (error?.message.includes("vendor_legal_selfie_required")) throw new HttpError(409, "Capture a selfie with your legal agreements before submitting your shop for review.");
       if (error?.message.includes("setup_incomplete")) throw new HttpError(409, "Complete all setup steps before submitting for review.");
