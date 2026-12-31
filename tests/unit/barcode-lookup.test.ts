@@ -3,6 +3,7 @@ import {
   isSupportedBarcode,
   isValidBarcodeProviderResponse,
   normalizeBarcode,
+  parseOpenFactsSisterResponse,
   parseOpenFoodFactsResponse,
   parseOpenProductsFactsResponse,
   parseUpcItemDbResponse,
@@ -26,6 +27,7 @@ describe("barcode lookup helpers", () => {
       brand: "Acme",
       description: "Fast charger",
       imageUrl: null,
+      category: null,
       source: "upcitemdb",
     });
   });
@@ -70,6 +72,7 @@ describe("barcode lookup helpers", () => {
       brand: "Bokomo Weet-Bix",
       description: "Breakfast cereal",
       imageUrl: "https://images.openfoodfacts.org/item.jpg",
+      category: null,
       source: "open-food-facts",
     });
     expect(parseOpenFoodFactsResponse({
@@ -77,6 +80,27 @@ describe("barcode lookup helpers", () => {
       product: { code: "6001052001048", product_name: "Different product" },
     }, "6001052001049")).toBeNull();
     expect(parseOpenFoodFactsResponse({ status: "failure" }, "6001052001049")).toBeNull();
+  });
+
+  it("maps Open Beauty Facts and Open Pet Food Facts sister database products", () => {
+    expect(parseOpenFactsSisterResponse({
+      status: "success",
+      product: {
+        code: "3600523755440",
+        product_name: "Face Cream",
+        brands: "Example Beauty",
+        categories: "Skin care",
+      },
+    }, "3600523755440", "open-beauty-facts")?.source).toBe("open-beauty-facts");
+    expect(parseOpenFactsSisterResponse({
+      status: "success",
+      product: {
+        code: "1234567890123",
+        product_name: "Dry Dog Food",
+        brands: "Example Pet",
+        categories: "Pet food",
+      },
+    }, "1234567890123", "open-pet-food-facts")?.source).toBe("open-pet-food-facts");
   });
 
   it("recognizes provider-level no-match responses but rejects malformed success payloads", () => {

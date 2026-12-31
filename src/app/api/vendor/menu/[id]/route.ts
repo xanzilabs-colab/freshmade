@@ -31,7 +31,14 @@ const Update = z.object({
   stockCount: z.number().int().min(0).max(10000).nullable(),
   lowStockThreshold: z.number().int().min(0).max(10000).nullable(),
   barcode: z.string().regex(/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/).nullable().optional(),
-  barcodeSource: z.enum(["upcitemdb", "open-products-facts", "open-food-facts"]).nullable().optional(),
+  barcodeSource: z.enum([
+    "own-catalogue",
+    "upcitemdb",
+    "open-products-facts",
+    "open-food-facts",
+    "open-beauty-facts",
+    "open-pet-food-facts",
+  ]).nullable().optional(),
   optionGroups: VendorOptionGroupsSchema,
 }).refine((value) => value.availableForDelivery || value.availableForCollection, {
   message: "Choose delivery, collection, or both for this item.",

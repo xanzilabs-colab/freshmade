@@ -9,6 +9,7 @@ import {
   isSupportedBarcode,
   isValidBarcodeProviderResponse,
   normalizeBarcode,
+  parseOpenFactsSisterResponse,
   parseOpenFoodFactsResponse,
   parseOpenProductsFactsResponse,
   parseUpcItemDbResponse,
@@ -37,7 +38,7 @@ async function lookupSource(provider: string, url: string, barcode: string, deco
       status: null,
       response: error instanceof Error ? error.message : String(error),
     });
-    throw error;
+    throw new Error(`${provider} timed out or could not be reached: ${error instanceof Error ? error.message : String(error)}`);
   }
 
   const rawResponse = await response.text();
@@ -64,9 +65,11 @@ async function lookupSource(provider: string, url: string, barcode: string, deco
     : null;
   const expectedNotFound = response.status === 404 && (
     (provider === "open-products-facts" && body?.status === 0)
-    || (provider === "open-food-facts" && body?.status === "failure" && result?.id === "product_not_found")
+    || (["open-food-facts", "open-beauty-facts", "open-pet-food-facts"].includes(provider)
+      && body?.status === "failure" && result?.id === "product_not_found")
   );
   if (expectedNotFound) return payload;
+  if (response.status === 429) throw new Error(`${provider} returned HTTP 429 (rate limit).`);
   throw new Error(`${provider} returned HTTP ${response.status}.`);
 }
 
@@ -77,6 +80,7 @@ async function cacheProduct(product: BarcodeLookupProduct) {
     brand: product.brand,
     description: product.description,
     image_url: product.imageUrl,
+    category: product.category,
     source: product.source,
   }, { onConflict: "barcode" });
   if (error) throw error;
@@ -103,7 +107,7 @@ export async function GET(request: NextRequest) {
 
     const admin = supabaseAdmin();
     const { data: cached, error: cacheError } = await admin.from("barcode_cache")
-      .select("barcode,title,brand,description,image_url,source")
+      .select("barcode,title,brand,description,image_url,category,source")
       .eq("barcode", barcode)
       .maybeSingle();
     if (cacheError) throw cacheError;
@@ -123,16 +127,72 @@ export async function GET(request: NextRequest) {
           brand: cached.brand,
           description: cached.description,
           imageUrl: cached.image_url,
+          category: cached.category,
           source: cached.source,
         },
       }, { headers: { "Cache-Control": "private, no-store" } });
     }
 
+    const ownVendorProduct = await admin.from("products")
+      .select("id,name,description,barcode,attributes")
+      .eq("vendor_id", vendor.id)
+      .eq("barcode", barcode)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (ownVendorProduct.error) throw ownVendorProduct.error;
+    if (ownVendorProduct.data) {
+      const ownProduct: BarcodeLookupProduct = {
+        barcode,
+        title: ownVendorProduct.data.name,
+        brand: typeof ownVendorProduct.data.attributes?.brand === "string" ? ownVendorProduct.data.attributes.brand : null,
+        description: ownVendorProduct.data.description,
+        imageUrl: null,
+        category: null,
+        source: "own-catalogue",
+      };
+      await cacheProduct(ownProduct);
+      return Response.json({ found: true, product: ownProduct }, { headers: { "Cache-Control": "private, no-store" } });
+    }
+
+    const ownCatalogueProduct = await admin.from("shop_catalogue_products")
+      .select("id,name,description,brand,barcode,category_id,subcategory_id,attributes")
+      .eq("barcode", barcode)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (ownCatalogueProduct.error && ownCatalogueProduct.error.code !== "PGRST116") throw ownCatalogueProduct.error;
+    if (ownCatalogueProduct.data) {
+      let categoryName: string | null = null;
+      if (ownCatalogueProduct.data.category_id) {
+        const category = await admin.from("shop_catalogue_categories")
+          .select("name")
+          .eq("id", ownCatalogueProduct.data.category_id)
+          .maybeSingle();
+        if (category.error) throw category.error;
+        categoryName = category.data?.name ?? null;
+      }
+      const ownProduct: BarcodeLookupProduct = {
+        barcode,
+        title: ownCatalogueProduct.data.name,
+        brand: ownCatalogueProduct.data.brand,
+        description: ownCatalogueProduct.data.description,
+        imageUrl: null,
+        category: categoryName,
+        source: "own-catalogue",
+      };
+      await cacheProduct(ownProduct);
+      return Response.json({ found: true, product: ownProduct }, { headers: { "Cache-Control": "private, no-store" } });
+    }
+
     const providers = [
       {
-        name: "upcitemdb",
-        url: `https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(barcode)}`,
-        parse: parseUpcItemDbResponse,
+        name: "open-food-facts",
+        url: `https://world.openfoodfacts.org/api/v3/product/${encodeURIComponent(barcode)}?product_type=all&fields=code,product_name,product_name_en,brands,categories,generic_name,image_front_url,product_type`,
+        parse: parseOpenFoodFactsResponse,
+      },
+      {
+        name: "open-beauty-facts",
+        url: `https://world.openbeautyfacts.org/api/v3/product/${encodeURIComponent(barcode)}?product_type=all&fields=code,product_name,product_name_en,brands,categories,generic_name,image_front_url,product_type`,
+        parse: (payload: unknown, code: string) => parseOpenFactsSisterResponse(payload, code, "open-beauty-facts"),
       },
       {
         name: "open-products-facts",
@@ -140,9 +200,14 @@ export async function GET(request: NextRequest) {
         parse: parseOpenProductsFactsResponse,
       },
       {
-        name: "open-food-facts",
-        url: `https://world.openfoodfacts.org/api/v3/product/${encodeURIComponent(barcode)}?fields=code,product_name,product_name_en,brands,generic_name`,
-        parse: parseOpenFoodFactsResponse,
+        name: "open-pet-food-facts",
+        url: `https://world.openpetfoodfacts.org/api/v3/product/${encodeURIComponent(barcode)}?product_type=all&fields=code,product_name,product_name_en,brands,categories,generic_name,image_front_url,product_type`,
+        parse: (payload: unknown, code: string) => parseOpenFactsSisterResponse(payload, code, "open-pet-food-facts"),
+      },
+      {
+        name: "upcitemdb",
+        url: `https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(barcode)}`,
+        parse: parseUpcItemDbResponse,
       },
     ] as const;
     const providerFailures: string[] = [];

@@ -2,9 +2,23 @@ import { z } from "zod";
 import { VendorOptionGroupsSchema } from "@/lib/vendor-menu-options";
 
 const BarcodeSchema = z.string().regex(/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/).nullable().default(null);
-const BarcodeSourceSchema = z.enum(["upcitemdb", "open-products-facts", "open-food-facts"]).nullable().default(null);
+const BarcodeSourceSchema = z.enum([
+  "own-catalogue",
+  "upcitemdb",
+  "open-products-facts",
+  "open-food-facts",
+  "open-beauty-facts",
+  "open-pet-food-facts",
+]).nullable().default(null);
 const OptionalBarcodeSchema = z.string().regex(/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/).nullable().optional();
-const OptionalBarcodeSourceSchema = z.enum(["upcitemdb", "open-products-facts", "open-food-facts"]).nullable().optional();
+const OptionalBarcodeSourceSchema = z.enum([
+  "own-catalogue",
+  "upcitemdb",
+  "open-products-facts",
+  "open-food-facts",
+  "open-beauty-facts",
+  "open-pet-food-facts",
+]).nullable().optional();
 
 export const VendorMenuCreateSchema = z.object({
   name: z.string().trim().min(2).max(80),

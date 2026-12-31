@@ -22,7 +22,7 @@ type ItemDetails = {
     name: string;
     description: string | null;
     barcode: string | null;
-    barcodeSource: "upcitemdb" | "open-products-facts" | "open-food-facts" | null;
+    barcodeSource: "own-catalogue" | "upcitemdb" | "open-products-facts" | "open-food-facts" | "open-beauty-facts" | "open-pet-food-facts" | null;
     menuCategory: string | null;
     sizeLabel: string | null;
     isAlcohol: boolean;

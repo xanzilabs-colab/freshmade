@@ -33,6 +33,7 @@ type BarcodeLookupFeedback = {
   searchedBarcode: string;
   text: string;
   source?: BarcodeLookupSource;
+  category?: string | null;
 };
 
 type Product = {
@@ -278,7 +279,10 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       const savedBarcodeSource = row.attributes?.barcodeSource;
       setBarcodeSource(savedBarcodeSource === "upcitemdb"
         || savedBarcodeSource === "open-products-facts"
-        || savedBarcodeSource === "open-food-facts" ? savedBarcodeSource : "");
+        || savedBarcodeSource === "open-food-facts"
+        || savedBarcodeSource === "open-beauty-facts"
+        || savedBarcodeSource === "open-pet-food-facts"
+        || savedBarcodeSource === "own-catalogue" ? savedBarcodeSource : "");
       setBarcode(row.barcode ?? "");
       setButcherySellingUnit(row.attributes?.selling_unit === "kg" ? "kg" : "pack");
       setButcheryAttributes(Object.fromEntries(
@@ -375,7 +379,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       const result = await response.json() as {
         found?: boolean;
         barcode?: string;
-        product?: { barcode: string; title: string; brand: string | null; description: string | null; imageUrl: string | null; source: BarcodeLookupSource };
+        product?: { barcode: string; title: string; brand: string | null; description: string | null; imageUrl: string | null; category: string | null; source: BarcodeLookupSource };
         error?: string;
       };
       setBarcodeScannerOpen(false);
@@ -407,6 +411,16 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
           : title;
         setElectronicsBrand(foundBrand);
         setElectronicsModelName(model);
+        const categoryName = result.product.category?.trim() ?? "";
+        if (categoryName) {
+          const matchingGroup = allowedElectronicsGroups.find((group) =>
+            categoryName.toLocaleLowerCase() === group.name.toLocaleLowerCase()
+            || categoryName.toLocaleLowerCase().includes(group.name.toLocaleLowerCase().split(" ")[0]));
+          if (matchingGroup) {
+            const matchingCatalogueGroup = electronicsCatalogueGroups.find((group) => group.slug === matchingGroup.slug);
+            if (matchingCatalogueGroup) setElectronicsGroupId(matchingCatalogueGroup.id);
+          }
+        }
       } else {
         setName(title);
       }
@@ -417,6 +431,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         scannedBarcode: value,
         searchedBarcode,
         source: result.product.source,
+        category: result.product.category,
         text: `Product found via ${barcodeLookupSourceLabel(result.product.source)}. Verify the details before saving.`,
       });
     } catch (reason) {
@@ -431,7 +446,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
     } finally {
       setBarcodeLookupBusy(false);
     }
-  }, [electronicsListingMode]);
+  }, [allowedElectronicsGroups, electronicsCatalogueGroups, electronicsListingMode]);
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -726,6 +741,7 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
       {barcodeLookupFeedback.scannedBarcode !== barcodeLookupFeedback.searchedBarcode
         && <p className="mt-1"><strong>Barcode sent to lookup:</strong> <code className="break-all">{barcodeLookupFeedback.searchedBarcode}</code></p>}
       <p className="mt-1">{barcodeLookupFeedback.text}</p>
+      {barcodeLookupFeedback.category && <p className="mt-1"><strong>Category:</strong> {barcodeLookupFeedback.category}</p>}
       {barcodeLookupFeedback.source === "open-food-facts" && <a
         className="mt-2 inline-block underline"
         href={`https://world.openfoodfacts.org/product/${encodeURIComponent(barcodeLookupFeedback.searchedBarcode)}`}
@@ -738,6 +754,18 @@ export function MenuItemEditor({ itemId }: { itemId: string }) {
         target="_blank"
         rel="noreferrer"
       >Product data: Open Products Facts (ODbL)</a>}
+      {barcodeLookupFeedback.source === "open-beauty-facts" && <a
+        className="mt-2 inline-block underline"
+        href={`https://world.openbeautyfacts.org/product/${encodeURIComponent(barcodeLookupFeedback.searchedBarcode)}`}
+        target="_blank"
+        rel="noreferrer"
+      >Product data: Open Beauty Facts (ODbL)</a>}
+      {barcodeLookupFeedback.source === "open-pet-food-facts" && <a
+        className="mt-2 inline-block underline"
+        href={`https://world.openpetfoodfacts.org/product/${encodeURIComponent(barcodeLookupFeedback.searchedBarcode)}`}
+        target="_blank"
+        rel="noreferrer"
+      >Product data: Open Pet Food Facts (ODbL)</a>}
     </div>}
     <form className="space-y-4" onSubmit={(event) => void save(event)}>
       {!isNew && !product?.catalogue_product_id && <section className="card p-4">

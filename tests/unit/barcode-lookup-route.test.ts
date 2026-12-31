@@ -24,6 +24,7 @@ describe("barcode lookup route", () => {
   let cacheQuery: {
     select: ReturnType<typeof vi.fn>;
     eq: ReturnType<typeof vi.fn>;
+    is: ReturnType<typeof vi.fn>;
     maybeSingle: ReturnType<typeof vi.fn>;
     upsert: ReturnType<typeof vi.fn>;
   };
@@ -33,11 +34,13 @@ describe("barcode lookup route", () => {
     cacheQuery = {
       select: vi.fn(),
       eq: vi.fn(),
+      is: vi.fn(),
       maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
       upsert: vi.fn().mockResolvedValue({ error: null }),
     };
     cacheQuery.select.mockReturnValue(cacheQuery);
     cacheQuery.eq.mockReturnValue(cacheQuery);
+    cacheQuery.is.mockReturnValue(cacheQuery);
     mocks.from.mockReturnValue(cacheQuery);
     mocks.supabaseAdmin.mockReturnValue({ from: mocks.from });
     mocks.requireVendor.mockResolvedValue({ vendor: { id: "vendor-1", category_id: "food-category" } });
@@ -55,28 +58,38 @@ describe("barcode lookup route", () => {
 
   it("returns not found only after every provider completed successfully without a match", async () => {
     mocks.fetch
-      .mockResolvedValueOnce(Response.json({ items: [] }))
       .mockResolvedValueOnce(new Response(
-        '{"status":0,"status_verbose":"product found with a different product type: food"}',
+        '{"status":"failure","result":{"id":"product_not_found"}}',
         { status: 404, headers: { "Content-Type": "application/json" } },
       ))
       .mockResolvedValueOnce(new Response(
         '{"status":"failure","result":{"id":"product_not_found"}}',
         { status: 404, headers: { "Content-Type": "application/json" } },
-      ));
+      ))
+      .mockResolvedValueOnce(new Response(
+        '{"status":0,"status_verbose":"product not found"}',
+        { status: 404, headers: { "Content-Type": "application/json" } },
+      ))
+      .mockResolvedValueOnce(new Response(
+        '{"status":"failure","result":{"id":"product_not_found"}}',
+        { status: 404, headers: { "Content-Type": "application/json" } },
+      ))
+      .mockResolvedValueOnce(Response.json({ code: "OK", total: 0, items: [] }));
 
     const response = await GET(new NextRequest(`https://vendor.example/api/barcode-lookup?barcode=${barcode}`));
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ found: false, barcode });
-    expect(mocks.fetch).toHaveBeenCalledTimes(3);
+    expect(mocks.fetch).toHaveBeenCalledTimes(5);
   });
 
   it("returns a distinct API error and logs each raw provider response with its status", async () => {
     mocks.fetch
-      .mockResolvedValueOnce(new Response('{"error":"rate limited"}', { status: 429 }))
-      .mockResolvedValueOnce(Response.json({ status: 0 }))
-      .mockResolvedValueOnce(Response.json({ status: "failure" }));
+      .mockResolvedValueOnce(new Response('{"status":"failure","result":{"id":"product_not_found"}}', { status: 404 }))
+      .mockResolvedValueOnce(new Response('{"status":"failure","result":{"id":"product_not_found"}}', { status: 404 }))
+      .mockResolvedValueOnce(new Response('{"status":0}', { status: 404 }))
+      .mockResolvedValueOnce(new Response('{"status":"failure","result":{"id":"product_not_found"}}', { status: 404 }))
+      .mockResolvedValueOnce(new Response('{"code":"TOO_FAST","message":"Please slow down!"}', { status: 429 }));
 
     const response = await GET(new NextRequest(`https://vendor.example/api/barcode-lookup?barcode=${barcode}`));
     const body = await response.json() as { error: string; barcode: string };
@@ -88,7 +101,7 @@ describe("barcode lookup route", () => {
       barcode,
       provider: "upcitemdb",
       status: 429,
-      response: '{"error":"rate limited"}',
+      response: '{"code":"TOO_FAST","message":"Please slow down!"}',
     }));
   });
 });

@@ -114,6 +114,9 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const validBarcodeSource = barcodeSource === "upcitemdb"
       || barcodeSource === "open-products-facts"
       || barcodeSource === "open-food-facts"
+      || barcodeSource === "open-beauty-facts"
+      || barcodeSource === "open-pet-food-facts"
+      || barcodeSource === "own-catalogue"
       ? barcodeSource
       : null;
 

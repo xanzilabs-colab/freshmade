@@ -1,4 +1,10 @@
-export type BarcodeLookupSource = "upcitemdb" | "open-products-facts" | "open-food-facts";
+export type BarcodeLookupSource =
+  | "own-catalogue"
+  | "upcitemdb"
+  | "open-products-facts"
+  | "open-food-facts"
+  | "open-beauty-facts"
+  | "open-pet-food-facts";
 
 export type BarcodeLookupProduct = {
   barcode: string;
@@ -6,6 +12,7 @@ export type BarcodeLookupProduct = {
   brand: string | null;
   description: string | null;
   imageUrl: string | null;
+  category: string | null;
   source: BarcodeLookupSource;
 };
 
@@ -62,6 +69,11 @@ export function isValidBarcodeProviderResponse(source: BarcodeLookupSource, payl
     return payload.status === 0
       || (payload.status === 1 && isRecord(payload.product) && barcodeMatches(payload.product.code, barcode));
   }
+  if (source === "open-beauty-facts" || source === "open-pet-food-facts") {
+    return (payload.status === "success" && isRecord(payload.product)
+      && barcodeMatches(payload.product.code, barcode))
+      || (payload.status === "failure" && isRecord(payload.result) && payload.result.id === "product_not_found");
+  }
   return (payload.status === "success" && isRecord(payload.product)
       && barcodeMatches(payload.product.code, barcode))
     || (payload.status === "failure" && isRecord(payload.result) && payload.result.id === "product_not_found");
@@ -89,6 +101,7 @@ export function parseUpcItemDbResponse(payload: unknown, barcode: string): Barco
     brand: cleanText(item.brand, 100),
     description: cleanText(item.description, 1000),
     imageUrl: cleanImageUrl(images[0]),
+    category: cleanText(item.category, 200),
     source: "upcitemdb",
   };
 }
@@ -105,6 +118,7 @@ export function parseOpenProductsFactsResponse(payload: unknown, barcode: string
     brand: cleanText(product.brands, 100),
     description: cleanText(product.generic_name, 1000),
     imageUrl: cleanImageUrl(product.image_front_url),
+    category: cleanText(product.categories, 200),
     source: "open-products-facts",
   };
 }
@@ -121,14 +135,39 @@ export function parseOpenFoodFactsResponse(payload: unknown, barcode: string): B
     brand: cleanText(product.brands, 100),
     description: cleanText(product.generic_name, 1000),
     imageUrl: cleanImageUrl(product.image_front_url),
+    category: cleanText(product.categories, 200),
     source: "open-food-facts",
+  };
+}
+
+export function parseOpenFactsSisterResponse(
+  payload: unknown,
+  barcode: string,
+  source: "open-beauty-facts" | "open-pet-food-facts",
+): BarcodeLookupProduct | null {
+  if (!isRecord(payload) || payload.status !== "success" || !isRecord(payload.product)) return null;
+  const product = payload.product;
+  if (!barcodeMatches(product.code, barcode)) return null;
+  const title = cleanText(product.product_name, 200) ?? cleanText(product.product_name_en, 200);
+  if (!title) return null;
+  return {
+    barcode,
+    title,
+    brand: cleanText(product.brands, 100),
+    description: cleanText(product.generic_name, 1000),
+    imageUrl: cleanImageUrl(product.image_front_url),
+    category: cleanText(product.categories, 200),
+    source,
   };
 }
 
 export function barcodeLookupSourceLabel(source: BarcodeLookupSource) {
   switch (source) {
+    case "own-catalogue": return "Fetcha catalogue";
     case "upcitemdb": return "UPCitemdb";
     case "open-products-facts": return "Open Products Facts";
     case "open-food-facts": return "Open Food Facts";
+    case "open-beauty-facts": return "Open Beauty Facts";
+    case "open-pet-food-facts": return "Open Pet Food Facts";
   }
 }
