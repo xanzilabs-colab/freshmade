@@ -10,6 +10,7 @@ import {
   isValidBarcodeProviderResponse,
   normalizeBarcode,
   parseOpenFoodFactsResponse,
+  parseOpenFactsSisterResponse,
   parseOpenProductsFactsResponse,
   parseUpcItemDbResponse,
   type BarcodeLookupProduct,
@@ -46,6 +47,8 @@ async function lookupSource(provider: string, url: string, barcode: string, deco
     barcode,
     provider,
     status: response.status,
+    finalUrl: response.url,
+    redirected: response.redirected,
     response: rawResponse,
   });
   let payload: unknown;
@@ -62,11 +65,10 @@ async function lookupSource(provider: string, url: string, barcode: string, deco
   const result = typeof body?.result === "object" && body.result !== null && !Array.isArray(body.result)
     ? body.result as Record<string, unknown>
     : null;
-  const expectedNotFound = response.status === 404 && (
-    (provider === "open-products-facts" && body?.status === 0)
-    || (["open-food-facts", "open-beauty-facts", "open-pet-food-facts"].includes(provider)
-      && body?.status === "failure" && result?.id === "product_not_found")
-  );
+  const expectedNotFound = response.status === 404
+    && ["open-food-facts", "open-products-facts", "open-beauty-facts", "open-pet-food-facts"].includes(provider)
+    && ((body?.status === 0 && provider === "open-products-facts")
+      || (body?.status === "failure" && ["product_not_found", "product_found_with_a_different_product_type"].includes(String(result?.id))));
   if (expectedNotFound) return payload;
   if (response.status === 429) throw new Error(`${provider} returned HTTP 429 (rate limit).`);
   throw new Error(`${provider} returned HTTP ${response.status}.`);
@@ -185,12 +187,22 @@ export async function GET(request: NextRequest) {
     const providers = [
       {
         name: "open-food-facts",
-        url: `https://world.openfoodfacts.org/api/v3/product/${encodeURIComponent(barcode)}?product_type=all&fields=code,product_name,product_name_en,brands,categories,generic_name,image_front_url,product_type`,
+        url: `https://world.openfoodfacts.org/api/v3/product/${encodeURIComponent(barcode)}?fields=code,product_name,product_name_en,brands,categories,generic_name,image_front_url,product_type`,
         parse: parseOpenFoodFactsResponse,
       },
       {
+        name: "open-beauty-facts",
+        url: `https://world.openbeautyfacts.org/api/v3/product/${encodeURIComponent(barcode)}?fields=code,product_name,product_name_en,brands,categories,generic_name,image_front_url,product_type`,
+        parse: (payload: unknown, code: string) => parseOpenFactsSisterResponse(payload, code, "open-beauty-facts"),
+      },
+      {
+        name: "open-pet-food-facts",
+        url: `https://world.openpetfoodfacts.org/api/v3/product/${encodeURIComponent(barcode)}?fields=code,product_name,product_name_en,brands,categories,generic_name,image_front_url,product_type`,
+        parse: (payload: unknown, code: string) => parseOpenFactsSisterResponse(payload, code, "open-pet-food-facts"),
+      },
+      {
         name: "open-products-facts",
-        url: `https://world.openproductsfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json`,
+        url: `https://world.openproductsfacts.org/api/v3/product/${encodeURIComponent(barcode)}?fields=code,product_name,product_name_en,brands,categories,generic_name,image_front_url,product_type`,
         parse: parseOpenProductsFactsResponse,
       },
       {

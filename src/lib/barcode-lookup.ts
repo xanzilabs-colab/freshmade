@@ -67,23 +67,28 @@ export function isValidBarcodeProviderResponse(source: BarcodeLookupSource, payl
   }
   if (source === "open-products-facts") {
     return payload.status === 0
+      || (payload.status === "success" && isRecord(payload.product) && barcodeMatches(payload.product.code, barcode))
+      || (payload.status === "failure" && isRecord(payload.result)
+        && ["product_not_found", "product_found_with_a_different_product_type"].includes(String(payload.result.id)))
       || (payload.status === 1 && isRecord(payload.product) && barcodeMatches(payload.product.code, barcode));
   }
   if (source === "open-beauty-facts" || source === "open-pet-food-facts") {
     return (payload.status === "success" && isRecord(payload.product)
       && barcodeMatches(payload.product.code, barcode))
-      || (payload.status === "failure" && isRecord(payload.result) && payload.result.id === "product_not_found");
+      || (payload.status === "failure" && isRecord(payload.result)
+        && ["product_not_found", "product_found_with_a_different_product_type"].includes(String(payload.result.id)));
   }
   return (payload.status === "success" && isRecord(payload.product)
       && barcodeMatches(payload.product.code, barcode))
-    || (payload.status === "failure" && isRecord(payload.result) && payload.result.id === "product_not_found");
+    || (payload.status === "failure" && isRecord(payload.result)
+      && ["product_not_found", "product_found_with_a_different_product_type"].includes(String(payload.result.id)));
 }
 
 export function barcodeProviderHasProduct(source: BarcodeLookupSource, payload: unknown) {
   if (!isRecord(payload)) return false;
   if (source === "upcitemdb") return Array.isArray(payload.items) && payload.items.some(isRecord);
   return source === "open-products-facts"
-    ? payload.status === 1
+    ? payload.status === 1 || payload.status === "success"
     : payload.status === "success";
 }
 
@@ -107,7 +112,7 @@ export function parseUpcItemDbResponse(payload: unknown, barcode: string): Barco
 }
 
 export function parseOpenProductsFactsResponse(payload: unknown, barcode: string): BarcodeLookupProduct | null {
-  if (!isRecord(payload) || payload.status !== 1 || !isRecord(payload.product)) return null;
+  if (!isRecord(payload) || (payload.status !== 1 && payload.status !== "success") || !isRecord(payload.product)) return null;
   const product = payload.product;
   if (!barcodeMatches(product.code, barcode)) return null;
   const title = cleanText(product.product_name, 200) ?? cleanText(product.product_name_en, 200);

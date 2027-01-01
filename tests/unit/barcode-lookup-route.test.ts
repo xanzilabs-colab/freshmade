@@ -59,11 +59,19 @@ describe("barcode lookup route", () => {
   it("returns not found only after every provider completed successfully without a match", async () => {
     mocks.fetch
       .mockResolvedValueOnce(new Response(
+        '{"status":"failure","result":{"id":"product_found_with_a_different_product_type"}}',
+        { status: 404, headers: { "Content-Type": "application/json" } },
+      ))
+      .mockResolvedValueOnce(new Response(
         '{"status":"failure","result":{"id":"product_not_found"}}',
         { status: 404, headers: { "Content-Type": "application/json" } },
       ))
       .mockResolvedValueOnce(new Response(
-        '{"status":0,"status_verbose":"product not found"}',
+        '{"status":"failure","result":{"id":"product_not_found"}}',
+        { status: 404, headers: { "Content-Type": "application/json" } },
+      ))
+      .mockResolvedValueOnce(new Response(
+        '{"status":"failure","result":{"id":"product_not_found"}}',
         { status: 404, headers: { "Content-Type": "application/json" } },
       ))
       .mockResolvedValueOnce(Response.json({ code: "OK", total: 0, items: [] }));
@@ -72,13 +80,15 @@ describe("barcode lookup route", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ found: false, barcode });
-    expect(mocks.fetch).toHaveBeenCalledTimes(3);
+    expect(mocks.fetch).toHaveBeenCalledTimes(5);
   });
 
   it("returns a distinct API error and logs each raw provider response with its status", async () => {
     mocks.fetch
+      .mockResolvedValueOnce(new Response('{"status":"failure","result":{"id":"product_found_with_a_different_product_type"}}', { status: 404 }))
       .mockResolvedValueOnce(new Response('{"status":"failure","result":{"id":"product_not_found"}}', { status: 404 }))
-      .mockResolvedValueOnce(new Response('{"status":0}', { status: 404 }))
+      .mockResolvedValueOnce(new Response('{"status":"failure","result":{"id":"product_not_found"}}', { status: 404 }))
+      .mockResolvedValueOnce(new Response('{"status":"failure","result":{"id":"product_not_found"}}', { status: 404 }))
       .mockResolvedValueOnce(new Response('{"code":"TOO_FAST","message":"Please slow down!"}', { status: 429 }));
 
     const response = await GET(new NextRequest(`https://vendor.example/api/barcode-lookup?barcode=${barcode}`));
@@ -93,5 +103,35 @@ describe("barcode lookup route", () => {
       status: 429,
       response: '{"code":"TOO_FAST","message":"Please slow down!"}',
     }));
+  });
+
+  it("finds non-food products through Open Products Facts v3 after food databases miss", async () => {
+    const electronicsBarcode = "8711332335099";
+    mocks.fetch
+      .mockResolvedValueOnce(new Response('{"status":"failure","result":{"id":"product_found_with_a_different_product_type"}}', { status: 404 }))
+      .mockResolvedValueOnce(new Response('{"status":"failure","result":{"id":"product_not_found"}}', { status: 404 }))
+      .mockResolvedValueOnce(new Response('{"status":"failure","result":{"id":"product_not_found"}}', { status: 404 }))
+      .mockResolvedValueOnce(Response.json({
+        status: "success",
+        product: {
+          code: electronicsBarcode,
+          product_name: "USB-C to USB-C cable",
+          brands: "Sologic",
+          categories: "USB cables",
+          product_type: "product",
+        },
+      }));
+
+    const response = await GET(new NextRequest(`https://vendor.example/api/barcode-lookup?barcode=${electronicsBarcode}`));
+    const body = await response.json() as { found: boolean; product: { title: string; source: string } };
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({
+      found: true,
+      product: { title: "USB-C to USB-C cable", source: "open-products-facts" },
+    });
+    expect(mocks.fetch).toHaveBeenCalledTimes(4);
+    expect(String(mocks.fetch.mock.calls[3][0])).toContain("/api/v3/product/8711332335099");
+    expect(String(mocks.fetch.mock.calls[0][0])).not.toContain("product_type=all");
   });
 });

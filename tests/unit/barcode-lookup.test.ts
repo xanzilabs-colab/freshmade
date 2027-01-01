@@ -50,6 +50,16 @@ describe("barcode lookup helpers", () => {
       product: { code: "12345678", product_name: "Earbuds", brands: "Acme", image_front_url: "https://images.example.test/item.jpg" },
     }, "12345678")?.source).toBe("open-products-facts");
     expect(parseOpenProductsFactsResponse({ status: 0, product: { product_name: "Unknown" } }, "12345678")).toBeNull();
+    const v3Product = {
+      status: "success",
+      product: { code: "12345678", product_name: "USB-C cable", product_type: "product" },
+    };
+    expect(isValidBarcodeProviderResponse("open-products-facts", v3Product, "12345678")).toBe(true);
+    expect(parseOpenProductsFactsResponse(v3Product, "12345678")?.title).toBe("USB-C cable");
+    expect(isValidBarcodeProviderResponse("open-products-facts", {
+      status: "failure",
+      result: { id: "product_found_with_a_different_product_type" },
+    }, "12345678")).toBe(true);
     expect(parseOpenProductsFactsResponse({
       status: 1,
       product: { code: "87654321", product_name: "Different item" },
